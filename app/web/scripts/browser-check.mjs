@@ -617,6 +617,31 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     check("the piano plays, from the one sample table every Sonic Pi loads (etc/buffers)",
       quiet && piano > 0.02 && pianoFrom.length === 1 && pianoFrom[0].endsWith("/buffers/piano-wavetable.wav"), JSON.stringify(pianoHeard));
 
+    // In the plugin the page's runs are the instance's (web/sonic_pi.js PluginSession), which says a run's job as it
+    // starts and the table with what its head left playing after. A card handed its job before that table read the
+    // table from before its run, took the run for over and went to rest, Stop dead and lines dark, while its program
+    // played on (Live's Audio Unit, 28 November 2026). The instance's messages here, in its order, to a fake plugin.
+    const pluginRun = await page.evaluate(async () => {
+      const { PluginSession } = await import(new URL("sonic_pi.js", location.href).href);
+      let heard = null;
+      const had = Object.getOwnPropertyDescriptor(globalThis, "__sonicPiPlugin");
+      globalThis.__sonicPiPlugin = { listen(fn) { heard = fn; return () => {}; }, post() {} };
+      let session;
+      try { session = new PluginSession({}); } finally { if (had) Object.defineProperty(globalThis, "__sonicPiPlugin", had); else delete globalThis.__sonicPiPlugin; }
+      const row = (uid, parent, job, kind, state) => [uid, parent, job, kind, state, -1, 0, 0, 60, 0, 0, 0, 0, -1, 2000];   // PROCESS_FIELDS
+      const table = (...rows) => new Uint8Array(new Float64Array(rows.flat()).buffer);
+      let job = null;
+      const ran = session.run("play 60", { group: 2000 }).then((j) => { job = j; });
+      heard(4, new Uint8Array(new Int32Array([7]).buffer));   // PLUGIN_SAYS.run: job 7 started
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const atStart = { job, runs: session.status().runs };
+      heard(6, table(row(1, -1, 7, 0, 0), row(2, 1, 7, 1, 1)));   // PLUGIN_SAYS.table: run 7, a thread of it sleeping
+      await ran;
+      return { atStart, job, runs: session.status().runs };
+    });
+    check("in the plugin, a card has its run's job once the table after its start has come, and the run is live in it then",
+      pluginRun.atStart.job === null && pluginRun.job === 7 && pluginRun.runs.includes(7), JSON.stringify(pluginRun));
+
     // an alias plays another synth's synthdef (:sine is sonic-pi-beep): what is loaded ahead of a run is what the
     // runtime says each name plays, not a name made from the symbol, which would be a 404 and an error card
     defURLs.length = 0;

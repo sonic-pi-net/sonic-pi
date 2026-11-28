@@ -932,6 +932,7 @@ export class PluginSession {
   #on; #plugin = globalThis.__sonicPiPlugin; #records = createRecordReader(); #lastStatus = "";
   #table = new Float64Array(0);
   #runs = [];          // what each run waits on: its job id, in the order the runs were asked for
+  #started = [];       // runs whose start the plugin said, each handed its job with the first table said after it
   #firstLive = null;   // the number of the first numbered message heard as it was said: what came before it is earlier's
   #t0 = null;
   #clock = null;       // the instance's time as last said, and performance.now() when it was heard
@@ -965,7 +966,15 @@ export class PluginSession {
       const running = bytes[0] === 1;
       if (running !== this.running) { this.running = running; this.#on.state?.(running); }
     } else if (kind === PLUGIN_SAYS.run) {
-      this.#runs.shift()?.(new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getInt32(0, true));
+      // The instance says a run's job as it starts, before its head runs (runtime_host.cpp doRun), and the table with
+      // what the head left playing after. Handed over now, the job would meet the table from before the run, and the
+      // page would take the run for over: a card went to rest, its Stop dead and its lines dark, while its program
+      // played on (Live's Audio Unit, 28 November 2026). So it goes with the first table said after it, as the web's
+      // job comes once its table has it; one is said after every start (offline.rs a_table_is_said_after_every_run…).
+      const job = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getInt32(0, true);
+      const resolve = this.#runs.shift();
+      if (resolve && job < 0) resolve(job);
+      else if (resolve) this.#started.push(() => resolve(job));
     } else if (kind === PLUGIN_SAYS.armed) {
       // a run the plugin started itself, as its host began to play: an armed buffer's (instance.h SP_SAYS_ARMED)
       const said = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -973,6 +982,7 @@ export class PluginSession {
       this.#on.armed?.(said.getInt32(0, true), said.getInt32(4, true));
     } else if (kind === PLUGIN_SAYS.table) {
       this.#table = new Float64Array(bytes.slice().buffer);   // a copy, aligned for doubles
+      for (const handOver of this.#started.splice(0)) handOver();
       this.#report();
     } else if (kind === PLUGIN_SAYS.tempo) {
       // the host's tempo, which the plugin's runtime keeps: two doubles, the tempo and whether the host plays

@@ -549,6 +549,89 @@ fn deaf(instance: &Instance) {
     unsafe { instance.listen(None, std::ptr::null_mut()) };
 }
 
+// ── What the page is told of a run ────────────────────────────────────────────
+
+/// The runs with something of theirs live in a process table the instance said, as the page reads it
+/// (web/runtime.js liveRuns): a thread running, sleeping or waiting, an fx not yet freed, a sound sounding, each
+/// counted to the run at the top of its tree. A row is PROCESS_FIELDS (15) doubles: uid, parent, job, kind, state, …
+fn live_runs(bytes: &[u8]) -> Vec<i64> {
+    const WIDTH: usize = 15;
+    let t: Vec<f64> = bytes.chunks_exact(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect();
+    let rows: std::collections::HashMap<u64, usize> = (0..t.len() / WIDTH).map(|r| (t[r * WIDTH].to_bits(), r * WIDTH)).collect();
+    let mut live = std::collections::BTreeSet::new();
+    for i in (0..t.len() / WIDTH).map(|r| r * WIDTH) {
+        let (kind, state) = (t[i + 3], t[i + 4]);
+        let counts = ((1.0..=5.0).contains(&kind) && state <= 2.0) || (kind == 6.0 && state < 3.0) || ((kind == 7.0 || kind == 8.0) && state == 0.0);
+        if !counts {
+            continue;
+        }
+        let mut at = Some(i);
+        for _ in 0..64 {
+            match at {
+                Some(a) if t[a + 3] != 0.0 => at = rows.get(&t[a + 1].to_bits()).copied(),
+                _ => break,
+            }
+        }
+        if let Some(a) = at.filter(|a| t[a + 3] == 0.0) {
+            live.insert(t[a + 2] as i64);
+        }
+    }
+    live.into_iter().collect()
+}
+
+/// An example card plays its program in a scope_out of its own, in the cards' group (main.js play), and is playing
+/// for as long as the process tables the instance says have its run live (ui/deck.js runs). So every table said after
+/// the run's job has it live, whatever the host's buffers: 32 frames (Live renders an Audio Unit 32 at a time) or 512.
+/// The page's side, that a card is handed its job only with such a table, is browser-check.mjs's.
+#[test]
+fn every_table_said_after_a_card_starts_has_its_run_live() {
+    const CARD: &str = "with_fx :scope_out, scope_num: 1 do\nlive_loop :tron do\n  play 60, release: 0.2\n  sleep 1\nend\nend\n";
+    for frames in [32, 512] {
+        let instance = Instance::offline(RATE, frames as u32, &resources(), ORIGIN).expect("an offline instance");
+        render_until_loaded_in(&instance, frames);
+        let heard = listening(&instance);
+        instance.run_in(CARD, 2000);
+        render_in(&instance, 48_000 * 3, &[frames]);
+        deaf(&instance);
+        let said = heard.0.lock().unwrap().clone();
+        let job = said.iter().find(|(k, _)| *k == sonic_pi_plugin::instance::SAYS_RUN)
+            .map(|(_, b)| i32::from_le_bytes(b[..4].try_into().unwrap()) as i64)
+            .unwrap_or_else(|| panic!("{frames} frames: no run was said"));
+        let tables: Vec<Vec<i64>> = said.iter().skip_while(|(k, _)| *k != sonic_pi_plugin::instance::SAYS_RUN)
+            .filter(|(k, _)| *k == SAYS_TABLE).map(|(_, b)| live_runs(b)).collect();
+        assert!(!tables.is_empty(), "{frames} frames: no table was said after run {job} started");
+        let without: Vec<(usize, &Vec<i64>)> = tables.iter().enumerate().filter(|(_, live)| !live.contains(&job)).collect();
+        assert!(without.is_empty(), "{frames} frames: of {} tables said after run {job} started, these have it not live: {without:?}", tables.len());
+    }
+}
+
+/// The page learns what a run it started left playing from the first table said after its start (sonic_pi.js
+/// PluginSession run), so one is said after every start, whether or not the run changed the table: a run that
+/// leaves nothing playing (a puts) changes nothing, and with no table the page would wait for one for ever.
+#[test]
+fn a_table_is_said_after_every_run_starts_changed_or_not() {
+    let instance = offline();
+    render_until_loaded(&instance);
+    let heard = listening(&instance);
+    for code in ["puts 1\n", "puts 2\n", "play 60, release: 0.1\n"] {
+        instance.run_in(code, 2000);
+        render(&instance, seconds(0.5));
+    }
+    deaf(&instance);
+    let kinds: Vec<u32> = heard.0.lock().unwrap().iter().map(|(k, _)| *k)
+        .filter(|k| *k == sonic_pi_plugin::instance::SAYS_RUN || *k == SAYS_TABLE).collect();
+    let starts = kinds.iter().filter(|k| **k == sonic_pi_plugin::instance::SAYS_RUN).count();
+    assert_eq!(starts, 3, "three runs started: {kinds:?}");
+    for (i, k) in kinds.iter().enumerate() {
+        if *k == sonic_pi_plugin::instance::SAYS_RUN {
+            assert_eq!(kinds.get(i + 1), Some(&SAYS_TABLE), "a run's start is followed by a table: {kinds:?} (4 a start, 6 a table)");
+        }
+    }
+}
+
+/// The process table, as the instance says it (instance.h SP_SAYS_TABLE).
+const SAYS_TABLE: u32 = 6;
+
 /// The errors the player was shown.
 fn errors(heard: &Heard) -> Vec<String> {
     heard.0.lock().unwrap().iter()
