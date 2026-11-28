@@ -11,8 +11,8 @@
 # -Sign       signs each binary with this code-signing certificate (its SHA-1 thumbprint, from the user's or the
 #             machine's certificate store) and a timestamp, so it loads where Smart App Control is on; and the
 #             installer and its uninstaller, with -Installer
-# -Zip        zips the bundle as dist\Sonic-Pi-VST3-<version>-windows.zip
-# -Installer  builds dist\Sonic-Pi-VST3-<version>-windows-setup.exe from scripts\installer-windows.iss, which
+# -Zip        zips the bundle as dist\Sonic-Pi-Plugin-<version>-windows.zip
+# -Installer  builds dist\Sonic-Pi-Plugin-<version>-windows-setup.exe from scripts\installer-windows.iss, which
 #             installs the bundle in Common Files\VST3 (needs Inno Setup 6.3 or later: winget install JRSoftware.InnoSetup)
 # -Install    copies the bundle to C:\Program Files\Common Files\VST3 (run from an elevated shell)
 #
@@ -330,7 +330,7 @@ $size = { param($dir) '{0:N0} MB' -f ((Get-ChildItem $dir -Recurse -File | Measu
 Write-Host "built $Bundle ($($Arch -join ', ')): page $(& $size $p), samples $(& $size (Join-Path $Resources 'samples'))"
 
 if ($Zip) {
-    $zipPath = Join-Path $Here "dist\Sonic-Pi-VST3-$Version-windows.zip"
+    $zipPath = Join-Path $Here "dist\Sonic-Pi-Plugin-$Version-windows.zip"
     Remove-Item $zipPath -ErrorAction SilentlyContinue
     # Windows' own bsdtar: a zip with forward slashes, which every unzip reads (Compress-Archive in Windows
     # PowerShell writes backslashes). By its full path: Git's tar is ahead of it on PATH from Git's bash, and takes
@@ -343,12 +343,12 @@ if ($Zip) {
 if ($Installer) {
     Step 'the installer'
     $out = Join-Path $Here 'dist'
-    $setup = Join-Path $out "Sonic-Pi-VST3-$Version-windows-setup.exe"
+    $setup = Join-Path $out "Sonic-Pi-Plugin-$Version-windows-setup.exe"
     Remove-Item $setup -ErrorAction SilentlyContinue
     $iss = @("/DVersion=$Version", "/DBundle=$Bundle", "/DOutDir=$out", '/Q')
     if ($Sign) {
         # Inno Setup signs the installer and the uninstaller inside it with this command: $f the file, $q a quote.
-        $iss += '/DSign', "/Ssigntool=`$q$SignTool`$q sign /sha1 $Sign /fd sha256 /tr http://time.certum.pl /td sha256 /d `$qSonic Pi VST3`$q `$f"
+        $iss += '/DSign', "/Ssigntool=`$q$SignTool`$q sign /sha1 $Sign /fd sha256 /tr http://time.certum.pl /td sha256 /d `$qSonic Pi Plugin`$q `$f"
     }
     Run 'ISCC' { & $Iscc @iss (Join-Path $PSScriptRoot 'installer-windows.iss') }
     if ($Sign) { Run 'signtool verify (installer)' { & $SignTool verify /pa /q $setup } }

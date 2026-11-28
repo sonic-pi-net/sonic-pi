@@ -20,21 +20,21 @@
 [Setup]
 ; Fixed for good: Windows knows an installed version, and so an upgrade, by this id.
 AppId={{6F0C2B7E-3A54-4D8E-9B1C-5E2A7D9F4C31}
-AppName=Sonic Pi VST3
+AppName=Sonic Pi Plugin
 AppVersion={#Version}
-AppVerName=Sonic Pi VST3 {#Version}
+AppVerName=Sonic Pi Plugin {#Version}
 AppPublisher=Sam Aaron
 AppPublisherURL=https://sonic-pi.net
 AppSupportURL=https://sonic-pi.net
 VersionInfoVersion={#Version}
-VersionInfoDescription=Sonic Pi VST3 installer
+VersionInfoDescription=Sonic Pi Plugin installer
 ; Common Files\VST3 is the place, and is not a choice: a DAW looks nowhere else for VST3s.
 DefaultDirName={commoncf64}\VST3\Sonic Pi.vst3
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 DisableReadyPage=no
 Uninstallable=yes
-UninstallDisplayName=Sonic Pi VST3
+UninstallDisplayName=Sonic Pi Plugin
 SetupIconFile={#SourcePath}..\..\gui\images\app.ico
 PrivilegesRequired=admin
 ; x64 Windows, and Arm64 Windows (10 and 11): in 64-bit mode, so {commoncf64} is the native Common Files on both.
@@ -45,7 +45,7 @@ MinVersion=10.0
 CloseApplications=yes
 RestartApplications=no
 OutputDir={#OutDir}
-OutputBaseFilename=Sonic-Pi-VST3-{#Version}-windows-setup
+OutputBaseFilename=Sonic-Pi-Plugin-{#Version}-windows-setup
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
