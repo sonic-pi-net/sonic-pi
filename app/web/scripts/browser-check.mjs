@@ -338,6 +338,9 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // rather than the page's own resource timings, which Chromium leaves those out of
     const defURLs = [], defBodies = [];
     page.context().on("request", (r) => { if (r.url().includes(".scsyndef")) defURLs.push(new URL(r.url()).pathname); });
+    // and where the piano's sample table comes from, whenever it is asked for (the piano check, below)
+    const pianoFrom = [];
+    page.context().on("request", (r) => { if (/piano[-_]wavetable/.test(r.url())) pianoFrom.push(new URL(r.url()).pathname); });
     // and what came back: Sonic Pi's own build of each, byte for byte, whether from beside the app or the CDN
     page.context().on("response", (r) => { if (r.url().includes(".scsyndef") && r.ok()) defBodies.push(r.body().then((b) => ({ file: new URL(r.url()).pathname.split("/").pop(), b }), () => null)); });
     // a clean slate before app.js runs, rather than a load-clear-reload: the reload cancels the first load's own
@@ -592,30 +595,31 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     check("Stop stops everything", (await page.locator("#status-jobs").textContent()) === "");
 
     // The piano's samples are not in the engine: the page loads etc/buffers/piano-wavetable.wav, the file the
-    // desktop app and the plugin load too, and hands it to the piano (web/sonic_pi.js pianoTable). Without it
-    // :piano is silent, and nothing says so. Silence first, so what is heard after is the piano's.
-    const pianoFrom = [];
-    page.context().on("request", (r) => { if (/piano[-_]wavetable/.test(r.url())) pianoFrom.push(new URL(r.url()).pathname); });
+    // desktop app and the plugin load too, and hands it to the piano with /supersonic/piano/wavetable (web/sonic_pi.js
+    // pianoTable). Without it :piano is silent, and nothing says so. What this waits on is the engine's own answer to
+    // that hand-over, /done or /fail, never a level read off the live output: that was a race, and in CI the tail of
+    // the last check's Stop was taken for the piano (28 November 2026). That the piano then sounds, at its pitch, is
+    // the plugin's offline tests' (app/plugin/test/offline.rs the_piano_sounds_at_its_pitch), on the same engine.
+    // The page's first piano: no check before this one plays it. Where the table came from is counted from the
+    // page's start (pianoFrom, beside defURLs).
     await page.evaluate(() => {
-      const e = window.sonicPi.engine, tap = Object.assign(e.audioContext.createAnalyser(), { fftSize: 16384, smoothingTimeConstant: 0 });
-      e.node.connect(tap);
-      window.__pianoPeak = () => {
-        const buf = new Float32Array(16384);
-        tap.getFloatTimeDomainData(buf);
-        let peak = 0;
-        for (const v of buf) peak = Math.max(peak, Math.abs(v));
-        return peak;
-      };
+      const e = window.sonicPi.engine;
+      window.__pianoAnswer = new Promise((resolve) => {
+        const heard = (m) => {
+          if ((m?.[0] === "/done" || m?.[0] === "/fail") && m?.[1] === "/supersonic/piano/wavetable") { e.off("in", heard); resolve(m.map(String)); }
+        };
+        e.on("in", heard);
+      });
     });
-    const quiet = await page.waitForFunction(() => window.__pianoPeak() <= 0.001, null, { timeout: 5000 }).then(() => true, () => false);
-    await setCode("live_loop :keys do\n  use_synth :piano\n  play 70\n  sleep 1\nend");
+    await setCode("use_synth :piano\nplay 70\n");
     await page.click("#btn-run");
-    const piano = await page.waitForFunction(() => { const p = window.__pianoPeak(); return p > 0.02 ? p : false; }, null, { timeout: 15000 })
-      .then((h) => h.jsonValue(), () => page.evaluate(() => window.__pianoPeak()));
+    // 30 s bounds a check that would otherwise hang; nothing waits on it to pass
+    const answer = await page.evaluate(() => Promise.race([window.__pianoAnswer, new Promise((resolve) => setTimeout(() => resolve(null), 30000))]));
     await page.click("#btn-stop");
-    const pianoHeard = { quiet, piano: +piano.toFixed(3), from: pianoFrom };
-    check("the piano plays, from the one sample table every Sonic Pi loads (etc/buffers)",
-      quiet && piano > 0.02 && pianoFrom.length === 1 && pianoFrom[0].endsWith("/buffers/piano-wavetable.wav"), JSON.stringify(pianoHeard));
+    const pianoHanded = { answer, from: pianoFrom };
+    check("the piano is handed its samples, from the one sample table every Sonic Pi loads (etc/buffers), and the engine takes them",
+      answer?.[0] === "/done" && pianoFrom.length > 0 && pianoFrom.every((p) => p.endsWith("/buffers/piano-wavetable.wav")), JSON.stringify(pianoHanded));
+
 
     // In the plugin the page's runs are the instance's (web/sonic_pi.js PluginSession), which says a run's job as it
     // starts and the table with what its head left playing after. A card handed its job before that table read the
@@ -1582,8 +1586,12 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await runs(70);
       // A Run leaves marks that pass: the editor's flash, the gutter's, the button's, and a tip that comes up under
       // a resting pointer. A count taken among them holds whichever were showing, so the page is counted at rest:
-      // when two counts, further apart than the longest of those lasts, are the same.
+      // when two counts, further apart than the longest of those lasts, are the same. The body's `sounding` is not
+      // one of those: it lasts a second past the last sound and changes only when the status is next read (main.js
+      // showJobs, refreshJobs), longer than two counts apart, so a count could be taken on either side of it (CI's
+      // WebKit, 28 November 2026). It is waited out by its own state first: both counts are of a page not sounding.
       const atRest = async () => {
+        await gp.waitForFunction(() => !document.body.classList.contains("sounding"), null, { timeout: 30000 }).catch(timedOut);
         let was = await census();
         for (let i = 0; i < 20; i++) {
           await gp.waitForTimeout(700);
