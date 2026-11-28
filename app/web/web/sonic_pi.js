@@ -197,8 +197,7 @@ export class Bridge {
       const url = this.#urls.get(name);
       // one of Sonic Pi's the CDN does not hold as it is here: from beside the app (bootEngine)
       const own = !url && ownSynthdefs?.has(name) ? `${OWN_SYNTHDEFS}${name}.scsyndef` : null;
-      this.#defs.set(name, this.#engine.loadSynthDef(url ?? own ?? name).then(async (r) => {
-        if (name === "sonic-pi-piano") await this.pianoTable();
+      this.#defs.set(name, this.#engine.loadSynthDef(url ?? own ?? name).then((r) => {
         if (url && r?.name && r.name !== name) this.#errors.set(name, `${url} holds a synthdef named :${r.name}, not :${name}: play :${r.name}, or name the file ${r.name}.scsyndef`);
         return true;
       })
@@ -212,6 +211,13 @@ export class Bridge {
             : `the synth ${synthLabel(name)} could not be loaded — ${loadProblem(from, e)}. Nothing will sound until it does.`);
           return false;
         })
+        // the piano's synthdef, loaded now or before, sounds only with its table in: one that will not come in is
+        // the piano's load failing, said as a synth's is, and not silence (the plugin's instance.cpp says the same)
+        .then((ok) => (ok && name === "sonic-pi-piano" ? this.pianoTable().then(() => { this.#errors.delete(name); return true; }, (e) => {
+          console.warn("piano wavetable", e);
+          this.#errors.set(name, `the samples of the synth ${synthLabel(name)} could not be loaded — ${e?.message ?? e}. Nothing will sound from it until they are.`);
+          return false;
+        }) : ok))
         .then((ok) => {
           if (ok) this.#defsReady.add(name);
           else this.#defs.delete(name);   // not cached as failed for the life of the page: the next Run asks again, so a server or network that comes back is heard
@@ -275,7 +281,8 @@ export class Bridge {
   restorePiano() {
     if (!this.#piano) return Promise.resolve(false);
     this.#piano = null;
-    return this.pianoTable();
+    // what the engine said is in the console; the rest of the restore goes on, and the next :piano asks again
+    return this.pianoTable().then(() => true, (e) => { console.warn("piano wavetable", e); return false; });
   }
 
   /**
@@ -284,13 +291,16 @@ export class Bridge {
    * desktop app and the plugin load too (etc/buffers/piano-wavetable.wav), so
    * it goes in the way a sample does, into a buffer, and
    * /supersonic/piano/wavetable points the plugin at that buffer, which
-   * copies it; the buffer goes again once the engine says /done. Until then
+   * copies it; the buffer goes again once the engine has answered. Until then
    * :piano is silent. Loaded once, the first time a program wants the synth.
+   * Resolves once the engine says /done; rejects, saying why, when the table
+   * did not load, the engine refused it (/fail) or never answered. A failure
+   * is not kept: the next program that wants the piano asks again.
    */
   pianoTable() {
     this.#piano ??= (async () => {
       const res = await fetch(new URL(PIANO_TABLE, OWN_BUFFERS));
-      if (!res.ok) throw new Error(`${PIANO_TABLE}: ${res.status}`);
+      if (!res.ok) throw new Error(`${PIANO_TABLE} did not load: the server answered ${res.status}`);
       const wav = await res.arrayBuffer(), v = new DataView(wav);
       // the header's rate is nominal (the plugin indexes the table itself), but the browser decodes a sample to
       // the context's rate: at any other it would resample, and stretch the table. So the header is given the
@@ -299,18 +309,19 @@ export class Bridge {
       v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
       const bufnum = this.#nextOwnBuffer--;
       await this.#engine.loadSample(bufnum, wav);
-      const answered = new Promise((resolve) => {
-        const h = (m) => { if ((m?.[0] === "/done" || m?.[0] === "/fail") && m?.[1] === "/supersonic/piano/wavetable") { this.#engine.off?.("in", h); resolve(m[0] === "/done"); } };
-        this.#engine.on?.("in", h);
-        setTimeout(() => { this.#engine.off?.("in", h); resolve(true); }, 5000);
-      });
-      this.#engine.send("/supersonic/piano/wavetable", bufnum);
-      const ok = await answered;
-      this.#engine.send("/b_free", bufnum);
-      if (!ok) console.warn("the engine refused the piano wavetable: :piano will be silent");
-      return ok;
-    })().catch((e) => { console.warn("piano wavetable", e); return false; });
-    return this.#piano;
+      try {
+        // the engine's answer: /done once the plugin has its copy, /fail with why it refused the table; no answer in
+        // the client's time is a failure too, never taken for a yes
+        await this.#engine.request("/supersonic/piano/wavetable", [bufnum],
+          { reply: "/done", error: "/fail", match: (m) => m[1] === "/supersonic/piano/wavetable" });
+      } finally {
+        this.#engine.send("/b_free", bufnum);   // the plugin keeps its own copy
+      }
+      return true;
+    })();
+    const asked = this.#piano;
+    asked.catch(() => { if (this.#piano === asked) this.#piano = null; });
+    return asked;
   }
 
   /** A sample file into a buffer number, once: or the studio's random stream, which the runtime names as one. */

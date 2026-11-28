@@ -620,6 +620,24 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     check("the piano is handed its samples, from the one sample table every Sonic Pi loads (etc/buffers), and the engine takes them",
       answer?.[0] === "/done" && pianoFrom.length > 0 && pianoFrom.every((p) => p.endsWith("/buffers/piano-wavetable.wav")), JSON.stringify(pianoHanded));
 
+    // And a piano whose table will not load says so, as a synth that will not load does, rather than play silence
+    // (until 28 November 2026 the page took no answer from the engine for a yes). A page of its own, since this one
+    // has the table now, with the table answered by a 404.
+    {
+      const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+      await ctx.addInitScript(() => { try { localStorage.setItem("sp-help-seen", "true"); } catch {} });
+      await ctx.route(new URL("buffers/piano-wavetable.wav", BASE).href, (r) => r.fulfill({ status: 404, contentType: "text/plain", body: "not here" }));
+      const pg = await ctx.newPage();
+      await pg.goto(BASE + "code.html");
+      await pg.waitForFunction(() => window.sonicPi?.editor, null, { timeout: 30000 });
+      await pg.evaluate(() => window.sonicPi.editor.setCode("use_synth :piano\nplay 70\n"));
+      await pg.click("#btn-run");
+      await pg.waitForFunction(() => !document.getElementById("error-pane").hidden, null, { timeout: 60000 }).catch(timedOut);
+      const said = await pg.evaluate(() => (document.getElementById("error-pane").hidden ? "" : document.getElementById("err-message").textContent));
+      await ctx.close();
+      check("a piano whose samples will not load says so in the error pane, as a synth that will not load does",
+        /piano/.test(said) && /samples/.test(said) && /404/.test(said), said);
+    }
 
     // In the plugin the page's runs are the instance's (web/sonic_pi.js PluginSession), which says a run's job as it
     // starts and the table with what its head left playing after. A card handed its job before that table read the
