@@ -46,8 +46,10 @@ play 72
 `;
 const FONT_KEY = "sp-font-size";
 const LOG_KEY = "sp-log-smaller";
-/** The log and the cues are the code's size less this many px, chosen in Preferences (native's SonicPiLog::kDefaultSmaller, kMaxSmaller, kMinPointSize). */
-export const LOG_SMALLER = { initial: 3, max: 8, least: 6 };
+/** The log and the cues are the code's size less this many px, chosen in Preferences, never under `least`. Native's
+ *  SonicPiLog has the same three (kDefaultSmaller, kMaxSmaller, kMinPointSize) at 3, 8 and 6 points, against its own
+ *  code size: here the log sits further under the code by default, and can go further (28 November 2026). */
+export const LOG_SMALLER = { initial: 7, max: 12, least: 6 };
 /** Whether a buffer's text is free for code arriving: nothing in it, or the first visit's starter as it came. */
 // (and a starter an earlier version gave, still untouched in a buffer: as free as today's)
 export const FORMER_STARTERS = [`# Welcome to Sonic Pi!

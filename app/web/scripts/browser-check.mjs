@@ -2146,7 +2146,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       const firstLog = await logPx();
       for (let i = 0; i < 4; i++) await sz.keyboard.press(mac ? "Control+Equal" : "Alt+Equal");
       const grown = await codeSize(), grownLog = await logPx();
-      check("the code's size has keys of its own, and the log and the cues are 3px under it", grown === before + 4 && firstLog === before - 3 && grownLog === grown - 3, JSON.stringify({ before, firstLog, grown, grownLog }));
+      check("the code's size has keys of its own, and the log and the cues are 7px under it", grown === before + 4 && firstLog === before - 7 && grownLog === grown - 7, JSON.stringify({ before, firstLog, grown, grownLog }));
       check("the page has no zoom buttons of its own", await sz.evaluate(() => !document.getElementById("rail-bigger") && !document.getElementById("site-bigger")));
 
       // how far under the code's size the log is, in Preferences, kept across a reload and on a phone's layout
@@ -2155,9 +2155,9 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       const slideTo = (v) => logSlider.evaluate((i, v) => { i.value = String(v); i.dispatchEvent(new Event("input", { bubbles: true })); }, v);
       await slideTo(0);
       const sameLog = await logPx(), sameSaid = await logSlider.getAttribute("aria-valuetext");
-      await slideTo(-8);
+      await slideTo(-12);
       const leastLog = await logPx(), leastSaid = await logSlider.getAttribute("aria-valuetext");
-      check("Preferences set how far under the code's size the log is, and say so", sameLog === grown && leastLog === grown - 8 && sameSaid === "Same as the code" && leastSaid === "8px smaller", JSON.stringify({ grown, sameLog, sameSaid, leastLog, leastSaid }));
+      check("Preferences set how far under the code's size the log is, and say so", sameLog === grown && leastLog === grown - 12 && sameSaid === "Same as the code" && leastSaid === "12px smaller", JSON.stringify({ grown, sameLog, sameSaid, leastLog, leastSaid }));
       // the code's size in Preferences follows its keys, and its Reset puts the stylesheet's own back, the log with it
       const codeSlider = sz.locator('#prefs-pane input[aria-label="Code size"]');
       await sz.evaluate(() => document.activeElement?.blur());
@@ -2166,7 +2166,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       check("the code's size in Preferences follows its keys", keyed === grown + 1 && keyedSaid === `${keyed}px` && keyedAt === keyed, JSON.stringify({ grown, keyed, keyedSaid, keyedAt }));
       await sz.click('#prefs-pane button[aria-label="Reset code size"]');
       const resetCode = await codeSize(), resetLog = await logPx(), resetSaid = await codeSlider.getAttribute("aria-valuetext"), resetAt = Number(await codeSlider.inputValue());
-      check("Preferences' Reset puts the code back to its usual size, the log with it, and says so", resetCode === before && resetLog === Math.max(6, before - 8) && resetSaid === `${before}px` && resetAt === before, JSON.stringify({ before, resetCode, resetLog, resetSaid, resetAt }));
+      check("Preferences' Reset puts the code back to its usual size, the log with it, and says so", resetCode === before && resetLog === Math.max(6, before - 12) && resetSaid === `${before}px` && resetAt === before, JSON.stringify({ before, resetCode, resetLog, resetSaid, resetAt }));
       await sz.click("#btn-prefs");
       await open();
       const keptLog = await logPx(), keptCode = await codeSize();
@@ -2174,8 +2174,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await zoomTo(700, 900);
       const phoneLog = await logPx(), phoneCode = await codeSize();
       await zoomTo(1440, 900);
-      check("the log's size is kept across a reload, and on a phone's layout too", keptLog === keptCode - 8 && phoneLog === phoneCode - 8, JSON.stringify({ keptCode, keptLog, phoneCode, phoneLog }));
-      await sz.evaluate(() => window.sonicPi.editor.setLogSmaller(3));
+      check("the log's size is kept across a reload, and on a phone's layout too", keptLog === Math.max(6, keptCode - 12) && phoneLog === Math.max(6, phoneCode - 12), JSON.stringify({ keptCode, keptLog, phoneCode, phoneLog }));
+      await sz.evaluate(() => window.sonicPi.editor.setLogSmaller(7));   // the usual (editor.js LOG_SMALLER), for what follows
 
       const layout = () => sz.evaluate(() => {
         const r = (id) => { const b = document.getElementById(id).getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), h: Math.round(b.height) }; };
