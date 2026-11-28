@@ -116,7 +116,7 @@ mark.hit.current { background: var(--FindCurrentMatchBackground, var(--Highlight
 
 /* The keyboard's ring, where a control's own focus look can say nothing: a word already lit, a colour focus would not
    change (WCAG 2.4.7). A control with a ring of its own (the bar's code icon and palette) keeps it */
-#site-nav :is(.ic-tab, .sn-stop, .sn-brand):focus-visible, .facet-word:focus-visible, .hero-app:focus-visible,
+#site-nav :is(.ic-tab, .sn-stop, .sn-brand):focus-visible,
 .site-body .button:focus-visible, .site-body a:focus-visible {
   outline: 2px solid var(--HighlightedBackground);
   outline-offset: 3px;

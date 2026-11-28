@@ -207,7 +207,9 @@ export function mountShowcase(host, root = document) {
   try { code = JSON.parse(host.querySelector("script.showcase-code")?.textContent ?? "{}").code ?? ""; } catch {}
   if (!code) return;
   const scope = host.closest("figure") ?? host.parentElement;
-  const views = [...scope.querySelectorAll("[data-view]")];
+  // the view buttons beside it: not the host, whose own data-view is the view it opens on (counted among them, it was
+  // pressed whenever its sound button was, and the view went back to that one)
+  const views = [...scope.querySelectorAll("[data-view]")].filter((b) => b !== host);
   const button = host.querySelector(".showcase-sound"), label = button?.querySelector("span") ?? button;
   let view = host.dataset.view ?? "processes", audio = null, frame = null;
 
@@ -274,15 +276,25 @@ export function mountShowcase(host, root = document) {
   addEventListener("pagehide", () => { const level = audio && levels.get(audio); if (level) level.gain.value = 0; });
   for (const b of views) b.addEventListener("click", () => {
     view = b.dataset.view;
-    frame.showcase.view = view;   // and where a frame loaded anew begins
-    frame.contentWindow?.spShowcase?.show(view);
+    if (frame) {
+      frame.showcase.view = view;   // and where a frame loaded anew begins
+      frame.contentWindow?.spShowcase?.show(view);
+    }
     paint();
   });
   button?.addEventListener("click", () => sound(!audio));
   // out loud, it gives way: to the page's own sound (its synth, its cards), and when it is no longer on show
   new MutationObserver(() => { if (audio && root.body.classList.contains("sounding")) sound(false); }).observe(root.body, { attributes: true, attributeFilter: ["class"] });
   setInterval(() => { if (audio && !host.offsetParent) sound(false); }, 500);
-  load();
+  if (host.dataset.wide == null) return load();
+  // data-wide: a wide screen's only (the home page's: at a phone's width the app is too small to read, and its engine
+  // is 1.7 MB), loaded the first time it is on show (site.css hides it below 761 px, the site's phone width)
+  const wide = matchMedia("(min-width: 761px)");
+  let seen = false;
+  const maybe = () => { if (!frame && seen && wide.matches) load(); };
+  new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) { seen = true; maybe(); } }).observe(host);
+  wide.addEventListener("change", maybe);
+  paint();
 }
 
 // a card whose Play was pressed before the script had made it (the page's own few lines, scripts/build-site.mjs): played

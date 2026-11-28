@@ -6,35 +6,64 @@
               <div class="u8">
                 <header>
                   <span class="image fit logo"><span class="logo-tile">{{logo}}</span></span>
-                  <!-- the page's one h1, its name in words (the logo beside it is a picture of them) -->
+                  <!-- the page's one h1, its name in words (the logo above it is a picture of them) -->
                   <h1 class="sec-title hero-title"><span class="sr-only">Sonic Pi: </span>Express yourself<br><strong>with code</strong>.</h1>
                 </header>
                 <p class="tagline">Sonic Pi is a free instrument that you play by writing code: compose, perform and learn to program as you go.</p>
-                <div class="facets">
-                  <div class="facet-words" aria-label="What Sonic Pi is">
-                    <button type="button" class="facet-word on" aria-pressed="true"><i class="sp-glyph" style="--icon: url(data/toolbar/scope.png)" aria-hidden="true"></i><span>Powerful</span><i class="facet-bar" aria-hidden="true"></i></button>
-                    <button type="button" class="facet-word" aria-pressed="false"><i class="sp-glyph" style="--icon: url(data/toolbar/run.png)" aria-hidden="true"></i><span>Expressive</span><i class="facet-bar" aria-hidden="true"></i></button>
-                    <button type="button" class="facet-word" aria-pressed="false"><i class="sp-glyph" style="--icon: url(data/toolbar/help.png)" aria-hidden="true"></i><span>Accessible</span><i class="facet-bar" aria-hidden="true"></i></button>
-                    <button type="button" class="facet-word" aria-pressed="false"><i class="sp-glyph" style="--icon: url(data/toolbar/prefs.png)" aria-hidden="true"></i><span>Simple</span><i class="facet-bar" aria-hidden="true"></i></button>
-                  </div>
-                  <div class="facet-lines">
-                    <span class="facet-line on">for professional musicians and DJs.</span>
-                    <span class="facet-line">for composition and performance.</span>
-                    <span class="facet-line">for blind and partially sighted people.</span>
-                    <span class="facet-line">for computing and music lessons.</span>
-                  </div>
-                </div>
-                <div class="hero-launch">
-                  <a class="button medium launch" href="code.html">Launch Sonic Pi</a>
-                  <!-- the other way in, quieter than the ask: the app, marked with where it runs -->
-                  <div class="hero-alt">
-                    <a class="hero-app" href="#get-sonic-pi"><span class="hero-oses" aria-hidden="true">{{icon brand-windows}}{{icon brand-apple}}{{icon brand-ubuntu}}</span><span>or Get App<span class="sr-only"> for Windows, macOS and Linux</span></span></a>
-                  </div>
+                <!-- the three ways to have Sonic Pi, side by side and the same size: Web in the middle, filled, the way most come in;
+                     the app and the plugin outlined either side of it -->
+                <div class="hero-launch hero-ways">
+                  <a class="button medium way-outline" href="#get-sonic-pi"><span class="way-icon" aria-hidden="true">{{icon device-desktop}}</span><span class="way-name"><span class="way-sp">Sonic Pi </span>App</span><span class="way-what">Windows, macOS and Linux</span><span class="way-price">Free</span></a>
+                  <a class="button medium launch" href="code.html"><span class="way-icon" aria-hidden="true">{{icon browser}}</span><span class="way-name"><span class="way-sp">Sonic Pi </span>Web</span><span class="way-what">in your browser</span><span class="way-price">Free</span></a>
+                  <a class="button medium way-outline" href="plugin.html"><span class="way-icon" aria-hidden="true">{{icon plug-connected}}</span><span class="way-name"><span class="way-sp">Sonic Pi </span>Plugin</span><span class="way-what">VST3 and AU, in your DAW</span><span class="way-price">{{price}}</span></a>
                 </div>
               </div>
             </div>
           </article>
         </div>
+        <!-- Sonic Pi, running, after the hero rather than in it: the first screen is the mark, the words and the three ways
+             in. The live picture loads once it is scrolled to (data-wide), so a visit that stays up top never fetches it -->
+        <article class="container small" id="see-it-running" data-icon="player-play">
+          <header>
+            <h2 class="sec-title">Code. Music. Live.</h2>
+          </header>
+          <!-- a phone's picture of it: the same piece, still (the live one below is a wide screen's), the way in on a tap.
+               The hero's Web button is the way in for the keyboard and a screen reader: this is a picture -->
+          <a class="hero-still" href="code.html" tabindex="-1">
+            <picture>
+              <source media="(prefers-color-scheme: dark)" srcset="site/media/home/tilburg-2-dark.webp">
+              <img src="site/media/home/tilburg-2-light.webp" alt="Sonic Pi running Tilburg 2 by Sam Aaron: its code, scopes, log and its loops on a timeline" width="1280" height="799" loading="lazy">
+            </picture>
+          </a>
+          <!-- Sonic Pi, running: the app itself in a frame, playing a piece with no sound until it is asked for
+               (site.js mountShowcase, showcase.js), as the plugin page opens. data-wide: a wide screen's only, loaded
+               once it is on show (at a phone's width the app is too small to read, and the engine is 1.7 MB) -->
+          <figure class="showcase-fig">
+            <div class="showcase" data-view="timeline" data-wide data-title="Sonic Pi running Tilburg 2 by Sam Aaron: its code, scopes, log and its loops on a timeline">
+              {{showcase tilburg_2}}
+              <button type="button" class="showcase-sound" aria-pressed="false"><span data-off="Sound on" data-on="Sound off">Sound on</span></button>
+            </div>
+            <div class="showcase-views seg" role="group" aria-label="What the preview shows">
+              <button type="button" class="active" data-view="timeline" title="Switch to events on a timeline" aria-pressed="true">Timeline</button>
+              <button type="button" data-view="processes" title="Switch to the node tree of running threads, FX and synths" aria-pressed="false">Processes</button>
+              <button type="button" data-view="roll" title="Switch to notes on a piano roll" aria-pressed="false">Piano roll</button>
+            </div>
+            <figcaption>Sonic Pi running Tilburg 2 by Sam Aaron. Try the different views, and click the preview to turn its sound on and off.</figcaption>
+          </figure>
+        </article>
+        <!-- what Sonic Pi is, and for whom: four words, each the toolbar's own glyph, the word, and whom it is for. All
+             on show and still (they once took turns under the hero, and were taken for controls) -->
+        <article class="container small" id="for-whom" data-icon="users">
+          <header>
+            <h2 class="sec-title">Designed for You</h2>
+          </header>
+          <ul class="facet-list">
+            <li><i class="sp-glyph" style="--icon: url(data/toolbar/scope.png)" aria-hidden="true"></i><strong>Powerful</strong><span>for professional musicians and DJs.</span></li>
+            <li><i class="sp-glyph" style="--icon: url(data/toolbar/run.png)" aria-hidden="true"></i><strong>Expressive</strong><span>for composition and performance.</span></li>
+            <li><i class="sp-glyph" style="--icon: url(data/toolbar/help.png)" aria-hidden="true"></i><strong>Accessible</strong><span>for blind and partially sighted people.</span></li>
+            <li><i class="sp-glyph" style="--icon: url(data/toolbar/prefs.png)" aria-hidden="true"></i><strong>Simple</strong><span>for computing and music lessons.</span></li>
+          </ul>
+        </article>
         <article class="container small" id="hear" data-icon="code-circle">
           <header>
             <h2 class="sec-title">Code as Music</h2>
@@ -307,8 +336,8 @@
           <div><h2 class="sec-title">Plugin</h2><p>The Sonic Pi plugin puts a whole live coding studio on a track in your DAW.</p></div>
         </header>
         <div class="plugin-top-offer">
-          <p class="plugin-sale"><span class="sale-tag">Cyber Week sale</span><span class="sale-price"><s aria-label="normally $99">$99</s> <strong>$59</strong></span><span class="sale-ends">40% off until the end of Sunday, 6 December</span></p>
-            <div class="hero-launch"><a class="button medium" href="plugin.html#buy">Buy - $59</a></div>
+          <p class="plugin-sale"><span class="sale-tag">Cyber Week sale</span><span class="sale-price"><s aria-label="normally {{price-before}}">{{price-before}}</s> <strong>{{price}}</strong></span><span class="sale-ends">40% off until the end of Sunday, 6 December</span></p>
+            <div class="hero-launch"><a class="button medium" href="plugin.html#buy">Buy - {{price}}</a></div>
         </div>
         <div class="dl-rows">
           <a class="dl-row main" href="plugin.html">

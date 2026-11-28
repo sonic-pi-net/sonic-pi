@@ -1769,6 +1769,40 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await home.close();
 
       {
+        // The home page's picture, in Code. Music. Live. after the hero (data-wide): on a wide screen the app in a frame,
+        // playing Tilburg 2 with no sound once it is scrolled to (kept in view while it starts: the page puts itself back
+        // at its top as it opens); at a phone's width neither shown nor loaded (the app too small to read, and its
+        // engine 1.7 MB), its still in its place
+        const wide = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+        await wide.goto(BASE + "index.html");
+        await wide.waitForFunction(() => { document.querySelector("#see-it-running .showcase")?.scrollIntoView({ block: "center" }); return document.querySelector("#see-it-running .showcase iframe")?.contentWindow?.document.getElementById("statusbar")?.textContent.trim().startsWith("running"); }, null, { timeout: 60000, polling: 500 }).catch(timedOut);
+        const shown = await wide.evaluate(() => {
+          const w = document.querySelector("#see-it-running .showcase iframe")?.contentWindow;
+          let code = null;
+          for (const el of w?.document.getElementById("main")?.querySelectorAll("*") ?? []) { const cm = el.shadowRoot?.querySelector(".cm-content"); if (cm?.offsetParent) { code = cm.textContent.slice(0, 20); break; } }
+          return { code, offline: !!w && w.spAudioContext instanceof w.OfflineAudioContext, still: !!document.querySelector("#see-it-running .hero-still")?.offsetParent, statements: document.querySelectorAll("#for-whom .facet-list li").length };
+        });
+        check("the home page shows the app in a frame on a wide screen, once scrolled to, playing Tilburg 2 with no press and no sound", shown.code === "# Coded by Sam Aaron" && shown.offline && !shown.still && shown.statements === 4, JSON.stringify(shown));
+        // a view chosen, then Sound on: the piece starts again out loud in the view chosen, not the one it opened on (the
+        // picture, its own data-view the view it opens on, was counted among its view buttons and pressed with Sound on)
+        await wide.click('#see-it-running .showcase-views [data-view="processes"]');
+        await wide.click("#see-it-running .showcase-sound");
+        const kept = await wide.waitForFunction(() => { try { const w = document.querySelector("#see-it-running .showcase iframe")?.contentWindow, pane = w?.document.getElementById("insight-pane"), r = pane?.shadowRoot ?? pane; return w && !(w.spAudioContext instanceof w.OfflineAudioContext) && w.document.getElementById("statusbar")?.textContent.trim().startsWith("running") ? r?.querySelector("[data-view].active")?.dataset.view ?? false : false; } catch { return false; } }, null, { timeout: 60000, polling: 500 }).then((h) => h.jsonValue(), () => null);
+        const host = await wide.evaluate(() => { const h = document.querySelector("#see-it-running .showcase"); return { pressed: h.getAttribute("aria-pressed"), active: h.classList.contains("active") }; });
+        check("a view chosen, Sound on starts the piece out loud in that view; the picture is not one of its own view buttons", kept === "processes" && host.pressed == null && !host.active, JSON.stringify({ view: kept, ...host }));
+        await wide.click("#see-it-running .showcase-sound").catch(() => {});
+        await wide.close();
+        const narrow = await browser.newPage({ ...HTTPS, viewport: { width: 390, height: 844 } });
+        const asked = [];
+        narrow.on("request", (r) => { if (/\/code\.html(\?|#|$)/.test(r.url())) asked.push(r.url()); });
+        await narrow.goto(BASE + "index.html");
+        await narrow.waitForTimeout(3000);
+        const phone = await narrow.evaluate(async () => { const img = document.querySelector("#see-it-running .hero-still img"); await img?.decode().catch(() => {}); return { frame: !!document.querySelector("#see-it-running .showcase iframe"), shown: getComputedStyle(document.querySelector("#see-it-running .showcase-fig")).display !== "none", still: !!img?.naturalWidth && !!img.offsetParent, statements: document.querySelectorAll("#for-whom .facet-list li").length }; });
+        check("at a phone's width the home page's live picture is neither shown nor loaded, its still is in its place, and its four statements are there", !phone.frame && !phone.shown && phone.still && asked.length === 0 && phone.statements === 4, JSON.stringify({ ...phone, asked: asked.length }));
+        await narrow.close();
+      }
+
+      {
         // The plugin page's opening: the app itself in a frame, playing a piece to be looked at (showcase.js, site.js
         // mountShowcase). Silent, with no press; nothing a person does to it reaches it; nothing of it is kept; the
         // page's own buttons say what it shows and whether it is heard.
@@ -2023,7 +2057,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       for (const f of PAGES) {
         await site.goto(BASE + f);
         await site.waitForFunction(() => document.querySelector(".site-body:not([hidden]) .qs-card") || !document.querySelector("pre.sp-card"), null, { timeout: 30000 }).catch(timedOut);
-        await twoFrames(site);   // let the cards render. Not settled(): the home page's facet bar animation restarts every 5 s, so it never settles
+        await twoFrames(site);   // let the cards render
         await site.addScriptTag({ content: axe });
         const v = await site.evaluate(async () => (await window.axe.run(document, { rules: { "color-contrast": { enabled: false }, "meta-viewport": { enabled: false } } })).violations.map((x) => `${x.id} ×${x.nodes.length} (${x.nodes[0].target.join(" ").slice(0, 60)})`));
         if (v.length) found.push(`${f}: ${v.join(", ")}`);

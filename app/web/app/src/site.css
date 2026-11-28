@@ -80,7 +80,6 @@
 #intro .hero-title strong { font-weight: 500; }   /* the site's strong weight (not h1 strong's 400) */
 #intro .hero-title br { display: block; }   /* the two lines as written: "Express yourself", then "with code." */
 #intro .u8 > p.tagline { font-size: var(--t-lead); font-weight: 400; line-height: 1.45; margin-bottom: 1.2em; color: var(--softForeground); max-width: 34em; }
-#intro .facets { font-size: var(--t-ui); }
 #intro .credit { margin: 0 0 1.4em; }
 .ic-page[hidden] { display: none !important; }   /* whatever layout a page takes, hidden is hidden */
 /* the hero's mark, native's splash treatment: the tile in the accent, the glyphs punched through to the page behind
@@ -89,7 +88,6 @@
 .logo-tile { position: relative; display: block; width: 100%; }
 .logo-tile .logo-punched { position: relative; display: block; width: 100%; height: auto; color: var(--HighlightedBackground); }
 .image.logo .logo-mark { display: block; width: 100%; height: auto; color: var(--Foreground); }
-/* About's left column: the mark, then the two ways in beneath it, one above the other; the page scrolls beside them */
 #intro header .image.logo { width: 150px; height: auto; margin: 0 auto 1em; padding: 0; }   /* the mark heads the hero */
 #intro .row { grid-template-columns: 1fr; }
 #intro .u8 { grid-column: 1 / -1; width: auto; }
@@ -110,33 +108,28 @@
 #intro, #intro .u8, #intro header { text-align: center; }
 #intro .u8 > p.tagline { margin-left: auto; margin-right: auto; }
 .ic-main > .wrapper.style1.first { display: block; min-height: 0; padding: 1em 0 3em !important; }   /* the hero starts at the top, close under the page bar; the page flows on */
-/* the four words in a row, all in view: the one whose turn it is takes the accent and a bar fills beneath it for the
-   length of its turn — the timing you can see, an invitation to watch the next — while its line shows below the row;
-   a word pressed takes its turn at once (info.js runs it) */
-.facets { --facet-gap: 18px; max-width: 40em; margin: 0 auto 1.6em; padding: 1.1em 1.4em var(--facet-gap); text-align: center; }   /* the words on the page itself: no panel, so the hero is not a stack of boxes */
-.facet-words { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 0.2em 1.6em; margin: 0; padding: 0; }
-.facet-word { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.25em; padding: 0.15em 0 0.2em; border: none; background: none; font: 600 var(--t-lead)/1.3 var(--prose-font); color: var(--faintText); cursor: pointer; transition: color 0.5s ease; }
-.facet-word .sp-glyph { display: block; width: 32px; height: 32px; background: currentColor; -webkit-mask-image: var(--icon); -webkit-mask-position: center; -webkit-mask-size: contain; -webkit-mask-repeat: no-repeat; mask-image: var(--icon); mask-position: center; mask-size: contain; mask-repeat: no-repeat; }   /* the toolbar's own glyph, in the word's colour */
-.facet-word:hover, .facet-word:focus-visible { color: var(--softForeground); }
-.facet-word.on { color: var(--WindowForeground); }   /* the word lit plainly; its icon and its bar, filling, carry the accent */
-.facet-word.on .sp-glyph { background: var(--HighlightedBackground); }
-/* the bar as far under its word as the bar's tabs' underline is under theirs (style.css #site-nav .ic-tab): 11px from the
-   baseline, 3px thick, on screen at every width. The word's box is its font's height, whose foot is 0.125em below the
-   baseline; the bar comes after the word's gap (0.25em) */
-.facet-word > span { line-height: 1; }
-.facet-bar { position: relative; align-self: stretch; flex: none; height: 3px; margin-top: calc(11px - 0.375em); border-radius: var(--r-pill); background: var(--subtleFill); overflow: hidden; }
-.facet-bar::after { content: ""; position: absolute; inset: 0; transform: scaleX(0); transform-origin: left; background: var(--HighlightedBackground); }   /* grown by a transform, not its width: the compositor's alone, no layout a frame */
-.facet-word.on .facet-bar::after { animation: facet-fill var(--facet-turn, 4.2s) linear forwards; }
-.facets.paused .facet-word.on .facet-bar::after { animation-play-state: paused; }   /* the turn holds where it is while the keyboard's focus is on the words */
-@keyframes facet-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-.facet-lines { display: grid; margin-top: var(--facet-gap);   /* the same room over the line as under it, to the panel's edge: centred between the words and the foot */ font-size: var(--t-lead); font-style: italic; line-height: 1.45; color: var(--Foreground); }
-.facet-line { grid-area: 1 / 1; align-self: center; opacity: 0; transform: translateY(0.3em); transition: opacity 0.7s ease-in, transform 0.7s ease-in; }   /* a line leaves in 0.7s, ending as its word's turn ends; the next arrives over 1.4s, gently, as its word lights (info.js) */
-.facet-line.on { opacity: 1; transform: none; transition: opacity 1.4s cubic-bezier(0.4, 0, 0.2, 1), transform 1.4s cubic-bezier(0.4, 0, 0.2, 1); }
-/* the button to play, under the words: the page's one big ask, in the middle of the eye */
+/* the picture in See It Running, after the hero: the app itself, playing (site.js mountShowcase). A wide screen's only: at a
+   phone's width the app is too small to read (data-wide; it is not loaded there either) */
+#see-it-running .showcase-fig { margin: 0; }
+@media (max-width: 760px) { .showcase-fig:has(> .showcase[data-wide]) { display: none; } }
+.hero-still { display: none; }   /* a phone's (below) */
+/* what Sonic Pi is, and for whom (its own section, after the hero): four words side by side, each the toolbar's own
+   glyph in the accent, the word, and under it whom it is for. Read, not pressed: nothing here looks like a control */
+.facet-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.6em 1.8em; max-width: 760px; margin: 0 auto; padding: 0; list-style: none; text-align: center; }
+.facet-list li { display: flex; flex-direction: column; align-items: center; gap: 0.35em; margin: 0; padding: 0; }
+.facet-list .sp-glyph { width: 32px; height: 32px; margin-bottom: 0.25em; background: var(--HighlightedBackground); -webkit-mask-image: var(--icon); -webkit-mask-position: center; -webkit-mask-size: contain; -webkit-mask-repeat: no-repeat; mask-image: var(--icon); mask-position: center; mask-size: contain; mask-repeat: no-repeat; }
+.facet-list strong { font: 600 var(--t-lead)/1.2 var(--prose-font); color: var(--WindowForeground); }
+.facet-list span { font: 400 var(--t-ui)/1.4 var(--prose-font); color: var(--softForeground); text-wrap: balance; }
+/* the button to play, under the tagline: the page's one big ask, in the middle of the eye */
 #intro .u8 > p { font-size: var(--t-lead); line-height: 1.5; max-width: 34em; margin: 0 auto; text-align: center; color: var(--softForeground); }   /* the tagline's size (#intro .tagline) */
 .hero-launch { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; margin: 2.2em 0 0; }   /* the way in; the ask follows the code (info.js) */
 /* the opening view: the words, and the code — stacked, or side by side once the page is wide enough for both */
-.hero-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5em; }   /* the hero ends before the code begins: room enough to read as two things */
+.hero-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5em; }
+/* the hero is the first screen: the mark, the words and the three ways in, centred in what the bars above and the
+   status line below leave of it, all but the foot of the screen: there the next section's title shows (Code. Music.
+   Live.), an invitation to scroll, and its picture starts just below the fold. 278px: the bars and the status line
+   (about 125px), the grid's gap (5em), and the title's room (about 70px) */
+.hero-grid > .hero-words { min-height: calc(100dvh - 278px); display: flex; flex-direction: column; justify-content: center; }   /* the hero ends before the code begins: room enough to read as two things */
 .hero-grid #hear { max-width: 760px; width: 100%; margin: 0 auto; }
 .hero-grid #hear header { margin-bottom: 1.2em; }
 .ic-open-source .button { display: inline-flex; align-items: center; gap: 10px; }
@@ -152,16 +145,22 @@
 .hero-support { display: inline-flex; align-items: center; gap: 7px; padding: 0.55em 1em; border: 2px solid var(--Button); border-radius: var(--r-m); color: var(--WindowForeground); font: 600 var(--t-ui) var(--prose-font); text-decoration: none; }
 .hero-support .tb-icon { width: 18px; height: 18px; color: var(--HighlightedBackground); }
 .hero-support:hover, .hero-support:focus-visible { border-color: var(--HoverButton); color: var(--HoverButton); outline: none; }
-#intro .facets { margin-bottom: 0; }
-#intro .hero-launch { margin-top: 1.1em; gap: 10px; }   /* Launch, the app and the link close under the panel: one group, not three */
-/* under Launch, one quiet line: the app, the marks of where it runs beside its words. Launch is the one button */
-.hero-alt { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 20px; }
-.hero-app { display: inline-flex; align-items: center; gap: 8px; color: var(--mutedForeground); font: 600 var(--t-small)/1.3 var(--prose-font); text-decoration: none; }
-.hero-oses { display: inline-flex; gap: 6px; }
-.hero-oses .tb-icon { width: 15px; height: 15px; }
-.hero-app:hover, .hero-app:focus-visible { color: var(--HoverButton); }
-.hero-app { padding: 4px 0; margin: -4px 0; }
-.hero-app { flex-direction: column; gap: 4px; }   /* where it runs, then the words directly under */   /* 24px tall to the touch (WCAG 2.5.8), in the space it had */
+#intro .hero-launch { margin-top: 1.4em; }   /* the ways in, close under the tagline */
+/* the three ways to have Sonic Pi, alike: the same button, the same size, side by side; each its name, and a few words
+   on where it runs under it */
+.hero-ways { flex-direction: row; flex-wrap: wrap; align-items: stretch; gap: 12px; }
+#intro .hero-ways .button { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 0.2em; flex: 0 1 14em; margin: 0; padding: 0.75em 1em; line-height: 1.2; text-align: center; }
+/* the app and the plugin, either side of Web: the site's unfilled button (shared.css: the button's grey edge, the
+   text's colour, as the view buttons under the picture are), their icons in the accent; Web the filled one */
+#intro .hero-ways .way-outline { background: none; border-color: var(--Button); color: var(--WindowForeground) !important; }
+#intro .hero-ways .way-outline .way-icon { color: var(--HighlightedBackground); }
+@media (hover: hover) { #intro .hero-ways .way-outline:hover { background: none; border-color: var(--HoverButton); color: var(--HoverButton) !important; } }
+#intro .hero-ways .way-outline:focus-visible { background: none; border-color: var(--HoverButton); color: var(--HoverButton) !important; }
+.hero-ways .way-icon { display: block; line-height: 0; }
+.hero-ways .way-icon .tb-icon { width: 24px; height: 24px; }   /* the left list's own icons: Web, the app, the plugin */
+.hero-ways .way-name { font-weight: 700; }
+.hero-ways .way-what { font-size: var(--t-small); font-weight: 400; }
+.hero-ways .way-price { margin-top: 0.3em; font-size: var(--t-small); font-weight: 700; letter-spacing: 0.02em; }   /* what it costs, last: Free, Free, the plugin's price */
 /* the supporters' strip at a page's foot: a title, the line, the button */
 .ic-support h2 { margin: 0 0 0.4em; font-size: var(--t-title); font-weight: 700; color: var(--WindowForeground); }
 .ic-support .button { display: inline-block; margin-top: 1.2em; }
@@ -237,17 +236,17 @@ a.way-web:hover .button { background: var(--HoverButton); border-color: var(--Ho
   :is(#connectivity, #web-or-app) .conn-note { white-space: normal; }
   #intro .hero-title { font-size: var(--t-title); line-height: 1.15; margin: 0.2em 0 0.45em; }
   #intro .u8 > p.tagline { font-size: var(--t-ui); line-height: 1.4; margin: 0 auto 0.6em; max-width: 30ch; }
-  #intro .facets { --facet-gap: 14px; margin: 1.2em 0; padding: 0.9em 0.6em var(--facet-gap); }
-  .facet-words { gap: 0.2em 0.9em; }   /* the four words on one row at a phone's width */
-  .facet-word { font-size: var(--t-ui); }
-  .facet-word .sp-glyph { width: 26px; height: 26px; }
-  .facet-lines { font-size: var(--t-ui); }
-  #intro .facet-words { justify-content: center; gap: 0 0.9em; }
-  #intro .facet-word { font-size: var(--t-ui); }
-  #intro .facet-word .sp-glyph { width: 26px; height: 26px; }
-  #intro .facet-lines { font-size: var(--t-ui); }   /* as tall as its longest line (the lines share one cell), each centred in it: the same room above a short one as below */
-  #intro .credit { display: none; }
   #intro header .image.logo { width: 110px; margin: 0 auto 0.8em; }
+  .facet-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4em 1em; }   /* two by two at a phone's width */
+  /* at a phone's width still side by side: three small tiles, "Sonic Pi" small over the name, the words on where it
+     runs left for the page each leads to */
+  .hero-ways { flex-wrap: nowrap; gap: 8px; }
+  #intro .hero-ways .button { flex: 1 1 0; min-width: 0; padding: 0.55em 0.4em; }
+  .hero-ways .way-sp { display: block; font-size: var(--t-small); font-weight: 600; }
+  .hero-ways .way-what { display: none; }
+  .hero-still { display: block; margin: 0; border: 2px solid var(--softForeground); border-radius: var(--r-m); overflow: hidden; }   /* framed as the live picture is (.showcase: its text colour), whatever state a tap leaves the link in */
+  .hero-still img { display: block; width: 100%; height: auto; }
+  #intro .credit { display: none; }
   .ways { margin-top: 10px; }
 }
 
@@ -433,7 +432,7 @@ a.way-web:hover .button { background: var(--HoverButton); border-color: var(--Ho
 .showcase-sound:hover span, .showcase-sound:focus-visible span, .showcase.sounding .showcase-sound span { opacity: 1; }
 @media (hover: none) { .showcase-sound span { opacity: 1; } }   /* nothing to point with: the label is there */
 .showcase-views { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5em; margin: 0.9em 0 0.6em; }
-.showcase-fig figcaption { font-size: var(--t-small); opacity: 0.8; }
+.showcase-fig figcaption { font-size: var(--t-small); opacity: 0.8; text-wrap: balance; }
 /* a phone: a row of chips stays one row. The preview's five fit it, at the small chip's size and sharing its width;
    a card's choices that do not fit are reached by swiping the row along. The preview's label is a speaker in its
    corner (crossed while silent), outlined in the accent over a veil of the page's ground so the picture shows

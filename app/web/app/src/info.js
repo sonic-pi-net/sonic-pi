@@ -125,7 +125,7 @@ export function createInfo(card, hooks) {
     }
     const moved = current && current !== p;
     if (current !== p) {
-      if (current) { current.fold?.closeFold?.(); current.body.hidden = true; current.stage?.stop(); }   // its list shut as it goes: the next page opens on itself
+      if (current) { current.fold?.closeFold?.(); current.body.hidden = true; }   // its list shut as it goes: the next page opens on itself
       p.body.hidden = false;
       current = p;
       document.title = p.title;
@@ -148,7 +148,7 @@ export function createInfo(card, hooks) {
   function adopt(body, key, title = document.title) {
     const page = body.querySelector(".ic-page");
     const main = page.querySelector(".ic-main");
-    const p = { key, body, page, title, main: page.querySelector("main, [role=main]"), mounts: [], looks: [], fold: null, stage: null, bare: null, settled: false, ready: null };
+    const p = { key, body, page, title, main: page.querySelector("main, [role=main]"), mounts: [], looks: [], fold: null, bare: null, settled: false, ready: null };
     let menu = null;
 
     // the page's list: lit as the page scrolls; picked, the page goes there
@@ -199,33 +199,6 @@ export function createInfo(card, hooks) {
     for (const m of page.querySelectorAll(".showcase")) mountShowcase(m, document);
     // several programs in one card, one chosen at a time (the plugin page's)
     for (const m of page.querySelectorAll(".sp-ways:not(.midi-keys)")) p.mounts.push(mountWays(m, hooks, host, document).deck);
-
-    // the hero's words: they take turns while the hero is on show; a word pressed takes its turn now and the turns go
-    // on from it. They hold still while the keyboard's focus is on them (only a visible focus: a click leaves one
-    // behind in some browsers, and the pointer does not stop them)
-    const facets = page.querySelector(".facets");
-    if (facets) {
-      const words = [...facets.querySelectorAll(".facet-word")], lines = [...facets.querySelectorAll(".facet-line")];
-      const TURN = 5000, LEAVE = 700, still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;   // a turn; how long a line takes to leave (site.css .facet-line)
-      let i = 0, leaving = 0, next = 0, running = false, paused = false;
-      facets.style.setProperty("--facet-turn", `${TURN}ms`);
-      // a word's line arrives as the word lights, stays its turn, and leaves in the turn's last moments, gone as the
-      // bar fills: the next word lights with nothing left to wait for
-      const turn = (k) => {
-        i = k;
-        words.forEach((w, j) => { const on = j === k; w.classList.toggle("on", on); w.setAttribute("aria-pressed", String(on)); if (on) { const b = w.querySelector(".facet-bar"); b.replaceWith(b.cloneNode(true)); } });   // a fresh bar: the fill starts again
-        lines.forEach((l, j) => l.classList.toggle("on", j === k));
-        clearTimeout(leaving); clearTimeout(next);
-        if (!running || still || paused) return;
-        leaving = setTimeout(() => lines[k]?.classList.remove("on"), TURN - LEAVE);
-        next = setTimeout(() => turn((i + 1) % words.length), TURN);
-      };
-      words.forEach((w, k) => w.addEventListener("click", () => turn(k)));
-      const pause = (on) => { if (paused === on) return; paused = on; facets.classList.toggle("paused", on); if (!on) turn(i); else { clearTimeout(leaving); clearTimeout(next); lines[i]?.classList.add("on"); } };
-      facets.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) pause(true); });
-      facets.addEventListener("focusout", (e) => { if (!facets.contains(e.relatedTarget)) pause(false); });
-      p.stage = { start() { running = true; turn(i); }, stop() { running = false; clearTimeout(leaving); clearTimeout(next); } };
-    }
 
     // the examples: the hero's one, and the Examples page's, by level
     // a live synth (the home page's, under Code. Music. Live.): the docs pane's instrument, in place of its static words
@@ -281,7 +254,6 @@ export function createInfo(card, hooks) {
    *  Returns false if another page change (visit) happened before it finished. */
   async function show(id, v) {
     const p = current;
-    p.stage?.start();
     p.settled = false;
     aiming++;   // stop any section correction still running from an earlier visit (toSection)
     const target = id ? document.getElementById(id) : null;
@@ -487,10 +459,10 @@ export function createInfo(card, hooks) {
     revealContents() { const a = side()?.querySelector(".active"); a?.scrollIntoView({ block: "center", behavior: "smooth" }); a?.focus({ preventScroll: true }); },
     /** The page's next or previous entry (by 1 or -1), or a group's first: the page bar's ‹ › and line. */
     stepContents, contentsGroup, contentsItem: (k) => contentsItem(k),
-    /** The card put away (the editor showing): the stage rests, the address is the editor's, and Code is the tab lit */
-    blur() { visit++; aiming++; current.stage?.stop(); current.settled = false; lightTab("code"); },
+    /** The card put away (the editor showing): the address is the editor's, and Code is the tab lit */
+    blur() { visit++; aiming++; current.settled = false; lightTab("code"); },
     /** The page is showing again. */
-    focus() { current.stage?.start(); lightTab(current.key); },
+    focus() { lightTab(current.key); },
     get current() { return current.key; },
     /** The other tabs' pages fetched ahead (a few tens of kilobytes each), so a first visit to one is not a wait on the
      *  network, only its making live (adopt). Not where the browser has been asked to save data. */
