@@ -591,6 +591,32 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await page.waitForFunction(() => document.getElementById("status-jobs").textContent === "", null, { timeout: 30000 }).catch(timedOut);
     check("Stop stops everything", (await page.locator("#status-jobs").textContent()) === "");
 
+    // The piano's samples are not in the engine: the page loads etc/buffers/piano-wavetable.wav, the file the
+    // desktop app and the plugin load too, and hands it to the piano (web/sonic_pi.js pianoTable). Without it
+    // :piano is silent, and nothing says so. Silence first, so what is heard after is the piano's.
+    const pianoFrom = [];
+    page.context().on("request", (r) => { if (/piano[-_]wavetable/.test(r.url())) pianoFrom.push(new URL(r.url()).pathname); });
+    await page.evaluate(() => {
+      const e = window.sonicPi.engine, tap = Object.assign(e.audioContext.createAnalyser(), { fftSize: 16384, smoothingTimeConstant: 0 });
+      e.node.connect(tap);
+      window.__pianoPeak = () => {
+        const buf = new Float32Array(16384);
+        tap.getFloatTimeDomainData(buf);
+        let peak = 0;
+        for (const v of buf) peak = Math.max(peak, Math.abs(v));
+        return peak;
+      };
+    });
+    const quiet = await page.waitForFunction(() => window.__pianoPeak() <= 0.001, null, { timeout: 5000 }).then(() => true, () => false);
+    await setCode("live_loop :keys do\n  use_synth :piano\n  play 70\n  sleep 1\nend");
+    await page.click("#btn-run");
+    const piano = await page.waitForFunction(() => { const p = window.__pianoPeak(); return p > 0.02 ? p : false; }, null, { timeout: 15000 })
+      .then((h) => h.jsonValue(), () => page.evaluate(() => window.__pianoPeak()));
+    await page.click("#btn-stop");
+    const pianoHeard = { quiet, piano: +piano.toFixed(3), from: pianoFrom };
+    check("the piano plays, from the one sample table every Sonic Pi loads (etc/buffers)",
+      quiet && piano > 0.02 && pianoFrom.length === 1 && pianoFrom[0].endsWith("/buffers/piano-wavetable.wav"), JSON.stringify(pianoHeard));
+
     // an alias plays another synth's synthdef (:sine is sonic-pi-beep): what is loaded ahead of a run is what the
     // runtime says each name plays, not a name made from the symbol, which would be a 404 and an error card
     defURLs.length = 0;

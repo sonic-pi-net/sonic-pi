@@ -78,11 +78,11 @@ if build_hosts_plugins; then
     [ -f "${resources}/${required}" ] || die "Required runtime file missing after stage: Resources/${required}"
 fi
 
-# The :piano synth needs its wavetable asset (built-copied from the SuperSonic
-# submodule). Not fatal — :piano degrades to silence — but warn loudly since
-# its absence means a headline synth ships mute.
-if [ ! -f "${resources}/app/server/native/piano_wavetable.dat" ]; then
-    log_info "  WARNING: piano_wavetable.dat missing — :piano will be silent in this build"
+# The :piano synth needs its sample table (etc/buffers, copied with etc above).
+# Not fatal — :piano degrades to silence — but warn loudly since its absence
+# means a headline synth ships mute.
+if [ ! -f "${resources}/etc/buffers/piano-wavetable.wav" ]; then
+    log_info "  WARNING: etc/buffers/piano-wavetable.wav missing — :piano will be silent in this build"
 fi
 
 # Finder debris never ships: strip it from the whole staged bundle before

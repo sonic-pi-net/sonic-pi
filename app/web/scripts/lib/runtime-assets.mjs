@@ -215,6 +215,8 @@ export function copyRuntime(ROOT, OUT) {
   for (const f of ["sp_runtime.mjs", "sp_runtime.wasm", "sp_share.mjs", "sp_share.wasm"]) fs.copyFileSync(path.join(built, f), path.join(OUT, "runtime", f));   // the runtime, and the share link's codec
   fs.mkdirSync(path.join(OUT, "buffers"), { recursive: true });
   for (const f of TABLES) fs.writeFileSync(path.join(OUT, "buffers", f), trimTable(fs.readFileSync(path.join(ROOT, "../../etc/buffers", f))));
+  // the piano's sample table as it is, the file the desktop app and the plugin load (web/sonic_pi.js pianoTable)
+  fs.copyFileSync(path.join(ROOT, "../../etc/buffers/piano-wavetable.wav"), path.join(OUT, "buffers/piano-wavetable.wav"));
   fs.writeFileSync(path.join(OUT, "samples.json"), samplesJSON(ROOT));
   return true;
 }

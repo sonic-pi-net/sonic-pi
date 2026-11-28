@@ -7,6 +7,7 @@
 *.bat text eol=crlf
 *.cmd text eol=crlf
 
-# The piano wavetable (app/external/piano) is raw little-endian int16 PCM.
-# Named explicitly so no autocrlf setting can ever treat it as text.
+# Raw data and audio, among them the piano's sample table (etc/buffers): named
+# explicitly so no autocrlf setting can ever treat one as text.
 *.dat binary
+*.wav binary

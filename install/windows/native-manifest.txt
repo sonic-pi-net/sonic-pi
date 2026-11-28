@@ -20,7 +20,6 @@
 Sonic Pi - SuperSonic.exe
 plugins: Sonic Pi - Plugins.exe
 aubio_onset.exe
-piano_wavetable.dat
 
 # MSVC runtime - engine imports msvcp140/msvcp140_atomic_wait/vcruntime140;
 # the companions ship as a set with the redist

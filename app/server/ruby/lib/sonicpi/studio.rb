@@ -149,37 +149,19 @@ module SonicPi
 
     # The :piano synth's sample table reaches the plugin the way a sample
     # reaches the engine: as a buffer, which /supersonic/piano/wavetable points
-    # the plugin at. The asset ships as raw 16-bit integers and the engine
-    # reads audio files, so it is given a WAV header once, in the user's
-    # Sonic Pi directory (the app's own tree may be read-only).
+    # the plugin at. The plugin keeps its own copy, so the buffer goes again.
+    # The Sonic Pi plugin loads the same file (app/plugin/core/instance.cpp),
+    # and so does the web (app/web/web/sonic_pi.js).
     def load_piano_wavetable
-      dat = Paths.piano_wavetable_path
-      unless File.exist?(dat)
-        message "Piano wavetable not found at #{dat} — :piano will be silent"
+      wav = Paths.piano_wavetable_path
+      unless File.exist?(wav)
+        message "Piano wavetable not found at #{wav} — :piano will be silent"
         return
       end
-      cache = File.join(Paths.home_dir_path, "cache")
-      FileUtils.mkdir_p(cache)
-      wav = File.join(cache, "piano_wavetable.wav")
-      Studio.write_piano_wavetable_wav(dat, wav)
       buf = @server.buffer_alloc_read(wav)
       buf.wait_for_allocation
       @server.piano_wavetable(buf)
       @server.buffer_free(buf)
-    end
-
-    # The raw table as a mono 16-bit WAV, rewritten only when the asset is
-    # newer than the last copy. The rate is nominal: the plugin indexes the
-    # table itself and never asks.
-    def self.write_piano_wavetable_wav(dat, wav)
-      return wav if File.exist?(wav) && File.mtime(wav) >= File.mtime(dat)
-      data = File.binread(dat)
-      rate = 44100
-      header = ["RIFF", 36 + data.bytesize, "WAVE",
-                "fmt ", 16, 1, 1, rate, rate * 2, 2, 16,
-                "data", data.bytesize].pack("a4Va4a4VvvVVvva4V")
-      File.binwrite(wav, header + data)
-      wav
     end
 
     def init_studio

@@ -11,55 +11,33 @@
 # notice is included.
 #++
 
-# The :piano wavetable ships as raw 16-bit integers and reaches the engine as
-# an audio file. The header written around it has to be one the engine's
-# codecs read as exactly the samples the asset holds.
+# The :piano synth's sample table ships as a WAV in etc/buffers, which the
+# engine reads as it reads any sample, and which the desktop app, the plugin
+# and the web all load. The plugin indexes the table itself (by the keygroup
+# offsets in the engine's mdaPiano_sc3.h), so the file has to be exactly its
+# samples: mono 16-bit PCM, every one of them, and nothing else.
 require_relative "./setup_test"
-require_relative "../lib/sonicpi/studio"
-require 'tmpdir'
+require_relative "../paths"
 
 module SonicPi
   class PianoWavetableTester < Minitest::Test
-    def with_asset
-      Dir.mktmpdir do |dir|
-        dat = File.join(dir, "piano_wavetable.dat")
-        samples = (0...1000).map { |i| ((i * 37) % 65536) - 32768 }
-        File.binwrite(dat, samples.pack("s<*"))
-        yield dir, dat, samples
-      end
+    SAMPLES = 586_349
+
+    def test_the_table_is_where_the_studio_looks_for_it
+      assert File.exist?(Paths.piano_wavetable_path), "no piano table at #{Paths.piano_wavetable_path}"
     end
 
-    def test_the_wav_wraps_the_samples_unchanged
-      with_asset do |dir, dat, samples|
-        wav = Studio.write_piano_wavetable_wav(dat, File.join(dir, "out.wav"))
-        bytes = File.binread(wav)
-        assert_equal "RIFF", bytes[0, 4]
-        assert_equal "WAVE", bytes[8, 4]
-        assert_equal "fmt ", bytes[12, 4]
-        fmt = bytes[20, 16].unpack("vvVVvv")
-        assert_equal [1, 1], fmt[0, 2], "PCM, mono"
-        assert_equal 16, fmt[5], "16-bit"
-        assert_equal "data", bytes[36, 4]
-        assert_equal samples.size * 2, bytes[40, 4].unpack1("V")
-        assert_equal samples, bytes[44..].unpack("s<*")
-        assert_equal bytes.bytesize - 8, bytes[4, 4].unpack1("V")
-      end
-    end
-
-    def test_a_current_wav_is_left_alone_and_a_stale_one_rewritten
-      with_asset do |dir, dat, samples|
-        wav = File.join(dir, "out.wav")
-        Studio.write_piano_wavetable_wav(dat, wav)
-        first = File.mtime(wav)
-        sleep 0.01
-        Studio.write_piano_wavetable_wav(dat, wav)
-        assert_equal first, File.mtime(wav), "rewritten though nothing changed"
-
-        File.binwrite(dat, (samples + [7]).pack("s<*"))
-        File.utime(Time.now + 5, Time.now + 5, dat)
-        Studio.write_piano_wavetable_wav(dat, wav)
-        assert_equal samples.size + 1, (File.binread(wav).bytesize - 44) / 2
-      end
+    def test_the_table_is_every_sample_as_mono_16_bit_pcm
+      bytes = File.binread(Paths.piano_wavetable_path)
+      assert_equal "RIFF", bytes[0, 4]
+      assert_equal bytes.bytesize - 8, bytes[4, 4].unpack1("V")
+      assert_equal "WAVE", bytes[8, 4]
+      assert_equal "fmt ", bytes[12, 4]
+      assert_equal [1, 1], bytes[20, 4].unpack("vv"), "PCM, mono"
+      assert_equal 16, bytes[34, 2].unpack1("v"), "16-bit"
+      assert_equal "data", bytes[36, 4]
+      assert_equal SAMPLES * 2, bytes[40, 4].unpack1("V")
+      assert_equal 44 + SAMPLES * 2, bytes.bytesize, "nothing after the samples"
     end
   end
 end

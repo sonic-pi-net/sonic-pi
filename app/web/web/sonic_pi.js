@@ -49,8 +49,10 @@ export function oscSchedule(time, address, args) {
 // Sonic Pi's synthdefs served beside the app, and which of them are loaded from here rather than the CDN (bootEngine)
 const OWN_SYNTHDEFS = new URL("./synthdefs/", import.meta.url).href;
 let ownSynthdefs = null;
-// Sonic Pi's random streams, beside the app (runtime.js loadRuntime): the white one is also the studio's rand_buf
+// Sonic Pi's random streams, beside the app (runtime.js loadRuntime): the white one is also the studio's rand_buf.
+// And the piano's sample table (pianoTable), copied there by the build (scripts/lib/runtime-assets.mjs copyRuntime)
 const OWN_BUFFERS = new URL("./buffers/", import.meta.url).href;
+const PIANO_TABLE = "piano-wavetable.wav";
 const sampleName = (file) => String(file).split("/").pop().replace(/\.[^.]+$/, "");   // bd_haus.flac: bd_haus
 
 /** SuperSonic, from where version.json says it is (runtime.js supersonicInfo), playing Sonic Pi's own synthdefs. */
@@ -278,29 +280,25 @@ export class Bridge {
 
   /**
    * The :piano synth's sample table, as native's Studio#load_piano_wavetable:
-   * MdaPiano's ~1.1MB table lives outside the engine, so it goes in the way a
-   * sample does — the raw 16-bit integers given a WAV header, into a buffer —
-   * and /supersonic/piano/wavetable points the plugin at that buffer, which
+   * MdaPiano's ~1.1MB table lives outside the engine, in the one file the
+   * desktop app and the plugin load too (etc/buffers/piano-wavetable.wav), so
+   * it goes in the way a sample does, into a buffer, and
+   * /supersonic/piano/wavetable points the plugin at that buffer, which
    * copies it; the buffer goes again once the engine says /done. Until then
    * :piano is silent. Loaded once, the first time a program wants the synth.
    */
   pianoTable() {
     this.#piano ??= (async () => {
-      const res = await fetch("data/piano_wavetable.dat");
-      if (!res.ok) throw new Error(`piano_wavetable.dat: ${res.status}`);
-      const data = new Uint8Array(await res.arrayBuffer());
-      // the header rate is nominal (the plugin indexes the table itself), but the browser decodes a
-      // sample to the context rate: at any other rate it would resample, and stretch the table
+      const res = await fetch(new URL(PIANO_TABLE, OWN_BUFFERS));
+      if (!res.ok) throw new Error(`${PIANO_TABLE}: ${res.status}`);
+      const wav = await res.arrayBuffer(), v = new DataView(wav);
+      // the header's rate is nominal (the plugin indexes the table itself), but the browser decodes a sample to
+      // the context's rate: at any other it would resample, and stretch the table. So the header is given the
+      // context's: a plain 44-byte one, its rate at 24 and its bytes a second at 28 (etc/buffers/README.md)
       const rate = Math.round(this.#engine.audioContext?.sampleRate ?? 44100);
-      const wav = new Uint8Array(44 + data.length), v = new DataView(wav.buffer);
-      const str = (o, t) => { for (let i = 0; i < t.length; i++) wav[o + i] = t.charCodeAt(i); };
-      str(0, "RIFF"); v.setUint32(4, 36 + data.length, true); str(8, "WAVE");
-      str(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-      v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
-      str(36, "data"); v.setUint32(40, data.length, true);
-      wav.set(data, 44);
+      v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
       const bufnum = this.#nextOwnBuffer--;
-      await this.#engine.loadSample(bufnum, wav.buffer);
+      await this.#engine.loadSample(bufnum, wav);
       const answered = new Promise((resolve) => {
         const h = (m) => { if ((m?.[0] === "/done" || m?.[0] === "/fail") && m?.[1] === "/supersonic/piano/wavetable") { this.#engine.off?.("in", h); resolve(m[0] === "/done"); } };
         this.#engine.on?.("in", h);

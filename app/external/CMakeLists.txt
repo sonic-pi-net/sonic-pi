@@ -235,21 +235,6 @@ if(CMAKE_CONFIGURATION_TYPES)
 else()
     set(SUPERSONIC_OUT_DIR "${BINARY_DIR}")
 endif()
-#
-# The piano wavetable is OURS (external/piano — see its README). The engine
-# carries no table at all: MdaPiano is handed one at runtime through
-# /supersonic/piano/wavetable, from a buffer the client loaded like any
-# sample, so which table the piano plays is the client's business. The studio
-# does that at boot (Studio#load_piano_wavetable), reading the file from
-# beside the engine binary, which is what this copy puts there.
-# Still guarded: a tree without the asset configures, and :piano is silent.
-set(_ss_piano "${CMAKE_CURRENT_LIST_DIR}/piano/piano_wavetable.dat")
-if(EXISTS "${_ss_piano}")
-    set(_ss_piano_cmd COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${_ss_piano}" ${CMAKE_CURRENT_SOURCE_DIR}/../server/native/piano_wavetable.dat)
-else()
-    set(_ss_piano_cmd "")
-endif()
 
 # The bridge is built under its shipped name already (clockwork sets
 # OUTPUT_NAME from CLOCKWORK_PLUGIN_BRIDGE_NAME) and lands beside the engine binary,
@@ -294,8 +279,7 @@ add_custom_target(copy_supersonic ALL
         ${SUPERSONIC_OUT_DIR}/${SUPERSONIC_BUILD_NAME}
         ${CMAKE_CURRENT_SOURCE_DIR}/../server/native/${SUPERSONIC_NATIVE_NAME}
     ${_ss_bridge_cmd}
-    ${_ss_piano_cmd}
-    COMMENT "Copying SuperSonic, the plugin bridge and the piano wavetable to server/native/"
+    COMMENT "Copying SuperSonic and the plugin bridge to server/native/"
     DEPENDS supersonic
 )
 

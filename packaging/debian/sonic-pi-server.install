@@ -8,7 +8,6 @@ app/server/ruby/vendor/titleize-*                                  usr/lib/sonic
 
 app/server/native/sonic-pi-supersonic                              usr/lib/sonic-pi/app/server/native/
 app/server/native/aubio_onset                                      usr/lib/sonic-pi/app/server/native/
-app/server/native/piano_wavetable.dat                              usr/lib/sonic-pi/app/server/native/
 
 etc/examples                                                       usr/share/sonic-pi
 etc/snippets                                                       usr/share/sonic-pi

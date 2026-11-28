@@ -52,13 +52,18 @@ fn render_stereo(instance: &Instance, blocks: usize, input: Option<f64>) -> (Vec
 /// it), so this needs no waiting and takes the same number of buffers every time. The limit only stops a run in
 /// which loading never finishes.
 fn render_until_loaded(instance: &Instance) -> usize {
+    render_until_loaded_in(instance, BLOCK)
+}
+
+/// The same, in buffers of `frames`.
+fn render_until_loaded_in(instance: &Instance, frames: usize) -> usize {
     for buffers in 1..=100_000 {
-        render(instance, 1);
+        render_in(instance, frames, &[frames]);
         if instance.loading() == 0 {
             return buffers;
         }
     }
-    panic!("the instance was still loading after 100,000 buffers");
+    panic!("the instance was still loading after 100,000 buffers of {frames} frames");
 }
 
 fn seconds(s: f64) -> usize {
@@ -176,6 +181,88 @@ fn the_built_in_synthdefs_load_and_a_synth_sounds_when_the_host_renders_big_buff
         out.extend_from_slice(&left);
     }
     assert!(peak(&out) > 0.1, "the beep after loading peaked at {}", peak(&out));
+}
+
+// ── The piano ─────────────────────────────────────────────────────────────────
+
+/// As it was played in Ableton Live when the piano was found silent.
+const PIANO: &str = "use_synth :piano\nplay 70\n";
+/// Note 70's pitch, in Hz.
+const NOTE_70: f64 = 466.16;
+
+/// The piano's samples are not inside the engine (SuperSonic keeps them out of its binary, for the boards too small
+/// to hold them): until they are handed to it, :piano plays silence. The desktop app's server hands them over at
+/// boot; until 28 November 2026 the plugin did not, and the piano was silent in every DAW. And at its pitch: a table
+/// stretched on its way in (resampled to the engine's rate) would be read in the wrong places.
+#[test]
+fn the_piano_sounds_at_its_pitch() {
+    let instance = offline();
+    render_until_loaded(&instance);
+    instance.run(PIANO);
+    let out = render(&instance, seconds(1.0));
+    let starts = onsets(&out);
+    assert_eq!(starts.len(), 1, "one note: peak {}", peak(&out));
+    let pitch = frequency(&out[starts[0] + 4_800..starts[0] + 28_800]);
+    assert!((pitch - NOTE_70).abs() < NOTE_70 * 0.02, "note 70 plays at {pitch:.1} Hz, not {NOTE_70}");
+}
+
+/// A piano note played the moment the plugin starts, before its samples are in, waits for them as a sound waits for
+/// its synthdef: it plays late, not silent.
+#[test]
+fn a_piano_note_played_as_the_plugin_starts_waits_for_its_samples() {
+    let instance = offline();
+    instance.run(PIANO);
+    let out = render(&instance, seconds(2.0));
+    assert_eq!(onsets(&out).len(), 1, "one note: peak {}", peak(&out));
+}
+
+/// A new sample rate rebuilds the engine, and the new one has no piano table: the plugin hands it over again.
+#[test]
+fn the_piano_sounds_after_a_new_sample_rate() {
+    let instance = offline();
+    render_until_loaded(&instance);
+    assert!(instance.reconfigure(44_100.0, BLOCK as u32), "the instance takes the new rate");
+    render_until_loaded(&instance);
+    instance.run(PIANO);
+    let out = render(&instance, seconds(1.0));
+    assert_eq!(onsets(&out).len(), 1, "one note after the new rate: peak {}", peak(&out));
+}
+
+/// A host that renders 4096 frames at a time once filled the plugin's command ring with synthdefs as they loaded
+/// (the_built_in_synthdefs_load_and_a_synth_sounds_when_the_host_renders_big_buffers). The piano's hand-over goes
+/// into the same ring, at the same time, and a ring with no room refuses it ("ring full"): sent again, not lost.
+#[test]
+fn the_piano_sounds_when_the_host_renders_big_buffers() {
+    const BIG: usize = 4096;
+    let instance = Instance::offline(RATE, BIG as u32, &resources(), ORIGIN).expect("an offline instance");
+    let heard = listening(&instance);
+    render_until_loaded_in(&instance, BIG);
+    instance.run(PIANO);
+    let out = render_in(&instance, 48_000, &[BIG]);
+    deaf(&instance);
+    assert!(errors(&heard).is_empty(), "{:?}", errors(&heard));
+    assert!(logged(&heard, "ring full").is_none(), "{:?}", logged(&heard, "ring full"));
+    assert_eq!(onsets(&out).len(), 1, "one note: peak {}", peak(&out));
+}
+
+/// The new rate can come at any point of the loading (REAPER opens its audio device as a project loads): while the
+/// table is read, while it is handed to the piano, or once it is in. For each buffer of the loading in turn, the
+/// rebuild comes after it, and the piano still sounds, with no error.
+#[test]
+fn a_new_sample_rate_at_any_point_of_the_loading_keeps_the_piano() {
+    let loading = render_until_loaded(&offline());
+    for before in 0..=loading {
+        let instance = offline();
+        let heard = listening(&instance);
+        render(&instance, before);
+        assert!(instance.reconfigure(44_100.0, BLOCK as u32), "the instance takes the new rate");
+        render_until_loaded(&instance);
+        instance.run(PIANO);
+        let out = render(&instance, seconds(1.0));
+        deaf(&instance);
+        assert!(errors(&heard).is_empty(), "rebuilt after {before} of {loading} buffers: {:?}", errors(&heard));
+        assert_eq!(onsets(&out).len(), 1, "rebuilt after {before} of {loading} buffers: peak {}", peak(&out));
+    }
 }
 
 #[test]
@@ -462,6 +549,14 @@ fn deaf(instance: &Instance) {
     unsafe { instance.listen(None, std::ptr::null_mut()) };
 }
 
+/// The errors the player was shown.
+fn errors(heard: &Heard) -> Vec<String> {
+    heard.0.lock().unwrap().iter()
+        .filter(|(kind, _)| *kind == sonic_pi_plugin::instance::SAYS_ERROR)
+        .map(|(_, b)| String::from_utf8_lossy(b).into_owned())
+        .collect()
+}
+
 /// The job number of the first run the instance reported.
 fn job_of(heard: &Heard) -> i32 {
     heard.0.lock().unwrap().iter()
@@ -553,11 +648,7 @@ fn a_new_sample_rate_while_the_synths_load_does_not_lose_them() {
     instance.run(LAST);
     let zawa = render(&instance, seconds(1.0));
     deaf(&instance);
-    let errors: Vec<String> = heard.0.lock().unwrap().iter()
-        .filter(|(kind, _)| *kind == sonic_pi_plugin::instance::SAYS_ERROR)
-        .map(|(_, b)| String::from_utf8_lossy(b).into_owned())
-        .collect();
-    assert!(errors.is_empty(), "no error for a /d_loadDir interrupted by the rebuild: {errors:?}");
+    assert!(errors(&heard).is_empty(), "no error for a /d_loadDir interrupted by the rebuild: {:?}", errors(&heard));
     assert!(logged(&heard, &format!("synthdefs: {} loaded", 120)).is_some(), "/d_loadDir reported all 120 synthdefs loaded");
     assert_eq!(onsets(&zawa).len(), 1, "zawa after the new rate: peak {}", peak(&zawa));
 }

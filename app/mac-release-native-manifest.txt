@@ -30,7 +30,6 @@
 Sonic Pi - SuperSonic
 plugins: Sonic Pi - Plugins.app
 aubio_onset
-piano_wavetable.dat
 
 # Bundled Ruby (vendor gems pruned to lib/ later by mac-release-01-prune.sh)
 dir: ruby

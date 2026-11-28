@@ -351,6 +351,21 @@ struct SpInstance final : AssetLoader
     uint32_t rebuilds = 0;
     uint32_t builtinsAskedAt = 0;
     std::map<int, uint32_t> bufferAskedAt;
+    bool rebuilding = false;   // sp_instance_reconfigure is rebuilding the engine
+
+    // The :piano synth's sample table (buffers/piano-wavetable.wav). The engine has none of its own: the table is read
+    // into PIANO_BUFFER as a sample is, handed to the piano with /supersonic/piano/wavetable, which copies it, and the
+    // buffer is freed, as the desktop app does at boot (studio.rb load_piano_wavetable). Until it is in, the piano's
+    // synthdef counts as loading (synthDefReady), so a note waits for it and is not played silent. A rebuilt engine
+    // has no table, and is handed one again (pianoRebuilt). Every message a rebuild catches is answered (Clockwork's
+    // docs/RESTARTS.md: /done, /fail, or /clockwork/error naming it), so only the answer to the hand-over sent last
+    // says whether the table is in.
+    static constexpr int PIANO_BUFFER = 99;   // below every number the runtime gives a sample (scheduler.rb EngineIds)
+    static inline const std::string PIANO_SYNTHDEF = "sonic-pi-piano";
+    enum class Piano { Reading, Handing, Ready, Failed };
+    Piano piano = Piano::Reading;
+    uint32_t pianoAskedAt = 0;   // rebuilds, when the table was last asked to be read
+    int pianoHandsOut = 0;       // hand-overs sent and not yet answered
 
     std::vector<double> lastTable;           // the process table the page last heard (the runtime's thread)
     std::atomic<double> warpMs{ 0.0 };       // the global time warp, as last set (sp_instance_time_warp)
@@ -557,6 +572,10 @@ struct SpInstance final : AssetLoader
             for (const auto& name : synthdefNames()) { builtins.insert(name); synthdefs[name] = Load::Pending; }
         }
         engine.send(osc::Message("/d_loadDir").addStr(synthdefDir));
+        {
+            std::lock_guard<std::mutex> lk(loadMutex);
+            readPiano();
+        }
 
         RuntimeHost::Deps deps;
         deps.now = [this] { return now(); };
@@ -689,14 +708,78 @@ struct SpInstance final : AssetLoader
     {
         std::lock_guard<std::mutex> lk(loadMutex);
         auto it = synthdefs.find(name);
-        return it != synthdefs.end() && it->second == Load::Ready;
+        return it != synthdefs.end() && it->second == Load::Ready && (name != PIANO_SYNTHDEF || piano == Piano::Ready);
     }
 
     bool synthDefFailed(const std::string& name) override
     {
         std::lock_guard<std::mutex> lk(loadMutex);
         auto it = synthdefs.find(name);
-        return it != synthdefs.end() && it->second == Load::Failed;
+        return (it != synthdefs.end() && it->second == Load::Failed) || (name == PIANO_SYNTHDEF && piano == Piano::Failed);
+    }
+
+    // ── The piano's table (loadMutex held, unless said) ─────────────────────
+
+    void readPiano()
+    {
+        piano = Piano::Reading;
+        pianoAskedAt = rebuilds;
+        engine.send(osc::Message("/b_allocRead").addInt(PIANO_BUFFER).addStr(buffersDir + "/piano-wavetable.wav").addInt(0).addInt(0));
+    }
+
+    void handPiano()
+    {
+        piano = Piano::Handing;
+        ++pianoHandsOut;
+        engine.send(osc::Message("/supersonic/piano/wavetable").addInt(PIANO_BUFFER));
+    }
+
+    // The engine was rebuilt (sp_instance_reconfigure, once it has): the new one has no table. One that was in is
+    // read again, as its buffer was freed; one being handed over is handed to the new engine. One being read is
+    // handed over once read: a read the rebuild caught fails, and is read again (pianoRead).
+    void pianoRebuilt()
+    {
+        if (piano == Piano::Ready) readPiano();
+        else if (piano == Piano::Handing) handPiano();
+    }
+
+    // The table's file read into its buffer, or not (the engine's thread; takes loadMutex)
+    void pianoRead(bool ok, const std::string& why)
+    {
+        {
+            std::lock_guard<std::mutex> lk(loadMutex);
+            if (piano != Piano::Reading) return;
+            if (ok) return handPiano();
+            if (pianoAskedAt < rebuilds) return readPiano();
+            piano = Piano::Failed;
+            engine.send(osc::Message("/b_free").addInt(PIANO_BUFFER));
+        }
+        pianoFailed(why);
+    }
+
+    // A hand-over answered: /done, /fail, or refused by a rebuild (the engine's thread; takes loadMutex)
+    enum class Answer { Done, Failed, Refused };
+    void pianoAnswered(Answer answer, const std::string& why)
+    {
+        {
+            std::lock_guard<std::mutex> lk(loadMutex);
+            if (pianoHandsOut > 0) --pianoHandsOut;
+            // a later hand-over is still out, and its answer is the one that counts
+            if (pianoHandsOut > 0 || piano != Piano::Handing) return;
+            // refused while the engine is rebuilt: pianoRebuilt hands it to the new one
+            if (answer == Answer::Refused && rebuilding) return;
+            piano = answer == Answer::Done ? Piano::Ready : Piano::Failed;
+            engine.send(osc::Message("/b_free").addInt(PIANO_BUFFER));
+        }
+        if (answer != Answer::Done) return pianoFailed(why);
+        log("piano: its samples loaded");
+        runtime.synthdefLoaded(PIANO_SYNTHDEF, true);   // the notes waiting for it go
+    }
+
+    void pianoFailed(const std::string& why)
+    {
+        error("The piano's samples could not be loaded: " + why);
+        runtime.synthdefLoaded(PIANO_SYNTHDEF, false);   // the notes waiting for it are dropped
     }
 
     void loadBuffer(int bufnum, const std::string& file) override
@@ -759,6 +842,9 @@ struct SpInstance final : AssetLoader
                 std::string text;
                 for (const auto& v : m.args) text += (text.empty() ? "" : " ") + (v.type == osc::Value::String ? v.s : v.inspect());
                 engineLine(text);
+                // /clockwork/error <address> <reason> <generation>: a message the engine had no instance for
+                if (m.address == "/clockwork/error" && m.strArg(0) == "/supersonic/piano/wavetable")
+                    pianoAnswered(Answer::Refused, m.strArg(1));
             }
         }
     }
@@ -888,10 +974,17 @@ struct SpInstance final : AssetLoader
             runtime.synthdefLoaded(name, ok);
             return;
         }
+        if (cmd == "/supersonic/piano/wavetable")
+        {
+            // /done /supersonic/piano/wavetable ; /fail /supersonic/piano/wavetable why bufnum
+            pianoAnswered(ok ? Answer::Done : Answer::Failed, m.strArg(1));
+            return;
+        }
         if (cmd == "/b_allocRead")
         {
             // /done /b_allocRead bufnum ; /fail /b_allocRead why bufnum
             const int bufnum = int(ok ? m.intArg(1) : m.intArg(2));
+            if (bufnum == PIANO_BUFFER) return pianoRead(ok, m.strArg(1));
             {
                 std::lock_guard<std::mutex> lk(loadMutex);
                 auto it = buffers.find(bufnum);
@@ -959,8 +1052,17 @@ int sp_instance_reconfigure(SpInstance* instance, double rate, uint32_t maxFrame
     {
         std::lock_guard<std::mutex> lk(instance->loadMutex);
         ++instance->rebuilds;
+        instance->rebuilding = true;
     }
-    if (!instance->engine.reconfigure(rate, maxFrames)) return 1;
+    const bool reconfigured = instance->engine.reconfigure(rate, maxFrames);
+    if (rate != before)
+    {
+        // the piano's table is the engine instance's own, and a rebuilt one has none: handed over again
+        std::lock_guard<std::mutex> lk(instance->loadMutex);
+        instance->rebuilding = false;
+        if (reconfigured) instance->pianoRebuilt();
+    }
+    if (!reconfigured) return 1;
     instance->setSchedAhead(instance->engine.rate(), maxFrames);
     if (instance->engine.rate() != before)
     {
@@ -978,6 +1080,7 @@ uint32_t sp_instance_loading(SpInstance* instance)
     uint32_t pending = 0;
     for (const auto& [name, load] : instance->synthdefs) pending += load == SpInstance::Load::Pending;
     for (const auto& [bufnum, load] : instance->buffers) pending += load == SpInstance::Load::Pending;
+    pending += instance->piano == SpInstance::Piano::Reading || instance->piano == SpInstance::Piano::Handing;
     return pending;
 }
 
