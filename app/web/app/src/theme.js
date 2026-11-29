@@ -239,6 +239,11 @@ function apply() {
   roles.surface2 = blend(pane, fg, dark ? 0.11 : 0.07);
   roles.surface3 = blend(pane, fg, dark ? 0.18 : 0.11);
   roles.raisedSurface = roles.surface2;
+  // The controls' outline (Button: every chip and tab, every popup's border, the home page's App and Plugin): at
+  // least WCAG's 3:1 for what tells a control apart, on every ground it sits on (the pane, the page's bands, a
+  // popup's), stepped towards the text where the scheme's own falls short. Native colours Signal's and Phosphor's
+  // buttons as their ground, and taken as they were the outlines vanished there (28 November 2026).
+  roles.Button = legible(colour("Button"), fg, [pane, colour("Background"), roles.surface1, roles.surface2], 3);
   // Text in the derived greys (faintText: faint as text, not as what is drawn — the piano roll's keys, the process
   // tree), and the line numbers. The schemes keep their own; High Contrast is the one whose every word reads at
   // WCAG's enhanced ratio (7:1) on every ground it has, stepped so faint < muted < soft stays true: the page's

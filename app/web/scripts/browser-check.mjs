@@ -1527,6 +1527,33 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       return out;
     });
     check("a keyboard's keys can be seen in every colour scheme, on the instrument pages and in the completion popup", unseenKeys.length === 0, unseenKeys.join(" | "));
+    // A control's outline (--Button: every chip and tab, every popup's border, the home page's App and Plugin) can be
+    // seen in every scheme: WCAG's 3:1 for what tells a control apart, on every ground it sits on, the page's bands
+    // and a popup's. Native colours Signal's and Phosphor's buttons as their ground, so taken as it is the outline
+    // vanished there, and the home page's ways stopped looking like buttons (28 November 2026). Measured on a border
+    // drawn as a popup's is (--pop-border: 2px solid var(--Button)), which must be there to measure; not on a chip,
+    // whose border fades over 0.15s from one scheme's colour to the next and would be read mid-fade.
+    const unseenOutlines = await page.evaluate(() => {
+      const t = window.sonicPi.theme, was = t.settings().scheme;
+      const host = document.createElement("div");
+      host.innerHTML = '<div class="outline-probe" style="border: var(--pop-border); width: 40px; height: 20px"></div>';
+      document.body.append(host);
+      const out = [];
+      for (const { id } of t.schemes()) {
+        t.set({ scheme: id });
+        const drawn = getComputedStyle(host.querySelector(".outline-probe"));
+        if (drawn.borderTopStyle === "none" || parseFloat(drawn.borderTopWidth) < 1) { out.push(`${id}: no outline drawn to measure`); continue; }
+        const edge = t.parseColour(drawn.borderTopColor);
+        for (const ground of ["PaneBackground", "surface1", "surface2", "Background"]) {
+          const r = t.contrastRatio(edge, t.parseColour(getComputedStyle(document.documentElement).getPropertyValue(`--${ground}`)));
+          if (r < 3) out.push(`${id} on ${ground}: ${r.toFixed(2)}`);
+        }
+      }
+      host.remove();
+      t.set({ scheme: was });
+      return out;
+    });
+    check("a control's outline can be seen in every colour scheme: 3:1 on every ground it sits on", unseenOutlines.length === 0, unseenOutlines.join(" | "));
     await page.keyboard.press("Escape");
     check("Escape puts the palette's menu away, the focus back on its button", await page.evaluate(() => document.getElementById("theme-menu").hidden && document.activeElement?.classList.contains("sn-theme")));
 
