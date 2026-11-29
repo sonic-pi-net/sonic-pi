@@ -231,6 +231,9 @@ const helpers = {
   // off (struck through beside it); with no sale on, price is the plugin's price and price-before is not used
   price: "$59",
   "price-before": "$99",
+  // the plugin's checkout, Polar's (the seller of record): every Buy button goes straight to it, and a buyer comes
+  // back to plugin-thanks.html. Written here and nowhere else
+  checkout: "https://buy.polar.sh/polar_cl_EiREKfH1DNWN1bTqGRxTfv7E2FbXm6G77uQan49SnEI",
   icon: (name, opts) => icon(name, opts),
   logo: mark.punched,
   svg: (file) => read(SITE, file).trimEnd(),
