@@ -1941,6 +1941,9 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           licence: document.querySelector(".thanks-licence-text").textContent, address: document.querySelector(".thanks-address").textContent,
           mac: document.querySelector(".thanks-ready [data-os=mac]").href, windows: document.querySelector(".thanks-ready [data-os=windows]").href,
           inbox: [...document.querySelectorAll(".thanks-inbox")].map((e) => getComputedStyle(e).display !== "none"),
+          // what is sold is a v5 licence: the page says so, with the licence and without it
+          v5: { licence: /\bv5\b/.test(document.querySelector(".thanks-licence h3").textContent),
+                inbox: /\bv5\b/.test(document.querySelector("h3.thanks-inbox").textContent) && /Plugin v5 licence/.test(document.querySelector("p.thanks-inbox").textContent) },
           support: [...document.querySelectorAll('.thanks a[href="mailto:support@sonic-pi.net"]')].filter((a) => a.offsetParent).length }));
 
         let looked;
@@ -1952,14 +1955,36 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         looked();
         await until(thanks, () => !document.querySelector(".thanks-ready").hidden, "the licence");
         const shown = await read(thanks);
-        check("the thank-you page shows the licence being made, then the buyer's licence, its downloads and the address it was emailed to, with where to write",
-          waiting.making && !waiting.ready && shown.ready && !shown.making && shown.licence === LICENCE.licence && shown.address === "lovelace@example.org" &&
+        check("the thank-you page shows the v5 licence being made, then the buyer's licence, its downloads and the address it was emailed to, with where to write",
+          waiting.making && waiting.v5.licence && !waiting.ready && shown.ready && !shown.making && shown.v5.licence && shown.licence === LICENCE.licence && shown.address === "lovelace@example.org" &&
           shown.mac === LICENCE.mac && shown.windows === LICENCE.windows && shown.inbox.every((v) => !v) && shown.support >= 2 && asked.length === 2 && asked.every((c) => c === CHECKOUT),
           JSON.stringify({ waiting, shown, asked }));
         await thanks.click(".thanks-copy");
         await until(thanks, () => window.__copied, "a copy");
         check("its Copy button copies the licence as it was given", (await thanks.evaluate(() => window.__copied)) === LICENCE.licence);
         await thanks.close();
+
+        // a licence the shop has at once (Polar's notice came before the buyer, as it mostly does) is still shown being
+        // made for a few seconds (thanks.js MAKING_MS: three), then shown. The answer is held until the page's clock is
+        // Playwright's and stopped, so the seconds are stepped: a second in, it is being made; three and more, it is there
+        let stopped;
+        const clockStopped = new Promise((r) => { stopped = r; });
+        const { p: quick, asked: quickAsked } = await thanksPage([{ status: 200, body: LICENCE, held: clockStopped }]);
+        await quick.goto(BASE + `plugin-thanks.html?checkout_id=${CHECKOUT}`);
+        await askedTimes(quickAsked, 1);
+        await quick.clock.install();
+        await quick.clock.pauseAt(Date.now() + 500);
+        stopped();
+        await new Promise((r) => setTimeout(r, 300));   // the answer, taken in
+        await quick.clock.runFor(1000);
+        const early = await read(quick);
+        await quick.clock.runFor(2500);
+        await until(quick, () => !document.querySelector(".thanks-ready").hidden, "the licence it had at once");
+        const later = await read(quick);
+        check("a licence the shop has at once is still shown being made for a few seconds, then shown",
+          early.making && !early.ready && later.ready && !later.making && later.licence === LICENCE.licence && quickAsked.length === 1,
+          JSON.stringify({ early: { making: early.making, ready: early.ready }, later: { making: later.making, ready: later.ready }, asked: quickAsked.length }));
+        await quick.close();
 
         // no licence in a minute: it says one is coming by email, and where to write. The first answer is held until
         // the page's clock is Playwright's, so every wait between asks is on it, and the clock is stepped until the
@@ -1989,7 +2014,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           await p.waitForFunction(() => window.sonicPi?.theme, null, { timeout: 60000 }).catch(timedOut);
           if (url.includes("?")) { await askedTimes(was, 1); await until(p, () => document.querySelector(".thanks-licence").hidden, "itself without the licence"); }
           const as = await read(p);
-          check(`${what}: the thank-you page reads as it does with no script, its inbox section and where to write`, !as.section && as.inbox.every((v) => v) && as.support >= 1 && (url.includes("?") ? was.length === 1 : was.length === 0), JSON.stringify({ as, asked: was.length }));
+          check(`${what}: the thank-you page reads as it does with no script, its inbox section (the v5 licence, by email) and where to write`, !as.section && as.inbox.every((v) => v) && as.v5.inbox && as.support >= 1 && (url.includes("?") ? was.length === 1 : was.length === 0), JSON.stringify({ as, asked: was.length }));
           await p.close();
         }
       }
