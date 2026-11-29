@@ -1,7 +1,7 @@
 #--
 # Integration test: TcpOscClient against a real SuperSonic engine over TCP.
-# Boots the engine headless with --tcp (path via SUPERSONIC_BIN, else the
-# vendored external build), exercises: /status round trip, tokened /clock
+# Boots the engine headless with --tcp (Paths.supersonic_expected_path, or
+# SUPERSONIC_BIN to test another build), exercises: /status round trip, tokened /clock
 # RPC, timestamped bundle scheduling (/sync via bundle), notify subscribe
 # push, frame-atomicity under concurrent senders, and RTT sanity.
 # Skips (with message) when no engine binary is available.
@@ -14,21 +14,13 @@ require_relative '../lib/sonicpi/osc/osc_types'
 require_relative '../lib/sonicpi/promise'
 require_relative './lib/engine_ports'
 require_relative '../lib/sonicpi/engine_secret'
+require_relative '../paths'
 
 class TcpOscClientIntegrationTest < Minitest::Test
-  DEFAULT_ENGINE_CANDIDATES = [
-    # Vendored external build (Windows / unix artefact layouts), else the
-    # staged app binary. Override with SUPERSONIC_BIN.
-    '../../../external/supersonic/build/native/SuperSonic_artefacts/Release/SuperSonic.exe',
-    '../../../external/supersonic/build/native/SuperSonic_artefacts/Release/SuperSonic',
-    '../../native/Sonic Pi - SuperSonic.exe',
-    '../../native/Sonic Pi - SuperSonic'
-  ].freeze
-  ENGINE = ENV['SUPERSONIC_BIN'] ||
-           DEFAULT_ENGINE_CANDIDATES
-             .map { |p| File.expand_path(p, __dir__) }
-             .find { |p| File.exist?(p) } ||
-           File.expand_path(DEFAULT_ENGINE_CANDIDATES.first, __dir__)
+  # The binary the server runs. This file used to keep its own list of names,
+  # which lacked the Linux name, so all its tests skipped on Linux
+  # (test_engine_binary_path.rb).
+  ENGINE = ENV['SUPERSONIC_BIN'] || SonicPi::Paths.supersonic_expected_path
 
   def setup
     skip "no engine binary at #{ENGINE} (set SUPERSONIC_BIN)" unless File.exist?(ENGINE)

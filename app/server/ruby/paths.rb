@@ -241,16 +241,23 @@ module SonicPi
     # Monitor, ps — and users should see Sonic Pi there, not the engine's
     # internal name.
     def self.supersonic_path
-      path = case os
-             when :windows
-               File.absolute_path("#{native_path}/Sonic Pi - SuperSonic.exe")
-             when :macos
-               File.absolute_path("#{native_path}/Sonic Pi - SuperSonic")
-             else
-               File.absolute_path("#{native_path}/sonic-pi-supersonic")
-             end
+      path = supersonic_expected_path
       raise "Unable to find SuperSonic. I looked here: #{path.inspect}" unless File.exist?(path)
       path
+    end
+
+    # The engine binary's path for this OS, without checking that it exists
+    # (supersonic_path checks). MixEngine and TcpOscClientIntegrationTest use
+    # this too, so they run the same binary as the server.
+    def self.supersonic_expected_path
+      case os
+      when :windows
+        File.absolute_path("#{native_path}/Sonic Pi - SuperSonic.exe")
+      when :macos
+        File.absolute_path("#{native_path}/Sonic Pi - SuperSonic")
+      else
+        File.absolute_path("#{native_path}/sonic-pi-supersonic")
+      end
     end
 
     def self.supersonic_log_path

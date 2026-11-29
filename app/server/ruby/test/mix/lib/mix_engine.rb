@@ -19,6 +19,7 @@ require_relative "../../../lib/sonicpi/osc/osc"
 require_relative "../../../lib/sonicpi/osc/tcp_osc_client"
 require_relative "../../../lib/sonicpi/engine_secret"
 require_relative "../../lib/engine_ports"
+require_relative "../../../paths"
 
 module SonicPi
   # Renders audio through a real mixer synthdef in a headless SuperSonic and
@@ -33,16 +34,10 @@ module SonicPi
 
     ROOT = File.expand_path("../../../../../..", __dir__)
 
-    # The shipping engine by default, with a `.exe` fallback for Windows.
-    # SONIC_PI_MIX_ENGINE overrides it, so a candidate build carrying new
-    # UGens can be measured without overwriting the installed binary.
-    ENGINE = ENV.fetch("SONIC_PI_MIX_ENGINE") do
-      [File.join(ROOT, "app/server/native/sonic-pi-supersonic"),
-       File.join(ROOT, "app/server/native/Sonic Pi - SuperSonic"),
-       File.join(ROOT, "app/server/native/Sonic Pi - SuperSonic.exe")]
-        .find { |p| File.executable?(p) } ||
-        File.join(ROOT, "app/server/native/sonic-pi-supersonic")
-    end
+    # The engine binary: Paths.supersonic_expected_path, the same one the
+    # server runs. Set SONIC_PI_MIX_ENGINE to test another build (one with new
+    # UGens, say) without replacing the installed binary.
+    ENGINE = ENV.fetch("SONIC_PI_MIX_ENGINE") { Paths.supersonic_expected_path }
     SYNTHDEFS = File.join(ROOT, "etc/synthdefs/compiled")
     HARNESS_DEFS = File.expand_path("../synthdefs/compiled", __dir__)
 
