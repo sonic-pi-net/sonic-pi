@@ -1907,6 +1907,94 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       }
 
       {
+        // The page a buyer lands on from Polar's checkout (plugin-thanks.html, app/src/thanks.js): their licence, its
+        // download links and the address it was emailed to, asked of the shop by the checkout's id in the address. The
+        // shop is stood in for: it says "not yet" (Polar's notice of a sale can come after the buyer does), then gives
+        // the licence, each answer held until the check has looked at the page before it, so what is seen is the same
+        // every run. The minute it asks for is Playwright's clock, stepped.
+        const CHECKOUT = "3f2b8c1e-9d4a-4b7e-8f60-2a1c5d7e9b03";
+        const LICENCE = { name: "Ada Lovelace", email: "lovelace@example.org", licence: "-----BEGIN SONIC PI LICENCE-----\nSPL1.eyJ2IjoxfQ.c2ln\n-----END SONIC PI LICENCE-----\n",
+          mac: "https://sonic-pi.net/plugin/get/SP-AAAAA-BBBBB/sig/mac", windows: "https://sonic-pi.net/plugin/get/SP-AAAAA-BBBBB/sig/windows" };
+        // answers: what the stand-in says to each ask in turn, the last said from then on; an answer with `held` waits
+        // for that promise first
+        const thanksPage = async (answers) => {
+          const p = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+          const asked = [];
+          await p.addInitScript(() => { Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { window.__copied = t; } } }); });
+          await p.route(/\/plugin\/licence\?/, async (r) => {
+            asked.push(new URL(r.request().url()).searchParams.get("checkout"));
+            const a = answers.length > 1 ? answers.shift() : answers[0];
+            await a.held;
+            await r.fulfill({ status: a.status, contentType: "application/json", body: JSON.stringify(a.body ?? {}) }).catch(() => {});
+          });
+          return { p, asked };
+        };
+        // polled from here, not in the page: once the page's clock is Playwright's, its own frames wait on it
+        const until = async (p, fn, what) => {
+          for (let i = 0; i < 300; i++) { if (await p.evaluate(fn).catch(() => false)) return; await new Promise((r) => setTimeout(r, 50)); }
+          timedOut(new Error(`the thank-you page never showed ${what}`));
+        };
+        const askedTimes = async (asked, n) => { for (let i = 0; i < 300 && asked.length < n; i++) await new Promise((r) => setTimeout(r, 50)); };
+        const read = (p) => p.evaluate(() => ({
+          section: !document.querySelector(".thanks-licence").hidden, making: !document.querySelector(".thanks-making").hidden,
+          ready: !document.querySelector(".thanks-ready").hidden, slow: !document.querySelector(".thanks-slow").hidden,
+          licence: document.querySelector(".thanks-licence-text").textContent, address: document.querySelector(".thanks-address").textContent,
+          mac: document.querySelector(".thanks-ready [data-os=mac]").href, windows: document.querySelector(".thanks-ready [data-os=windows]").href,
+          inbox: [...document.querySelectorAll(".thanks-inbox")].map((e) => getComputedStyle(e).display !== "none"),
+          support: [...document.querySelectorAll('.thanks a[href="mailto:support@sonic-pi.net"]')].filter((a) => a.offsetParent).length }));
+
+        let looked;
+        const lookedAtWaiting = new Promise((r) => { looked = r; });
+        const { p: thanks, asked } = await thanksPage([{ status: 202, body: { waiting: true } }, { status: 200, body: LICENCE, held: lookedAtWaiting }]);
+        await thanks.goto(BASE + `plugin-thanks.html?checkout_id=${CHECKOUT}`);
+        await askedTimes(asked, 2);   // asked, told "not yet", and asking again: the licence held until this has looked
+        const waiting = await read(thanks);
+        looked();
+        await until(thanks, () => !document.querySelector(".thanks-ready").hidden, "the licence");
+        const shown = await read(thanks);
+        check("the thank-you page shows the licence being made, then the buyer's licence, its downloads and the address it was emailed to, with where to write",
+          waiting.making && !waiting.ready && shown.ready && !shown.making && shown.licence === LICENCE.licence && shown.address === "lovelace@example.org" &&
+          shown.mac === LICENCE.mac && shown.windows === LICENCE.windows && shown.inbox.every((v) => !v) && shown.support >= 2 && asked.length === 2 && asked.every((c) => c === CHECKOUT),
+          JSON.stringify({ waiting, shown, asked }));
+        await thanks.click(".thanks-copy");
+        await until(thanks, () => window.__copied, "a copy");
+        check("its Copy button copies the licence as it was given", (await thanks.evaluate(() => window.__copied)) === LICENCE.licence);
+        await thanks.close();
+
+        // no licence in a minute: it says one is coming by email, and where to write. The first answer is held until
+        // the page's clock is Playwright's, so every wait between asks is on it, and the clock is stepped until the
+        // page has given up: thirty asks, and no more after
+        let clockIn;
+        const installed = new Promise((r) => { clockIn = r; });
+        const { p: stuck, asked: stuckAsked } = await thanksPage([{ status: 202, body: { waiting: true }, held: installed }, { status: 202, body: { waiting: true } }]);
+        await stuck.goto(BASE + `plugin-thanks.html?checkout_id=${CHECKOUT}`);
+        await askedTimes(stuckAsked, 1);
+        await stuck.clock.install();
+        clockIn();
+        const slowShown = () => stuck.evaluate(() => !document.querySelector(".thanks-slow").hidden).catch(() => false);
+        for (let i = 0; i < 400 && !(await slowShown()); i++) {
+          await stuck.clock.runFor(500);
+          await new Promise((r) => setTimeout(r, 10));   // the ask its timer made, answered
+        }
+        for (let i = 0; i < 10; i++) await stuck.clock.runFor(2000);   // and asked no more
+        const late = await read(stuck);
+        check("a licence the shop has not made in a minute is said to be coming by email, with where to write",
+          late.slow && !late.making && !late.ready && late.inbox.every((v) => v) && stuckAsked.length === 30, JSON.stringify({ late, asked: stuckAsked.length }));
+        await stuck.close();
+
+        // a day after the sale, or opened with no checkout at all: the page as it reads without its script
+        for (const [what, url, answers] of [["a checkout the shop says is gone", `plugin-thanks.html?checkout_id=${CHECKOUT}`, [{ status: 410 }]], ["a visit with no checkout", "plugin-thanks.html", [{ status: 200, body: LICENCE }]]]) {
+          const { p, asked: was } = await thanksPage(answers);
+          await p.goto(BASE + url);
+          await p.waitForFunction(() => window.sonicPi?.theme, null, { timeout: 60000 }).catch(timedOut);
+          if (url.includes("?")) { await askedTimes(was, 1); await until(p, () => document.querySelector(".thanks-licence").hidden, "itself without the licence"); }
+          const as = await read(p);
+          check(`${what}: the thank-you page reads as it does with no script, its inbox section and where to write`, !as.section && as.inbox.every((v) => v) && as.support >= 1 && (url.includes("?") ? was.length === 1 : was.length === 0), JSON.stringify({ as, asked: was.length }));
+          await p.close();
+        }
+      }
+
+      {
         // The plugin page's opening: the app itself in a frame, playing a piece to be looked at (showcase.js, site.js
         // mountShowcase). Silent, with no press; nothing a person does to it reaches it; nothing of it is kept; the
         // page's own buttons say what it shows and whether it is heard.

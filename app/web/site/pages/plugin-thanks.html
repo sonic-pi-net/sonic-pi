@@ -6,9 +6,36 @@
           <p>You now own the Sonic Pi Plugin, and you have helped support Sonic Pi's development.</p>
         </header>
 
-        <h3>{{icon mail class="thanks-icon"}}Your licence is in your inbox</h3>
-        <p>We have sent an email titled "Your Sonic Pi Plugin licence" to the address you bought with. It has your licence and your download links. If it is not there in a few minutes, look in your spam folder.</p>
-        <p>A second email, from Polar, is your receipt.</p>
+        <!-- The buyer's own licence, asked of the shop by the checkout Polar sent them back from (app/src/thanks.js):
+             shown only on a page opened from the checkout. With no script, or no checkout, the page reads as it does
+             without this. -->
+        <div class="thanks-licence" hidden>
+          <h3>{{icon key class="thanks-icon"}}Your licence</h3>
+          <!-- the licence's panel, the same while it is made as once it is there: its lines forming, then the licence,
+               and in its foot what is happening, then the licence's own Copy -->
+          <div class="thanks-making" role="status">
+            <div class="thanks-licence-panel">
+              <div class="thanks-licence-box thanks-forming" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+              <div class="thanks-licence-foot"><p>Making your licence…</p></div>
+            </div>
+          </div>
+          <div class="thanks-ready" hidden>
+            <div class="thanks-licence-panel">
+              <pre class="thanks-licence-box thanks-licence-text"></pre>
+              <div class="thanks-licence-foot"><button class="button thanks-copy" type="button">{{icon copy class="thanks-copy-icon thanks-to-copy"}}{{icon check class="thanks-copy-icon thanks-copied"}}<span class="thanks-copy-label" aria-live="polite">Copy your licence</span></button></div>
+            </div>
+            <!-- the installers under a heading of their own: under the licence's, they read as the licence's download -->
+            <h3>{{icon cloud-download class="thanks-icon"}}Download the plugin</h3>
+            <p class="thanks-downloads"><a class="button" data-os="mac" href="plugin.html">{{icon brand-apple class="thanks-os"}}Download for macOS</a> <a class="button" data-os="windows" href="plugin.html">{{icon brand-windows class="thanks-os"}}Download for Windows</a></p>
+            <p class="thanks-sent">We have also emailed your licence and download links to the email address you provided: <strong class="thanks-address"></strong></p>
+            <p>If you did not receive this or have any issues please email <a href="mailto:support@sonic-pi.net">support@sonic-pi.net</a> and we’ll get you sorted.</p>
+          </div>
+          <p class="thanks-slow" hidden>Your licence is taking longer than it should. It will come by email. If it has not come in an hour, email <a href="mailto:support@sonic-pi.net">support@sonic-pi.net</a>.</p>
+        </div>
+
+        <h3 class="thanks-inbox">{{icon mail class="thanks-icon"}}Your licence is in your inbox</h3>
+        <p class="thanks-inbox">We have sent an email titled "Your Sonic Pi Plugin licence" to the address you bought with. It has your licence and your download links. If it is not there in a few minutes, look in your spam folder.</p>
+        <p class="thanks-inbox">A second email, from Polar, is your receipt.</p>
 
         <h3>{{icon download class="thanks-icon"}}Getting started</h3>
         <ol>
@@ -21,8 +48,8 @@
         <h3>{{icon armchair class="thanks-icon"}}The Plugin Lounge</h3>
         <p>You're also invited to the Plugin Lounge, a private corner of the Sonic Pi forum for everyone who owns the plugin. Come and say hello, share what you're making, swap tips, and help shape where the plugin goes next. Your invitation is in the licence email.</p>
 
-        <h3>{{icon lifebuoy class="thanks-icon"}}If something is not right</h3>
-        <p>Reply to the licence email and we will sort it out. The <a href="plugin-terms.html">terms of sale</a> have the refund policy.</p>
+        <h3>{{icon lifebuoy class="thanks-icon"}}Questions, or something not right</h3>
+        <p>Email <a href="mailto:support@sonic-pi.net">support@sonic-pi.net</a> and we will sort it out. Replying to the licence email works too. The <a href="plugin-terms.html">terms of sale</a> have the refund policy.</p>
 
         <p class="thanks-back"><a class="button medium" href="plugin.html">Back to the plugin page</a></p>
       </article>

@@ -1006,7 +1006,6 @@ iframe {
   65% { transform: scale(1.12); }
   100% { transform: scale(1); }
 }
-}
 @media (prefers-reduced-motion: reduce) {
   .thanks-heart { animation: none; }
 }
@@ -1042,6 +1041,152 @@ iframe {
 .thanks .thanks-back {
   margin-top: 2.4em;
   text-align: center;
+}
+/* what app/src/thanks.js hides stays hidden, whatever display the page gives it (its headings are flex) */
+.thanks [hidden] {
+  display: none;
+}
+/* the buyer's own licence (app/src/thanks.js): on the page's measure, as its paragraphs are */
+.thanks-licence {
+  max-width: var(--measure);
+  margin-inline: auto;
+}
+.thanks-licence p {
+  margin: 0;
+  font-size: var(--t-lead);
+  text-align: left;
+}
+/* one rhythm: a heading close to what it heads, a part's paragraphs close, the parts apart (the h3s' own margin) */
+.thanks-licence h3 + * {
+  margin-top: 0.7em;
+}
+.thanks-licence .thanks-sent {
+  margin-top: 1.6em;
+}
+.thanks-licence .thanks-sent + p {
+  margin-top: 0.6em;
+}
+/* the licence and its Copy, one panel: the licence as the buyer pastes it (its own lines, the code font), and a foot
+   that says what is happening while it is made, then holds its Copy. The same panel in both, so nothing moves when
+   the licence arrives. A surface of the theme's on the page, the foot cut from it by a line of the page's own ground */
+.thanks-licence-panel {
+  border-radius: var(--r-m);
+  background: var(--surface2);
+  overflow: hidden;
+}
+.thanks-licence-box {
+  margin: 0;
+  padding: 1.1em 1.3em;
+  color: var(--Foreground);
+  font-family: Menlo, "DejaVu Sans Mono", Consolas, "Liberation Mono", monospace;
+  font-size: var(--t-small);
+  line-height: 1.55;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.thanks-licence-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 3.4em;
+  padding: 0.5em 0.7em 0.5em 1.3em;
+  border-top: 2px solid var(--Background);
+}
+.thanks-licence-foot p {
+  margin-right: auto;
+  font-size: var(--t-ui);
+  color: var(--Foreground);
+}
+/* Copy: the licence's own, quieter than the downloads after it: the site's unfilled button (shared.css; as the home
+   page's .way-outline), the grey edge and the text's colour, the hover's colour under the pointer, at a card foot's
+   size (.course-card's). Copied, its edge and its tick are the accent's */
+.thanks .button.thanks-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.6em 1.2em;
+  border-color: var(--Button);
+  background: none;
+  color: var(--WindowForeground) !important;
+  font-size: var(--t-ui);
+}
+.thanks .button.thanks-copy.copied {
+  border-color: var(--HighlightedBackground);
+}
+@media (hover: hover) {
+  .thanks .button.thanks-copy:hover {
+    border-color: var(--HoverButton);
+    background: none;
+    color: var(--HoverButton) !important;
+  }
+}
+.thanks .button.thanks-copy:focus-visible {
+  border-color: var(--HoverButton);
+  background: none;
+  color: var(--HoverButton) !important;
+}
+.thanks-copy-icon {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+}
+.thanks-copy .thanks-copied,
+.thanks-copy.copied .thanks-to-copy {
+  display: none;
+}
+.thanks-copy.copied .thanks-copied {
+  display: block;
+  color: var(--HighlightedBackground);
+}
+/* the installers: the page's one loud pair, as wide as each other, a row of their own on a phone */
+.thanks-downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7em;
+}
+.thanks-downloads .button {
+  display: inline-flex;
+  flex: 1 1 13em;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55em;
+}
+.thanks-os {
+  width: 1.25em;
+  height: 1.25em;
+  flex: none;
+}
+/* while the shop makes it: a licence's lines, forming */
+.thanks-forming {
+  display: grid;
+  gap: 0.7em;
+  padding-block: 1.3em;
+}
+.thanks-forming span {
+  display: block;
+  height: 0.75em;
+  border-radius: var(--r-s);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--HighlightedBackground) 18%, transparent) 0%,
+    color-mix(in srgb, var(--HighlightedBackground) 55%, transparent) 50%,
+    color-mix(in srgb, var(--HighlightedBackground) 18%, transparent) 100%);
+  background-size: 200% 100%;
+  animation: thanks-forming 1.4s ease-in-out infinite;
+}
+.thanks-forming span:nth-child(1),
+.thanks-forming span:nth-child(6) { width: 62%; }
+.thanks-forming span:nth-child(5) { width: 41%; }
+.thanks-forming span:nth-child(2) { animation-delay: 0.1s; }
+.thanks-forming span:nth-child(3) { animation-delay: 0.2s; }
+.thanks-forming span:nth-child(4) { animation-delay: 0.3s; }
+.thanks-forming span:nth-child(5) { animation-delay: 0.4s; }
+.thanks-forming span:nth-child(6) { animation-delay: 0.5s; }
+@keyframes thanks-forming {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thanks-forming span { animation: none; }
 }
 .plugin-small {
   font-size: var(--t-small);
