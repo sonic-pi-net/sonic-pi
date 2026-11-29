@@ -165,8 +165,9 @@ export function createInfo(card, hooks) {
       } });
       p.fold = bar;
     }
-    const logoIcon = bar?.querySelector(".logo-icon-lit");
-    if (logoIcon) {   // Home's first entry: the app's icon in the theme's colours, its tile the accent; lit, its tile the page's
+    // A logo in the list (Sonic Pi's on Home, SuperSonic's on the plugin page) in the theme's colours: its tile the
+    // accent; lit, its tile the page's
+    for (const logoIcon of bar?.querySelectorAll(".logo-icon-lit") ?? []) {
       const plain = logoIcon.previousElementSibling;
       const original = new Image();   // the icon's own pixels, read afresh for each theme: the page's copies are repainted
       original.src = plain.getAttribute("src");

@@ -92,9 +92,9 @@ const chapterOf = (key) => key.split(/[.-]/)[0];
 const tutId = (key) => `tut-${key.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;   // main.js makes the same, for the old #docs/tutorial/<key> links
 const TUTORIAL = [];
 // each chapter's mark in the list: what it is about, at a glance (Tabler's names)
-const CHAPTER_ICON = { "01": "player-play", "02": "wave-sine", "03": "vinyl", "04": "dice-5", "05": "brackets", "06": "wand",
+const CHAPTER_ICON = { "01": "icosahedron", "02": "wave-saw-tool", "03": "vinyl", "04": "dice-5", "05": "brackets", "06": "wand",
   "07": "adjustments-horizontal", "08": "list-details", "09": "repeat", "10": "clock", "11": "piano", "12": "network",
-  "13": "volume", "99": "flag", A: "news", B: "bulb" };
+  "13": "device-speaker", "99": "flag", A: "article", B: "bulb" };
 for (const c of tutorialIndex) {
   const code = chapterOf(c.key);
   let t = TUTORIAL.find((x) => x.code === code);
@@ -301,7 +301,7 @@ const CHEVRON = '<svg class="tb-icon" viewBox="0 0 24 24" fill="none" stroke="cu
 function sideList(entries, label) {
   const items = entries.map((e) => (e.id == null
     ? `<div class="docs-group"${e.hidden ? " hidden" : ""}>${esc(e.group)}</div>`
-    : `<a class="docs-item${e.cls ? ` ${e.cls}` : ""}" href="${e.file ?? ""}#${e.id}" data-key="${e.id}">${e.icon === "logo" ? '<img class="tb-icon logo-icon logo-icon-plain" src="data/icon-256.png" alt=""><img class="tb-icon logo-icon logo-icon-lit" alt="">' : e.icon ? icon(e.icon) : ""}<span>${esc(e.title)}</span></a>`));
+    : `<a class="docs-item${e.cls ? ` ${e.cls}` : ""}" href="${e.file ?? ""}#${e.id}" data-key="${e.id}">${e.icon === "logo" ? '<img class="tb-icon logo-icon logo-icon-plain" src="data/icon-256.png" alt=""><img class="tb-icon logo-icon logo-icon-lit" alt="">' : e.icon === "supersonic-logo" ? '<img class="tb-icon logo-icon logo-icon-plain" src="data/supersonic-logo.png" alt=""><img class="tb-icon logo-icon logo-icon-lit" alt="">' : e.icon ? icon(e.icon) : ""}<span>${esc(e.title)}</span></a>`));
   return `<div class="ic-fold-bar"><button class="ic-fold" type="button" aria-expanded="false"><span>${esc(label)}</span>${CHEVRON}</button><nav class="ic-side" aria-label="${esc(label)}"><div class="docs-list">${items.join("")}</div></nav></div>`;
 }
 
