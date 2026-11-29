@@ -16,8 +16,8 @@
 #   build       extract the .dsc fresh and dpkg-buildpackage it — OFFLINE;
 #               runs the server test suite via debian/rules
 #   lintian     lintian on source + binaries, failing on errors AND warnings
-#   autopkgtest run debian/tests (layout gate + flaky engine boot) against
-#               the built debs
+#   autopkgtest run debian/tests (the layout check and the engine boot)
+#               against the built debs; both must pass
 #   smoke       install the debs in a FRESH container, check the installed
 #               layout and that the GUI binary resolves against system libs
 #               (run this phase in a separate pristine container)
@@ -87,13 +87,10 @@ phase_autopkgtest() {
     echo "=== autopkgtest ==="
     # debs + .dsc (a binary-only .changes does not reference the source, and
     # autopkgtest needs the source tree for debian/tests).
-    # Exit 2 means only skipped or flaky-marked tests failed (the engine boot
-    # test is flaky by design); the gating layout test still fails the run.
-    rc=0
-    autopkgtest "$WORK"/build-area/*.deb "$WORK"/*.dsc -- null || rc=$?
-    if [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ]; then
-        exit "$rc"
-    fi
+    # Every test must pass here. tests/control marks the engine test flaky
+    # only for Debian's own CI, and autopkgtest exits 2 when a flaky test
+    # fails, so exit 2 fails this phase too.
+    autopkgtest "$WORK"/build-area/*.deb "$WORK"/*.dsc -- null
 }
 
 phase_smoke() {

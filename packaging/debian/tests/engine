@@ -2,10 +2,10 @@
 # End-to-end check: boot the engine, evaluate a snippet of Sonic Pi code, see
 # the output come back, shut down.
 #
-# Deliberately marked flaky in tests/control. It depends on a working audio
-# stack and on how fast the runner is, and a test like this blocking another
-# package's migration is precisely what stalled a security update for Sonic Pi
-# in 2026. The deterministic checks in tests/layout are the ones that gate.
+# Marked flaky in tests/control, so that a failure on Debian's own CI cannot
+# block another package's migration: a test like this blocking a migration is
+# what stalled a security update for Sonic Pi in 2026. Sonic Pi's own CI
+# requires it to pass (app/linux-debian-ci.sh).
 set -e
 
 SERVER=/usr/lib/sonic-pi/app/server/ruby
@@ -20,11 +20,35 @@ sleep 0.5
 puts "autopkgtest-finished"
 SPI
 
+# The engine runs commands only as it renders audio, and with no audio device
+# it renders nothing: the server's boot then waits for its synthdefs to load,
+# gets no /done, and gives up after 5 seconds. A testbed has no sound card, so
+# the test brings its own device: a JACK server with the dummy backend, which
+# clocks audio in software. --no-realtime because a testbed cannot grant
+# realtime scheduling.
+#
+# The engine opens JACK only when told to (on Linux it tries PipeWire, then
+# ALSA), so the test sets audio_driver in the audio settings, as a JACK user
+# does. SONIC_PI_HOME keeps those settings and the logs in the test's own
+# directory, away from any real ~/.sonic-pi.
+export SONIC_PI_HOME="$WORK/home"
+SPHOME="$SONIC_PI_HOME/.sonic-pi"
+mkdir -p "$SPHOME/config"
+echo 'audio_driver = "JACK"' > "$SPHOME/config/v5-audio-settings.toml"
+
+jackd --no-realtime -d dummy > "$WORK/jackd.log" 2>&1 &
+jackd_pid=$!
+trap 'kill "$jackd_pid" 2>/dev/null || true' EXIT
+if ! jack_wait -w -t 30; then
+    echo "the JACK server did not start:" >&2
+    cat "$WORK/jackd.log" >&2
+    exit 1
+fi
+
 # headless-run.rb boots the daemon, waits for the engine, runs the script for
-# the given number of seconds, then exits 0. No audio device is expected in a
-# test container: the engine idles rather than failing, so boot, evaluation and
-# shutdown are still exercised. setsid so the runner and everything it spawns
-# form one process group that can be killed as a unit on timeout.
+# the given number of seconds, then exits 0. setsid so the runner and
+# everything it spawns form one process group that can be killed as a unit on
+# timeout.
 setsid ruby "$SERVER/bin/headless-run.rb" "$SCRIPT" 20 > "$OUT" 2>&1 &
 runner=$!
 
@@ -53,9 +77,8 @@ wait "$runner" 2>/dev/null || true
 
 if [ -n "$AUTOPKGTEST_ARTIFACTS" ]; then
     cp "$OUT" "$AUTOPKGTEST_ARTIFACTS/" 2>/dev/null || true
-    if [ -d "$HOME/.sonic-pi" ]; then
-        cp -a "$HOME/.sonic-pi" "$AUTOPKGTEST_ARTIFACTS/server.sonic-pi" 2>/dev/null || true
-    fi
+    cp -a "$SPHOME" "$AUTOPKGTEST_ARTIFACTS/server.sonic-pi" 2>/dev/null || true
+    cp "$WORK/jackd.log" "$AUTOPKGTEST_ARTIFACTS/" 2>/dev/null || true
 fi
 
 cat "$OUT"
@@ -63,7 +86,7 @@ cat "$OUT"
 # The interesting detail of a boot failure is always in the daemon's own logs.
 fail() {
     echo "$1" >&2
-    for f in "$HOME"/.sonic-pi/log/*.log; do
+    for f in "$SPHOME"/log/*.log "$WORK/jackd.log"; do
         [ -f "$f" ] || continue
         echo "=== $f ===" >&2
         cat "$f" >&2
