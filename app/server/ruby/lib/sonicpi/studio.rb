@@ -1380,7 +1380,7 @@ module SonicPi
     end
 
     def internal_load_synthdefs(path, server=@server)
-      return internal_load_synthdef if File.file?(path)
+      return internal_load_synthdef(path, server) if File.file?(path)
       @sample_sem.synchronize do
         server.load_synthdefs(path)
         @loaded_synthdefs << path
