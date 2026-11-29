@@ -1,0 +1,10 @@
+The test hosts' licence (scripts/build.sh --test), signed with the test key (core/licence.rs): only a build
+for testing takes it.
+
+-----BEGIN SONIC PI LICENCE-----
+SPL1.eyJlbWFpbCI6Imhvc3RAZXhhbXBsZS5jb20iLCJmcm9tIjpbNSwwXSwiaWQ
+iOiJTUC1GUzRRTS1ZOUZaNCIsImlzc3VlZCI6IjIwMjYtMTEtMjkiLCJrZXkiOjI
+1NSwibmFtZSI6IlRlc3QgSG9zdCIsInByb2R1Y3QiOiJzb25pYy1waS1wbHVnaW4
+iLCJ1bnRpbCI6WzYsMF0sInYiOjF9.36nnBXoze9YEg7OqDYFwDr7ohWP488mFRr
+oNS8xN2In26hfxW6hNk6oRWXRAH0R0cGdv5aZi9e4gzAnG2YHKAQ
+-----END SONIC PI LICENCE-----

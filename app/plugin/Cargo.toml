@@ -31,8 +31,8 @@ test-licence-key = []
 
 [dependencies]
 raw-window-handle = "0.6"
-# what a licence is and how the plugin keeps one (licence/README... its own crate, so the tool that issues licences
-# and the plugin that checks them share one account of a licence)
+# what a licence is and how the plugin keeps one: a crate of its own, which the shop's tool that issues licences
+# takes too, so the plugin that checks a licence and the tool that writes one share one account of it
 sonic-pi-licence = { path = "licence" }
 wry = "0.57"
 serde_json = "1"

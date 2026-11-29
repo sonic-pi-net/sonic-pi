@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# A Sonic Pi plugin licence: what one is, how one is signed and how one is checked. The plugin checks with this,
-# and the tool that issues licences signs with it, so there is one account of what a valid licence is.
+# A Sonic Pi plugin licence: what one is, what it is as text, and how one is checked. The plugin checks with this.
+# Licences are issued by the shop's own tool, which makes a licence's text with this crate (text_of) and signs it
+# with a key held there: nothing here signs, and no key is here.
 [package]
 name = "sonic-pi-licence"
 version = "0.1.0"
@@ -11,6 +12,5 @@ publish = false
 [dependencies]
 base64 = "0.23"
 ed25519-dalek = "2"
-getrandom = "0.3"
 serde_json = "1"
 sha2 = "0.10"

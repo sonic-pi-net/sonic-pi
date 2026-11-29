@@ -176,12 +176,11 @@ echo "built $BUNDLE ($(lipo -archs "$BUNDLE/Contents/MacOS/$NAME")): binary $(du
 if [ "$TEST" = 1 ]; then
     ( cd "$HERE" && cargo test --release $FEATURES -- --test-threads=1 )
     ( cd "$HERE/licence" && cargo test --quiet )
-    # a licence for the test hosts, signed with the test key (32 bytes of 42, as core/licence.rs has it): the plugin
-    # under test is licensed, as a buyer's is
+    # the test hosts' licence, signed with the test key (core/licence.rs): the plugin under test is licensed, as a
+    # buyer's is. A copy, for the plugin keeps a licence entered in the file it is given
     LICENCE_DIR="$HERE/target/test-licence"
     rm -rf "$LICENCE_DIR" && mkdir -p "$LICENCE_DIR"
-    printf '%s\n' "$(printf '2a%.0s' $(seq 32))" > "$LICENCE_DIR/key-255.private"
-    ( cd "$HERE/licence" && cargo run --quiet -- --dir "$LICENCE_DIR" issue --name "Test Host" --email host@example.com --key 255 > "$LICENCE_DIR/licence.txt" )
+    cp "$HERE/test/test-licence.txt" "$LICENCE_DIR/licence.txt"
     export SONIC_PI_LICENCE_FILE="$LICENCE_DIR/licence.txt"
     c++ -std=c++17 -fobjc-arc -O1 -I"$VST3" "$HERE/test/host.mm" -framework AppKit -framework WebKit -framework Carbon -framework AudioToolbox -o "$HERE/target/host"
     SONIC_PI_PLUGIN_LOG="$HERE/target/host.log" SONIC_PI_PLUGIN_PROBE=1 "$HERE/target/host" "$BUNDLE" "$AU"

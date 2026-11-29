@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (c) 2026 Sam Aaron
 use super::*;
-use crate::{public_key_of, sign, revocation_mark, Licence, PublicKey, PRODUCT};
+use crate::signing::{public_key_of, sign};
+use crate::{revocation_mark, Licence, PublicKey, PRODUCT};
 
 const KEY: [u8; 32] = [7; 32];
 const OTHER_KEY: [u8; 32] = [11; 32];
@@ -10,7 +11,7 @@ fn licence(id: &str, name: &str) -> Licence {
     Licence { id: id.into(), name: name.into(), email: "ada@example.com".into(), issued: "2026-11-27".into(), product: PRODUCT.into(), from: (5, 0), until: (6, 0), key: 1 }
 }
 fn signed(id: &str, name: &str) -> String {
-    sign(&licence(id, name), &KEY).unwrap()
+    sign(&licence(id, name), &KEY)
 }
 fn keys() -> Vec<PublicKey> {
     vec![public_key_of(&KEY, 1)]
@@ -71,9 +72,9 @@ fn what_is_refused_is_said_and_a_licence_already_kept_is_left_alone() {
     let good = signed("SP-AAAAA-11111", "Ada Lovelace");
     assert!(matches!(keeper.enter(&good), Standing::Licensed { .. }));
 
-    let by_another = sign(&licence("SP-BBBBB-22222", "Mallory"), &OTHER_KEY).unwrap();
-    let for_six = sign(&Licence { from: (6, 0), until: (7, 0), ..licence("SP-CCCCC-33333", "Grace") }, &KEY).unwrap();
-    let for_another = sign(&Licence { product: "something-else".into(), ..licence("SP-DDDDD-44444", "Grace") }, &KEY).unwrap();
+    let by_another = sign(&licence("SP-BBBBB-22222", "Mallory"), &OTHER_KEY);
+    let for_six = sign(&Licence { from: (6, 0), until: (7, 0), ..licence("SP-CCCCC-33333", "Grace") }, &KEY);
+    let for_another = sign(&Licence { product: "something-else".into(), ..licence("SP-DDDDD-44444", "Grace") }, &KEY);
     let cut_short = &good[..good.len() / 2];
     for (text, why) in [
         ("hello, is this where the licence goes?", Why::NotALicence),
@@ -144,7 +145,7 @@ fn whose_a_licence_is_can_be_asked_without_keeping_it() {
     let keeper = place.keeper("");
     assert_eq!(keeper.whose(&format!("some text\n{}", signed("SP-AAAAA-11111", "Ada Lovelace"))), Some("Ada Lovelace".to_string()));
     assert_eq!(keeper.whose("a shopping list"), None);
-    assert_eq!(keeper.whose(&sign(&licence("SP-BBBBB-22222", "Mallory"), &OTHER_KEY).unwrap()), None, "not one this plugin takes");
+    assert_eq!(keeper.whose(&sign(&licence("SP-BBBBB-22222", "Mallory"), &OTHER_KEY)), None, "not one this plugin takes");
     assert!(!place.file().exists(), "nothing was kept");
     assert_eq!(keeper.standing(), Standing::Unlicensed(Why::None));
 }

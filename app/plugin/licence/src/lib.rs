@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (c) 2026 Sam Aaron
-//! A Sonic Pi plugin licence: what one holds, how one is signed and how one is checked.
+//! A Sonic Pi plugin licence: what one holds, what it is as text, and how one is checked.
 //!
 //! A licence is for a person. It names them, and covers a range of Sonic Pi versions on any machine and in any
 //! plugin format. It is a short text signed with an Ed25519 key: the plugin holds the public half and checks a
-//! licence with no network and no server (`read`, then `Licence::covers`), and whoever issues licences holds the
-//! private half (`sign`).
+//! licence with no network and no server (`read`, then `Licence::covers`). Whoever issues licences holds the private
+//! half and signs with it. Nothing here signs or holds a key: the shop issues licences with a tool of its own, which
+//! makes a licence's text with `text_of`, so the text it writes is the text `read` reads.
 //!
 //! As text it is one token between two marker lines:
 //!
@@ -22,7 +23,7 @@
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD_NO_PAD as BASE64;
-use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
+use ed25519_dalek::{Signature, VerifyingKey};
 use sha2::{Digest, Sha256};
 
 /// The product a plugin licence is for.
@@ -33,14 +34,12 @@ const BEGIN: &str = "-----BEGIN SONIC PI LICENCE-----";
 const END: &str = "-----END SONIC PI LICENCE-----";
 /// What is signed is this, then the fields' bytes: a signature made for a licence is good for nothing else.
 const SIGNED_AS: &[u8] = b"sonic-pi-licence-1\n";
-/// The longest name a licence holds, in characters.
-const NAME_MAX: usize = 200;
 
 /// A licence's fields. `from` and `until` are Sonic Pi versions as (major, minor): the licence covers `from` and
 /// every version after it up to, and not including, `until`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Licence {
-    /// The licence's number, as `new_id` makes one. A revocation lists its mark (`revocation_mark`), not the number.
+    /// The licence's number, SP-XXXXX-XXXXX. A revocation lists its mark (`revocation_mark`), not the number.
     pub id: String,
     /// Who the licence is for, as the plugin shows it.
     pub name: String,
@@ -85,42 +84,15 @@ pub enum Refusal {
     Revoked,
 }
 
-/// Why a licence was not signed.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum IssueError {
-    /// No name, one over 200 characters, or one with a line break or another control character in it.
-    Name,
-    Email,
-    /// `until` is not after `from`.
-    Range,
-}
-
-/// The public half of a private key, under the number licences will name it by.
-pub fn public_key_of(private: &[u8; 32], number: u8) -> PublicKey {
-    PublicKey { number, bytes: SigningKey::from_bytes(private).verifying_key().to_bytes() }
-}
-
-/// The licence as text, signed with `private`: the key whose number is `licence.key`.
-pub fn sign(licence: &Licence, private: &[u8; 32]) -> Result<String, IssueError> {
-    let name = licence.name.trim();
-    if name.is_empty() || name.chars().count() > NAME_MAX || name.chars().any(char::is_control) {
-        return Err(IssueError::Name);
-    }
-    let email = licence.email.trim();
-    let address = email.split_once('@').filter(|(who, place)| {
-        !who.is_empty() && place.contains('.') && !place.starts_with('.') && !place.ends_with('.') && !place.contains('@')
-    });
-    if address.is_none() || email.len() > 254 || email.chars().any(|c| c.is_whitespace() || c.is_control()) {
-        return Err(IssueError::Email);
-    }
-    if licence.until <= licence.from {
-        return Err(IssueError::Range);
-    }
+/// The licence as text, with the signature `signer` makes over the bytes it is handed: the Ed25519 signature of the
+/// private key numbered `licence.key`. The fields go in as they are: what a licence may hold (a name, an address, a
+/// range of versions) is for whoever issues it to decide before it is signed.
+pub fn text_of(licence: &Licence, signer: impl FnOnce(&[u8]) -> [u8; 64]) -> String {
     let fields = serde_json::json!({
         "v": 1,
         "id": licence.id,
-        "name": name,
-        "email": email,
+        "name": licence.name,
+        "email": licence.email,
         "issued": licence.issued,
         "product": licence.product,
         "from": [licence.from.0, licence.from.1],
@@ -128,8 +100,8 @@ pub fn sign(licence: &Licence, private: &[u8; 32]) -> Result<String, IssueError>
         "key": licence.key,
     })
     .to_string();
-    let signature = SigningKey::from_bytes(private).sign(&signed(fields.as_bytes()));
-    Ok(block(&format!("{}.{}", BASE64.encode(fields.as_bytes()), BASE64.encode(signature.to_bytes()))))
+    let signature = signer(&signed(fields.as_bytes()));
+    block(&format!("{}.{}", BASE64.encode(fields.as_bytes()), BASE64.encode(signature)))
 }
 
 /// A licence as text from its token (the fields and the signature, in base64 with a dot between): the two marker
@@ -222,24 +194,6 @@ pub fn revocation_mark(id: &str) -> String {
     hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-/// A new licence number, `SP-XXXXX-XXXXX`: fifty random bits in letters and digits that are not mistaken for one
-/// another when read out or typed (no I, L, O or U).
-pub fn new_id() -> String {
-    const ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-    let mut random = [0u8; 8];
-    getrandom::fill(&mut random).expect("the system's random numbers");
-    let mut bits = u64::from_le_bytes(random);
-    let mut id = String::from("SP-");
-    for i in 0..10 {
-        if i == 5 {
-            id.push('-');
-        }
-        id.push(ALPHABET[(bits & 31) as usize] as char);
-        bits >>= 5;
-    }
-    id
-}
-
 /// The (major, minor) of a Sonic Pi release version as its VERSION file writes it: "5.1.0-beta1" is (5, 1).
 pub fn version_of(text: &str) -> Option<(u16, u16)> {
     let text = text.trim();
@@ -255,5 +209,7 @@ pub fn version_of(text: &str) -> Option<(u16, u16)> {
 pub mod keeper;
 pub use keeper::{Keeper, Standing, Why};
 
+#[cfg(test)]
+mod signing;
 #[cfg(test)]
 mod tests;

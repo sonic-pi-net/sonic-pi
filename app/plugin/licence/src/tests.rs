@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (c) 2026 Sam Aaron
 use super::*;
+use crate::signing::{public_key_of, sign};
 
 const KEY_ONE: [u8; 32] = [7; 32];
 const KEY_TWO: [u8; 32] = [9; 32];
@@ -14,13 +15,13 @@ fn keys() -> Vec<PublicKey> { vec![public_key_of(&KEY_ONE, 1), public_key_of(&KE
 #[test]
 fn a_signed_licence_reads_back_as_it_was_issued() {
     let l = licence("Jane Smith");
-    assert_eq!(read(&sign(&l, &KEY_ONE).unwrap(), &keys()), Ok(l));
+    assert_eq!(read(&sign(&l, &KEY_ONE), &keys()), Ok(l));
 }
 
 #[test]
 fn a_licence_survives_what_email_does_to_text() {
     let l = licence("Jane Smith");
-    let text = sign(&l, &KEY_ONE).unwrap();
+    let text = sign(&l, &KEY_ONE);
     assert!(text.starts_with("-----BEGIN SONIC PI LICENCE-----\n"), "{text}");
     assert!(text.lines().all(|line| line.len() <= 64), "lines of at most 64 characters: {text}");
     let windows = text.replace('\n', "\r\n");
@@ -37,7 +38,7 @@ fn a_licence_survives_what_email_does_to_text() {
 fn names_in_any_script_are_kept() {
     for name in ["Zoë Müller", "山田 太郎", "Seán Ó Briain", "Nguyễn Văn A"] {
         let l = licence(name);
-        assert_eq!(read(&sign(&l, &KEY_ONE).unwrap(), &keys()).map(|l| l.name), Ok(name.to_string()));
+        assert_eq!(read(&sign(&l, &KEY_ONE), &keys()).map(|l| l.name), Ok(name.to_string()));
     }
 }
 
@@ -55,7 +56,7 @@ fn with_the_name_changed(text: &str) -> String {
 
 #[test]
 fn a_licence_whose_name_was_changed_is_refused() {
-    let text = sign(&licence("Jane Smith"), &KEY_ONE).unwrap();
+    let text = sign(&licence("Jane Smith"), &KEY_ONE);
     assert_eq!(read(&with_the_name_changed(&text), &keys()), Err(ReadError::BadSignature));
 }
 
@@ -63,23 +64,23 @@ fn a_licence_whose_name_was_changed_is_refused() {
 fn a_licence_signed_with_a_key_the_plugin_does_not_hold_is_refused() {
     let stranger: [u8; 32] = [42; 32];
     // signed by a stranger but claiming key 1
-    assert_eq!(read(&sign(&licence("Jane Smith"), &stranger).unwrap(), &keys()), Err(ReadError::BadSignature));
+    assert_eq!(read(&sign(&licence("Jane Smith"), &stranger), &keys()), Err(ReadError::BadSignature));
     // claiming a key number the plugin has never heard of
     let mut l = licence("Jane Smith"); l.key = 3;
-    assert_eq!(read(&sign(&l, &stranger).unwrap(), &keys()), Err(ReadError::UnknownKey(3)));
+    assert_eq!(read(&sign(&l, &stranger), &keys()), Err(ReadError::UnknownKey(3)));
 }
 
 #[test]
 fn the_spare_key_signs_licences_the_plugin_accepts() {
     let mut l = licence("Jane Smith"); l.key = 2;
-    assert_eq!(read(&sign(&l, &KEY_TWO).unwrap(), &keys()), Ok(l.clone()));
+    assert_eq!(read(&sign(&l, &KEY_TWO), &keys()), Ok(l.clone()));
     // and one key's licence is not accepted under the other's number
-    assert_eq!(read(&sign(&l, &KEY_ONE).unwrap(), &keys()), Err(ReadError::BadSignature));
+    assert_eq!(read(&sign(&l, &KEY_ONE), &keys()), Err(ReadError::BadSignature));
 }
 
 #[test]
 fn text_that_is_not_a_whole_licence_is_refused_without_a_panic() {
-    let text = sign(&licence("Jane Smith"), &KEY_ONE).unwrap();
+    let text = sign(&licence("Jane Smith"), &KEY_ONE);
     let token: String = text.lines().filter(|line| !line.starts_with("-----")).collect();
     assert_eq!(read("", &keys()), Err(ReadError::NotALicence));
     assert_eq!(read("hello, this is my licence", &keys()), Err(ReadError::NotALicence));
@@ -118,31 +119,6 @@ fn a_revoked_licence_is_refused_by_its_mark_and_the_list_names_no_licence() {
     assert_eq!(l.covers(PRODUCT, (5, 1), &[&format!("  {}  ", mark.to_uppercase())]), Err(Refusal::Revoked));
     // the list is of marks only: a licence's number written in it revokes nothing
     assert_eq!(l.covers(PRODUCT, (5, 1), &["SP-ABCDE-12345"]), Ok(()));
-}
-
-#[test]
-fn a_licence_is_not_issued_without_a_name_an_address_and_a_range() {
-    let mut l = licence("  "); assert_eq!(sign(&l, &KEY_ONE), Err(IssueError::Name));
-    l = licence("Jane\nSmith"); assert_eq!(sign(&l, &KEY_ONE), Err(IssueError::Name));
-    l = licence(&"x".repeat(201)); assert_eq!(sign(&l, &KEY_ONE), Err(IssueError::Name));
-    l = licence("Jane Smith"); l.email = "not an address".into(); assert_eq!(sign(&l, &KEY_ONE), Err(IssueError::Email));
-    l = licence("Jane Smith"); l.until = (5, 0); assert_eq!(sign(&l, &KEY_ONE), Err(IssueError::Range));
-    // a name is kept as typed apart from the space around it
-    l = licence("  Jane Smith "); assert_eq!(read(&sign(&l, &KEY_ONE).unwrap(), &keys()).map(|l| l.name), Ok("Jane Smith".to_string()));
-}
-
-#[test]
-fn licence_numbers_are_short_distinct_and_easy_to_read_out() {
-    let ids: Vec<String> = (0..200).map(|_| new_id()).collect();
-    for id in &ids {
-        assert_eq!(id.len(), 14, "{id}");
-        let b = id.as_bytes();
-        assert!(id.starts_with("SP-") && b[8] == b'-', "{id}");
-        // no I, L, O or U: letters mistaken for digits or for each other
-        assert!(id[3..].chars().all(|c| c == '-' || "0123456789ABCDEFGHJKMNPQRSTVWXYZ".contains(c)), "{id}");
-    }
-    let mut unique = ids.clone(); unique.sort(); unique.dedup();
-    assert_eq!(unique.len(), ids.len());
 }
 
 #[test]

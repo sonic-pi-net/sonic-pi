@@ -40,6 +40,17 @@ const _: () = assert!(!KEYS.is_empty(), "this plugin carries no licence keys (co
 #[used]
 static TEST_KEY_SAYS: &str = "sonic-pi-plugin: this build accepts the test licence key";
 
+/// The test key's public half: 197f6b23e16c8532c6abc838facd5ea789be0c76b2920334039bfa8b3d368d61. The test hosts'
+/// licence (test/test-licence.txt) is signed with it.
+#[cfg(feature = "test-licence-key")]
+const TEST_KEY: PublicKey = PublicKey {
+    number: 255,
+    bytes: [
+        0x19, 0x7f, 0x6b, 0x23, 0xe1, 0x6c, 0x85, 0x32, 0xc6, 0xab, 0xc8, 0x38, 0xfa, 0xcd, 0x5e, 0xa7,
+        0x89, 0xbe, 0x0c, 0x76, 0xb2, 0x92, 0x03, 0x34, 0x03, 0x9b, 0xfa, 0x8b, 0x3d, 0x36, 0x8d, 0x61,
+    ],
+};
+
 /// The marks of the licences revoked when this plugin was built.
 const REVOKED: &str = include_str!("../licence/revoked.txt");
 /// The Sonic Pi release this plugin is of, as the repository's VERSION has it.
@@ -51,7 +62,7 @@ fn the_keeper() -> &'static Keeper {
         #[allow(unused_mut)]
         let mut keys = KEYS.to_vec();
         #[cfg(feature = "test-licence-key")]
-        keys.push(sonic_pi_licence::public_key_of(&[42; 32], 255));
+        keys.push(TEST_KEY);
         Keeper::new(keeper::file(), keys, version_of(SONIC_PI).unwrap_or((0, 0)), REVOKED)
     })
 }
@@ -149,5 +160,14 @@ mod tests {
         assert_eq!(numbers, [1, 2], "the keys a plugin carries, by number");
         assert_ne!(KEYS[0].bytes, KEYS[1].bytes, "the spare is a key of its own");
         assert!(KEYS.iter().all(|k| k.bytes != [0; 32]), "a key is not left as noughts");
+    }
+
+    /// The test hosts' licence (scripts/build.sh --test) is one a build for testing takes, at this Sonic Pi version:
+    /// signed with the test key, and covering the version.
+    #[cfg(feature = "test-licence-key")]
+    #[test]
+    fn a_build_for_testing_takes_the_test_hosts_licence() {
+        let keeper = sonic_pi_licence::Keeper::new(None, vec![super::TEST_KEY], sonic_pi_licence::version_of(super::SONIC_PI).unwrap(), super::REVOKED);
+        assert_eq!(keeper.whose(include_str!("../test/test-licence.txt")), Some("Test Host".to_string()));
     }
 }
