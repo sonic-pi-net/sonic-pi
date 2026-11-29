@@ -55,13 +55,26 @@ bool isFile(const std::string& path)
     return fs::is_regular_file(fs::path(path), ec);
 }
 
-std::vector<std::string> soundFilesIn(const std::string& dir, bool recursive)
+bool isSynthdefFile(const std::string& name)
+{
+    const auto dot = name.rfind('.');
+    if (dot == std::string::npos) return false;
+    std::string ext = name.substr(dot + 1);
+    std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+    return ext == "scsyndef";
+}
+
+namespace
+{
+// The files in `dir` (and in its folders, when recursive) whose names `keep` takes: sorted, as runtime paths.
+template <typename Keep>
+std::vector<std::string> filesIn(const std::string& dir, bool recursive, Keep keep)
 {
     std::vector<std::string> out;
     std::error_code ec;
     if (!fs::is_directory(fs::path(dir), ec)) return out;
     auto take = [&](const fs::directory_entry& e) {
-        if (e.is_regular_file(ec) && isSoundFile(e.path().filename().string())) out.push_back(runtimePath(e.path().string()));
+        if (e.is_regular_file(ec) && keep(e.path().filename().string())) out.push_back(runtimePath(e.path().string()));
     };
     if (recursive)
         for (const auto& e : fs::recursive_directory_iterator(fs::path(dir), ec)) take(e);
@@ -69,6 +82,17 @@ std::vector<std::string> soundFilesIn(const std::string& dir, bool recursive)
         for (const auto& e : fs::directory_iterator(fs::path(dir), ec)) take(e);
     std::sort(out.begin(), out.end());
     return out;
+}
+}
+
+std::vector<std::string> soundFilesIn(const std::string& dir, bool recursive)
+{
+    return filesIn(dir, recursive, isSoundFile);
+}
+
+std::vector<std::string> synthdefsIn(const std::string& dir)
+{
+    return filesIn(dir, true, isSynthdefFile);
 }
 
 std::vector<uint8_t> readFile(const std::string& path)

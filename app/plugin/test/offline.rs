@@ -7,7 +7,7 @@
 use sonic_pi_plugin::instance::{Armed, Instance, Transport, SAYS_ARMED};
 
 mod common;
-use common::{frequency, keep, logged, onsets, own_samples, peak, resources, Heard, BLOCK, RATE};
+use common::{frequency, keep, logged, onsets, own_samples, own_synthdefs, peak, resources, Heard, BLOCK, RATE};
 
 /// NTP seconds. Arbitrary, and nowhere near the real time, so a clock read by mistake shows up.
 const ORIGIN: f64 = 1000.0;
@@ -504,6 +504,115 @@ fn a_sample_by_its_path_and_one_from_a_folder_by_its_place_both_sound() {
     }
 }
 
+// ── A synthdef of the player's own: load_synthdef ─────────────────────────────
+
+/// whoosh as a note of 440 Hz half a second long: long enough to measure its pitch.
+const WHOOSH: &str = "use_external_synths true\nsynth :whoosh, note: 69, sustain: 0.5, release: 0.05, amp: 0.8\n";
+
+fn load_synthdef(path: &std::path::Path) -> String {
+    format!("load_synthdef {:?}\n", path.to_string_lossy())
+}
+
+/// A synthdef the player made, loaded by its path (instance.cpp loadSynthDefUrl), plays as a synth of their own,
+/// and at its pitch: whoosh is Sonic Pi's beep under another name, so note 69 is 440 Hz.
+#[test]
+fn a_synthdef_of_the_players_own_loaded_by_its_path_plays_at_its_pitch() {
+    let instance = offline();
+    render_until_loaded(&instance);
+    let heard = listening(&instance);
+    instance.run(&format!("{}{WHOOSH}", load_synthdef(&own_synthdefs().join("whoosh.scsyndef"))));
+    let out = render(&instance, seconds(1.5));
+    deaf(&instance);
+    assert!(errors(&heard).is_empty(), "{:?}", errors(&heard));
+    let starts = onsets(&out);
+    assert_eq!(starts.len(), 1, "one note: peak {}", peak(&out));
+    let pitch = frequency(&out[starts[0] + 2_400..starts[0] + 21_600]);
+    assert!((pitch - 440.0).abs() < 440.0 * 0.02, "note 69 plays at {pitch:.1} Hz, not 440");
+}
+
+/// What makes whoosh sound is loading it: not loaded, it is silent.
+#[test]
+fn a_synthdef_not_loaded_does_not_sound() {
+    let instance = offline();
+    render_until_loaded(&instance);
+    instance.run(WHOOSH);
+    let out = render(&instance, seconds(1.5));
+    assert_eq!(peak(&out), 0.0, "nothing loaded, nothing sounds");
+}
+
+/// Loaded, but with external synths off (the Preferences' Enable external synths, or use_external_synths), it is
+/// silent, and the error says what to turn on.
+#[test]
+fn a_loaded_synthdef_with_external_synths_off_says_what_to_turn_on() {
+    let instance = offline();
+    render_until_loaded(&instance);
+    let heard = listening(&instance);
+    instance.run(&format!("{}synth :whoosh, note: 69\n", load_synthdef(&own_synthdefs().join("whoosh.scsyndef"))));
+    let out = render(&instance, seconds(1.5));
+    deaf(&instance);
+    assert_eq!(peak(&out), 0.0, "external synths off, nothing sounds");
+    assert!(errors(&heard).iter().any(|e| e.contains("Enable external synths")), "{:?}", errors(&heard));
+}
+
+/// load_synthdefs given a folder loads every synthdef in it and in the folders in it (plain is in more/), as the
+/// desktop's does, and passes over what is not one (whoosh's metadata).
+#[test]
+fn load_synthdefs_loads_every_synthdef_in_a_folder() {
+    let instance = offline();
+    render_until_loaded(&instance);
+    let heard = listening(&instance);
+    instance.run(&format!(
+        "load_synthdefs {:?}\nuse_external_synths true\nsynth :whoosh, note: 69, release: 0.1\nsleep 1\nsynth :plain, note: 69, release: 0.1\n",
+        own_synthdefs().to_string_lossy()
+    ));
+    let out = render(&instance, seconds(2.5));
+    deaf(&instance);
+    assert!(errors(&heard).is_empty(), "{:?}", errors(&heard));
+    let starts = onsets(&out);
+    assert_eq!(starts.len(), 2, "whoosh, then plain a beat later: {starts:?}");
+    assert_eq!(starts[1] - starts[0], 48_000, "{starts:?}");
+}
+
+/// A path with nothing at it is an error naming the path, not silence.
+#[test]
+fn a_synthdef_path_with_nothing_there_is_an_error_naming_it() {
+    let instance = offline();
+    render_until_loaded(&instance);
+    let heard = listening(&instance);
+    instance.run(&format!("{}{WHOOSH}", load_synthdef(&own_synthdefs().join("gone.scsyndef"))));
+    render(&instance, seconds(1.5));
+    deaf(&instance);
+    assert!(errors(&heard).iter().any(|e| e.contains("gone.scsyndef")), "{:?}", errors(&heard));
+}
+
+/// A new sample rate rebuilds the engine, and a synthdef of the player's own is kept, as the built-in ones are,
+/// wherever in its loading the rebuild comes. For each buffer of the loading in turn, the rebuild comes after it, and
+/// whoosh still sounds, with no error.
+#[test]
+fn a_new_sample_rate_at_any_point_of_loading_a_synthdef_of_the_players_own_keeps_it() {
+    let path = own_synthdefs().join("whoosh.scsyndef");
+    let loading = {
+        let instance = offline();
+        render_until_loaded(&instance);
+        instance.run(&load_synthdef(&path));
+        render_until_loaded(&instance)
+    };
+    for before in 0..=loading {
+        let instance = offline();
+        render_until_loaded(&instance);
+        let heard = listening(&instance);
+        instance.run(&load_synthdef(&path));
+        render(&instance, before);
+        assert!(instance.reconfigure(44_100.0, BLOCK as u32), "the instance takes the new rate");
+        render_until_loaded(&instance);
+        instance.run(WHOOSH);
+        let out = render(&instance, seconds(1.5));
+        deaf(&instance);
+        assert!(errors(&heard).is_empty(), "rebuilt after {before} of {loading} buffers: {:?}", errors(&heard));
+        assert_eq!(onsets(&out).len(), 1, "rebuilt after {before} of {loading} buffers: peak {}", peak(&out));
+    }
+}
+
 #[test]
 fn sound_out_plays_on_the_output_it_names_and_not_the_other() {
     let instance = offline();
@@ -632,12 +741,43 @@ fn a_table_is_said_after_every_run_starts_changed_or_not() {
 /// The process table, as the instance says it (instance.h SP_SAYS_TABLE).
 const SAYS_TABLE: u32 = 6;
 
-/// The errors the player was shown.
+/// The errors the player was shown: the instance's own, and a run's (a /sonic-pi/error record: its class and
+/// message), which the page shows in the same pane.
 fn errors(heard: &Heard) -> Vec<String> {
+    use sonic_pi_plugin::instance::{SAYS_ERROR, SAYS_RECORD};
     heard.0.lock().unwrap().iter()
-        .filter(|(kind, _)| *kind == sonic_pi_plugin::instance::SAYS_ERROR)
-        .map(|(_, b)| String::from_utf8_lossy(b).into_owned())
+        .filter_map(|(kind, b)| match *kind {
+            SAYS_ERROR => Some(String::from_utf8_lossy(b).into_owned()),
+            SAYS_RECORD if b.starts_with(b"/sonic-pi/error\0") => Some(osc_strings(b).join(": ")),
+            _ => None,
+        })
         .collect()
+}
+
+/// The string arguments of an OSC message, in order.
+fn osc_strings(message: &[u8]) -> Vec<String> {
+    // a string is padded with NULs to a multiple of 4 bytes, its first NUL included
+    let string_at = |at: usize| -> (String, usize) {
+        let end = at + message[at..].iter().position(|c| *c == 0).unwrap_or(message.len() - at);
+        (String::from_utf8_lossy(&message[at..end]).into_owned(), (end + 4) & !3)
+    };
+    let (_, at) = string_at(0);
+    let (tags, mut at) = string_at(at);
+    let mut found = Vec::new();
+    for tag in tags.chars().skip(1) {
+        match tag {
+            'i' | 'f' => at += 4,
+            'd' | 'h' | 't' => at += 8,
+            's' | 'S' => {
+                let (s, next) = string_at(at);
+                found.push(s);
+                at = next;
+            }
+            'b' => at += 4 + ((u32::from_be_bytes(message[at..at + 4].try_into().unwrap()) as usize + 3) & !3),
+            _ => {}   // N, T, F, I, [ and ]: no bytes
+        }
+    }
+    found
 }
 
 /// The job number of the first run the instance reported.

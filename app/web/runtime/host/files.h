@@ -33,6 +33,14 @@ bool isSoundFile(const std::string& name);
 // separator (the one the runtime's Samples.dirname knows). Empty when the
 // directory is not there.
 std::vector<std::string> soundFilesIn(const std::string& dir, bool recursive = false);
+
+// Whether a file name is a synthdef's (.scsyndef).
+bool isSynthdefFile(const std::string& name);
+
+// The synthdefs in `dir` and in every folder in it, as the engine's
+// /d_loadDir finds them (the desktop's load_synthdefs), sorted, as
+// soundFilesIn's paths are. Empty when the directory is not there.
+std::vector<std::string> synthdefsIn(const std::string& dir);
 bool isDirectory(const std::string& path);
 bool isFile(const std::string& path);
 

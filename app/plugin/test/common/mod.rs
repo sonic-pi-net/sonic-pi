@@ -107,6 +107,25 @@ pub fn own_samples() -> PathBuf {
     dir
 }
 
+/// A folder of the player's own synthdefs: the ones the web's checks load (app/web/app/test/fixtures), Sonic Pi's
+/// beep under the names whoosh and plain. whoosh is at the top with its metadata beside it (a file that is not a
+/// synthdef), plain in a folder of its own, more/. Copied as own_samples copies, for the tests on other threads.
+pub fn own_synthdefs() -> PathBuf {
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let fixtures = manifest.join("../web/app/test/fixtures");
+    let dir = manifest.join("target/test-own-synthdefs");
+    std::fs::create_dir_all(dir.join("more")).unwrap();
+    for (name, to) in [("whoosh.scsyndef", "whoosh.scsyndef"), ("whoosh.json", "whoosh.json"), ("plain.scsyndef", "more/plain.scsyndef")] {
+        let to = dir.join(to);
+        if !to.exists() {
+            let part = dir.join(format!("{}.{:?}.part", name, std::thread::current().id()));
+            std::fs::copy(fixtures.join(name), &part).unwrap();
+            std::fs::rename(&part, &to).unwrap();
+        }
+    }
+    dir
+}
+
 /// What an instance has said to its listener (Instance::listen): each message's kind and bytes, in order.
 pub struct Heard(pub std::sync::Mutex<Vec<(u32, Vec<u8>)>>);
 

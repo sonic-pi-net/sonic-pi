@@ -103,8 +103,7 @@ module SonicPi
         p = p.to_s
         if p.downcase.end_with?(".scsyndef")
           [load_synthdef(p)]
-        elsif (files = Native.list_sound_files(p, false))   # a folder: the host lists it (sound files and synthdefs alike)
-          defs = files.select { |f| f.downcase.end_with?(".scsyndef") }
+        elsif (defs = Native.list_synthdefs(p))   # a folder and the folders in it, as the desktop's /d_loadDir reads them
           raise "load_synthdefs found no .scsyndef files in #{p.inspect}" if defs.empty?
           defs.map { |f| load_synthdef(f) }
         else

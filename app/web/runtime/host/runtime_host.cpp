@@ -205,6 +205,19 @@ static mrb_value native_list_sound_files(mrb_state* mrb, mrb_value)
     return a;
 }
 
+// Native.list_synthdefs(dir) -> [paths] of the .scsyndef files in dir and its folders, or nil when not a directory
+static mrb_value native_list_synthdefs(mrb_state* mrb, mrb_value)
+{
+    const char* dir;
+    mrb_get_args(mrb, "z", &dir);
+    if (!files::isDirectory(dir)) return mrb_nil_value();
+    const auto found = files::synthdefsIn(dir);
+    mrb_value a = mrb_ary_new_capa(mrb, static_cast<mrb_int>(found.size()));
+    for (const auto& f : found)
+        mrb_ary_push(mrb, a, mrb_str_new_cstr(mrb, f.c_str()));
+    return a;
+}
+
 // Native.read_file(path) -> the file's text, or nil when it is not there (~ expands to the home folder)
 static mrb_value native_read_file(mrb_state* mrb, mrb_value)
 {
@@ -266,6 +279,7 @@ void RuntimeHost::installNativeHooks()
     mrb_define_module_function(mrb, native, "has_files?", native_has_files, MRB_ARGS_NONE());
     mrb_define_module_function(mrb, native, "describe_sample", native_describe_sample, MRB_ARGS_REQ(1));
     mrb_define_module_function(mrb, native, "list_sound_files", native_list_sound_files, MRB_ARGS_ARG(1, 1));
+    mrb_define_module_function(mrb, native, "list_synthdefs", native_list_synthdefs, MRB_ARGS_REQ(1));
     mrb_define_module_function(mrb, native, "read_file", native_read_file, MRB_ARGS_REQ(1));
     mrb_define_module_function(mrb, native, "expand_path", native_expand_path, MRB_ARGS_REQ(1));
     mrb_define_module_function(mrb, native, "sample_onsets", native_sample_onsets, MRB_ARGS_REQ(1));
