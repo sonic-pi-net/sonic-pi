@@ -14,9 +14,11 @@
 #include <algorithm>
 #include <clocale>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <set>
@@ -494,6 +496,55 @@ int main(int argc, char** argv)
             bool sounded = false;
             for (const auto& m : past.sent) sounded = sounded || (m.address == "/s_new" && opt(m, "note") == 60.0);
             check("stepped: a run counted from a time already past plays, and no load is said to have held its sounds", sounded && past.lates.empty(), listed(past.lates));
+        }
+    }
+
+    {
+        // Groups nest (Scheduler#group_under), and the nesting comes from outside the runtime: a plugin's armed buffers
+        // say their group and its parent from what the page kept, which a saved project holds. A nesting that would
+        // put a group under itself, or under a group under it, is not made: a stop and the process table walk up from
+        // each group (Scheduler#within?), and a loop held the runtime's thread for ever.
+        Host nested;
+        nested.steppedFrom = kSteppedFrom;
+        std::string why;
+        if (!nested.start(etc, &why)) check("a stepped runtime starts", false, why);
+        else
+        {
+            nested.runtime.groupUnder(5, 5);
+            nested.runtime.groupUnder(6, 7);
+            nested.runtime.groupUnder(7, 6);   // 7 is above 6 already
+            nested.runtime.run("live_loop :a do\n  play 60\n  sleep 0.5\nend\n", 5, nullptr);
+            nested.runtime.run("live_loop :b do\n  play 62\n  sleep 0.5\nend\n", 6, nullptr);
+            nested.runtime.advanceTo(kSteppedFrom + 1.0);
+            nested.runtime.stopGroup(9, 0.0);
+            std::promise<void> answered;
+            nested.runtime.post([&] {
+                nested.runtime.processTable();
+                answered.set_value();
+            });
+            const bool ends = answered.get_future().wait_for(std::chrono::seconds(10)) == std::future_status::ready;
+            check("a group put under itself, or under a group under it, is not: a stop of another group and the process table still end", ends);
+            if (!ends)
+            {
+                // the runtime's thread is held for good, and nothing can join it
+                std::printf("%d of %d checks failed\n", failures, checks);
+                std::fflush(stdout);
+                std::_Exit(1);
+            }
+            // 6 under 7 was made: 7's stop is 6's. 5 is under nothing: it plays on until it is stopped itself.
+            const auto heard = [&](double note) { return timesOf(nested, note).size(); };
+            nested.runtime.stopGroup(7, 0.0);
+            nested.runtime.advanceTo(kSteppedFrom + 2.0);
+            const size_t a = heard(60), b = heard(62);
+            nested.runtime.advanceTo(kSteppedFrom + 3.0);
+            check("a group under another stops with it, and a group refused a parent plays on", heard(62) == b && heard(60) > a,
+                  std::to_string(heard(62) - b) + " of 62 and " + std::to_string(heard(60) - a) + " of 60 after 7 stopped");
+            nested.runtime.stopGroup(5, 0.0);
+            nested.runtime.advanceTo(kSteppedFrom + 4.0);
+            const size_t stoppedAt = heard(60);
+            nested.runtime.advanceTo(kSteppedFrom + 5.0);
+            check("a group refused a parent still stops by itself", heard(60) == stoppedAt, std::to_string(heard(60) - stoppedAt) + " of 60 after 5 stopped");
+            nested.runtime.stop();
         }
     }
 
