@@ -171,7 +171,9 @@ function Build-SuperSonicClient {
     if (-not (Test-Path $esbuild)) { Die "no esbuild in $SuperSonic\node_modules: run npm ci there" }
     if (-not (Test-Path (Join-Path $clockwork 'dist\midi'))) {
         Step "clockwork's browser subsystems"
-        Run 'build-web-subsystems.sh' { & $Bash -lc "cd '$(Posix $clockwork)' && scripts/build-web-subsystems.sh" }
+        # Out-Host: whatever a function doesn't send elsewhere is part of what it returns, and the script's output
+        # would join $dist in the value SUPERSONIC_DIST is set to
+        Run 'build-web-subsystems.sh' { & $Bash -lc "cd '$(Posix $clockwork)' && scripts/build-web-subsystems.sh" | Out-Host }
     }
     Step "SuperSonic's client, from $SuperSonic"
     $js = Join-Path $clockwork 'js'
