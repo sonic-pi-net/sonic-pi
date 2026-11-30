@@ -25,7 +25,7 @@ const REFUSED = {
   damaged: "Part of that licence is missing. Paste the whole of it, down to its last line.",
   unsupported: "That licence is newer than this plugin. Update the plugin and enter it again.",
   "not-genuine": "That licence could not be verified. Paste it exactly as it was sent to you.",
-  "wrong-product": "That licence is for something else, not the Sonic Pi plugin.",
+  "wrong-product": "That licence is for something else, not Sonic Pi Plugin.",
   revoked: "That licence has been revoked. Write to us if you think that is a mistake.",
 };
 
@@ -39,7 +39,7 @@ const KEPT = {
   damaged: "The licence on this computer is damaged. Paste your licence again.",
   unsupported: "The licence on this computer is newer than this plugin. Update the plugin.",
   "not-genuine": "The licence on this computer could not be verified. Paste your licence again, exactly as it was sent to you.",
-  "wrong-product": "The licence on this computer is for something else, not the Sonic Pi plugin.",
+  "wrong-product": "The licence on this computer is for something else, not Sonic Pi Plugin.",
   revoked: "The licence on this computer has been revoked. Paste a new one, or write to us if you think that is a mistake.",
 };
 

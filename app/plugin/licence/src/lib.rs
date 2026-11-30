@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (c) 2026 Sam Aaron
-//! A Sonic Pi plugin licence: what one holds, what it is as text, and how one is checked.
+//! A Sonic Pi Plugin licence: what one holds, what it is as text, and how one is checked.
 //!
 //! A licence is for a person. It names them, and covers a range of Sonic Pi versions on any machine and in any
 //! plugin format. It is a short text signed with an Ed25519 key: the plugin holds the public half and checks a

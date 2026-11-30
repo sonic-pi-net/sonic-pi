@@ -1,4 +1,4 @@
-# The Sonic Pi plugin (app/plugin): built from a clean checkout.
+# Sonic Pi Plugin (app/plugin): built from a clean checkout.
 #
 # The plugin is four things built together: Sonic Pi's runtime (app/web/runtime, as a native library), the page
 # it shows (app/web), the engine (app/external/supersonic, compiled into the plugin) and SuperSonic's JavaScript

@@ -86,7 +86,7 @@ fn open() -> Option<File> {
         .unwrap_or_else(|| "a host".to_owned());
     let pid = std::process::id();
     let mut f = OpenOptions::new().create(true).append(true).open(dir.join(session_name(secs, &host, pid))).ok()?;
-    let _ = writeln!(f, "Sonic Pi plugin {} in {host} (pid {pid}), from {}", env!("CARGO_PKG_VERSION"), utc(secs));
+    let _ = writeln!(f, "Sonic Pi Plugin {} in {host} (pid {pid}), from {}", env!("CARGO_PKG_VERSION"), utc(secs));
     Some(f)
 }
 

@@ -150,7 +150,7 @@ module SonicPi
     # The :piano synth's sample table reaches the plugin the way a sample
     # reaches the engine: as a buffer, which /supersonic/piano/wavetable points
     # the plugin at. The plugin keeps its own copy, so the buffer goes again.
-    # The Sonic Pi plugin loads the same file (app/plugin/core/instance.cpp),
+    # Sonic Pi Plugin loads the same file (app/plugin/core/instance.cpp),
     # and so does the web (app/web/web/sonic_pi.js).
     def load_piano_wavetable
       wav = Paths.piano_wavetable_path
