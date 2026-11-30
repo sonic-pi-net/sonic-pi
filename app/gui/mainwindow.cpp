@@ -441,6 +441,11 @@ void MainWindow::onServerReady()
     showWindow();
     statusBar()->showMessage(tr("Sonic Pi is ready"));
     announce(tr("Sonic Pi is ready"));
+    // If the no-audio-device label is already showing, announce it after
+    // "Sonic Pi is ready". onAudioSourceChanged doesn't announce it before
+    // boot finishes (bootAnnouncementsReady).
+    if (noAudioDeviceLabel && !noAudioDeviceLabel->isHidden())
+        announce(noAudioDeviceLabel->text());
     std::cout << "[GUI] - boot sequence completed." << std::endl;
 
     // Startup finished, so whatever prefs it used are safe to try again.
@@ -961,6 +966,8 @@ void MainWindow::setupWindowStructure()
             this, &MainWindow::onAudioSwitchDone);
     connect(m_spClient.get(), &SonicPi::QtAPIClient::AudioStateChangedReceived,
             this, &MainWindow::onAudioStateChanged, Qt::QueuedConnection);
+    connect(m_spClient.get(), &SonicPi::QtAPIClient::AudioSourceChangedReceived,
+            this, &MainWindow::onAudioSourceChanged, Qt::QueuedConnection);
     connect(m_spClient.get(), &SonicPi::QtAPIClient::AudioDeviceReopenReplyReceived,
             this, &MainWindow::onAudioDeviceReopenReply);
 
@@ -8153,7 +8160,13 @@ void MainWindow::createStatusBar()
     std::cout << "[GUI] - creating status bar" << std::endl;
     versionLabel = new QLabel(this);
     versionLabel->setText("Sonic Pi");
+    // Shown by onAudioSourceChanged while the audio source is "none". Added
+    // as a permanent widget, so showMessage() doesn't hide it.
+    noAudioDeviceLabel = new QLabel(tr("No audio device found. Please connect one to continue..."), this);
+    noAudioDeviceLabel->setAccessibleName(noAudioDeviceLabel->text());
+    noAudioDeviceLabel->hide();
     statusBar()->showMessage(tr("Ready..."));
+    statusBar()->addPermanentWidget(noAudioDeviceLabel);
     statusBar()->addPermanentWidget(versionLabel);
 }
 
@@ -9971,6 +9984,22 @@ void MainWindow::updateAudioDevices(const SonicPi::AudioDevicesInfo& devicesInfo
                                   .arg(QString::fromStdString(devicesInfo.currentDevice)), 8000);
     }
     maybeRestoreAudioIntent();
+}
+
+// Shows noAudioDeviceLabel while the audio source is "none" (no audio
+// device: the engine renders nothing until one is connected) and hides it
+// otherwise. Announces the label to screen readers each time it appears
+// after boot.
+void MainWindow::onAudioSourceChanged(const QString& source)
+{
+    if (!noAudioDeviceLabel)
+        return;
+    const bool none = source == "none";
+    if (none == !noAudioDeviceLabel->isHidden())
+        return;
+    noAudioDeviceLabel->setVisible(none);
+    if (none && bootAnnouncementsReady)
+        announce(noAudioDeviceLabel->text());
 }
 
 void MainWindow::onAudioStateChanged(const QString& state, const QString& reason)

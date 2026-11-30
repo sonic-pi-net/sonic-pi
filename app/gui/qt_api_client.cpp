@@ -548,6 +548,11 @@ void QtAPIClient::AudioStateChanged(const std::string& state, const std::string&
   emit AudioStateChangedReceived(QString::fromStdString(state), QString::fromStdString(reason));
 }
 
+void QtAPIClient::AudioSourceChanged(const std::string& source)
+{
+  emit AudioSourceChangedReceived(QString::fromStdString(source));
+}
+
 void QtAPIClient::AudioDeviceReopenReply(bool accepted, const std::string& reason)
 {
   emit AudioDeviceReopenReplyReceived(accepted, QString::fromStdString(reason));

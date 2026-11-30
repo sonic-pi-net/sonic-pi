@@ -247,6 +247,7 @@ public slots:
     void onAudioSwitchDone(const SonicPi::AudioSwitchOutcome& outcome);
     void onAudioDeviceReopenReply(bool accepted, QString reason);
     void onAudioStateChanged(const QString& state, const QString& reason);   // the engine's own fallback: say where the sound went
+    void onAudioSourceChanged(const QString& source);   // shows noAudioDeviceLabel while source is "none"
     void changeBufferSize(int size);
     void resetAudioDevice();
 
@@ -1186,6 +1187,7 @@ private:
     ThinSplitter* docsplit = nullptr;
 
     QLabel* versionLabel = nullptr;
+    QLabel* noAudioDeviceLabel = nullptr;   // shown while the engine has no audio device
     bool tmpFileStoreAvailable;
     bool updated_dark_mode_for_help, updated_dark_mode_for_prefs;
     int guiID;
