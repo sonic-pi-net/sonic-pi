@@ -86,8 +86,42 @@ class APIClient : public IAPIClient
 
 };
 
+namespace
+{
+
+// Sets an environment variable for this process and the processes it starts
+// (the daemon, the engine, the runtime). An empty value unsets it.
+void SetEnv(const char* name, const char* value)
+{
+#if defined(WIN32)
+    _putenv_s(name, value);
+#else
+    if (*value)
+        setenv(name, value, 1);
+    else
+        unsetenv(name);
+#endif
+}
+
+} // namespace
+
+// Boots the daemon, the engine and the runtime the way the GUI does, and
+// checks that Init and Boot succeed and WaitUntilReady returns true. The
+// REQUIRE for this was commented out until 30 Nov 2026, so the case passed
+// whether Sonic Pi started or not, and on runners with no audio device it
+// did not start.
+//
+// With SONIC_PI_ENV=test the daemon starts the engine with --headless
+// (bin/daemon.rb), so this case opens no audio device on any machine.
 TEST_CASE("Init", "API")
 {
+    SetEnv("SONIC_PI_ENV", "test");
+    // A temporary SONIC_PI_HOME, so the boot reads no user's settings and
+    // writes its logs to a directory this case deletes.
+    const fs::path home = fs::temp_directory_path() / "sonic-pi-api-init-test";
+    fs::remove_all(home);
+    fs::create_directories(home);
+    SetEnv("SONIC_PI_HOME", home.string().c_str());
     APIClient client;
     SonicPiAPI api(&client, APIProtocol::UDP, LogOption::File);
 
@@ -95,45 +129,31 @@ TEST_CASE("Init", "API")
     REQUIRE(api.Init(".") == APIInitResult::TerminalError);
 
     // Pass the valid path to the root sonic pi folder
-    APIInitResult executeResult = api.Init(fs::path(APP_ROOT) / "..");
-    if (executeResult == APIInitResult::Successful)
+    const APIInitResult initResult = api.Init(fs::path(APP_ROOT) / "..");
+    APIBootResult bootResult = APIBootResult::TerminalError;
+    bool ready = false;
+    if (initResult == APIInitResult::Successful)
     {
-        if (api.Boot() == APIBootResult::Successful)
-        {
-            if (api.WaitUntilReady())
-            {
-                api.TestAudio();
-                std::this_thread::sleep_for(3s);
-            }
-        }
+        bootResult = api.Boot();
+        if (bootResult == APIBootResult::Successful)
+            ready = api.WaitUntilReady();
     }
 
     api.Shutdown();
+    SetEnv("SONIC_PI_ENV", "");
+    SetEnv("SONIC_PI_HOME", "");
 
     // Get the logs after shutdown because then cout is not redirected...
     std::cout << "Logs: " << std::endl
               << api.GetLogs() << std::flush;
+    fs::remove_all(home);
 
-    // Require this later to ensure logs are dumped
-    //REQUIRE(executeResult == true);
+    // Checked after printing the logs, so a failed boot's logs are in the
+    // test output.
+    REQUIRE(initResult == APIInitResult::Successful);
+    REQUIRE(bootResult == APIBootResult::Successful);
+    REQUIRE(ready);
 }
-
-namespace
-{
-
-void SetHomeEnv(const char* value)
-{
-#if defined(WIN32)
-    _putenv_s("SONIC_PI_HOME", value);
-#else
-    if (*value)
-        setenv("SONIC_PI_HOME", value, 1);
-    else
-        unsetenv("SONIC_PI_HOME");
-#endif
-}
-
-} // namespace
 
 // A home directory containing non-ASCII characters must be usable end to
 // end: every layer that handles the path as narrow bytes has to agree on
@@ -156,14 +176,14 @@ TEST_CASE("Init with non-ASCII home dir", "API")
         }
     }
     fs::create_directories(home);
-    SetHomeEnv(home.string().c_str());
+    SetEnv("SONIC_PI_HOME", home.string().c_str());
 
     APIClient client;
     SonicPiAPI api(&client, APIProtocol::UDP, LogOption::File);
     APIInitResult result = api.Init(fs::path(APP_ROOT) / "..");
     api.Shutdown();
 
-    SetHomeEnv("");
+    SetEnv("SONIC_PI_HOME", "");
 
     REQUIRE(result == APIInitResult::Successful);
 

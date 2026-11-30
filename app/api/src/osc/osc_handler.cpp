@@ -470,6 +470,13 @@ void OscHandler::oscMessage(std::vector<char> buffer)
                 m_pClient->Scsynth(info);
             }
         }
+        else if (msg->match("/clockwork/audio/source"))
+        {
+            std::string source;
+            msg->arg().popStr(source);
+            LOG(INFO, "/clockwork/audio/source: " << source);
+            m_pClient->AudioSourceChanged(source);
+        }
         else if (msg->match("/clockwork/setup"))
         {
             int sampleRate = 0, bufferSize = 0;
