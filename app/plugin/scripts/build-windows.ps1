@@ -326,8 +326,11 @@ New-Item -ItemType Directory -Force (Join-Path $p 'runtime') | Out-Null
 foreach ($f in $ShareFiles) { Copy-Item -Force (Join-Path $ShareDir $f) (Join-Path $p 'runtime') }
 New-Item -ItemType Directory -Force (Join-Path $Resources 'synthdefs') | Out-Null
 Copy-Item (Join-Path $Etc 'synthdefs\compiled\*.scsyndef') (Join-Path $Resources 'synthdefs')
-Copy-Item -Recurse (Join-Path $Etc 'samples') (Join-Path $Resources 'samples')
-Copy-Item -Recurse (Join-Path $Etc 'buffers') (Join-Path $Resources 'buffers')
+# Only the sounds the plugin loads: etc\samples and etc\buffers also hold the repository's README.md and the script
+# that made the noise tables (generate_noise.py), which a bundle has no use for.
+New-Item -ItemType Directory -Force (Join-Path $Resources 'samples'), (Join-Path $Resources 'buffers') | Out-Null
+Copy-Item (Join-Path $Etc 'samples\*.flac') (Join-Path $Resources 'samples')
+Copy-Item (Join-Path $Etc 'buffers\*.wav') (Join-Path $Resources 'buffers')
 
 if ($Sign) {
     Step 'sign'

@@ -103,13 +103,15 @@ cp "$LIB" "$BUNDLE/Contents/MacOS/$NAME"
 # the runtime (web/runtime.js inPlugin), so the page never asks for the wasm engine, the wasm runtime, their random
 # tables, or the engine's copies of the samples and synthdefs: 44 MB the bundle would otherwise carry twice.
 # The other wasm beside the runtime stays: the Share button makes its links with it (sp_share).
-rsync -a --exclude '*.map' \
+rsync -a --exclude '*.map' --exclude '.DS_Store' \
     --exclude '/engine/samples' --exclude '/engine/synthdefs' --exclude '/engine/wasm/clockwork-scsynth*' \
     --exclude '/runtime/sp_runtime.wasm' --exclude '/buffers' \
     "$PAGE/" "$BUNDLE/Contents/Resources/page/"
 rsync -a --include '*.scsyndef' --exclude '*' "$ETC/synthdefs/compiled/" "$BUNDLE/Contents/Resources/synthdefs/"
-rsync -a "$ETC/samples/" "$BUNDLE/Contents/Resources/samples/"
-rsync -a "$ETC/buffers/" "$BUNDLE/Contents/Resources/buffers/"
+# Only the sounds the plugin loads: etc/samples and etc/buffers also hold the repository's README.md and the
+# script that made the noise tables (generate_noise.py), which a bundle has no use for.
+rsync -a --include '*.flac' --exclude '*' "$ETC/samples/" "$BUNDLE/Contents/Resources/samples/"
+rsync -a --include '*.wav' --exclude '*' "$ETC/buffers/" "$BUNDLE/Contents/Resources/buffers/"
 cat > "$BUNDLE/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
