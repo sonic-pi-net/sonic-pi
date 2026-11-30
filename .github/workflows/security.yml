@@ -1,23 +1,27 @@
-# Security checks for the plugin (app/plugin) and the runtime it links (app/web/runtime).
+# Fuzzing for Sonic Pi Plugin (app/plugin) and the runtime it links (app/web/runtime), under ASan and UBSan.
 #
-# A program has the language and nothing of the machine: no files, processes, sockets or environment
-# (runtime/build_config.rb, held by runtime/host/runtime_host_check.cpp in web.yml). What is left between a
-# stranger's program and the process it runs in is the memory safety of mruby, our patches to it and the C beneath
-# the runtime. runtime/fuzz/fuzz_program.c runs programs on them under ASan and UBSan.
+# Runtime targets (app/web/runtime/fuzz, built by app/web/scripts/build-fuzz.sh):
+#   fuzz_program  Sonic Pi programs, run on mruby and sp_host.c. Programs get no file, process, socket or environment
+#                 access (runtime/build_config.rb, checked by runtime/host/runtime_host_check.cpp in web.yml), so the
+#                 memory safety of mruby, our patches to it and the C under it is what protects the process.
+#   fuzz_host     RuntimeHost, the C++ class the plugin runs the runtime in, called the way instance.cpp calls it.
+#   fuzz_osc      osc_codec.cpp, the OSC reader and writer RuntimeHost and the plugin use.
 #
-# The plugin takes more from outside than programs: the state a project file holds (fuzz/state.cpp), a sample file's
-# onsets as aubio finds them (fuzz/onsets.cpp), a pasted licence (fuzz/fuzz_targets/licence.rs) and the paths of its
-# page's requests (fuzz/fuzz_targets/page_files.rs), each held to what it must never do. Each target, the runtime's
-# and the plugin's:
+# Plugin targets (app/plugin/fuzz, built by app/plugin/scripts/build-fuzz.sh and cargo-fuzz):
+#   state         SpPlugin::readState() on the state saved in a DAW project
+#   onsets        aubio onset detection on any decoded samples
+#   licence       sonic_pi_licence::read() on any text
+#   page_files    the page request path handling in core/page_files.rs
 #
-#   replay   on every push: every seed and every input that once found something, through the target once
-#   fuzz     nightly, and by hand: the runtime's two hours, each of the plugin's half an hour, under libFuzzer. A
-#            crasher is sealed to Clockwork's .github/fuzz-crasher.pub (clockwork/scripts/encrypt-crasher.sh, whose
-#            header says how to open one) and the fuzzer's output is kept out of this public log
-#            (clockwork/scripts/run-fuzzer.sh).
+# Jobs:
+#   replay, plugin-replay  on every push: run every seed and every saved regression input through its target once
+#   fuzz, plugin-fuzz      nightly, and by hand: libFuzzer for two hours on fuzz_program and half an hour on each other
+#                          target. A crashing input is encrypted to Clockwork's .github/fuzz-crasher.pub with
+#                          clockwork/scripts/encrypt-crasher.sh (its header says how to decrypt it), and
+#                          clockwork/scripts/run-fuzzer.sh filters the fuzzer's output so no input appears in the
+#                          public log.
 #
-# Clockwork's and SuperSonic's own targets (OSC, samples, Link, rings; synthdefs and engine commands) run in their
-# repositories.
+# Clockwork's and SuperSonic's own targets run in their own repositories.
 name: security
 
 on:
@@ -61,7 +65,7 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.2"
-      - name: Build the runtime and its fuzz target
+      - name: Build the runtime and its fuzz targets
         run: |
           scripts/build-runtime.sh --native
           CC=clang scripts/build-fuzz.sh
@@ -74,11 +78,38 @@ jobs:
           specs=$(find specs -name '*.rb' | wc -l)
           echo "replayed $ran inputs; $specs specs"
           [ "${ran:-0}" -ge "$specs" ]
+      - name: Replay fuzz_host and fuzz_osc
+        run: |
+          for t in host osc; do
+            dirs="build/fuzz/seeds-$t"
+            if [ -d "runtime/fuzz/corpus-$t" ]; then dirs="$dirs runtime/fuzz/corpus-$t"; fi
+            build/fuzz/fuzz_$t -runs=0 $dirs 2>&1 | tee "replay-$t.log" | tail -2
+            ran=$(sed -n 's/^Done \([0-9]*\) runs.*//p' "replay-$t.log")
+            inputs=$(find $dirs -type f | wc -l)
+            echo "fuzz_$t: replayed ${ran:-0} inputs of $inputs"
+            [ "${ran:-0}" -ge "$inputs" ]
+          done
 
   fuzz:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: fuzz_program
+            seconds: 7200
+            inputs: build/fuzz/seeds runtime/fuzz/corpus
+            options: -dict=runtime/fuzz/sonic-pi.dict -timeout=120 -max_len=4096 -rss_limit_mb=4096
+          - target: fuzz_host
+            seconds: 1800
+            inputs: build/fuzz/seeds-host runtime/fuzz/corpus-host
+            options: -timeout=60 -max_len=4096 -rss_limit_mb=4096
+          - target: fuzz_osc
+            seconds: 1800
+            inputs: build/fuzz/seeds-osc runtime/fuzz/corpus-osc
+            options: -rss_limit_mb=1024 -malloc_limit_mb=256
     defaults:
       run:
         working-directory: app/web
@@ -89,32 +120,32 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.2"
-      - name: Build the runtime and its fuzz target
+      - name: Build the runtime and its fuzz targets
         run: |
           scripts/build-runtime.sh --native
           CC=clang scripts/build-fuzz.sh
-      - name: Fuzz programs for two hours
+      - name: Fuzz ${{ matrix.target }} for ${{ matrix.seconds }} seconds
         # the scratch corpus first: libFuzzer writes what it finds into the first directory it is given
         run: |
-          mkdir -p corpus artifacts
+          mkdir -p corpus artifacts runtime/fuzz/corpus-host runtime/fuzz/corpus-osc
           ../external/supersonic/clockwork/scripts/run-fuzzer.sh artifacts \
-            build/fuzz/fuzz_program corpus build/fuzz/seeds runtime/fuzz/corpus -dict=runtime/fuzz/sonic-pi.dict \
-            -max_total_time=7200 -timeout=120 -max_len=4096 -rss_limit_mb=4096 -artifact_prefix=artifacts/
+            build/fuzz/${{ matrix.target }} corpus ${{ matrix.inputs }} ${{ matrix.options }} \
+            -max_total_time=${{ matrix.seconds }} -artifact_prefix=artifacts/
       - name: Seal the crasher
         if: failure()
         run: |
           ls -la artifacts/ ; sha256sum artifacts/* || true
-          ../external/supersonic/clockwork/scripts/encrypt-crasher.sh artifacts fuzz_program-crasher
+          ../external/supersonic/clockwork/scripts/encrypt-crasher.sh artifacts ${{ matrix.target }}-crasher
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: fuzz_program-crasher
+          name: ${{ matrix.target }}-crasher
           path: |
-            app/web/fuzz_program-crasher.tar.enc
-            app/web/fuzz_program-crasher.key.enc
+            app/web/${{ matrix.target }}-crasher.tar.enc
+            app/web/${{ matrix.target }}-crasher.key.enc
 
-  # ── The plugin's own inputs (app/plugin/fuzz). The targets in C++ are built by scripts/build-fuzz.sh, which also
-  # gathers every target's seeds into target/fuzz/seeds; the ones in Rust by cargo-fuzz. A target's regressions are
+  # ── Plugin targets (app/plugin/fuzz). scripts/build-fuzz.sh builds the C++ targets and writes seed inputs for all
+  # four into target/fuzz/seeds; cargo-fuzz builds the Rust targets. Saved regression inputs are in
   # fuzz/corpus/<target>/regressions.
   plugin-replay:
     if: github.event_name == 'push' || github.event_name == 'pull_request'
@@ -195,8 +226,7 @@ jobs:
       - name: Seal the crasher
         if: failure()
         run: |
-          # The artifact names the target and the hash of each input, which is enough to talk about it; the bytes
-          # travel sealed.
+          # print each input's sha256 so we can refer to it; the bytes are only uploaded encrypted
           ls -la artifacts/ ; sha256sum artifacts/* || true
           ../external/supersonic/clockwork/scripts/encrypt-crasher.sh artifacts plugin-${{ matrix.target }}-crasher
       - uses: actions/upload-artifact@v4
