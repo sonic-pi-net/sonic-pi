@@ -35,8 +35,7 @@ module SonicPi
       skip "engine not built at #{MixEngine::ENGINE}" unless HeadlessEngine.available?
       @dir = Dir.mktmpdir("sonic-pi-sample-load")
       @engine = HeadlessEngine.new("sample-load-test")
-      @studio = Studio.new({scsynth_port: @engine.port, scsynth_send_port: @engine.port}, Queue.new,
-                           HeadlessEngine::State.new, ->(*) {}, -> { nil })
+      @studio = @engine.studio
       @server = @studio.server
     end
 

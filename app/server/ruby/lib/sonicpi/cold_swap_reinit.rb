@@ -19,11 +19,21 @@ module SonicPi
   # swaps to settle (a device churning sends a burst), runs once for the
   # burst, and is tried again when it falls short. A setup that arrives
   # during a rebuild gets a pass of its own.
+  #
+  # boot! runs the studio's first build as one of these passes, because
+  # scsynth replies to the build's commands only while the engine renders,
+  # in the first world as in a rebuilt one. No pass starts while the audio
+  # source is "none" (no audio device, see AudioSource). A pass then could
+  # not finish, and it holds the studio while it runs, so Stop and the GUI's
+  # settings would wait for it too. Runs wait in
+  # Studio#wait_for_reboot_complete, and the pass starts when a device is
+  # connected.
   class ColdSwapReinit
-    def initialize(halt:, rebuild:, quiet: 1.0, retries: 4, retry_delay: 2.0,
+    def initialize(halt:, rebuild:, audio: nil, quiet: 1.0, retries: 4, retry_delay: 2.0,
                    log: ->(msg) { STDOUT.puts "Spider - #{msg}"; STDOUT.flush })
       @halt = halt
       @rebuild = rebuild
+      @audio = audio
       @quiet = quiet
       @retries = retries
       @retry_delay = retry_delay
@@ -43,6 +53,17 @@ module SonicPi
         @last_setup = now
         @halt_due = true
         @cv.broadcast
+        @worker = Thread.new { work } unless @worker&.alive?
+      end
+    end
+
+    # Starts the studio's first build when Sonic Pi starts. Unlike setup!, it
+    # halts nothing (no jobs are running yet) and doesn't wait for the quiet
+    # period (no swap is under way).
+    def boot!
+      @log.call("building the studio")
+      @mutex.synchronize do
+        @last_setup = now - @quiet
         @worker = Thread.new { work } unless @worker&.alive?
       end
     end
@@ -76,6 +97,10 @@ module SonicPi
       budget_for = nil
       loop do
         halt_if_due
+        if @audio&.source == "none"
+          @log.call("no audio device: building the studio once one is connected")
+          @audio.wait_until_rendering
+        end
         wait_for_quiet
         halt_if_due
         started = now

@@ -22,15 +22,31 @@ require_relative "../../lib/engine_ports"
 require_relative "../../../paths"
 
 module SonicPi
-  # Renders audio through a real mixer synthdef in a headless SuperSonic and
-  # captures the result exactly, so mix changes can be measured rather than
-  # argued about. No audio device is involved: the engine runs on its own
-  # timer and the capture is a RecordBuf written straight to disk.
+  # Renders audio through a real mixer synthdef in SuperSonic and captures the
+  # result exactly, so mix changes can be measured rather than argued about.
+  # No audio device is involved, and no timer: the engine runs with
+  # --render-on-request, so it renders a block only when the harness sends
+  # /clockwork/render, and its clock counts rendered frames. Commands take
+  # effect only as blocks render, so every wait for a reply renders until the
+  # reply comes. The same test therefore renders the same audio on any machine,
+  # however loaded (a timer-driven engine stalled on a busy Windows runner and
+  # its watchdog restarted it mid-render). The capture is a RecordBuf written
+  # straight to disk.
   #
   # The harness is the engine's one TCP client, with the per-boot secret it
   # wrote to the engine's stdin (EngineSecret), as the daemon starts it.
   class MixEngine
     SAMPLE_RATE = 48_000
+
+    # Frames rendered per step while waiting for a reply: one 128-frame block.
+    STEP_FRAMES = 128
+    # Audio a wait may render before it gives up: a reply that has not come
+    # after 10 s of audio is not coming. Counted in rendered frames, so the
+    # limit is the same on every machine.
+    WAIT_FRAMES = 10 * SAMPLE_RATE
+    # A render the engine has not answered in this long means the process is
+    # stuck. Only a guard against a hang: a block renders in microseconds.
+    HUNG_SECONDS = 60
 
     ROOT = File.expand_path("../../../../../..", __dir__)
 
@@ -91,13 +107,19 @@ module SonicPi
       @secret = EngineSecret.generate
       @encoder = OSC::OscEncode.new(false)
       @replies = Queue.new
+      @held = []            # replies received while waiting for a render's reply, not yet looked at
+      @render_token = 0
       @loaded_mixer = nil
     end
 
     def start
       raise EngineError, "engine not built: #{ENGINE}" unless File.executable?(ENGINE)
       stdin_r, stdin_w = IO.pipe
-      @pid = Process.spawn(ENGINE, "--headless", "-u", @port.to_s, "--tcp", @port.to_s, "-o", "2", "-i", "0",
+      # --headless as well: a SuperSonic too old to know --render-on-request
+      # skips it, and --headless keeps it off the real audio device. The first
+      # /clockwork/render then fails with /clockwork/error.
+      @pid = Process.spawn(ENGINE, "--headless", "--render-on-request", "-u", @port.to_s, "--tcp", @port.to_s,
+                           "-o", "2", "-i", "0",
                            in: stdin_r, out: @log_path, err: [:child, :out])
       stdin_r.close
       stdin_w.write(EngineSecret.stdin_line(@secret))
@@ -191,15 +213,15 @@ module SonicPi
         ["/s_new", "mixtest-source", SOURCE_NODE, 0, 0,
          "buf", SOURCE_BUF.to_f, "out_bus", SOURCE_BUS, "amp", 1.0])
 
-      # Rendered time, not wall clock: headless drops blocks when it falls
-      # behind, so on a loaded machine `duration` of wall clock is less than
-      # `duration` of audio and the capture ends up cut short. The source
-      # frees itself at the end of its buffer, the same block the capture
-      # fills, so its /n_end is the render genuinely being finished.
-      await_node_end(SOURCE_NODE, timeout: duration * 10 + 30)
+      # Render the capture's length in one request. The source frees itself at
+      # the end of its buffer, in the same block the capture fills, so its
+      # /n_end confirms the capture is complete; a second of audio more is
+      # allowed for it.
+      render_frames(frames)
+      await_node_end(SOURCE_NODE)
       send_osc("/n_free", MIXER_NODE)
       send_osc("/n_free", CAPTURE_NODE)
-      sleep 0.2
+      render_frames(STEP_FRAMES)   # one block, so the two /n_free are done before the write
 
       out = File.join(Dir.tmpdir, "sonic-pi-mix-capture-#{@port}.wav")
       send_osc("/b_write", CAPTURE_BUF, out, "wav", "float", -1, 0, 0)
@@ -241,9 +263,63 @@ module SonicPi
     end
 
     def drain_replies
+      @held.clear
       loop { @replies.pop(true) }
     rescue ThreadError
       nil
+    end
+
+    # Renders at least `frames` (whole blocks) and returns the frames the engine
+    # rendered, once it replies. Other replies that arrive meanwhile are kept in
+    # order for the next wait_for. Fewer frames than asked means the engine is
+    # stuck (Clockwork's renderFrames), and is an error.
+    def render_frames(frames)
+      token = (@render_token += 1)
+      send_osc("/clockwork/render", frames.to_i, token)
+      deadline = Time.now + HUNG_SECONDS
+      loop do
+        remaining = deadline - Time.now
+        raise EngineError, "no reply to /clockwork/render in #{HUNG_SECONDS} s; see #{@log_path}" if remaining <= 0
+        reply = begin
+          Timeout.timeout(remaining) { @replies.pop }
+        rescue Timeout::Error
+          next
+        end
+        raise EngineError, "engine reported #{reply.inspect}" if reply.first == "/fail" || reply.first == "/clockwork/error"
+        unless reply.first == "/clockwork/render.reply" && reply.last[1] == token
+          @held << reply
+          next
+        end
+        rendered = reply.last[0]
+        raise EngineError, "the engine rendered #{rendered} of #{frames} frames; see #{@log_path}" if rendered < frames
+        return rendered
+      end
+    end
+
+    # The next reply received, held or queued; nil when there is none yet.
+    def take_reply
+      return @held.shift unless @held.empty?
+      @replies.pop(true)
+    rescue ThreadError
+      nil
+    end
+
+    # Returns the first reply for which the block is true, rendering a block at
+    # a time until it arrives: with --render-on-request a command takes effect,
+    # and is answered, only as blocks render. Replies before it are dropped,
+    # except /fail, which raises. Gives up after `limit` frames of audio.
+    def wait_for(what, limit: WAIT_FRAMES)
+      rendered = 0
+      loop do
+        while (reply = take_reply)
+          raise EngineError, "engine reported #{reply.inspect}" if reply.first == "/fail"
+          return reply if yield(reply)
+        end
+        if rendered >= limit
+          raise EngineError, "no #{what} after #{rendered / SAMPLE_RATE.to_f} s of rendered audio; see #{@log_path}"
+        end
+        rendered += render_frames(STEP_FRAMES)
+      end
     end
 
     # Node notifications are off by default, and /n_end is how a render knows
@@ -254,62 +330,30 @@ module SonicPi
     end
 
     # /n_end carries the node id as the first argument.
-    def await_node_end(node_id, timeout:)
-      deadline = Time.now + timeout
-      loop do
-        remaining = deadline - Time.now
-        raise EngineError, "render never finished: no /n_end for node #{node_id}; " \
-                           "see #{@log_path}" if remaining <= 0
-        begin
-          reply = Timeout.timeout(remaining) { @replies.pop }
-        rescue Timeout::Error
-          next
-        end
-        raise EngineError, "engine reported #{reply.inspect}" if reply.first == "/fail"
-        next unless reply.first == "/n_end"
-        return if reply.last.first == node_id
-      end
+    def await_node_end(node_id)
+      wait_for("/n_end for node #{node_id}", limit: SAMPLE_RATE) { |r| r.first == "/n_end" && r.last.first == node_id }
     end
 
-    def await(address, timeout: 5)
-      deadline = Time.now + timeout
-      loop do
-        remaining = deadline - Time.now
-        raise EngineError, "timed out waiting for #{address}" if remaining <= 0
-        begin
-          reply = Timeout.timeout(remaining) { @replies.pop }
-        rescue Timeout::Error
-          raise EngineError, "timed out waiting for #{address}"
-        end
-        return reply if reply.first == address
-        raise EngineError, "engine reported #{reply.inspect}" if reply.first == "/fail"
-      end
+    def await(address)
+      wait_for(address) { |r| r.first == address }
     end
 
     # Connected, so booted: one /status round trip confirms the engine answers.
-    def wait_for_boot(timeout: 15)
+    def wait_for_boot
       send_osc("/status")
-      await("/status.reply", timeout: timeout)
-    rescue EngineError
-      raise EngineError, "engine did not boot; see #{@log_path}"
+      await("/status.reply")
+    rescue EngineError => e
+      raise EngineError, "engine did not boot (#{e.message})"
     end
 
     # The /done for a /b_allocRead says the buffer is in; /b_query says how
-    # many frames it holds, which is what a render needs to be true.
-    def confirm_buffer(bufnum, timeout: 5)
-      deadline = Time.now + timeout
-      loop do
-        raise EngineError, "buffer #{bufnum} never loaded" if Time.now > deadline
-        send_osc("/b_query", bufnum)
-        begin
-          reply = Timeout.timeout(0.5) { @replies.pop }
-        rescue Timeout::Error
-          next
-        end
-        next unless reply.first == "/b_info"
-        frames = reply.last[1]
-        return if frames && frames > 0
-      end
+    # many frames it holds, which is what a render needs to be true. The load
+    # runs before the next rendered block, so one query after its /done is the
+    # answer.
+    def confirm_buffer(bufnum)
+      send_osc("/b_query", bufnum)
+      reply = wait_for("/b_info for buffer #{bufnum}") { |r| r.first == "/b_info" && r.last[0] == bufnum }
+      raise EngineError, "buffer #{bufnum} never loaded" unless reply.last[1].to_i > 0
     end
 
     def load_synthdefs

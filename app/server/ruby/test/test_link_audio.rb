@@ -42,8 +42,7 @@ module SonicPi
       @peer_comms.send("/clockwork/clock/audio/publish/set", 1)
 
       @engine = HeadlessEngine.new("link-audio")
-      @studio = Studio.new({scsynth_port: @engine.port, scsynth_send_port: @engine.port}, Queue.new,
-                           HeadlessEngine::State.new, ->(*) {}, -> { nil })
+      @studio = @engine.studio
       @link = LinkAPI.new("127.0.0.1", @engine.port, {}, clock_reader: nil)
       @link.link_set_visibility!(LOOPBACK)
       @probe = Probe.new(@engine.port)
@@ -65,9 +64,11 @@ module SonicPi
       in_bus = @studio.ensure_link_audio_input(PEER, "Main", @link)
       input = eventually(10) { input(PEER, "Main") }
       refute_nil input, "the engine did not take the subscription"
-      assert_equal @studio.scsynth_info[:num_output_busses] + input[:channel], in_bus,
+      assert_equal @studio.scsynth_info[:num_output_busses] + input[:input_channel], in_bus,
                    "link_audio's synth would read a different bus from the one the stream arrives on"
-      assert eventually(10) { input(PEER, "Main")&.fetch(:state) == CONNECTED }, "the stream never connected"
+      last = nil
+      connected = eventually(10) { (last = input(PEER, "Main"))&.fetch(:state) == CONNECTED }
+      assert connected, -> { "the input's state never reached CONNECTED in 10 s; last inputs entry: #{last.inspect}" }
     end
 
     private
@@ -91,14 +92,17 @@ module SonicPi
       reply.drop(1).each_slice(4).any? { |_id, name, _peer_id, peer_name| name == channel && peer_name == peer }
     end
 
-    # /clockwork/clock/audio/inputs.reply: count, then per input sixteen fields,
-    # [peer channel input_channel sample_rate source_channels buffered_ms state
-    # ...].
+    # /clockwork/clock/audio/inputs.reply: count, then per input these sixteen
+    # fields (EngineControl.cpp, clock/audio/inputs/get).
+    INPUT_FIELDS = %i[peer channel input_channel sample_rate source_channels buffered_ms state
+                      dropped_source_buffers network_gap_buffers source_buffer_calls
+                      duplicate_count_calls latency_seconds underruns resyncs warps drift_ppm].freeze
+
     def input(peer, channel)
       reply = @probe.ask("/clockwork/clock/audio/inputs/get", "/clockwork/clock/audio/inputs.reply")
       return nil unless reply
-      entry = reply.drop(1).each_slice(16).find { |p, c, *| p == peer && c == channel }
-      entry && { channel: entry[2], state: entry[6] }
+      entry = reply.drop(1).each_slice(INPUT_FIELDS.size).find { |p, c, *| p == peer && c == channel }
+      entry && INPUT_FIELDS.zip(entry).to_h
     end
 
     # Asks without a correlation token, so the answer is the engine's own

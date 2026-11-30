@@ -32,6 +32,9 @@ module SonicPi
   # "The OSC surface").
   ENGINE_TO_GUI_FORWARDS = [
     "/clockwork/statechange",
+    # "none" while there is no audio device; the GUI then shows its
+    # no-audio-device status.
+    "/clockwork/audio/source",
     "/clockwork/info",
     "/clockwork/devices",
     "/clockwork/device-table",

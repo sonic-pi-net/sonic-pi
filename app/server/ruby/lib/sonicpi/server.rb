@@ -16,6 +16,7 @@ require_relative "synthnode"
 require_relative "audiobusallocator"
 require_relative "controlbusallocator"
 require_relative "promise"
+require_relative "audio_source"
 require_relative "incomingevents"
 require_relative "counter"
 require_relative "lazybuffer"
@@ -36,6 +37,10 @@ module SonicPi
     attr_accessor :current_node_id,  :debug, :mouse_y, :mouse_x, :control_delta, :scsynth_info
 
     attr_reader :version
+
+    # The engine's AudioSource. #wait_for_reply uses it, so waits for
+    # scsynth's replies count only time while blocks render continuously.
+    attr_reader :audio
 
     # The engine refused something we sent because it was between instances
     # (SCSynthExternal#on_refusal): the cold-swap reinit listens, so a pass
@@ -91,7 +96,8 @@ module SonicPi
       #be dynamically turned on and off
       @debug_mode = debug_mode
       @osc_events = IncomingEvents.new(:internal_events, -10)
-      @scsynth = SCSynthExternal.new(@osc_events, port, register_cue_event_lambda)
+      @audio = AudioSource.new
+      @scsynth = SCSynthExternal.new(@osc_events, port, register_cue_event_lambda, audio: @audio)
       @version = @scsynth.version.freeze
       @position_codes = {
         head: 0,
@@ -108,11 +114,6 @@ module SonicPi
         @scsynth.shutdown
       end
 
-      request_notifications
-
-      # Push all incoming OSC messages to the event system
-
-
       # Node IDs only ever count up, through every reset. /synced says the
       # commands before it are done, not that the notifications they caused
       # have arrived, so an old node's /n_end can come late: a new node with
@@ -122,11 +123,20 @@ module SonicPi
       @CURRENT_SYNC_ID = Counter.new(0)
       @BUFFER_ALLOCATOR = Allocator.new(num_buffers_for_current_os)
 
-      load_synthdefs(Paths.synthdef_path)
-      fetch_scsynth_info!
-
+      # Nothing above needs the engine to render: the connection and
+      # Clockwork's own verbs answer without it. scsynth replies only while
+      # blocks render, so the boot commands (/notify, the synthdefs, the
+      # server info, the clear) are sent by the studio's first build
+      # (Studio#cold_swap_reinit!), which waits until the engine renders:
+      # with no audio device, until one is connected.
       message "info        - Initialising comms... #{msg_queue}" if @debug_mode
-      clear_scsynth!
+    end
+
+    # Returns the promise's value. Waits at most `seconds`, counting only
+    # time while blocks render continuously (AudioSource#get), then raises
+    # PromiseTimeoutError. With nil seconds, waits with no limit.
+    def wait_for_reply(prom, seconds)
+      @audio.get(prom, seconds)
     end
 
     # (Re)query the current World's config via the sonic-pi-server-info
@@ -146,7 +156,7 @@ module SonicPi
       end
       osc @osc_path_s_new, "sonic-pi-server-info", 1, 0, 0
       begin
-        server_info = info_prom.get(timeout)
+        server_info = wait_for_reply(info_prom, timeout)
       ensure
         # The probe answers twice a second until it is freed, and only from
         # a running graph. Free it whether it answered or not: one left
@@ -233,7 +243,7 @@ module SonicPi
       osc @osc_path_notify, 1
 
       begin
-        prom.get(5)
+        wait_for_reply(prom, 5)
       rescue
         STDOUT.puts "[notify] request_notifications timed out (no /done or 'already registered' /fail in 5s)"
         STDOUT.flush
@@ -260,7 +270,15 @@ module SonicPi
       STDOUT.flush
       info "Clearing scsynth" if @debug_mode
       @osc_events.reset!
-            STDOUT.puts "scsynth - clear schedule "
+      clear_world!
+    end
+
+    # Clears the engine's schedule and frees every node. Keeps the reply
+    # handlers, so a wait in another thread still gets its reply.
+    # (Studio#cold_swap_reinit! has already reset the handlers once, in
+    # nuke_scsynth_state!.)
+    def clear_world!
+      STDOUT.puts "scsynth - clear schedule "
       STDOUT.flush
       clear_schedule
       STDOUT.puts "scsynth - schedule cleared!"
@@ -300,8 +318,10 @@ module SonicPi
       STDOUT.flush
       @osc_events.reset!
       @CURRENT_SYNC_ID.reset!
-      @AUDIO_BUS_ALLOCATOR.reset!
-      @CONTROL_BUS_ALLOCATOR.reset!
+      # fetch_scsynth_info! creates these two allocators, so they are nil
+      # before the first build has fetched the server info.
+      @AUDIO_BUS_ALLOCATOR&.reset!
+      @CONTROL_BUS_ALLOCATOR&.reset!
       @BUFFER_ALLOCATOR.reset!
       @live_synths_mut.synchronize { @live_synths.clear }
       # World rebuild wipes the notification list
@@ -731,7 +751,7 @@ module SonicPi
       end
       res = block.yield
       begin
-        pres = prom.get(DONE_TIMEOUT)
+        pres = wait_for_reply(prom, DONE_TIMEOUT)
       rescue PromiseTimeoutError
         @osc_events.rm_handler(@osc_path_done, handle)
         @osc_events.rm_handler("/fail", fail_handle) if fail_handle
@@ -752,7 +772,7 @@ module SonicPi
       end
       res = block.yield
       osc @osc_path_sync, id
-      prom.get(10)
+      wait_for_reply(prom, 10)
       res
     end
 
@@ -769,7 +789,7 @@ module SonicPi
       with_server_sync do
         osc @osc_path_status
         begin
-          res = prom.get(timeout)
+          res = wait_for_reply(prom, timeout)
         rescue PromiseTimeoutError
           @osc_events.rm_handler("/status.reply", key)
           return nil

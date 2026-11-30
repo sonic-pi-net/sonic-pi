@@ -30,8 +30,7 @@ module SonicPi
     def setup
       skip "engine not built at #{MixEngine::ENGINE}" unless HeadlessEngine.available?
       @engine = HeadlessEngine.new("cold-swap-test")
-      @studio = Studio.new({scsynth_port: @engine.port, scsynth_send_port: @engine.port}, Queue.new,
-                           HeadlessEngine::State.new, ->(*) {}, -> { nil })
+      @studio = @engine.studio
       @server = @studio.server
     end
 

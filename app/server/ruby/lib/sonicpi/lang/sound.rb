@@ -201,6 +201,12 @@ module SonicPi
         @mod_sound_studio.on_engine_refusal(&blk)
       end
 
+      # The studio server's AudioSource. ColdSwapReinit uses it to wait
+      # until the engine renders before it starts a build.
+      def __audio_source
+        @mod_sound_studio.server.audio
+      end
+
       # The engine rebuilt its world: send nothing more into it. Jobs stop and
       # the bundles already scheduled ahead are dropped, at once — the rebuild
       # (below) waits for the swap to settle.

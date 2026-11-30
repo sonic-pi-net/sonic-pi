@@ -40,6 +40,28 @@ module SonicPi
       end
     end
 
+    # Waits until the promise is delivered, `timeout` seconds pass (nil: no
+    # limit), or poke! is called, and returns whether it was delivered.
+    # Before waiting, it calls the block under the promise's lock and
+    # returns false at once if the block returns true. A poke! after that
+    # call still wakes the wait, so no poke! is lost between the check and
+    # the wait (AudioSource#get relies on this).
+    def wait(timeout=nil, &stop)
+      return true if @delivered
+      @prom_sem.synchronize do
+        return true if @delivered
+        return false if stop&.call
+        @received.wait(@prom_sem, timeout)
+        @delivered
+      end
+    end
+
+    # Wakes every #wait without delivering, so each one calls its block
+    # again.
+    def poke!
+      @prom_sem.synchronize { @received.broadcast }
+    end
+
     def deliver!(val, raise_error=true)
       @prom_sem.synchronize do
         if @delivered

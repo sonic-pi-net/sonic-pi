@@ -114,7 +114,10 @@ module SonicPi
         end
         @on_started_callbacks << cb
       end
-      prom.get(timeout)
+      # The engine sends /n_go only while it renders, so wait with
+      # Server#wait_for_reply, which counts only time while blocks render
+      # continuously.
+      @comms.wait_for_reply(prom, timeout)
       self
     end
 

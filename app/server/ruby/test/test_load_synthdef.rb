@@ -43,8 +43,7 @@ module SonicPi
       @dir = Dir.mktmpdir("sonic-pi-load-synthdef")
       @engine = HeadlessEngine.new("load-synthdef-test")
       @messages = Queue.new
-      @studio = Studio.new({scsynth_port: @engine.port, scsynth_send_port: @engine.port}, @messages,
-                           HeadlessEngine::State.new, ->(*) {}, -> { nil })
+      @studio = @engine.studio(@messages)
       @server = @studio.server
     end
 

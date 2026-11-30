@@ -806,7 +806,13 @@ module SonicPi
         output_sound_card_name = opts.delete("__HO__")
         args = opts.to_a.flatten
 
-        if input_sound_card_name && output_sound_card_name
+        if ENV["SONIC_PI_ENV"] == "test"
+          # With SONIC_PI_ENV=test (set by CI and by the API tests
+          # themselves), start SuperSonic with --headless: a timer renders
+          # the blocks and no audio device is opened. The tests boot the real
+          # Sonic Pi without playing anything through the machine.
+          args << "--headless"
+        elsif input_sound_card_name && output_sound_card_name
           args << "-H" << input_sound_card_name << output_sound_card_name
         elsif input_sound_card_name && sound_card_name
           args << "-H" << input_sound_card_name << sound_card_name
@@ -931,27 +937,15 @@ module SonicPi
 
       private
 
-      # The handshake timed out with the SuperSonic process still alive. The
-      # usual cause is that no audio device could be opened (the engine's OSC
-      # handling rides the audio callback, so a deviceless engine can't answer)
-      # — SuperSonic logs that explicitly, so read it back from the log tail
-      # and say so, instead of the GUI showing a generic connect error that
-      # reads as a server crash (sonic-pi#3551).
+      # Called when the boot handshake timed out and the SuperSonic process
+      # is still alive. An engine with no audio device still answers the
+      # handshake (Sonic Pi starts, and the GUI shows its no-audio-device
+      # status from /clockwork/audio/source), so this engine is running but
+      # not answering at all. Set a description that says so, instead of
+      # the generic connect error that looks like a crash (sonic-pi#3551).
       def note_unresponsive_boot
         return if @boot_failure_description
-        no_device = begin
-                      File.readlines(@log_path).last(30)
-                          .any? { |l| l.include?("no audio device available") }
-                    rescue StandardError
-                      false
-                    end
-        @boot_failure_description =
-          if no_device
-            "SuperSonic could not find an audio device.\n" \
-            "Another application may be holding it, or no audio system (PipeWire / ALSA / CoreAudio / WASAPI) is available."
-          else
-            "SuperSonic is running but did not answer the boot handshake."
-          end
+        @boot_failure_description = "SuperSonic is running but did not answer the boot handshake."
       end
 
       # The boot failed because the SuperSonic process is gone — a very

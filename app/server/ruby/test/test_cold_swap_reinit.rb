@@ -13,6 +13,7 @@
 
 require_relative "./setup_test"
 require_relative "../lib/sonicpi/cold_swap_reinit"
+require_relative "../lib/sonicpi/audio_source"
 
 module SonicPi
   # Regression guarded against: after a cold swap the server waited a second
@@ -44,6 +45,34 @@ module SonicPi
         flunk "no event within #{timeout} s" if now > deadline
         sleep 0.005
       end
+    end
+
+    # quiet is 3600 s, so if boot! waited for the quiet period the rebuild
+    # would not start within the test.
+    def test_boot_starts_the_first_build_at_once_without_halting
+      r = reinit(quiet: 3600)
+      r.boot!
+      kind, _ = next_event(30)
+      assert_equal :rebuild, kind
+      r.wait_idle
+      assert @events.empty?, "boot! called halt"
+    end
+
+    # With no audio device a pass could not finish, and it would hold the
+    # studio until it did. So no pass starts while the audio source is
+    # "none".
+    def test_no_pass_starts_while_the_source_is_none_and_one_starts_on_device
+      audio = AudioSource.new
+      audio.update("none")
+      r = reinit(audio: audio)
+      r.boot!
+      # Wait until the worker is in wait_until_rendering, or a pass has run.
+      Timeout.timeout(5) { Thread.pass until audio.waiting_until_rendering? || !@events.empty? }
+      assert @events.empty?, "a pass started while the audio source was none"
+      audio.update("device")
+      kind, _ = next_event(30)
+      assert_equal :rebuild, kind
+      r.wait_idle
     end
 
     # The quiet is an hour, so a halt that waited for it would never come: the

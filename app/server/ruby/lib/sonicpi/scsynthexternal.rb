@@ -12,6 +12,7 @@
 #++
 require_relative "util"
 require_relative "promise"
+require_relative "audio_source"
 require_relative "osc/osc"
 require_relative "engine_connection"
 require_relative "thread_id"
@@ -36,8 +37,12 @@ module SonicPi
     # reinit sets it (Studio#on_engine_refusal).
     attr_accessor :on_refusal
 
-    def initialize(events, scsynth_port, register_cue_event_lambda)
+    # `audio` is the AudioSource that the /clockwork/audio/source handler
+    # updates: first from the snapshot the engine sends when Spider registers
+    # with /clockwork/notify, then on every change.
+    def initialize(events, scsynth_port, register_cue_event_lambda, audio: AudioSource.new)
       @events = events
+      @audio = audio
       @hostname = "127.0.0.1".freeze
       @send_port = scsynth_port
       @register_cue_event_lambda = register_cue_event_lambda
@@ -207,6 +212,15 @@ module SonicPi
         replayed.deliver!([args[0].to_s, args[1].to_s]) unless replayed.delivered?
       end
 
+      # The last message of the snapshot is /clockwork/audio/source. The
+      # engine sends it again on every change, and this handler updates
+      # @audio each time.
+      sourced = Promise.new
+      @osc_server.add_method("/clockwork/audio/source") do |args|
+        @audio.update(args[0])
+        sourced.deliver!(true) unless sourced.delivered?
+      end
+
       begin
         puts "Sending /clockwork/notify to register Spider comms server"
         @osc_server.send(@hostname, @send_port, "/clockwork/notify")
@@ -229,6 +243,13 @@ module SonicPi
                       rescue
                         nil
                       end
+      # The same 2 s bound for /clockwork/audio/source, which comes straight
+      # after the statechange. Without it @audio.source stays nil.
+      begin
+        sourced.get(2.0)
+      rescue PromiseTimeoutError
+        nil
+      end
       true
     end
     public :register_for_notifications!

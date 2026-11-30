@@ -300,8 +300,6 @@ at_exit do
 end
 
 
-spider_boot_complete = false
-
 register_api = lambda do |server|
   STDOUT.puts "Spider - Registering incoming Spider Server API endpoints"
   # server.add_global_method do | *args |
@@ -827,11 +825,15 @@ register_api = lambda do |server|
   end
 
   # /clockwork/setup carries [sample_rate, buffer_size, generation] and is
-  # sent only when the engine rebuilds its world (a cold swap). It is an
-  # event, never replayed to a registrant, so every one after boot is a
-  # rebuild: halt at once, rebuild once the swap settles (ColdSwapReinit).
+  # sent only when the engine rebuilds its world (a cold swap). The engine
+  # doesn't include it in the snapshot it sends a new registrant, so each
+  # one received means a rebuild: ColdSwapReinit halts at once and rebuilds
+  # once the swaps settle. cold_swap.boot! below runs the studio's first
+  # build the same way. Like a rebuild, it waits until the engine renders,
+  # which with no audio device means until one is connected.
   cold_swap = SonicPi::ColdSwapReinit.new(halt:    -> { sp.__cold_swap_halt! },
-                                          rebuild: -> { sp.__cold_swap_reinit! })
+                                          rebuild: -> { sp.__cold_swap_reinit! },
+                                          audio:   sp.__audio_source)
 
   # Spider holds the one connection to the engine (EngineConnection, made as
   # the runtime booted; the engine serves one client). What the engine
@@ -842,14 +844,9 @@ register_api = lambda do |server|
     engine.add_listener(path) { |args| gui.send(path, *args) }
   end
   engine.add_listener("/clockwork/setup") do |args|
-    generation = args[2]
-    if spider_boot_complete
-      cold_swap.setup!(generation)
-    else
-      STDOUT.puts "Spider - received /clockwork/setup gen #{generation} (boot) - skipping"
-      STDOUT.flush
-    end
+    cold_swap.setup!(args[2])
   end
+  cold_swap.boot!
   # The GUI's requests the daemon passes on, and what the GUI sends the
   # engine itself: the token first, then sent on this connection, so the
   # answers come back here and reach the GUI above.
@@ -878,6 +875,12 @@ register_api = lambda do |server|
   # started: asked here instead, once this connection is up, so it arrives
   # whenever the GUI is ready for it.
   engine.send(nil, nil, "/clockwork/devices/report")
+  # The studio registered with /clockwork/notify while the runtime booted,
+  # before the forwards above were added, so the GUI never got that
+  # snapshot (/clockwork/statechange, then /clockwork/audio/source).
+  # Register again: the engine sends the snapshot once more, on the same
+  # connection as its change messages, and the forwards pass it to the GUI.
+  engine.send(nil, nil, "/clockwork/notify")
 
   # A refusal is a reply on Spider's own engine connection, not a daemon
   # forward: the engine answers "/clockwork/error [address, reason,
@@ -1033,7 +1036,6 @@ puts "Spider - #{sp.__current_version}, OS #{os}, on Ruby  #{RUBY_VERSION} | #{R
 puts "Spider - ------------------------------------------"
 
 gui.send("/spider/ready")
-spider_boot_complete = true
 
 
 STDOUT.flush

@@ -111,7 +111,12 @@ module SonicPi
       # threads block on at __spider_eval entry — without it they would
       # touch mid-rebuild refs (mixer_group becomes nil mid-Phase-2) and
       # crash with NoMethodError on ChainNode#initialize.
-      @cold_swap_reinit_in_progress = false
+      #
+      # Starts true: ColdSwapReinit#boot! builds the studio with the same
+      # cold_swap_reinit! as a rebuild, once the engine renders, and runs
+      # wait for that first build as they wait for a rebuild.
+      @cold_swap_reinit_in_progress = true
+      @built = false
       @reboot_done_cv = ConditionVariable.new
       @reboot_done_mutex = Mutex.new
       @cent_tuning = 0
@@ -120,9 +125,17 @@ module SonicPi
       @register_cue_event_lambda = register_cue_event_lambda
       @current_spider_time_lambda = current_spider_time_lambda
       @global_timewarp = 0
+      # init_scsynth only connects and registers, and the engine answers
+      # those whether or not it renders. Every scsynth command the studio
+      # sends waits for rendered blocks, so they are left to the first
+      # build. That way Sonic Pi starts with no audio device too.
       init_scsynth
-      reset_server
-      init_studio
+      # wait_for_reboot_complete counts time only while the engine renders
+      # continuously. Wake it on every audio source change so it checks
+      # again.
+      @server.audio.on_change do
+        @reboot_done_mutex.synchronize { @reboot_done_cv.broadcast }
+      end
     end
 
     def __exec_path(path)
@@ -764,7 +777,7 @@ module SonicPi
       check_for_server_rebooting!(:set_drive)
       @drive = vol
       message "Setting drive to #{vol}" unless silent
-      @server.node_ctl @mixer, {"pre_amp" => vol}, now
+      mixer_ctl({"pre_amp" => vol}, now)
       notify_mixer_settings
     end
 
@@ -788,7 +801,7 @@ module SonicPi
       vol = 1.0 if vol > 1.0
       @volume = vol
       message "Setting volume to #{vol}" unless silent
-      @server.node_ctl @mixer, {"amp" => vol}, now
+      mixer_ctl({"amp" => vol}, now)
       notify_mixer_settings
     end
 
@@ -806,7 +819,7 @@ module SonicPi
       check_for_server_rebooting!(:mixer_invert_stereo)
       @mixer_invert_stereo = invert
       invert_i = invert ? 1 : 0
-      @server.node_ctl @mixer, {"invert_stereo" => invert_i}, true
+      mixer_ctl({"invert_stereo" => invert_i}, true)
     end
 
     def mixer_control(opts)
@@ -819,7 +832,7 @@ module SonicPi
         now = opts[:now] ? 1 : 0
       end
       opts.delete :now
-      @server.node_ctl @mixer, opts, now
+      mixer_ctl(opts, now)
     end
 
     def mixer_reset
@@ -832,13 +845,23 @@ module SonicPi
     def mixer_stereo_mode
       check_for_server_rebooting!(:mixer_stereo_mode)
       @mixer_force_mono = false
-      @server.node_ctl @mixer, {"force_mono" => 0}, true
+      mixer_ctl({"force_mono" => 0}, true)
     end
 
     def mixer_mono_mode
       check_for_server_rebooting!(:mixer_mono_mode)
       @mixer_force_mono = true
-      @server.node_ctl @mixer, {"force_mono" => 1}, true
+      mixer_ctl({"force_mono" => 1}, true)
+    end
+
+    # Sends `args` to the mixer node. Before the first build (no audio
+    # device yet) there is no mixer node, so this does nothing. set_drive,
+    # set_volume, mixer_invert_stereo and the mono/stereo modes store their
+    # setting before calling this, and Phase 4 of cold_swap_reinit! applies
+    # the stored settings to the new mixer. A mixer_control call before the
+    # first build is dropped.
+    def mixer_ctl(args, now)
+      @server.node_ctl(@mixer, args, now) if @mixer
     end
 
     def status
@@ -1025,7 +1048,7 @@ module SonicPi
         @cold_swap_reinit_in_progress = true
         @cold_swap_reinit_thread = Thread.current
         @rebooting = true
-        message "Reinitialising after device change..."
+        message "Reinitialising after device change..." if @built
 
         # Phase-failure logging with backtrace — `message` alone loses context
         log_phase_err = lambda do |label, e|
@@ -1038,6 +1061,10 @@ module SonicPi
         begin
           @server.nuke_scsynth_state!
           nuke_scsynth_state!
+          # After a cold swap the world is empty. On the first build it may
+          # not be: the engine can still have nodes from a previous Sonic Pi
+          # session that exited without stopping it.
+          @server.clear_world!
           STDOUT.puts "Studio - Phase 1: Nuke (#{(Time.now - start).round(2)}s)"
           STDOUT.flush
         rescue Exception => e
@@ -1157,7 +1184,8 @@ module SonicPi
           # the rebuild finishes.
           @recording_mutex.synchronize { __pause_graph if @paused }
 
-          message "Reinitialisation complete (#{(Time.now - start).round(2)}s)"
+          message "Reinitialisation complete (#{(Time.now - start).round(2)}s)" if @built
+          @built = true
         end
       ensure
         @rebooting = false
@@ -1177,10 +1205,13 @@ module SonicPi
       end  # with_studio_writer — end of writer-locked block
     end
 
-    # Block the calling thread until any in-flight cold-swap reinit
-    # finishes (or the timeout elapses). Returns true if the studio is
-    # ready (or no reinit is in progress), false if the timeout fired
-    # first.
+    # Block the calling thread until any in-flight cold-swap reinit, or the
+    # studio's first build, finishes. Returns true if the studio is ready
+    # (or no reinit is in progress). Returns false if `timeout` seconds pass
+    # first, counting only time while @server.audio.renders_continuously?
+    # is true. With audio source "none" (no audio device) no time is
+    # counted: the run waits until a device is connected and the studio is
+    # built.
     #
     # Same-thread bypass: cold_swap_reinit's own phases call back into
     # Studio methods (e.g. start_mixer → trigger_synth). Those calls
@@ -1189,12 +1220,17 @@ module SonicPi
     def wait_for_reboot_complete(timeout=20)
       return true if Thread.current == @cold_swap_reinit_thread
       return true unless @cold_swap_reinit_in_progress
+      left = timeout.to_f
       @reboot_done_mutex.synchronize do
-        deadline = Time.now + timeout
         while @cold_swap_reinit_in_progress
-          remaining = deadline - Time.now
-          return false if remaining <= 0
-          @reboot_done_cv.wait(@reboot_done_mutex, remaining)
+          if @server.audio.renders_continuously?
+            return false if left <= 0
+            started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+            @reboot_done_cv.wait(@reboot_done_mutex, left)
+            left -= Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+          else
+            @reboot_done_cv.wait(@reboot_done_mutex)
+          end
         end
       end
       true
