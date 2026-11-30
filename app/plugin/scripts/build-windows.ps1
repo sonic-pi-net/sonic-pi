@@ -5,9 +5,11 @@
 # one bundle (VST3's own layout for that: Contents\x86_64-win and Contents\arm64-win, one Contents\Resources),
 # the web GUI it shows, and Sonic Pi's synthdefs, samples and random tables.
 #
-#   scripts\build-windows.ps1 [-Arch x64,arm64] [-Sign <thumbprint>] [-Zip] [-Installer] [-Install]
+#   scripts\build-windows.ps1 [-Arch x64,arm64] [-Test] [-Sign <thumbprint>] [-Zip] [-Installer] [-Install]
 #
 # -Arch       the architectures to build (both by default, as a release is)
+# -Test       runs the library's unit tests and the offline tests (test/offline.rs) for each architecture built that
+#             this machine can run: x64 Windows can't run arm64 code, and Arm64 Windows can run x64 code
 # -Sign       signs each binary with this code-signing certificate (its SHA-1 thumbprint, from the user's or the
 #             machine's certificate store) and a timestamp, so it loads where Smart App Control is on; and the
 #             installer and its uninstaller, with -Installer
@@ -37,6 +39,7 @@
 [CmdletBinding()]
 param(
     [ValidateSet('x64', 'arm64')] [string[]] $Arch = @('x64', 'arm64'),
+    [switch] $Test,
     [string] $Sign,
     [switch] $Zip,
     [switch] $Installer,
@@ -284,7 +287,16 @@ foreach ($a in $Arch) {
         $env:SONIC_PI_MRUBY = Join-Path $mruby 'host'
         $env:VST3_PLUGINTERFACES_INCLUDE_DIR = $Vst3
         Push-Location $Here
-        try { Run 'cargo build' { cargo build --release --target $t.Triple } } finally { Pop-Location }
+        try {
+            Run 'cargo build' { cargo build --release --target $t.Triple }
+            # Run the tests in the build's environment, so cargo reuses what it built (the engine, the mruby link) and
+            # only builds the tests. The offline tests count time in rendered frames, so a slow machine gives the same
+            # results. The live tests (test/sound.rs) render in real time, so we run them on a developer's machine.
+            if ($Test -and ($a -eq $HostArch -or $HostArch -eq 'arm64')) {
+                Step "the library's tests and the offline tests for $a"
+                Run 'cargo test' { cargo test --release --target $t.Triple --lib --test offline }
+            }
+        } finally { Pop-Location }
     }
     $Binaries[$a] = Join-Path $Here "target\$($t.Triple)\release\sonic_pi_plugin.dll"
 }

@@ -8,9 +8,9 @@ name: Plugin
 
 on:
   push:
-    paths: ["app/plugin/**", "app/web/**", "app/external/supersonic", "etc/synthdefs/compiled/**", "etc/samples/**", "etc/buffers/**", ".github/workflows/plugin.yml"]
+    paths: ["app/plugin/**", "app/web/**", "app/sharelink/**", "app/external/supersonic", "etc/synthdefs/compiled/**", "etc/samples/**", "etc/buffers/**", ".github/workflows/plugin.yml"]
   pull_request:
-    paths: ["app/plugin/**", "app/web/**", "app/external/supersonic", "etc/synthdefs/compiled/**", "etc/samples/**", "etc/buffers/**", ".github/workflows/plugin.yml"]
+    paths: ["app/plugin/**", "app/web/**", "app/sharelink/**", "app/external/supersonic", "etc/synthdefs/compiled/**", "etc/samples/**", "etc/buffers/**", ".github/workflows/plugin.yml"]
 
 env:
   # What SuperSonic's own web build is made with (app/external/supersonic/.github/workflows/deploy.yml).
@@ -159,3 +159,132 @@ jobs:
         with:
           name: plugin-logs
           path: ~/Library/Logs/Sonic Pi/
+
+  # Builds the Windows plugin with scripts/build-windows.ps1, as on a developer's machine: the tutorial, the page,
+  # SuperSonic's JavaScript client (the page in the plugin doesn't run the wasm engine), the share link codec, mruby
+  # (built with MSVC for each architecture) and the plugin. mruby's build runs the mrbc it has just built, so each
+  # architecture's mruby has to be built on a machine that can run that architecture. x64 Windows can't run arm64
+  # code, but Arm64 Windows can run x64 code. So the x64 runner builds only the x64 plugin, and the Arm64 runner
+  # builds both, in the same layout as a release (Contents\x86_64-win and Contents\arm64-win).
+  windows:
+    name: build · Windows (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false      # a failure on one runner says nothing about the other
+      matrix:
+        include:
+          - runner: windows-latest
+            arch: x64
+            ruby: "3.2"
+          - runner: windows-11-arm
+            arch: x64,arm64
+            ruby: "3.4"     # we think the oldest Ruby setup-ruby has for Arm64 Windows; check on the first run
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      # Build the share link codec with the same Emscripten as the web build (web.yml's EMSDK_VERSION), not
+      # SuperSonic's (EMSDK_VERSION above), so the plugin's codec matches the web's.
+      SHARE_EMSDK_VERSION: "4.0.14"
+    steps:
+      # The engine's CMake build and cargo's target folder have paths longer than Windows' old 260-character limit.
+      - name: Long paths for git
+        run: git config --system core.longpaths true
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}   # rake builds mruby; qt-doc.rb writes the tutorial the page shows
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            app/web/package-lock.json
+            app/external/supersonic/package-lock.json
+
+      # Two Rust toolchains, as on the Mac: nightly for Clockwork's browser subsystems (MIDI, gamepad and parameters,
+      # as wasm-bindgen modules in SuperSonic's client), then stable, installed last so it's the default and builds
+      # the plugin. build-windows.ps1 adds the plugin's targets itself.
+      - name: Rust nightly, for Clockwork's browser subsystems
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_NIGHTLY }}
+          targets: wasm32-unknown-unknown
+      - name: Rust stable, for the plugin
+        uses: dtolnay/rust-toolchain@stable
+      - name: wasm-bindgen
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@${{ env.WASM_BINDGEN_VERSION }}
+      # build.rs reads Clockwork's flags from compile_commands.json, which only a Makefile or Ninja generator writes.
+      - name: Ninja
+        uses: seanmiddleditch/gha-setup-ninja@v6
+      - name: Emscripten ${{ env.SHARE_EMSDK_VERSION }}, for the share link's codec
+        # A pinned version from emsdk's repository, as in web.yml. emsdk has no Arm64 build for Windows, so the Arm64
+        # runner uses the x64 one.
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$env:RUNNER_TEMP\emsdk"
+          if ($env:RUNNER_ARCH -eq 'ARM64') { $env:EMSDK_ARCH = 'x86_64' }
+          & "$env:RUNNER_TEMP\emsdk\emsdk.ps1" install $env:SHARE_EMSDK_VERSION
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & "$env:RUNNER_TEMP\emsdk\emsdk.ps1" activate $env:SHARE_EMSDK_VERSION
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          "EMSDK=$env:RUNNER_TEMP\emsdk" >> $env:GITHUB_ENV
+
+      - name: SuperSonic's packages, for its client
+        working-directory: app/external/supersonic
+        run: npm ci --no-audit --no-fund
+
+      - id: pins
+        shell: bash
+        run: echo "mruby=$(git rev-parse HEAD:app/web/runtime/mruby)" >> "$GITHUB_OUTPUT"
+      - name: Cache mruby
+        uses: actions/cache@v4
+        with:
+          # one MSVC build of mruby per architecture (build\mruby-msvc-<arch> in build-windows.ps1)
+          path: |
+            app/web/build/mruby-msvc-x64
+            app/web/build/mruby-msvc-arm64
+          # every input to the mruby build (FROM in app/web/scripts/build-runtime.sh), including its gems
+          key: mruby-msvc-${{ runner.arch }}-${{ matrix.arch }}-${{ steps.pins.outputs.mruby }}-${{ hashFiles('app/web/runtime/build_config.rb', 'app/web/runtime/mruby-patches/**', 'app/web/runtime/mrbgems/**') }}
+
+      # pluginval opens the plugin's editor, which needs WebView2.
+      - name: WebView2
+        run: app/plugin/scripts/ci-webview2.ps1
+
+      # -Test runs the library's unit tests and the offline tests inside the build script, in the same environment
+      # as the build, for each architecture this runner can run. The offline tests count time in rendered frames, so
+      # their results don't depend on the runner's speed. The live tests (test/sound.rs) and the test host
+      # (test/host_win.cpp) render in real time, so we run them on a developer's machine.
+      - name: Build the plugin, and its offline tests
+        working-directory: app/plugin
+        run: ./scripts/build-windows.ps1 -Arch ${{ matrix.arch }} -Test
+
+      # pluginval, as on the Mac: it checks for crashes, hangs and wrong answers, not timing. Its Windows build is x64
+      # only, so on the Arm64 runner it runs under emulation and checks the x64 plugin; the arm64 plugin only gets the
+      # offline tests. Run it from Git's bash, because PowerShell doesn't wait for a GUI program to exit.
+      - name: pluginval
+        working-directory: app/plugin
+        shell: bash
+        env:
+          PLUGINVAL_VERSION: v1.0.4
+          PLUGINVAL_SHA256: c08e61ce3b96db41636f8ec7e76f4c7e2c13ebdac7fa1b5a1f52b4f32ec715ab
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/pluginval.zip" \
+            "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL_VERSION/pluginval_Windows.zip"
+          echo "$PLUGINVAL_SHA256  $RUNNER_TEMP/pluginval.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/pluginval.zip" -d "$RUNNER_TEMP/pluginval"
+          "$RUNNER_TEMP/pluginval/pluginval.exe" \
+            --strictness-level 10 --random-seed 1 --verbose --validate "dist/Sonic Pi.vst3"
+
+      - name: The plugin's own logs, on a failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-logs-windows-${{ runner.arch }}
+          path: |
+            ~/AppData/Local/Sonic Pi/Logs/
+            app/web/build/runtime/mruby-build.log
