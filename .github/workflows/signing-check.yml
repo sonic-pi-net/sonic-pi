@@ -1,0 +1,67 @@
+# Checks that a run in the release environment can sign as Sonic Pi Ltd (Azure Artifact Signing), before a real
+# release depends on it. It signs a one-line script made on the runner, checks that the signature is valid and names
+# Sonic Pi Ltd, and uploads nothing.
+#
+# The release environment takes only plugin-v* tags, and only the repository's admins can make those (the "Plugin
+# release tags" ruleset), so it runs on such a tag, and waits for a reviewer to approve it:
+#
+#   git tag plugin-v0.0.0-signing-check && git push origin plugin-v0.0.0-signing-check
+#   gh workflow run signing-check.yml --ref plugin-v0.0.0-signing-check
+#
+# Azure trusts this repository's release environment and nothing else (the app's federated credential names the
+# subject repo:sonic-pi-net@67760337/sonic-pi@9746477:environment:release), so no secret is stored anywhere: the run
+# signs in with the short-lived token GitHub gives it.
+name: Signing check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    name: sign as Sonic Pi Ltd
+    runs-on: windows-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write   # the token Azure takes in place of a secret
+    steps:
+      # The app holds the signing role on the signing account and no role on the subscription, so there is no
+      # subscription for the sign-in to choose.
+      - name: Sign in to Azure as the release app
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+
+      - name: A file to sign
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force signing-check | Out-Null
+          Set-Content -Path signing-check\check.ps1 -Value 'Write-Output "Sonic Pi signing check"'
+
+      - name: Sign it
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          files: ${{ github.workspace }}\signing-check\check.ps1
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: The signature is valid and names Sonic Pi Ltd
+        shell: pwsh
+        run: |
+          $s = Get-AuthenticodeSignature signing-check\check.ps1
+          Write-Output "status: $($s.Status)"
+          Write-Output "signer: $($s.SignerCertificate.Subject)"
+          Write-Output "issuer: $($s.SignerCertificate.Issuer)"
+          Write-Output "timestamped by: $($s.TimeStamperCertificate.Subject)"
+          if ($s.Status -ne 'Valid') { throw "the signature is $($s.Status): $($s.StatusMessage)" }
+          if ($s.SignerCertificate.Subject -notmatch '(^|, )O=Sonic Pi Ltd(,|$)') { throw 'the signer is not Sonic Pi Ltd' }
+          if (-not $s.TimeStamperCertificate) { throw 'the signature has no timestamp' }
