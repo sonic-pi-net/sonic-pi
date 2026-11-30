@@ -179,7 +179,7 @@ jobs:
             ruby: "3.2"
           - runner: windows-11-arm
             arch: x64,arm64
-            ruby: "3.4"     # we think the oldest Ruby setup-ruby has for Arm64 Windows; check on the first run
+            ruby: "3.4"     # setup-ruby installs 3.4 on Arm64 Windows; 3.2, as on x64, hasn't been tried there
     defaults:
       run:
         shell: pwsh
@@ -249,7 +249,7 @@ jobs:
             app/web/build/mruby-msvc-x64
             app/web/build/mruby-msvc-arm64
           # every input to the mruby build (FROM in app/web/scripts/build-runtime.sh), including its gems
-          key: mruby-msvc-${{ runner.arch }}-${{ matrix.arch }}-${{ steps.pins.outputs.mruby }}-${{ hashFiles('app/web/runtime/build_config.rb', 'app/web/runtime/mruby-patches/**', 'app/web/runtime/mrbgems/**') }}
+          key: mruby-msvc-${{ runner.arch }}-${{ steps.pins.outputs.mruby }}-${{ hashFiles('app/web/runtime/build_config.rb', 'app/web/runtime/mruby-patches/**', 'app/web/runtime/mrbgems/**') }}
 
       # pluginval opens the plugin's editor, which needs WebView2.
       - name: WebView2
