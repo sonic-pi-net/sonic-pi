@@ -53,7 +53,7 @@ double sp_tick(double now);
 void sp_set_link_bpm(double bpm, double at);
 void sp_set_link_grid(double bpm, double at, double beat);
 void sp_cue(const char* address, const char* nums, double now);
-void sp_set_time_warp(double seconds);
+double sp_set_time_warp(double seconds);
 double sp_sched_ahead(void);
 void sp_hold(double seconds);
 const double* sp_process_table(double now);
@@ -653,8 +653,9 @@ void RuntimeHost::setLinkGrid(double bpm, double beatOrigin)
 void RuntimeHost::setTimeWarp(double ms)
 {
     post([this, ms] {
-        sp_set_time_warp(ms / 1000.0);
-        m_lead = ms < 0 ? -ms / 1000.0 : 0.0;
+        // the warp the runtime set, held to the slider's range, not the one asked for
+        const double warp = sp_set_time_warp(ms / 1000.0);
+        m_lead = warp < 0 ? -warp : 0.0;
         // the threads' wake times moved with it (Scheduler#lead): ask again when the next is due
         m_expectedWake.reset();
         if (m_running) tick();

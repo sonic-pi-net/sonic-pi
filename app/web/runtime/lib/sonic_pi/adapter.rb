@@ -99,9 +99,13 @@ module SonicPi
           end
         end
       end
+      # The Global Time Warp in seconds, held to Scheduler::TIME_WARP_MIN..TIME_WARP_MAX; a value that is not a finite
+      # number is 0. (mruby's clamp takes the two ends, not a Range.)
       def time_warp=(seconds)
-        @sched.time_warp = seconds.to_f
+        w = seconds.to_f
+        @sched.time_warp = w.finite? ? w.clamp(Scheduler::TIME_WARP_MIN, Scheduler::TIME_WARP_MAX) : 0.0
       end
+      def time_warp = @sched.time_warp
       # the host lost this much time: the schedule moves on by it
       def hold(seconds) = @sched.hold(seconds.to_f)
       def stop_all = @sched.stop_all

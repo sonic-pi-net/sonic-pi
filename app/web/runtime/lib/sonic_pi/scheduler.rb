@@ -334,6 +334,12 @@ module SonicPi
     # record's time, that much later (earlier when negative), as Sonic Pi's
     # set_global_timewarp! shifts every sound, OSC and MIDI message.
     attr_accessor :time_warp
+    # The Global Time Warp's range in seconds: the slider's, -250..999 ms (app/web/app/src/index.html, lk-warp-slider;
+    # native's sonicpimetro.cpp). Adapter#time_warp= holds every warp to it. A warp far outside it had no use, and at
+    # around -1e24 ms and beyond the lead (below) is so large that a thread's sleeps no longer move its time on in a
+    # double, so a loop ran for ever.
+    TIME_WARP_MIN = -0.25
+    TIME_WARP_MAX = 0.999
     attr_reader :live
 
     # How far ahead of the host's clock the threads run: a warp below 0, the whole of it. A sound goes to the engine

@@ -450,6 +450,18 @@ for (const spec of specs) {
   console.log(`${ok ? "pass" : "FAIL"} the global time warp moves every sound and its record by its amount${ok ? "" : `: ${JSON.stringify({ plain, warped })}`}`);
   if (ok) pass++; else fail++;
 }
+// The global time warp is held to the slider's range, -250..999 ms (Scheduler::TIME_WARP_MIN/MAX), and
+// sp_set_time_warp returns the warp it set: a warp far outside it once hung the runtime (a lead so large that a
+// thread's sleeps no longer moved its time on).
+{
+  m._sp_live_boot();
+  const set = (s) => m._sp_set_time_warp(s);
+  const got = { huge: set(-1e297), large: set(1e297), notANumber: set(NaN), inside: set(0.1), low: set(-0.25), high: set(0.999) };
+  set(0);
+  const ok = got.huge === -0.25 && got.large === 0.999 && got.notANumber === 0 && Math.abs(got.inside - 0.1) < 1e-12 && got.low === -0.25 && got.high === 0.999;
+  console.log(`${ok ? "pass" : "FAIL"} the global time warp is held to the slider's -250..999 ms${ok ? "" : `: ${JSON.stringify(got)}`}`);
+  if (ok) pass++; else fail++;
+}
 // A live loop run again from another run's with_fx moves into it: the fx it
 // leaves (the first run's) is freed after the move plus its kill_delay and the
 // schedule-ahead, on the session's clock, never before. And the engine is never asked to move

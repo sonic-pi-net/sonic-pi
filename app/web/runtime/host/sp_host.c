@@ -770,13 +770,21 @@ SP_EXPORT void sp_cue(const char *address, const char *nums, double now) {
 
 // The global time warp, in seconds: every message to the engine that much
 // later, or earlier when negative.
-SP_EXPORT void sp_set_time_warp(double seconds) {
-  if (!current) return;
+// Sets the Global Time Warp, in seconds. The runtime holds it to the slider's range (Scheduler::TIME_WARP_MIN/MAX);
+// returns the warp it set, 0 if setting it failed.
+SP_EXPORT double sp_set_time_warp(double seconds) {
+  if (!current) return 0.0;
   mrb_state *mrb = current->mrb;
   int ai = mrb_gc_arena_save(mrb);
+  double set = 0.0;
   mrb_funcall(mrb, live_module(mrb), "time_warp=", 1, mrb_float_value(mrb, seconds));
+  if (!mrb->exc) {
+    mrb_value v = mrb_funcall(mrb, live_module(mrb), "time_warp", 0);
+    if (!mrb->exc && mrb_float_p(v)) set = mrb_float(v);
+  }
   mrb_gc_arena_restore(mrb, ai);
   if (mrb->exc) report_exception(mrb, "setting the time warp");
+  return set;
 }
 
 // The session's schedule-ahead (SonicPi.sched_ahead: DEFAULT_SCHED_AHEAD until set_sched_ahead_time! sets it), for the

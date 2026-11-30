@@ -541,6 +541,45 @@ int main(int argc, char** argv)
     }
 
     {
+        // setTimeWarp() takes the Global Time Warp slider's range, -250..999 ms (app/web/app/src/index.html,
+        // lk-warp-slider). A negative warp runs the threads that far ahead of the clock (Scheduler#lead), and the
+        // page's text field used to pass any number through. A thread runs until its start plus its time passes the
+        // lead, and at a lead of 1e297 s a double's step is so large that 0.5 s sleeps would take ~1e281 iterations
+        // to get there: the runtime thread looped for ever (fuzz_host found it with -1.9e289 ms).
+        // A negative warp starts a run `lead` later and runs its threads that far ahead, so its notes land where an
+        // unwarped run's do: what -1e300 ms must show is that it ends. A positive warp moves the notes, so the clamp
+        // shows there: +1e300 ms plays where +999 ms does, and +999 ms is 0.999 s later than 0 ms.
+        const auto warpedTimes = [&](double ms) {
+            auto host = std::make_unique<Host>();
+            host->steppedFrom = kSteppedFrom;
+            std::string why;
+            if (!host->start(etc, &why)) { check("a stepped runtime starts", false, why); return std::vector<double>{}; }
+            host->runtime.setTimeWarp(ms);
+            host->runtime.run("live_loop :w do\n  play 60\n  sleep 0.5\nend\n", 0, nullptr);
+            // advanceTo waits for the runtime thread, so it is called from a thread of its own, and waited for at
+            // most 10 s
+            auto moved = std::async(std::launch::async, [&] { host->runtime.advanceTo(kSteppedFrom + 2.0); });
+            if (moved.wait_for(std::chrono::seconds(10)) != std::future_status::ready)
+            {
+                check("setTimeWarp(" + std::to_string(ms) + ") ends: a live loop's time still moves on", false);
+                // the runtime thread is stuck in the loop and can't be joined, so exit here
+                std::printf("%d of %d checks failed\n", failures, checks);
+                std::fflush(stdout);
+                std::_Exit(1);
+            }
+            host->runtime.stop();
+            return timesOf(*host, 60.0);
+        };
+        check("setTimeWarp(-1e300) ends: a live loop's time still moves on", !warpedTimes(-1e300).empty());
+        const auto huge = warpedTimes(1e300), slider = warpedTimes(999.0), plain = warpedTimes(0.0);
+        check("setTimeWarp(1e300) plays every note where setTimeWarp(999) does", !huge.empty() && huge == slider,
+              listed(huge) + "vs " + listed(slider));
+        bool later = !slider.empty() && slider.size() == plain.size();
+        for (size_t k = 0; later && k < slider.size(); ++k) later = std::fabs(slider[k] - plain[k] - 0.999) < 1e-6;
+        check("setTimeWarp(999) plays every note 0.999 s after setTimeWarp(0) does", later, listed(slider) + "vs " + listed(plain));
+    }
+
+    {
         // Groups nest (Scheduler#group_under), and the nesting comes from outside the runtime: a plugin's armed buffers
         // say their group and its parent from what the page kept, which a saved project holds. A nesting that would
         // put a group under itself, or under a group under it, is not made: a stop and the process table walk up from

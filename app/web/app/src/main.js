@@ -597,7 +597,7 @@ async function ensureSession() {
       // the plugin's host's tempo, which its runtime keeps, and whether the host plays
       tempo: (bpm, playing) => { hostLeadsTempo(); setLinkBpm(bpm, true); hostTransport(playing); },
       armed: hostRan,   // a run the plugin started as its host began to play: an armed buffer's
-      warp: (ms) => { linkState.warp = Math.round(ms); paintWarp(); },   // the time warp the plugin kept while its editor was closed
+      warp: (ms) => { if (Number.isFinite(ms)) linkState.warp = warpInRange(ms); paintWarp(); },   // the time warp the plugin kept while its editor was closed
       // a record from before the page (a plugin's editor opened after it ran): its line in the log, its cue
       earlier: (r) => { if (r.kind === "output") output(r); else if (r.kind === "log") log(r); else if (r.kind === "cue") addCue(r.address, r.val, r.t); },
       synthMeta: registerSynths,   // a program's own synths (load_synthdef), as the runtime now knows them
@@ -1877,7 +1877,7 @@ const paint = (field, text) => {
 const paintBpm = () => paint(bpmField, `${+linkState.bpm.toFixed(2)} bpm`);
 const paintWarp = () => {
   paint(warpField, `${linkState.warp > 0 ? "+" : ""}${linkState.warp} ms`);
-  warpSlider.value = String(Math.max(-250, Math.min(999, linkState.warp)));   // native's slider's range (sonicpimetro.cpp); the field takes any
+  warpSlider.value = String(linkState.warp);
 };
 // In a plugin whose host has said its tempo, the tempo is the host's: said on every block, so one set here would last
 // until the next. The strip shows it and offers no way to set it: no Tap, and a field that is read, not written. A
@@ -1907,9 +1907,12 @@ function setLinkBpm(bpm, fromProgram = false) {
   cue(bpmField);
   if (fromProgram) session?.followLinkBpm(next); else session?.setLinkBpm(next);
 }
+// The Global Time Warp's range is the slider's (index.html, lk-warp-slider): the field and a warp the plugin kept are
+// held to it, as the runtime holds every warp to it (Scheduler::TIME_WARP_MIN/MAX).
+const warpInRange = (ms) => Math.round(Math.min(Number(warpSlider.max), Math.max(Number(warpSlider.min), ms)));
 function setTimeWarp(ms) {
   if (!Number.isFinite(ms)) return paintWarp();
-  linkState.warp = Math.round(ms);
+  linkState.warp = warpInRange(ms);
   paintWarp();
   session?.setTimeWarp(linkState.warp);
 }
