@@ -122,37 +122,50 @@ TEST_CASE("Init", "API")
     fs::remove_all(home);
     fs::create_directories(home);
     SetEnv("SONIC_PI_HOME", home.string().c_str());
-    APIClient client;
-    SonicPiAPI api(&client, APIProtocol::UDP, LogOption::File);
 
-    REQUIRE(api.Init("bad-path") == APIInitResult::TerminalError);
-    REQUIRE(api.Init(".") == APIInitResult::TerminalError);
-
-    // Pass the valid path to the root sonic pi folder
-    const APIInitResult initResult = api.Init(fs::path(APP_ROOT) / "..");
+    APIInitResult initResult = APIInitResult::TerminalError;
     APIBootResult bootResult = APIBootResult::TerminalError;
     bool ready = false;
-    if (initResult == APIInitResult::Successful)
+    std::string logs;
     {
-        bootResult = api.Boot();
-        if (bootResult == APIBootResult::Successful)
-            ready = api.WaitUntilReady();
-    }
+        APIClient client;
+        SonicPiAPI api(&client, APIProtocol::UDP, LogOption::File);
 
-    api.Shutdown();
+        REQUIRE(api.Init("bad-path") == APIInitResult::TerminalError);
+        REQUIRE(api.Init(".") == APIInitResult::TerminalError);
+
+        // Pass the valid path to the root sonic pi folder
+        initResult = api.Init(fs::path(APP_ROOT) / "..");
+        if (initResult == APIInitResult::Successful)
+        {
+            bootResult = api.Boot();
+            if (bootResult == APIBootResult::Successful)
+                ready = api.WaitUntilReady();
+        }
+
+        api.Shutdown();
+        logs = api.GetLogs();
+    }
+    // Boot sends std::cout to gui.log in the home, and only the API object's
+    // destructor sends it back and closes the file. So the logs are printed,
+    // and the home deleted, only now: Windows will not delete an open file.
     SetEnv("SONIC_PI_ENV", "");
     SetEnv("SONIC_PI_HOME", "");
 
-    // Get the logs after shutdown because then cout is not redirected...
     std::cout << "Logs: " << std::endl
-              << api.GetLogs() << std::flush;
-    fs::remove_all(home);
+              << logs << std::flush;
+    std::error_code removeError;
+    fs::remove_all(home, removeError);
 
     // Checked after printing the logs, so a failed boot's logs are in the
     // test output.
     REQUIRE(initResult == APIInitResult::Successful);
     REQUIRE(bootResult == APIBootResult::Successful);
     REQUIRE(ready);
+    // Once the API object has gone and the daemon has exited, nothing may
+    // still have a file in the home open.
+    INFO("removing " << home.string() << ": " << removeError.message());
+    REQUIRE_FALSE(removeError);
 }
 
 // A home directory containing non-ASCII characters must be usable end to
