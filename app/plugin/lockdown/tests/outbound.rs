@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (c) 2026 Sam Aaron
 //! Checks that the lockdown stops the page in a real web view (WebKit on macOS, WebView2 on Windows) connecting out.
-//! The test serves a page from the plugin's own URL and starts TCP and UDP listeners on 127.0.0.1. The page tries 19
+//! The test serves a page from the plugin's own URL and starts TCP and UDP listeners on 127.0.0.1. The page tries 21
 //! ways of reaching them (WAYS_OUT), and each listener records what reaches it. It runs three times, each with a new
 //! web view and new listeners:
 //!
 //! 1. No lockdown and no CSP. Every way out must reach a listener, apart from the ones in NOT_OPEN. This shows that
 //!    the page really makes each request and that the listeners would see it.
-//! 2. lockdown::shut_in() and seal(), still no CSP. Nothing may reach a listener: the lockdown works on its own.
+//! 2. lockdown::create(), still no CSP. Nothing may reach a listener: the lockdown works on its own.
 //! 3. The lockdown and the plugin's CSP, as the plugin ships. Nothing may reach a listener.
 //!
 //! In every run the page's own resources must load: a script and a JSON file from the page's URL, a worker from a
@@ -74,6 +74,15 @@ mod test {
     }
 
     pub fn main() {
+        // GitHub's Windows runners have no microphone, so Chromium rejects getUserMedia with NotFoundError without
+        // calling our permission handler. --use-fake-device-for-media-stream gives Chromium a fake microphone and
+        // camera, so getUserMedia calls lockdown::permission(). WebView2 appends WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
+        // to the arguments win.rs sets; it doesn't replace them.
+        #[cfg(windows)]
+        // SAFETY: no other thread has started yet.
+        unsafe {
+            std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--use-fake-device-for-media-stream");
+        }
         let parent = Parent::new();
         let mut failed = 0;
         for run in [Run::Open, Run::Sealed, Run::SealedWithCsp] {
@@ -146,6 +155,8 @@ mod test {
             pump(0.1);
         }
         pump(5.0);
+        // the web view's URL, which the navigation check prints if it fails
+        let now_at = webview.url().unwrap_or_default();
         drop(webview);
         pump(0.5);
         let seen = listeners.stop();
@@ -216,7 +227,7 @@ mod test {
                 run,
                 "the page did not navigate away",
                 still.as_ref().is_some_and(|m| m["href"] == url.as_str()),
-                &format!("{still:?}"),
+                &format!("{still:?}; the web view is at {now_at}"),
             );
             if cfg!(target_os = "macos") {
                 check(&mut failed, run, "RTCPeerConnection is undefined in the page and in an iframe", rtc["page"] == "undefined" && rtc["frame"] == "undefined", &rtc.to_string());
@@ -226,7 +237,8 @@ mod test {
                 });
                 check(&mut failed, run, "navigator.mediaDevices and SpeechRecognition are undefined in the page and in an iframe", gone, &report["capture"].to_string());
             }
-            // where getUserMedia is still there (Windows), the permission handler refuses the microphone
+            // On Windows getUserMedia exists, so check that lockdown::permission() rejects it with NotAllowedError.
+            // NotFoundError would mean Chromium found no microphone and never called the permission handler.
             let microphone = &report["microphone"];
             let refused = if cfg!(target_os = "macos") { microphone == "not asked" } else { microphone == "NotAllowedError" };
             check(&mut failed, run, "a script asking for the microphone gets nothing", refused, &microphone.to_string());
