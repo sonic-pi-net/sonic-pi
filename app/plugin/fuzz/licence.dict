@@ -1,0 +1,10 @@
+# A licence as text (licence/src/lib.rs): its marker lines, its tag, its fields' names.
+begin="-----BEGIN SONIC PI LICENCE-----"
+end="-----END SONIC PI LICENCE-----"
+tag="SPL1."
+quote="> "
+v="\"v\":1"
+key="\"key\":255"
+product="sonic-pi-plugin"
+from="\"from\":[5,0]"
+until="\"until\":[6,0]"

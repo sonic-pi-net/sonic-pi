@@ -1,0 +1,10 @@
+# Floats a decoder can hand over (little-endian): NaN, infinities, the least subnormal, the greatest float, -0.
+nan="\x00\x00\xc0\x7f"
+inf="\x00\x00\x80\x7f"
+minus_inf="\x00\x00\x80\xff"
+subnormal="\x01\x00\x00\x00"
+greatest="\xff\xff\x7f\x7f"
+minus_zero="\x00\x00\x00\x80"
+one="\x00\x00\x80\x3f"
+rate_44100="\x44\xac\x00\x00"
+rate_1="\x01\x00\x00\x00"

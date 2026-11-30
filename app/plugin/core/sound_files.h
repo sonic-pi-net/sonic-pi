@@ -6,6 +6,7 @@
 // Clockwork's reader, and its onsets as aubio finds them.
 #pragma once
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -23,5 +24,12 @@ bool describe(const std::string& path, SoundFacts& out);
 // Sonic Pi has always used (window 1024, hop 512, threshold 0.3, minioi
 // 12 ms), the file mixed to mono. nullopt when it cannot be read.
 std::optional<std::vector<double>> onsets(const std::string& path);
+
+// The same, of sound already decoded: `frames` frames of `channels`
+// interleaved floats at `rate`, as Clockwork's decoder gives them (any
+// floats: a float WAV holds any bits). `channels` and `rate` are not 0.
+// nullopt when aubio makes no detector for that rate. The fuzz target
+// fuzz/onsets.cpp calls it with whatever a decoder could give.
+std::optional<std::vector<double>> onsets_of(const float* interleaved, uint64_t frames, uint32_t channels, uint32_t rate);
 
 } // namespace SonicPi::sound_files

@@ -1,0 +1,13 @@
+# A request's path (core/page_files.rs): escapes, separators, names that are not plain.
+dot="%2e"
+dot_upper="%2E"
+dots=".."
+slash="%2f"
+backslash="%5c"
+backslash_raw="\\"
+nul="%00"
+percent="%25"
+drive="C:"
+unc="//"
+code="code.html"
+lib="lib/"

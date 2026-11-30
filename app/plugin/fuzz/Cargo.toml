@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# The plugin's fuzz targets in Rust, for what reaches it from outside: a licence as anyone may paste one
+# (licence), and the paths of the page's requests (page_files). Run with cargo-fuzz on nightly:
+#
+#   cargo +nightly fuzz run --fuzz-dir fuzz licence <a scratch corpus> target/fuzz/seeds/licence fuzz/corpus/licence/regressions
+#
+# scripts/build-fuzz.sh gathers the seeds, and builds the targets in C++ beside these (state.cpp, onsets.cpp).
+# Its own workspace, so the plugin's build never sees libfuzzer-sys or needs nightly.
+[package]
+name = "sonic-pi-plugin-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+members = ["."]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+sonic-pi-licence = { path = "../licence" }
+# the test key's public half, from its private half (core/licence.rs TEST_KEY)
+ed25519-dalek = "2"
+
+[[bin]]
+name = "licence"
+path = "fuzz_targets/licence.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "page_files"
+path = "fuzz_targets/page_files.rs"
+test = false
+doc = false
+bench = false

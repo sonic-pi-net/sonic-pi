@@ -1,0 +1,13 @@
+# The state a host keeps (core/plugin.h): little-endian words, then lengths and UTF-8.
+magic="SPpl"
+version_1="\x01\x00\x00\x00"
+version_2="\x02\x00\x00\x00"
+version_3="\x03\x00\x00\x00"
+too_new="\x04\x00\x00\x00"
+zoom="\x82\x00\x00\x00"
+longest="\x00\x00\x00\x04"
+past_longest="\x01\x00\x00\x04"
+all_ones="\xff\xff\xff\xff"
+armed="sp-daw-armed"
+set="sp-set:"
+workspace="sp-workspace"

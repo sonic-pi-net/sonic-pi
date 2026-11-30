@@ -8,7 +8,7 @@ use std::borrow::Cow;
 use std::cell::Cell;
 use std::ffi::{CStr, CString, c_char, c_int, c_uint, c_void};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::ptr::{self, NonNull};
 use std::sync::atomic::{AtomicPtr, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -31,6 +31,7 @@ use clockwork_sys as _;
 mod filelog;
 pub mod instance;
 pub mod licence;
+mod page_files;
 
 /// The page's storage has the armed buffers under instance::ARMED_KEY, as `len` bytes of JSON at `json` (none: null
 /// or 0): the instance takes them, in place of any it had. The plugin's shell calls this when it has an instance,
@@ -231,22 +232,6 @@ fn mime(path: &Path) -> &'static str {
     }
 }
 
-fn percent_decode(path: &str) -> Option<String> {
-    let bytes = path.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'%' {
-            out.push(u8::from_str_radix(path.get(i + 1..i + 3)?, 16).ok()?);
-            i += 3;
-        } else {
-            out.push(bytes[i]);
-            i += 1;
-        }
-    }
-    String::from_utf8(out).ok()
-}
-
 /// A copy of the instance's engine, as the page's Clockwork asks for one (copy.js: `parts`, and `wants` three numbers
 /// a window): `/__engine/copy?parts=3&wants=1,4,1200,2,0,2048`. None for a question that is not one, or no engine.
 fn engine_copy(instance: *mut RawInstance, query: &str) -> Option<Vec<u8>> {
@@ -285,18 +270,13 @@ fn engine_copy(instance: *mut RawInstance, query: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// A file from the bundle, or a copy of the engine (engine_copy). Only plain relative paths are served.
+/// A file from the bundle, or a copy of the engine (engine_copy). Only plain relative paths are served (page_files).
 fn serve(root: &Path, id: u32, instance: *mut RawInstance, request: Request<Vec<u8>>) -> Response<Cow<'static, [u8]>> {
-    let asked = percent_decode(request.uri().path()).unwrap_or_default();
-    let relative = match asked.trim_start_matches('/') {
-        "" => "code.html",
-        path => path,
-    };
+    let relative = page_files::asked(request.uri().path());
     let found = if relative == "__engine/copy" {
         engine_copy(instance, request.uri().query().unwrap_or(""))
     } else {
-        let safe = Path::new(relative).components().all(|part| matches!(part, Component::Normal(_)));
-        if safe { std::fs::read(root.join(relative)).ok() } else { None }
+        page_files::read(root, &relative)
     };
 
     // Nothing outside the bundle: a page that reaches for the network is refused, and says so (bridge.js).
@@ -315,11 +295,11 @@ fn serve(root: &Path, id: u32, instance: *mut RawInstance, request: Request<Vec<
     match found {
         Some(bytes) => response
             .status(200)
-            .header("Content-Type", mime(Path::new(relative)))
+            .header("Content-Type", mime(Path::new(&relative)))
             .body(Cow::Owned(bytes))
             .unwrap(),
         None => {
-            log(id, &format!("404 {asked}"));
+            log(id, &format!("404 /{relative}"));
             response.status(404).body(Cow::Owned(Vec::new())).unwrap()
         }
     }

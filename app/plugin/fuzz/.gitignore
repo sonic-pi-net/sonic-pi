@@ -1,0 +1,6 @@
+/target
+/artifacts
+/coverage
+# what `cargo fuzz run <target>` keeps by default: the inputs kept here are each target's regressions/
+/corpus/*/*
+!/corpus/*/regressions/

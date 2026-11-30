@@ -26,18 +26,17 @@ std::optional<std::vector<double>> onsets(const std::string& path)
     info.struct_bytes = sizeof info;
     float* interleaved = nullptr;
     if (clockwork_audio_decode_file(path.c_str(), &info, &interleaved) != CLOCKWORK_OK || !interleaved) return std::nullopt;
-    const uint32_t channels = info.channels ? info.channels : 1;
-    const uint64_t frames = info.frames;
-    const uint32_t rate = info.sample_rate ? info.sample_rate : 44100;
+    auto found = onsets_of(interleaved, info.frames, info.channels ? info.channels : 1, info.sample_rate ? info.sample_rate : 44100);
+    clockwork_audio_free(interleaved);
+    return found;
+}
 
+std::optional<std::vector<double>> onsets_of(const float* interleaved, uint64_t frames, uint32_t channels, uint32_t rate)
+{
     // aubio_onset's defaults as Sonic Pi's aubio_onset program fixed them
     const uint_t winSize = 1024, hopSize = 512;
     aubio_onset_t* o = new_aubio_onset(const_cast<char_t*>("default"), winSize, hopSize, rate);
-    if (!o)
-    {
-        clockwork_audio_free(interleaved);
-        return std::nullopt;
-    }
+    if (!o) return std::nullopt;
     aubio_onset_set_threshold(o, 0.3f);
     aubio_onset_set_minioi_s(o, 0.012f);
     fvec_t* in = new_fvec(hopSize);
@@ -63,7 +62,6 @@ std::optional<std::vector<double>> onsets(const std::string& path)
     del_fvec(onset);
     del_fvec(in);
     del_aubio_onset(o);
-    clockwork_audio_free(interleaved);
     return out;
 }
 
