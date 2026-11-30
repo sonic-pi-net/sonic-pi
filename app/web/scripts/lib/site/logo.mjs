@@ -29,5 +29,21 @@ export function logo(file) {
   const bare = glyphs.replace(/<g fill="rgb\(100%, 100%, 100%\)" fill-opacity="1">\s*<use xlink:href="#glyph-4[\s\S]*?<\/g>/g, "").replace(WHITE, 'fill="currentColor"');
   const glyph = `${open.replace("<svg ", '<svg class="tb-icon logo-glyph" aria-hidden="true" ').replace(/viewBox="[^"]*"/, 'viewBox="64 33 192 151"')}${defs}${bare}</svg>`;
 
-  return { punched, icon, glyph };
+  // the π and its arcs as plain paths, with no ids, to draw inside another picture as many times as a page wants (the
+  // home page's three ways in). inline({ x, y, width, height }) places it as a nested <svg> in the picture's units;
+  // with pi: "no" it is the three arcs alone, cropped to them. The π is classed w-pi and the arcs w-wave w1 (the
+  // smallest) to w3, so a page can colour and animate them
+  const shapes = Object.fromEntries([...defs.matchAll(/<g id="(glyph-[0-3]-0)">\s*<path d="([^"]+)"/g)].map(([, id, d]) => [id, d]));
+  const placed = [...bare.matchAll(/<use xlink:href="#(glyph-[0-3]-0)" x="([\d.]+)" y="([\d.]+)"\/>/g)].map(([, id, x, y]) => ({ id, x: Number(x), y: Number(y) }));
+  if (placed.length !== 4 || placed.some((p) => !shapes[p.id])) throw new Error(`${file}: expected the π and three arcs (glyph-0-0 to glyph-3-0)`);
+  const arcs = placed.filter((p) => p.id !== "glyph-0-0").sort((a, b) => a.x - b.x);
+  const classOf = (p) => (p.id === "glyph-0-0" ? "w-pi" : `w-wave w${arcs.indexOf(p) + 1}`);
+  const pathOf = (p) => `<path class="${classOf(p)}" transform="translate(${p.x} ${p.y})" d="${shapes[p.id]}"/>`;
+  const inline = ({ x = 0, y = 0, width, height, pi } = {}) => {
+    const arcsOnly = pi === "no";
+    const paths = (arcsOnly ? arcs : placed).map(pathOf).join("");
+    return `<svg class="logo-mark" x="${x}" y="${y}"${width ? ` width="${width}"` : ""}${height ? ` height="${height}"` : ""} viewBox="${arcsOnly ? "128 33 128 151" : "64 33 192 151"}">${paths}</svg>`;
+  };
+
+  return { punched, icon, glyph, inline };
 }

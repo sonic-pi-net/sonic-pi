@@ -236,6 +236,9 @@ const helpers = {
   checkout: "https://buy.polar.sh/polar_cl_EiREKfH1DNWN1bTqGRxTfv7E2FbXm6G77uQan49SnEI",
   icon: (name, opts) => icon(name, opts),
   logo: mark.punched,
+  // the logo's π and arcs (with pi="no", the arcs alone) as an <svg> inside another picture, placed in that picture's
+  // units: {{logo-mark pi="no" x="38" y="11" width="22" height="26"}}
+  "logo-mark": (opts) => mark.inline(opts),
   svg: (file) => read(SITE, file).trimEnd(),
   // only="site": left out of the plugin's own pages. Its reader has bought the plugin and is running Sonic Pi: they
   // are not asked for support, nor offered a copy

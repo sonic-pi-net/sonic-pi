@@ -158,6 +158,23 @@
 #intro .hero-ways .way-outline:focus-visible { background: none; border-color: var(--HoverButton); color: var(--HoverButton) !important; }
 .hero-ways .way-icon { display: block; line-height: 0; }
 .hero-ways .way-icon .tb-icon { width: 24px; height: 24px; }   /* the left list's own icons: Web, the app, the plugin */
+/* The pictures above the three buttons, inside each button's link: a laptop (the app), a globe (Web) and an audio jack
+   plug (the plugin), in the accent colour. Beside each, the logo's three arcs from {{logo-mark pi="no"}}, the same size
+   in all three, in --second (the blue of "with code."). The arcs pulse while the button is hovered or focused */
+#intro .hero-launch.hero-ways { margin-top: calc(1.4em + 78px); }
+#intro .hero-ways .button { position: relative; }
+.hero-ways .way-icon { position: absolute; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%); color: var(--HighlightedBackground); }
+.hero-ways .way-art { width: 112px; height: 64px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.hero-ways .way-art .w-code { opacity: 0.7; }
+.hero-ways .way-art .w-clip { fill: currentColor; stroke: none; }
+.hero-ways .way-art .w-cut { stroke: var(--Background); stroke-width: 1.3; stroke-linecap: butt; }   /* the laptop's notch, the plug's grip lines and the rings between its tip, ring and sleeve: cut out of the filled shape */
+.hero-ways .way-art .logo-mark { fill: var(--second); stroke: none; overflow: visible; }
+@keyframes way-wave { 0%, 100% { opacity: 1; } 35% { opacity: 0.2; } }
+@media (prefers-reduced-motion: no-preference) {
+  #intro .hero-ways .button:is(:hover, :focus-visible) .w-wave { animation: way-wave 1.1s cubic-bezier(0.16, 1, 0.3, 1) infinite; }
+  #intro .hero-ways .button:is(:hover, :focus-visible) .w2 { animation-delay: 0.12s; }
+  #intro .hero-ways .button:is(:hover, :focus-visible) .w3 { animation-delay: 0.24s; }
+}
 .hero-ways .way-name { font-weight: 700; }
 .hero-ways .way-what { font-size: var(--t-small); font-weight: 400; }
 .hero-ways .way-price { margin-top: 0.3em; font-size: var(--t-small); font-weight: 700; letter-spacing: 0.02em; }   /* what it costs, last: Free, Free, the plugin's price */
@@ -244,6 +261,8 @@ a.way-web:hover .button { background: var(--HoverButton); border-color: var(--Ho
   #intro .hero-ways .button { flex: 1 1 0; min-width: 0; padding: 0.55em 0.4em; }
   .hero-ways .way-sp { display: block; font-size: var(--t-small); font-weight: 600; }
   .hero-ways .way-what { display: none; }
+  #intro .hero-launch.hero-ways { margin-top: calc(1.2em + 60px); }
+  .hero-ways .way-art { width: 84px; height: 48px; }
   .hero-still { display: block; margin: 0; border: 2px solid var(--softForeground); border-radius: var(--r-m); overflow: hidden; }   /* framed as the live picture is (.showcase: its text colour), whatever state a tap leaves the link in */
   .hero-still img { display: block; width: 100%; height: auto; }
   #intro .credit { display: none; }
