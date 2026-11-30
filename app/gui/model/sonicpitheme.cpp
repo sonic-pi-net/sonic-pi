@@ -241,6 +241,7 @@ QMap<QString, QString> SonicPiTheme::lightTheme(){
     QString dt_black = "#000";
 
     QString dt_blue = "#1e90ff";
+    QString dt_darkblue = "#0070e0"; // dt_blue darker, for text: 4.8:1 on white (dt_blue is 3.2:1)
     QString dt_gold = "#ff8c00";
     QString dt_orange = "darkorange";
     QString dt_not_supported = "#000";
@@ -310,7 +311,7 @@ QMap<QString, QString> SonicPiTheme::lightTheme(){
     themeSettings["PODForeground"]                   = theme_fg;
     themeSettings["PODBackground"]                   = theme_bg;
 
-    themeSettings["NumberForeground"]                = dt_blue;
+    themeSettings["NumberForeground"]                = dt_darkblue;
     themeSettings["NumberBackground"]                = theme_bg;
 
     themeSettings["FunctionMethodNameForeground"]    = dt_pink;

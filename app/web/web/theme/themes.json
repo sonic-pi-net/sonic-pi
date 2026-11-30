@@ -2,7 +2,7 @@
  "source": {
   "repo": "../..",
   "branch": "dev",
-  "commit": "6c992b887",
+  "commit": "827dff3fb",
   "file": "app/gui/model/sonicpitheme.cpp"
  },
  "schemes": {
@@ -54,7 +54,7 @@
     "CommentBackground": "#ffffff",
     "PODForeground": "#5e5e5e",
     "PODBackground": "#ffffff",
-    "NumberForeground": "#1e90ff",
+    "NumberForeground": "#0070e0",
     "NumberBackground": "#ffffff",
     "FunctionMethodNameForeground": "#ff1493",
     "FunctionMethodNameBackground": "#ffffff",
