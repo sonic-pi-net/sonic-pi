@@ -8,13 +8,18 @@
 //!
 //! - The page's address is `sonic-pi://app/`, the plugin's own URL scheme, on both platforms, never a domain name.
 //! - CSP: the Content-Security-Policy the plugin sends with each page file (serve() in the plugin's lib.rs).
+//! - Connection-Allowlist: a header create() adds to every response, which in WebView2 limits the page's connections
+//!   to its own origin and blocks WebRTC in the browser process.
 //! - A navigation handler that refuses any URL not in ALLOWED.
-//! - On macOS, the web view is created with no network hosts allowed and WebRTC off (mac.rs).
+//! - On macOS, the web view is created with no network hosts allowed, and with WebRTC, media devices (the microphone,
+//!   the camera and the screen) and speech recognition off (mac.rs).
+//! - A permission handler (permission()) that denies the microphone, the camera, the screen and every other
+//!   permission but reading the clipboard.
 //! - On Windows, all of WebView2's traffic goes to a proxy that refuses connections, and a request filter answers
 //!   every request not in ALLOWED with a 403 (win.rs).
 //!
 //! Only add to ALLOWED with a comment giving the reason. The unit test below checks the exact list, so a new entry
-//! needs a test change too. tests/outbound.rs creates a real web view and checks that none of 19 ways of connecting
+//! needs a test change too. tests/outbound.rs creates a real web view and checks that none of 21 ways of connecting
 //! out gets through.
 #![cfg(any(target_os = "macos", windows))]
 
@@ -22,8 +27,8 @@ use std::borrow::Cow;
 use std::path::Path;
 
 use raw_window_handle::HasWindowHandle;
-use wry::http::{Request, Response};
-use wry::{WebView, WebViewBuilder};
+use wry::http::{HeaderValue, Request, Response};
+use wry::{PermissionKind, PermissionResponse, WebView, WebViewBuilder};
 
 #[cfg(target_os = "macos")]
 mod mac;
@@ -63,6 +68,13 @@ pub fn from_page(url: &str) -> bool {
     url.starts_with(PAGE)
 }
 
+/// The Connection-Allowlist header create() adds to every response for the page's files. It's Chromium's, so
+/// WebView2's (on by default from version 152): the page may connect only to its own origin, and it and its frames may
+/// not use WebRTC at all. From version 157 Chromium enforces the WebRTC part in the browser process, which then
+/// creates no WebRTC sockets for the page, so win.rs refuses an older WebView2. WebKit ignores it; on macOS WebRTC is
+/// off (mac.rs).
+pub const CONNECTION_ALLOWLIST: &str = "(response-origin);webrtc=block";
+
 /// The Content-Security-Policy the plugin sends with each page file. Its sources are the ones in ALLOWED (sonic-pi: is
 /// the plugin's own URL scheme, which only the plugin serves). 'unsafe-inline' and 'wasm-unsafe-eval' let the page run
 /// its own inline scripts and WebAssembly.
@@ -87,14 +99,35 @@ pub fn create(
         return Err(format!("{url} is not one of the page's own"));
     }
     let refused = log.clone();
-    let builder = builder.with_navigation_handler(move |url| {
-        let ours = allowed(&url);
-        if !ours {
-            refused(&format!("refused navigation to {url}"));
-        }
-        ours
-    });
+    let builder = builder
+        .with_navigation_handler(move |url| {
+            let ours = allowed(&url);
+            if !ours {
+                refused(&format!("refused navigation to {url}"));
+            }
+            ours
+        })
+        .with_permission_handler(permission);
+    let serve = move |request| {
+        let mut response = serve(request);
+        response.headers_mut().insert("connection-allowlist", HeaderValue::from_static(CONNECTION_ALLOWLIST));
+        response
+    };
     platform::create(builder, parent, url, serve, log, webview2_folder)
+}
+
+/// The answer to the page's request for a permission. It may read the clipboard, for the editor's paste: WebView2 asks
+/// for that, and WebKit asks no handler. Saving with the system's Save dialog (showSaveFilePicker, which WebView2 has)
+/// can ask for file access, which gets WebView2's own prompt, as it does without a handler. Everything else is denied,
+/// including kinds wry adds later: the plugin's page uses no microphone, camera, screen capture, location, MIDI (the
+/// plugin's MIDI comes from the DAW), notifications or sensors, and a script we didn't write mustn't get them. Without
+/// a handler, wry grants the microphone and the camera on macOS.
+pub fn permission(kind: PermissionKind) -> PermissionResponse {
+    match kind {
+        PermissionKind::ClipboardRead => PermissionResponse::Allow,
+        PermissionKind::FileSystemAccess => PermissionResponse::Default,
+        _ => PermissionResponse::Deny,
+    }
 }
 
 #[cfg(test)]
@@ -144,6 +177,30 @@ mod tests {
         assert!(from_page(&format!("{PAGE}code.html")));
         assert!(!from_page(&format!("{BLOB}6c1f0e7a")), "a blob URL the page created");
         assert!(!from_page("data:text/html,<script>window.ipc.postMessage('{}')</script>"), "a data: iframe");
+    }
+
+    #[test]
+    fn permission_allows_clipboard_reads_prompts_for_file_access_and_denies_the_rest() {
+        assert_eq!(permission(PermissionKind::ClipboardRead), PermissionResponse::Allow);
+        assert_eq!(permission(PermissionKind::FileSystemAccess), PermissionResponse::Default);
+        for kind in [
+            PermissionKind::Microphone,
+            PermissionKind::Camera,
+            PermissionKind::DisplayCapture,
+            PermissionKind::Geolocation,
+            PermissionKind::Midi,
+            PermissionKind::Notifications,
+            PermissionKind::Sensors,
+            PermissionKind::MediaKeySystemAccess,
+            PermissionKind::LocalFonts,
+            PermissionKind::WindowManagement,
+            PermissionKind::PointerLock,
+            PermissionKind::AutomaticDownloads,
+            PermissionKind::Autoplay,
+            PermissionKind::Other,
+        ] {
+            assert_eq!(permission(kind), PermissionResponse::Deny, "{kind}");
+        }
     }
 
     #[test]

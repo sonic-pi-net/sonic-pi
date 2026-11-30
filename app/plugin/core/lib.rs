@@ -524,9 +524,8 @@ fn attach(parent: *mut c_void, width: u32, height: u32, instance: *mut RawInstan
             })
         });
     // Create the web view with every defence that stops the page connecting to anything outside the bundle
-    // (lockdown), serving the page at sonic-pi://app/: a secure context, which with COOP and COEP from serve() makes
-    // the page cross-origin isolated. If the lockdown can't be put in place, there's no web view and the editor
-    // doesn't open.
+    // (lockdown), serving the page at sonic-pi://app/, a secure context. If the lockdown can't be put in place, there's
+    // no web view and the editor doesn't open.
     let page_files = move |request| {
         fence(Response::builder().status(500).body(Cow::Owned(Vec::new())).unwrap(), || serve(&root, id, instance_addr as *mut RawInstance, request))
     };

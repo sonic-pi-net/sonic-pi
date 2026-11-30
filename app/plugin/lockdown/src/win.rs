@@ -12,6 +12,10 @@
 //!
 //! Then one request handler, for every request from the page or its workers: it serves sonic-pi://app/ from the
 //! plugin's files and answers every other request whose URL isn't in ALLOWED with a 403, before it reaches the network.
+//!
+//! Neither the proxy nor the request handler sees WebRTC, which sends UDP from WebView2's network service. Its block
+//! is the Connection-Allowlist header (crate::CONNECTION_ALLOWLIST) on the page's files, which WebView2's browser
+//! process enforces from version OLDEST, so create() refuses an older WebView2.
 
 use std::borrow::Cow;
 use std::fmt::Write as _;
@@ -41,9 +45,14 @@ const ARGS: &str = concat!(
     // Send every connection to a proxy on a port where nothing listens, so the connection is refused. Chromium skips
     // the proxy for loopback addresses by default; <-loopback> removes that exception.
     " --proxy-server=http://127.0.0.1:1 --proxy-bypass-list=<-loopback>",
-    // WebRTC may only connect through the proxy, so it can't connect at all
-    " --force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+    // WebRTC may only connect through the proxy, so it can't connect at all. Chromium's browser layer reads this one;
+    // --force-webrtc-ip-handling-policy is read only by its test shell and headless mode, and did nothing here.
+    " --webrtc-ip-handling-policy=disable_non_proxied_udp",
 );
+
+/// The oldest WebView2 that enforces the Connection-Allowlist header's WebRTC block in its browser process: with
+/// Chromium 157 that process makes no WebRTC sockets for a page that has the header.
+const OLDEST: u32 = 157;
 
 /// Creates the web view in an environment of our own (environment()), adds the request handler, and loads `url`.
 pub(crate) fn create(
@@ -55,6 +64,7 @@ pub(crate) fn create(
     webview2_folder: Option<&Path>,
 ) -> Result<WebView, String> {
     let environment = environment(webview2_folder)?;
+    new_enough(&environment)?;
     let webview = builder.with_environment(environment.clone()).build_as_child(parent).map_err(|e| e.to_string())?;
     handle_requests(&webview, environment, serve, log)?;
     webview.load_url(url).map_err(|e| format!("the page could not be loaded: {e}"))?;
@@ -93,6 +103,26 @@ fn environment(folder: Option<&Path>) -> Result<ICoreWebView2Environment, String
     wait_with_pump(receiver)
         .map_err(|e| format!("WebView2's environment could not be created: {e:?}"))?
         .map_err(failed("WebView2's environment could not be created"))
+}
+
+/// Err if `environment`'s WebView2 is older than OLDEST.
+fn new_enough(environment: &ICoreWebView2Environment) -> Result<(), String> {
+    // SAFETY: a WebView2 call on the thread that created the environment, which is live.
+    let version = unsafe {
+        let mut version = PWSTR::null();
+        environment.BrowserVersionString(&mut version).map_err(failed("WebView2's version could not be read"))?;
+        take_pwstr(version)
+    };
+    if major(&version).is_some_and(|major| major >= OLDEST) {
+        Ok(())
+    } else {
+        Err(format!("this WebView2 ({version}) is too old to block WebRTC: version {OLDEST} or later is needed"))
+    }
+}
+
+/// The major version in a WebView2 version such as "158.0.4370.33", or "158.0.4370.33 canary".
+fn major(version: &str) -> Option<u32> {
+    version.split('.').next()?.parse().ok()
 }
 
 /// Adds a handler for every request from the page or its workers: requests for the page's files go to `serve`, and
@@ -182,4 +212,17 @@ unsafe fn refuse(environment: &ICoreWebView2Environment, status: i32, reason: PC
 /// The error message for a failed WebView2 call: `what` and the error.
 fn failed(what: &'static str) -> impl Fn(windows_core::Error) -> String {
     move |e| format!("{what}: {e}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn major_reads_the_first_part_of_a_version() {
+        assert_eq!(major("158.0.4370.33"), Some(158));
+        assert_eq!(major("157.0.4000.0 canary"), Some(157));
+        assert_eq!(major(""), None);
+        assert_eq!(major("x.0"), None);
+    }
 }

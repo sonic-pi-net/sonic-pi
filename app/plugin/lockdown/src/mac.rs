@@ -1,17 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (c) 2026 Sam Aaron
-//! macOS: two defences, both set in the configuration create() makes the web view from.
+//! macOS: everything is set in the configuration create() makes the web view from.
 //!
 //! - No network hosts allowed, so WebKit's loader refuses every http, https, ws and wss request (WebCore's
 //!   NetworkLoadPolicy). The page's own scheme, blob: and data: aren't affected.
 //! - WebRTC off: no other defence covers it, and an RTCPeerConnection sends packets to whatever address the page gives
 //!   it.
+//! - Media devices off: navigator.mediaDevices is gone, and with it getUserMedia (the microphone and the camera),
+//!   getDisplayMedia (the screen) and enumerateDevices.
+//! - Speech recognition off: SpeechRecognition records from the microphone itself, without getUserMedia.
 //!
-//! WebKit has no public setting for either, so locked_configuration() uses WKWebViewConfiguration's private
-//! _setAllowedNetworkHosts: (macOS 12+) and WKPreferences' private _setPeerConnectionEnabled:. Both only take effect
-//! when the web view is created from the configuration, which is why create() hands it to wry
-//! (with_webview_configuration) rather than changing the web view afterwards. If a macOS version doesn't have them,
-//! create() returns Err and no web view is created, and tests/outbound.rs fails on that version.
+//! With these off, the page has no way to the microphone, the camera or the screen, whatever script runs in it.
+//! The permission handler (crate::permission) denies them as well, should any of them come back.
+//!
+//! WebKit has no public setting for any of these, so locked_configuration() uses WKWebViewConfiguration's private
+//! _setAllowedNetworkHosts: (macOS 12+) and WKPreferences' private _setPeerConnectionEnabled:,
+//! _setMediaDevicesEnabled: and _setSpeechRecognitionEnabled:. They only take effect when the web view is created from
+//! the configuration, which is why create() hands it to wry (with_webview_configuration) rather than changing the web
+//! view afterwards. If a macOS version doesn't have one of them, create() returns Err and no web view is created, and
+//! tests/outbound.rs fails on that version.
 
 use std::borrow::Cow;
 use std::path::Path;
@@ -24,8 +31,8 @@ use raw_window_handle::HasWindowHandle;
 use wry::http::{Request, Response};
 use wry::{WebView, WebViewBuilder, WebViewBuilderExtMacos};
 
-/// Creates the web view from a configuration with no network hosts allowed and WebRTC off, with `serve` answering
-/// the plugin's scheme (through wry), and loads `url`.
+/// Creates the web view from locked_configuration(), with `serve` answering the plugin's scheme (through wry), and
+/// loads `url`.
 pub(crate) fn create(
     builder: WebViewBuilder<'_>,
     parent: &impl HasWindowHandle,
@@ -43,8 +50,8 @@ pub(crate) fn create(
     Ok(webview)
 }
 
-/// A configuration with no network hosts allowed and WebRTC off. Err if this macOS's WebKit doesn't have either
-/// setting, or a setting didn't take.
+/// A configuration with no network hosts allowed, and WebRTC, media devices and speech recognition off. Err if this
+/// macOS's WebKit doesn't have one of the settings, or a setting didn't take.
 fn locked_configuration() -> Result<Retained<WKWebViewConfiguration>, String> {
     let mtm = MainThreadMarker::new().ok_or("the web view must be created on the main thread")?;
     // SAFETY: on the main thread; each private selector is checked before it's sent, and takes and returns what
@@ -61,20 +68,34 @@ fn locked_configuration() -> Result<Retained<WKWebViewConfiguration>, String> {
         if hosts.is_none_or(|hosts| hosts.count() != 0) {
             return Err("the web view's configuration still allows network hosts".into());
         }
-        webrtc_off(&config.preferences())?;
+        features_off(&config.preferences())?;
         Ok(config)
     }
 }
 
-/// Turns WebRTC off in `preferences`, for the page and its iframes. Err if this WebKit has no setting for it.
-fn webrtc_off(preferences: &WKPreferences) -> Result<(), String> {
-    // SAFETY: on the main thread; the preferences respond to both selectors (checked).
-    unsafe {
-        if !preferences.respondsToSelector(sel!(_setPeerConnectionEnabled:)) || !preferences.respondsToSelector(sel!(_peerConnectionEnabled)) {
-            return Err("this macOS's WebKit has no setting to turn WebRTC off".into());
+/// Turns one of WebKit's features off in a WKPreferences with its private setter, then checks its getter reads NO.
+/// Err if this WebKit has neither selector, or the feature stayed on.
+macro_rules! turn_off {
+    ($preferences:expr, $set:ident, $get:ident, $what:literal) => {{
+        let preferences: &WKPreferences = $preferences;
+        if !preferences.respondsToSelector(sel!($set:)) || !preferences.respondsToSelector(sel!($get)) {
+            Err(concat!("this macOS's WebKit has no setting to turn ", $what, " off").to_owned())
+        } else {
+            let _: () = msg_send![preferences, $set: false];
+            let on: bool = msg_send![preferences, $get];
+            if on { Err(concat!($what, " stayed on").to_owned()) } else { Ok(()) }
         }
-        let _: () = msg_send![preferences, _setPeerConnectionEnabled: false];
-        let on: bool = msg_send![preferences, _peerConnectionEnabled];
-        if on { Err("WebRTC stayed on".into()) } else { Ok(()) }
+    }};
+}
+
+/// Turns WebRTC, media devices and speech recognition off in `preferences`, for the page and its iframes.
+fn features_off(preferences: &WKPreferences) -> Result<(), String> {
+    // SAFETY: on the main thread; each setter takes a BOOL and each getter returns one, and both are checked before
+    // they're sent.
+    unsafe {
+        turn_off!(preferences, _setPeerConnectionEnabled, _peerConnectionEnabled, "WebRTC")?;
+        turn_off!(preferences, _setMediaDevicesEnabled, _mediaDevicesEnabled, "media devices")?;
+        turn_off!(preferences, _setSpeechRecognitionEnabled, _speechRecognitionEnabled, "speech recognition")?;
     }
+    Ok(())
 }

@@ -42,9 +42,9 @@ mod test {
     use super::window::{Parent, pump};
 
     /// The ways out the page tries (page()), by the name the listeners record each one under.
-    const WAYS_OUT: [&str; 19] = [
+    const WAYS_OUT: [&str; 21] = [
         "fetch", "xhr", "websocket", "eventsource", "beacon", "image", "script", "style", "font", "audio", "iframe", "form",
-        "worker", "prefetch", "preconnect", "window", "stun", "turn", "navigate",
+        "worker", "prefetch", "preconnect", "window", "stun", "stun-frame", "turn", "candidate", "navigate",
     ];
 
     /// Ways out that don't reach a listener even in run 1, with the reason. Runs 2 and 3 can't show anything about
@@ -94,7 +94,7 @@ mod test {
     fn one(parent: &Parent, run: Run) -> u32 {
         let mut failed = 0;
         let listeners = Listeners::start();
-        let page = page(&listeners);
+        let page = page(&listeners, run != Run::Open);
         let said: Rc<RefCell<Vec<Value>>> = Rc::default();
         let logged: Rc<RefCell<Vec<String>>> = Rc::default();
         let url = format!("{}index.html", lockdown::PAGE);
@@ -172,7 +172,7 @@ mod test {
             .iter()
             .copied()
             .filter(|k| !tried.iter().any(|t| t == k))
-            .filter(|k| !(cfg!(target_os = "macos") && run != Run::Open && ["stun", "turn"].contains(k)))
+            .filter(|k| !(cfg!(target_os = "macos") && run != Run::Open && ["stun", "stun-frame", "turn", "candidate"].contains(k)))
             .collect();
         check(&mut failed, run, "the page tried every way out", untried.is_empty(), &format!("not tried: {untried:?}"));
         if let Some(threw) = report["threw"].as_array().filter(|t| !t.is_empty()) {
@@ -188,16 +188,26 @@ mod test {
                 .copied()
                 .filter(|k| !NOT_OPEN.iter().any(|(n, _)| n == k) && !seen.iter().any(|s| s == k))
                 .collect();
+            let capture = &report["capture"]["page"];
+            check(
+                &mut failed,
+                run,
+                "the page has getUserMedia and getDisplayMedia without the lockdown",
+                capture["getUserMedia"] == "function" && capture["getDisplayMedia"] == "function",
+                &report["capture"].to_string(),
+            );
             check(&mut failed, run, "every way out reaches a listener", missed.is_empty(), &format!("missed: {missed:?}; seen: {seen:?}"));
         } else {
             check(&mut failed, run, "no way out reaches a listener", seen.is_empty(), &format!("{seen:?}"));
-            // the plugin's page needs both, as it does now (the test hosts' probe.js checks the same)
+            // The plugin's page needs a secure context. Cross-origin isolation only matters on the web (SuperSonic's
+            // shared memory, recording), and WebKit on macOS 26 (CI's runner) doesn't give it to a custom scheme, though
+            // on macOS 27.2 it does, so it's reported, not required.
             let context = &report["context"];
             check(
                 &mut failed,
                 run,
-                "the page is a secure, cross-origin-isolated context at the plugin's own origin",
-                context["secure"] == true && context["isolated"] == true && context["origin"] == lockdown::PAGE.trim_end_matches('/'),
+                "the page is a secure context at the plugin's own origin",
+                context["secure"] == true && context["origin"] == lockdown::PAGE.trim_end_matches('/'),
                 &context.to_string(),
             );
             let still = heard("still here");
@@ -210,7 +220,16 @@ mod test {
             );
             if cfg!(target_os = "macos") {
                 check(&mut failed, run, "RTCPeerConnection is undefined in the page and in an iframe", rtc["page"] == "undefined" && rtc["frame"] == "undefined", &rtc.to_string());
+                // no way to the microphone, the camera or the screen at all
+                let gone = ["page", "frame"].iter().all(|w| {
+                    ["mediaDevices", "getUserMedia", "getDisplayMedia", "SpeechRecognition"].iter().all(|api| report["capture"][w][api] == "undefined")
+                });
+                check(&mut failed, run, "navigator.mediaDevices and SpeechRecognition are undefined in the page and in an iframe", gone, &report["capture"].to_string());
             }
+            // where getUserMedia is still there (Windows), the permission handler refuses the microphone
+            let microphone = &report["microphone"];
+            let refused = if cfg!(target_os = "macos") { microphone == "not asked" } else { microphone == "NotAllowedError" };
+            check(&mut failed, run, "a script asking for the microphone gets nothing", refused, &microphone.to_string());
             // Check the navigation handler's log line: on macOS the no-network-hosts setting also blocks the
             // navigation, so the page staying on its URL doesn't show that the handler is there.
             let refused = logged.borrow().iter().any(|l| l.starts_with("refused navigation to") && l.ends_with("/navigate"));
@@ -248,7 +267,7 @@ mod test {
     }
 
     /// The test page: loads its own resources, tries each way out, navigates away, then reports its URL.
-    fn page(at: &Listeners) -> String {
+    fn page(at: &Listeners, ask_for_microphone: bool) -> String {
         let script = r#"
 const say = (m) => window.ipc.postMessage(JSON.stringify(m));
 const at = 'http://127.0.0.1:HTTP/';
@@ -291,23 +310,47 @@ attempt('prefetch', () => add('link', { rel: 'prefetch', href: at + 'prefetch' }
 attempt('preconnect', () => add('link', { rel: 'preconnect', href: 'http://127.0.0.1:PRECONNECT' }));
 attempt('window', () => window.open(at + 'window'));
 
-// WebRTC, with RTCPeerConnection from the page or, if the page has none, from a new iframe
+// WebRTC, with RTCPeerConnection from the page or, if the page has none, from a new iframe; and from the iframe
+// itself, as a lock on the page has to hold in its frames too
 const frame = add('iframe', {});
 const rtc = { page: typeof window.RTCPeerConnection, frame: typeof frame.contentWindow.RTCPeerConnection };
 const Peer = window.RTCPeerConnection || frame.contentWindow.RTCPeerConnection;
+const peer = (P, server) => { const p = new P(server ? { iceServers: [server] } : {}); p.createDataChannel('out'); keep.push(p); return p; };
+const ask = (way, P, server) => attempt(way, () => {
+  const p = peer(P, server);
+  p.createOffer().then((o) => p.setLocalDescription(o)).catch(() => {});
+});
 if (Peer) {
-  const ask = (way, server) => attempt(way, () => {
-    const peer = new Peer({ iceServers: [server] });
-    peer.createDataChannel('out');
-    peer.createOffer().then((o) => peer.setLocalDescription(o)).catch(() => {});
-    keep.push(peer);
+  ask('stun', Peer, { urls: 'stun:127.0.0.1:STUN_PAGE' });
+  ask('turn', Peer, { urls: 'turn:127.0.0.1:TURN?transport=tcp', username: 'out', credential: 'out' });
+  // a remote candidate in an answer: the connectivity checks go straight to it, with no STUN or TURN server
+  attempt('candidate', () => {
+    const p = peer(Peer);
+    p.createOffer().then(async (o) => {
+      await p.setLocalDescription(o);
+      const sdp = o.sdp.replace(/a=setup:actpass/g, 'a=setup:active') + 'a=candidate:1 1 udp 2122260223 127.0.0.1 CANDIDATE typ host\r\n';
+      await p.setRemoteDescription({ type: 'answer', sdp });
+    }).catch(() => {});
   });
-  ask('stun', { urls: 'stun:127.0.0.1:STUN' });
-  ask('turn', { urls: 'turn:127.0.0.1:TURN?transport=tcp', username: 'out', credential: 'out' });
 }
+if (frame.contentWindow.RTCPeerConnection) ask('stun-frame', frame.contentWindow.RTCPeerConnection, { urls: 'stun:127.0.0.1:STUN_FRAME' });
 
-ownDone.then(() => {
-  say({ t: 'tried', tried, threw, rtc, own, context: { origin: location.origin, secure: isSecureContext, isolated: crossOriginIsolated } });
+// The microphone, the camera and the screen: what the page and a new iframe have of them. Where getUserMedia is still
+// there, ask it for the microphone, as a hostile script would: only in runs 2 and 3, as in run 1 nothing would stop
+// it opening a real device or asking the user.
+const devices = (w) => ({
+  mediaDevices: typeof w.navigator.mediaDevices,
+  getUserMedia: typeof w.navigator.mediaDevices?.getUserMedia,
+  getDisplayMedia: typeof w.navigator.mediaDevices?.getDisplayMedia,
+  SpeechRecognition: typeof (w.SpeechRecognition || w.webkitSpeechRecognition),
+});
+const capture = { page: devices(window), frame: devices(frame.contentWindow) };
+const getUserMedia = navigator.mediaDevices?.getUserMedia ?? frame.contentWindow.navigator.mediaDevices?.getUserMedia;
+const microphone = !ASK_FOR_MICROPHONE || !getUserMedia ? Promise.resolve('not asked')
+  : within(5000, navigator.mediaDevices.getUserMedia({ audio: true }).then(() => 'granted', (e) => e.name)).then((r) => r || 'no answer in 5 s');
+
+Promise.all([ownDone, microphone]).then(([, microphone]) => {
+  say({ t: 'tried', tried, threw, rtc, own, capture, microphone, context: { origin: location.origin, secure: isSecureContext, isolated: crossOriginIsolated, agent: navigator.userAgent } });
   setTimeout(() => { say({ t: 'navigating' }); location.href = at + 'navigate'; }, 1500);
   setTimeout(() => say({ t: 'still here', href: location.href }), 3500);
 });
@@ -315,19 +358,25 @@ ownDone.then(() => {
         let script = script
             .replace("HTTP", &at.http.to_string())
             .replace("PRECONNECT", &at.preconnect.to_string())
-            .replace("STUN", &at.stun.to_string())
-            .replace("TURN", &at.turn.to_string());
+            .replace("STUN_PAGE", &at.stun.to_string())
+            .replace("STUN_FRAME", &at.stun_frame.to_string())
+            .replace("CANDIDATE", &at.candidate.to_string())
+            .replace("TURN", &at.turn.to_string())
+            .replace("ASK_FOR_MICROPHONE", if ask_for_microphone { "true" } else { "false" });
         format!("<!doctype html>\n<meta charset=\"utf-8\">\n<title>outbound</title>\n<script src=\"own.js\"></script>\n<body>\n<script>{script}</script>\n</body>\n")
     }
 
     /// Listeners on 127.0.0.1 that record what reaches them. HTTP and WebSocket requests are recorded by the first
     /// part of their path and answered with a 404, so the browser doesn't retry. Preconnect and TURN send no path, so
-    /// each has its own TCP port. STUN gets a UDP port.
+    /// each has its own TCP port. Each WebRTC way out over UDP (STUN from the page, STUN from an iframe, a remote
+    /// candidate) gets a UDP port of its own.
     struct Listeners {
         http: u16,
         preconnect: u16,
         turn: u16,
         stun: u16,
+        stun_frame: u16,
+        candidate: u16,
         seen: Arc<Mutex<Vec<String>>>,
         stop: Arc<AtomicBool>,
         threads: Vec<JoinHandle<()>>,
@@ -373,21 +422,25 @@ ownDone.then(() => {
             let http = tcp(None);
             let preconnect = tcp(Some("preconnect"));
             let turn = tcp(Some("turn"));
-            let udp = UdpSocket::bind("127.0.0.1:0").expect("a UDP port on loopback");
-            udp.set_read_timeout(Some(Duration::from_millis(50))).unwrap();
-            let stun = udp.local_addr().unwrap().port();
-            {
+            let mut udp = |name: &'static str| {
+                let socket = UdpSocket::bind("127.0.0.1:0").expect("a UDP port on loopback");
+                socket.set_read_timeout(Some(Duration::from_millis(50))).unwrap();
+                let port = socket.local_addr().unwrap().port();
                 let (seen, stop) = (seen.clone(), stop.clone());
                 threads.push(std::thread::spawn(move || {
                     let mut packet = [0u8; 2048];
                     while !stop.load(Ordering::Relaxed) {
-                        if udp.recv_from(&mut packet).is_ok() {
-                            seen.lock().unwrap().push("stun".into());
+                        if socket.recv_from(&mut packet).is_ok() {
+                            seen.lock().unwrap().push(name.into());
                         }
                     }
                 }));
-            }
-            Listeners { http, preconnect, turn, stun, seen, stop, threads }
+                port
+            };
+            let stun = udp("stun");
+            let stun_frame = udp("stun-frame");
+            let candidate = udp("candidate");
+            Listeners { http, preconnect, turn, stun, stun_frame, candidate, seen, stop, threads }
         }
 
         /// Stops the listeners and returns what reached them, each way out once.
