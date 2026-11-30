@@ -19,9 +19,10 @@ use raw_window_handle::AppKitWindowHandle;
 use raw_window_handle::Win32WindowHandle;
 use raw_window_handle::{HandleError, HasWindowHandle, RawWindowHandle, WindowHandle};
 use wry::http::{Request, Response};
+use sonic_pi_lockdown as lockdown;
 use wry::{Rect, WebView, WebViewBuilder};
 #[cfg(windows)]
-use wry::{WebContext, WebViewBuilderExtWindows, WebViewExtWindows};
+use wry::WebViewExtWindows;
 
 // The engine: its C++ archives (Clockwork, scsynth), which rustc links only for
 // a crate named here, and its Rust half, which the C++ calls into.
@@ -146,9 +147,6 @@ struct Editor {
     mailbox: Arc<Mailbox>,
     monitor: *mut c_void,
     zoom: Cell<c_int>,
-    /// WebView2's own folder (web_context), kept for as long as the web view, which goes first.
-    #[cfg(windows)]
-    _context: WebContext,
 }
 
 /// What the instance has said and the page has not yet heard. Filled on the instance's threads; emptied on the
@@ -176,11 +174,16 @@ impl HasWindowHandle for HostView {
 }
 
 /// WebView2's folder (its cache, its settings): the user's, as a DAW's own folder may not be written to, which is
-/// where WebView2 would otherwise put it.
-#[cfg(windows)]
-fn web_context() -> WebContext {
-    let dir = std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("Sonic Pi").join("Plugin").join("WebView2"));
-    WebContext::new(dir)
+/// where WebView2 would otherwise put it. None on macOS, where WebKit keeps its own. The lockdown starts WebView2's
+/// browser with its own arguments and the plugin's scheme (lockdown/src/win.rs). If a browser is already running on
+/// this folder with different ones, for an older plugin open in another DAW, WebView2 refuses to create the web view:
+/// the editor doesn't open until that DAW quits, and the log has the error (attach failed). A new folder name would
+/// avoid that, but would leave this folder behind on every user's machine.
+fn webview2_folder() -> Option<PathBuf> {
+    if !cfg!(windows) {
+        return None;
+    }
+    std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("Sonic Pi").join("Plugin").join("WebView2"))
 }
 
 /// A line for the plugin's file log (filelog.rs): editor `id`'s, or the plugin's own for 0.
@@ -279,19 +282,12 @@ fn serve(root: &Path, id: u32, instance: *mut RawInstance, request: Request<Vec<
         page_files::read(root, &relative)
     };
 
-    // Nothing outside the bundle: a page that reaches for the network is refused, and says so (bridge.js).
-    // WebView2 has no schemes of an app's own: wry serves sonicpi://app/ from https://sonicpi.app/, which it
-    // answers itself (nothing goes to the network), so that is the page's origin there.
-    #[cfg(windows)]
-    const NOTHING_OUTSIDE: &str = "default-src https://sonicpi.app blob: data: 'unsafe-inline' 'wasm-unsafe-eval'; \
-        connect-src https://sonicpi.app blob: data:; worker-src https://sonicpi.app blob:";
-    #[cfg(target_os = "macos")]
-    const NOTHING_OUTSIDE: &str = "default-src sonicpi: blob: data: 'unsafe-inline' 'wasm-unsafe-eval'; \
-        connect-src sonicpi: blob: data:; worker-src sonicpi: blob:";
+    // The CSP blocks every load from outside the bundle, and bridge.js logs each one it blocks. It's one of the
+    // defences in lockdown.
     let response = Response::builder()
         .header("Cross-Origin-Opener-Policy", "same-origin")
         .header("Cross-Origin-Embedder-Policy", "require-corp")
-        .header("Content-Security-Policy", NOTHING_OUTSIDE);
+        .header("Content-Security-Policy", lockdown::CSP);
     match found {
         Some(bytes) => response
             .status(200)
@@ -483,14 +479,7 @@ fn attach(parent: *mut c_void, width: u32, height: u32, instance: *mut RawInstan
     let for_page = mailbox.clone();
     let instance_addr = instance as usize;
     let plugin_addr = plugin as usize;
-    #[cfg(windows)]
-    let mut context = web_context();
-    #[cfg(target_os = "macos")]
-    let builder = WebViewBuilder::new();
-    // https: a secure context, for the page's SharedArrayBuffer (COOP and COEP, serve), as sonicpi: is on macOS
-    #[cfg(windows)]
-    let builder = WebViewBuilder::new_with_web_context(&mut context).with_https_scheme(true);
-    let mut builder = builder
+    let mut builder = WebViewBuilder::new()
         .with_bounds(bounds(width, height))
         // wry's default activates the whole application, which here is the DAW.
         .with_focused(false)
@@ -521,18 +510,28 @@ fn attach(parent: *mut c_void, width: u32, height: u32, instance: *mut RawInstan
     if std::env::var_os("SONIC_PI_PLUGIN_PROBE").is_some() {
         builder = builder.with_initialization_script(include_str!("../test/probe.js"));
     }
-    let webview = builder
-        .with_custom_protocol("sonicpi".to_owned(), move |_, request| {
-            fence(Response::builder().status(500).body(Cow::Owned(Vec::new())).unwrap(), || {
-                serve(&root, id, instance_addr as *mut RawInstance, request)
-            })
-        })
+    let builder = builder
+        // The bridge's messages run code and write the user's stored buffers, so only accept them from the page's
+        // own files.
         .with_ipc_handler(move |request: Request<String>| {
-            fence((), || page_message(id, instance_addr as *mut RawInstance, plugin_addr as *mut c_void, &for_page, request.body()))
-        })
-        .with_url("sonicpi://app/code.html")
-        .build_as_child(&HostView(host))
-        .map_err(|error| error.to_string())?;
+            fence((), || {
+                let from = request.uri().to_string();
+                if lockdown::from_page(&from) {
+                    page_message(id, instance_addr as *mut RawInstance, plugin_addr as *mut c_void, &for_page, request.body());
+                } else {
+                    log(id, &format!("refused a message from {from}"));
+                }
+            })
+        });
+    // Create the web view with every defence that stops the page connecting to anything outside the bundle
+    // (lockdown), serving the page at sonic-pi://app/: a secure context, which with COOP and COEP from serve() makes
+    // the page cross-origin isolated. If the lockdown can't be put in place, there's no web view and the editor
+    // doesn't open.
+    let page_files = move |request| {
+        fence(Response::builder().status(500).body(Cow::Owned(Vec::new())).unwrap(), || serve(&root, id, instance_addr as *mut RawInstance, request))
+    };
+    let url = format!("{}code.html", lockdown::PAGE);
+    let webview = lockdown::create(builder, &HostView(host), &url, page_files, move |line| log(id, line), webview2_folder().as_deref())?;
 
     // the size the interface was left at
     let zoom = if plugin.is_null() { 100 } else { unsafe { sp_host_zoom(plugin) } };
@@ -547,8 +546,6 @@ fn attach(parent: *mut c_void, width: u32, height: u32, instance: *mut RawInstan
         mailbox: mailbox.clone(),
         monitor: ptr::null_mut(),
         zoom: Cell::new(zoom),
-        #[cfg(windows)]
-        _context: context,
     }));
     // SAFETY: just made, on this thread; the monitor is removed (detach) before the editor is freed.
     unsafe { (*editor).monitor = sp_monitor_install(parent, editor.cast()) };

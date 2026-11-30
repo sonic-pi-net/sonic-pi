@@ -34,6 +34,9 @@ raw-window-handle = "0.6"
 # what a licence is and how the plugin keeps one: a crate of its own, which the shop's tool that issues licences
 # takes too, so the plugin that checks a licence and the tool that writes one share one account of it
 sonic-pi-licence = { path = "licence" }
+# stops the page in the plugin's web view connecting outside the bundle: a separate crate so that its test, which
+# creates a real web view, builds and runs in CI without the engine (lockdown/Cargo.toml)
+sonic-pi-lockdown = { path = "lockdown" }
 wry = "0.57"
 serde_json = "1"
 # The engine in this process. clockwork-sys builds SuperSonic's CMake tree
@@ -46,6 +49,13 @@ clockwork-sys = { path = "../external/supersonic/clockwork/rust/clockwork-sys" }
 [build-dependencies]
 cc = "1"
 serde_json = "1"
+
+[workspace]
+# The plugin and its own crates share one Cargo.lock, so each crate's tests (cargo test -p sonic-pi-licence, -p
+# sonic-pi-lockdown) use the versions the plugin ships, with the patches below. A plain cargo build or test here only
+# builds the plugin. fuzz/ is a separate workspace (cargo fuzz), and external/ holds patched crates.
+members = ["licence", "lockdown"]
+exclude = ["fuzz", "external"]
 
 [patch.crates-io]
 # Clockwork's decoder rides a patched FLAC bundle (clockwork/rust/Cargo.toml).

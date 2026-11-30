@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Stops the page in the plugin's web view connecting to anything outside the plugin's bundle (src/lib.rs says how).
+# core/lib.rs uses it to create the web view. It's a separate crate in the plugin's workspace so that
+# tests/outbound.rs, which creates a real web view, builds without the engine and runs in CI on macOS and Windows:
+# cargo test -p sonic-pi-lockdown, from app/plugin.
+[package]
+name = "sonic-pi-lockdown"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[dependencies]
+raw-window-handle = "0.6"
+wry = "0.57"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSObject", "NSSet", "NSString"] }
+objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "WKPreferences", "WKWebViewConfiguration"] }
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell"] }
+windows-core = "0.62"
+
+[dev-dependencies]
+serde_json = "1"
+
+# For the test's parent window and run loop. The window is never shown, so the test doesn't take the screen or focus.
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSGraphics", "NSResponder", "NSRunningApplication", "NSView", "NSWindow"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSDate", "NSGeometry", "NSObjCRuntime", "NSRunLoop", "NSString"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging"] }
+
+[[test]]
+name = "outbound"
+path = "tests/outbound.rs"
+# The test has its own main(), so it runs on the main thread, where WebKit and WebView2 must be created and run.
+harness = false

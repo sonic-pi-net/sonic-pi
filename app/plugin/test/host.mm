@@ -1358,6 +1358,37 @@ int main (int argc, char** argv)
     while ([until timeIntervalSinceNow] > 0 && int (lines (a.editor, @"\"t\":\"ready\"").count) <= seen) pump (0.1);
     check ("is shown in it", [lines (a.editor, @"\"t\":\"ready\"").lastObject containsString:@"play 79"], lines (a.editor, @"\"t\":\"ready\"").lastObject);
 
+    // Check that attach() in lib.rs adds the lockdown to the plugin's web view (lockdown/tests/outbound.rs tests the
+    // lockdown itself): a script can't navigate the page away, clicking a target="_blank" link opens no window, and
+    // RTCPeerConnection is undefined. The test URL is .invalid, which never resolves, so even a plugin without the
+    // lockdown sends nothing over the network here.
+    {
+        auto refused = [&] (NSString* what) { return lines (a.editor, what).count; };
+        const NSUInteger leftBefore = refused (@"refused navigation to");
+        id here = js (a, @"location.href");
+        js (a, @"location.href = 'https://example.invalid/'");
+        for (int i = 0; i < 50 && refused (@"refused navigation to") == leftBefore; ++i) pump (0.1);
+        pump (0.5);
+        check ("a script can't navigate the page outside the bundle",
+               refused (@"refused navigation to") > leftBefore && [js (a, @"location.href") isEqual:here], js (a, @"location.href") ?: @"no page");
+        // The link sets __clickedOut when clicked, so a click that missed the link can't pass as a refused window.
+        const NSUInteger windowsBefore = NSApp.windows.count;
+        js (a, @"(() => { const out = document.createElement('a'); out.id = 'out'; out.href = 'https://example.invalid/'; out.target = '_blank'; "
+                "out.style.cssText = 'position:fixed;inset:0;z-index:2147483647'; out.addEventListener('click', () => { window.__clickedOut = true; }); "
+                "document.body.append(out); })()");
+        mouse (a, NSEventTypeLeftMouseDown, NSMakePoint (kWidth / 2, kHeight / 2));
+        mouse (a, NSEventTypeLeftMouseUp, NSMakePoint (kWidth / 2, kHeight / 2));
+        pump (1.0);
+        id clicked = js (a, @"window.__clickedOut === true");
+        check ("clicking a target=\"_blank\" link opens no window",
+               [clicked isEqual:@YES] && NSApp.windows.count == windowsBefore && [js (a, @"location.href") isEqual:here],
+               [NSString stringWithFormat:@"clicked: %@, windows: %lu then %lu", clicked, (unsigned long) windowsBefore, (unsigned long) NSApp.windows.count]);
+        js (a, @"document.getElementById('out')?.remove()");
+        id rtc = js (a, @"(() => { const f = document.createElement('iframe'); document.body.append(f); "
+                         "const t = typeof RTCPeerConnection + ' ' + typeof f.contentWindow.RTCPeerConnection; f.remove(); return t; })()");
+        check ("RTCPeerConnection is undefined in the page and in an iframe", [rtc isEqual:@"undefined undefined"], rtc ?: @"no answer");
+    }
+
     gOffered = nullptr;
     closeEditor (b);
     closeEditor (a);

@@ -1936,6 +1936,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "sonic-pi-lockdown"
+version = "0.1.0"
+dependencies = [
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "objc2-web-kit",
+ "raw-window-handle",
+ "serde_json",
+ "webview2-com",
+ "windows",
+ "windows-core 0.62.2",
+ "wry",
+]
+
+[[package]]
 name = "sonic-pi-plugin"
 version = "1.0.1"
 dependencies = [
@@ -1945,6 +1961,7 @@ dependencies = [
  "raw-window-handle",
  "serde_json",
  "sonic-pi-licence",
+ "sonic-pi-lockdown",
  "wry",
 ]
 

@@ -1,4 +1,4 @@
-# Built on its own (cargo test here), the library has build output and a lock file of its own. In the plugin it is a
-# dependency, built and locked with the plugin.
+# The crate is built in the plugin's workspace (../Cargo.toml), into the plugin's target folder and with its lock
+# file. Builds from before that, on its own, left these here.
 /target
 /Cargo.lock

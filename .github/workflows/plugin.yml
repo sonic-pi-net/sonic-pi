@@ -23,6 +23,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The web view lockdown (app/plugin/lockdown): its test creates a real web view, WebKit on macOS and WebView2 on
+  # Windows, and checks that its page can't reach listeners on the runner's loopback address once the lockdown is on.
+  # It doesn't build the engine or the page, so it's quick. It runs in the plugin's workspace with the plugin's
+  # Cargo.lock, so it tests the crate versions the plugin ships. To resolve the workspace, cargo reads the plugin's
+  # path dependencies, some of which are in the engine's submodules, so the checkout includes them.
+  lockdown:
+    name: web view shut in · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false      # a failure on one platform says nothing about the other
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Rust stable
+        uses: dtolnay/rust-toolchain@stable
+      - name: WebView2
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: app/plugin/scripts/ci-webview2.ps1
+      - name: Tests
+        working-directory: app/plugin
+        run: cargo test --locked -p sonic-pi-lockdown
+
   mac:
     name: build · macOS
     runs-on: macos-latest
@@ -92,12 +119,12 @@ jobs:
           SUPERSONIC_DIST: ${{ github.workspace }}/app/external/supersonic/dist
         run: scripts/build.sh
 
-      # The offline tests only: they keep time from rendered frames, so their results do not depend on this
-      # machine's speed. The live tests (test/sound.rs) and the test host render in real time and are run on a
-      # developer's machine with scripts/build.sh --test.
+      # The library's unit tests, and the offline tests, which count time in rendered frames, so their results don't
+      # depend on the runner's speed. The live tests (test/sound.rs) and the test host render in real time, so we run
+      # them on a developer's machine with scripts/build.sh --test.
       - name: Offline tests
         working-directory: app/plugin
-        run: cargo test --release --test offline
+        run: cargo test --release --lib --test offline
 
       # pluginval (Tracktion's plugin checker) loads the bundle as a DAW would: at 44.1, 48 and 96 kHz with block
       # sizes from 64 to 1024, opening and closing its window, saving and restoring its state, and calling it from
