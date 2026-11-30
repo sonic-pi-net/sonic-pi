@@ -106,7 +106,8 @@ std::vector<uint8_t> schedule(double ntp, const Message& inner);
 // A bundle's timetag moved on by `secs`, in place (an immediate one left as it is).
 void retime(std::vector<uint8_t>& bundle, double secs);
 
-// NTP seconds <-> an OSC timetag's 64 bits (0 or less: "immediately", 1).
+// NTP seconds <-> an OSC timetag's 64 bits. ntpToTimetag returns 1 ("immediately") for 0 or less and for NaN, and
+// the largest timetag for 2^32 s or more.
 uint64_t ntpToTimetag(double ntp);
 double timetagToNtp(uint64_t tag);
 

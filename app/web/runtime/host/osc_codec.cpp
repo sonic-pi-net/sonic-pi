@@ -268,7 +268,10 @@ std::vector<uint8_t> encode(const Message& m)
 
 uint64_t ntpToTimetag(double ntp)
 {
-    if (ntp <= 0.0) return 1; // OSC's "immediately"
+    // NaN, 0 or less: OSC's "immediately". 2^32 s or more doesn't fit in a timetag (NTP's first era ends in 2036):
+    // return the latest timetag instead of wrapping to near 0, and never call uint64_t() on a value past 2^64.
+    if (!(ntp > 0.0)) return 1;
+    if (ntp >= 4294967296.0) return ~uint64_t(0);
     const double secs = std::floor(ntp);
     uint64_t lo = uint64_t((ntp - secs) * 4294967296.0);
     if (lo > 4294967295ull) lo = 4294967295ull;

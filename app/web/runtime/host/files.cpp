@@ -66,7 +66,10 @@ bool isSynthdefFile(const std::string& name)
 
 namespace
 {
-// The files in `dir` (and in its folders, when recursive) whose names `keep` takes: sorted, as runtime paths.
+// Lists the files in `dir` (and its subfolders when `recursive`) whose names pass `keep`, sorted, with "/" as the
+// separator. Skips subfolders we can't open and stops at any other error. This must not throw: the Native hooks in
+// runtime_host.cpp call it from inside mruby, and an exception there terminates the process. That is why the loops
+// call increment(ec) and not ++, which throws.
 template <typename Keep>
 std::vector<std::string> filesIn(const std::string& dir, bool recursive, Keep keep)
 {
@@ -74,12 +77,19 @@ std::vector<std::string> filesIn(const std::string& dir, bool recursive, Keep ke
     std::error_code ec;
     if (!fs::is_directory(fs::path(dir), ec)) return out;
     auto take = [&](const fs::directory_entry& e) {
-        if (e.is_regular_file(ec) && keep(e.path().filename().string())) out.push_back(runtimePath(e.path().string()));
+        std::error_code own;
+        if (e.is_regular_file(own) && keep(e.path().filename().string())) out.push_back(runtimePath(e.path().string()));
     };
     if (recursive)
-        for (const auto& e : fs::recursive_directory_iterator(fs::path(dir), ec)) take(e);
+    {
+        fs::recursive_directory_iterator it(fs::path(dir), fs::directory_options::skip_permission_denied, ec);
+        for (; !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) take(*it);
+    }
     else
-        for (const auto& e : fs::directory_iterator(fs::path(dir), ec)) take(e);
+    {
+        fs::directory_iterator it(fs::path(dir), ec);
+        for (; !ec && it != fs::directory_iterator(); it.increment(ec)) take(*it);
+    }
     std::sort(out.begin(), out.end());
     return out;
 }

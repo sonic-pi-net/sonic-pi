@@ -18,6 +18,7 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <future>
 #include <memory>
 #include <mutex>
@@ -243,6 +244,18 @@ int main(int argc, char** argv)
         const auto claimed = readSoundRecord(claims.data(), uint32_t(claims.size()));
         check("a sound record whose bundle claims nearly 4 GB of a 40-byte record has none", claimed && claimed->bundle.empty());
         check("a record too short for a sound's parts is none", !readSoundRecord(fits.data(), 35));
+    }
+
+    // osc::ntpToTimetag at the edges. A timetag holds seconds below 2^32 (NTP's first era ends in February 2036).
+    // It used to wrap a time at or past 2^32 to near 0, so the sound played at once, and convert a NaN or a time past
+    // 2^64 with uint64_t(), which is undefined behaviour. Programs reach it: time_warp 1e300 do ... end.
+    {
+        const uint64_t latest = ~uint64_t(0);
+        check("ntpToTimetag of 2^32 s or more is the latest timetag",
+              osc::ntpToTimetag(4294967296.0) == latest && osc::ntpToTimetag(1e300) == latest && osc::ntpToTimetag(INFINITY) == latest);
+        check("ntpToTimetag of NaN is 1 (immediately), as of 0 or less", osc::ntpToTimetag(NAN) == 1 && osc::ntpToTimetag(-1.0) == 1);
+        check("a timetag in the last second before 2^32 s reads back as the same timetag or the latest",
+              osc::ntpToTimetag(osc::timetagToNtp(0xFFFFFFFFFFFFFFF0ull)) == latest && osc::ntpToTimetag(osc::timetagToNtp(latest)) == latest);
     }
 
     // A host whose process locale uses a decimal comma: a DAW on a German machine calls setlocale(LC_ALL, ""), and the
@@ -497,6 +510,34 @@ int main(int argc, char** argv)
             for (const auto& m : past.sent) sounded = sounded || (m.address == "/s_new" && opt(m, "note") == 60.0);
             check("stepped: a run counted from a time already past plays, and no load is said to have held its sounds", sounded && past.lates.empty(), listed(past.lates));
         }
+    }
+
+    {
+        // load_synthdefs on a folder with an unreadable subfolder. synthdefsIn() used to throw filesystem_error from
+        // inside mruby, which terminated the process. It should load the readable synthdefs and skip the rest.
+        const fs::path top = fs::path(web) / "build/runtime/check-unreadable";
+        const fs::path locked = top / "locked";
+        std::error_code ec;
+        fs::permissions(locked, fs::perms::owner_all, ec);   // in case an earlier run crashed before restoring it
+        fs::create_directories(top / "readable", ec);
+        fs::create_directories(locked, ec);
+        std::ofstream(top / "readable/kept.scsyndef") << "SCgf";
+        std::ofstream(locked / "hidden.scsyndef") << "SCgf";
+        fs::permissions(locked, fs::perms::none, ec);
+        std::error_code opened;
+        fs::directory_iterator probe(locked, opened);
+        if (!opened)
+            std::printf("skip  load_synthdefs with an unreadable subfolder: this user can open a folder with no permissions (root?)\n");
+        else
+        {
+            auto host = stepped(etc, "load_synthdefs " + quoted(top.generic_string()) + "\n", 0.1);
+            const std::string kept = (top / "readable/kept.scsyndef").generic_string();
+            bool loaded = false;
+            for (const auto& s : host->said) loaded = loaded || s.find(kept) != std::string::npos;
+            check("load_synthdefs with an unreadable subfolder loads the readable synthdefs without errors", loaded && host->errors.empty(),
+                  "errors: " + listed(host->errors));
+        }
+        fs::permissions(locked, fs::perms::owner_all, ec);
     }
 
     {
