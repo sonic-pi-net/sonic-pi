@@ -602,6 +602,11 @@ static id jsJSON (Plugin& p, NSString* script)
     return [NSJSONSerialization JSONObjectWithData:[(NSString*) text dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
 }
 
+// The tempo strip as the page shows it, for jsJSON: whether Tap is hidden, whether the tempo field is read-only, the
+// tempo it shows, and whether the time warp is on show.
+static NSString* const tempoStrip = @"({tap: document.getElementById('lk-tap').hidden, readOnly: document.getElementById('lk-bpm').readOnly, "
+                                     @"bpm: document.getElementById('lk-bpm').value, warp: !!document.getElementById('lk-warp').offsetParent})";
+
 static NSString* quoted (NSString* text)
 {
     NSData* data = [NSJSONSerialization dataWithJSONObject:@[ text ] options:NSJSONWritingWithoutEscapingSlashes error:nil];
@@ -984,14 +989,13 @@ int main (int argc, char** argv)
                [NSString stringWithFormat:@"About: %@", shown[@"licensee"]]);
     }
 
-    // the tempo is this host's (it says 60 on every buffer): the strip shows it, and offers no way to set what the
-    // host would set back on its next buffer. The time warp is the plugin's own, and stays.
+    // This host gives no transport yet (a.transport is -1: no process context, so no tempo), so the tempo strip is
+    // Sonic Pi's own: Tap, and a tempo that can be edited. The armed-buffer checks below give a transport and check
+    // that the strip then shows the host's tempo instead.
     {
-        NSDictionary* strip = jsJSON (a, @"({tap: document.getElementById('lk-tap').hidden, readOnly: document.getElementById('lk-bpm').readOnly, bpm: document.getElementById('lk-bpm').value, "
-                                         @"warp: !!document.getElementById('lk-warp').offsetParent})");
-        check ("with a host that says its tempo the strip shows it, with no Tap and nothing to edit, and the time warp is still there",
-               [strip[@"tap"] boolValue] && [strip[@"readOnly"] boolValue] && [strip[@"bpm"] hasPrefix:@"60"] && [strip[@"warp"] boolValue],
-               [NSString stringWithFormat:@"%@", strip]);
+        NSDictionary* strip = jsJSON (a, tempoStrip);
+        check ("with a host that says no tempo the strip is Sonic Pi's own, with Tap and a tempo to edit",
+               ![strip[@"tap"] boolValue] && ![strip[@"readOnly"] boolValue], [NSString stringWithFormat:@"%@", strip]);
     }
 
     // ── Keys, in each kind of host ──
@@ -1175,6 +1179,20 @@ int main (int argc, char** argv)
         a.transport.store (0);
         pump (0.5);
         check ("a host that says it is stopped runs nothing", jobsWithin (a, false, 1), lines (a.editor, @"\"t\":\"status\"").lastObject);
+        // The host now says its tempo (60, on every buffer): the strip shows it, and offers no way to set what the
+        // host would set back on its next buffer. The time warp is the plugin's own, and stays. The page hears the
+        // tempo once the plugin's timeline has it, so wait for the strip to change.
+        {
+            NSDictionary* strip = nil;
+            NSDate* until = [NSDate dateWithTimeIntervalSinceNow:5];
+            do {
+                pump (0.1);
+                strip = jsJSON (a, tempoStrip);
+            } while (![strip[@"tap"] boolValue] && [until timeIntervalSinceNow] > 0);
+            check ("with a host that says its tempo the strip shows it, with no Tap and nothing to edit, and the time warp is still there",
+                   [strip[@"tap"] boolValue] && [strip[@"readOnly"] boolValue] && [strip[@"bpm"] hasPrefix:@"60"] && [strip[@"warp"] boolValue],
+                   [NSString stringWithFormat:@"%@", strip]);
+        }
         NSString* const armLight = @"document.querySelector(`.buffer-arm[data-idx=\"${document.querySelector('.buffer-tab.active').dataset.idx}\"]`)";
         NSString* marked = js (a, [NSString stringWithFormat:@"(() => { const b = %@; if (!b) return 'no arm light'; b.click(); return b.getAttribute('aria-pressed') === 'true' ? 'on' : 'off'; })()", armLight]);
         check ("the buffer showing can be armed for the host's transport, by the light over its tab", [marked isEqual:@"on"], marked);
