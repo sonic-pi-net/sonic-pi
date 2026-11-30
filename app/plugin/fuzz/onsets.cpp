@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (c) 2026 Sam Aaron
 //
-// A libFuzzer target: a sound's onsets as aubio finds them (core/sound_files.cpp onsets_of), for a sample file from
-// anyone. Clockwork's decoder reads the file, and is fuzzed in Clockwork (audio_decode); this is what comes after
-// it. A decoder gives any floats, NaN and infinity among them (a float WAV holds any bits), in any number of
-// channels, at any rate but 0. An input is that: a byte of channels less one, four bytes of rate (little-endian),
-// then the frames, as floats. Under ASan and UBSan, and held to this: every onset is a time within the sound, from
-// 0 to its end padded to aubio's hop.
+// libFuzzer target for sound_files::onsets_of() in core/sound_files.cpp, which runs aubio's onset detector on a
+// decoded sample. sound_files::onsets() decodes the file with Clockwork's decoder (fuzzed in Clockwork as
+// audio_decode) and passes the result to onsets_of(). The decoder can return any float values, including NaN and
+// infinity (a float WAV can hold any bits), in any number of channels, at any sample rate except 0.
 //
-// The plugin's own sound_files.cpp and the aubio it is built with (build.rs runtime()), with the decoder stubbed.
+// Input format: one byte for the channel count minus 1, four bytes of sample rate (little-endian), then the
+// interleaved samples as floats. Runs under ASan and UBSan, and aborts if an onset is not finite, or is outside
+// 0 .. (frame count rounded up to the 512-frame hop) / rate.
+//
+// sound_files.cpp and aubio are compiled as build.rs compiles them (runtime()); the decoder is stubbed.
 //
 //   scripts/build-fuzz.sh
 //   target/fuzz/onsets <a scratch corpus> target/fuzz/seeds/onsets fuzz/corpus/onsets/regressions -max_len=65536
 //
-// Built with SP_FUZZ_SEEDS defined, it is instead a program that writes the seeds into the directory it is given:
-// silence, clicks, a sine and noise, at the rates and in the channels a sample has.
+// Built with SP_FUZZ_SEEDS defined, the file is instead a program that writes seed inputs (silence, clicks, a sine and
+// noise, mono and stereo, at 8, 44.1, 48 and 96 kHz) into the directory given as its argument.
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -27,7 +29,7 @@
 
 #include "sound_files.h"
 
-// The decoder (clockwork_audio_file.h), which onsets() calls and onsets_of() does not.
+// Stubs for the decoder (clockwork_audio_file.h). onsets() calls it; onsets_of() doesn't, so these abort.
 extern "C" {
 ClockworkStatus clockwork_audio_probe_file (const char*, ClockworkAudioInfo*) { std::abort (); }
 ClockworkStatus clockwork_audio_decode_file (const char*, ClockworkAudioInfo*, float**) { std::abort (); }
@@ -37,7 +39,7 @@ void clockwork_audio_free (void*) { std::abort (); }
 namespace {
 
 constexpr size_t kHeader = 5;
-constexpr uint32_t kHop = 512;   // sound_files.cpp's
+constexpr uint32_t kHop = 512;   // the hop size in sound_files.cpp
 
 [[noreturn]] void broken (const char* why, double value)
 {
@@ -55,7 +57,8 @@ extern "C" int LLVMFuzzerTestOneInput (const uint8_t* data, size_t size)
     const uint32_t channels = uint32_t (data[0]) + 1;
     uint32_t rate;
     std::memcpy (&rate, data + 1, sizeof rate);
-    // a decoder gives no rate of 0; aubio refuses one past INT32_MAX (onset.c), saying so on stderr each time
+    // The decoder never returns rate 0. new_aubio_onset() refuses rates above INT32_MAX (onset.c) and prints an
+    // error to stderr each time, which would flood the log, so skip those.
     if (rate == 0 || rate > uint32_t (INT32_MAX)) return 0;
     const uint64_t frames = (size - kHeader) / sizeof (float) / channels;
     std::vector<float> interleaved (frames * channels);
@@ -99,7 +102,7 @@ int main (int argc, char** argv)
         return 2;
     }
     const std::string dir = argv[1];
-    // 4096 frames: the fuzzer's inputs are no longer than -max_len
+    // 4096 frames, so each seed fits in -max_len=65536
     for (uint32_t rate : { 8000u, 44100u, 48000u, 96000u }) {
         const size_t n = 4096;
         std::vector<float> silence (n, 0.0f), clicks (n, 0.0f), sine (n), noise (n);

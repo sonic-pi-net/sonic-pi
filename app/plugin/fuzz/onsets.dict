@@ -1,4 +1,4 @@
-# Floats a decoder can hand over (little-endian): NaN, infinities, the least subnormal, the greatest float, -0.
+# Little-endian floats: NaN, +/-infinity, the smallest subnormal, the largest float, -0, 1; and two sample rates.
 nan="\x00\x00\xc0\x7f"
 inf="\x00\x00\x80\x7f"
 minus_inf="\x00\x00\x80\xff"

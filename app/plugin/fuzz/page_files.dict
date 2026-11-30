@@ -1,4 +1,4 @@
-# A request's path (core/page_files.rs): escapes, separators, names that are not plain.
+# Tokens for request paths (core/page_files.rs): percent escapes, separators, "..", drive letters.
 dot="%2e"
 dot_upper="%2E"
 dots=".."

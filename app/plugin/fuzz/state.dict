@@ -1,4 +1,4 @@
-# The state a host keeps (core/plugin.h): little-endian words, then lengths and UTF-8.
+# Tokens for the saved state format (core/plugin.h): magic, versions, lengths, storage keys.
 magic="SPpl"
 version_1="\x01\x00\x00\x00"
 version_2="\x02\x00\x00\x00"

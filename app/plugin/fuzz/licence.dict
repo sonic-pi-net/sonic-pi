@@ -1,4 +1,4 @@
-# A licence as text (licence/src/lib.rs): its marker lines, its tag, its fields' names.
+# Tokens from the licence text format (licence/src/lib.rs): marker lines, the SPL1. tag, field names.
 begin="-----BEGIN SONIC PI LICENCE-----"
 end="-----END SONIC PI LICENCE-----"
 tag="SPL1."

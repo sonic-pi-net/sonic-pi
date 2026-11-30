@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (c) 2026 Sam Aaron
 //
-// A libFuzzer target: the state a host keeps in a project (core/plugin.cpp readState), which a project file from
-// anyone holds. An input is the bytes a host hands over, read as au/shell.mm reads a preset's data; vst3/shell.cpp
-// reads a stream the same way, a length at a time. Under ASan and UBSan, and held to what plugin.h says of a state:
+// libFuzzer target for SpPlugin::readState() in core/plugin.cpp, which reads the state a DAW saved in a project.
+// vst3/shell.cpp (setState) and au/shell.mm (restoreClassInfo) pass it the bytes from the project file. The harness
+// hands the input to readState() one length at a time, as au/shell.mm does. Runs under ASan and UBSan, and aborts if:
 //
-//   - what is not a state of ours is refused, and then nothing has changed;
-//   - what is read is kept as it is written: written out (writeState) and read again, the plugin holds the same
-//     size, zoom and storage, and writes the same bytes.
+//   - readState() returns false but the plugin's size, zoom or storage changed;
+//   - after readState() succeeds, writeState() then readState() on a second plugin gives a different size, zoom or
+//     storage, or writeState() on the second plugin gives different bytes.
 //
-// The plugin's own plugin.cpp, with what it reaches beyond itself stubbed below. With no instance, the armed buffers
-// in the storage go nowhere here: their JSON is instance.rs armed_from_json's.
+// plugin.cpp is linked unchanged; the functions it calls outside itself are stubbed below. With no instance,
+// armedFromStore() returns early, so the armed buffers' JSON (instance.rs armed_from_json) isn't reached.
 //
 //   scripts/build-fuzz.sh
 //   target/fuzz/state <a scratch corpus> target/fuzz/seeds/state fuzz/corpus/state/regressions
 //
-// Built with SP_FUZZ_SEEDS defined, it is instead a program that writes the seeds into the directory it is given:
-// states as the plugin writes them, of each version.
+// Built with SP_FUZZ_SEEDS defined, the file is instead a program that writes seed inputs (states from writeState(),
+// and version 1 and 2 states written by hand) into the directory given as its argument.
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -27,22 +27,22 @@
 
 #include "plugin.h"
 
-// What plugin.cpp reaches beyond itself: the instance (instance.h), the editor (lib.rs) and the bundle. None of it is
-// reached while a state is read and written but armedFromStore's call, which needs an instance and finds none.
+// Stubs for the functions plugin.cpp calls outside itself (instance.h, lib.rs). readState() and writeState() call none
+// of them except sp_armed_from_store(), and that only when there is an instance, so its stub aborts.
 extern "C" {
 SpInstance* sp_instance_new (const SpInstanceConfig*, char*, uint32_t) { return nullptr; }
 void sp_instance_free (SpInstance*) {}
 int sp_instance_reconfigure (SpInstance*, double, uint32_t) { return 0; }
 void sp_instance_run (SpInstance*, const char*, int) {}
 void sp_view_store_replaced (void*) {}
-void sp_armed_from_store (SpInstance*, const char*, size_t) { std::abort (); }   // with no instance, never
+void sp_armed_from_store (SpInstance*, const char*, size_t) { std::abort (); }   // called only with an instance
 void sp_host_note (const char*) {}
 const char* sp_own_path () { return ""; }
 }
 
 namespace {
 
-// Reads `size` bytes at `data` a length at a time, as au/shell.mm does.
+// Calls plugin.readState() on the `size` bytes at `data`, handing them out one length at a time as au/shell.mm does.
 bool readState (SpPlugin& plugin, const uint8_t* data, size_t size)
 {
     size_t at = 0;
@@ -60,8 +60,8 @@ bool readState (SpPlugin& plugin, const uint8_t* data, size_t size)
     std::abort ();
 }
 
-// What a plugin holds of a state, by what it says of itself (not by the bytes it writes, which a write that lost
-// something would lose the same way each time).
+// The size, zoom and storage, read through the plugin's getters. Comparing writeState() bytes alone would miss a
+// writeState() that drops a field, because it drops it the same way both times.
 struct Held
 {
     int32_t width = 0, height = 0, zoom = 0;
@@ -123,7 +123,7 @@ int main (int argc, char** argv)
         return 2;
     }
     const std::string dir = argv[1];
-    // as the plugin writes them now (version 3): a new one, and one with the page's storage in it
+    // version 3, from writeState(): a new plugin, and one with storage entries
     write (dir, "new", SpPlugin ("VST").writeState ());
     SpPlugin kept ("AU");
     kept.setEditorSize (1440, 900);
@@ -133,7 +133,7 @@ int main (int argc, char** argv)
     kept.storePut ("sp-font-size", "16");
     kept.storePut ("", "");
     write (dir, "stored", kept.writeState ());
-    // the versions before: 1 (the editor's size alone) and 2 (the storage, no zoom)
+    // version 1 (editor size only) and version 2 (storage, no zoom), written by hand
     std::vector<uint8_t> one, two;
     for (uint32_t w : { 0x6C705053u, 1u, 1100u, 760u }) put (one, w);
     write (dir, "version-1", one);

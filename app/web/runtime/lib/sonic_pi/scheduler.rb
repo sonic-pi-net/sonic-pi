@@ -592,9 +592,9 @@ module SonicPi
     # a second run of it redefined and nothing else. The cards' runs share one; a card stops by its runs (stop_run).
     GROUP_FREE_GRACE = 0.05
     # Groups nest: a group under another goes when that one is stopped (a buffer's
-    # under the buffers', a track's buffers under the track). A group is never put under itself, nor under a group
-    # under it: the nesting comes from outside (a plugin's armed buffers, from a saved project), and a stop and the
-    # table walk up from each group (within?), which a loop would hold for ever. Such a nesting is not made.
+    # under the buffers', a track's buffers under the track). Refuses to put a group under itself or under one of its
+    # own descendants: group ids can come from a saved project (the plugin's armed buffers), and within? would loop
+    # forever on a cycle when stopping a group or building the process table.
     def group_under(group, parent)
       return if within?(parent, group)
       @group_parent[group] = parent
