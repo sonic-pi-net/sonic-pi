@@ -254,7 +254,12 @@ mod test {
             // navigation, so the page staying on its URL doesn't show that the handler is there.
             let refused = logged.borrow().iter().any(|l| l.starts_with("refused navigation to") && l.ends_with("/navigate"));
             check(&mut failed, run, "the navigation handler refused /navigate", refused, &format!("{:?}", logged.borrow()));
-            println!("        {}: the lockdown logged {} refusals", run.name(), logged.borrow().len());
+            // on Windows, how long each step of starting WebView2 took
+            for line in logged.borrow().iter().filter(|l| !l.starts_with("refused")) {
+                println!("        {}: {line}", run.name());
+            }
+            let refusals = logged.borrow().iter().filter(|l| l.starts_with("refused")).count();
+            println!("        {}: the lockdown logged {refusals} refusals", run.name());
         }
         failed
     }

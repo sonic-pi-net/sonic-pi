@@ -88,7 +88,8 @@ pub const CSP: &str = "default-src sonic-pi: blob: data: 'unsafe-inline' 'wasm-u
 
 /// Creates the page's web view as a child of `parent`, with every defence in place, and loads `url`, which must be one
 /// of the page's own. `serve` answers requests for the page's files. `log` gets each navigation and request the
-/// defences refuse. `webview2_folder` is WebView2's data folder on Windows; WebKit on macOS keeps its own.
+/// defences refuse, and on Windows a line as each step of starting WebView2 starts and ends, with the time it took.
+/// `webview2_folder` is WebView2's data folder on Windows; WebKit on macOS keeps its own.
 ///
 /// Give the builder no URL, HTML or custom protocol of its own: create() adds the page's. New windows need no handler:
 /// wry denies every new-window request when none is set, on both platforms. Err: no web view is created.

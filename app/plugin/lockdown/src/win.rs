@@ -23,6 +23,7 @@ use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::path::Path;
 use std::sync::mpsc;
+use std::time::Instant;
 
 use raw_window_handle::HasWindowHandle;
 use webview2_com::Microsoft::Web::WebView2::Win32::{
@@ -71,9 +72,15 @@ pub(crate) fn create(
     log: impl Fn(&str) + Clone + 'static,
     webview2_folder: Option<&Path>,
 ) -> Result<WebView, String> {
+    // Each step waits for WebView2's browser, which on a GitHub runner takes several seconds to start. The log gets
+    // a line as each one starts and ends, so if one never ends, the log shows which.
+    let started = Instant::now();
+    log("starting WebView2's browser");
     let environment = environment(webview2_folder)?;
-    new_enough(&environment)?;
+    let version = new_enough(&environment)?;
+    log(&format!("WebView2 {version} started in {} ms; creating the web view", started.elapsed().as_millis()));
     let webview = builder.with_environment(environment.clone()).build_as_child(parent).map_err(|e| e.to_string())?;
+    log(&format!("the web view was ready after {} ms", started.elapsed().as_millis()));
     handle_requests(&webview, environment, serve, log)?;
     webview.load_url(url).map_err(|e| format!("the page could not be loaded: {e}"))?;
     Ok(webview)
@@ -113,8 +120,8 @@ fn environment(folder: Option<&Path>) -> Result<ICoreWebView2Environment, String
         .map_err(failed("WebView2's environment could not be created"))
 }
 
-/// Err if `environment`'s WebView2 is older than OLDEST.
-fn new_enough(environment: &ICoreWebView2Environment) -> Result<(), String> {
+/// `environment`'s WebView2 version, or Err if it's older than OLDEST.
+fn new_enough(environment: &ICoreWebView2Environment) -> Result<String, String> {
     // SAFETY: a WebView2 call on the thread that created the environment, which is live.
     let version = unsafe {
         let mut version = PWSTR::null();
@@ -122,7 +129,7 @@ fn new_enough(environment: &ICoreWebView2Environment) -> Result<(), String> {
         take_pwstr(version)
     };
     if major(&version).is_some_and(|major| major >= OLDEST) {
-        Ok(())
+        Ok(version)
     } else {
         Err(format!("this WebView2 ({version}) is too old to block WebRTC: version {OLDEST} or later is needed"))
     }
