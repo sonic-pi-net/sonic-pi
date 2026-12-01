@@ -93,10 +93,13 @@ done
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-# Submits a file to Apple's notary service and waits for its answer.
+# Submits a file to Apple's notary service and waits for its answer. The profile is looked up in the login keychain,
+# or in SONIC_PI_NOTARY_KEYCHAIN when that is set, as CI's release job sets it (scripts/ci-mac-keychain.sh).
+NOTARY_KEYCHAIN=()
+[ -z "${SONIC_PI_NOTARY_KEYCHAIN:-}" ] || NOTARY_KEYCHAIN=(--keychain "$SONIC_PI_NOTARY_KEYCHAIN")
 notarise() {
-    xcrun notarytool submit "$1" --keychain-profile "$RELEASE_NOTARY_PROFILE" --wait \
-        || die "Apple did not accept $(basename "$1"): xcrun notarytool log <id> --keychain-profile $RELEASE_NOTARY_PROFILE says why"
+    xcrun notarytool submit "$1" --keychain-profile "$RELEASE_NOTARY_PROFILE" ${NOTARY_KEYCHAIN[@]+"${NOTARY_KEYCHAIN[@]}"} --wait \
+        || die "Apple did not accept $(basename "$1"): xcrun notarytool log <id> --keychain-profile $RELEASE_NOTARY_PROFILE ${NOTARY_KEYCHAIN[*]:-} says why"
 }
 
 log_step "sign as: $IDENTITY"

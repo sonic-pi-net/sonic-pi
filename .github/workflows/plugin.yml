@@ -192,16 +192,22 @@ jobs:
           submodules: recursive
           persist-credentials: false
 
-      # plugin-v<version>, or plugin-v<version>-<anything> for a trial (plugin-v1.0.2-rc.1), where <version> is
-      # app/plugin/Cargo.toml's: the version the plugin tells a host, and the one in the installer's name.
-      - name: The tag names the plugin's version
+      - name: The tag names the plugin's version, and the release key is here
         working-directory: app/plugin
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"$' | Select-Object -First 1).Matches[0].Groups[1].Value
-          if ($env:TAG -notmatch "^plugin-v$([regex]::Escape($version))(-.+)?$") { Write-Error "the tag is $env:TAG, but app/plugin/Cargo.toml says $version"; exit 1 }
-          "PLUGIN_VERSION=$version" >> $env:GITHUB_ENV
+        shell: bash
+        run: scripts/ci-release-checks.sh "$GITHUB_REF_NAME"
+
+      # The app has the right to sign with the signing account and nothing else, and has no role on the subscription.
+      # Signing in here, before the build, checks that Azure trusts this run. A sign-in lasts about an hour and the
+      # build takes longer, so sign-azure.ps1 signs in again with a new token from GitHub just before each signing.
+      - name: Sign in to Azure as the release app
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+      - name: Azure's signing module
+        run: Install-Module -Name ArtifactSigning -RequiredVersion 0.1.8 -Force -Repository PSGallery -Scope CurrentUser
 
       - uses: ./.github/actions/plugin-windows-tools
         with:
@@ -213,19 +219,12 @@ jobs:
       - name: WebView2
         run: app/plugin/scripts/ci-webview2.ps1
 
-      # The app has the right to sign with the signing account and nothing else, and has no role on the subscription.
-      - name: Sign in to Azure as the release app
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
-        with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          allow-no-subscriptions: true
-      - name: Azure's signing module
-        run: Install-Module -Name ArtifactSigning -RequiredVersion 0.1.8 -Force -Repository PSGallery -Scope CurrentUser
 
       - name: Build, test, sign and package
         working-directory: app/plugin
         env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
           ARTIFACT_SIGNING_ENDPOINT: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
           ARTIFACT_SIGNING_ACCOUNT: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
           ARTIFACT_SIGNING_PROFILE: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
@@ -262,3 +261,95 @@ jobs:
           path: |
             ~/AppData/Local/Sonic Pi/Logs/
             app/web/build/runtime/mruby-build.log
+
+  # A Mac release, made from the same plugin-v<version> tag as release-windows, and gated the same way: it waits for the
+  # lockdown test and the Mac build above, and runs in the release environment, which waits for a reviewer's approval
+  # and is the only place that can read the Developer ID certificates and the notary key. It builds the universal
+  # bundles (Apple silicon and Intel) from the tagged commit, without reusing an earlier run's mruby. Then
+  # scripts/release-mac.sh signs them, has Apple notarise them and staples the ticket, and makes the signed and notarised
+  # installer package and the zip. pluginval and auval check the signed bundles, and the package and the zip are
+  # attested:
+  #   gh attestation verify <file> --repo sonic-pi-net/sonic-pi
+  # As with Windows, they're uploaded only encrypted to the release key (scripts/seal-release.sh says how to open them).
+  # The certificates are imported into a keychain made for this run alone (scripts/ci-mac-keychain.sh), deleted at the end.
+  release-mac:
+    name: release · macOS
+    if: startsWith(github.ref, 'refs/tags/plugin-v')
+    needs: [lockdown, mac]
+    runs-on: macos-latest
+    timeout-minutes: 150
+    environment: release
+    permissions:
+      contents: read
+      id-token: write       # the token the attestation takes in place of a secret
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: The tag names the plugin's version, and the release key is here
+        working-directory: app/plugin
+        run: scripts/ci-release-checks.sh "$GITHUB_REF_NAME"
+
+      - name: The Developer ID certificates and the notary key, in a keychain for this run, before the build
+        id: keychain
+        working-directory: app/plugin
+        env:
+          MAC_CERTIFICATES_P12: ${{ secrets.MAC_CERTIFICATES_P12 }}
+          MAC_CERTIFICATES_PASSWORD: ${{ secrets.MAC_CERTIFICATES_PASSWORD }}
+          NOTARY_API_KEY: ${{ secrets.NOTARY_API_KEY }}
+          NOTARY_KEY_ID: ${{ vars.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ vars.NOTARY_ISSUER_ID }}
+        run: echo "path=$(scripts/ci-mac-keychain.sh)" >> "$GITHUB_OUTPUT"
+
+      - uses: ./.github/actions/plugin-mac-page
+        with:
+          rust-nightly: ${{ env.RUST_NIGHTLY }}
+          wasm-bindgen: ${{ env.WASM_BINDGEN_VERSION }}
+          supersonic-emsdk: ${{ env.EMSDK_VERSION }}
+          web-emsdk: ${{ env.WEB_EMSDK_VERSION }}
+          universal: "true"
+          cache-mruby: "false"
+
+      - name: Build, sign, notarise and package
+        working-directory: app/plugin
+        env:
+          SUPERSONIC_DIST: ${{ github.workspace }}/app/external/supersonic/dist
+          SONIC_PI_NOTARY_KEYCHAIN: ${{ steps.keychain.outputs.path }}
+        run: scripts/release-mac.sh
+      - name: pluginval and auval, on the signed bundles
+        working-directory: app/plugin
+        run: scripts/ci-validate-mac.sh dist
+
+      - name: Attest the package and the zip
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            app/plugin/dist/Sonic-Pi-Plugin-${{ env.PLUGIN_VERSION }}-mac.pkg
+            app/plugin/dist/Sonic-Pi-Plugin-${{ env.PLUGIN_VERSION }}-mac.zip
+      - name: Encrypt to the release key
+        working-directory: app/plugin
+        run: |
+          scripts/seal-release.sh "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-mac" \
+            "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-mac.pkg" "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-mac.zip"
+          shasum -a 256 "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-mac.pkg" "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-mac.zip"
+      - name: Upload, encrypted
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sonic-Pi-Plugin-${{ env.PLUGIN_VERSION }}-mac-sealed
+          path: |
+            app/plugin/dist/Sonic-Pi-Plugin-${{ env.PLUGIN_VERSION }}-mac.tar.enc
+            app/plugin/dist/Sonic-Pi-Plugin-${{ env.PLUGIN_VERSION }}-mac.key.enc
+          if-no-files-found: error
+
+      - name: The plugin's own logs, on a failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-logs-release-mac
+          path: ~/Library/Logs/Sonic Pi/
+      - name: Delete the keychain
+        if: always()
+        working-directory: app/plugin
+        run: scripts/ci-mac-keychain.sh --delete
