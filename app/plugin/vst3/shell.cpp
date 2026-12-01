@@ -44,7 +44,7 @@ using namespace Steinberg::Vst;
 
 extern "C" {
 void* sp_view_attach (void* parent, unsigned width, unsigned height, SpInstance* instance, void* host);
-void  sp_log_enable ();   // filelog.rs: a host has loaded the plugin, so its lines go to the user's log folder
+void  sp_log_enable (const char* format);   // filelog.rs: a host has loaded the plugin, so its lines go to the user's log folder
 void  sp_view_resize (void* view, unsigned width, unsigned height);
 void  sp_view_detach (void* view);
 int   sp_host_key (void* view, int down, int key, int code, int mods);
@@ -371,7 +371,7 @@ public:
 
     tresult PLUGIN_API initialize (FUnknown*) override
     {
-        sp_log_enable ();
+        sp_log_enable ("VST3");
         return kResultOk;
     }
     tresult PLUGIN_API terminate () override { return kResultOk; }
@@ -524,11 +524,16 @@ public:
             sp_instance_render (instance, out.channelBuffers32, (uint32_t) out.numChannels,
                                 in ? in->channelBuffers32 : nullptr, in ? (uint32_t) in->numChannels : 0,
                                 (uint32_t) data.numSamples);
-            // What a program sent to `daw` that came due in this buffer, to the host at its frame. Taken whether or
-            // not the host has anywhere to put it, so that nothing waits to come out late.
+            // Send the host the MIDI events a program sent to `daw` that are due in this buffer, each at its frame.
+            // Always take the events, even when the host gives no outputEvents list: events left in the engine would
+            // be sent late later.
             SpMidi sent[64];
             for (uint32_t n; (n = sp_instance_midi_out (instance, sent, 64)) > 0;) {
-                for (uint32_t i = 0; i < n && data.outputEvents; ++i) {
+                if (!data.outputEvents) {
+                    sp_instance_midi_dropped (instance, n);
+                    continue;
+                }
+                for (uint32_t i = 0; i < n; ++i) {
                     Event e {};
                     if (midiToEvent (sent[i], e)) data.outputEvents->addEvent (e);
                 }

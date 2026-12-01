@@ -9,6 +9,7 @@
 #include "instance.h"
 
 extern "C" void sp_log_line(unsigned instance, const char* text);   // log.rs: the plugin's file log
+extern "C" const char* sp_log_format(void);                          // filelog.rs: "VST3", "AU", or "" in a test
 
 #include <algorithm>
 #include <charconv>
@@ -324,6 +325,13 @@ struct SpInstance final : AssetLoader
     const unsigned number = nextNumber++;
     static inline std::atomic<unsigned> nextNumber{ 1 };
 
+    // MIDI to the host, counted on the render thread: midiToHost adds up the events sp_instance_midi_out returns, and
+    // midiDropped the ones the shell then dropped (sp_instance_midi_dropped). logMidiDropped logs the first drop, and
+    // finish logs both totals.
+    std::atomic<uint64_t> midiToHost{ 0 };
+    std::atomic<uint64_t> midiDropped{ 0 };
+    std::atomic<bool> loggedMidiDropped{ false };
+
     // What an editor that opens later is told of what came before it (sp_instance_earlier): the Log pane's lines and
     // cues, the System log's, and the starts of the threads still running, so that their lines keep their names. Each
     // carries its place in what this instance has said (instance.h), as does everything said live that could be kept,
@@ -447,6 +455,16 @@ struct SpInstance final : AssetLoader
         say(SP_SAYS_ERROR, text);
     }
 
+    // Logs one line the first time the shell drops MIDI because the host has no MIDI output
+    // (sp_instance_midi_dropped). Engine::afterReplies calls it, so it never runs on the render thread.
+    void logMidiDropped()
+    {
+        if (midiDropped.load(std::memory_order_relaxed) == 0 || loggedMidiDropped.exchange(true)) return;
+        log(std::string(sp_log_format()) == "AU"
+                ? "MIDI out isn't working: Ableton Live takes no MIDI from Audio Units, and this host may not either. Use the VST3 for MIDI out."
+                : "MIDI out isn't working: the host hasn't connected the plugin's MIDI output.");
+    }
+
     // A program's MIDI, out through the engine, as the web's page sends it (main.js midiSend): the record's message
     // as "/clockwork/midi/out/<kind> <port> <channel> <values…>", for the engine to hold to the moment it should
     // sound ("/clockwork/schedule <time> <the message>"). The engine gives a send for the host's port back to the
@@ -541,6 +559,7 @@ struct SpInstance final : AssetLoader
 
     bool start(const SpInstanceConfig& cfg, std::string* why)
     {
+        sp_log_line(number, "starts");
         const std::string res = cfg.resources ? cfg.resources : "";
         synthdefDir = res + "/synthdefs";
         samplesDir = res + "/samples";
@@ -554,6 +573,7 @@ struct SpInstance final : AssetLoader
         engine.afterReplies([this] {
             sayClock(false);
             if (transportGiven.load(std::memory_order_relaxed) && !hostSaid.load()) timelineMoved();
+            logMidiDropped();
         });
         if (!engine.attach(cfg.sample_rate, cfg.max_frames ? cfg.max_frames : 4096, clockBase, isOffline,
                            [this](const uint8_t* d, uint32_t n) { heard(d, n); }, why))
@@ -640,6 +660,15 @@ struct SpInstance final : AssetLoader
         sp_instance_listen(this, nullptr, nullptr);
         runtime.stop();
         engine.close();
+        // If the plugin crashes before this, the log has no "ends" line for this instance.
+        std::string ends = "ends";
+        if (const uint64_t sent = midiToHost.load(); sent > 0)
+        {
+            ends += ": " + std::to_string(sent) + " MIDI message" + (sent == 1 ? "" : "s") + " to the host";
+            if (const uint64_t dropped = midiDropped.load(); dropped > 0)
+                ends += ", " + std::to_string(dropped) + " dropped because the host has no MIDI output";
+        }
+        sp_log_line(number, ends.c_str());
     }
 
     std::vector<std::string> synthdefNames() const
@@ -1122,7 +1151,14 @@ uint32_t sp_instance_midi_out(SpInstance* instance, SpMidi* events, uint32_t cap
     // The two are one layout: the engine's events are copied out as the instance's.
     static_assert(sizeof(SpMidi) == sizeof(ClockworkEmbedMidi) && offsetof(SpMidi, bytes) == offsetof(ClockworkEmbedMidi, bytes)
                   && offsetof(SpMidi, length) == offsetof(ClockworkEmbedMidi, length), "SpMidi is ClockworkEmbedMidi");
-    return instance->engine.midiOut(reinterpret_cast<ClockworkEmbedMidi*>(events), capacity);
+    const uint32_t n = instance->engine.midiOut(reinterpret_cast<ClockworkEmbedMidi*>(events), capacity);
+    instance->midiToHost.fetch_add(n, std::memory_order_relaxed);
+    return n;
+}
+
+void sp_instance_midi_dropped(SpInstance* instance, uint32_t count)
+{
+    if (instance && count) instance->midiDropped.fetch_add(count, std::memory_order_relaxed);
 }
 
 void sp_instance_transport(SpInstance* instance, const SpTransport* transport)

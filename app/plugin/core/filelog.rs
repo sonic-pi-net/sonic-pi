@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (c) 2026 Sam Aaron
 
-//! The plugin's file log: one file a host session in `~/Library/Logs/Sonic Pi/` (on Windows
-//! `%LOCALAPPDATA%\Sonic Pi\Logs\`), the last ten kept, as native keeps
-//! its own in `~/.sonic-pi/log`. Each line says how long the session has run, in ms, and whose it is: `[2]` instance
-//! 2's (its engine, its runtime, its own), `[2/5]` that of the editor (the fifth this session) showing instance 2,
-//! `[0]` the plugin's. An instance writes whether an editor is open or not. Only a plugin a host has loaded writes
-//! there (the VST3 shell says so, sp_log_enable): a test's instances write nowhere, unless `SONIC_PI_PLUGIN_LOG`
-//! names one file to append to instead (the test host's).
+//! The plugin's file log: one file per host session in `~/Library/Logs/Sonic Pi/` (on Windows
+//! `%LOCALAPPDATA%\Sonic Pi\Logs\`), keeping the last ten, as the native app keeps its own in `~/.sonic-pi/log`.
+//! Each line starts with the milliseconds since the session began and a tag: `[2]` for instance 2 (its engine, its
+//! runtime and the instance itself), `[2/5]` for the fifth editor opened this session, showing instance 2, and `[0]`
+//! for the plugin as a whole. Instances write their lines whether or not an editor is open.
+//!
+//! Only a plugin loaded by a host writes to the log folder: each shell calls sp_log_enable with its format when the
+//! host loads it. Tests write nothing, unless `SONIC_PI_PLUGIN_LOG` names a file to append to (the test host sets it).
+//! The VST3 and the AU are separate binaries, so a host session that loads both writes two files. Each file's name and
+//! first line give its format.
 
 use std::collections::HashMap;
-use std::ffi::{CStr, c_char, c_uint};
+use std::ffi::{CStr, CString, c_char, c_uint};
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -25,19 +28,36 @@ static START: OnceLock<Instant> = OnceLock::new();
 static FILE: OnceLock<Mutex<Option<File>>> = OnceLock::new();
 static EDITORS: OnceLock<Mutex<HashMap<u32, u32>>> = OnceLock::new();
 static ENABLED: AtomicBool = AtomicBool::new(false);
+static FORMAT: OnceLock<CString> = OnceLock::new();
 
-/// For the VST3 shell, as a host loads the plugin: from now on this process's lines go to the user's log folder.
+/// Called by each shell when a host loads the plugin. From then on this process's lines go to the user's log
+/// folder, in a file whose name includes `format` ("VST3" or "AU"; null for none).
 #[unsafe(no_mangle)]
-pub extern "C" fn sp_log_enable() {
+pub extern "C" fn sp_log_enable(format: *const c_char) {
+    if !format.is_null() {
+        // SAFETY: a NUL-terminated string, for the call.
+        let _ = FORMAT.set(unsafe { CStr::from_ptr(format) }.to_owned());
+    }
     ENABLED.store(true, Ordering::Release);
 }
 
-/// A line of instance `instance`'s (0: the plugin's own).
+/// Returns the format passed to sp_log_enable ("VST3" or "AU"), or "" if it hasn't been called, as in tests.
+#[unsafe(no_mangle)]
+pub extern "C" fn sp_log_format() -> *const c_char {
+    FORMAT.get().map_or(c"".as_ptr(), |f| f.as_ptr())
+}
+
+fn format_name() -> String {
+    FORMAT.get().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
+/// Writes a line tagged with instance `instance` (0 for the plugin as a whole).
 pub fn instance_line(instance: u32, text: &str) {
     write(&format!("[{instance}]"), text);
 }
 
-/// A line of editor `editor`'s, tagged with the instance it shows (editor_shows).
+/// Writes a line for editor `editor`, tagged `[instance/editor]` once editor_shows has recorded which instance it
+/// shows, and `[editor]` before that.
 pub fn editor_line(editor: u32, text: &str) {
     let instance = EDITORS.get_or_init(Default::default).lock().map(|m| m.get(&editor).copied()).ok().flatten();
     match instance {
@@ -46,7 +66,7 @@ pub fn editor_line(editor: u32, text: &str) {
     }
 }
 
-/// Editor `editor` shows instance `instance`, until `editor_closed`.
+/// Records that editor `editor` shows instance `instance`, until editor_closed is called for it.
 pub fn editor_shows(editor: u32, instance: u32) {
     if let Ok(mut m) = EDITORS.get_or_init(Default::default).lock() {
         m.insert(editor, instance);
@@ -85,12 +105,13 @@ fn open() -> Option<File> {
         .and_then(|p| p.file_stem().map(|s| s.to_string_lossy().into_owned()))
         .unwrap_or_else(|| "a host".to_owned());
     let pid = std::process::id();
-    let mut f = OpenOptions::new().create(true).append(true).open(dir.join(session_name(secs, &host, pid))).ok()?;
-    let _ = writeln!(f, "Sonic Pi Plugin {} in {host} (pid {pid}), from {}", env!("CARGO_PKG_VERSION"), utc(secs));
+    let format = format_name();
+    let mut f = OpenOptions::new().create(true).append(true).open(dir.join(session_name(secs, &host, pid, &format))).ok()?;
+    let _ = writeln!(f, "{}", first_line(&format, &host, pid, secs));
     Some(f)
 }
 
-/// Where a host session's log goes: the platform's place for an application's logs.
+/// The folder for the log files: the platform's usual place for an application's logs.
 #[cfg(target_os = "macos")]
 fn log_dir() -> Option<PathBuf> {
     Some(PathBuf::from(std::env::var_os("HOME")?).join("Library/Logs/Sonic Pi"))
@@ -101,7 +122,7 @@ fn log_dir() -> Option<PathBuf> {
     Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("Sonic Pi").join("Logs"))
 }
 
-/// The older sessions' files, leaving room for this one among the KEEP.
+/// Deletes old session files so that, with the new one, there are at most KEEP.
 fn prune(dir: &Path) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     let names: Vec<String> = entries.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect();
@@ -110,7 +131,7 @@ fn prune(dir: &Path) {
     }
 }
 
-/// Of the session files among `names`, all but the newest `keep` (their names sort by when they began).
+/// Returns the session files among `names` other than the newest `keep` (names sort by when the session began).
 fn to_remove(names: Vec<String>, keep: usize) -> Vec<String> {
     let mut ours: Vec<String> = names.into_iter().filter(|n| n.starts_with(PREFIX) && n.ends_with(".log")).collect();
     ours.sort();
@@ -119,13 +140,22 @@ fn to_remove(names: Vec<String>, keep: usize) -> Vec<String> {
     ours
 }
 
-/// `plugin 2026-11-10 12.03.04Z REAPER 4242.log`: when the session began (UTC), in which host, which process.
-fn session_name(secs: u64, host: &str, pid: u32) -> String {
-    let host: String = host.chars().map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' { c } else { '_' }).collect();
-    format!("{PREFIX}{} {host} {pid}.log", utc(secs).replace(':', "."))
+/// Returns a session file's name, such as `plugin 2026-11-10 12.03.04Z REAPER 4242 VST3.log`: when the session
+/// began (UTC), the host, its process id and the plugin's format.
+fn session_name(secs: u64, host: &str, pid: u32, format: &str) -> String {
+    let safe = |s: &str| -> String { s.chars().map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' { c } else { '_' }).collect() };
+    let format = if format.is_empty() { String::new() } else { format!(" {}", safe(format)) };
+    format!("{PREFIX}{} {} {pid}{format}.log", utc(secs).replace(':', "."), safe(host))
 }
 
-/// `2026-11-10 12:03:04Z`, from seconds since 1970 (the civil calendar's days, Howard Hinnant's algorithm).
+/// Returns a log file's first line, such as
+/// `Sonic Pi Plugin 1.0.2 (VST3) in REAPER (pid 4242), from 2026-11-10 12:03:04Z`.
+fn first_line(format: &str, host: &str, pid: u32, secs: u64) -> String {
+    let format = if format.is_empty() { String::new() } else { format!(" ({format})") };
+    format!("Sonic Pi Plugin {}{format} in {host} (pid {pid}), from {}", env!("CARGO_PKG_VERSION"), utc(secs))
+}
+
+/// Formats seconds since 1970 as `2026-11-10 12:03:04Z` (UTC), using Howard Hinnant's civil-calendar algorithm.
 fn utc(secs: u64) -> String {
     let days = (secs / 86_400) as i64;
     let rest = secs % 86_400;
@@ -141,7 +171,7 @@ fn utc(secs: u64) -> String {
     format!("{y:04}-{m:02}-{d:02} {:02}:{:02}:{:02}Z", rest / 3600, rest % 3600 / 60, rest % 60)
 }
 
-/// For an instance (instance.cpp): a line of its own, in the file whether an editor is open or not.
+/// Called by instance.cpp to write a line tagged with its instance number, whether or not an editor is open.
 #[unsafe(no_mangle)]
 pub extern "C" fn sp_log_line(instance: c_uint, text: *const c_char) {
     if text.is_null() {
@@ -157,22 +187,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_session_is_named_for_when_it_began_its_host_and_process() {
-        assert_eq!(session_name(1_793_000_000, "REAPER", 4242), "plugin 2026-10-26 07.33.20Z REAPER 4242.log");
+    fn a_session_is_named_for_when_it_began_its_host_its_process_and_the_format() {
+        assert_eq!(session_name(1_793_000_000, "REAPER", 4242, "VST3"), "plugin 2026-10-26 07.33.20Z REAPER 4242 VST3.log");
+        assert_eq!(session_name(1_793_000_000, "Live", 4242, "AU"), "plugin 2026-10-26 07.33.20Z Live 4242 AU.log");
+        assert_eq!(session_name(1_793_000_000, "REAPER", 4242, ""), "plugin 2026-10-26 07.33.20Z REAPER 4242.log", "no format named");
         assert_eq!(utc(0), "1970-01-01 00:00:00Z");
         assert_eq!(utc(951_782_400), "2000-02-29 00:00:00Z", "a leap day");
-        assert_eq!(session_name(0, "Live 12/Suite", 1), "plugin 1970-01-01 00.00.00Z Live 12_Suite 1.log", "no path in a host's name");
+        assert_eq!(session_name(0, "Live 12/Suite", 1, "AU"), "plugin 1970-01-01 00.00.00Z Live 12_Suite 1 AU.log", "no path in a host's name");
+    }
+
+    #[test]
+    fn the_first_line_names_the_version_the_format_the_host_and_the_process() {
+        let version = env!("CARGO_PKG_VERSION");
+        assert_eq!(first_line("VST3", "Live", 36487, 0), format!("Sonic Pi Plugin {version} (VST3) in Live (pid 36487), from 1970-01-01 00:00:00Z"));
+        assert_eq!(first_line("", "Live", 1, 0), format!("Sonic Pi Plugin {version} in Live (pid 1), from 1970-01-01 00:00:00Z"));
     }
 
     #[test]
     fn the_newest_sessions_are_kept_and_nothing_else_is_touched() {
-        let mut names: Vec<String> = (0..12).map(|i| session_name(1_793_000_000 + i * 60, "REAPER", 1)).collect();
+        let mut names: Vec<String> = (0..12).map(|i| session_name(1_793_000_000 + i * 60, "REAPER", 1, "VST3")).collect();
         names.push("SonicPiPlugin.log".to_owned());
         names.push("plugin notes.txt".to_owned());
         names.reverse();
         let gone = to_remove(names, KEEP - 1);
         assert_eq!(gone.len(), 3, "twelve sessions, room for nine and the new one");
-        assert_eq!(gone[0], session_name(1_793_000_000, "REAPER", 1), "the oldest go");
+        assert_eq!(gone[0], session_name(1_793_000_000, "REAPER", 1, "VST3"), "the oldest go");
         assert!(gone.iter().all(|n| n.starts_with(PREFIX) && n.ends_with(".log")));
         assert!(to_remove(vec!["plugin a.log".into()], KEEP - 1).is_empty());
     }

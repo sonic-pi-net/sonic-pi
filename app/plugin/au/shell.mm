@@ -43,7 +43,7 @@ void* sp_view_attach (void* parent, unsigned width, unsigned height, SpInstance*
 void  sp_view_resize (void* view, unsigned width, unsigned height);
 void  sp_view_detach (void* view);
 void  sp_host_note (const char* text);
-void  sp_log_enable ();   // filelog.rs: a host has loaded the plugin, so its lines go to the user's log folder
+void  sp_log_enable (const char* format);   // filelog.rs: a host has loaded the plugin, so its lines go to the user's log folder
 const char* sp_own_path ();
 }
 
@@ -817,14 +817,19 @@ bool pullInput (SonicPiAU* au, const AudioTimeStamp* when, UInt32 frames, const 
     return true;
 }
 
-// What a program sent to `daw` that came due in this render, to the host, each at its frame.
+// Sends the host the MIDI events a program sent to `daw` that are due in this render, each at its frame.
 void sendMidiOut (SonicPiAU* au, SpInstance* instance, const AudioTimeStamp* when)
 {
     const AUMIDIOutputCallbackStruct* to = au->midiOut.read ();
     SpMidi sent[64];
-    // Taken whether or not the host has anywhere to put it, so that nothing waits to come out late.
+    // Always take the events, even when there's no callback to send them to: events left in the engine would be
+    // sent late later.
     for (uint32_t n; (n = sp_instance_midi_out (instance, sent, 64)) > 0;) {
-        if (!to || !to->midiOutputCallback) continue;
+        if (!to || !to->midiOutputCallback) {
+            // the host hasn't set a MIDI output callback (Ableton Live takes no MIDI from an Audio Unit)
+            sp_instance_midi_dropped (instance, n);
+            continue;
+        }
         // a packet list of our own making: a time (its frame in this render), a length and the bytes, one after another
         // (16 bytes a message, with the padding between packets, and the count before them)
         alignas (MIDIPacketList) uint8_t bytes[sizeof (MIDIPacketList) + 64 * 16];
@@ -939,7 +944,7 @@ OSStatus stopNote (void* self, MusicDeviceGroupID group, NoteInstanceID note, UI
 OSStatus open (void* self, AudioComponentInstance instance)
 {
     auOf (self)->component = instance;
-    sp_log_enable ();
+    sp_log_enable ("AU");
     return noErr;
 }
 

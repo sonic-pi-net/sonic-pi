@@ -81,6 +81,7 @@ unsafe extern "C" {
     fn sp_instance_transport(instance: *mut RawInstance, transport: *const Transport);
     fn sp_instance_midi_in(instance: *mut RawInstance, bytes: *const u8, length: u32, frame: u32) -> c_int;
     fn sp_instance_midi_out(instance: *mut RawInstance, events: *mut Midi, capacity: u32) -> u32;
+    fn sp_instance_midi_dropped(instance: *mut RawInstance, count: u32);
     fn sp_midi_port() -> *const c_char;
     fn sp_instance_align_bars(instance: *mut RawInstance, on: c_int);
     fn sp_instance_time_warp(instance: *mut RawInstance, ms: f64);
@@ -245,6 +246,13 @@ impl Instance {
     pub fn midi_out(&self, events: &mut [Midi]) -> usize {
         // SAFETY: a live instance; `events` holds that many, written during the call.
         unsafe { sp_instance_midi_out(self.as_ptr(), events.as_mut_ptr(), events.len() as u32) as usize }
+    }
+
+    /// Reports that `count` of the events midi_out just returned were dropped, as a shell does when the host has no
+    /// MIDI output (sp_instance_midi_dropped).
+    pub fn midi_dropped(&self, count: u32) {
+        // SAFETY: a live instance.
+        unsafe { sp_instance_midi_dropped(self.as_ptr(), count) }
     }
 
     /// Whether the instance's bars follow its host's (as it starts) or only its tempo.

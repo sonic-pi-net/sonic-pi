@@ -964,6 +964,55 @@ fn midi_with_no_channel_is_sent_on_all_16_and_with_another_port_not_at_all() {
     assert_eq!(sent[0].1, vec![0x90, 61, 100]);
 }
 
+/// When the host has no MIDI output for the plugin (as with the AU in Ableton Live), the shell still takes the events
+/// from sp_instance_midi_out, so none are held back and sent late, and reports them with sp_instance_midi_dropped.
+/// The instance then logs one line about it. With a host that takes the MIDI, it logs nothing.
+#[test]
+fn a_host_with_no_midi_output_gets_one_log_line_and_a_host_with_one_gets_none() {
+    const PROGRAM: &str = "8.times do\n  midi_note_on 60, 100, channel: 1\n  sleep 0.25\nend\n";
+    // the MIDI out lines in the log (keep() has already removed each line's sequence number)
+    let midi_out_lines = |heard: &Heard| -> Vec<String> {
+        heard.0.lock().unwrap().iter()
+            .filter(|(kind, _)| *kind == sonic_pi_plugin::instance::SAYS_LOG)
+            .map(|(_, b)| String::from_utf8_lossy(b).into_owned())
+            .filter(|text| text.starts_with("MIDI out"))
+            .collect()
+    };
+
+    let with_output = offline();
+    render_until_loaded(&with_output);
+    let heard = listening(&with_output);
+    with_output.run(PROGRAM);
+    let (_, sent) = render_midi(&with_output, seconds(2.5));
+    deaf(&with_output);
+    assert_eq!(sent.len(), 8, "the host got eight notes: {sent:?}");
+    assert!(midi_out_lines(&heard).is_empty(), "no MIDI out line: {:?}", midi_out_lines(&heard));
+
+    let without_output = offline();
+    render_until_loaded(&without_output);
+    let heard = listening(&without_output);
+    without_output.run(PROGRAM);
+    let (mut left, mut right) = (vec![0.0f32; BLOCK], vec![0.0f32; BLOCK]);
+    let mut events = [Midi::default(); 64];
+    let mut dropped = 0;
+    for _ in 0..seconds(2.5) {
+        without_output.render(&mut left, &mut right);
+        loop {
+            let n = without_output.midi_out(&mut events);
+            if n > 0 {
+                without_output.midi_dropped(n as u32);
+                dropped += n;
+            }
+            if n < events.len() {
+                break;
+            }
+        }
+    }
+    deaf(&without_output);
+    assert_eq!(dropped, 8, "midi_out still returned all eight notes");
+    assert_eq!(midi_out_lines(&heard), ["MIDI out isn't working: the host hasn't connected the plugin's MIDI output."], "one line");
+}
+
 #[test]
 fn the_same_midi_program_sends_the_same_notes_on_the_same_frames_twice() {
     let run = || {

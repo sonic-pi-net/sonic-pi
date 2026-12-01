@@ -67,9 +67,9 @@ void sp_instance_transport(SpInstance* instance, const SpTransport* transport);
  * thread and before it. 1 when taken; 0 for bytes that are not one (system exclusive is not carried) or more than
  * the engine holds between renders.
  *
- * Out: after a render, what a program sent that came due in it, in the order of their times, each with its frame
- * in that render: up to `capacity` copied to `events`, the number copied; call again for more. The render's
- * thread. Nothing in either call allocates or waits. */
+ * Out: after a render, copies up to `capacity` of the events a program sent that are due in that render into
+ * `events`, in time order, each with its frame in the render, and returns how many it copied. Call again until it
+ * returns fewer than `capacity`. Call on the render thread. Neither call allocates or waits. */
 typedef struct SpMidi
 {
     uint32_t frame;
@@ -78,6 +78,11 @@ typedef struct SpMidi
 } SpMidi;
 int sp_instance_midi_in(SpInstance* instance, const uint8_t* bytes, uint32_t length, uint32_t frame);
 uint32_t sp_instance_midi_out(SpInstance* instance, SpMidi* events, uint32_t capacity);
+/* Call after sp_instance_midi_out when the host has no MIDI output to send its events to (Ableton Live gives an Audio
+ * Unit none), with the number of events dropped. Adds them to the instance's dropped count; within about 100 ms the
+ * instance logs one line about it, from a thread other than the render thread. Call on the render thread: it only
+ * adds to a counter. */
+void sp_instance_midi_dropped(SpInstance* instance, uint32_t count);
 /* The name of the host's port, in and out, as a program names it (port: "daw"). Any thread. */
 const char* sp_midi_port(void);
 
