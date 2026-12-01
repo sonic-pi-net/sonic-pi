@@ -107,7 +107,7 @@ ensure_tool() {
 
     if [ ! -x "$appimage" ]; then
         echo "    fetching ${name}..." >&2
-        curl --fail --location --silent --show-error -o "$appimage" "$url"
+        curl --fail --location --silent --show-error --retry 5 --retry-all-errors -o "$appimage" "$url"
         chmod +x "$appimage"
     fi
 
@@ -125,6 +125,42 @@ ensure_tool() {
     echo "${extracted}/AppRun"
 }
 
+# The runtime appimagetool puts at the front of the AppImage. appimagetool would download it itself on every build,
+# with no retry, and a GitHub hiccup (HTTP 618) failed a build that way; here it is fetched like the tools, and
+# checked. Upstream publishes it as a moving "continuous" release (its one dated release, 20251108, lacks the fix
+# that made its extraction directories mode 0700), so these are the sums of the continuous build of 2026-10-19. When
+# upstream rebuilds it the check fails, and the new runtime is taken on purpose by updating them.
+APPIMAGE_RUNTIME_URL="https://github.com/AppImage/type2-runtime/releases/download/continuous"
+appimage_runtime_sha256() {
+    case "$1" in
+        x86_64)  echo "617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46" ;;
+        aarch64) echo "9a72a744d221576c9347ec074243acc5c3c7568896b12714e0e82e9f0bf47900" ;;
+        i686)    echo "a41afa671f6fcac781bc25f87e55104315ff0f2472d2cb610a1915db0d786b36" ;;
+    esac
+}
+
+ensure_runtime() {
+    local name="runtime-${APPIMAGETOOL_ARCH}"
+    local file="${TOOLS_DIR}/${name}"
+    local want
+    want="$(appimage_runtime_sha256 "$APPIMAGETOOL_ARCH")"
+    if [ -z "$want" ]; then
+        echo "ERROR: no AppImage runtime is pinned for ${APPIMAGETOOL_ARCH} (appimage_runtime_sha256)." >&2
+        exit 1
+    fi
+    if [ ! -f "$file" ] || ! echo "${want}  ${file}" | sha256sum --check --status; then
+        echo "    fetching ${name}..." >&2
+        curl --fail --location --silent --show-error --retry 5 --retry-all-errors -o "$file" "${APPIMAGE_RUNTIME_URL}/${name}"
+        if ! echo "${want}  ${file}" | sha256sum --check --status; then
+            echo "ERROR: ${name} is not the runtime pinned in appimage_runtime_sha256 (sha256 ${want})." >&2
+            echo "       Upstream has rebuilt it: see what changed, then update the sums." >&2
+            rm -f "$file"
+            exit 1
+        fi
+    fi
+    echo "$file"
+}
+
 ensure_tools() {
     mkdir -p "${TOOLS_DIR}"
     LINUXDEPLOY="$(ensure_tool \
@@ -137,6 +173,7 @@ ensure_tools() {
     APPIMAGETOOL="$(ensure_tool \
         "appimagetool-${APPIMAGETOOL_ARCH}.AppImage" \
         "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${APPIMAGETOOL_ARCH}.AppImage")"
+    APPIMAGE_RUNTIME="$(ensure_runtime)"
 
     # linuxdeploy searches PATH for `linuxdeploy-plugin-qt*` to load the
     # `--plugin qt` argument. Put the symlink to the AppRun in a clean
@@ -377,10 +414,11 @@ check_glibc_floor() {
 
 package_appimage() {
     echo "[6/6] Packaging AppImage..."
-    # appimagetool reads ARCH from the env to pick the runtime it embeds in the
-    # AppImage header. Use `env` so the assignment is scoped to this one call
-    # and doesn't clobber the script's own ARCH.
-    env ARCH="$APPIMAGETOOL_ARCH" "$APPIMAGETOOL" "$APPDIR" "$OUTPUT"
+    # appimagetool reads ARCH from the env for the AppImage's architecture, and
+    # embeds the runtime it is given (ensure_runtime). Use `env` so the
+    # assignment is scoped to this one call and doesn't clobber the script's
+    # own ARCH.
+    env ARCH="$APPIMAGETOOL_ARCH" "$APPIMAGETOOL" --runtime-file "$APPIMAGE_RUNTIME" "$APPDIR" "$OUTPUT"
 }
 
 # ── Main ─────────────────────────────────────────────────────────────────────
