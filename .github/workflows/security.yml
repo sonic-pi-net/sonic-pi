@@ -49,6 +49,9 @@ concurrency:
 env:
   ASAN_OPTIONS: "detect_leaks=0:allocator_may_return_null=1"
   UBSAN_OPTIONS: "print_stacktrace=1"
+  # cargo fuzz builds for the target cargo-fuzz itself was built for, unless told. The prebuilt cargo-fuzz that
+  # taiki-e/install-action installs is a musl build, and a sanitizer can't link against musl's static libc.
+  FUZZ_RUST_TARGET: x86_64-unknown-linux-gnu
 
 jobs:
   replay:
@@ -84,7 +87,7 @@ jobs:
             dirs="build/fuzz/seeds-$t"
             if [ -d "runtime/fuzz/corpus-$t" ]; then dirs="$dirs runtime/fuzz/corpus-$t"; fi
             build/fuzz/fuzz_$t -runs=0 $dirs 2>&1 | tee "replay-$t.log" | tail -2
-            ran=$(sed -n 's/^Done \([0-9]*\) runs.*//p' "replay-$t.log")
+            ran=$(sed -n 's/^Done \([0-9]*\) runs.*/\1/p' "replay-$t.log")
             inputs=$(find $dirs -type f | wc -l)
             echo "fuzz_$t: replayed ${ran:-0} inputs of $inputs"
             [ "${ran:-0}" -ge "$inputs" ]
@@ -165,7 +168,7 @@ jobs:
       - name: Build the fuzz targets and gather their seeds
         run: |
           CC=clang CXX=clang++ scripts/build-fuzz.sh
-          cargo +nightly fuzz build --fuzz-dir fuzz
+          cargo +nightly fuzz build --fuzz-dir fuzz --target "$FUZZ_RUST_TARGET"
       - name: Replay the seeds and the regressions
         # -runs=0 with directories runs every file in them once and writes nothing. The count is checked: a replay
         # that found no inputs would otherwise pass.
@@ -176,7 +179,7 @@ jobs:
             if [ -x "target/fuzz/$t" ]; then
               target/fuzz/$t -runs=0 $dirs 2>&1 | tee "replay-$t.log" | tail -2
             else
-              cargo +nightly fuzz run --fuzz-dir fuzz "$t" $dirs -- -runs=0 2>&1 | tee "replay-$t.log" | tail -2
+              cargo +nightly fuzz run --fuzz-dir fuzz --target "$FUZZ_RUST_TARGET" "$t" $dirs -- -runs=0 2>&1 | tee "replay-$t.log" | tail -2
             fi
             ran=$(sed -n 's/^Done \([0-9]*\) runs.*/\1/p' "replay-$t.log")
             inputs=$(find $dirs -type f | wc -l)
@@ -219,7 +222,7 @@ jobs:
           options="-dict=fuzz/${{ matrix.target }}.dict -max_total_time=1800 -rss_limit_mb=1024 -malloc_limit_mb=256 -artifact_prefix=artifacts/ ${{ matrix.options }}"
           if [[ "${{ matrix.kind }}" == "rust" ]]; then
             ../external/supersonic/clockwork/scripts/run-fuzzer.sh artifacts \
-              cargo +nightly fuzz run --fuzz-dir fuzz ${{ matrix.target }} $inputs -- $options
+              cargo +nightly fuzz run --fuzz-dir fuzz --target "$FUZZ_RUST_TARGET" ${{ matrix.target }} $inputs -- $options
           else
             ../external/supersonic/clockwork/scripts/run-fuzzer.sh artifacts target/fuzz/${{ matrix.target }} $inputs $options
           fi
