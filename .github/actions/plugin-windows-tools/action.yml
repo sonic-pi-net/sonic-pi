@@ -1,0 +1,88 @@
+# The tools scripts/build-windows.ps1 needs on a GitHub Windows runner: one set of steps for the Plugin workflow's
+# Windows build and for its release, so a release is built exactly as CI builds every push. Run it after checkout
+# (with submodules). The versions are the workflow's (.github/workflows/plugin.yml env), passed in, so they are named
+# in one place.
+name: Plugin Windows tools
+description: Ruby, Node, both Rust toolchains, wasm-bindgen, Ninja, Emscripten, SuperSonic's packages and mruby's cache.
+
+inputs:
+  ruby:
+    description: Ruby version for rake (mruby's build) and qt-doc.rb (the tutorial).
+    required: true
+  rust-nightly:
+    description: The nightly Rust that builds Clockwork's browser subsystems.
+    required: true
+  wasm-bindgen:
+    description: wasm-bindgen-cli version.
+    required: true
+  share-emsdk:
+    description: The Emscripten version for the share link's codec (the web build's).
+    required: true
+  cache-mruby:
+    description: Reuse an earlier run's MSVC build of mruby. A release says false, so everything it signs is built from its own commit.
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - uses: ruby/setup-ruby@v1
+      with:
+        ruby-version: ${{ inputs.ruby }}   # rake builds mruby; qt-doc.rb writes the tutorial the page shows
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "22"
+        cache: npm
+        cache-dependency-path: |
+          app/web/package-lock.json
+          app/external/supersonic/package-lock.json
+
+    # Two Rust toolchains, as on the Mac: nightly for Clockwork's browser subsystems (MIDI, gamepad and parameters,
+    # as wasm-bindgen modules in SuperSonic's client), then stable, installed last so it's the default and builds
+    # the plugin. build-windows.ps1 adds the plugin's targets itself.
+    - name: Rust nightly, for Clockwork's browser subsystems
+      uses: dtolnay/rust-toolchain@master
+      with:
+        toolchain: ${{ inputs.rust-nightly }}
+        targets: wasm32-unknown-unknown
+    - name: Rust stable, for the plugin
+      uses: dtolnay/rust-toolchain@stable
+    - name: wasm-bindgen
+      uses: taiki-e/install-action@v2
+      with:
+        tool: wasm-bindgen-cli@${{ inputs.wasm-bindgen }}
+    # build.rs reads Clockwork's flags from compile_commands.json, which only a Makefile or Ninja generator writes.
+    - name: Ninja
+      uses: seanmiddleditch/gha-setup-ninja@v6
+    - name: Emscripten ${{ inputs.share-emsdk }}, for the share link's codec
+      # A pinned version from emsdk's repository, as in web.yml. emsdk has no Arm64 build for Windows, so the Arm64
+      # runner uses the x64 one.
+      shell: pwsh
+      env:
+        SHARE_EMSDK_VERSION: ${{ inputs.share-emsdk }}
+      run: |
+        git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$env:RUNNER_TEMP\emsdk"
+        if ($env:RUNNER_ARCH -eq 'ARM64') { $env:EMSDK_ARCH = 'x86_64' }
+        & "$env:RUNNER_TEMP\emsdk\emsdk.ps1" install $env:SHARE_EMSDK_VERSION
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+        & "$env:RUNNER_TEMP\emsdk\emsdk.ps1" activate $env:SHARE_EMSDK_VERSION
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+        "EMSDK=$env:RUNNER_TEMP\emsdk" >> $env:GITHUB_ENV
+
+    - name: SuperSonic's packages, for its client
+      shell: pwsh
+      working-directory: app/external/supersonic
+      run: npm ci --no-audit --no-fund
+
+    - id: pins
+      shell: bash
+      run: echo "mruby=$(git rev-parse HEAD:app/web/runtime/mruby)" >> "$GITHUB_OUTPUT"
+    - name: Cache mruby
+      if: inputs.cache-mruby == 'true'
+      uses: actions/cache@v4
+      with:
+        # one MSVC build of mruby per architecture (build\mruby-msvc-<arch> in build-windows.ps1)
+        path: |
+          app/web/build/mruby-msvc-x64
+          app/web/build/mruby-msvc-arm64
+        # every input to the mruby build (FROM in app/web/scripts/build-runtime.sh), including its gems
+        key: mruby-msvc-${{ runner.arch }}-${{ steps.pins.outputs.mruby }}-${{ hashFiles('app/web/runtime/build_config.rb', 'app/web/runtime/mruby-patches/**', 'app/web/runtime/mrbgems/**') }}

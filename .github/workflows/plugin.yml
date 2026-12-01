@@ -8,15 +8,18 @@ name: Plugin
 
 on:
   push:
-    paths: ["app/plugin/**", "app/web/**", "app/sharelink/**", "app/external/supersonic", "etc/synthdefs/compiled/**", "etc/samples/**", "etc/buffers/**", ".gitattributes", ".github/workflows/plugin.yml"]
+    paths: ["app/plugin/**", "app/web/**", "app/sharelink/**", "app/external/supersonic", "etc/synthdefs/compiled/**", "etc/samples/**", "etc/buffers/**", ".gitattributes", ".github/workflows/plugin.yml", ".github/actions/plugin-windows-tools/**"]
   pull_request:
-    paths: ["app/plugin/**", "app/web/**", "app/sharelink/**", "app/external/supersonic", "etc/synthdefs/compiled/**", "etc/samples/**", "etc/buffers/**", ".gitattributes", ".github/workflows/plugin.yml"]
+    paths: ["app/plugin/**", "app/web/**", "app/sharelink/**", "app/external/supersonic", "etc/synthdefs/compiled/**", "etc/samples/**", "etc/buffers/**", ".gitattributes", ".github/workflows/plugin.yml", ".github/actions/plugin-windows-tools/**"]
 
 env:
   # What SuperSonic's own web build is made with (app/external/supersonic/.github/workflows/deploy.yml).
   EMSDK_VERSION: "4.0.21"
   RUST_NIGHTLY: nightly-2026-07-02
   WASM_BINDGEN_VERSION: "0.2.127"
+  # Windows builds the share link codec with the same Emscripten as the web build (web.yml's EMSDK_VERSION), not
+  # SuperSonic's (EMSDK_VERSION above), so the plugin's codec matches the web's.
+  SHARE_EMSDK_VERSION: "4.0.14"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -183,10 +186,6 @@ jobs:
     defaults:
       run:
         shell: pwsh
-    env:
-      # Build the share link codec with the same Emscripten as the web build (web.yml's EMSDK_VERSION), not
-      # SuperSonic's (EMSDK_VERSION above), so the plugin's codec matches the web's.
-      SHARE_EMSDK_VERSION: "4.0.14"
     steps:
       # The engine's CMake build and cargo's target folder have paths longer than Windows' old 260-character limit.
       - name: Long paths for git
@@ -194,62 +193,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - uses: ruby/setup-ruby@v1
+      - uses: ./.github/actions/plugin-windows-tools
         with:
-          ruby-version: ${{ matrix.ruby }}   # rake builds mruby; qt-doc.rb writes the tutorial the page shows
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: |
-            app/web/package-lock.json
-            app/external/supersonic/package-lock.json
-
-      # Two Rust toolchains, as on the Mac: nightly for Clockwork's browser subsystems (MIDI, gamepad and parameters,
-      # as wasm-bindgen modules in SuperSonic's client), then stable, installed last so it's the default and builds
-      # the plugin. build-windows.ps1 adds the plugin's targets itself.
-      - name: Rust nightly, for Clockwork's browser subsystems
-        uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: ${{ env.RUST_NIGHTLY }}
-          targets: wasm32-unknown-unknown
-      - name: Rust stable, for the plugin
-        uses: dtolnay/rust-toolchain@stable
-      - name: wasm-bindgen
-        uses: taiki-e/install-action@v2
-        with:
-          tool: wasm-bindgen-cli@${{ env.WASM_BINDGEN_VERSION }}
-      # build.rs reads Clockwork's flags from compile_commands.json, which only a Makefile or Ninja generator writes.
-      - name: Ninja
-        uses: seanmiddleditch/gha-setup-ninja@v6
-      - name: Emscripten ${{ env.SHARE_EMSDK_VERSION }}, for the share link's codec
-        # A pinned version from emsdk's repository, as in web.yml. emsdk has no Arm64 build for Windows, so the Arm64
-        # runner uses the x64 one.
-        run: |
-          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$env:RUNNER_TEMP\emsdk"
-          if ($env:RUNNER_ARCH -eq 'ARM64') { $env:EMSDK_ARCH = 'x86_64' }
-          & "$env:RUNNER_TEMP\emsdk\emsdk.ps1" install $env:SHARE_EMSDK_VERSION
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          & "$env:RUNNER_TEMP\emsdk\emsdk.ps1" activate $env:SHARE_EMSDK_VERSION
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          "EMSDK=$env:RUNNER_TEMP\emsdk" >> $env:GITHUB_ENV
-
-      - name: SuperSonic's packages, for its client
-        working-directory: app/external/supersonic
-        run: npm ci --no-audit --no-fund
-
-      - id: pins
-        shell: bash
-        run: echo "mruby=$(git rev-parse HEAD:app/web/runtime/mruby)" >> "$GITHUB_OUTPUT"
-      - name: Cache mruby
-        uses: actions/cache@v4
-        with:
-          # one MSVC build of mruby per architecture (build\mruby-msvc-<arch> in build-windows.ps1)
-          path: |
-            app/web/build/mruby-msvc-x64
-            app/web/build/mruby-msvc-arm64
-          # every input to the mruby build (FROM in app/web/scripts/build-runtime.sh), including its gems
-          key: mruby-msvc-${{ runner.arch }}-${{ steps.pins.outputs.mruby }}-${{ hashFiles('app/web/runtime/build_config.rb', 'app/web/runtime/mruby-patches/**', 'app/web/runtime/mrbgems/**') }}
+          ruby: ${{ matrix.ruby }}
+          rust-nightly: ${{ env.RUST_NIGHTLY }}
+          wasm-bindgen: ${{ env.WASM_BINDGEN_VERSION }}
+          share-emsdk: ${{ env.SHARE_EMSDK_VERSION }}
 
       # pluginval opens the plugin's editor, which needs WebView2.
       - name: WebView2
@@ -263,22 +212,11 @@ jobs:
         working-directory: app/plugin
         run: ./scripts/build-windows.ps1 -Arch ${{ matrix.arch }} -Test
 
-      # pluginval, as on the Mac: it checks for crashes, hangs and wrong answers, not timing. Its Windows build is x64
-      # only, so on the Arm64 runner it runs under emulation and checks the x64 plugin; the arm64 plugin only gets the
-      # offline tests. Run it from Git's bash, because PowerShell doesn't wait for a GUI program to exit.
+      # pluginval: crashes, hangs and wrong answers, not timing (scripts/ci-pluginval-windows.sh says more).
       - name: pluginval
         working-directory: app/plugin
         shell: bash
-        env:
-          PLUGINVAL_VERSION: v1.0.4
-          PLUGINVAL_SHA256: c08e61ce3b96db41636f8ec7e76f4c7e2c13ebdac7fa1b5a1f52b4f32ec715ab
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/pluginval.zip" \
-            "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL_VERSION/pluginval_Windows.zip"
-          echo "$PLUGINVAL_SHA256  $RUNNER_TEMP/pluginval.zip" | sha256sum -c -
-          unzip -q "$RUNNER_TEMP/pluginval.zip" -d "$RUNNER_TEMP/pluginval"
-          "$RUNNER_TEMP/pluginval/pluginval.exe" \
-            --strictness-level 10 --random-seed 1 --verbose --validate "dist/Sonic Pi.vst3"
+        run: scripts/ci-pluginval-windows.sh "dist/Sonic Pi.vst3"
 
       - name: The plugin's own logs, on a failure
         if: failure()
