@@ -51,8 +51,11 @@ runs:
       with:
         tool: wasm-bindgen-cli@${{ inputs.wasm-bindgen }}
     # build.rs reads Clockwork's flags from compile_commands.json, which only a Makefile or Ninja generator writes.
+    # GitHub's Windows images, x64 and Arm64, come with Ninja on PATH, so it isn't downloaded here: downloads of
+    # GitHub release files from the runners failed often enough on 1 Dec 2026 (HTTP 618) to break builds.
     - name: Ninja
-      uses: seanmiddleditch/gha-setup-ninja@v6
+      shell: pwsh
+      run: ninja --version
     - name: Emscripten ${{ inputs.share-emsdk }}, for the share link's codec
       # A pinned version from emsdk's repository, as in web.yml. emsdk has no Arm64 build for Windows, so the Arm64
       # runner uses the x64 one.
