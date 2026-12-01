@@ -151,14 +151,21 @@ jobs:
         shell: bash
         run: scripts/ci-pluginval-windows.sh "dist/Sonic Pi.vst3"
 
+      # upload-artifact needs one folder above every file it uploads, and the plugin's logs are on C: while the
+      # workspace (and mruby's build log) is on D:, so the logs are copied into one folder first.
+      - name: Gather the plugin's own logs, on a failure
+        if: failure()
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/plugin-logs"
+          cp -R ~/AppData/Local/"Sonic Pi"/Logs/. "$RUNNER_TEMP/plugin-logs/" || echo "no plugin logs"
+          cp app/web/build/runtime/mruby-build.log "$RUNNER_TEMP/plugin-logs/" || echo "no mruby build log"
       - name: The plugin's own logs, on a failure
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: plugin-logs-windows-${{ runner.arch }}
-          path: |
-            ~/AppData/Local/Sonic Pi/Logs/
-            app/web/build/runtime/mruby-build.log
+          path: ${{ runner.temp }}/plugin-logs/
 
   # A Windows release, made from a plugin-v<version> tag. Only the repository's admins can create one, under the
   # "Plugin release tags" ruleset. It waits for the lockdown test and both Windows builds above, so nothing gets signed
@@ -253,14 +260,20 @@ jobs:
             app/plugin/dist/Sonic-Pi-Plugin-${{ env.PLUGIN_VERSION }}-windows.key.enc
           if-no-files-found: error
 
+      # As in the windows job: one folder for upload-artifact, since the logs are on C: and the workspace on D:.
+      - name: Gather the plugin's own logs, on a failure
+        if: failure()
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/plugin-logs"
+          cp -R ~/AppData/Local/"Sonic Pi"/Logs/. "$RUNNER_TEMP/plugin-logs/" || echo "no plugin logs"
+          cp app/web/build/runtime/mruby-build.log "$RUNNER_TEMP/plugin-logs/" || echo "no mruby build log"
       - name: The plugin's own logs, on a failure
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: plugin-logs-release-windows
-          path: |
-            ~/AppData/Local/Sonic Pi/Logs/
-            app/web/build/runtime/mruby-build.log
+          path: ${{ runner.temp }}/plugin-logs/
 
   # A Mac release, made from the same plugin-v<version> tag as release-windows, and gated the same way: it waits for the
   # lockdown test and the Mac build above, and runs in the release environment, which waits for a reviewer's approval
