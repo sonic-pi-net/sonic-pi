@@ -146,9 +146,35 @@ function With-VsEnv([string] $target, [scriptblock] $body) {
     $spec = if ($target -eq $HostArch) { $target } else { "${HostArch}_$target" }
     $saved = @{}
     Get-ChildItem env: | ForEach-Object { $saved[$_.Name] = $_.Value }
-    $lines = cmd /c "`"$VcVars`" $spec >nul 2>&1 && set"
-    if ($LASTEXITCODE -ne 0) { Die "vcvarsall $spec failed: are the MSVC tools for $target installed?" }
-    foreach ($line in $lines) { if ($line -match '^([^=]+)=(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2] } }
+    # On both of GitHub's Windows runners vcvarsall exited 0 and left MSVC's tools off PATH, and the build failed later
+    # on a missing lib.exe. The likely cause is cmd's 8191-character line limit: vcvarsall puts its folders in front
+    # of the PATH it finds, and a runner's PATH, with the toolchains set up before this script, is long. So it runs
+    # with only Windows' own folders on PATH, the folders it adds go in front of the whole PATH here, and the checks
+    # below stop the build with what vcvarsall said.
+    $system = @("$env:SystemRoot\System32", $env:SystemRoot, "$env:SystemRoot\System32\Wbem", "$env:SystemRoot\System32\WindowsPowerShell\v1.0")
+    $env:PATH = $system -join ';'
+    $out = @(cmd /c "`"$VcVars`" $spec 2>&1 && echo ::vcvars-env:: && set")
+    $status = $LASTEXITCODE
+    $env:PATH = $saved['PATH']
+    $at = -1
+    for ($i = 0; $i -lt $out.Count; $i++) { if ("$($out[$i])".Trim() -eq '::vcvars-env::') { $at = $i; break } }
+    $said = if ($at -gt 0) { $out[0..($at - 1)] -join "`n" } elseif ($at -lt 0) { $out -join "`n" } else { '' }
+    if ($status -ne 0 -or $at -lt 0) { Die "vcvarsall $spec failed (exit $status): are the MSVC tools for $target installed? It said:`n$said" }
+    $added = @()
+    foreach ($line in $out[($at + 1)..($out.Count - 1)]) {
+        if ("$line" -notmatch '^([^=]+)=(.*)$') { continue }
+        if ($Matches[1] -eq 'PATH') { $added = @($Matches[2] -split ';' | Where-Object { $_ -and ($system -notcontains $_.TrimEnd('\')) }) }
+        else { Set-Item "env:$($Matches[1])" $Matches[2] }
+    }
+    $env:PATH = (@($added) + $saved['PATH']) -join ';'
+    # The tools the builds below run by name, each from Visual Studio's own folders: a link.exe from elsewhere (Git's
+    # coreutils has one) would be a different program.
+    foreach ($tool in 'cl.exe', 'lib.exe', 'link.exe') {
+        $found = Get-Command $tool -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $found -or $found.Source -notlike "$VsPath\*") {
+            Die "vcvarsall $spec gave no $tool of Visual Studio's (found: $(if ($found) { $found.Source } else { 'none' })). It said:`n$said"
+        }
+    }
     try { & $body }
     finally {
         Get-ChildItem env: | Where-Object { -not $saved.ContainsKey($_.Name) } | ForEach-Object { Remove-Item "env:$($_.Name)" }
