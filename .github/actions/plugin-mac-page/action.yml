@@ -33,10 +33,10 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: ruby/setup-ruby@v1
+    - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
       with:
         ruby-version: "3.2"     # rake builds mruby; qt-doc.rb writes the tutorial the page shows
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
       with:
         node-version: "22"
         cache: npm
@@ -45,21 +45,21 @@ runs:
     # Two Rust toolchains: the nightly SuperSonic's web build asks for by name, then stable, which is installed last so
     # that it is the default and the plugin is built with it.
     - name: Rust nightly, for SuperSonic's web build
-      uses: dtolnay/rust-toolchain@master
+      uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
       with:
         toolchain: ${{ inputs.rust-nightly }}
         targets: wasm32-unknown-unknown,wasm32-unknown-emscripten
         components: rust-src
     - name: Rust stable, for the plugin
-      uses: dtolnay/rust-toolchain@stable
+      uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       with:
         targets: ${{ inputs.universal == 'true' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
     - name: wasm-bindgen
-      uses: taiki-e/install-action@v2
+      uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
       with:
         tool: wasm-bindgen-cli@${{ inputs.wasm-bindgen }}
     - name: Emscripten ${{ inputs.supersonic-emsdk }}, for SuperSonic's web build
-      uses: emscripten-core/setup-emsdk@v16
+      uses: emscripten-core/setup-emsdk@4528d102f7230f0e7b276855c01ea1159be0e984 # v16
       with:
         version: ${{ inputs.supersonic-emsdk }}
         actions-cache-folder: emsdk-cache
@@ -87,7 +87,7 @@ runs:
       run: echo "mruby=$(git rev-parse HEAD:app/web/runtime/mruby)" >> "$GITHUB_OUTPUT"
     - name: Cache mruby
       if: inputs.cache-mruby == 'true'
-      uses: actions/cache@v4
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: app/web/build/mruby
         # everything mruby is built from (app/web/scripts/build-runtime.sh, FROM), the gems it compiles in included,

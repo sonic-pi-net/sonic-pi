@@ -44,11 +44,11 @@ jobs:
       matrix:
         os: [macos-latest, windows-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           submodules: recursive
       - name: Rust stable
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - name: WebView2
         if: runner.os == 'Windows'
         shell: pwsh
@@ -62,7 +62,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           submodules: recursive
       - uses: ./.github/actions/plugin-mac-page
@@ -91,7 +91,7 @@ jobs:
         run: scripts/ci-validate-mac.sh dist
       - name: The plugin's own logs, on a failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: plugin-logs
           path: ~/Library/Logs/Sonic Pi/
@@ -123,7 +123,7 @@ jobs:
       # The engine's CMake build and cargo's target folder have paths longer than Windows' old 260-character limit.
       - name: Long paths for git
         run: git config --system core.longpaths true
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           submodules: recursive
       - uses: ./.github/actions/plugin-windows-tools
@@ -153,7 +153,7 @@ jobs:
 
       - name: The plugin's own logs, on a failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: plugin-logs-windows-${{ runner.arch }}
           path: |
@@ -187,7 +187,7 @@ jobs:
     steps:
       - name: Long paths for git
         run: git config --system core.longpaths true
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           submodules: recursive
           persist-credentials: false
@@ -245,7 +245,7 @@ jobs:
           scripts/seal-release.sh "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-windows" "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-windows-setup.exe"
           sha256sum "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-windows-setup.exe"
       - name: Upload, encrypted
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Sonic-Pi-Plugin-${{ env.PLUGIN_VERSION }}-windows-sealed
           path: |
@@ -255,7 +255,7 @@ jobs:
 
       - name: The plugin's own logs, on a failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: plugin-logs-release-windows
           path: |
@@ -284,7 +284,7 @@ jobs:
       id-token: write       # the token the attestation takes in place of a secret
       attestations: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           submodules: recursive
           persist-credentials: false
@@ -335,7 +335,7 @@ jobs:
             "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-mac.pkg" "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-mac.zip"
           shasum -a 256 "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-mac.pkg" "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-mac.zip"
       - name: Upload, encrypted
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Sonic-Pi-Plugin-${{ env.PLUGIN_VERSION }}-mac-sealed
           path: |
@@ -345,7 +345,7 @@ jobs:
 
       - name: The plugin's own logs, on a failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: plugin-logs-release-mac
           path: ~/Library/Logs/Sonic Pi/

@@ -25,10 +25,10 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: ruby/setup-ruby@v1
+    - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
       with:
         ruby-version: ${{ inputs.ruby }}   # rake builds mruby; qt-doc.rb writes the tutorial the page shows
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
       with:
         node-version: "22"
         cache: npm
@@ -40,14 +40,14 @@ runs:
     # as wasm-bindgen modules in SuperSonic's client), then stable, installed last so it's the default and builds
     # the plugin. build-windows.ps1 adds the plugin's targets itself.
     - name: Rust nightly, for Clockwork's browser subsystems
-      uses: dtolnay/rust-toolchain@master
+      uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
       with:
         toolchain: ${{ inputs.rust-nightly }}
         targets: wasm32-unknown-unknown
     - name: Rust stable, for the plugin
-      uses: dtolnay/rust-toolchain@stable
+      uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
     - name: wasm-bindgen
-      uses: taiki-e/install-action@v2
+      uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
       with:
         tool: wasm-bindgen-cli@${{ inputs.wasm-bindgen }}
     # build.rs reads Clockwork's flags from compile_commands.json, which only a Makefile or Ninja generator writes.
@@ -81,7 +81,7 @@ runs:
       run: echo "mruby=$(git rev-parse HEAD:app/web/runtime/mruby)" >> "$GITHUB_OUTPUT"
     - name: Cache mruby
       if: inputs.cache-mruby == 'true'
-      uses: actions/cache@v4
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         # one MSVC build of mruby per architecture (build\mruby-msvc-<arch> in build-windows.ps1)
         path: |
