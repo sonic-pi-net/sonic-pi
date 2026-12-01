@@ -21,7 +21,7 @@ version=v1.0.4
 sha256=3c4c533bda0c5059eea3ddaea752d757ee2025041f0f47e6bcb0e87f6082b29f
 dir="${RUNNER_TEMP:?run on a GitHub runner}/pluginval"
 
-curl -fsSL -o "$RUNNER_TEMP/pluginval.zip" \
+curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/pluginval.zip" \
   "https://github.com/Tracktion/pluginval/releases/download/$version/pluginval_macOS.zip"
 echo "$sha256  $RUNNER_TEMP/pluginval.zip" | shasum -a 256 -c -
 rm -rf "$dir"

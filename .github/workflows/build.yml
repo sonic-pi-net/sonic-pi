@@ -425,7 +425,7 @@ jobs:
         run: |
           set -euo pipefail
           cd /tmp
-          curl -fsSLO "https://cache.ruby-lang.org/pub/ruby/${RUBY_VERSION%.*}/ruby-${RUBY_VERSION}.tar.gz"
+          curl -fsSLO --retry 5 --retry-all-errors "https://cache.ruby-lang.org/pub/ruby/${RUBY_VERSION%.*}/ruby-${RUBY_VERSION}.tar.gz"
           tar xzf "ruby-${RUBY_VERSION}.tar.gz"
           cd "ruby-${RUBY_VERSION}"
           ./configure \

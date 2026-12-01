@@ -105,7 +105,7 @@ phase_ruby() {
         local src="/tmp/ruby-${RUBY_VERSION}"
         rm -rf "$src"
         cd /tmp
-        curl -fsSLO "https://cache.ruby-lang.org/pub/ruby/${RUBY_VERSION%.*}/ruby-${RUBY_VERSION}.tar.gz"
+        curl -fsSLO --retry 5 --retry-all-errors "https://cache.ruby-lang.org/pub/ruby/${RUBY_VERSION%.*}/ruby-${RUBY_VERSION}.tar.gz"
         tar xzf "ruby-${RUBY_VERSION}.tar.gz"
         cd "$src"
         ./configure \
