@@ -24,7 +24,9 @@ const NAME = "sonic-pi-web";
 execFileSync(process.execPath, [path.join(ROOT, "scripts/build-web.mjs"), ...process.argv.slice(2)], { stdio: "inherit" });
 
 let version = "dev";
-try { version = execFileSync("git", ["describe", "--tags", "--always"], { cwd: ROOT, encoding: "utf8" }).trim(); } catch {}
+// The app's own tags (v5.0.0, v5.1.0-beta1 …) only: plugin releases are tagged plugin-v<version> on the same branch,
+// and without the match the newest of those would name the website's package.
+try { version = execFileSync("git", ["describe", "--tags", "--match", "v[0-9]*", "--always"], { cwd: ROOT, encoding: "utf8" }).trim(); } catch {}
 const supersonic = JSON.parse(fs.readFileSync(path.join(WEB, "engine/version.json"), "utf8"));
 
 fs.rmSync(STAGE, { recursive: true, force: true });
