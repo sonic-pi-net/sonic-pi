@@ -8,9 +8,9 @@ name: Plugin
 
 on:
   push:
-    paths: ["app/plugin/**", "app/web/**", "app/sharelink/**", "app/external/supersonic", "etc/synthdefs/compiled/**", "etc/samples/**", "etc/buffers/**", ".github/workflows/plugin.yml"]
+    paths: ["app/plugin/**", "app/web/**", "app/sharelink/**", "app/external/supersonic", "etc/synthdefs/compiled/**", "etc/samples/**", "etc/buffers/**", ".gitattributes", ".github/workflows/plugin.yml"]
   pull_request:
-    paths: ["app/plugin/**", "app/web/**", "app/sharelink/**", "app/external/supersonic", "etc/synthdefs/compiled/**", "etc/samples/**", "etc/buffers/**", ".github/workflows/plugin.yml"]
+    paths: ["app/plugin/**", "app/web/**", "app/sharelink/**", "app/external/supersonic", "etc/synthdefs/compiled/**", "etc/samples/**", "etc/buffers/**", ".gitattributes", ".github/workflows/plugin.yml"]
 
 env:
   # What SuperSonic's own web build is made with (app/external/supersonic/.github/workflows/deploy.yml).
