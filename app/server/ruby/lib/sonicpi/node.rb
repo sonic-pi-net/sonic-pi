@@ -117,7 +117,7 @@ module SonicPi
       # The engine sends /n_go only while it renders, so wait with
       # Server#wait_for_reply, which counts only time while blocks render
       # continuously.
-      @comms.wait_for_reply(prom, timeout)
+      @comms.wait_for_reply(prom, timeout, "/n_go for node #{@id}", node: @id)
       self
     end
 

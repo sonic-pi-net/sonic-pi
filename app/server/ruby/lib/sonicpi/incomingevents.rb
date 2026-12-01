@@ -46,6 +46,12 @@ module SonicPi
       @event_queue << [:async_event, [handle, payload]]
     end
 
+    # True on the thread that runs the handlers: an event waited for there
+    # can never be handled.
+    def on_handler_thread?
+      Thread.current.equal?(@handler_thread)
+    end
+
     def add_handler(handle, key, &block)
       prom = Promise.new
       @event_queue << [:add, [handle, key, block, prom]]

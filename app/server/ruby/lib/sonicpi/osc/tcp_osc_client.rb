@@ -130,6 +130,12 @@ module SonicPi
         @global_matcher = proc
       end
 
+      # True on the thread that reads the engine's messages: a reply waited
+      # for there can never be read.
+      def on_reader_thread?
+        Thread.current.equal?(@reader_thread)
+      end
+
       def connected?
         !!(@socket && !@socket.closed?)
       end

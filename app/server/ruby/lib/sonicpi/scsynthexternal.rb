@@ -106,6 +106,11 @@ module SonicPi
       end
     end
 
+    # True on the thread that reads the engine's messages (TcpOscClient).
+    def on_reader_thread?
+      !!@osc_server&.on_reader_thread?
+    end
+
     private
 
     def boot

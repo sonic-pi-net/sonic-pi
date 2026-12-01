@@ -34,6 +34,10 @@ module SonicPi
     # How long a command waits for its /done (or /fail) before it gives up.
     DONE_TIMEOUT = 5
 
+    # How long the check for a missing reply waits for its own answers, in
+    # seconds of audio (check_missing_reply).
+    MISSING_REPLY_CHECK = 1
+
     attr_accessor :current_node_id,  :debug, :mouse_y, :mouse_x, :control_delta, :scsynth_info
 
     attr_reader :version
@@ -135,8 +139,24 @@ module SonicPi
     # Returns the promise's value. Waits at most `seconds`, counting only
     # time while blocks render continuously (AudioSource#get), then raises
     # PromiseTimeoutError. With nil seconds, waits with no limit.
-    def wait_for_reply(prom, seconds)
+    #
+    # The error alone can't say why the reply is missing (#3605, #3617), so
+    # before it raises, check_missing_reply finds out and logs it in one line.
+    # If the reply comes during that check, it is returned after all.
+    # `awaiting` names the reply in that line, and `node` is the node it is
+    # about, if any.
+    def wait_for_reply(prom, seconds, awaiting = "a reply", node: nil)
       @audio.get(prom, seconds)
+    rescue PromiseTimeoutError
+      check_missing_reply(prom, seconds, awaiting, node)
+      return prom.get if prom.delivered?
+      raise
+    end
+
+    # Calls the block each time a reply is found missing, before the check
+    # sends anything. Tests use it.
+    def on_missing_reply(&blk)
+      @on_missing_reply = blk
     end
 
     # (Re)query the current World's config via the sonic-pi-server-info
@@ -156,7 +176,7 @@ module SonicPi
       end
       osc @osc_path_s_new, "sonic-pi-server-info", 1, 0, 0
       begin
-        server_info = wait_for_reply(info_prom, timeout)
+        server_info = wait_for_reply(info_prom, timeout, "/sonic-pi/server-info")
       ensure
         # The probe answers twice a second until it is freed, and only from
         # a running graph. Free it whether it answered or not: one left
@@ -243,7 +263,7 @@ module SonicPi
       osc @osc_path_notify, 1
 
       begin
-        wait_for_reply(prom, 5)
+        wait_for_reply(prom, 5, "/done for /notify")
       rescue
         STDOUT.puts "[notify] request_notifications timed out (no /done or 'already registered' /fail in 5s)"
         STDOUT.flush
@@ -751,7 +771,7 @@ module SonicPi
       end
       res = block.yield
       begin
-        pres = wait_for_reply(prom, DONE_TIMEOUT)
+        pres = wait_for_reply(prom, DONE_TIMEOUT, "/done for #{matchers[0]}")
       rescue PromiseTimeoutError
         @osc_events.rm_handler(@osc_path_done, handle)
         @osc_events.rm_handler("/fail", fail_handle) if fail_handle
@@ -772,8 +792,101 @@ module SonicPi
       end
       res = block.yield
       osc @osc_path_sync, id
-      wait_for_reply(prom, 10)
+      wait_for_reply(prom, 10, "/synced #{id}")
       res
+    end
+
+    # Logs, in one line, why a reply did not come:
+    #   - it came late, during this check;
+    #   - Spider itself kept it out: the wait ran on the thread that reads or
+    #     delivers SuperSonic's replies, or that thread is stuck;
+    #   - SuperSonic answers nothing, not even a /sync;
+    #   - it answers, and, for a node, has the node (the command ran, and only
+    #     its notification was lost) or doesn't (the command never ran).
+    # Waits at most MISSING_REPLY_CHECK seconds of audio for its own answers,
+    # and not through wait_for_reply, so a check never starts another.
+    def check_missing_reply(prom, seconds, awaiting, node)
+      head = "[reply] no #{awaiting} after #{'%g' % seconds}s of audio"
+      source = " (audio source: #{@audio.source || 'not yet known'})"
+      if @osc_events.on_handler_thread? || @scsynth.on_reader_thread?
+        puts "#{head}: it waited on the thread that delivers SuperSonic's replies, so none could reach it#{source}"
+        return
+      end
+      @on_missing_reply&.call
+      sync_id = @CURRENT_SYNC_ID.next
+      synced = Promise.new
+      found = Promise.new   # true: the node exists; false: SuperSonic has no such node
+      added = []
+      begin
+        add_check_handler(added, @osc_path_synced) do |payload|
+          next unless payload.to_a[0] == sync_id
+          synced.deliver! true
+          :remove_handler
+        end
+        # /n_query would say, but its /n_info goes only to registered clients,
+        # and a lost registration is one of the things to find. The tree comes
+        # back to whoever asked.
+        if node
+          add_check_handler(added, "/g_queryTree.reply") do |payload|
+            tree = payload.to_a
+            next unless tree[1] == 0
+            found.deliver!(tree_has_node?(tree, node), false)
+            :remove_handler
+          end
+        end
+      rescue PromiseTimeoutError
+        # what was added stays: removing it would wait on the same thread
+        puts "#{head}: Spider's event thread took no new handler within 5s, so no reply could reach it either#{source}"
+        return
+      end
+      osc "/g_queryTree", 0, 0 if node
+      osc @osc_path_sync, sync_id
+      answered = begin
+        @audio.get(synced, MISSING_REPLY_CHECK)
+        true
+      rescue PromiseTimeoutError
+        false
+      ensure
+        added.each { |address, key| @osc_events.rm_handler(address, key) }
+      end
+
+      line =
+        if prom.delivered?
+          "[reply] #{awaiting} came late, after #{'%g' % seconds}s of audio"
+        elsif !answered
+          "#{head}: SuperSonic didn't answer a /sync within #{MISSING_REPLY_CHECK}s of audio either"
+        elsif node.nil?
+          "#{head}: SuperSonic answers a /sync"
+        elsif !found.delivered?
+          "#{head}: SuperSonic answers a /sync but not a /g_queryTree"
+        elsif found.get
+          "#{head}: SuperSonic answers a /sync and has node #{node}, so the command ran and only its /n_go was lost"
+        else
+          "#{head}: SuperSonic answers a /sync but has no node #{node}, so the command never ran"
+        end
+      puts "#{line}#{source}"
+    rescue StandardError => e
+      puts "#{head}, and the check failed: #{e.class}: #{e.message}"
+    end
+
+    # Adds an event handler for check_missing_reply, and notes it in `added`
+    # for removal.
+    def add_check_handler(added, address, &blk)
+      key = @osc_events.gensym("/sonicpi/server/missing-reply")
+      @osc_events.add_handler(address, key, &blk)
+      added << [address, key]
+    end
+
+    # Whether a /g_queryTree.reply without controls (flag 0) has the node.
+    # After the flag, each node in turn is its id and its number of children,
+    # -1 for a synth, which is followed by its synthdef's name.
+    def tree_has_node?(tree, node)
+      i = 1
+      while i + 1 < tree.size
+        return true if tree[i] == node
+        i += tree[i + 1] == -1 ? 3 : 2
+      end
+      false
     end
 
     def status(timeout=nil)
@@ -789,7 +902,7 @@ module SonicPi
       with_server_sync do
         osc @osc_path_status
         begin
-          res = wait_for_reply(prom, timeout)
+          res = wait_for_reply(prom, timeout, "/status.reply")
         rescue PromiseTimeoutError
           @osc_events.rm_handler("/status.reply", key)
           return nil
