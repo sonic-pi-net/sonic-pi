@@ -1,0 +1,109 @@
+# What scripts/build.sh and scripts/release-mac.sh need before they build the Mac plugin, on a GitHub macOS runner:
+# the tools, SuperSonic's client, the tutorial, the runtime and the page. One set of steps for the Plugin workflow's
+# Mac build and for its release, so a release is built exactly as CI builds every push. Run it after checkout (with
+# submodules). The versions are the workflow's (.github/workflows/plugin.yml env), passed in, so they are named in one
+# place.
+#
+# The runtime is the whole of scripts/build-runtime.sh, the wasm runtime included, not --native alone: only then does
+# the page build copy in the share link's codec (sp_share), samples.json and the random tables
+# (lib/runtime-assets.mjs copyRuntime), which the plugin's page uses.
+name: Plugin Mac page
+description: Tools, SuperSonic's client, the tutorial, the runtime and the page, for building the Mac plugin.
+
+inputs:
+  rust-nightly:
+    description: The nightly Rust SuperSonic's web build asks for by name.
+    required: true
+  wasm-bindgen:
+    description: wasm-bindgen-cli version.
+    required: true
+  supersonic-emsdk:
+    description: The Emscripten version SuperSonic's web build is made with.
+    required: true
+  web-emsdk:
+    description: The Emscripten version the web's wasm (the runtime and the share link's codec) is built with.
+    required: true
+  universal:
+    description: Add Rust stable's x86_64-apple-darwin target too, for scripts/build.sh --universal.
+    default: "false"
+  cache-mruby:
+    description: Reuse an earlier run's build of mruby. A release says false, so everything it signs is built from its own commit.
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - uses: ruby/setup-ruby@v1
+      with:
+        ruby-version: "3.2"     # rake builds mruby; qt-doc.rb writes the tutorial the page shows
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "22"
+        cache: npm
+        cache-dependency-path: app/web/package-lock.json
+
+    # Two Rust toolchains: the nightly SuperSonic's web build asks for by name, then stable, which is installed last so
+    # that it is the default and the plugin is built with it.
+    - name: Rust nightly, for SuperSonic's web build
+      uses: dtolnay/rust-toolchain@master
+      with:
+        toolchain: ${{ inputs.rust-nightly }}
+        targets: wasm32-unknown-unknown,wasm32-unknown-emscripten
+        components: rust-src
+    - name: Rust stable, for the plugin
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        targets: ${{ inputs.universal == 'true' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+    - name: wasm-bindgen
+      uses: taiki-e/install-action@v2
+      with:
+        tool: wasm-bindgen-cli@${{ inputs.wasm-bindgen }}
+    - name: Emscripten ${{ inputs.supersonic-emsdk }}, for SuperSonic's web build
+      uses: emscripten-core/setup-emsdk@v16
+      with:
+        version: ${{ inputs.supersonic-emsdk }}
+        actions-cache-folder: emsdk-cache
+
+    - name: SuperSonic's client, from the engine's own checkout
+      shell: bash
+      working-directory: app/external/supersonic
+      run: |
+        npm install
+        ./scripts/build-web.sh --release
+
+    # The web's own Emscripten, as web.yml installs it, kept off PATH: the runtime's step below puts it first for
+    # itself, with its own config, so SuperSonic's Emscripten above can't be picked up instead.
+    - name: Emscripten ${{ inputs.web-emsdk }}, for the runtime and the share link's codec
+      shell: bash
+      env:
+        WEB_EMSDK_VERSION: ${{ inputs.web-emsdk }}
+      run: |
+        git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk-web"
+        "$RUNNER_TEMP/emsdk-web/emsdk" install "$WEB_EMSDK_VERSION"
+        "$RUNNER_TEMP/emsdk-web/emsdk" activate "$WEB_EMSDK_VERSION"
+
+    - id: pins
+      shell: bash
+      run: echo "mruby=$(git rev-parse HEAD:app/web/runtime/mruby)" >> "$GITHUB_OUTPUT"
+    - name: Cache mruby
+      if: inputs.cache-mruby == 'true'
+      uses: actions/cache@v4
+      with:
+        path: app/web/build/mruby
+        # everything mruby is built from (app/web/scripts/build-runtime.sh, FROM), the gems it compiles in included,
+        # and the Emscripten its wasm build is made with
+        key: mruby-${{ runner.os }}-${{ steps.pins.outputs.mruby }}-${{ inputs.web-emsdk }}-${{ hashFiles('app/web/runtime/build_config.rb', 'app/web/runtime/mruby-patches/**', 'app/web/runtime/mrbgems/**') }}
+    - name: The tutorial, from the documentation in this repository
+      shell: bash
+      working-directory: app/server/ruby
+      run: |
+        ruby bin/qt-doc.rb
+        ruby bin/web-tutorial.rb
+    - name: The runtime and the page
+      shell: bash
+      working-directory: app/web
+      run: |
+        npm ci
+        PATH="$RUNNER_TEMP/emsdk-web/upstream/emscripten:$PATH" EM_CONFIG="$RUNNER_TEMP/emsdk-web/.emscripten" \
+          scripts/build-runtime.sh
+        node scripts/build-app.mjs
