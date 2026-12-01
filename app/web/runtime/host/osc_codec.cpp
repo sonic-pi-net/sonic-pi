@@ -125,7 +125,14 @@ void write(::osc::OutboundPacketStream& s, const Value& v)
     case Value::Double: s << v.d; break;
     case Value::TimeTag: s << ::osc::TimeTag(ntpToTimetag(v.d)); break;
     case Value::String: s << v.s.c_str(); break;
-    case Value::Blob: s << ::osc::Blob(v.b.data(), static_cast<::osc::osc_bundle_element_size_t>(v.b.size())); break;
+    case Value::Blob:
+    {
+        // An empty blob's data() can be null, and oscpack copies a blob with memcpy, which must never be given a null
+        // pointer, even to copy nothing (undefined behaviour, which UBSan reports where the C library says so: glibc).
+        static const uint8_t none = 0;
+        s << ::osc::Blob(v.b.empty() ? &none : v.b.data(), static_cast<::osc::osc_bundle_element_size_t>(v.b.size()));
+        break;
+    }
     case Value::True: s << true; break;
     case Value::False: s << false; break;
     case Value::Nil: s << ::osc::OscNil; break;
