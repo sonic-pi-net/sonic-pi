@@ -6,8 +6,12 @@
 # here from the same checkout as the engine and not taken from a release.
 name: Plugin
 
+# Every branch push that touches the plugin, and every plugin-v<version> tag, which also makes a release (the
+# release-windows job). GitHub doesn't apply path filters to tags, so a release tag always runs.
 on:
   push:
+    branches: ["**"]
+    tags: ["plugin-v*"]
     paths: ["app/plugin/**", "app/web/**", "app/sharelink/**", "app/external/supersonic", "etc/synthdefs/compiled/**", "etc/samples/**", "etc/buffers/**", ".gitattributes", ".github/workflows/plugin.yml", ".github/actions/plugin-windows-tools/**"]
   pull_request:
     paths: ["app/plugin/**", "app/web/**", "app/sharelink/**", "app/external/supersonic", "etc/synthdefs/compiled/**", "etc/samples/**", "etc/buffers/**", ".gitattributes", ".github/workflows/plugin.yml", ".github/actions/plugin-windows-tools/**"]
@@ -223,6 +227,109 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: plugin-logs-windows-${{ runner.arch }}
+          path: |
+            ~/AppData/Local/Sonic Pi/Logs/
+            app/web/build/runtime/mruby-build.log
+
+  # A Windows release, made from a plugin-v<version> tag. Only the repository's admins can create one, under the
+  # "Plugin release tags" ruleset. It waits for the lockdown test and both Windows builds above, so nothing gets signed
+  # while a test is red. It then runs in the release environment, which waits for a reviewer's approval and is the
+  # only place that can sign as Sonic Pi Ltd. Signing uses Azure Artifact Signing, signed in with the short-lived
+  # token GitHub gives the job, so no secret is stored. It builds the release bundle (x64 and arm64) the same way the
+  # windows job does, but without reusing an earlier run's mruby, so everything it signs is built from the tagged
+  # commit. Then it signs the bundle, the installer and the installer's uninstaller, and attests the installer:
+  #   gh attestation verify <installer> --repo sonic-pi-net/sonic-pi
+  # Anyone signed in to GitHub can download this repository's artifacts, so it uploads the installer only encrypted
+  # to the release key (scripts/seal-release.sh says how to open it).
+  release-windows:
+    name: release · Windows
+    if: startsWith(github.ref, 'refs/tags/plugin-v')
+    needs: [lockdown, windows]
+    runs-on: windows-11-arm
+    timeout-minutes: 150
+    environment: release
+    permissions:
+      contents: read
+      id-token: write       # the token Azure's sign-in and the attestation take in place of a secret
+      attestations: write
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Long paths for git
+        run: git config --system core.longpaths true
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      # plugin-v<version>, or plugin-v<version>-<anything> for a trial (plugin-v1.0.2-rc.1), where <version> is
+      # app/plugin/Cargo.toml's: the version the plugin tells a host, and the one in the installer's name.
+      - name: The tag names the plugin's version
+        working-directory: app/plugin
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"$' | Select-Object -First 1).Matches[0].Groups[1].Value
+          if ($env:TAG -notmatch "^plugin-v$([regex]::Escape($version))(-.+)?$") { Write-Error "the tag is $env:TAG, but app/plugin/Cargo.toml says $version"; exit 1 }
+          "PLUGIN_VERSION=$version" >> $env:GITHUB_ENV
+
+      - uses: ./.github/actions/plugin-windows-tools
+        with:
+          ruby: "3.4"       # the windows job's Arm64 entry
+          rust-nightly: ${{ env.RUST_NIGHTLY }}
+          wasm-bindgen: ${{ env.WASM_BINDGEN_VERSION }}
+          share-emsdk: ${{ env.SHARE_EMSDK_VERSION }}
+          cache-mruby: "false"
+      - name: WebView2
+        run: app/plugin/scripts/ci-webview2.ps1
+
+      # The app has the right to sign with the signing account and nothing else, and has no role on the subscription.
+      - name: Sign in to Azure as the release app
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+      - name: Azure's signing module
+        run: Install-Module -Name ArtifactSigning -RequiredVersion 0.1.8 -Force -Repository PSGallery -Scope CurrentUser
+
+      - name: Build, test, sign and package
+        working-directory: app/plugin
+        env:
+          ARTIFACT_SIGNING_ENDPOINT: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          ARTIFACT_SIGNING_ACCOUNT: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          ARTIFACT_SIGNING_PROFILE: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+        run: ./scripts/build-windows.ps1 -Arch x64,arm64 -Test -AzureSign -Installer
+      - name: pluginval, on the signed bundle
+        working-directory: app/plugin
+        shell: bash
+        run: scripts/ci-pluginval-windows.sh "dist/Sonic Pi.vst3"
+
+      - name: Attest the installer
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: app/plugin/dist/Sonic-Pi-Plugin-${{ env.PLUGIN_VERSION }}-windows-setup.exe
+      - name: Encrypt to the release key
+        working-directory: app/plugin
+        shell: bash
+        run: |
+          scripts/seal-release.sh "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-windows" "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-windows-setup.exe"
+          sha256sum "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-windows-setup.exe"
+      - name: Upload, encrypted
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sonic-Pi-Plugin-${{ env.PLUGIN_VERSION }}-windows-sealed
+          path: |
+            app/plugin/dist/Sonic-Pi-Plugin-${{ env.PLUGIN_VERSION }}-windows.tar.enc
+            app/plugin/dist/Sonic-Pi-Plugin-${{ env.PLUGIN_VERSION }}-windows.key.enc
+          if-no-files-found: error
+
+      - name: The plugin's own logs, on a failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-logs-release-windows
           path: |
             ~/AppData/Local/Sonic Pi/Logs/
             app/web/build/runtime/mruby-build.log

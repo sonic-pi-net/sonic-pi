@@ -7,8 +7,12 @@
 # checked on every OS Sonic Pi ships on.
 name: Web
 
+# GitHub doesn't apply path filters to tags, so every tag push used to start this too. A plugin release tag
+# (plugin-v*) is the Plugin workflow's alone.
 on:
   push:
+    branches: ["**"]
+    tags-ignore: ["plugin-v*"]
     paths: ["app/web/**", "app/sharelink/**", "app/server/ruby/lib/**", "etc/**", ".github/workflows/web.yml"]
   pull_request:
     paths: ["app/web/**", "app/sharelink/**", "app/server/ruby/lib/**", "etc/**", ".github/workflows/web.yml"]
