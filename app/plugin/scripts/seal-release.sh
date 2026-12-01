@@ -26,10 +26,13 @@ shift
 [ $# -gt 0 ] || { echo "seal-release: no files to seal" >&2; exit 1; }
 pub="$(cd "$(dirname "$0")/../../.." && pwd)/.github/plugin-release.pub"
 [ -f "$pub" ] || { echo "seal-release: no release key at $pub" >&2; exit 1; }
+# On Windows, openssl is a Windows program: give it the key's path in Windows form.
+if command -v cygpath > /dev/null 2>&1; then pub="$(cygpath -m "$pub")"; fi
 
-key="$(mktemp)"
-trap 'rm -f "$key"' EXIT
-openssl rand -hex 32 > "$key"
+# The archive's key: 32 random bytes as hex, kept in this process. openssl gets it in an environment variable and on
+# stdin, not as a file. On Windows, Git Bash converts a path passed as an argument, but not one inside "file:…", and
+# the Windows openssl couldn't open the temporary file that way (the first Windows release, plugin-v1.0.2-rc.1).
+key="$(openssl rand -hex 32)"
 # Each file by its name only, so the archive unpacks flat wherever it's opened. Each -C by its absolute path: tar
 # takes a relative one from the folder the -C before it changed to.
 args=()
@@ -37,6 +40,7 @@ for f in "$@"; do
   [ -f "$f" ] || { echo "seal-release: no file $f" >&2; exit 1; }
   args+=(-C "$(cd "$(dirname "$f")" && pwd)" "$(basename "$f")")
 done
-tar cf - "${args[@]}" | openssl enc -aes-256-cbc -pbkdf2 -pass "file:$key" -out "$out.tar.enc"
-openssl pkeyutl -encrypt -pubin -inkey "$pub" -in "$key" -out "$out.key.enc"
+tar cf - "${args[@]}" | SEAL_KEY="$key" openssl enc -aes-256-cbc -pbkdf2 -pass env:SEAL_KEY -out "$out.tar.enc"
+# With its newline, as `openssl rand -hex` writes it: the key.bin a reader decrypts is then one line, as -pass file: reads it.
+printf '%s\n' "$key" | openssl pkeyutl -encrypt -pubin -inkey "$pub" -out "$out.key.enc"
 echo "seal-release: $# file(s) sealed as $out.tar.enc + $out.key.enc"
