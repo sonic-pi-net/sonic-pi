@@ -883,7 +883,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 0.7568,
+      "t": 0.752308,
       "thread": "0.0.6",
       "name": "live_loop_arp",
       "synth": "sonic-pi-fx_echo",
@@ -1109,7 +1109,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 0.9278,
+      "t": 0.925385,
       "thread": "0.0.6",
       "name": "live_loop_arp",
       "synth": "sonic-pi-fx_echo",
@@ -1271,7 +1271,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 1.1035,
+      "t": 1.098462,
       "thread": "0.0.6",
       "name": "live_loop_arp",
       "synth": "sonic-pi-fx_echo",
@@ -1433,7 +1433,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 1.2766,
+      "t": 1.271538,
       "thread": "0.0.6",
       "name": "live_loop_arp",
       "synth": "sonic-pi-fx_echo",
@@ -1637,7 +1637,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 1.4496,
+      "t": 1.444615,
       "thread": "0.0.6",
       "name": "live_loop_arp",
       "synth": "sonic-pi-fx_echo",
@@ -1821,7 +1821,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 1.6233,
+      "t": 1.617692,
       "thread": "0.0.6",
       "name": "live_loop_arp",
       "synth": "sonic-pi-fx_echo",
@@ -2005,7 +2005,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 1.7942,
+      "t": 1.790769,
       "thread": "0.0.6",
       "name": "live_loop_arp",
       "synth": "sonic-pi-fx_echo",
@@ -2231,7 +2231,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 1.9666,
+      "t": 1.963846,
       "thread": "0.0.6",
       "name": "live_loop_arp",
       "synth": "sonic-pi-fx_echo",
@@ -2393,7 +2393,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 2.141,
+      "t": 2.136923,
       "thread": "0.0.6",
       "name": "live_loop_arp",
       "synth": "sonic-pi-fx_echo",
@@ -2619,7 +2619,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 2.3151,
+      "t": 2.31,
       "thread": "0.0.6",
       "name": "live_loop_arp",
       "synth": "sonic-pi-fx_echo",
@@ -2781,7 +2781,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 2.4867,
+      "t": 2.483077,
       "thread": "0.0.6",
       "name": "live_loop_arp",
       "synth": "sonic-pi-fx_echo",
@@ -2965,7 +2965,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 2.6615,
+      "t": 2.656154,
       "thread": "0.0.6",
       "name": "live_loop_arp",
       "synth": "sonic-pi-fx_echo",
@@ -3169,7 +3169,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 2.8342,
+      "t": 2.829231,
       "thread": "0.0.6",
       "name": "live_loop_arp",
       "synth": "sonic-pi-fx_echo",
@@ -3331,7 +3331,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 3.008,
+      "t": 3.002308,
       "thread": "0.0.6",
       "name": "live_loop_arp",
       "synth": "sonic-pi-fx_echo",
@@ -3493,7 +3493,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 3.1809,
+      "t": 3.175385,
       "thread": "0.0.6",
       "name": "live_loop_arp",
       "synth": "sonic-pi-fx_echo",
@@ -3719,7 +3719,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 3.3543,
+      "t": 3.348462,
       "thread": "0.0.6",
       "name": "live_loop_arp",
       "synth": "sonic-pi-fx_echo",
@@ -3862,7 +3862,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 3.5281,
+      "t": 3.521538,
       "thread": "0.0.6",
       "name": "live_loop_arp",
       "synth": "sonic-pi-fx_echo",
@@ -4138,7 +4138,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 3.7001,
+      "t": 3.694615,
       "thread": "0.0.6",
       "name": "live_loop_arp",
       "synth": "sonic-pi-fx_echo",
@@ -4342,7 +4342,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 3.873,
+      "t": 3.867692,
       "thread": "0.0.6",
       "name": "live_loop_arp",
       "synth": "sonic-pi-fx_echo",
@@ -4354,7 +4354,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 3.8927,
+      "t": 3.892192,
       "thread": "0.0.4",
       "name": "live_loop_hhc2",
       "synth": "sonic-pi-fx_scope_out",
@@ -4366,7 +4366,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 3.9066,
+      "t": 3.903846,
       "thread": "0.0.0",
       "name": "live_loop_met1",
       "synth": "sonic-pi-fx_scope_out",
@@ -4378,7 +4378,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 3.9094,
+      "t": 3.90587,
       "thread": "0.0.2",
       "name": "live_loop_clap",
       "synth": "sonic-pi-fx_scope_out",

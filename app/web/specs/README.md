@@ -59,10 +59,9 @@ the oracle again, which proves the specs are deterministic.
   sound the block's own thread made has ended (a nested fx when it is freed),
   plus its kill_delay, heard at that moment (so less the default schedule-ahead,
   as above). Sonic Pi measures all of that on the wall clock, where
-  a sleep wakes 0.2s early and one under 0.2s from now does not sleep, so the
-  oracle's `fx_free` is a few milliseconds late on the time meant, and
-  `check.rb` matches its `t` within 0.03s. A spec should keep those moments
-  clear of a sleep's 0.2s boundary, and of a horizon.
+  a sleep wakes 0.2s early and one under 0.2s from now does not sleep; the
+  oracle runs it on its own clock (`oracle/harness/clock.rb`), so the time is
+  exact. A spec should keep those moments clear of a horizon.
 * `loop_move` is the runtime's own, never the oracle's: a running `live_loop`
   run again from inside another `with_fx` (or from outside any) moves there,
   as in Tau, where Sonic Pi leaves it where it is. `loop` is the loop's
@@ -74,9 +73,8 @@ the oracle again, which proves the specs are deterministic.
   `check.rb` reports differences in it but only fails on them with
   `STRICT_LOG=1`.
 
-Programs run in real time in the oracle, so keep each one under about two
-seconds of logical time. Avoid anything that depends on the wall clock, the
-machine, or an audio device.
+Keep each program under about two seconds of logical time, and avoid anything
+that depends on the wall clock, the machine, or an audio device.
 
 A sample that is not loaded yet is triggered from a helper thread Sonic Pi
 spawns for the load (its path is a child of the caller's), and until that

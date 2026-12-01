@@ -45,7 +45,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 7.5066,
+      "t": 7.5,
       "thread": "0.0.0",
       "name": "",
       "synth": "sonic-pi-fx_reverb",

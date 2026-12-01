@@ -18,8 +18,7 @@ A recording is the OSC the engine is sent: which synth, which opts, at which
 moment. If two runtimes send the same OSC, they make the same sound.
 
 There are over 500 specs, covering threads, time, samples, fx, the random system,
-ticks, MIDI, tempo and whole tracks. They run in real time in the oracle, so
-keep a new one under about two seconds.
+ticks, MIDI, tempo and whole tracks. Keep a new one under about two seconds.
 
 The rules an opt has to keep live in one file, the server's own
 `validation.rb`. The server reads it, and the runtime is built from it, so
@@ -75,11 +74,6 @@ ruby scripts/gen-editor-data.rb              # what the editor knows: completion
 node scripts/gen-example-specs.mjs           # the app's examples as specs
 node scripts/gen-shortcuts.mjs               # the keyboard shortcuts, read from the GUI's source
 ```
-
-Two specs are marked `# racy:`. A sample played before it has finished
-loading comes from the loader's thread rather than the calling one, so the
-server can record the same program two ways. `check.rb` runs those again
-before believing a failure, and only when it is the server being rerun.
 
 ## What is where
 

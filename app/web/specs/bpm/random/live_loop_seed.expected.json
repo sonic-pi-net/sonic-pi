@@ -2,7 +2,7 @@
   "events": [
     {
       "kind": "fx_free",
-      "t": -0.0289,
+      "t": -0.05,
       "thread": "0.0.0",
       "name": "live_loop_r",
       "synth": "sonic-pi-fx_scope_out",

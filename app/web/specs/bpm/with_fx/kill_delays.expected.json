@@ -97,7 +97,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 0.5054,
+      "t": 0.5,
       "thread": "0.0",
       "name": "",
       "synth": "sonic-pi-fx_ping_pong",
@@ -109,7 +109,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 0.6313,
+      "t": 0.625,
       "thread": "0.0",
       "name": "",
       "synth": "sonic-pi-fx_gverb",
@@ -121,7 +121,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 1.631,
+      "t": 1.625,
       "thread": "0.0",
       "name": "",
       "synth": "sonic-pi-fx_reverb",

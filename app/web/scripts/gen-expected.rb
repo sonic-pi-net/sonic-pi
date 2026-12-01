@@ -1,7 +1,7 @@
 #!/usr/bin/env ruby
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Generates <spec>.expected.json beside every spec by running it through the
-# oracle, in parallel. Specs run in real time, so keep them short.
+# oracle, in parallel.
 #
 #   scripts/gen-expected.rb                 # every spec
 #   scripts/gen-expected.rb specs/sample    # one directory, or files

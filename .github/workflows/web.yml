@@ -269,9 +269,8 @@ jobs:
   #
   # Runs every spec on the real Ruby server to check the recorded traces still match what the server does. A
   # change to the server's behaviour fails here on purpose: the runtime and the recorded traces have to be
-  # updated together. A spec that is racy on the server says so in its header and is retried before it counts
-  # as a failure. FREE_TOLERANCE is raised because an fx's free is timed by the wall clock, not logical time, and
-  # a busy CI runner runs later than a laptop.
+  # updated together. The server runs on the oracle's own clock (oracle/harness/clock.rb), not the wall clock, so a
+  # busy runner checks the same traces as a laptop.
   oracle:
     name: Specs re-run on the Ruby server
     runs-on: ubuntu-latest
@@ -286,7 +285,7 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y cmake libsndfile1-dev
           scripts/build-oracle.sh
-      - run: FREE_TOLERANCE=0.5 ruby scripts/check.rb
+      - run: ruby scripts/check.rb
       # The same two specs with a slow machine's thread order forced: the parent pauses after starting each thread
       # (ORACLE_SLOW_PARENT). The oracle starts a new thread only once its parent sleeps, syncs or ends, so the trace
       # mustn't change (oracle/harness/oracle.rb, Lang#in_thread).

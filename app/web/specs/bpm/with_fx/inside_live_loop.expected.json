@@ -51,7 +51,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 0.3816,
+      "t": 0.375,
       "thread": "0.0.0",
       "name": "live_loop_a",
       "synth": "sonic-pi-fx_level",
@@ -99,7 +99,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 0.882,
+      "t": 0.875,
       "thread": "0.0.0",
       "name": "live_loop_a",
       "synth": "sonic-pi-fx_level",
@@ -147,7 +147,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 1.3793,
+      "t": 1.375,
       "thread": "0.0.0",
       "name": "live_loop_a",
       "synth": "sonic-pi-fx_level",
@@ -195,7 +195,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 1.8803,
+      "t": 1.875,
       "thread": "0.0.0",
       "name": "live_loop_a",
       "synth": "sonic-pi-fx_level",
@@ -243,7 +243,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 2.38,
+      "t": 2.375,
       "thread": "0.0.0",
       "name": "live_loop_a",
       "synth": "sonic-pi-fx_level",
@@ -291,7 +291,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 2.8763,
+      "t": 2.875,
       "thread": "0.0.0",
       "name": "live_loop_a",
       "synth": "sonic-pi-fx_level",

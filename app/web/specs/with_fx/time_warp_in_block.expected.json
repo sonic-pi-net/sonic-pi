@@ -33,7 +33,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 1.5026,
+      "t": 1.5,
       "thread": "0.0",
       "name": "",
       "synth": "sonic-pi-fx_echo",

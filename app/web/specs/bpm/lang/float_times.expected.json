@@ -104,7 +104,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 3.0101,
+      "t": 3.0,
       "thread": "0.0",
       "name": "",
       "synth": "sonic-pi-fx_echo",

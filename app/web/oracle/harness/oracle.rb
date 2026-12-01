@@ -6,11 +6,12 @@
 #
 #   ruby oracle/harness/oracle.rb program.rb        # JSON trace on stdout
 #
-# Time is Sonic Pi's spider time (seconds, exact rationals) and beat, so the
-# trace is deterministic apart from the order of events at one identical
-# instant, which the comparison sorts.
+# Time is Sonic Pi's spider time (seconds, exact rationals) and beat, on the
+# oracle's own clock (clock.rb), so the trace is deterministic apart from the
+# order of events at one identical instant, which the comparison sorts.
 require 'json'
 require 'set'
+require_relative "clock"   # before Sonic Pi's code, so every thread it starts runs on the oracle's clock
 
 SP_RUBY = File.expand_path("../../../../app/server/ruby", __dir__)
 $LOAD_PATH.unshift File.join(SP_RUBY, "lib")
@@ -30,26 +31,21 @@ require File.join(SP_RUBY, "lib/sonicpi/samplebuffer")
 
 # Sonic Pi finds aubio_onset in its own build output; ours is built by
 # scripts/build-oracle.sh into oracle/bin, and the submodule stays untouched.
+# Native's wait_for_threads sleeps a millisecond before every read of the timeline, so that its real threads can
+# write first. On the oracle's clock that millisecond would be time the program never asked for: an fx freed a
+# millisecond later for every read before it. So here it is a yield: every thread due now goes first, and no time
+# passes. The runtime has nothing to wait for (runtime/lib/sonic_pi/cue_history.rb).
+class SonicPi::EventHistory
+  def wait_for_threads(_vt) = (Oracle::Clock.yield_now; true)
+end
+
 module SonicPi::Paths
   def self.aubio_onset_path = File.expand_path("../bin/aubio_onset", __dir__)
 end
 
+module Oracle; end
 # Frame count, channels and rate from a sound file's header: FLAC STREAMINFO
 # or a RIFF WAVE fmt/data pair. No decoder, no external tool.
-# Sonic Pi keeps logical time as a float of the wall clock, about 1.8e9 s
-# since 1970, where a double cannot hold a microsecond: each sleep rounds
-# away a quarter of one, and a trace drifts by a millionth of a second every
-# few beats. That is the size of the clock, not the language, so the
-# oracle's clock starts near zero: Time.now counts from just before the
-# harness started. The runtime only ever subtracts and compares clock
-# readings, so nothing else it does changes.
-ORACLE_CLOCK_EPOCH = Time.now.to_i - 10
-class << Time
-  alias_method :__oracle_real_now, :now
-  def now(*args, **kw) = __oracle_real_now(*args, **kw) - ORACLE_CLOCK_EPOCH
-end
-
-module Oracle; end
 module Oracle::AudioMeta
   def self.read(path)
     File.open(path, "rb") do |f|
@@ -297,14 +293,12 @@ module Oracle
     end
 
     # The fx's group is freed (with_fx's GC thread, off any Sonic Pi thread):
-    # recorded at the wall clock's moment, as logical time from the job's
-    # start, and the fx ends when the scheduled free reaches the engine.
-    # The wall clock is a few milliseconds late on the time the runtime meant,
-    # so check.rb matches a free's time within a tolerance (specs/README.md).
+    # recorded at the clock's moment (clock.rb), as logical time from the
+    # job's start, and the fx ends when the scheduled free reaches the engine.
     def group_killed(group)
       fx = group.fx or return
       now = Time.now.to_f
-      rec = { kind: :fx_free, t: (now - fx[:start] - SonicPi::DEFAULT_SCHED_AHEAD).round(4), thread: fx[:ref][:thread], name: fx[:name], synth: fx[:ref][:synth], of: fx[:ref] }   # heard now: in the trace's frame (record), less the default
+      rec = { kind: :fx_free, t: (now - fx[:start] - SonicPi::DEFAULT_SCHED_AHEAD).round(6), thread: fx[:ref][:thread], name: fx[:name], synth: fx[:ref][:synth], of: fx[:ref] }   # heard now: in the trace's frame (record), less the default
       @mu.synchronize { @events << rec; @pending_fx -= 1 }
       end_node_at(fx[:node], now + SonicPi::DEFAULT_SCHED_AHEAD)
     end
@@ -445,18 +439,19 @@ module Oracle
     # The order a new thread starts in, as the runtime starts it (Scheduler#spawn), so a trace doesn't depend on which of
     # two real threads the machine happens to run first:
     #   - a thread from in_thread (or at) runs first, until its code sleeps, syncs or returns, and then its parent
-    #     goes on
-    #     (specs/in_thread/returns_immediately.rb);
+    #     goes on (specs/in_thread/returns_immediately.rb);
     #   - a live_loop's thread waits until its parent's code sleeps, syncs or returns: in Sonic Pi it sets up its fx
     #     first, so the parent goes on before the loop's body runs (specs/in_thread/live_loop_duplicate.rb).
     # Native itself runs the two at once, and nearly always in these orders. On a slow machine it could take the other,
     # and the trace changed: two live_loops of one name traced the first body (60) or the second (72) by chance. The
-    # run's own top-level thread, which __spider_eval starts with __in_thread, starts at once, as before.
+    # oracle's clock (clock.rb) fixes when things happen, not which of two running threads goes first, so this does.
+    # The run's own top-level thread, which __spider_eval starts with __in_thread, starts at once, as before.
     GATE_MU = Mutex.new
     GATE_CV = ConditionVariable.new
 
     # For checking these orders hold: the parent of a new thread pauses this long in real time (seconds) after starting
-    # it, as a slow machine might, before its next line. web.yml's oracle job runs the live_loop_duplicate specs with it.
+    # it, as a slow machine might, before its next line; the oracle's clock doesn't move meanwhile, as on a slow machine
+    # the work takes the time. web.yml's oracle job runs the live_loop_duplicate specs with it.
     SLOW_PARENT = ENV["ORACLE_SLOW_PARENT"]&.to_f
 
     def live_loop(*args, &block)
@@ -472,15 +467,15 @@ module Oracle
         parent[:oracle_defer] = nil
         seen = __oracle_turns(parent)
         held = proc do |*args|
-          __oracle_wait_until { !parent.alive? || __oracle_turns(parent) != seen }
+          __oracle_wait_until { Oracle::Clock.exited?(parent) || __oracle_turns(parent) != seen }
           block.call(*args)
         end
         t = super(*opts, &held)
       else
         t = super
-        __oracle_wait_until { !t.alive? || __oracle_turns(t) > 0 } if t   # nil: a thread of that name already runs
+        __oracle_wait_until { Oracle::Clock.exited?(t) || __oracle_turns(t) > 0 } if t   # nil: a thread of that name already runs
       end
-      Kernel.sleep(SLOW_PARENT) if SLOW_PARENT
+      Oracle::Clock.real_sleep(SLOW_PARENT) if SLOW_PARENT
       t
     end
 
@@ -505,10 +500,11 @@ module Oracle
     # read while GATE_MU is held (__oracle_wait_until), or where a stale count only means another look
     def __oracle_turns(t) = t[:oracle_turns] || 0
 
-    # A thread killed before its code returns (a stop from another run) never ends its turn, so the wait also asks
-    # whether it is still alive, which nothing signals: hence the 10 ms polls.
+    # A thread stopped before its code returns (a stop from another run) never ends its turn, so its end lets a waiting
+    # thread go on too.
+    Oracle::Clock.on_exit { GATE_MU.synchronize { GATE_CV.broadcast } }
     def __oracle_wait_until(&ready)
-      GATE_MU.synchronize { GATE_CV.wait(GATE_MU, 0.01) until ready.call }
+      GATE_MU.synchronize { GATE_CV.wait(GATE_MU) until ready.call }
     end
 
     def __oracle_turn_ends!
@@ -703,6 +699,7 @@ module Oracle
     # final logical instant; give the slowest of them time to land.
     sleep 1.0
     messages << lang.msg_queue.pop(true) until lang.msg_queue.empty?
+    Oracle::Clock.freeze!
     trace(studio, messages, horizon)
   end
 

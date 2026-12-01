@@ -130,31 +130,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 1.2536,
-      "thread": "0.0",
-      "name": "",
-      "synth": "sonic-pi-fx_panslicer",
-      "of": {
-        "t": 0.0,
-        "thread": "0.0",
-        "synth": "sonic-pi-fx_panslicer"
-      }
-    },
-    {
-      "kind": "fx_free",
-      "t": 1.2537,
-      "thread": "0.0",
-      "name": "",
-      "synth": "sonic-pi-fx_wobble",
-      "of": {
-        "t": 0.0,
-        "thread": "0.0",
-        "synth": "sonic-pi-fx_wobble"
-      }
-    },
-    {
-      "kind": "fx_free",
-      "t": 1.263,
+      "t": 1.25,
       "thread": "0.0",
       "name": "",
       "synth": "sonic-pi-fx_slicer",
@@ -166,7 +142,31 @@
     },
     {
       "kind": "fx_free",
-      "t": 2.2536,
+      "t": 1.25,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-fx_panslicer",
+      "of": {
+        "t": 0.0,
+        "thread": "0.0",
+        "synth": "sonic-pi-fx_panslicer"
+      }
+    },
+    {
+      "kind": "fx_free",
+      "t": 1.25,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-fx_wobble",
+      "of": {
+        "t": 0.0,
+        "thread": "0.0",
+        "synth": "sonic-pi-fx_wobble"
+      }
+    },
+    {
+      "kind": "fx_free",
+      "t": 2.25,
       "thread": "0.0",
       "name": "",
       "synth": "sonic-pi-fx_echo",

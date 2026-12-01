@@ -30,7 +30,7 @@ def double_tempo(src, rel)
       "#{$1}#{$2}#{n}"
     end
   end
-  # the spec's own comments as they are (its description, horizon, racy note: nothing moved, nothing joined), and the
+  # the spec's own comments as they are (its description and horizon: nothing moved, nothing joined), and the
   # tempo on one line of its own that says what it is, so the program keeps the same line numbers as it always has
   [*head, "use_bpm 120   # at twice the tempo: #{rel}\n", *body].join
 end

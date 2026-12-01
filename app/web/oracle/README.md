@@ -16,18 +16,20 @@ runtime at it, so the submodule stays untouched.
 (the runtime modules mixed into one object) but with a recording studio in
 place of `SonicPi::Studio`: every synth trigger and sample load is recorded
 with the thread's logical time, beat and spawn path; nothing is sent
-anywhere. Programs run as real Sonic Pi jobs, so `sleep` really sleeps and
-threads are real threads; the trace records logical time only, which is why
+anywhere. Programs run as real Sonic Pi jobs on real threads, but on the
+oracle's own clock (`harness/clock.rb`): time moves on only when every thread
+is waiting, so a `sleep` takes no real time, and a slow or busy machine gives
+the same trace as any other. The trace records logical time only, which is why
 it is the same from run to run. The Link stand-in is a steady 60 bpm
 timeline whose beat 0 is the run's start. Sample metadata (frames, channels,
 rate) is read from the FLAC or WAV header, so no decoder or tool is needed.
 
 What the trace contains and how specs use it: `../specs/README.md`.
 
-The harness starts the wall clock near zero. Sonic Pi takes logical time
-from `Time.now.to_f`, about 1.8e9 seconds, where a double cannot hold a
-microsecond, so every sleep rounds away a quarter of one and a trace drifts
-by a millionth of a second every few beats. The runtime only subtracts and
-compares clock readings, so a clock that counts from just before the harness
-started changes nothing but that noise.
+The clock starts at 10 seconds. Sonic Pi takes logical time from
+`Time.now.to_f`, and at today's date, about 1.8e9 seconds, a double cannot
+hold a microsecond, so every sleep would round away a quarter of one and a
+trace would drift by a millionth of a second every few beats. The runtime only
+subtracts and compares clock readings, so where the clock starts changes
+nothing but that noise.
 

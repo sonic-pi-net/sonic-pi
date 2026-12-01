@@ -49,7 +49,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 1.2014,
+      "t": 1.2,
       "thread": "0.0.0",
       "name": "live_loop_same",
       "synth": "sonic-pi-fx_scope_out",

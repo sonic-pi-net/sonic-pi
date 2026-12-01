@@ -81,7 +81,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 1.7539,
+      "t": 1.75,
       "thread": "0.0",
       "name": "",
       "synth": "sonic-pi-fx_rlpf",

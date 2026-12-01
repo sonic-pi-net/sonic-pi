@@ -51,7 +51,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 1.5072,
+      "t": 1.5,
       "thread": "0.0",
       "name": "",
       "synth": "sonic-pi-fx_echo",
@@ -63,7 +63,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 1.8095,
+      "t": 1.8,
       "thread": "0.0",
       "name": "",
       "synth": "sonic-pi-fx_level",

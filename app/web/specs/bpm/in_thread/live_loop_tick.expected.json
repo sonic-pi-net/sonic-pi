@@ -105,7 +105,7 @@
     },
     {
       "kind": "fx_free",
-      "t": 0.9013,
+      "t": 0.9,
       "thread": "0.0.0",
       "name": "live_loop_arp",
       "synth": "sonic-pi-fx_scope_out",
