@@ -95,10 +95,12 @@ especially the following individuals who have been remarkably generous:
 * Alan Boulton
 * Alan O'Donnell
 * [Alexandre Enkerli](https://twitter.com/enkerli)
+* alonetone
 * [Anderson Reinkordt](https://soundcloud.com/april-club-music)
 * [André-Patrick Bubel](https://andre-bubel.de)
 * Andrew Litman
 * [Andrew Robillard](https://www.twitter.com/hoborobo123)
+* Andromedych
 * Barnabas Jovanovics
 * [Bartosz Majsak](https://twitter.com/majson)
 * [Ben Davis](https://soundcloud.com/ben_davis_noise)
@@ -133,6 +135,7 @@ especially the following individuals who have been remarkably generous:
 * [Evan Kroske](https://www.evankroske.com/)
 * Fergal Byrne
 * Florent Biville
+* Florian
 * [Florian Gilcher](https://twitter.com/Argorak)
 * Francesco Cesarini
 * [Gabe Jackson](https://github.com/gj)
@@ -144,11 +147,13 @@ especially the following individuals who have been remarkably generous:
 * James
 * [James Abley](https://twitter.com/jabley)
 * Jaroslav Lichtblau
+* Jason Jones
 * Jean-Luc Geering
 * jer
 * Job Kamara
 * Joek van Montfort
 * John Courtney
+* John D Mixon
 * Joshua Lotz
 * [Joshua Thomas](instagram.com/tig3rbabu)
 * [Justin Balthrop](http://ninjudd.com)
@@ -176,6 +181,7 @@ especially the following individuals who have been remarkably generous:
 * matthew
 * Max Jackson
 * Mayur Dave
+* Menno Keij
 * [Michael Hunger](https://twitter.com/mesirii)
 * [Nada Amin](http://namin.net)
 * [NAMTAO](https://namtao.com)
@@ -198,6 +204,7 @@ especially the following individuals who have been remarkably generous:
 * Rick Coates
 * Robert Giacinto
 * [Robin Newman](https://twitter.com/rbnman)
+* Ronovo Ronove
 * [Roxanne Harris](https://instagram.com/alsoknownasrox)
 * Rushabh Doshi
 * [Sam Halliday](https://github.com/fommil)
