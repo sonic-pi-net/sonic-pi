@@ -30,7 +30,7 @@ module SonicPi
 
     def teardown
       puts "\n--- #{name}: the engine's log, #{@engine.log} ---", @engine.log_tail unless passed? || @engine.nil?
-      @engine&.resume rescue nil
+      release_held rescue nil
       @server&.shutdown rescue nil
       @engine&.stop
       EngineConnection.reset!
@@ -53,18 +53,19 @@ module SonicPi
       assert_includes line, "SuperSonic answers a /sync but has no node #{id}, so the command never ran"
     end
 
-    # The engine's process stops, so nothing it is sent is handled.
+    # Nothing Spider sends reaches the engine, as when the engine has stalled, so nothing is answered.
     def test_an_engine_that_answers_nothing
-      @engine.pause
+      hold_sends
       line = missing_reply_line { @server.create_group(:head, 0, "probe") }
       assert_includes line, "SuperSonic didn't answer a /sync within 1s of audio either"
     end
 
-    # The engine stops, and goes on again once the time is up: the /n_go comes during the check. The run goes on
-    # with the group, and the line says it was late.
+    # What Spider sends is held back until the time is up, then reaches the engine in order, as when a stalled
+    # engine carries on: the /n_go comes during the check. The run goes on with the group, and the line says it was
+    # late.
     def test_a_reply_that_came_late
-      @engine.pause
-      @server.on_missing_reply { @engine.resume }
+      hold_sends
+      @server.on_missing_reply { release_held }
       group = nil
       out, = capture_io { group = @server.create_group(:head, 0, "probe") }
       line = out.lines.grep(/\A\[reply\]/).first.to_s.chomp
@@ -117,6 +118,28 @@ module SonicPi
       lines = out.lines.grep(/\A\[reply\]/).map(&:chomp)
       assert_equal 1, lines.size, "one [reply] line, in:\n#{out}"
       lines.first
+    end
+
+    Hold = Struct.new(:on, :messages)
+
+    # From now on, keeps every OSC message Spider sends instead of sending it, until release_held. Spider sends from
+    # the test's own thread here (the missing-reply check runs on the thread that waited), so no lock is needed.
+    def hold_sends
+      hold = @hold = Hold.new(true, [])
+      @server.singleton_class.prepend(Module.new do
+        define_method(:osc) do |*args|
+          next super(*args) unless hold.on
+          hold.messages << args
+          nil
+        end
+      end)
+    end
+
+    # Sends the messages hold_sends kept, in the order Spider sent them, and stops holding.
+    def release_held
+      return unless @hold&.on
+      @hold.on = false
+      @hold.messages.each { |args| @server.osc(*args) }
     end
 
     # The next OSC message to `address` is never sent.

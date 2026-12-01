@@ -66,19 +66,8 @@ module SonicPi
       File.exist?(@log) ? File.read(@log).lines.last(lines).join : ""
     end
 
-    # Stops the engine's process where it is, as a machine that stalls would: it reads nothing and answers nothing
-    # until resume.
-    def pause
-      Process.kill("STOP", @pid)
-    end
-
-    def resume
-      Process.kill("CONT", @pid)
-    end
-
     def stop
       return unless @pid
-      resume rescue nil   # a paused process would not see the TERM
       Process.kill("TERM", @pid) rescue nil
       begin
         Timeout.timeout(5) { Process.wait(@pid) }
