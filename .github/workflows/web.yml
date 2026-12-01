@@ -287,3 +287,8 @@ jobs:
           sudo apt-get update && sudo apt-get install -y cmake libsndfile1-dev
           scripts/build-oracle.sh
       - run: FREE_TOLERANCE=0.5 ruby scripts/check.rb
+      # The same two specs with a slow machine's thread order forced: the parent pauses after starting each thread
+      # (ORACLE_SLOW_PARENT). The oracle starts a new thread only once its parent sleeps, syncs or ends, so the trace
+      # mustn't change (oracle/harness/oracle.rb, Lang#in_thread).
+      - name: Thread order, with the parent made slow
+        run: ORACLE_SLOW_PARENT=0.3 ruby scripts/check.rb specs/in_thread/live_loop_duplicate.rb specs/bpm/in_thread/live_loop_duplicate.rb

@@ -442,6 +442,82 @@ module Oracle
     include SonicPi::Lang::Sound
     include SonicPi::Lang::Midi
 
+    # The order a new thread starts in, as the runtime starts it (Scheduler#spawn), so a trace doesn't depend on which of
+    # two real threads the machine happens to run first:
+    #   - a thread from in_thread (or at) runs first, until its code sleeps, syncs or returns, and then its parent
+    #     goes on
+    #     (specs/in_thread/returns_immediately.rb);
+    #   - a live_loop's thread waits until its parent's code sleeps, syncs or returns: in Sonic Pi it sets up its fx
+    #     first, so the parent goes on before the loop's body runs (specs/in_thread/live_loop_duplicate.rb).
+    # Native itself runs the two at once, and nearly always in these orders. On a slow machine it could take the other,
+    # and the trace changed: two live_loops of one name traced the first body (60) or the second (72) by chance. The
+    # run's own top-level thread, which __spider_eval starts with __in_thread, starts at once, as before.
+    GATE_MU = Mutex.new
+    GATE_CV = ConditionVariable.new
+
+    # For checking these orders hold: the parent of a new thread pauses this long in real time (seconds) after starting
+    # it, as a slow machine might, before its next line. web.yml's oracle job runs the live_loop_duplicate specs with it.
+    SLOW_PARENT = ENV["ORACLE_SLOW_PARENT"]&.to_f
+
+    def live_loop(*args, &block)
+      Thread.current[:oracle_defer] = true   # for the in_thread live_loop starts its thread with
+      super
+    ensure
+      Thread.current[:oracle_defer] = nil
+    end
+
+    def in_thread(*opts, &block)
+      parent = Thread.current
+      if parent[:oracle_defer]
+        parent[:oracle_defer] = nil
+        seen = __oracle_turns(parent)
+        held = proc do |*args|
+          __oracle_wait_until { !parent.alive? || __oracle_turns(parent) != seen }
+          block.call(*args)
+        end
+        t = super(*opts, &held)
+      else
+        t = super
+        __oracle_wait_until { !t.alive? || __oracle_turns(t) > 0 } if t   # nil: a thread of that name already runs
+      end
+      Kernel.sleep(SLOW_PARENT) if SLOW_PARENT
+      t
+    end
+
+    # Every thread's code, the run's top-level thread's included, ends its turn when it returns or raises. Its thread
+    # lives on after that while its synths sound (__current_tracker), so that, not the thread's end, is what lets a
+    # waiting thread go on.
+    def __in_thread(*opts, &block)
+      ends_turn = proc do |*args|
+        block.call(*args)
+      ensure
+        __oracle_turn_ends!
+      end
+      super(*opts, &ends_turn)
+    end
+
+    # sync_bpm and wait come here too; sleep is with the horizon's, below, as a class has one of each
+    def sync(*args)
+      __oracle_turn_ends!
+      super
+    end
+
+    # read while GATE_MU is held (__oracle_wait_until), or where a stale count only means another look
+    def __oracle_turns(t) = t[:oracle_turns] || 0
+
+    # A thread killed before its code returns (a stop from another run) never ends its turn, so the wait also asks
+    # whether it is still alive, which nothing signals: hence the 10 ms polls.
+    def __oracle_wait_until(&ready)
+      GATE_MU.synchronize { GATE_CV.wait(GATE_MU, 0.01) until ready.call }
+    end
+
+    def __oracle_turn_ends!
+      GATE_MU.synchronize do
+        Thread.current[:oracle_turns] = (Thread.current[:oracle_turns] || 0) + 1
+        GATE_CV.broadcast
+      end
+    end
+
     def initialize(studio)
       @mod_sound_studio = studio
       studio.lang = self
@@ -526,6 +602,7 @@ module Oracle
     attr_accessor :horizon
 
     def sleep(beats)
+      __oracle_turn_ends!   # a thread waiting for this one's turn to end goes on (in_thread)
       res = super
       if @horizon && (__get_spider_time - __system_thread_locals.get(:sonic_pi_spider_start_time)) > @horizon
         raise SonicPi::Stop
