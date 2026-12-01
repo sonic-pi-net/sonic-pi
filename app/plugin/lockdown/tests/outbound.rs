@@ -56,6 +56,9 @@ mod test {
     const WINDOW: (&str, &str) =
         ("window", "wry denies every new-window request when no new-window handler is set, and the plugin sets none");
 
+    /// The address of the page Chromium shows when a navigation fails.
+    const ERROR_PAGE: &str = "chrome-error://chromewebdata/";
+
     #[derive(Clone, Copy, PartialEq)]
     enum Run {
         Open,
@@ -74,15 +77,6 @@ mod test {
     }
 
     pub fn main() {
-        // GitHub's Windows runners have no microphone, so Chromium rejects getUserMedia with NotFoundError without
-        // calling our permission handler. --use-fake-device-for-media-stream gives Chromium a fake microphone and
-        // camera, so getUserMedia calls lockdown::permission(). WebView2 appends WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
-        // to the arguments win.rs sets; it doesn't replace them.
-        #[cfg(windows)]
-        // SAFETY: no other thread has started yet.
-        unsafe {
-            std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--use-fake-device-for-media-stream");
-        }
         let parent = Parent::new();
         let mut failed = 0;
         for run in [Run::Open, Run::Sealed, Run::SealedWithCsp] {
@@ -155,7 +149,16 @@ mod test {
             pump(0.1);
         }
         pump(5.0);
-        // the web view's URL, which the navigation check prints if it fails
+        // Ask the document where it is, for the navigation check: on Windows the page's own script is gone by then.
+        let document_at: Arc<Mutex<Option<String>>> = Arc::default();
+        let answer = document_at.clone();
+        let asked = webview.evaluate_script_with_callback("location.href", move |json| *answer.lock().unwrap() = Some(json));
+        let until = Instant::now() + Duration::from_secs(5);
+        while asked.is_ok() && document_at.lock().unwrap().is_none() && Instant::now() < until {
+            pump(0.1);
+        }
+        let document_at = document_at.lock().unwrap().as_deref().and_then(|json| serde_json::from_str::<String>(json).ok());
+        // the web view's URL, which the navigation check prints
         let now_at = webview.url().unwrap_or_default();
         drop(webview);
         pump(0.5);
@@ -221,14 +224,18 @@ mod test {
                 context["secure"] == true && context["origin"] == lockdown::PAGE.trim_end_matches('/'),
                 &context.to_string(),
             );
+            // The page sets location.href to the listener's /navigate. On macOS the navigation handler cancels that and
+            // the page stays. On Windows the Connection-Allowlist header blocks it first: as the header's spec says,
+            // the navigation gets a network error, so WebView2 shows Chromium's error page in place of the page. Either
+            // way nothing reaches /navigate, which the listener check above covers.
             let still = heard("still here");
-            check(
-                &mut failed,
-                run,
-                "the page did not navigate away",
-                still.as_ref().is_some_and(|m| m["href"] == url.as_str()),
-                &format!("{still:?}; the web view is at {now_at}"),
-            );
+            let stayed = still.as_ref().is_some_and(|m| m["href"] == url.as_str());
+            let (what, ok) = if cfg!(windows) {
+                ("the page's navigation ended on Chromium's error page", !stayed && document_at.as_deref() == Some(ERROR_PAGE))
+            } else {
+                ("the page did not navigate away", stayed && document_at.as_deref() == Some(url.as_str()))
+            };
+            check(&mut failed, run, what, ok, &format!("{still:?}; the document is at {document_at:?}; the web view is at {now_at}"));
             if cfg!(target_os = "macos") {
                 check(&mut failed, run, "RTCPeerConnection is undefined in the page and in an iframe", rtc["page"] == "undefined" && rtc["frame"] == "undefined", &rtc.to_string());
                 // no way to the microphone, the camera or the screen at all
@@ -238,7 +245,8 @@ mod test {
                 check(&mut failed, run, "navigator.mediaDevices and SpeechRecognition are undefined in the page and in an iframe", gone, &report["capture"].to_string());
             }
             // On Windows getUserMedia exists, so check that lockdown::permission() rejects it with NotAllowedError.
-            // NotFoundError would mean Chromium found no microphone and never called the permission handler.
+            // GitHub's Windows runners have no microphone, so this also shows win.rs's fake-device flag holds: without
+            // it Chromium finds no microphone and rejects with NotFoundError, without asking permission().
             let microphone = &report["microphone"];
             let refused = if cfg!(target_os = "macos") { microphone == "not asked" } else { microphone == "NotAllowedError" };
             check(&mut failed, run, "a script asking for the microphone gets nothing", refused, &microphone.to_string());

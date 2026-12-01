@@ -9,14 +9,15 @@
 //! - The page's address is `sonic-pi://app/`, the plugin's own URL scheme, on both platforms, never a domain name.
 //! - CSP: the Content-Security-Policy the plugin sends with each page file (serve() in the plugin's lib.rs).
 //! - Connection-Allowlist: a header create() adds to every response, which in WebView2 limits the page's connections
-//!   to its own origin and blocks WebRTC in the browser process.
+//!   and navigations to its own origin and blocks WebRTC in the browser process.
 //! - A navigation handler that refuses any URL not in ALLOWED.
 //! - On macOS, the web view is created with no network hosts allowed, and with WebRTC, media devices (the microphone,
 //!   the camera and the screen) and speech recognition off (mac.rs).
 //! - A permission handler (permission()) that denies the microphone, the camera, the screen and every other
 //!   permission but reading the clipboard.
 //! - On Windows, all of WebView2's traffic goes to a proxy that refuses connections, and a request filter answers
-//!   every request not in ALLOWED with a 403 (win.rs).
+//!   every request not in ALLOWED with a 403. WebView2 lists only fake microphones and cameras, and reads only fake
+//!   audio from a microphone (win.rs).
 //!
 //! Only add to ALLOWED with a comment giving the reason. The unit test below checks the exact list, so a new entry
 //! needs a test change too. tests/outbound.rs creates a real web view and checks that none of 21 ways of connecting
@@ -73,6 +74,10 @@ pub fn from_page(url: &str) -> bool {
 /// not use WebRTC at all. From version 157 Chromium enforces the WebRTC part in the browser process, which then
 /// creates no WebRTC sockets for the page, so win.rs refuses an older WebView2. WebKit ignores it; on macOS WebRTC is
 /// off (mac.rs).
+///
+/// A navigation it blocks gets a network error before any request is made, so WebView2 shows Chromium's error page in
+/// place of the plugin's page. The header's spec (https://wicg.github.io/connection-allowlists/) reads any `webrtc`
+/// value but `block` as `allow`, so a mistyped value would let WebRTC through.
 pub const CONNECTION_ALLOWLIST: &str = "(response-origin);webrtc=block";
 
 /// The Content-Security-Policy the plugin sends with each page file. Its sources are the ones in ALLOWED (sonic-pi: is

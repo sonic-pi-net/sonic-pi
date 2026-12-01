@@ -6,9 +6,11 @@
 //!   address is sonic-pi://app/ as on macOS. wry has no support for WebView2's own custom schemes: it serves a scheme
 //!   from an https:// address made from the scheme's name, which is a domain name that anyone could register.
 //! - start WebView2's browser with ARGS: all its network traffic goes to a proxy that refuses every connection,
-//!   loopback addresses included, and WebRTC only connects through that proxy. Microsoft's WebView2 documentation lists
-//!   the proxy flags but says not to use browser flags in production, and doesn't list the WebRTC flag; tests/outbound.rs
-//!   is what shows they hold.
+//!   loopback addresses included, and WebRTC only connects through that proxy. The microphones and cameras it lists
+//!   are fake ones, and the audio it reads from a microphone is too. Microsoft's WebView2 documentation lists the proxy
+//!   flags and --use-fake-device-for-media-stream but says not to use browser flags in production, and doesn't list
+//!   the WebRTC flag. tests/outbound.rs is what shows they hold, all but --disable-audio-input, which no page can show
+//!   (see the unit test below).
 //!
 //! Then one request handler, for every request from the page or its workers: it serves sonic-pi://app/ from the
 //! plugin's files and answers every other request whose URL isn't in ALLOWED with a 403, before it reaches the network.
@@ -48,6 +50,12 @@ const ARGS: &str = concat!(
     // WebRTC may only connect through the proxy, so it can't connect at all. Chromium's browser layer reads this one;
     // --force-webrtc-ip-handling-policy is read only by its test shell and headless mode, and did nothing here.
     " --webrtc-ip-handling-policy=disable_non_proxied_udp",
+    // Chromium lists only fake microphones and cameras, never the machine's own, so the page can't ask for a real one.
+    // A request for one still goes to permission(), which refuses it.
+    " --use-fake-device-for-media-stream",
+    // Every audio input stream Chromium opens is a fake one, in its audio service too, so the real microphone can't
+    // be opened even if a permission were granted.
+    " --disable-audio-input",
 );
 
 /// The oldest WebView2 that enforces the Connection-Allowlist header's WebRTC block in its browser process: with
@@ -217,6 +225,16 @@ fn failed(what: &'static str) -> impl Fn(windows_core::Error) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn args_keep_the_microphone_fake() {
+        // tests/outbound.rs shows --use-fake-device-for-media-stream holds: on a machine with no microphone, a request
+        // for one still reaches permission(). Nothing the page can do shows --disable-audio-input, so this checks it's
+        // still there.
+        let args: Vec<&str> = ARGS.split(' ').collect();
+        assert!(args.contains(&"--use-fake-device-for-media-stream"), "{ARGS}");
+        assert!(args.contains(&"--disable-audio-input"), "{ARGS}");
+    }
 
     #[test]
     fn major_reads_the_first_part_of_a_version() {
