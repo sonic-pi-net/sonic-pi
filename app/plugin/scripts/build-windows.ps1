@@ -5,7 +5,7 @@
 # one bundle (VST3's own layout for that: Contents\x86_64-win and Contents\arm64-win, one Contents\Resources),
 # the web GUI it shows, and Sonic Pi's synthdefs, samples and random tables.
 #
-#   scripts\build-windows.ps1 [-Arch x64,arm64] [-Test] [-Sign <thumbprint>] [-Zip] [-Installer] [-Install]
+#   scripts\build-windows.ps1 [-Arch x64,arm64] [-Test] [-Sign <thumbprint> | -AzureSign] [-Zip] [-Installer] [-Install]
 #
 # -Arch       the architectures to build (both by default, as a release is)
 # -Test       runs the library's unit tests and the offline tests (test/offline.rs) for each architecture built that
@@ -13,6 +13,9 @@
 # -Sign       signs each binary with this code-signing certificate (its SHA-1 thumbprint, from the user's or the
 #             machine's certificate store) and a timestamp, so it loads where Smart App Control is on; and the
 #             installer and its uninstaller, with -Installer
+# -AzureSign  signs the same files as Sonic Pi Ltd with Azure Artifact Signing (scripts\sign-azure.ps1), as a release
+#             built in CI is: ARTIFACT_SIGNING_ENDPOINT, _ACCOUNT and _PROFILE name the account and profile, and Azure's
+#             sign-in of the moment signs
 # -Zip        zips the bundle as dist\Sonic-Pi-Plugin-<version>-windows.zip
 # -Installer  builds dist\Sonic-Pi-Plugin-<version>-windows-setup.exe from scripts\installer-windows.iss, which
 #             installs the bundle in Common Files\VST3 (needs Inno Setup 6.3 or later: winget install JRSoftware.InnoSetup)
@@ -41,6 +44,7 @@ param(
     [ValidateSet('x64', 'arm64')] [string[]] $Arch = @('x64', 'arm64'),
     [switch] $Test,
     [string] $Sign,
+    [switch] $AzureSign,
     [switch] $Zip,
     [switch] $Installer,
     [switch] $Install
@@ -115,6 +119,16 @@ if ($Sign) {
     $SignTool = Find-Tool 'signtool.exe' @("${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe")
     if (-not $SignTool) { Die 'no signtool.exe: install the Windows SDK' }
     Write-Host "signing as: $($cert.Subject)"
+}
+# Azure's signing likewise: its module and the account it signs with.
+$SignAzure = Join-Path $PSScriptRoot 'sign-azure.ps1'
+if ($AzureSign) {
+    if ($Sign) { Die '-Sign and -AzureSign each sign the build: give one' }
+    if (-not (Get-Module -ListAvailable ArtifactSigning)) { Die 'no ArtifactSigning module: Install-Module ArtifactSigning' }
+    foreach ($v in 'ARTIFACT_SIGNING_ENDPOINT', 'ARTIFACT_SIGNING_ACCOUNT', 'ARTIFACT_SIGNING_PROFILE') {
+        if (-not [Environment]::GetEnvironmentVariable($v)) { Die "-AzureSign needs $v" }
+    }
+    Write-Host "signing with Azure: $env:ARTIFACT_SIGNING_ACCOUNT / $env:ARTIFACT_SIGNING_PROFILE"
 }
 # Inno Setup's compiler likewise, before the build.
 $Iscc = $null
@@ -368,6 +382,11 @@ if ($Sign) {
         Run "signtool verify ($a)" { & $SignTool verify /pa /q $binary }
     }
 }
+if ($AzureSign) {
+    Step 'sign (Azure)'
+    $binaries = @($Arch | ForEach-Object { Join-Path $Bundle "Contents\$($Targets[$_].Folder)\$Name.vst3" })
+    Run 'sign-azure.ps1' { & pwsh -NoProfile -File $SignAzure -Description 'Sonic Pi' @binaries }
+}
 
 $size = { param($dir) '{0:N0} MB' -f ((Get-ChildItem $dir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB) }
 Write-Host "built $Bundle ($($Arch -join ', ')): page $(& $size $p), samples $(& $size (Join-Path $Resources 'samples'))"
@@ -392,6 +411,10 @@ if ($Installer) {
     if ($Sign) {
         # Inno Setup signs the installer and the uninstaller inside it with this command: $f the file, $q a quote.
         $iss += '/DSign', "/Ssigntool=`$q$SignTool`$q sign /sha1 $Sign /fd sha256 /tr http://time.certum.pl /td sha256 /d `$qSonic Pi Plugin`$q `$f"
+    }
+    if ($AzureSign) {
+        # The same, through sign-azure.ps1, which also checks each signature it makes. Inno Setup quotes $f itself.
+        $iss += '/DSign', "/Ssigntool=pwsh -NoProfile -File `$q$SignAzure`$q -Description `$qSonic Pi Plugin`$q `$f"
     }
     Run 'ISCC' { & $Iscc @iss (Join-Path $PSScriptRoot 'installer-windows.iss') }
     if ($Sign) { Run 'signtool verify (installer)' { & $SignTool verify /pa /q $setup } }
