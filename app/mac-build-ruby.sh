@@ -169,10 +169,11 @@ echo "Compiling native ruby extensions..."
 MACOSX_DEPLOYMENT_TARGET="${TARGET_MINOS}" \
     "${BUNDLE_DIR}/bin/ruby" "${SCRIPT_DIR}/server/ruby/bin/compile-extensions.rb"
 
-# Drop runtime-unnecessary build artifacts, matching mac-release-01-prune.sh:
-# the static archive (binary is fully static; nothing links it) and the
-# debug-symbol bundles.
-rm -f "${BUNDLE_DIR}/lib/libruby."*"-static.a"
+# Drop the debug-symbol bundles. The static archive (libruby.*-static.a)
+# stays: mac-prebuild.sh compiles the native extensions again on every build,
+# and they link against it. Without it every build leaves rb-native/<ver>
+# empty, and Sonic Pi runs without rugged. mac-release-01-prune.sh removes it
+# from the release bundle, where nothing links it.
 find "${BUNDLE_DIR}" -name '*.dSYM' -type d -prune -exec rm -rf {} +
 
 # ---------------------------------------------------------------------------
