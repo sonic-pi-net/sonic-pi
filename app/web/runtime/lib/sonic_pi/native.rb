@@ -84,7 +84,7 @@ module SonicPi
       return __load_synthdef_web(path) unless Native.files?
       raise "load_synthdef needs the path of a synth design, e.g. load_synthdef \"~/synths/whoosh.scsyndef\"" if path.nil? || path.to_s.empty?
       path = path.to_s
-      file = path.split(/[?#]/, 2)[0].split("/").last.to_s
+      file = path.split(/[?#]/, 2)[0].split(%r{[/\\]}).last.to_s   # a Windows path's separator is \
       unless file.downcase.end_with?(".scsyndef")
         raise "load_synthdef needs a .scsyndef file (to load a folder of them, use load_synthdefs). Got: #{path.inspect}"
       end

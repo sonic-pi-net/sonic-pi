@@ -541,6 +541,17 @@ int main(int argc, char** argv)
     }
 
     {
+        // load_synthdef names a synthdef after its file, whichever separator the path uses. It took the name from
+        // after the last "/", so a Windows path, which has none, made the whole path the name. Then with external
+        // synths off, `synth :whoosh` said only "Unknown synth" and not that it was loaded and needed turning on
+        // (the plugin's offline test a_loaded_synthdef_with_external_synths_off_says_what_to_turn_on, on Windows).
+        auto host = stepped(etc, "load_synthdef " + std::string(R"("C:\\Users\\player\\synths\\whoosh.scsyndef")") + "\nsynth :whoosh\n", 0.5);
+        bool named = false;
+        for (const auto& e : host->errors) named = named || e.find("Enable external synths") != std::string::npos;
+        check("load_synthdef with a Windows path names the synthdef after its file", named, "errors: " + listed(host->errors));
+    }
+
+    {
         // setTimeWarp() takes the Global Time Warp slider's range, -250..999 ms (app/web/app/src/index.html,
         // lk-warp-slider). A negative warp runs the threads that far ahead of the clock (Scheduler#lead), and the
         // page's text field used to pass any number through. A thread runs until its start plus its time passes the
