@@ -15,11 +15,26 @@ set VCPKG_ROOT=%~dp0/vcpkg
 set VCPKG_FORCE_SYSTEM_BINARIES=
 
 
+REM bootstrap-vcpkg downloads vcpkg.exe from GitHub and checks its hash.
+REM GitHub sometimes refuses a download (HTTP 618), so it gets three tries.
 if not exist "vcpkg\vcpkg.exe" (
     cd vcpkg
     echo Building vcpkg
-    call .\bootstrap-vcpkg.bat -disableMetrics
+    for /L %%i in (1,1,3) do (
+        if not exist "vcpkg.exe" (
+            if %%i GTR 1 (
+                echo Downloading vcpkg.exe again, try %%i of 3
+                ping -n 6 127.0.0.1 >nul
+            )
+            call .\bootstrap-vcpkg.bat -disableMetrics
+        )
+    )
     cd %~dp0
+)
+if not exist "vcpkg\vcpkg.exe" (
+    echo Could not download vcpkg.exe
+    cd %WORKING_DIR%
+    exit /b 1
 )
 
 if /I "%PROCESSOR_ARCHITECTURE%"=="ARM64" (

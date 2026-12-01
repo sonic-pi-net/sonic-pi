@@ -36,11 +36,18 @@ fi
 
 export VCPKG_ROOT="$SCRIPT_DIR/vcpkg"
 
+# bootstrap-vcpkg downloads vcpkg from GitHub and checks its hash. GitHub
+# sometimes refuses a download (HTTP 618), so it gets three tries.
 if [ ! -f "vcpkg/vcpkg" ]; then
     echo "Building vcpkg"
     cd vcpkg
-    ./bootstrap-vcpkg.sh -disableMetrics
+    for try in 1 2 3; do
+        [ -f vcpkg ] && break
+        [ "$try" -gt 1 ] && { echo "Downloading vcpkg again, try $try of 3"; sleep 5; }
+        ./bootstrap-vcpkg.sh -disableMetrics || true
+    done
     cd "${SCRIPT_DIR}"
+    [ -f "vcpkg/vcpkg" ] || { echo "Could not download vcpkg"; exit 1; }
 fi
 
 cd vcpkg
