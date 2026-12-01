@@ -1,3 +1,12 @@
+# Text files are checked out with LF line endings on every platform, so a
+# Windows build reads the same bytes as a Mac or Linux one. A CRLF checkout
+# broke the plugin's page build on Windows (build-site.mjs matches text with
+# "\n" in it) and quietly lost the supporters from CONTRIBUTORS.md. A file
+# committed with CRLF is left as it is: text=auto converts nothing whose
+# committed copy has CRLF, and every such file is vendored (rugged's libgit2
+# test data, a kramdown test, the AKWF wavetables' notes).
+* text=auto eol=lf
+
 # Windows batch and command scripts must be checked out with CRLF line
 # endings. cmd.exe's parser uses absolute file offsets and re-seeks across
 # line boundaries; LF-only .bat files containing multi-line if/for blocks
