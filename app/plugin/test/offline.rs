@@ -949,6 +949,24 @@ fn midi_plays_a_note_on_and_its_note_off_after_the_sustain() {
     assert!(held.abs_diff((0.5 * RATE) as usize) <= (0.011 * RATE) as usize, "held for about the sustain, {held} frames");
 }
 
+/// Stop flushes the schedule, which drops the note off of a note that is still playing. With midi_all_notes_off,
+/// Stop also sends All Notes Off on all 16 channels, after the note on; without it, Stop sends no MIDI.
+#[test]
+fn stop_sends_all_notes_off_on_all_16_channels_only_when_asked() {
+    let bytes = |sent: &[(usize, Vec<u8>)]| sent.iter().map(|(_, b)| b.clone()).collect::<Vec<_>>();
+    for notes_off in [true, false] {
+        let instance = offline();
+        render_until_loaded(&instance);
+        instance.run("midi :c4, sustain: 8, velocity: 80, channel: 2\n");
+        let (_, sent) = render_midi(&instance, seconds(0.5));
+        assert_eq!(bytes(&sent), [vec![0x91, 60, 80]], "note on: {sent:?}");
+        instance.stop(notes_off);
+        let (_, sent) = render_midi(&instance, seconds(9.0));
+        let want: Vec<Vec<u8>> = if notes_off { (0..16).map(|c| vec![0xB0 | c, 123, 0]).collect() } else { vec![] };
+        assert_eq!(bytes(&sent), want, "midi_all_notes_off {notes_off}: {sent:?}");
+    }
+}
+
 /// midi_all_notes_off, midi_sound_off and midi_reset send on all 16 channels unless the call passes channel:,
 /// ignoring use_midi_defaults' channel (test_midi_channel.rb on the desktop).
 #[test]

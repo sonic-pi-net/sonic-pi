@@ -155,6 +155,7 @@ private slots:
     void synthTriggerTimingGuarantees();
     void enableExternalSynths();
     void midiDefaultChannel();
+    void midiStopAllNotesOff();
     void logCues();
     void logSynths();
     void clearOutputOnRun();
@@ -224,6 +225,7 @@ signals:
     void synthTriggerTimingGuaranteesChanged();
     void enableExternalSynthsChanged();
     void midiDefaultChannelChanged();
+    void midiStopAllNotesOffChanged();
     void logCuesChanged();
     void logSynthsChanged();
     void clearOutputOnRunChanged();
@@ -328,6 +330,7 @@ private:
 
     QComboBox *midi_default_channel_combo;
     QCheckBox *midi_enable_check;
+    QCheckBox *midi_stop_all_notes_off_check;
     QCheckBox *gamepad_enable_check;
     QCheckBox *osc_public_check;
     QCheckBox *osc_server_enabled_check;

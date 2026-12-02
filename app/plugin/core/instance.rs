@@ -87,7 +87,7 @@ unsafe extern "C" {
     fn sp_instance_time_warp(instance: *mut RawInstance, ms: f64);
     fn sp_instance_run(instance: *mut RawInstance, code: *const c_char, group: c_int);
     fn sp_instance_armed(instance: *mut RawInstance, armed: *const RawArmed, count: std::ffi::c_uint);
-    fn sp_instance_stop(instance: *mut RawInstance);
+    fn sp_instance_stop(instance: *mut RawInstance, midi_all_notes_off: c_int);
     fn sp_instance_stop_run(instance: *mut RawInstance, job: c_int, fade: f64);
     fn sp_instance_listen(instance: *mut RawInstance, listener: Option<Listener>, ctx: *mut c_void);
     fn sp_instance_earlier(instance: *mut RawInstance);
@@ -289,9 +289,10 @@ impl Instance {
         unsafe { sp_instance_stop_run(self.as_ptr(), job, fade) };
     }
 
-    pub fn stop(&self) {
+    /// Stop everything; with `midi_all_notes_off`, also send All Notes Off to the host's MIDI port on all 16 channels.
+    pub fn stop(&self, midi_all_notes_off: bool) {
         // SAFETY: a live instance.
-        unsafe { sp_instance_stop(self.as_ptr()) };
+        unsafe { sp_instance_stop(self.as_ptr(), c_int::from(midi_all_notes_off)) };
     }
 
     /// A copy of the engine, as the page's Clockwork reads it (clockwork_client_copy): `wants` three numbers a window

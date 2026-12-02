@@ -43,6 +43,7 @@ public:
     bool gamepad_enabled;
     int midi_default_channel;
     QString midi_default_channel_str;
+    bool midi_stop_all_notes_off;   // All Notes Off to every MIDI output on Stop
 
     // EditorSettings
     QString language;

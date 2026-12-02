@@ -163,6 +163,15 @@ const char* kMidiCuesSvg = SP_TABLER_SVG(
     "<path d='M14 5v8h2v-8' />"
 );
 
+// music-off: All Notes Off to every MIDI output on Stop
+const char* kMidiNotesOffSvg = SP_TABLER_SVG(
+    "<path d='M3 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0' />"
+    "<path d='M14.42 14.45a3 3 0 1 0 4.138 4.119' />"
+    "<path d='M9 17v-8m0 -4v-1h10v11' />"
+    "<path d='M12 8h7' />"
+    "<path d='M3 3l18 18' />"
+);
+
 // device-gamepad-2: gamepad input as cues
 const char* kGamepadCuesSvg = SP_TABLER_SVG(
     "<path d='M12 5h3.5a5 5 0 0 1 0 10h-5.5l-4.015 4.227a2.3 2.3 0 0 1 -3.923 -2.035l1.634 -8.173a5 5 0 0 1 4.904 -4.019h3.4' />"
@@ -1342,6 +1351,9 @@ QGroupBox* SettingsWidget::createIoPrefsTab() {
     midi_enable_check = new QCheckBox(tr("Enable incoming MIDI cues"));
     setCheckIcon(midi_enable_check, kMidiCuesSvg);
     midi_enable_check->setToolTip(tr("Enable or disable automatic conversion of incoming MIDI messages to cue events"));
+    midi_stop_all_notes_off_check = new QCheckBox(tr("Send All Notes Off on Stop"));
+    setCheckIcon(midi_stop_all_notes_off_check, kMidiNotesOffSvg);
+    midi_stop_all_notes_off_check->setToolTip(tr("When you press Stop, send All Notes Off (MIDI CC 123) on all 16 channels of every MIDI output. Stop cancels note offs that haven't been sent yet, so without this, notes can keep playing."));
 
     midi_default_channel_combo = new QComboBox();
     midi_default_channel_combo->addItem("* (" + tr("all") + ")");
@@ -1385,6 +1397,7 @@ QGroupBox* SettingsWidget::createIoPrefsTab() {
     QVBoxLayout *midi_box_layout = new QVBoxLayout;
     midi_box_layout->addWidget(midi_enable_check);
     midi_box_layout->addLayout(midi_default_channel_layout);
+    midi_box_layout->addWidget(midi_stop_all_notes_off_check);
     midi_box_layout->addSpacing(8);
     midi_box_layout->addWidget(midi_in_header);
     midi_box_layout->addWidget(midi_in_ports_list);
@@ -3992,6 +4005,10 @@ void SettingsWidget::enableExternalSynths() {
   emit enableExternalSynthsChanged();
 }
 
+void SettingsWidget::midiStopAllNotesOff() {
+  emit midiStopAllNotesOffChanged();
+}
+
 void SettingsWidget::midiDefaultChannel() {
   emit midiDefaultChannelChanged();
 }
@@ -4056,6 +4073,7 @@ void SettingsWidget::updateSettings() {
     piSettings->midi_default_channel = midi_default_channel_combo->currentIndex();
     piSettings->midi_default_channel_str = channel_pat_str;
     piSettings->midi_enabled = midi_enable_check->isChecked();
+    piSettings->midi_stop_all_notes_off = midi_stop_all_notes_off_check->isChecked();
     piSettings->gamepad_enabled = gamepad_enable_check->isChecked();
 
     piSettings->auto_indent_on_run = auto_indent_on_run->isChecked();
@@ -4136,6 +4154,7 @@ void SettingsWidget::settingsChanged() {
     midi_default_channel_combo->setCurrentIndex(piSettings->midi_default_channel);
     piSettings->midi_default_channel_str = midi_default_channel_combo->currentText(); // TODO find a more elegant solution
     midi_enable_check->setChecked(piSettings->midi_enabled);
+    midi_stop_all_notes_off_check->setChecked(piSettings->midi_stop_all_notes_off);
     gamepad_enable_check->setChecked(piSettings->gamepad_enabled);
 
     auto_indent_on_run->setChecked(piSettings->auto_indent_on_run);
@@ -4216,6 +4235,8 @@ void SettingsWidget::connectAll() {
 
     connect(midi_default_channel_combo, SIGNAL(currentIndexChanged(int)), this, SLOT(updateSettings()));
     connect(midi_enable_check, SIGNAL(clicked()), this, SLOT(updateSettings()));
+    connect(midi_stop_all_notes_off_check, SIGNAL(clicked()), this, SLOT(updateSettings()));
+    connect(midi_stop_all_notes_off_check, SIGNAL(clicked()), this, SLOT(midiStopAllNotesOff()));
     connect(osc_server_enabled_check, SIGNAL(clicked()), this, SLOT(updateSettings()));
     connect(osc_public_check, SIGNAL(clicked()), this, SLOT(updateSettings()));
     connect(midi_enable_check, SIGNAL(clicked()), this, SLOT(toggleMidi()));

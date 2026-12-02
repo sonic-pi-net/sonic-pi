@@ -108,8 +108,9 @@ typedef struct SpArmed {
  * came goes out at once); its group stops when the host stops. The instance keeps its own copy, and
  * needs no editor for any of it. Any thread. */
 void sp_instance_armed(SpInstance* instance, const SpArmed* armed, unsigned count);
-/* Every run stops where it stands; what sounds fades out. */
-void sp_instance_stop(SpInstance* instance);
+/* Every run stops where it stands; what sounds fades out. With midi_all_notes_off (the page's "Send All Notes Off
+ * on Stop" setting), also send All Notes Off to the host's MIDI port on all 16 channels. */
+void sp_instance_stop(SpInstance* instance, int midi_all_notes_off);
 /* A run (by its job) or a group stops, its sounds faded over `fade` seconds; the rest play on. */
 void sp_instance_stop_run(SpInstance* instance, int job, double fade);
 void sp_instance_stop_group(SpInstance* instance, int group, double fade);

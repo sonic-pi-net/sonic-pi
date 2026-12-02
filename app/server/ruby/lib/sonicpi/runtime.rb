@@ -953,7 +953,10 @@ module SonicPi
       end
     end
 
-    def __stop_jobs
+    # midi_all_notes_off is true only for /stop-all-jobs with the GUI's "Send All
+    # Notes Off on Stop" setting on (spider-server.rb). Internal stops (an engine
+    # error, a cold swap, exit) leave it false.
+    def __stop_jobs(midi_all_notes_off = false)
       __info "Stopping all runs..."
       @user_jobs.each_id do |id|
         __stop_job id
@@ -966,7 +969,7 @@ module SonicPi
       __osc_flush!
 
       # Flush pending MIDI (handled by SuperSonic's MIDI subsystem)
-      __midi_flush!
+      __midi_flush!(midi_all_notes_off)
 
       # The flush above took the tracks' note-offs with it: silence every
       # hosted instrument, or a note struck just before Stop rings on.
@@ -977,8 +980,11 @@ module SonicPi
       GC.compact if RUBY_VERSION >= "2.7.0"
     end
 
-    def __midi_flush!
-      @midi_api.midi_flush!
+    # Time All Notes Off at now + sched_ahead_time, as every MIDI message is
+    # timed. Notes sent just before Stop have timestamps up to sched_ahead_time
+    # ahead, and an All Notes Off timed for now would reach the device first.
+    def __midi_flush!(all_notes_off = false)
+      @midi_api.midi_flush!(all_notes_off ? Time.now.to_f + @system_state.sched_ahead_time : nil)
     end
 
     def __track_flush!

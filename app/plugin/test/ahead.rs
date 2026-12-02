@@ -68,7 +68,7 @@ fn measure(block: usize, ahead: f64, code: &str, seconds: f64) -> (u32, u32, u32
     instance.run(&format!("set_sched_ahead_time! {ahead}\n{code}"));
     thread::sleep(Duration::from_secs_f64(seconds));
     let found = (metric(&instance, 8) - lates, metric(&instance, 23), metric(&instance, 1) - taken, behind.load(Ordering::Relaxed) as f64 / 1000.0, dropouts.load(Ordering::Relaxed));
-    instance.stop();
+    instance.stop(true);
     quit.store(true, Ordering::Relaxed);
     host.join().unwrap();
     found

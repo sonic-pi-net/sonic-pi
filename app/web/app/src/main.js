@@ -651,6 +651,9 @@ const externalSynths = { on: store.get("sp-external-synths", false) };
 // native's Safe mode (Synths and FX, on by default): use_arg_checks before every run, so an opt's value out of its range
 // is an error; on the web it also makes a sample there is none of an error
 const safeMode = { on: store.get("sp-safe-mode", true) };
+// The "Send All Notes Off on Stop" setting, on by default, as in the desktop app's Preferences > MIDI. stop() passes it
+// to the session only when there is MIDI out: always in the plugin, and on the web once MIDI is enabled.
+const midiNotesOffOnStop = () => store.get("sp-midi-notes-off-on-stop", true);
 // the web's own, on by default and apart from Safe mode (native says nothing of it): an opt no synth, FX or sample
 // takes is warned of, as the misspelling it most likely is
 const unknownOpts = { warn: store.get("sp-warn-unknown-opts", true) };
@@ -907,7 +910,7 @@ function stop() {
   stops++;   // a run still waiting for the engine to start does not start (play)
   loadingStop?.cancel();
   insight.stopped(session?.clockNow() ?? null);
-  session?.stop();
+  session?.stop({ midiAllNotesOff: midiNotesOffOnStop() && (inPlugin || !!midi) });
   loopScopes.clear();
   paintLoopScopes();
   paintWaits([]);
@@ -2923,6 +2926,12 @@ window.addEventListener("resize", () => showThemeMenu(false));
 let showCodeSize = () => {};
 editor.onFontSize(() => showCodeSize());
 // The MIDI preferences of a page that has ports of its own (the web; not a plugin, whose port is its host's).
+// The switch for it, in the MIDI preferences of both the web and the plugin
+function midiNotesOffSwitch() {
+  return toggle("Send All Notes Off on Stop", midiNotesOffOnStop(), (on) => store.set("sp-midi-notes-off-on-stop", on),
+    "When you press Stop, send All Notes Off (MIDI CC 123) on all 16 channels of every MIDI output. Stop cancels note offs that haven't been sent yet, so without this, notes can keep playing.", "pref-midi-notes-off");
+}
+
 function midiPrefs(box) {
   const midiOn = !!store.get("sp-midi", false);
   const midiSwitch = toggle("Enable MIDI", midiOn && !!navigator.requestMIDIAccess, (on) => (on ? enableMidi() : disableMidi()),
@@ -2937,6 +2946,7 @@ function midiPrefs(box) {
     b.title = noMidi;
   }
   box.appendChild(midiSwitch);
+  if (navigator.requestMIDIAccess) box.appendChild(midiNotesOffSwitch());
   if (!navigator.requestMIDIAccess) box.appendChild(el("div", "device-list", noMidi));
   else if (midiOn && !midi) box.appendChild(el("div", "device-list", "The ports are listed once the engine has started: press Run"));
   else if (midiOn) {
@@ -3016,8 +3026,10 @@ function buildPrefs() {
   // native's MIDI: on or off (the first time on, the browser asks), then the ports it found
   h("MIDI");
   // A plugin's MIDI is its host's, always on and with nothing to choose: the one port is said, and that is all.
-  if (inPlugin) box.appendChild(el("div", "device-list", `MIDI in and out to the host DAW is enabled under the port name "${HOST_MIDI_PORT}"`));
-  else midiPrefs(box);
+  if (inPlugin) {
+    box.appendChild(el("div", "device-list", `MIDI in and out to the host DAW is enabled under the port name "${HOST_MIDI_PORT}"`));
+    box.appendChild(midiNotesOffSwitch());
+  } else midiPrefs(box);
 
   // native's Game Controllers: incoming cues on or off, and each pad there now, on or off
   // the switch is there from the start (it is kept, and asked of the engine when it boots); the pads once it has

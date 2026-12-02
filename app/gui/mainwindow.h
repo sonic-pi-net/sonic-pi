@@ -444,6 +444,8 @@ private slots:
     void changeAudioTimingGuarantees();
     void enableExternalSynthsMenuChanged();
     void changeEnableExternalSynths();
+    void midiStopAllNotesOffMenuChanged();
+    void changeMidiStopAllNotesOff();
     void mixerInvertStereoMenuChanged();
     void mixerForceMonoMenuChanged();
     void enableScsynthInputsMenuChanged();
@@ -1100,6 +1102,7 @@ private:
     QAction* mixerForceMonoAct = nullptr;
     QAction* enableScsynthInputsAct = nullptr;
     QAction* midiEnabledAct = nullptr;
+    QAction* midiStopAllNotesOffAct = nullptr;
     QAction* gamepadEnabledAct = nullptr;
     QAction* enableOSCServerAct = nullptr;
     QAction* allowRemoteOSCAct = nullptr;

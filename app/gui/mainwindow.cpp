@@ -884,6 +884,7 @@ void MainWindow::setupWindowStructure()
     connect(settingsWidget, SIGNAL(checkArgsChanged()), this, SLOT(changeAudioSafeMode()));
     connect(settingsWidget, SIGNAL(synthTriggerTimingGuaranteesChanged()), this, SLOT(changeAudioTimingGuarantees()));
     connect(settingsWidget, SIGNAL(enableExternalSynthsChanged()), this, SLOT(changeEnableExternalSynths()));
+    connect(settingsWidget, SIGNAL(midiStopAllNotesOffChanged()), this, SLOT(changeMidiStopAllNotesOff()));
     connect(settingsWidget, SIGNAL(midiDefaultChannelChanged()), this, SLOT(changeMidiDefaultChannel()));
     connect(settingsWidget, SIGNAL(logCuesChanged()), this, SLOT(changeLogCues()));
     connect(settingsWidget, SIGNAL(logSynthsChanged()), this, SLOT(changeLogSynths()));
@@ -3049,6 +3050,7 @@ void MainWindow::honourPrefs()
     changeEnableExternalSynths();
     mixerSettingsChanged();
     changeMidiDefaultChannel();
+    changeMidiStopAllNotesOff();
     changeLogSynths();
     changeLogCues();
     changeClearOutputOnRun();
@@ -5747,6 +5749,19 @@ void MainWindow::changeEnableExternalSynths()
     enableExternalSynthsAct->setChecked(piSettings->enable_external_synths);
 }
 
+void MainWindow::midiStopAllNotesOffMenuChanged()
+{
+    piSettings->midi_stop_all_notes_off = midiStopAllNotesOffAct->isChecked();
+    emit settingsChanged();
+    changeMidiStopAllNotesOff();
+}
+
+void MainWindow::changeMidiStopAllNotesOff()
+{
+    QSignalBlocker blocker(midiStopAllNotesOffAct);
+    midiStopAllNotesOffAct->setChecked(piSettings->midi_stop_all_notes_off);
+}
+
 void MainWindow::changeAudioSafeMode()
 {
     QSignalBlocker blocker(audioSafeAct);
@@ -5991,6 +6006,8 @@ void MainWindow::stopRunningSynths()
 {
     oscpkt::Message msg("/stop-all-jobs");
     msg.pushInt32(guiID);
+    // 1 to send MIDI All Notes Off on Stop, 0 not to (spider-server.rb)
+    msg.pushInt32(piSettings->midi_stop_all_notes_off ? 1 : 0);
     sendOSC(msg);
 }
 
@@ -6934,6 +6951,10 @@ void MainWindow::createToolBar()
     midiEnabledAct->setCheckable(true);
     midiEnabledAct->setChecked(piSettings->midi_enabled);
     connect(midiEnabledAct, SIGNAL(triggered()), this, SLOT(midiEnabledMenuChanged()));
+    midiStopAllNotesOffAct = new QAction(tr("Send All Notes Off on Stop"), this);
+    midiStopAllNotesOffAct->setCheckable(true);
+    midiStopAllNotesOffAct->setChecked(piSettings->midi_stop_all_notes_off);
+    connect(midiStopAllNotesOffAct, SIGNAL(triggered()), this, SLOT(midiStopAllNotesOffMenuChanged()));
 
     gamepadEnabledAct = new QAction(tr("Enable Incoming Gamepad Cues"), this);
     gamepadEnabledAct->setCheckable(true);
@@ -7296,6 +7317,7 @@ void MainWindow::createToolBar()
     midiOutChanMenu16->setCheckable(true);
     midiOutChanMenu16->setChecked(false);
     connect(midiOutChanMenu16, &QAction::triggered, [this]() { midiDefaultChannelMenuChanged(16); });
+    ioMenu->addAction(midiStopAllNotesOffAct);
 
     ioMenu->addSection(tr("Game Controllers"));
     ioMenu->addAction(gamepadEnabledAct);
@@ -8241,6 +8263,7 @@ void MainWindow::readSettings()
     piSettings->midi_enabled = gui_settings->value("prefs/midi-enable", true).toBool();
     piSettings->gamepad_enabled = gui_settings->value("prefs/gamepad-enable", true).toBool();
     piSettings->midi_default_channel = gui_settings->value("prefs/midi-default-channel", 1).toInt();
+    piSettings->midi_stop_all_notes_off = gui_settings->value("prefs/midi-stop-all-notes-off", true).toBool();
     piSettings->check_args = gui_settings->value("prefs/check-args", true).toBool();
     piSettings->log_synths = gui_settings->value("prefs/log-synths", true).toBool();
     piSettings->clear_output_on_run = gui_settings->value("prefs/clear-output-on-run", true).toBool();
@@ -8369,6 +8392,7 @@ void MainWindow::writeSettings()
     gui_settings->setValue("prefs/language", piSettings->language);
 
     gui_settings->setValue("prefs/midi-default-channel", piSettings->midi_default_channel);
+    gui_settings->setValue("prefs/midi-stop-all-notes-off", piSettings->midi_stop_all_notes_off);
     gui_settings->setValue("prefs/midi-enable", piSettings->midi_enabled);
     gui_settings->setValue("prefs/gamepad-enable", piSettings->gamepad_enabled);
     gui_settings->setValue("prefs/osc-public", piSettings->osc_public);

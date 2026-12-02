@@ -69,7 +69,7 @@ unsafe extern "C" {
     fn sp_home_folder() -> *const c_char;
     fn sp_main_async(ctx: *mut c_void, work: extern "C" fn(*mut c_void));
     fn sp_instance_run(instance: *mut RawInstance, code: *const c_char, group: c_int);
-    fn sp_instance_stop(instance: *mut RawInstance);
+    fn sp_instance_stop(instance: *mut RawInstance, midi_all_notes_off: c_int);
     fn sp_instance_time_warp(instance: *mut RawInstance, ms: f64);
     fn sp_instance_stop_run(instance: *mut RawInstance, job: c_int, fade: f64);
     fn sp_instance_stop_group(instance: *mut RawInstance, group: c_int, fade: f64);
@@ -458,8 +458,10 @@ fn page_message(id: u32, instance: *mut RawInstance, host: *mut c_void, mailbox:
             unsafe { sp_instance_run(instance, code.as_ptr(), int("group")) };
         }
         "stop" => {
-            log(id, "page stops everything");
-            unsafe { sp_instance_stop(instance) }
+            // the page's "Send All Notes Off on Stop" setting; on if the message leaves it out
+            let notes_off = m["midiAllNotesOff"].as_bool().unwrap_or(true);
+            log(id, &format!("page stops everything{}", if notes_off { ", MIDI All Notes Off" } else { "" }));
+            unsafe { sp_instance_stop(instance, c_int::from(notes_off)) }
         }
         "stopRun" => {
             log(id, &format!("page stops run {} over {} s", int("job"), num("fade")));

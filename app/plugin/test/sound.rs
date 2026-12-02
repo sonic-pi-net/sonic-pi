@@ -410,7 +410,7 @@ fn two_instances_each_play_their_own() {
     assert!((fb - 880.0).abs() < 8.0, "b plays its own note 81 (880 Hz), heard {fb:.1}");
     assert!(peak(sc) < 1e-6, "c, which ran nothing, stays silent: peak {}", peak(sc));
 
-    a.stop();
+    a.stop(true);
     let after = listen_all(&[&ha, &hb], 1.6);
     assert!(peak(&after[0][after[0].len() - 4800..]) < 1e-4, "a's Stop fades it out within its second");
     assert!(peak(&after[1][after[1].len() - 4800..]) > 0.05, "b plays on through a's Stop");

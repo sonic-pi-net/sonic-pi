@@ -420,6 +420,15 @@ export class Bridge {
   }
 
   /**
+   * Schedule All Notes Off (CC 123) on every MIDI port and channel at `time` (engine clock), the way main.js
+   * midiSend schedules a program's MIDI. Called after purge(), which drops the note offs of notes still playing.
+   */
+  allNotesOff(time) {
+    try { this.#engine.sendOSC(oscSchedule(time, "/clockwork/midi/out/control_change", ["*", 0, 123, 0])); }
+    catch { /* the engine is being rebuilt */ }
+  }
+
+  /**
    * Once the engine has taken everything sent to it so far, the runtime's worker's too (a /sync after them: in SAB
    * mode one ring holds both), or a second has passed (an engine being rebuilt does not answer). A purge after it
    * empties only the schedule: a message still in the ring as the purge lands is dropped with it, and a group made
@@ -614,15 +623,19 @@ export class LiveSession {
   /**
    * Every job stops where it stands, and what is sounding fades out over STOP_FADE seconds, as native's Stop: once
    * the engine has taken what was already sent (Bridge#settle), its schedule is emptied, then the runtime fades its
-   * runs and frees them as the fade ends (Scheduler#silence). The studio stays.
+   * runs and frees them as the fade ends (Scheduler#silence). The studio stays. With midiAllNotesOff, call
+   * Bridge#allNotesOff after the purge, timed now + schedAhead: notes sent just before Stop have timestamps up to
+   * schedAhead ahead, and All Notes Off timed for now would reach the port first.
    */
-  stop() {
+  stop({ midiAllNotesOff = false } = {}) {
     this.#core.stop();
     const gen = this.#engineGen;
+    const ahead = this.#core.schedAhead;
     this.#stopping = this.#stopping.then(async () => {
       await this.bridge.settle();
       const since = this.clockNow();
       await this.bridge.purge();
+      if (midiAllNotesOff) this.bridge.allNotesOff(since + ahead);
       if (gen === this.#engineGen) this.#core.silence(STOP_FADE, since);
     }).catch((e) => console.warn("stop", e));
   }
@@ -838,15 +851,17 @@ export class WorkerSession {
    * order, each on the last: the worker stops, so it sends nothing more; the engine takes what it had already sent
    * (Bridge#settle); the engine's schedule is emptied, dropping what was still to sound; and the worker's runtime
    * fades its runs and frees them as the fade ends (Scheduler#silence), on its own channel, after all it sent
-   * before. The studio stays. A Run waits for this, not for the fade.
+   * before. The studio stays. A Run waits for this, not for the fade. With midiAllNotesOff, call Bridge#allNotesOff
+   * after the purge, timed now + the worker's schedAhead, which the worker returns from "stop".
    */
-  stop() {
+  stop({ midiAllNotesOff = false } = {}) {
     if (this.running) { this.running = false; this.#on.state?.(false); }
     const gen = this.#engineGen;
-    this.#stopping = this.#stopping.then(() => this.#call("stop")).then(async () => {
+    this.#stopping = this.#stopping.then(() => this.#call("stop")).then(async (ahead) => {
       await this.bridge.settle();
       const since = this.clockNow();
       await this.bridge.purge();
+      if (midiAllNotesOff) this.bridge.allNotesOff(since + (Number(ahead) || 0));
       if (gen === this.#engineGen) await this.#call("silence", { fade: STOP_FADE, since });
     }).catch((e) => console.warn("stop", e));
   }
@@ -1065,10 +1080,11 @@ export class PluginSession {
   /** Cues from outside a program reach the plugin through its host (not yet). */
   cue() {}
 
-  /** Every job stops where it stands, and what is sounding fades out, as native's Stop. */
-  stop() {
+  /** Every job stops where it stands, and what is sounding fades out, as native's Stop. midiAllNotesOff goes to
+   *  the plugin, whose sp_instance_stop sends All Notes Off to the host (app/plugin/core/instance.cpp). */
+  stop({ midiAllNotesOff = false } = {}) {
     if (this.running) { this.running = false; this.#on.state?.(false); }
-    this.#plugin.post({ t: "stop" });
+    this.#plugin.post({ t: "stop", midiAllNotesOff });
   }
 
   engineLost() {}

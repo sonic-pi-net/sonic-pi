@@ -485,12 +485,7 @@ struct SpInstance final : AssetLoader
         const std::string port = args[0].type == osc::Value::String ? args[0].s : std::to_string(args[0].i);
         const auto number = [&](size_t k) { return k < args.size() ? (args[k].type == osc::Value::Int32 || args[k].type == osc::Value::Int64 ? double(args[k].i) : args[k].d) : 0.0; };
         const auto sendAt = [&](double time, const char* verb, const std::vector<int32_t>& values) {
-            osc::Message out(std::string("/clockwork/midi/out/") + verb);
-            out.addStr(port);
-            for (int32_t v : values) out.addInt(v);
-            const double secs = std::floor(time);
-            const uint64_t timetag = (uint64_t(secs) << 32) | uint64_t(std::llround((time - secs) * 4294967296.0) & 0xFFFFFFFF);
-            engine.send(osc::Message("/clockwork/schedule").add(osc::Value::int64(int64_t(timetag))).add(osc::Value::blob(osc::encode(out))));
+            midiAt(time, verb, port, values);
         };
         if (path == "/clock_beat")
         {
@@ -508,6 +503,17 @@ struct SpInstance final : AssetLoader
             // the channel as it is here, -1 for every channel, then the message's values
             for (size_t k = 1; k < args.size(); ++k) values.push_back(int32_t(std::lround(number(k))));
         sendAt(at, kind.c_str(), values);
+    }
+
+    // Schedule "/clockwork/midi/out/<verb> <port> <values…>" in the engine for `time` (NTP seconds).
+    void midiAt(double time, const char* verb, const std::string& port, const std::vector<int32_t>& values)
+    {
+        osc::Message out(std::string("/clockwork/midi/out/") + verb);
+        out.addStr(port);
+        for (int32_t v : values) out.addInt(v);
+        const double secs = std::floor(time);
+        const uint64_t timetag = (uint64_t(secs) << 32) | uint64_t(std::llround((time - secs) * 4294967296.0) & 0xFFFFFFFF);
+        engine.send(osc::Message("/clockwork/schedule").add(osc::Value::int64(int64_t(timetag))).add(osc::Value::blob(osc::encode(out))));
     }
 
     // A message from one of the host's MIDI ports ("/clockwork/midi/in/<kind> <port> <channel> <values…> <when>")
@@ -1193,14 +1199,17 @@ void sp_instance_time_warp(SpInstance* instance, double ms)
     instance->runtime.setTimeWarp(ms);
 }
 
-void sp_instance_stop(SpInstance* instance)
+void sp_instance_stop(SpInstance* instance, int midi_all_notes_off)
 {
-    // As the desktop's Stop: the runtime stops, the engine's schedule is emptied of what was still to sound, then
-    // the runs fade out and are freed as the fade ends.
-    instance->runtime.stopAll([instance] {
+    // As the desktop's Stop: stop the runtime, flush the engine's schedule, then fade the runs out and free them
+    // as the fade ends. The flush also drops the note offs of notes still playing, so with midi_all_notes_off,
+    // schedule All Notes Off on all 16 channels at now + ahead (notes sent just before Stop have timestamps up to
+    // `ahead` in the future, and All Notes Off timed for now would reach the host first).
+    instance->runtime.stopAll([instance, midi_all_notes_off] {
         const double since = instance->now();
         instance->engine.send(osc::Message("/clockwork/sched/flush").addStr("synth"));
         instance->engine.send(osc::Message("/clockwork/sched/flush").addStr("default"));
+        if (midi_all_notes_off) instance->midiAt(since + instance->ahead.load(), "control_change", "*", { -1, 123, 0 });
         instance->runtime.silence(STOP_FADE, since);
     });
 }

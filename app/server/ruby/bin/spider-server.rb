@@ -374,7 +374,9 @@ register_api = lambda do |server|
   server.add_method("/stop-all-jobs") do |args|
     incoming_token = args[0]
     if incoming_token == token
-      sp.__stop_jobs
+      # args[1]: 1 to send MIDI All Notes Off, 0 not to (the GUI's setting).
+      # Clients that leave it out get the default, which is to send it.
+      sp.__stop_jobs(args[1].nil? || args[1] != 0)
     else
       STDOUT.puts "Invalid token: #{incoming_token} - ignoring /stop-all-jobs API call"
       STDOUT.flush

@@ -89,6 +89,34 @@ for (const [name, kind] of [["chromium", chromium], ["webkit", webkit]]) {
     const opened = await page.evaluate(() => globalThis.sonicPi.engine.midi.portLists().outs);
     check("the sink opened the output, as it does natively", opened[0]?.[1] === true, JSON.stringify(opened));
 
+    // Stop flushes the schedule, which drops the note off of a note that is still playing. With "Send All Notes Off
+    // on Stop" on (the default), Stop also sends All Notes Off on all 16 channels after the note on; with it off,
+    // Stop sends no All Notes Off.
+    const stopWith = async (setting) => {
+      await page.evaluate((on) => {
+        localStorage.setItem("sp-midi-notes-off-on-stop", JSON.stringify(on));
+        globalThis.__fakeMidi.output.sent = [];
+        globalThis.sonicPi.editor.setCode('midi 65, sustain: 8, port: "midi_fighter_twister", channel: 2');
+      }, setting);
+      await page.click("#btn-run");
+      await page.waitForTimeout(1500);
+      await page.click("#btn-stop");
+      await page.waitForTimeout(1500);
+      // split each send into 3-byte messages: the 16 All Notes Off messages arrive in a single send
+      const sent = await page.evaluate(() => globalThis.__fakeMidi.output.sent.map((s) => s.bytes));
+      return sent.flatMap((b) => Array.from({ length: Math.ceil(b.length / 3) }, (_, i) => b.slice(i * 3, i * 3 + 3)));
+    };
+    const allOff = (sent) => sent.filter((b) => (b[0] & 0xf0) === 0xb0 && b[1] === 123 && b[2] === 0).map((b) => b[0] & 0x0f);
+    let stopped = await stopWith(true);
+    const struck = stopped.findIndex((b) => b[0] === 0x91 && b[1] === 65 && b[2] > 0);
+    const first = stopped.findIndex((b) => (b[0] & 0xf0) === 0xb0 && b[1] === 123);
+    check("Stop sends All Notes Off on all 16 channels, after the note", struck >= 0 && first > struck
+      && JSON.stringify(allOff(stopped).sort((a, b) => a - b)) === JSON.stringify([...Array(16).keys()]), JSON.stringify(stopped));
+    stopped = await stopWith(false);
+    check("with the setting off, Stop sends no All Notes Off", stopped.some((b) => b[0] === 0x91 && b[1] === 65) && allOff(stopped).length === 0,
+      JSON.stringify(stopped));
+    await page.evaluate(() => localStorage.removeItem("sp-midi-notes-off-on-stop"));
+
     // Hotplug: a controller plugged in mid-session is heard without asking. The page opens whatever appears,
     // and opening pushes the ports again — so this also says that answering a push by opening does not spin.
     const plugged = await page.evaluate(async () => {

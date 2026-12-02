@@ -314,7 +314,8 @@ const handle = async ({ data: d }) => {
         flush();
         return reply(d.id, { job, t0: core.t0 });
       }
-      case "stop": core.stop(); flush(); return reply(d.id, true);
+      // reply with schedAhead: WorkerSession#stop times All Notes Off with it
+      case "stop": core.stop(); flush(); return reply(d.id, core.schedAhead);
       case "silence": core.silence(d.fade, d.since); return reply(d.id, true);   // the page has emptied the engine's schedule
       case "lost": core.engineLost(); return reply(d.id, true);
       case "stopJob": core.stopJob(d.job); return;

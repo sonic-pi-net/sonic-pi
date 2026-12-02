@@ -107,8 +107,12 @@ module SonicPi
     # Cancel pending scheduled MIDI on run stop. The events live in SuperSonic's
     # deferred-event scheduler, so flush there (the same scheduler-level /sched/
     # flush the OSC path uses; tag "default" matches scheduled MIDI + OSC).
-    def midi_flush!
+    # The flush also drops the note offs of notes that are already playing. With
+    # all_notes_off_at, send All Notes Off (CC 123) to every port on all 16
+    # channels at that time, so those notes stop.
+    def midi_flush!(all_notes_off_at = nil)
       @midi_comms.send("/clockwork/sched/flush", "default")
+      midi_send_at(all_notes_off_at, "/control_change", "*", -1, 123, 0) if all_notes_off_at
     end
 
     def midi_refresh_devices!
