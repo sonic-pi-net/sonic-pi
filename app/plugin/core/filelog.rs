@@ -114,7 +114,7 @@ fn open() -> Option<File> {
 /// The folder for the log files: the platform's usual place for an application's logs.
 #[cfg(target_os = "macos")]
 fn log_dir() -> Option<PathBuf> {
-    Some(PathBuf::from(std::env::var_os("HOME")?).join("Library/Logs/Sonic Pi"))
+    Some(crate::home_folder()?.join("Library/Logs/Sonic Pi"))
 }
 
 #[cfg(windows)]

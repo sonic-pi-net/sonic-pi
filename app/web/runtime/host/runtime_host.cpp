@@ -140,19 +140,10 @@ std::string cueValues(const std::vector<osc::Value>& args)
     return out;
 }
 
-// A path as a program writes it, as the host knows it (Native.expand_path): ~ is the home folder, "/" the
-// separator, no trailing slash.
+// Native.expand_path: expand ~ to files::home(), use "/" as the separator, and drop any trailing slash.
 std::string expandUserPath(std::string p)
 {
-    if (!p.empty() && p[0] == '~' && (p.size() == 1 || p[1] == '/' || p[1] == '\\'))
-    {
-        const char* home = std::getenv("HOME");
-#ifdef _WIN32
-        if (!home) home = std::getenv("USERPROFILE");
-#endif
-        p = std::string(home ? home : "") + p.substr(1);
-    }
-    p = files::runtimePath(p);
+    p = files::runtimePath(files::withHome(p));
     while (p.size() > 1 && p.back() == '/') p.pop_back();
     return p;
 }

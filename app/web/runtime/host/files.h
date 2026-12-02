@@ -20,6 +20,7 @@
 #pragma once
 
 #include <cstdint>
+#include <initializer_list>
 #include <string>
 #include <vector>
 
@@ -46,6 +47,27 @@ bool isFile(const std::string& path);
 
 // A path with "/" separators, for the runtime.
 std::string runtimePath(const std::string& path);
+
+// The user's home folder, used for ~ and for the plugin's licence and logs. Uses the same rules as Qt's
+// QDir::homePath(), so the plugin and the desktop app pick the same folder: $HOME on macOS and Linux (see homeOf), and
+// on Windows the first existing folder of USERPROFILE, HOMEDRIVE + HOMEPATH and HOME. Returns an empty string when
+// none of these is set, where Qt returns "/", because the plugin can't write its licence and logs to "/". The
+// result is cached.
+const std::string& home();
+
+// The home folder on macOS and Linux, given $HOME (`env`) and the home folder from the user's account entry
+// (`account`, from getpwuid_r); either may be empty. Returns $HOME, as Qt does, except when $HOME is inside a macOS
+// sandbox container (a path containing /Library/Containers/). Sandboxed plugin hosts (Logic, GarageBand) set $HOME
+// there but still let the plugin read and write the whole disk, so we return `account` instead, if we can read that
+// folder. Returns `account` when $HOME is empty.
+std::string homeOf(const std::string& env, const std::string& account);
+
+// Returns the first entry in `paths` that is an existing folder, or an empty string. home() uses it for Qt's order of
+// fallbacks on Windows.
+std::string firstFolder(std::initializer_list<std::string> paths);
+
+// Replace a leading "~", "~/" or "~\" in `path` with `home`. Other paths, including "~user/…", come back unchanged.
+std::string withHome(const std::string& path, const std::string& home = files::home());
 
 // The whole file; empty when it cannot be read.
 std::vector<uint8_t> readFile(const std::string& path);

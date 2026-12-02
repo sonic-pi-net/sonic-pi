@@ -16,15 +16,64 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <sstream>
 
+#ifndef _WIN32
+#include <pwd.h>
+#include <unistd.h>
+#endif
+
 namespace fs = std::filesystem;
 
 namespace SonicPi::files
 {
+
+std::string homeOf(const std::string& env, const std::string& account)
+{
+    if (env.empty()) return account;
+    if (account.empty() || env.find("/Library/Containers/") == std::string::npos) return env;
+    std::error_code unreadable;
+    fs::directory_iterator(fs::path(account), unreadable);
+    return unreadable ? env : account;
+}
+
+std::string firstFolder(std::initializer_list<std::string> paths)
+{
+    for (const std::string& path : paths) {
+        std::error_code missing;
+        if (!path.empty() && fs::is_directory(fs::path(path), missing)) return path;
+    }
+    return {};
+}
+
+const std::string& home()
+{
+    static const std::string found = [] {
+        const auto env = [](const char* name) { const char* value = std::getenv(name); return std::string(value ? value : ""); };
+#ifdef _WIN32
+        return firstFolder({ env("USERPROFILE"), env("HOMEDRIVE") + env("HOMEPATH"), env("HOME") });
+#else
+        std::string account;
+        const long size = sysconf(_SC_GETPW_R_SIZE_MAX);
+        std::vector<char> buffer(size > 0 ? size_t(size) : 16384);
+        passwd entry {};
+        passwd* user = nullptr;
+        if (getpwuid_r(getuid(), &entry, buffer.data(), buffer.size(), &user) == 0 && user && user->pw_dir) account = user->pw_dir;
+        return homeOf(env("HOME"), account);
+#endif
+    }();
+    return found;
+}
+
+std::string withHome(const std::string& path, const std::string& home)
+{
+    if (path.empty() || path[0] != '~' || (path.size() > 1 && path[1] != '/' && path[1] != '\\')) return path;
+    return home + path.substr(1);
+}
 
 bool isSoundFile(const std::string& name)
 {

@@ -66,6 +66,7 @@ unsafe extern "C" {
     fn sp_monitor_full_screen(monitor: *mut c_void, on: c_int) -> c_int;
     fn sp_monitor_is_full_screen(monitor: *mut c_void) -> c_int;
     fn sp_own_path() -> *const c_char;
+    fn sp_home_folder() -> *const c_char;
     fn sp_main_async(ctx: *mut c_void, work: extern "C" fn(*mut c_void));
     fn sp_instance_run(instance: *mut RawInstance, code: *const c_char, group: c_int);
     fn sp_instance_stop(instance: *mut RawInstance);
@@ -210,6 +211,14 @@ fn bounds(width: u32, height: u32) -> Rect {
         position: Position::new(0, 0).into(),
         size: Size::new(width, height).into(),
     }
+}
+
+/// The user's home folder from files::home, the folder `~` expands to in a program. Returns None when files::home
+/// returns an empty string.
+pub(crate) fn home_folder() -> Option<PathBuf> {
+    // SAFETY: sp_home_folder returns a static string that lives as long as the process.
+    let home = unsafe { CStr::from_ptr(sp_home_folder()) }.to_str().ok()?;
+    (!home.is_empty()).then(|| PathBuf::from(home))
 }
 
 /// `<bundle>/Contents/Resources/page`, found from this binary's own path.

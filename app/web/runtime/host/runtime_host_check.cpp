@@ -8,6 +8,7 @@
 #ifndef _WIN32
 #include <sys/resource.h>
 #endif
+#include "files.h"
 #include "osc_codec.h"
 #include "runtime_host.h"
 
@@ -244,6 +245,28 @@ int main(int argc, char** argv)
         const auto claimed = readSoundRecord(claims.data(), uint32_t(claims.size()));
         check("a sound record whose bundle claims nearly 4 GB of a 40-byte record has none", claimed && claimed->bundle.empty());
         check("a record too short for a sound's parts is none", !readSoundRecord(fits.data(), 35));
+    }
+
+    // files::home() uses the same rules as Qt's QDir::homePath(): $HOME on macOS and Linux, and on Windows the first
+    // existing folder of USERPROFILE, HOMEDRIVE + HOMEPATH and HOME. When $HOME is inside a macOS sandbox container
+    // (Logic and GarageBand set it there), it uses the home folder from the user's account entry (getpwuid_r).
+    {
+        const std::string readable = fs::temp_directory_path().string();
+        const std::string container = readable + "/Library/Containers/com.apple.mobilelogic/Data";
+        check("homeOf uses $HOME when it is set, as Qt does", files::homeOf("/Users/someone", readable) == "/Users/someone");
+        check("homeOf uses the account entry's folder when $HOME is a sandbox container", files::homeOf(container, readable) == readable);
+        check("homeOf returns a sandbox container $HOME when the account entry's folder can't be read",
+              files::homeOf(container, readable + "/sp-no-such-home") == container);
+        check("homeOf returns a sandbox container $HOME when there is no account entry", files::homeOf(container, "") == container);
+        check("homeOf uses the account entry's folder when $HOME is unset", files::homeOf("", readable) == readable);
+        check("homeOf is empty when neither is known", files::homeOf("", "").empty());
+        check("firstFolder returns the first existing folder, skipping empty and missing paths",
+              files::firstFolder({ "", readable + "/sp-no-such-home", readable, "/" }) == readable
+                  && files::firstFolder({ "", readable + "/sp-no-such-home" }).empty());
+        check("withHome expands ~ and ~/ only, leaving ~user and other paths unchanged",
+              files::withHome("~", "/h") == "/h" && files::withHome("~/a/b.wav", "/h") == "/h/a/b.wav"
+                  && files::withHome("~\a.wav", "/h") == "/h\a.wav" && files::withHome("~sam/a.wav", "/h") == "~sam/a.wav"
+                  && files::withHome("/a/~/b.wav", "/h") == "/a/~/b.wav" && files::withHome("", "/h").empty());
     }
 
     // osc::ntpToTimetag at the edges. A timetag holds seconds below 2^32 (NTP's first era ends in February 2036).

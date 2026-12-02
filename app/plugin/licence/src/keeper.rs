@@ -172,11 +172,12 @@ pub fn file_in(named: Option<&str>, os: &str, home: Option<&Path>, appdata: Opti
     }
 }
 
-/// Where this user's licence is kept, on this machine.
-pub fn file() -> Option<PathBuf> {
-    let var = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty());
+/// Returns the licence file's path inside `home`, the user's home folder. The caller passes in the folder from
+/// files::home (through lib.rs home_folder), because $HOME is wrong inside a sandboxed plugin host such as Logic.
+pub fn file(home: Option<&Path>) -> Option<PathBuf> {
     let named = std::env::var("SONIC_PI_LICENCE_FILE").ok();
-    file_in(named.as_deref(), std::env::consts::OS, var("HOME").map(PathBuf::from).as_deref(), var("APPDATA").map(PathBuf::from).as_deref())
+    let appdata = std::env::var_os("APPDATA").filter(|v| !v.is_empty()).map(PathBuf::from);
+    file_in(named.as_deref(), std::env::consts::OS, home, appdata.as_deref())
 }
 
 #[cfg(test)]

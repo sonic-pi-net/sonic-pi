@@ -712,15 +712,7 @@ struct SpInstance final : AssetLoader
         const auto slash = file.find_last_of("/\\");
         if (slash != std::string::npos) file = file.substr(slash + 1);
         std::string name = file.size() > 9 ? file.substr(0, file.size() - 9) : file;
-        std::string path = url;
-        if (!path.empty() && path[0] == '~')
-        {
-            const char* home = std::getenv("HOME");
-#ifdef _WIN32
-            if (!home) home = std::getenv("USERPROFILE");
-#endif
-            path = std::string(home ? home : "") + path.substr(1);
-        }
+        const std::string path = files::withHome(url);
         std::lock_guard<std::mutex> lk(loadMutex);
         if (!files::isFile(path))
         {
@@ -1257,6 +1249,12 @@ unsigned sp_instance_number(const SpInstance* instance)
 uint32_t sp_instance_copy(SpInstance* instance, uint32_t parts, const uint32_t* wants, uint32_t count, void* out, uint32_t bytes)
 {
     return instance ? instance->engine.copy(parts, wants, count, out, bytes) : 0;
+}
+
+// files::home() from the runtime host, so the Rust side keeps the licence and logs in the same home folder.
+const char* sp_home_folder(void)
+{
+    return files::home().c_str();
 }
 
 } // extern "C"
