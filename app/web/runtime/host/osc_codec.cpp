@@ -90,27 +90,28 @@ void flatten(const ::osc::ReceivedBundle& b, Packet& out)
     }
 }
 
-// Bytes a message needs on the wire, with room to spare: oscpack writes
-// into a buffer the caller sizes.
+// The most bytes a value takes on the wire, its type tag included: oscpack writes into a buffer the caller sizes, and
+// a message that doesn't fit isn't written at all. Each value's tag counts here, an array's elements' too.
 size_t upperBound(const Value& v)
 {
     switch (v.type)
     {
-    case Value::String: return v.s.size() + 5;
-    case Value::Blob: return v.b.size() + 8;
+    case Value::String: return 1 + v.s.size() + 4;    // its tag, and the string with its terminator, padded to 4
+    case Value::Blob: return 1 + 4 + v.b.size() + 3;  // its tag, its size, and its bytes padded to 4
     case Value::Array:
     {
-        size_t n = 2;
+        size_t n = 2;                                 // the tags [ and ]
         for (const auto& x : v.a) n += upperBound(x);
         return n;
     }
-    default: return 8;
+    default: return 1 + 8;                            // its tag, and up to 8 bytes (a double, an int64, a timetag)
     }
 }
 
 size_t upperBound(const Message& m)
 {
-    size_t n = m.address.size() + 5 + m.args.size() + 5 + 16;
+    // the address with its terminator, padded to 4; the type tags' comma and terminator, padded to 4
+    size_t n = m.address.size() + 4 + 2 + 3;
     for (const auto& v : m.args) n += upperBound(v);
     return n;
 }
@@ -258,7 +259,7 @@ bool decode(const uint8_t* bytes, size_t len, Packet& out)
 
 std::vector<uint8_t> encode(const Message& m)
 {
-    std::vector<char> buf(upperBound(m) + 64);
+    std::vector<char> buf(upperBound(m));
     try
     {
         ::osc::OutboundPacketStream s(buf.data(), buf.size());

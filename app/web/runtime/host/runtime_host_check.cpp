@@ -258,6 +258,29 @@ int main(int argc, char** argv)
               osc::ntpToTimetag(osc::timetagToNtp(0xFFFFFFFFFFFFFFF0ull)) == latest && osc::ntpToTimetag(osc::timetagToNtp(latest)) == latest);
     }
 
+    // osc::encode sizes its buffer from the message. It gave an 8-byte value (a double, an int64, a timetag) room for
+    // its bytes but not its type tag, which counts only at the top level, so a message with an array of a hundred
+    // doubles didn't fit: encode gave nothing and the message was lost (found by fuzz_osc, 2 Dec 2026).
+    {
+        osc::Value tag, doubles, longs, tags;
+        tag.type = osc::Value::TimeTag;
+        tag.d = 3970000000.25;
+        doubles.type = longs.type = tags.type = osc::Value::Array;
+        for (int k = 0; k < 300; ++k)
+        {
+            doubles.a.push_back(osc::Value::dbl(k + 0.5));
+            longs.a.push_back(osc::Value::int64(int64_t(k) << 40));
+            tags.a.push_back(tag);
+        }
+        for (const auto& [what, array] : { std::pair{ "doubles", doubles }, std::pair{ "64-bit integers", longs }, std::pair{ "timetags", tags } })
+        {
+            const auto bytes = osc::encode(osc::Message("/many").add(array));
+            osc::Message back;
+            check("a message with an array of 300 " + std::string(what) + " is written and reads back",
+                  !bytes.empty() && osc::decodeMessage(bytes.data(), bytes.size(), back) && back.args.size() == 1 && back.args[0].a.size() == 300);
+        }
+    }
+
     // A host whose process locale uses a decimal comma: a DAW on a German machine calls setlocale(LC_ALL, ""), and the
     // runtime runs in its process. Numbers must still print with a point, and a float the host hands in as a cue (a
     // MIDI value) must arrive as the same number. Before, 1.0 / 4 printed as 0.2,5 (SonicPi::Native.float_to_s kept
