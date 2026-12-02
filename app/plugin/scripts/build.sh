@@ -163,7 +163,7 @@ cat > "$AU/Contents/Info.plist" <<PLIST
       <key>description</key><string>$NAME</string>
       <key>version</key><integer>$AU_VERSION</integer>
       <key>factoryFunction</key><string>SonicPiAUFactory</string>
-      <key>sandboxSafe</key><false/>
+      <key>sandboxSafe</key><true/>
       <key>tags</key><array><string>Synthesizer</string></array>
     </dict>
   </array>

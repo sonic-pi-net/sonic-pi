@@ -24,6 +24,7 @@
 #include <memory>
 #include <mutex>
 #include <new>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -497,6 +498,26 @@ OSStatus propertyInfo (AudioUnitPropertyID property, AudioUnitScope scope, Audio
     return placed (at, scope, element);
 }
 
+// Logs each property the host uses that this Audio Unit doesn't support, once per property and per `how` ("asked
+// about", "read", "set"), so the log shows which features a host looks for. For example, Logic may use the MIDI 2.0
+// output callback (kAudioUnitProperty_MIDIOutputEventListCallback); this plugin only has the MIDI 1.0 one
+// (kAudioUnitProperty_MIDIOutputCallback).
+void logUnknownProperty (const char* how, AudioUnitPropertyID property)
+{
+    static std::mutex lock;
+    static std::set<std::pair<std::string, AudioUnitPropertyID>> logged;
+    {
+        std::lock_guard<std::mutex> lk (lock);
+        if (!logged.insert ({ how, property }).second) return;
+    }
+    const char* name = property == kAudioUnitProperty_MIDIOutputEventListCallback ? " (MIDIOutputEventListCallback)"
+                     : property == kAudioUnitProperty_AudioUnitMIDIProtocol       ? " (AudioUnitMIDIProtocol)"
+                     : property == kAudioUnitProperty_HostMIDIProtocol            ? " (HostMIDIProtocol)"
+                     : "";
+    sp_host_note (("Audio Unit: the host " + std::string (how) + " property " + std::to_string (property) + name
+                   + ", which this plugin doesn't have").c_str ());
+}
+
 OSStatus getPropertyInfo (void* self, AudioUnitPropertyID property, AudioUnitScope scope, AudioUnitElement element,
                           UInt32* outSize, Boolean* outWritable)
 {
@@ -504,6 +525,7 @@ OSStatus getPropertyInfo (void* self, AudioUnitPropertyID property, AudioUnitSco
     UInt32 size = 0;
     bool writable = false;
     const OSStatus result = propertyInfo (property, scope, element, size, writable);
+    if (result == kAudioUnitErr_InvalidProperty) logUnknownProperty ("asked about", property);
     if (result != noErr) return result;
     if (outSize) *outSize = size;
     if (outWritable) *outWritable = writable;
@@ -522,6 +544,7 @@ OSStatus getProperty (void* self, AudioUnitPropertyID property, AudioUnitScope s
     UInt32 size = 0;
     bool writable = false;
     const OSStatus result = propertyInfo (property, scope, element, size, writable);
+    if (result == kAudioUnitErr_InvalidProperty) logUnknownProperty ("read", property);
     if (result != noErr) return result;
     if (!ioSize) return kAudio_ParamError;
     if (!out) { *ioSize = size; return noErr; }   // asked only how large it is
@@ -572,6 +595,7 @@ OSStatus getProperty (void* self, AudioUnitPropertyID property, AudioUnitScope s
             return noErr;
         }
         case kAudioUnitProperty_MIDIOutputCallbackInfo: {
+            sp_host_note ("Audio Unit: the host read the plugin's MIDI outputs");
             // one output, Sonic Pi's port `daw`; the host's to release
             CFStringRef name = CFSTR ("MIDI Out");
             *static_cast<CFArrayRef*> (out) = CFArrayCreate (kCFAllocatorDefault, reinterpret_cast<const void**> (&name), 1, &kCFTypeArrayCallBacks);
@@ -595,6 +619,7 @@ OSStatus setProperty (void* self, AudioUnitPropertyID property, AudioUnitScope s
     UInt32 size = 0;
     bool writable = false;
     const OSStatus result = propertyInfo (property, scope, element, size, writable);
+    if (result == kAudioUnitErr_InvalidProperty) logUnknownProperty ("set", property);
     if (result != noErr) return result;
     if (!writable) return kAudioUnitErr_PropertyNotWritable;
     // a host built against an older header gives fewer of the host callbacks; every other is its whole size
@@ -658,9 +683,13 @@ OSStatus setProperty (void* self, AudioUnitPropertyID property, AudioUnitScope s
             changed (au, property, scope, element);
             return noErr;
         }
-        case kAudioUnitProperty_MIDIOutputCallback:
-            au->midiOut.publish (*static_cast<const AUMIDIOutputCallbackStruct*> (in));
+        case kAudioUnitProperty_MIDIOutputCallback: {
+            const auto& callback = *static_cast<const AUMIDIOutputCallbackStruct*> (in);
+            sp_host_note (callback.midiOutputCallback ? "Audio Unit: the host set a MIDI output callback"
+                                                      : "Audio Unit: the host cleared its MIDI output callback");
+            au->midiOut.publish (callback);
             return noErr;
+        }
         default:
             return kAudioUnitErr_PropertyNotWritable;
     }
