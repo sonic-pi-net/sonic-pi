@@ -949,11 +949,33 @@ fn midi_plays_a_note_on_and_its_note_off_after_the_sustain() {
     assert!(held.abs_diff((0.5 * RATE) as usize) <= (0.011 * RATE) as usize, "held for about the sustain, {held} frames");
 }
 
+/// midi_all_notes_off, midi_sound_off and midi_reset send on all 16 channels unless the call passes channel:,
+/// ignoring use_midi_defaults' channel (test_midi_channel.rb on the desktop).
 #[test]
-fn midi_with_no_channel_is_sent_on_all_16_and_with_another_port_not_at_all() {
+fn midi_all_notes_off_sound_off_and_reset_send_on_all_16_channels_unless_given_a_channel() {
+    let instance = offline();
+    render_until_loaded(&instance);
+    instance.run("use_midi_defaults channel: 5\nmidi_all_notes_off\nmidi_sound_off\nmidi_reset\nmidi_all_notes_off channel: 2\n");
+    let (_, sent) = render_midi(&instance, seconds(1.0));
+    let mut got: Vec<Vec<u8>> = sent.into_iter().map(|(_, b)| b).collect();
+    let mut want: Vec<Vec<u8>> = [123u8, 120, 121].iter().flat_map(|&cc| (0..16u8).map(move |c| vec![0xB0 | c, cc, 0])).collect();
+    want.push(vec![0xB1, 123, 0]);
+    got.sort();
+    want.sort();
+    assert_eq!(got, want);
+}
+
+/// MIDI with no channel goes on channel 1, as on the desktop (test_midi_channel.rb). It used to go on all 16, and a DAW
+/// such as REAPER passes all 16 to the instrument, which then plays 16 notes for each one.
+#[test]
+fn midi_with_no_channel_is_sent_on_channel_1_with_star_on_all_16_and_with_another_port_not_at_all() {
     let instance = offline();
     render_until_loaded(&instance);
     instance.run("midi_note_on 60, 100\n");
+    let (_, sent) = render_midi(&instance, seconds(1.0));
+    assert_eq!(sent.iter().map(|(_, b)| b.clone()).collect::<Vec<_>>(), [vec![0x90, 60, 100]], "channel 1 alone: {sent:?}");
+
+    instance.run("midi_note_on 60, 100, channel: \"*\"\n");
     let (_, sent) = render_midi(&instance, seconds(1.0));
     let channels: Vec<u8> = sent.iter().map(|(_, b)| b[0]).collect();
     assert_eq!(channels, (0x90..=0x9F).collect::<Vec<u8>>(), "every channel: {sent:?}");
@@ -1192,3 +1214,4 @@ fn the_armed_buffers_are_read_from_the_pages_storage_and_nothing_is_guessed() {
         assert!(armed_from_json(none).is_empty(), "{none:?}");
     }
 }
+

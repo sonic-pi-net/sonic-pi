@@ -8240,7 +8240,7 @@ void MainWindow::readSettings()
     piSettings->osc_server_enabled = gui_settings->value("prefs/osc-enabled", true).toBool();
     piSettings->midi_enabled = gui_settings->value("prefs/midi-enable", true).toBool();
     piSettings->gamepad_enabled = gui_settings->value("prefs/gamepad-enable", true).toBool();
-    piSettings->midi_default_channel = gui_settings->value("prefs/midi-default-channel", 0).toInt();
+    piSettings->midi_default_channel = gui_settings->value("prefs/midi-default-channel", 1).toInt();
     piSettings->check_args = gui_settings->value("prefs/check-args", true).toBool();
     piSettings->log_synths = gui_settings->value("prefs/log-synths", true).toBool();
     piSettings->clear_output_on_run = gui_settings->value("prefs/clear-output-on-run", true).toBool();

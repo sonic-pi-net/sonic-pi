@@ -347,7 +347,7 @@ current_midi_defaults #=> Prints {channel: 1, port: \"foo\"}"]
 
 
       def current_midi_channels
-        __thread_locals.get(:sonic_pi_midi_channel, ['*'])
+        __thread_locals.get(:sonic_pi_midi_channel, [1])
       end
 
 
@@ -407,7 +407,7 @@ current_midi_defaults #=> Prints {channel: 1, port: \"foo\"}"]
                            vel_f: "Velocity as a value between 0 and 1 (will be converted to a MIDI velocity between 0 and 127)",
                            on: "If specified and false/nil/0 will stop the midi note on message from being sent out. (Ensures all opts are evaluated in this call to `midi_note_on` regardless of value)."},
           accepts_block:  false,
-          doc:            "Sends a MIDI Note On Event to *all* connected devices on *all* channels. Use the `port:` and `channel:` opts to indepently restrict which MIDI ports and channels are used.
+          doc:            "Sends a MIDI Note On Event to *all* connected devices on channel 1 (`channel: \"*\"` sends on all 16). Use the `port:` and `channel:` opts to choose which MIDI ports and channels are used.
 
 Note and velocity values can be passed as a note symbol such as `:e3` or a MIDI number such as 52. Decimal values will be rounded down or up to the nearest whole number - so values between 3.5 and 4 will be rounded up to 4 and values between 3.49999... and 3 will be rounded down to 3. These values will also be clipped within the range 0->127 so all values lower than 0 will be increased to 0 and all values greater than 127 will be reduced to 127.
 
@@ -418,14 +418,14 @@ You may also optionally pass the velocity value as a floating point value betwee
 [MIDI 1.0 Specification - Channel Voice Messages - Note on event](https://www.midi.org/specifications-old/item/table-1-summary-of-midi-message)
 ",
       examples:       [
-        "midi_note_on :e3  #=> Sends MIDI note on for note :e3 with the default velocity of 127 to all ports and channels",
-        "midi_note_on :e3, 12  #=> Sends MIDI note on for note :e3 with velocity 12 to all channels",
+        "midi_note_on :e3  #=> Sends MIDI note on for note :e3 with the default velocity of 127 to all ports on channel 1",
+        "midi_note_on :e3, 12  #=> Sends MIDI note on for note :e3 with velocity 12 on channel 1",
         "midi_note_on :e3, 12, channel: 3  #=> Sends MIDI note on for note :e3 with velocity 12 on channel 3",
         "midi_note_on :e3, velocity: 100 #=> Sends MIDI note on for note :e3 with velocity 100",
         "midi_note_on :e3, vel_f: 0.8 #=> Scales velocity 0.8 to MIDI value 102 and sends MIDI note on for note :e3 with velocity 102",
         "midi_note_on 60.3, 50.5 #=> Rounds params up or down to the nearest whole number and sends MIDI note on for note 60 with velocity 51",
         "midi_note_on :e3, channel: [1, 3, 5] #=> Send MIDI note on for note :e3 to channels 1, 3, 5 on all connected ports",
-        "midi_note_on :e3, port: [\"foo\", \"bar\"] #=> Send MIDI note on for note :e3 to all channels on ports named \"foo\" and \"bar\"",
+        "midi_note_on :e3, port: [\"foo\", \"bar\"] #=> Send MIDI note on for note :e3 on channel 1 on ports named \"foo\" and \"bar\"",
         "midi_note_on :e3, channel: 1, port: \"foo\" #=> Send MIDI note on for note :e3 only on channel 1 on port \"foo\""
       ]
 
@@ -479,7 +479,7 @@ You may also optionally pass the velocity value as a floating point value betwee
                            vel_f: "Release velocity as a value between 0 and 1 (will be converted to a MIDI velocity)",
                            on: "If specified and false/nil/0 will stop the midi note off message from being sent out. (Ensures all opts are evaluated in this call to `midi_note_off` regardless of value)."},
           accepts_block:  false,
-          doc:            "Sends the MIDI note off message to *all* connected devices on *all* channels. Use the `port:` and `channel:` opts to restrict which MIDI ports and channels are used.
+          doc:            "Sends the MIDI note off message to *all* connected devices on channel 1 (`channel: \"*\"` sends on all 16). Use the `port:` and `channel:` opts to choose which MIDI ports and channels are used.
 
 Note and release velocity values can be passed as a note symbol such as `:e3` or a number. Decimal values will be rounded down or up to the nearest whole number - so values between 3.5 and 4 will be rounded up to 4 and values between 3.49999... and 3 will be rounded down to 3. These values will also be clipped within the range 0->127 so all values lower then 0 will be increased to 0 and all values greater than 127 will be reduced to 127.
 
@@ -490,14 +490,14 @@ You may also optionally pass the release velocity value as a floating point valu
 [MIDI 1.0 Specification - Channel Voice Messages - Note off event](https://www.midi.org/specifications-old/item/table-1-summary-of-midi-message)
 ",
       examples:       [
-        "midi_note_off :e3 #=> Sends MIDI note off for note :e3 with the default release velocity of 127 to all ports and channels",
-        "midi_note_off :e3, 12  #=> Sends MIDI note off for note :e3 with velocity 12 on all channels",
+        "midi_note_off :e3 #=> Sends MIDI note off for note :e3 with the default release velocity of 127 to all ports on channel 1",
+        "midi_note_off :e3, 12  #=> Sends MIDI note off for note :e3 with velocity 12 on channel 1",
         "midi_note_off :e3, 12, channel: 3  #=> Sends MIDI note off for note :e3 with velocity 12 to channel 3",
         "midi_note_off :e3, velocity: 100 #=> Sends MIDI note off for note :e3 with release velocity 100",
         "midi_note_off :e3, vel_f: 0.8 #=> Scales release velocity 0.8 to MIDI value 102 and sends MIDI note off for note :e3 with release velocity 102",
         "midi_note_off 60.3, 50.5 #=> Rounds params up or down to the nearest whole number and sends MIDI note off for note 60 with release velocity 51",
         "midi_note_off :e3, channel: [1, 3, 5] #=> Send MIDI note off for note :e3 to channels 1, 3, 5 on all connected ports",
-        "midi_note_off :e3, port: [\"foo\", \"bar\"] #=> Send MIDI note off for note :e3 to all channels on ports named \"foo\" and \"bar\"",
+        "midi_note_off :e3, port: [\"foo\", \"bar\"] #=> Send MIDI note off for note :e3 on channel 1 on ports named \"foo\" and \"bar\"",
         "midi_note_off :e3, channel: 1, port: \"foo\" #=> Send MIDI note off for note :e3 only on channel 1 on port \"foo\""
       ]
 
@@ -548,7 +548,7 @@ You may also optionally pass the release velocity value as a floating point valu
                            val_f: "Pressure value as a value between 0 and 1 (will be converted to a MIDI value)",
                            on: "If specified and false/nil/0 will stop the midi poly pressure message from being sent out. (Ensures all opts are evaluated in this call to `midi_poly_pressure` regardless of value)."},
           accepts_block:  false,
-          doc:            "Sends a MIDI polyphonic key pressure message to *all* connected devices on *all* channels. Use the `port:` and `channel:` opts to restrict which MIDI ports and channels are used.
+          doc:            "Sends a MIDI polyphonic key pressure message to *all* connected devices on channel 1 (`channel: \"*\"` sends on all 16). Use the `port:` and `channel:` opts to choose which MIDI ports and channels are used.
 
 Note number and pressure value can be passed as a note such as `:e3` and decimal values will be rounded down or up to the nearest whole number - so values between 3.5 and 4 will be rounded up to 4 and values between 3.49999... and 3 will be rounded down to 3.
 
@@ -557,8 +557,8 @@ You may also optionally pass the pressure value as a floating point value betwee
 [MIDI 1.0 Specification - Channel Voice Messages - Polyphonic Key Pressure (Aftertouch)](https://www.midi.org/specifications-old/item/table-1-summary-of-midi-message)
 ",
           examples:       [
-        "midi_poly_pressure 100, 32  #=> Sends a MIDI poly key pressure message to control note 100 with value 32 to all ports and channels",
-        "midi_poly_pressure :e7, 32  #=> Sends a MIDI poly key pressure message to control note 100 with value 32 to all ports and channels",
+        "midi_poly_pressure 100, 32  #=> Sends a MIDI poly key pressure message to control note 100 with value 32 to all ports on channel 1",
+        "midi_poly_pressure :e7, 32  #=> Sends a MIDI poly key pressure message to control note 100 with value 32 to all ports on channel 1",
         "midi_poly_pressure 100, 32, channel: 5  #=> Sends MIDI poly key pressure message to control note 100 with value 32 on channel 5 to all ports",
         "midi_poly_pressure 100, val_f: 0.8, channel: 5  #=> Sends a MIDI poly key pressure message to control note 100 with value 102 on channel 5 to all ports",
         "midi_poly_pressure 100, value: 102, channel: [1, 5]  #=> Sends MIDI poly key pressure message to control note 100 with value 102 on channel 1 and 5 to all ports"
@@ -611,7 +611,7 @@ You may also optionally pass the pressure value as a floating point value betwee
                            val_f: "Control value as a value between 0 and 1 (will be converted to a MIDI value)",
                            on: "If specified and false/nil/0 will stop the midi cc message from being sent out. (Ensures all opts are evaluated in this call to `midi_cc` regardless of value)."},
           accepts_block:  false,
-          doc:            "Sends a MIDI control change message to *all* connected devices on *all* channels. Use the `port:` and `channel:` opts to restrict which MIDI ports and channels are used.
+          doc:            "Sends a MIDI control change message to *all* connected devices on channel 1 (`channel: \"*\"` sends on all 16). Use the `port:` and `channel:` opts to choose which MIDI ports and channels are used.
 
 Control number and control value can be passed as a note such as `:e3` and decimal values will be rounded down or up to the nearest whole number - so values between 3.5 and 4 will be rounded up to 4 and values between 3.49999... and 3 will be rounded down to 3.
 
@@ -620,8 +620,8 @@ You may also optionally pass the control value as a floating point value between
 [MIDI 1.0 Specification - Channel Voice Messages - Control change](https://www.midi.org/specifications-old/item/table-1-summary-of-midi-message)
 ",
           examples:       [
-        "midi_cc 100, 32  #=> Sends MIDI cc message to control 100 with value 32 to all ports and channels",
-        "midi_cc :e7, 32  #=> Sends MIDI cc message to control 100 with value 32 to all ports and channels",
+        "midi_cc 100, 32  #=> Sends MIDI cc message to control 100 with value 32 to all ports on channel 1",
+        "midi_cc :e7, 32  #=> Sends MIDI cc message to control 100 with value 32 to all ports on channel 1",
         "midi_cc 100, 32, channel: 5  #=> Sends MIDI cc message to control 100 with value 32 on channel 5 to all ports",
         "midi_cc 100, val_f: 0.8, channel: 5  #=> Sends MIDI cc message to control 100 with value 102 on channel 5 to all ports",
         "midi_cc 100, value: 102, channel: [1, 5]  #=> Sends MIDI cc message to control 100 with value 102 on channel 1 and 5 to all ports"
@@ -671,7 +671,7 @@ You may also optionally pass the control value as a floating point value between
                            val_f: "Pressure value as a value between 0 and 1 (will be converted to a MIDI value)",
                            on: "If specified and false/nil/0 will stop the midi channel pressure message from being sent out. (Ensures all opts are evaluated in this call to `midi_channel_pressure` regardless of value)."},
           accepts_block:  false,
-          doc:            "Sends a MIDI channel pressure (aftertouch) message to *all* connected devices on *all* channels. Use the `port:` and `channel:` opts to restrict which MIDI ports and channels are used.
+          doc:            "Sends a MIDI channel pressure (aftertouch) message to *all* connected devices on channel 1 (`channel: \"*\"` sends on all 16). Use the `port:` and `channel:` opts to choose which MIDI ports and channels are used.
 
 The pressure value can be passed as a note such as `:e3` and decimal values will be rounded down or up to the nearest whole number - so values between 3.5 and 4 will be rounded up to 4 and values between 3.49999... and 3 will be rounded down to 3.
 
@@ -680,9 +680,9 @@ You may also optionally pass the pressure value as a floating point value betwee
 [MIDI 1.0 Specification - Channel Voice Messages - Channel Pressure (Aftertouch)](https://www.midi.org/specifications-old/item/table-1-summary-of-midi-message)
 ",
           examples:       [
-        "midi_channel_pressure 50  #=> Sends MIDI channel pressure message with value 50 to all ports and channels",
-        "midi_channel_pressure :C4  #=> Sends MIDI channel pressure message with value 60 to all ports and channels",
-        "midi_channel_pressure val_f: 0.5  #=> Sends MIDI channel pressure message with value 64 to all ports and channels",
+        "midi_channel_pressure 50  #=> Sends MIDI channel pressure message with value 50 to all ports on channel 1",
+        "midi_channel_pressure :C4  #=> Sends MIDI channel pressure message with value 60 to all ports on channel 1",
+        "midi_channel_pressure val_f: 0.5  #=> Sends MIDI channel pressure message with value 64 to all ports on channel 1",
         "midi_channel_pressure 30, channel: [1, 5]  #=> Sends MIDI channel pressure message with value 30 on channel 1 and 5 to all ports"
 ]
 
@@ -733,7 +733,7 @@ You may also optionally pass the pressure value as a floating point value betwee
 
                            on: "If specified and false/nil/0 will stop the midi pitch bend message from being sent out. (Ensures all opts are evaluated in this call to `midi_pitch_bend` regardless of value)."},
           accepts_block:  false,
-          doc:            "Sends a MIDI pitch bend message to *all* connected devices on *all* channels. Use the `port:` and `channel:` opts to restrict which MIDI ports and channels are used.
+          doc:            "Sends a MIDI pitch bend message to *all* connected devices on channel 1 (`channel: \"*\"` sends on all 16). Use the `port:` and `channel:` opts to choose which MIDI ports and channels are used.
 
 Delta value is between 0 and 1 with 0.5 representing no pitch bend, 1 max pitch bend and 0 minimum pitch bend.
 
@@ -745,10 +745,10 @@ Typical MIDI values such as note or cc are represented with 7 bit numbers which 
 [MIDI 1.0 Specification - Channel Voice Messages - Pitch Bend Change](https://www.midi.org/specifications-old/item/table-1-summary-of-midi-message)
 ",
           examples:       [
-        "midi_pitch_bend 0  #=> Sends MIDI pitch bend message with value 0 to all ports and channels",
-        "midi_pitch_bend 1  #=> Sends MIDI pitch bend message with value 16383 to all ports and channels",
-        "midi_pitch_bend 0.5  #=> Sends MIDI pitch bend message with value 8192 to all ports and channels",
-        "midi_pitch_bend delta_midi: 8192  #=> Sends MIDI pitch bend message with value 8192 to all ports and channels",
+        "midi_pitch_bend 0  #=> Sends MIDI pitch bend message with value 0 to all ports on channel 1",
+        "midi_pitch_bend 1  #=> Sends MIDI pitch bend message with value 16383 to all ports on channel 1",
+        "midi_pitch_bend 0.5  #=> Sends MIDI pitch bend message with value 8192 to all ports on channel 1",
+        "midi_pitch_bend delta_midi: 8192  #=> Sends MIDI pitch bend message with value 8192 to all ports on channel 1",
         "midi_pitch_bend 0, channel: [1, 5]  #=> Sends MIDI pitch bend message with value 0 on channel 1 and 5 to all ports"
 ]
 
@@ -793,15 +793,15 @@ Typical MIDI values such as note or cc are represented with 7 bit numbers which 
                            port: "MIDI port(s) to send to",
                            on: "If specified and false/nil/0 will stop the midi pc message from being sent out. (Ensures all opts are evaluated in this call to `midi_pc` regardless of value)."},
           accepts_block:  false,
-          doc:            "Sends a MIDI program change message to *all* connected devices on *all* channels. Use the `port:` and `channel:` opts to restrict which MIDI ports and channels are used.
+          doc:            "Sends a MIDI program change message to *all* connected devices on channel 1 (`channel: \"*\"` sends on all 16). Use the `port:` and `channel:` opts to choose which MIDI ports and channels are used.
 
 Program number can be passed as a note such as `:e3` and decimal values will be rounded down or up to the nearest whole number - so values between 3.5 and 4 will be rounded up to 4 and values between 3.49999... and 3 will be rounded down to 3.
 
 [MIDI 1.0 Specification - Channel Voice Messages - Program change](https://www.midi.org/specifications-old/item/table-1-summary-of-midi-message)
 ",
           examples:       [
-        "midi_pc 100  #=> Sends MIDI pc message to all ports and channels",
-        "midi_pc :e7  #=> Sends MIDI pc message to all ports and channels",
+        "midi_pc 100  #=> Sends MIDI pc message to all ports on channel 1",
+        "midi_pc :e7  #=> Sends MIDI pc message to all ports on channel 1",
         "midi_pc 100, channel: 5  #=> Sends MIDI pc message on channel 5 to all ports",
         "midi_pc 100, port: [\"foo\", \"bar\"], channel: 5  #=> Sends MIDI pc message on channel 5 to ports named \"foo\" and \"bar\"",
         "midi_pc 100, channel: [1, 5]  #=> Sends MIDI pc message on channel 1 and 5 to all ports"
@@ -894,12 +894,12 @@ Non-number values will be automatically turned into numbers prior to sending the
 
 
       def midi_sound_off(*args)
-        _params, opts = split_params_and_merge_opts_array(args)
-        opts         = current_midi_defaults.merge(opts)
+        _params, call_opts = split_params_and_merge_opts_array(args)
+        opts         = current_midi_defaults.merge(call_opts)
         on_val       = opts.fetch(:on, 1)
 
         ports    = __resolve_midi_ports(opts)
-        channels = __resolve_midi_channels(opts)
+        channels = __midi_clear_channels(call_opts)
         port     = pp_el_or_list(ports)
         chan     = pp_el_or_list(channels)
 
@@ -933,7 +933,7 @@ All oscillators will turn off, and their volume envelopes are set to zero as soo
 [MIDI 1.0 Specification - Channel Mode Messages - All Sound Off](https://www.midi.org/specifications-old/item/table-1-summary-of-midi-message)
 ",
           examples:       [
-        "midi_sound_off #=> Silence MIDI devices on all ports and channels",
+        "midi_sound_off #=> Silence MIDI devices on all ports and all channels",
         "midi_sound_off channel: 2 #=> Silence MIDI devices on channel 2"
       ]
 
@@ -942,13 +942,13 @@ All oscillators will turn off, and their volume envelopes are set to zero as soo
 
       def midi_reset(*args)
         __info "Resetting MIDI Subsystems"
-        params, opts = split_params_and_merge_opts_array(args)
-        opts         = current_midi_defaults.merge(opts)
+        params, call_opts = split_params_and_merge_opts_array(args)
+        opts         = current_midi_defaults.merge(call_opts)
         reset_val    = opts[:value] || opts[:val] || params[0] || 0
         on_val       = opts.fetch(:on, 1)
 
         ports    = __resolve_midi_ports(opts)
-        channels = __resolve_midi_channels(opts)
+        channels = __midi_clear_channels(call_opts)
         port     = pp_el_or_list(ports)
         chan     = pp_el_or_list(channels)
 
@@ -984,7 +984,7 @@ All controller values are reset to their defaults.
 [MIDI 1.0 Specification - Channel Mode Messages - Reset All Controllers](https://www.midi.org/specifications-old/item/table-1-summary-of-midi-message)
 ",
       examples:       [
-        "midi_reset #=> Reset MIDI devices on all channels (and ports)",
+        "midi_reset #=> Reset MIDI devices on all channels (and all ports)",
         "midi_reset channel: 2 #=> Reset MIDI devices on channel 2"
       ]
 
@@ -1025,14 +1025,14 @@ All controller values are reset to their defaults.
                    port: "MIDI port to send to",
                    on: "If specified and false/nil/0 will stop the midi local control off message from being sent out. (Ensures all opts are evaluated in this call to `midi_local_control_off` regardless of value)."},
           accepts_block:  false,
-          doc:            "Sends a MIDI local control off message to *all* connected devices on *all* channels. Use the `port:` and `channel:` opts to restrict which MIDI ports and channels are used.
+          doc:            "Sends a MIDI local control off message to *all* connected devices on channel 1 (`channel: \"*\"` sends on all 16). Use the `port:` and `channel:` opts to choose which MIDI ports and channels are used.
 
 All devices on a given channel will respond only to data received over MIDI. Played data, etc. will be ignored. See `midi_local_control_on` to enable local control.
 
 [MIDI 1.0 Specification - Channel Mode Messages - Local Control Off](https://www.midi.org/specifications-old/item/table-1-summary-of-midi-message)
 ",
           examples:       [
-        "midi_local_control_off #=> Disable local control on MIDI devices on all channels (and ports)",
+        "midi_local_control_off #=> Disable local control on MIDI devices on channel 1 (on all ports)",
         "midi_local_control_off channel: 2 #=> Disable local control on MIDI devices on channel 2"
       ]
 
@@ -1073,14 +1073,14 @@ All devices on a given channel will respond only to data received over MIDI. Pla
                    on: "If specified and false/nil/0 will stop the midi local control on message from being sent out. (Ensures all opts are evaluated in this call to `midi_local_control_on` regardless of value)."},
 
           accepts_block:  false,
-          doc:            "Sends a MIDI local control on message to *all* connected devices on *all* channels. Use the `port:` and `channel:` opts to restrict which MIDI ports and channels are used.
+          doc:            "Sends a MIDI local control on message to *all* connected devices on channel 1 (`channel: \"*\"` sends on all 16). Use the `port:` and `channel:` opts to choose which MIDI ports and channels are used.
 
 All devices on a given channel will respond both to data received over MIDI and played data, etc. See `midi_local_control_off` to disable local control.
 
 [MIDI 1.0 Specification - Channel Mode Messages - Local Control On](https://www.midi.org/specifications-old/item/table-1-summary-of-midi-message)
 ",
           examples:       [
-        "midi_local_control_on #=> Enable local control on MIDI devices on all channels (and ports)",
+        "midi_local_control_on #=> Enable local control on MIDI devices on channel 1 (on all ports)",
         "midi_local_control_on channel: 2 #=> Enable local control on MIDI devices on channel 2"
       ]
 
@@ -1162,7 +1162,7 @@ All devices on a given channel will respond both to data received over MIDI and 
                          on: "If specified and false/nil/0 will stop the midi mode message from being sent out. (Ensures all opts are evaluated in this call to `midi_mode` regardless of value)."},
 
           accepts_block:  false,
-          doc:            "Sends the Omni/Mono/Poly MIDI mode message to *all* connected MIDI devices on *all* channels. Use the `port:` and `channel:` opts to restrict which MIDI ports and channels are used.
+          doc:            "Sends the Omni/Mono/Poly MIDI mode message to *all* connected MIDI devices on channel 1 (`channel: \"*\"` sends on all 16). Use the `port:` and `channel:` opts to choose which MIDI ports and channels are used.
 
 Valid modes are:
 
@@ -1176,7 +1176,7 @@ Note that this fn also includes the behaviour of `midi_all_notes_off`.
 [MIDI 1.0 Specification - Channel Mode Messages - Omni Mode Off / Omni Mode On / Mono Mode On (Poly Off) / Poly Mode On](https://www.midi.org/specifications-old/item/table-1-summary-of-midi-message)
 ",
           examples:       [
-        "midi_mode :omni_on #=> Turn Omni Mode On on all ports and channels",
+        "midi_mode :omni_on #=> Turn Omni Mode On on all ports on channel 1",
         "midi_mode :mono, num_chans: 5 #=> Mono Mode On, Omni off using 5 channels.",
         "midi_mode :mono, num_chans: 0 #=> Mono Mode On, Omni on.",
         "midi_mode :mono #=> Mono Mode On, Omni off using 16 channels (the default) ."
@@ -1186,11 +1186,11 @@ Note that this fn also includes the behaviour of `midi_all_notes_off`.
 
 
       def midi_all_notes_off(*args)
-        _params, opts = split_params_and_merge_opts_array(args)
-        opts         = current_midi_defaults.merge(opts)
+        _params, call_opts = split_params_and_merge_opts_array(args)
+        opts         = current_midi_defaults.merge(call_opts)
         on_val       = opts.fetch(:on, 1)
 
-        channels = __resolve_midi_channels(opts)
+        channels = __midi_clear_channels(call_opts)
         ports    = __resolve_midi_ports(opts)
         port     = pp_el_or_list(ports)
         chan     = pp_el_or_list(channels)
@@ -1218,14 +1218,14 @@ Note that this fn also includes the behaviour of `midi_all_notes_off`.
                           port: "MIDI port to send to",
                           on: "If specified and false/nil/0 will stop the midi all notes off message from being sent out. (Ensures all opts are evaluated in this call to `midi_all_notes_off` regardless of value)."},
           accepts_block:  false,
-          doc:            "Sends a MIDI all notes off message to *all* connected MIDI devices. on *all* channels. Use the `port:` and `channel:` opts to restrict which MIDI ports and channels are used.
+          doc:            "Sends a MIDI all notes off message to *all* connected MIDI devices on *all* channels. Use the `port:` and `channel:` opts to restrict which MIDI ports and channels are used.
 
 When an All Notes Off event is received, all oscillators will turn off.
 
 [MIDI 1.0 Specification - Channel Mode Messages - All Notes Off](https://www.midi.org/specifications-old/item/table-1-summary-of-midi-message)
 ",
           examples:       [
-        "midi_all_notes_off #=> Turn off all notes on MIDI devices on all channels (and ports)",
+        "midi_all_notes_off #=> Turn off all notes on MIDI devices on all channels (and all ports)",
         "midi_all_notes_off channel: 2 #=> Turn off all notes on MIDI devices on channel 2"
       ]
 
@@ -1486,7 +1486,7 @@ end"
                            vel:  "Velocity of note as a MIDI number",
                            on: "If specified and false/nil/0 will stop the midi on/off messages from being sent out. (Ensures all opts are evaluated in this call to `midi` regardless of value)."},
           accepts_block:  false,
-          doc:            "Sends a MIDI note on event to *all* connected MIDI devices and *all* channels and then after sustain beats sends a MIDI note off event. Ensures MIDI trigger is synchronised with standard calls to play and sample. Co-operates completely with Sonic Pi's timing system including `time_warp`.
+          doc:            "Sends a MIDI note on event to *all* connected MIDI devices on channel 1 (`channel: \"*\"` sends on all 16) and then after sustain beats sends a MIDI note off event. Ensures MIDI trigger is synchronised with standard calls to play and sample. Co-operates completely with Sonic Pi's timing system including `time_warp`.
 ",
           examples:       [
         "midi :e1, sustain: 0.3, vel_f: 0.5, channel: 3 # Play E, octave 1 for 0.3 beats at half velocity on channel 3 on all connected MIDI ports.",
@@ -1499,6 +1499,13 @@ end"
 ]
 
 
+      # midi_all_notes_off, midi_sound_off and midi_reset send on all 16 channels
+      # unless the call passes channel:. They ignore the default channel from
+      # use_midi_defaults, which the GUI sets from Preferences before every run.
+      def __midi_clear_channels(call_opts)
+        __resolve_midi_channels(channel: call_opts[:channel] || call_opts[:chan] || '*')
+      end
+      
       def __resolve_midi_channels(opts)
         channels = (opts[:channel] || opts[:chan] || current_midi_channels)
         if channels == '*'

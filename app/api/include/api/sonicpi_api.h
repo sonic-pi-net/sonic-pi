@@ -553,7 +553,7 @@ struct APISettings
     bool checkArgs = true;
     bool enableExternalSynths = true;
     bool timingGuarantees = false;
-    int defaultMidiChannel = -1;
+    int defaultMidiChannel = 1;    // -1 for every channel
 
     void Preprocess(std::string& code) const
     {

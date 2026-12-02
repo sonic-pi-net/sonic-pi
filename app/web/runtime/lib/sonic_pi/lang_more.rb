@@ -457,7 +457,7 @@ module SonicPi
     # ── MIDI out ──────────────────────────────────────────────────────────
 
     def current_midi_defaults = __local(:midi_defaults) || {}
-    def current_midi_channels = __local(:midi_channel) || ["*"]
+    def current_midi_channels = __local(:midi_channel) || [1]
     def current_midi_ports = __local(:midi_ports) || ["*"]
 
     def use_midi_defaults(*args, &block)
@@ -715,10 +715,13 @@ module SonicPi
     end
 
     # The channel-mode messages: one control change each.
-    def __midi_cc_verb(label, args, cc, value = 0)
-      _params, opts = __midi_args(args)
+    # clear: true for midi_all_notes_off, midi_sound_off and midi_reset, which send on all 16 channels unless the
+    # call passes channel:, ignoring the default channel from use_midi_defaults
+    def __midi_cc_verb(label, args, cc, value = 0, clear: false)
+      _params, call = split_params_and_merge_opts_array(args)
+      opts = current_midi_defaults.merge(call)
       ports = __resolve_midi_ports(opts)
-      channels = __resolve_midi_channels(opts)
+      channels = __resolve_midi_channels(clear ? { channel: call[:channel] || call[:chan] || "*" } : opts)
       where = "port: #{pp_el_or_list(ports)}, channel: #{pp_el_or_list(channels)}"
       if truthy?(opts.fetch(:on, 1))
         __midi_each(ports, channels) { |p, c| __midi_send_pc("/control_change", p, c, cc, value) }
@@ -729,15 +732,15 @@ module SonicPi
       nil
     end
 
-    def midi_all_notes_off(*args) = __midi_cc_verb("midi_all_notes_off", args, 123)
-    def midi_sound_off(*args) = __midi_cc_verb("midi_sound_off", args, 120)
+    def midi_all_notes_off(*args) = __midi_cc_verb("midi_all_notes_off", args, 123, clear: true)
+    def midi_sound_off(*args) = __midi_cc_verb("midi_sound_off", args, 120, clear: true)
     def midi_local_control_off(*args) = __midi_cc_verb("midi_mode_local_control_off", args, 122, 0)
     def midi_local_control_on(*args) = __midi_cc_verb("midi_mode_local_control_on", args, 122, 127)
 
     def midi_reset(*args)
       params, opts = __midi_args(args)
       value = opts[:value] || opts[:val] || params[0] || 0
-      __midi_cc_verb("midi_reset", args, 121, value)
+      __midi_cc_verb("midi_reset", args, 121, value, clear: true)
     end
 
     def midi_mode(*args)
