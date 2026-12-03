@@ -265,7 +265,7 @@ int main(int argc, char** argv)
                   && files::firstFolder({ "", readable + "/sp-no-such-home" }).empty());
         check("withHome expands ~ and ~/ only, leaving ~user and other paths unchanged",
               files::withHome("~", "/h") == "/h" && files::withHome("~/a/b.wav", "/h") == "/h/a/b.wav"
-                  && files::withHome("~\a.wav", "/h") == "/h\a.wav" && files::withHome("~sam/a.wav", "/h") == "~sam/a.wav"
+                  && files::withHome("~\\a.wav", "/h") == "/h\\a.wav" && files::withHome("~sam/a.wav", "/h") == "~sam/a.wav"
                   && files::withHome("/a/~/b.wav", "/h") == "/a/~/b.wav" && files::withHome("", "/h").empty());
     }
 
