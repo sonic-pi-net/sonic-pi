@@ -37,6 +37,8 @@ const PATHS = {
   // the preferences, one glyph each as native v5's have them (settingswidget.cpp's k…Svg, the same Tabler icons);
   // keyboard, alert-triangle and bolt for the web's own, which native has no pref for
   "pref-auto-indent": '<path d="M4 6l16 0"/><path d="M4 12l10 0"/><path d="M4 18l14 0"/>',
+  // Run on the next beat, the web's own: Tabler's player-skip-forward, a play arrow up to a line
+  "pref-run-beat": '<path d="M4 5v14l12 -7l-12 -7"/><path d="M20 5l0 14"/>',
   "pref-context": '<path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 9h.01"/><path d="M11 12h1v4h1"/>',
   "pref-metro": '<path d="M14.153 8.188l-.72 -3.236a2.493 2.493 0 0 0 -4.867 0l-3.025 13.614a2 2 0 0 0 1.952 2.434h7.014a2 2 0 0 0 1.952 -2.434l-.524 -2.357m-4.935 1.791l9 -13"/><path d="M19 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/>',
   "pref-loop-scopes": '<path d="M3 12h4.5l1.5 -6l4 12l2 -9l1.5 3h4.5"/>',

@@ -1388,6 +1388,31 @@ fn an_armed_buffer_runs_when_the_host_plays_and_stops_when_it_stops() {
     unsafe { instance.listen(None, std::ptr::null_mut()) };
 }
 
+/// The page's "Run on the next beat" switch has every buffer's run open with `link 1`, an armed buffer's too. A host
+/// that starts on a beat starts the buffer with it, as without the switch. A host that starts between two beats has
+/// the buffer start on its next beat, and every sound after is on its beats.
+#[test]
+fn an_armed_buffer_that_opens_with_link_1_starts_on_the_hosts_next_beat() {
+    for (start, first_beat) in [(8.0, 8.0), (3.37, 4.0)] {
+        let instance = offline();
+        let mut daw = Daw { bpm: 120.0, playing: false, beat: start };
+        render_until_loaded(&instance);
+        let code = format!("use_arg_checks true; link 1; live_loop :armed do\n  {BEEP}\n  sleep 1\nend\n");
+        instance.armed(&[Armed { buffer: 3, group: 1003, parent: 999, fade: 0.05, code }]);
+        assert!(onsets(&daw.render(&instance, seconds(1.0))).is_empty(), "nothing runs while the host is stopped");
+        daw.playing = true;
+        let starts = onsets(&daw.render(&instance, seconds(2.6)));
+        assert!(starts.len() >= 4, "host from beat {start}: the armed loop plays: {starts:?}");
+        for (i, s) in starts.iter().enumerate() {
+            // how many frames after its beat of the host's the sound starts
+            let late = (start + *s as f64 * 120.0 / 60.0 / RATE - (first_beat + i as f64)) * 60.0 / 120.0 * RATE;
+            // the first sound of a start on the beat is late by the word that the host plays, as any armed buffer's
+            let most = if i == 0 && start == first_beat { 2.0 * BLOCK as f64 + 256.0 } else { 256.0 };
+            assert!((-64.0..=most).contains(&late), "host from beat {start}: sound {i} is {late:.0} frames after its beat, {}: {starts:?}", first_beat + i as f64);
+        }
+    }
+}
+
 #[test]
 fn the_armed_buffers_are_read_from_the_pages_storage_and_nothing_is_guessed() {
     use sonic_pi_plugin::instance::armed_from_json;

@@ -31,6 +31,7 @@ import { createQuickstart } from "./quickstart.js";
 import { createInsight, threadLabel } from "./insight.js";
 import { releaseVersion, versionLine, targetVersion, targetKind } from "./versions.js";
 import { loopName } from "./loop-name.js";
+import { runPrefix as prefixFor, onBeatByDefault } from "./run-prefix.js";
 import { createFlightRecorder } from "./flight.js";
 import { createAudioTrail, trailText } from "./audio-trail.js";
 import { createLogs, oscText } from "./logs.js";
@@ -663,8 +664,12 @@ const unknownOpts = { warn: store.get("sp-warn-unknown-opts", true) };
 // buffer, which is the cure for a machine that crackles under a heavy patch — and nothing at all in Safari, which
 // gives its smallest buffer either way.
 const lowLatency = { on: store.get("sp-low-latency", true) };   // read at the engine's boot
-// What every run opens with, for the player's settings: on line 1, so every line keeps its number.
-const runPrefix = () => `${safeMode.on ? "use_arg_checks true; " : ""}${unknownOpts.warn ? "__warn_unknown_opts true; " : ""}${externalSynths.on ? "use_external_synths true; " : ""}`;
+// "Run on the next beat", on by default in a plugin and off on the web: a buffer's run waits for the next beat of
+// the session's count, which in a DAW is the DAW's while it plays (run-prefix.js).
+const runOnBeat = { on: store.get("sp-run-on-beat", onBeatByDefault({ inPlugin })) };
+// What every run opens with, for the player's settings: on line 1, so every line keeps its number. `buffer`: the
+// run is a buffer's, and waits for the beat when that is asked for.
+const runPrefix = (buffer = false) => prefixFor({ safe: safeMode.on, warnUnknownOpts: unknownOpts.warn, externalSynths: externalSynths.on, onBeat: runOnBeat.on, buffer });
 async function play(code, { buffer = null, scopeSlot = null, group = buffer != null ? BUFFER_GROUP + buffer : scopeSlot != null ? CARDS_GROUP : 0 } = {}) {   // a card's run is the one with a scope slot of its own
   const asked = stops;
   loadingStop?.expect();   // this run waits for its first sound: what loads under it holds the comet till then
@@ -681,7 +686,7 @@ async function play(code, { buffer = null, scopeSlot = null, group = buffer != n
     const run = scopeSlot != null ? `${head}with_fx :scope_out, scope_num: ${scopeSlot} do\n${code.slice(head.length)}\nend\n` : code;
     // on line 1, so every line keeps its number (native puts its use_arg_checks on a line of its own); the error card
     // takes the prefix's length off a column on line 1
-    const prefix = runPrefix();
+    const prefix = runPrefix(buffer != null);
     lastRun = { buffer, code, prefix: prefix.length };   // a syntax error names no job: the error card reads the code from here
     const job = await s.run(prefix + run, { group });
     if (buffer != null) { jobBuffer.set(job, buffer); paintLoopScopes(); }
@@ -838,7 +843,7 @@ let armedSaved = "";      // what the instance last had, as it was written
 let armedRuns = new Map();   // buffer → { code, prefix } as the instance has it: what a run of its is
 function saveArmed() {
   if (!inPlugin) return;
-  const prefix = runPrefix();
+  const prefix = runPrefix(true);
   // the buffer showing as it reads now, any other as it was left
   const codeOf = (i) => (i === editor.active ? editor.getCode() : workspace.text(i));
   const list = hostRuns.marked().map((i) => ({ buffer: i, group: BUFFER_GROUP + i, parent: BUFFERS_GROUP, fade: JAM_FADE, code: prefix + codeOf(i) }));
@@ -3024,6 +3029,7 @@ function buildPrefs() {
   box.appendChild(toggle("Virtual keyboard", codeKeyboard.virtual, (on) => { codeKeyboard.setVirtual(on); buildPrefs(); }, "Use Sonic Pi's live coding keyboard in place of the system keyboard", "pref-keyboard"));
   box.appendChild(slider("Keyboard delay", { min: 0, max: 500, step: 50, value: codeKeyboard.delay, format: (v) => `${v} ms`, tip: "Length of time needed to hold before a touch summons the keyboard", onInput: (v) => codeKeyboard.setDelay(v) }));
   box.appendChild(toggle("Auto-indent on run", editorPrefs.autoIndent, (on) => { editorPrefs.autoIndent = on; store.set("sp-auto-indent-on-run", on); }, keys.title("Align the code every time you run it. When off, use Align Code", "Align"), "pref-auto-indent"));
+  box.appendChild(toggle("Run on the next beat", runOnBeat.on, (on) => { runOnBeat.on = on; store.set("sp-run-on-beat", on); saveArmedSoon(); }, "Run code quantised to the next beat.", "pref-run-beat"));
   box.appendChild(toggle("Show code context", !document.body.classList.contains("no-caret-pos"), (on) => { document.body.classList.toggle("no-caret-pos", !on); store.set("sp-caret-pos-shown", on); }, "When enabled, Sonic Pi's editor will show a pane which will display context-specific information for the code such as the current line and position of the cursor.", "pref-context"));
   box.appendChild(toggle("Show metronome controls", !document.body.classList.contains("no-metro"), (on) => { document.body.classList.toggle("no-metro", !on); store.set("sp-metro-shown", on); }, "Toggle visibility of the metronome controls.", "pref-metro"));
   box.appendChild(toggle("Show live loop scopes", loopScopePrefs.show, (on) => { loopScopePrefs.show = on; store.set("sp-loop-scopes", on); paintLoopScopes(); }, "When enabled, each running live loop shows a small oscilloscope of its own audio next to its line in the editor.", "pref-loop-scopes"));

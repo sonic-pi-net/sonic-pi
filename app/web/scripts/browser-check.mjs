@@ -852,6 +852,53 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     }
     check("the flash settings, as native's: Flash code off lights no line, Flash gutter on dots each line that sounds, Flash Brightness at 100% washes in the accent itself",
       !prefsShut && hasFlashPrefs && codeOff?.ever.length === 0 && dots === "1,2,5" && /,\s*1\)$/.test(wash ?? ""), JSON.stringify({ prefsShut, hasFlashPrefs, codeOff, dots, wash }));
+    // Run on the next beat (main.js runOnBeat, run-prefix.js), the web's own and a plugin's: off, as it starts, a
+    // buffer's run starts at once, wherever that is in the beat; on, it starts on the session's next beat, as `link 1`
+    // at the top of its code would. Measured against the beats of a loop whose own code opens with `link 1`, a second
+    // apart at Sonic Pi's own 60: by now the session has had other runs, and a loop run at any old moment is not on
+    // its count's beats. The loop's first sound is left out: a run with nothing playing waits for what its first
+    // sound needs (live-core.js #gate), and that sound's record keeps the time it had before the wait.
+    {
+      const codeWas = await page.evaluate(() => window.sonicPi.editor.getCode());
+      const beatSwitch = prefSwitch("Run on the next beat");
+      const hasBeatSwitch = (await beatSwitch.count()) === 1 && (await beatSwitch.getAttribute("aria-checked")) === "false";
+      const sentSoFar = () => page.evaluate(() => window.sonicPi.session?.bridge?.sent ?? 0);
+      const runAndHear = async (code) => {
+        await setCode(code);
+        const before = await sentSoFar();
+        await page.click("#btn-run");
+        await page.waitForFunction((b) => (window.sonicPi.session?.bridge?.sent ?? 0) > b, before, { timeout: 30000 }).catch(timedOut);
+        await page.evaluate(() => window.sonicPi.flight.mark("check", "run on the beat"));
+      };
+      await page.evaluate(() => window.sonicPi.flight.mark("check", "run on the beat"));
+      const beatFrom = await page.evaluate(() => performance.now());
+      await runAndHear("link 1\nlive_loop :check_beat do\n  play 60, amp: 0.05, release: 0.05\n  sleep 1\nend");
+      await page.waitForTimeout(2200);   // up to a beat for its link, then a beat or so of the loop
+      const offNotes = [101, 102, 103], onNotes = [104, 105, 106];
+      for (const [i, n] of offNotes.entries()) { await page.waitForTimeout(310 + 170 * i); await runAndHear(`play ${n}, amp: 0.05, release: 0.05`); }
+      if (hasBeatSwitch) {
+        await beatSwitch.click();
+        for (const [i, n] of onNotes.entries()) { await page.waitForTimeout(290 + 190 * i); await runAndHear(`play ${n}, amp: 0.05, release: 0.05`); await page.waitForTimeout(1100); }
+        await beatSwitch.click();   // back off, as it was
+      }
+      const heardAt = await page.evaluate(() => {
+        const f = window.sonicPi.flight;
+        f.mark("check", "run on the beat");
+        const by = {};
+        for (const r of f.report().records) if (r.kind === "synth" && r.name === "live_loop_check_beat" && r.note === 60) (by.beat ??= []).push(r.time);   // its notes, not its scope
+          else if (r.kind === "synth" && r.note >= 101 && r.note <= 106) (by[r.note] ??= []).push(r.time);
+        return by;
+      });
+      await page.click("#btn-stop");
+      await setCode(codeWas);
+      const loopBeats = (heardAt.beat ?? []).slice(1);
+      const fromBeat = (t) => { const p = (((t - loopBeats.at(-1)) % 1) + 1) % 1; return Math.min(p, 1 - p); };
+      const offs = offNotes.map((n) => (heardAt[n] ?? []).map(fromBeat)), ons = onNotes.map((n) => (heardAt[n] ?? []).map(fromBeat));
+      check("Run on the next beat: off, a buffer's run starts at once; on, it starts on the session's next beat",
+        hasBeatSwitch && loopBeats.length >= 4 && loopBeats.every((t) => fromBeat(t) < 0.002)
+          && offs.every((l) => l.length === 1) && offs.some((l) => l[0] > 0.02) && ons.every((l) => l.length === 1 && l[0] < 0.002),
+        JSON.stringify({ hasBeatSwitch, loopBeats: loopBeats.length, secondsFromABeat: { off: offs.flat().map((x) => +x.toFixed(4)), on: ons.flat().map((x) => +x.toFixed(4)) }, since: Math.round((await page.evaluate(() => performance.now())) - beatFrom) }));
+    }
     // Reduce animations keeps the code still, as native's: no line lights as it plays, and a Run lights nothing. The
     // same Run without it lights all three, and the same program lights its lines once it is turned off again, so the
     // watches are seen to see them. Its lines are none the program before lit: a flash of that one, sent before its
