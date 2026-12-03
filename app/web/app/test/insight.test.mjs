@@ -109,7 +109,7 @@ const mono = (text) => text.length * 6;
 test("only a cue the program sends is named: not a loop's own each time round, nor one from no thread of the program", () => {
   assert.equal(cueIsNamed("/cue/chorus", true), true);
   assert.equal(cueIsNamed("/live_loop/kick", true), false);                 // its lane names it
-  assert.equal(cueIsNamed("/clockwork/gamepad/devices", false), false);     // Sonic Pi's own, or from outside
+  assert.equal(cueIsNamed("/gamepad/devices", false), false);               // Sonic Pi's own, or from outside
 });
 
 test("a cue's name stands whole at its line, before the now line, or is left off", () => {
