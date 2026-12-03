@@ -1060,92 +1060,6 @@
 
     [wet-l wet-r] (limiter (ring1 [dry-l dry-r] (* mod_amp (sin-osc freq))))])
 
- (core/def-fx sonic-pi-fx_flanger
-   [phase 4
-    phase_slide 0
-    phase_slide_shape 1
-    phase_slide_curve 0
-    phase_offset 0
-    wave 4
-    invert_wave 0
-    stereo_invert_wave 0
-
-    pulse_width 0.5
-    pulse_width_slide 0
-    pulse_width_slide_shape 1
-    pulse_width_slide_curve 0
-
-    delay 5
-    delay_slide 0
-    delay_slide_shape 1
-    delay_slide_curve 0
-
-    max_delay 20
-
-    depth 5
-    depth_slide 0
-    depth_slide_shape 1
-    depth_slide_curve 0
-
-    feedback 0
-    feedback_slide 0
-    feedback_slide_shape 1
-    feedback_slide_curve 0
-
-    decay 2
-    decay_slide 0
-    decay_slide_shape 1
-    decay_slide_curve 0
-
-    invert_flange 0]
-   [phase               (varlag phase phase_slide phase_slide_curve phase_slide_shape)
-    pulse_width         (varlag pulse_width pulse_width_slide pulse_width_slide_curve pulse_width_slide_shape)
-    delay               (varlag delay delay_slide delay_slide_curve delay_slide_shape)
-    depth               (varlag depth depth_slide depth_slide_curve depth_slide_shape)
-    feedback            (varlag feedback feedback_slide feedback_slide_curve feedback_slide_shape)
-    decay               (varlag decay decay_slide decay_slide_curve decay_slide_shape)
-    rate                (/ 1 phase)
-    feedback            (max (min feedback 1) 0)
-
-    [local-l local-r]   (local-in:ar 2)
-
-    double_phase_offset (* 2 phase_offset)
-    rate                (/ 1 phase)
-    ctl-wave            (select:kr wave [(* -1 (lf-saw:kr rate (+ double_phase_offset 1)))
-                                         (- (* 2 (lf-pulse:kr rate phase_offset pulse_width)) 1)
-                                         (lf-tri:kr rate (+ double_phase_offset 1))
-                                         (sin-osc:kr rate (* (+ phase_offset 0.25) (* Math/PI 2)))
-                                         (lf-cub:kr rate (+ phase_offset 0.5))
-                                         ])
-
-    ctl-wave            (/ (+ ctl-wave 1) 2)
-    inverted-ctl-wave   (- 1 ctl-wave)
-
-    ctl-wave-r          (select:kr invert_wave [ctl-wave
-                                                inverted-ctl-wave])
-
-    ctl-wave-l          (select:kr stereo_invert_wave [ctl-wave-r
-                                                       (- 1 ctl-wave-r)])
-
-    delay-l             (allpass-c  (+ (limiter (* local-l feedback)) (* (- 1 feedback) dry-l))
-                                    (/ max_delay 1000)
-                                    (max
-                                     (mul-add ctl-wave-l (/ depth 1000) (/ delay 1000))
-                                     0)
-                                    (/ decay 1000))
-
-    delay-r             (allpass-c  (+ (limiter (* local-r feedback)) (* (- 1 feedback) dry-r))
-                                    (/ max_delay 1000)
-                                    (max
-                                     (mul-add ctl-wave-r (/ depth 1000) (/ delay 1000))
-                                     0)
-                                    (/ decay 1000))
-
-    flange-wave-mul     (+ (* -2 (> invert_flange 0)) 1)
-    wet-l               (+ dry-l (* flange-wave-mul delay-l))
-    wet-r               (+ dry-r (* flange-wave-mul delay-r))
-    lout                (local-out:ar [wet-l wet-r])])
-
  (core/def-fx sonic-pi-fx_eq
    [
     low_shelf 0
@@ -1391,6 +1305,5 @@
   (core/save-synthdef sonic-pi-fx_pitch_shift)
   (core/save-synthdef sonic-pi-fx_ring_mod)
   (core/save-synthdef sonic-pi-fx_octaver)
-  (core/save-synthdef sonic-pi-fx_flanger)
   (core/save-synthdef sonic-pi-fx_tremolo)
   )
