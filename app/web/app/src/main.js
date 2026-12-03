@@ -32,6 +32,7 @@ import { createInsight, threadLabel } from "./insight.js";
 import { releaseVersion, versionLine, targetVersion, targetKind } from "./versions.js";
 import { loopName } from "./loop-name.js";
 import { runPrefix as prefixFor, onBeatByDefault } from "./run-prefix.js";
+import { gamepadSection, padsFromCue, DEVICES_CUE } from "./gamepad-prefs.js";
 import { createFlightRecorder } from "./flight.js";
 import { createAudioTrail, trailText } from "./audio-trail.js";
 import { createLogs, oscText } from "./logs.js";
@@ -205,6 +206,7 @@ supersonicVersion().then(paintVersions, () => {});   // the local build's versio
 let session = null;
 let booting = null;
 let engineRef = null;    // the engine itself: the inline scopes read the loop taps out of its shared memory
+let pluginPads = null;   // in a plugin: the controllers' names as the runtime last cued them ("/gamepad/devices"), null before any
 const jobBuffer = new Map(); // job → the buffer it ran from
 const programs = new Map();  // job → what it ran, for flight reports
 // The runtime's worker and its wasm (1.7 MB, compiled on arrival): started when the editor shows or something is about
@@ -1151,6 +1153,8 @@ function addCue(path, data, t = null) {
   // whatever sent it — a program's cue, a live loop going round, a knob on a MIDI controller — the completion
   // learns the path here, since this is the one place they all pass through (sync takes a cue path: api.js)
   api.addCuePath(path, data);
+  // in a plugin, the controllers there are: the runtime cues their names as one comes or goes (Preferences lists them)
+  if (inPlugin && path === DEVICES_CUE) { pluginPads = padsFromCue(data); buildPrefs(); }
   const when = t == null ? new Date().toLocaleTimeString() : `time: ${fmtTime(t)}`;
   const text = data || "[]", length = Array.from(String(path)).length, valueLength = Array.from(text).length;
   const padded = linedUp(recentCues.address, length), asked = linedUp(recentCues.value, valueLength);
@@ -3068,18 +3072,22 @@ function buildPrefs() {
 
   // native's Game Controllers: incoming cues on or off, and each pad there now, on or off
   // the switch is there from the start (it is kept, and asked of the engine when it boots); the pads once it has
+  // A plugin reads the controllers itself, always: its section says so and names them, with no switch (gamepad-prefs.js).
   h("Game controllers");
-  const padSwitch = toggle("Enable incoming gamepad cues", gamepadPrefs.cues && !!navigator.getGamepads, (on) => { setGamepadCues(on); buildPrefs(); },
-    "Automatically route incoming game controller events to cues.", "pref-gamepad");
-  if (!navigator.getGamepads) padSwitch.querySelector("button").disabled = true;
-  box.appendChild(padSwitch);
-  if (!navigator.getGamepads) box.appendChild(el("div", "device-list", "This browser has no gamepad support"));
-  else if (!gamepadPrefs.cues) {}
-  else if (!engineRef) box.appendChild(el("div", "device-list", "Controllers are listed once the engine has started: press Run"));
-  else if (!engineRef.gamepad) box.appendChild(el("div", "device-list", `Game controllers are not available: ${describe(engineRef.gamepadError ?? "the engine has no gamepad support")}`));
-  else {
-    if (!gamepads.length) box.appendChild(el("div", "device-list", "No controllers yet: plug one in and press a button on it (the browser shows a controller only once it has been pressed)"));
-    for (const [name] of gamepads) box.appendChild(toggle(name, !gamepadPrefs.off.has(name), (on) => setGamepadOn(name, on), "Cues from this controller: off mutes it alone.", "pref-gamepad"));
+  const pads = gamepadSection({
+    inPlugin, browserApi: !!navigator.getGamepads, cues: gamepadPrefs.cues, engine: !!engineRef, engineGamepad: !!engineRef?.gamepad,
+    engineError: engineRef?.gamepadError ?? null, pads: inPlugin ? pluginPads : gamepads, describe,
+  });
+  if (pads.toggle) {
+    const padSwitch = toggle("Enable incoming gamepad cues", pads.toggle.on, (on) => { setGamepadCues(on); buildPrefs(); },
+      "Automatically route incoming game controller events to cues.", "pref-gamepad");
+    if (pads.toggle.disabled) padSwitch.querySelector("button").disabled = true;
+    box.appendChild(padSwitch);
+  }
+  for (const note of pads.notes) box.appendChild(el("div", "device-list", note));
+  for (const [name] of pads.pads) {
+    if (pads.padSwitches) box.appendChild(toggle(name, !gamepadPrefs.off.has(name), (on) => setGamepadOn(name, on), "Cues from this controller: off mutes it alone.", "pref-gamepad"));
+    else box.appendChild(el("div", "device-list", name));
   }
 
   h("Flight recorder");

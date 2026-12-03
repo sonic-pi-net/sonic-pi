@@ -1079,6 +1079,13 @@ int main (int argc, char** argv)
            && [prefs rangeOfString:@"Safari"].location == NSNotFound && [prefs rangeOfString:@"Enable MIDI"].location == NSNotFound
            && [prefs rangeOfString:@"Shortcuts"].location != NSNotFound,   // the preferences were there to read
            [NSString stringWithFormat:@"%lu characters of preferences", (unsigned long) prefs.length]);
+    // Game controllers are a plugin's own as well: it reads them itself, always. Version 1.1.0 showed the web's section
+    // here, "Game controllers are not available: the engine has no gamepad support", beside a switch that did nothing.
+    check ("its preferences say game controllers are enabled, with no switch and no word that they are not available",
+           [prefs isKindOfClass:NSString.class] && [prefs rangeOfString:@"Game controllers are enabled"].location != NSNotFound
+           && [prefs rangeOfString:@"Game controllers are not available"].location == NSNotFound
+           && [prefs rangeOfString:@"Enable incoming gamepad cues"].location == NSNotFound,
+           @"the Game controllers section of the preferences");
     js (a, @"document.body.classList.contains('prefs-open') && document.getElementById('btn-prefs').click()");
     // in: a note the host plays is a cue a program can wait on
     pump (1.0);
