@@ -755,6 +755,19 @@ SP_EXPORT void sp_set_link_grid(double bpm, double at, double beat) {
   if (mrb->exc) report_exception(mrb, "setting the host's timeline");
 }
 
+// Whether the host plays (a plugin's DAW), at `now` on the session's clock, and when it does, `since`: the moment
+// it began to, as it sounds; 0 or below when that was too long ago to say (Scheduler#set_link_playing). A change is
+// the cue "/link/start" or "/link/stop", which a program's link_sync waits for.
+SP_EXPORT void sp_set_link_playing(int playing, double now, double since) {
+  if (!current) return;
+  mrb_state *mrb = current->mrb;
+  int ai = mrb_gc_arena_save(mrb);
+  mrb_funcall(mrb, live_module(mrb), "set_link_playing", 3, mrb_bool_value(playing != 0), mrb_float_value(mrb, now),
+              playing && since > 0.0 ? mrb_float_value(mrb, since) : mrb_nil_value());
+  mrb_gc_arena_restore(mrb, ai);
+  if (mrb->exc) report_exception(mrb, "hearing whether the host plays");
+}
+
 // A cue from outside the program (MIDI in, a game controller, from the page): its address, its values each
 // tagged with its kind ("i60\x1fi100", "sfake_pad"; adapter.rb host_values), at `now` on the session's clock
 // (Scheduler#external_cue); the syncs waiting on it wake at the next tick.

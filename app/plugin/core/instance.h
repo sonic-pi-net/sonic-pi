@@ -32,6 +32,11 @@ typedef struct SpInstanceConfig {
                                   * the audio reaches its time. Non-zero: offline, from this origin. Each render
                                   * first runs the Sonic Pi code due up to the end of its buffer. Render may then
                                   * block, so it is for offline rendering and tests, not live audio. */
+    uint64_t    group;          /* Instances with the same group are in one host. They keep one clock and start
+                                 * from one timeline (Clockwork's clock_group), so `link` in each waits for the
+                                 * same beat whether or not the host plays. 0: a live instance joins the
+                                 * process's group; an offline instance joins none, and keeps the clock and
+                                 * timeline it would have alone. */
 } SpInstanceConfig;
 
 /* NULL, with the reason in `why`, when it could not start. */
@@ -49,14 +54,24 @@ uint32_t sp_instance_render(SpInstance* instance, float* const* out, uint32_t ou
                             const float* const* in, uint32_t in_channels, uint32_t frames);
 
 /* The host's own transport at the next render's first frame, said before it on the audio thread. The instance's
- * tempo follows the host's, and (sp_instance_align_bars, on unless turned off) while the host plays its bars sit on
- * the host's, so a program's `link` waits for the host's bar line. */
+ * tempo follows the host's, and (sp_instance_align_bars, on unless turned off) while the host plays its beat is the
+ * host's: a program's `link` waits for the host's bar line, and with a longer quantum for that beat of the host's
+ * song. A thread that is running when the host's beat jumps (the host starts, its playhead moves) is not moved: it
+ * takes the host's beat when it next calls `link`. A program's `link_sync` waits for the host to play. */
 typedef struct SpTransport {
     double  bpm;          /* its tempo; 0: it does not say */
     double  beat_in_bar;  /* where it is in its bar, in quarter notes; below 0: it does not say */
     int32_t playing;      /* 1 playing, 0 stopped; below 0: it does not say */
     int32_t meter_num;    /* its time signature; 0: it does not say */
     int32_t meter_den;
+    double  block_time;   /* the host's own time for the next render's first frame: seconds on a clock that
+                           * every instance in the group is given readings of. 0 or below: it does not say, and
+                           * the engine reads the system's monotonic clock as it is called. Used only to tell
+                           * which of the host's audio cycles a render is in, when an instance joins its
+                           * group's clock. */
+    double  song_beat;    /* where it is in its song, in quarter notes from the song's start; NaN: it does not
+                           * say. With it the timeline's beat is the host's own number while the host plays, so a
+                           * quantum longer than a bar (`link 8`) counts from the start of the host's song. */
 } SpTransport;
 void sp_instance_transport(SpInstance* instance, const SpTransport* transport);
 /* The host's MIDI. The instance has one port each way, `daw`, as Sonic Pi names it: a note the host hands in is the
@@ -86,7 +101,7 @@ void sp_instance_midi_dropped(SpInstance* instance, uint32_t count);
 /* The name of the host's port, in and out, as a program names it (port: "daw"). Any thread. */
 const char* sp_midi_port(void);
 
-/* Whether the instance's bars follow the host's (1, as it starts) or only its tempo (0). Any thread. */
+/* Whether the instance's beat follows the host's (1, as it starts) or only its tempo (0). Any thread. */
 void sp_instance_align_bars(SpInstance* instance, int on);
 /* The global time warp, in milliseconds: every sound from then on is that much later, or, below 0, earlier: the
  * runtime's threads then run that much ahead of the audio. Any thread. */

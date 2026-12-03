@@ -50,7 +50,7 @@ impl Daw {
         if self.stretches.last().is_none_or(|s| s.2 != per_frame) {
             self.stretches.push((frame, self.beat, per_frame));
         }
-        let said = Transport { bpm: self.bpm, beat_in_bar: self.beat % 4.0, playing: self.playing as i32, meter_num: 4, meter_den: 4 };
+        let said = Transport { bpm: self.bpm, beat_in_bar: self.beat % 4.0, playing: self.playing as i32, meter_num: 4, meter_den: 4, block_time: 0.0, song_beat: self.beat };
         self.beat += BLOCK as f64 * per_frame;
         said
     }

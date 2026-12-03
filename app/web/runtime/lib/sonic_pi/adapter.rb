@@ -23,6 +23,7 @@ module SonicPi
       SonicPi.link_bpm = 60.0
       SonicPi.link_origin = nil
       SonicPi.link_anchor = nil
+      SonicPi.link_playing = SonicPi.link_playing_since = nil
       SonicPi.link_ahead = nil
       SonicPi.sched_ahead = nil
       sched = SonicPi::Scheduler.new
@@ -63,6 +64,7 @@ module SonicPi
         SonicPi.link_bpm = 60.0
         SonicPi.link_origin = nil
         SonicPi.link_anchor = nil
+        SonicPi.link_playing = SonicPi.link_playing_since = nil
         SonicPi.link_ahead = nil
         SonicPi.sched_ahead = nil
         @sched = SonicPi::Scheduler.new
@@ -84,6 +86,8 @@ module SonicPi
       def set_link_bpm(bpm, at) = @sched.set_link_bpm(bpm, at)
       # the session's timeline as the host keeps it (a plugin's DAW): `beat` sounds at `at`, at `bpm` from there on
       def set_link_grid(bpm, at, beat) = @sched.set_link_grid(bpm, at, beat)
+      # whether the host plays, at `now`; and when it does, the moment it began to (nil: too long ago to say)
+      def set_link_playing(playing, now, since) = @sched.set_link_playing(playing, now, since)
       # a cue from outside (MIDI in): its address, its values as "60,100", at `now` on the session's clock
       def external_cue(address, vals, now) = @sched.external_cue(address, host_values(vals), now)
       # what a game controller did, as the engine said it (its address and values, tagged as a cue's are): each cue it

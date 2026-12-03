@@ -18,6 +18,7 @@ struct Config {
     max_frames: u32,
     resources: *const c_char,
     time_origin_ntp: f64,
+    group: u64,
 }
 
 /// What the instance says (instance.h): a record for the page, a log line, whether it runs, a run's job, an error.
@@ -52,6 +53,10 @@ pub struct Transport {
     /// Its time signature; 0: it does not say.
     pub meter_num: i32,
     pub meter_den: i32,
+    /// The host's time stamp for the next render's first frame, in seconds; 0 or below: it does not say.
+    pub block_time: f64,
+    /// Where it is in its song, in quarter notes from the song's start; NaN: it does not say.
+    pub song_beat: f64,
 }
 
 /// A short MIDI message at a frame of a render (`SpMidi`).
@@ -168,17 +173,23 @@ impl Instance {
     /// An engine at `sample_rate`, rendered in at most `max_frames` at a time, with Sonic Pi's files under
     /// `resources` (synthdefs/, samples/, buffers/). Blocks while the runtime boots.
     pub fn new(sample_rate: f64, max_frames: u32, resources: &str) -> Result<Instance, String> {
-        Instance::with_origin(sample_rate, max_frames, resources, 0.0)
+        Instance::with_origin(sample_rate, max_frames, resources, 0.0, 0)
     }
 
     /// An offline instance. Its time is `time_origin_ntp` (NTP seconds, not 0) plus the frames rendered so far, and
     /// it reads no clock. Each render first runs the Sonic Pi code due up to the end of its buffer, so render can
     /// block: use it for offline rendering and tests, not for live audio.
     pub fn offline(sample_rate: f64, max_frames: u32, resources: &str, time_origin_ntp: f64) -> Result<Instance, String> {
-        Instance::with_origin(sample_rate, max_frames, resources, time_origin_ntp)
+        Instance::with_origin(sample_rate, max_frames, resources, time_origin_ntp, 0)
     }
 
-    fn with_origin(sample_rate: f64, max_frames: u32, resources: &str, time_origin_ntp: f64) -> Result<Instance, String> {
+    /// An offline instance in `group` (not 0): the instances of one group are in one host, keep one clock and start
+    /// from one timeline (`SpInstanceConfig::group`). For tests of several instances.
+    pub fn offline_in_group(sample_rate: f64, max_frames: u32, resources: &str, time_origin_ntp: f64, group: u64) -> Result<Instance, String> {
+        Instance::with_origin(sample_rate, max_frames, resources, time_origin_ntp, group)
+    }
+
+    fn with_origin(sample_rate: f64, max_frames: u32, resources: &str, time_origin_ntp: f64, group: u64) -> Result<Instance, String> {
         let resources = CString::new(resources).map_err(|_| "a NUL in the resources path".to_owned())?;
         let config = Config {
             struct_bytes: size_of::<Config>() as u32,
@@ -186,6 +197,7 @@ impl Instance {
             max_frames,
             resources: resources.as_ptr(),
             time_origin_ntp,
+            group,
         };
         let mut why = [0 as c_char; 512];
         // SAFETY: a config that says its own size, live for the call; `why` holds what it is told it holds.
@@ -255,7 +267,7 @@ impl Instance {
         unsafe { sp_instance_midi_dropped(self.as_ptr(), count) }
     }
 
-    /// Whether the instance's bars follow its host's (as it starts) or only its tempo.
+    /// Whether the instance's beat follows its host's (as it starts) or only its tempo.
     pub fn align_bars(&self, on: bool) {
         // SAFETY: a live instance.
         unsafe { sp_instance_align_bars(self.as_ptr(), on as c_int) };

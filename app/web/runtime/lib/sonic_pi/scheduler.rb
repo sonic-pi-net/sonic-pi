@@ -31,6 +31,10 @@ module SonicPi
     # the threads already running as for the runs to come.
     attr_writer :sched_ahead
     def sched_ahead = @sched_ahead || DEFAULT_SCHED_AHEAD
+    # Whether the session plays, where a host says (a plugin's DAW): true or false, and nil where nothing says. And
+    # the moment it last began to, on the session's clock as it sounds; nil when it is stopped, and when the word
+    # that it plays came too late to say when (Scheduler#set_link_playing).
+    attr_accessor :link_playing, :link_playing_since
   end
 
   # One Sonic Pi thread.
@@ -461,13 +465,61 @@ module SonicPi
     # The session's timeline as its host keeps it (a plugin's DAW, through the
     # engine's clock): `beat` sounds at `at` on the session's clock, at `bpm`
     # from there on. The host says it before the first run, so every job's
-    # beats are the host's, and again whenever it moves: a new tempo, or its
-    # bars (the beat at `at` is then another, by under a bar). A thread
-    # sleeping on the timeline wakes at its beat's new time.
+    # beats are the host's, and again whenever it moves.
+    #
+    # A new tempo is followed at once: a thread sleeping on the timeline wakes
+    # at its beat's new time. A jump of the count moves no thread (the host's
+    # transport started, its playhead moved): every thread on the timeline has
+    # its beat moved by the jump, so it wakes when it would have and sleeps on
+    # from there. Only a wait for the count itself (`link`) lands a thread on
+    # the count as it now is.
     def set_link_grid(bpm, at, beat)
-      SonicPi.link_bpm = bpm.to_f
-      SonicPi.link_anchor = [at.to_f, beat.to_f]
-      retime_link_sleepers
+      bpm, at, beat = bpm.to_f, at.to_f, beat.to_f
+      jump = link_jump(bpm, at, beat)
+      tempo_is_new = bpm != SonicPi.link_bpm
+      SonicPi.link_bpm = bpm
+      SonicPi.link_anchor = [at, beat]
+      @procs.each_value { |p| p.beat += jump if p.bpm == :link } unless jump == 0.0
+      retime_link_sleepers if tempo_is_new
+      nil
+    end
+
+    # Two readings of the count for one moment that are this close, in beats, are the same beat: what is between
+    # them is rounding.
+    LINK_SAME_BEAT = 1e-9
+    # The word of a new tempo reaches here no later than this after the tempo came in, in seconds.
+    LINK_TEMPO_NEWS_SECS = 1.0
+
+    # How far the count jumps as the session's timeline becomes this one: its beat for `at` as it will be, less its
+    # beat for `at` as it was. 0.0 where no count was kept yet, and where a new tempo is all that is between the two.
+    # A new tempo holds the beat that is playing as it comes in, so the two counts agree at that moment, and `at` is
+    # a schedule-ahead from now: they agree no longer before `at` than that and the time the word took.
+    def link_jump(bpm, at, beat)
+      anchor = SonicPi.link_anchor
+      origin = SonicPi.link_origin
+      rate = SonicPi.link_bpm / 60.0
+      was = if anchor then anchor[1] + (at - anchor[0]) * rate
+            elsif origin then (at - origin - SonicPi.link_ahead) * rate
+            end
+      return 0.0 unless was
+      jump = beat - was
+      return 0.0 if jump.abs <= LINK_SAME_BEAT
+      faster = bpm / 60.0 - rate
+      return jump if faster == 0.0
+      agreed = jump / faster          # how long before `at` the two counts agree, in seconds
+      agreed >= 0.0 && agreed <= SonicPi.sched_ahead + LINK_TEMPO_NEWS_SECS ? 0.0 : jump
+    end
+
+    # Whether the session plays, as its host says (a plugin's DAW), at `now` on the session's clock; and, when it
+    # plays, `since`: the moment it began to, as it sounds, or nil when the word came too late to say. A change is
+    # the cue "/link/start" or "/link/stop", as a Link session's is on the desktop; the host's first word is where
+    # it stands, and is no cue.
+    def set_link_playing(playing, now, since = nil)
+      was = SonicPi.link_playing
+      SonicPi.link_playing = playing
+      SonicPi.link_playing_since = playing ? since : nil
+      external_cue(playing ? "/link/start" : "/link/stop", [], now) unless was.nil? || was == playing
+      nil
     end
 
     def retime_link_sleepers

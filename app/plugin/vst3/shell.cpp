@@ -38,6 +38,7 @@
 #include <string>
 
 #include "plugin.h"
+#include <cmath>
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -492,6 +493,7 @@ public:
             SpTransport transport {};
             transport.beat_in_bar = -1.0;
             transport.playing = -1;
+            transport.song_beat = NAN;
             if (const ProcessContext* context = data.processContext) {
                 if (context->state & ProcessContext::kTempoValid) transport.bpm = context->tempo;
                 if (context->state & ProcessContext::kTimeSigValid) {
@@ -500,6 +502,7 @@ public:
                 }
                 transport.playing = (context->state & ProcessContext::kPlaying) ? 1 : 0;
                 if (context->state & ProcessContext::kProjectTimeMusicValid) {
+                    transport.song_beat = context->projectTimeMusic;
                     const double fromBar = (context->state & ProcessContext::kBarPositionValid)
                                          ? context->projectTimeMusic - context->barPositionMusic
                                          : context->projectTimeMusic;

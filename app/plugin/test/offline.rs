@@ -190,6 +190,21 @@ const PIANO: &str = "use_synth :piano\nplay 70\n";
 /// Note 70's pitch, in Hz.
 const NOTE_70: f64 = 466.16;
 
+/// The FX whose synthdefs changed with the scsynth sync (they use local buffers and buses, which the synthdef format
+/// now counts): each loads and passes sound. Their synthdefs and the audio code that reads them have to be from the
+/// same side of that change.
+#[test]
+fn the_fx_with_local_buffers_and_buses_load_and_pass_sound() {
+    for fx in ["flanger", "ping_pong", "autotuner"] {
+        let instance = offline();
+        render_until_loaded(&instance);
+        instance.run(&format!("with_fx :{fx} do\n  {BEEP}\nend\n"));
+        let heard = render(&instance, seconds(1.5));
+        let peak = heard.iter().fold(0.0f32, |m, x| m.max(x.abs()));
+        assert!(peak > 0.01, "a beep through with_fx :{fx} peaked at {peak}: the FX did not load, or passed nothing");
+    }
+}
+
 /// The piano's samples are not inside the engine (SuperSonic keeps them out of its binary, for the boards too small
 /// to hold them): until they are handed to it, :piano plays silence. The desktop app's server hands them over at
 /// boot; until 28 November 2026 the plugin did not, and the piano was silent in every DAW. And at its pitch: a table
@@ -308,7 +323,7 @@ impl Daw {
     fn render(&mut self, instance: &Instance, blocks: usize) -> Vec<f32> {
         let mut out = Vec::with_capacity(blocks * BLOCK);
         for _ in 0..blocks {
-            instance.transport(&Transport { bpm: self.bpm, beat_in_bar: self.beat % 4.0, playing: self.playing as i32, meter_num: 4, meter_den: 4 });
+            instance.transport(&Transport { bpm: self.bpm, beat_in_bar: self.beat % 4.0, playing: self.playing as i32, meter_num: 4, meter_den: 4, block_time: 0.0, song_beat: self.beat });
             out.extend(render(instance, 1));
             if self.playing {
                 self.beat += BLOCK as f64 * self.bpm / 60.0 / RATE;
@@ -376,6 +391,158 @@ fn a_loop_follows_a_playing_hosts_tempo_and_link_starts_it_on_a_bar() {
     daw.render(&instance, seconds(1.5));
     let slower = onsets(&daw.render(&instance, seconds(5.0)));
     assert!(slower.len() >= 5 && on_the_beat(&slower, 32_000), "at 90: {:?}", gaps(&slower));
+}
+
+/// Link counts a quantum's phase from beat 0, and while the host plays beat 0 is the start of the host's song. So
+/// `link 16, 4` waits for the beat of the host's that is 4 past a multiple of 16, wherever the host was when the
+/// instance was made and wherever it is in its song.
+#[test]
+fn link_with_a_quantum_and_a_phase_waits_for_that_beat_of_the_hosts_song() {
+    // the last is `link 1`: the host's next beat
+    for (quantum, phase, start) in [(16.0, 4.0, 0.0), (16.0, 12.0, 0.0), (8.0, 0.0, 32.0), (8.0, 4.0, 3.5), (1.0, 0.0, 6.3)] {
+        let instance = offline();
+        let mut daw = Daw { bpm: 120.0, playing: true, beat: start };
+        render_until_loaded(&instance);
+        daw.render(&instance, seconds(1.0));
+        let beat_at_run = daw.beat;
+        instance.run(&format!("link {quantum}, {phase}\n{BEEP}\n"));
+        let starts = onsets(&daw.render(&instance, seconds(9.5)));
+        assert_eq!(starts.len(), 1, "link {quantum}, {phase} with the host from beat {start}: the sounds {starts:?}");
+        let at = beat_at_run + starts[0] as f64 * 120.0 / 60.0 / RATE;
+        let past = ((at - phase) % quantum + quantum) % quantum;
+        // to within two engine blocks and the sound's own rise: 256 frames
+        assert!(past.min(quantum - past) <= 256.0 * 120.0 / 60.0 / RATE,
+                "link {quantum}, {phase} with the host from beat {start}: the sound is at the host's beat {at:.4}");
+    }
+}
+
+/// A loop that is already running when the host starts is left alone: every sound comes when it would have. The
+/// host's beat is not the loop's, which was started against the beat the instance kept while the host was stopped,
+/// and the loop is not moved onto it.
+#[test]
+fn a_loop_already_running_is_left_alone_when_the_host_starts_and_when_its_playhead_jumps() {
+    let instance = offline();
+    let mut daw = Daw { bpm: 120.0, playing: false, beat: 0.0 };
+    render_until_loaded(&instance);
+    daw.render(&instance, seconds(1.0));
+    instance.run(&format!("live_loop :t do\n  {BEEP}\n  sleep 1\nend\n"));
+    let mut heard = daw.render(&instance, seconds(3.3));
+    daw.playing = true;   // from the top of its song, a third of a beat or so into the loop's
+    heard.extend(daw.render(&instance, seconds(4.2)));
+    daw.beat = 61.37;     // and its playhead jumps, to nowhere near a beat
+    heard.extend(daw.render(&instance, seconds(4.0)));
+    let starts = onsets(&heard);
+    assert!(starts.len() >= 20, "the loop sounded {} times", starts.len());
+    assert!(on_the_beat(&starts, 24_000), "the loop's sounds, in frames apart: {:?}", gaps(&starts));
+}
+
+/// A loop that waits for a bar each time round (`link`) is on the host's bars once the host plays: that wait is
+/// where a thread takes the host's beat.
+#[test]
+fn a_loop_that_calls_link_each_time_round_is_on_the_hosts_bars_once_it_plays() {
+    let instance = offline();
+    let mut daw = Daw { bpm: 120.0, playing: false, beat: 0.0 };
+    render_until_loaded(&instance);
+    daw.render(&instance, seconds(1.0));
+    instance.run(&format!("live_loop :t do\n  link\n  {BEEP}\n  sleep 4\nend\n"));
+    daw.render(&instance, seconds(5.3));
+    daw.playing = true;
+    daw.beat = 2.6;   // it starts mid-bar, and nowhere near the loop's own bars
+    let beat_at_start = daw.beat;
+    let starts = onsets(&daw.render(&instance, seconds(13.0)));
+    // the sounds from the host's second bar line on: the first after it started may be one the loop already had coming
+    let on_bars: Vec<f64> = starts.iter().map(|s| beat_at_start + *s as f64 * 120.0 / 60.0 / RATE).filter(|b| *b > 8.0 - 0.1).collect();
+    assert!(on_bars.len() >= 3, "the loop's sounds once the host played, in its beats: {on_bars:?}");
+    for b in &on_bars {
+        let from_bar = (b % 4.0).min(4.0 - b % 4.0);
+        assert!(from_bar <= 256.0 * 120.0 / 60.0 / RATE, "a sound at the host's beat {b:.4}, not on a bar line (all: {on_bars:?})");
+    }
+}
+
+/// `link_sync` waits for the host to play and then for its bar line, as on the desktop it waits for the Link session
+/// to play.
+#[test]
+fn link_sync_waits_for_the_host_to_play_and_then_for_its_bar_line() {
+    let instance = offline();
+    let mut daw = Daw { bpm: 120.0, playing: false, beat: 0.0 };
+    render_until_loaded(&instance);
+    daw.render(&instance, seconds(1.0));
+    instance.run(&format!("link_sync\n{BEEP}\n"));
+    let waiting = onsets(&daw.render(&instance, seconds(5.0)));
+    assert!(waiting.is_empty(), "link_sync returned while the host was stopped: a sound at {waiting:?}");
+    daw.playing = true;
+    daw.beat = 9.0;   // the host starts a beat into its third bar
+    let starts = onsets(&daw.render(&instance, seconds(4.5)));
+    assert_eq!(starts.len(), 1, "after the host started: {starts:?}");
+    let at = 9.0 + starts[0] as f64 * 120.0 / 60.0 / RATE;
+    assert!((at - 12.0).abs() <= 256.0 * 120.0 / 60.0 / RATE, "the sound is at the host's beat {at:.4}, not its next bar line, 12");
+}
+
+/// A host that starts on a bar line: a thread that was waiting in `link_sync` starts with it, not a bar later. The
+/// word that the host plays reaches the runtime after the host began, so the first sound is late by that much, as
+/// an armed buffer's is, and the ones after it are on the host's beats.
+#[test]
+fn link_sync_starts_with_a_host_that_starts_on_a_bar_line() {
+    let instance = offline();
+    let mut daw = Daw { bpm: 120.0, playing: false, beat: 8.0 };
+    render_until_loaded(&instance);
+    daw.render(&instance, seconds(1.0));
+    instance.run(&format!("link_sync\nlive_loop :t do\n  {BEEP}\n  sleep 1\nend\n"));
+    assert!(onsets(&daw.render(&instance, seconds(2.7))).is_empty(), "nothing sounds while the host is stopped");
+    daw.playing = true;
+    let starts = onsets(&daw.render(&instance, seconds(3.2)));
+    assert!(starts.len() >= 6, "once the host played: {starts:?}");
+    // the first, within two of the host's buffers of the start; a bar later would be 96,000 frames on
+    assert!(starts[0] <= 2 * BLOCK + 256, "the first sound is {} frames after the host began to play", starts[0]);
+    // the rest, on the host's beats: 24,000 frames apart from the frame it began, to within the engine's blocks
+    for s in &starts[1..] {
+        let from_beat = (*s % 24_000).min(24_000 - *s % 24_000);
+        assert!(from_beat <= 256, "a sound {s} frames after the host began to play is off its beats: {starts:?}");
+    }
+}
+
+/// Past a change of meter the host's song position no longer counts its bars: after three bars of 3/4 its bar lines
+/// are at beats 9, 13, 17. The plugin then says where the host is in its bar and not its beat number, and `link`
+/// waits for the host's bar line, as it did before the plugin said a beat number at all.
+#[test]
+fn past_a_change_of_meter_link_waits_for_the_hosts_bar_line() {
+    let instance = offline();
+    render_until_loaded(&instance);
+    let mut beat = 21.5;
+    let mut heard = Vec::new();
+    let mut beat_at_run = 0.0;
+    for block in 0..seconds(7.0) {
+        if block == seconds(1.0) {
+            beat_at_run = beat;
+            instance.run(&format!("link\n{BEEP}\n"));
+            heard.clear();
+        }
+        instance.transport(&Transport { bpm: 120.0, beat_in_bar: (beat - 9.0) % 4.0, playing: 1, meter_num: 4, meter_den: 4, block_time: 0.0, song_beat: beat });
+        heard.extend(render(&instance, 1));
+        beat += BLOCK as f64 * 120.0 / 60.0 / RATE;
+    }
+    let starts = onsets(&heard);
+    assert_eq!(starts.len(), 1, "link's sound: {starts:?}");
+    let at = beat_at_run + starts[0] as f64 * 120.0 / 60.0 / RATE;
+    let past = (at - 9.0) % 4.0;
+    assert!(past.min(4.0 - past) <= 256.0 * 120.0 / 60.0 / RATE, "the sound is at the host's beat {at:.4}; its bar lines are at 25 and 29");
+}
+
+/// With the host already playing, `link_sync` is `link`. With a host that says nothing of a transport there is no
+/// play to wait for, and it is `link` there too.
+#[test]
+fn link_sync_is_link_while_the_host_plays_and_where_no_host_says_a_transport() {
+    let playing = offline();
+    let mut daw = Daw { bpm: 120.0, playing: true, beat: 0.0 };
+    render_until_loaded(&playing);
+    daw.render(&playing, seconds(1.0));
+    playing.run(&format!("link_sync\n{BEEP}\n"));
+    assert_eq!(onsets(&daw.render(&playing, seconds(3.0))).len(), 1, "with the host playing");
+
+    let alone = offline();
+    render_until_loaded(&alone);
+    alone.run(&format!("link_sync\n{BEEP}\n"));
+    assert_eq!(onsets(&render(&alone, seconds(5.0))).len(), 1, "with no host transport");
 }
 
 /// The page's Global Time Warp reached nothing in the plugin: its session's setTimeWarp was empty, so the control
@@ -1308,3 +1475,243 @@ fn link_called_mid_bar_waits_for_the_hosts_next_bar_line() {
     }
 }
 
+// ── several instances in one host ──────────────────────────────────────────────────────────────────────────────
+
+/// One host with several instances in it. Each audio cycle it gives every instance the same transport and the same
+/// block time stamp, then renders one buffer in each.
+struct Host {
+    bpm: f64,
+    playing: bool,
+    /// The beat the next cycle starts on.
+    beat: f64,
+    cycle: u64,
+}
+
+impl Host {
+    fn stopped(bpm: f64) -> Host {
+        Host { bpm, playing: false, beat: 0.0, cycle: 0 }
+    }
+
+    /// Renders `blocks` cycles and returns each instance's left channel.
+    fn render(&mut self, instances: &[&Instance], blocks: usize) -> Vec<Vec<f32>> {
+        let mut out = vec![Vec::with_capacity(blocks * BLOCK); instances.len()];
+        for _ in 0..blocks {
+            let said = Transport {
+                bpm: self.bpm,
+                beat_in_bar: self.beat % 4.0,
+                playing: self.playing as i32,
+                meter_num: 4,
+                meter_den: 4,
+                block_time: 100.0 + self.cycle as f64 * BLOCK as f64 / RATE,
+                song_beat: self.beat,
+            };
+            for (i, instance) in instances.iter().enumerate() {
+                instance.transport(&said);
+                out[i].extend(render(instance, 1));
+            }
+            self.cycle += 1;
+            if self.playing {
+                self.beat += BLOCK as f64 * self.bpm / 60.0 / RATE;
+            }
+        }
+        out
+    }
+
+    /// Renders cycles until `new` has nothing left to load. The other instances keep rendering alongside it, as they
+    /// do in a host.
+    fn render_until_loaded(&mut self, instances: &[&Instance], new: &Instance) {
+        for _ in 0..100_000 {
+            self.render(instances, 1);
+            if new.loading() == 0 {
+                return;
+            }
+        }
+        panic!("an instance was still loading after 100,000 cycles");
+    }
+}
+
+/// A group number no other test uses: the tests run in one process, and instances of one group share a clock. They
+/// start well above the number live instances use.
+fn new_group() -> u64 {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1000);
+    NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+}
+
+/// An offline instance in `group` whose clock starts at `origin`. Instances in a real host are made at different
+/// moments, and each takes its clock's start from the wall clock then, so no two have the same origin.
+fn in_group(group: u64, origin: f64) -> Instance {
+    Instance::offline_in_group(RATE, BLOCK as u32, &resources(), origin, group).expect("an offline instance in a group")
+}
+
+/// `link`, then a beep every bar.
+fn link_then_a_beep_every_bar() -> String {
+    format!("link\nlive_loop :bar do\n  {BEEP}\n  sleep 4\nend\n")
+}
+
+/// Panics unless every sound in `later` starts on the very frame a sound in `first` starts on. The instances of a
+/// group keep one clock and tick the same engine blocks, and a synth starts at the start of the block that holds its
+/// time, so nearly the same time is not enough: a time a last bit apart, on a block boundary, is a block apart.
+fn assert_on_the_same_frames(first: &[usize], later: &[usize], what: &str) {
+    assert!(first.len() >= 3 && later.len() >= 3, "{what}: too few sounds to compare: {first:?} and {later:?}");
+    for s in later {
+        let nearest = first.iter().map(|x| (*x as i64 - *s as i64).abs()).min().unwrap();
+        assert!(nearest == 0, "{what}: a sound at frame {s} is {nearest} frames from the nearest sound of the other instance (theirs: {first:?})");
+    }
+}
+
+/// Two instances made at different times have different clocks. With the host stopped, and never played since they
+/// were made, `link` in each must wait for the same bar line. The host renders the later instance after the first
+/// in each cycle, or before it.
+#[test]
+fn two_instances_with_different_clocks_play_link_on_the_same_frames_while_the_host_is_stopped() {
+    for (bpm, later_first) in [(120.0, false), (137.0, false), (137.0, true)] {
+        let group = new_group();
+        let mut host = Host::stopped(bpm);
+        let a = in_group(group, REAL_ORIGIN);
+        host.render_until_loaded(&[&a], &a);
+        host.render(&[&a], seconds(1.3));
+        let b = in_group(group, REAL_ORIGIN + 7.0373);
+        // the order the host renders them in, and where each one's audio is in what render returns
+        let (order, ia, ib): ([&Instance; 2], usize, usize) = if later_first { ([&b, &a], 1, 0) } else { ([&a, &b], 0, 1) };
+        host.render_until_loaded(&order, &b);
+        host.render(&order, seconds(0.4));
+        a.run(&link_then_a_beep_every_bar());
+        let before = host.render(&order, seconds(0.7));
+        b.run(&link_then_a_beep_every_bar());
+        let after = host.render(&order, seconds(16.0));
+        let heard = |i: usize| onsets(&[&before[i][..], &after[i][..]].concat());
+        assert_on_the_same_frames(&heard(ia), &heard(ib), &format!("host stopped at {bpm} bpm, the later instance rendered {}", if later_first { "first" } else { "second" }));
+    }
+}
+
+/// The host changes its tempo while it is stopped, with both instances there, and then a third is made. `link` in
+/// all three waits for the same bar line at the new tempo.
+#[test]
+fn instances_keep_the_same_bars_when_the_host_changes_tempo_while_stopped() {
+    let group = new_group();
+    let mut host = Host::stopped(120.0);
+    let (a, b) = (in_group(group, REAL_ORIGIN), in_group(group, REAL_ORIGIN + 7.0373));
+    host.render_until_loaded(&[&a, &b], &a);
+    host.render_until_loaded(&[&a, &b], &b);
+    host.render(&[&a, &b], seconds(0.9));
+    host.bpm = 137.0;
+    host.render(&[&a, &b], seconds(0.6));
+    let c = in_group(group, REAL_ORIGIN + 21.9001);
+    host.render_until_loaded(&[&a, &b, &c], &c);
+    host.render(&[&a, &b, &c], seconds(0.4));
+    a.run(&link_then_a_beep_every_bar());
+    let before = host.render(&[&a, &b, &c], seconds(0.7));
+    b.run(&link_then_a_beep_every_bar());
+    c.run(&link_then_a_beep_every_bar());
+    let after = host.render(&[&a, &b, &c], seconds(16.0));
+    let heard = |i: usize| onsets(&[&before[i][..], &after[i][..]].concat());
+    assert_on_the_same_frames(&heard(0), &heard(1), "after a tempo change while stopped, the second instance");
+    assert_on_the_same_frames(&heard(0), &heard(2), "after a tempo change while stopped, an instance made after it");
+    // a bar at 137 bpm is 84088 frames: the first instance's sounds are that far apart, so they are at the new tempo
+    let bar = (4.0 * 60.0 / 137.0 * RATE) as i64;
+    assert!(gaps(&heard(0)).iter().all(|g| (*g as i64 - bar).abs() <= 64), "the bars at the new tempo: {:?}", gaps(&heard(0)));
+}
+
+/// After the host has played and stopped, two instances that both heard it play keep its bars: `link` in each waits
+/// for the same bar line.
+#[test]
+fn two_instances_play_link_on_the_same_frames_after_the_host_has_played_and_stopped() {
+    let group = new_group();
+    let mut host = Host::stopped(137.0);
+    let (a, b) = (in_group(group, REAL_ORIGIN), in_group(group, REAL_ORIGIN + 7.0373));
+    host.render_until_loaded(&[&a, &b], &a);
+    host.render_until_loaded(&[&a, &b], &b);
+    host.playing = true;
+    host.render(&[&a, &b], seconds(2.2));
+    host.playing = false;
+    host.render(&[&a, &b], seconds(0.9));
+    a.run(&link_then_a_beep_every_bar());
+    let before = host.render(&[&a, &b], seconds(0.7));
+    b.run(&link_then_a_beep_every_bar());
+    let after = host.render(&[&a, &b], seconds(16.0));
+    let heard = |i: usize| onsets(&[&before[i][..], &after[i][..]].concat());
+    assert_on_the_same_frames(&heard(0), &heard(1), "after the host played and stopped");
+}
+
+/// An instance made after the host has played and stopped never heard it play. It must take the bars the others
+/// have: `link` in it waits for the bar line theirs waits for.
+#[test]
+fn an_instance_made_after_the_host_stopped_plays_link_on_the_same_frames_as_the_others() {
+    let group = new_group();
+    let mut host = Host::stopped(137.0);
+    let a = in_group(group, REAL_ORIGIN);
+    host.render_until_loaded(&[&a], &a);
+    host.playing = true;
+    host.render(&[&a], seconds(2.2));
+    host.playing = false;
+    host.render(&[&a], seconds(0.9));
+    let c = in_group(group, REAL_ORIGIN + 21.9001);
+    host.render_until_loaded(&[&a, &c], &c);
+    host.render(&[&a, &c], seconds(0.4));
+    a.run(&link_then_a_beep_every_bar());
+    let before = host.render(&[&a, &c], seconds(0.7));
+    c.run(&link_then_a_beep_every_bar());
+    let after = host.render(&[&a, &c], seconds(16.0));
+    let heard = |i: usize| onsets(&[&before[i][..], &after[i][..]].concat());
+    assert_on_the_same_frames(&heard(0), &heard(1), "an instance made after the host stopped");
+}
+
+/// Two instances, each with a loop that waits for every second bar (`link 8`), run at different moments while the
+/// host plays from the middle of its song: both sound on the same frames, and those are the host's beats that are
+/// multiples of 8.
+#[test]
+fn link_with_a_quantum_of_two_bars_is_the_same_beat_of_the_hosts_song_in_every_instance() {
+    let group = new_group();
+    let mut host = Host { bpm: 120.0, playing: true, beat: 37.25, cycle: 0 };
+    let a = in_group(group, REAL_ORIGIN);
+    host.render_until_loaded(&[&a], &a);
+    let b = in_group(group, REAL_ORIGIN + 3.7);
+    host.render_until_loaded(&[&a, &b], &b);
+    host.render(&[&a, &b], seconds(0.6));
+    let code = format!("live_loop :two_bars do\n  link 8\n  {BEEP}\n  sleep 8\nend\n");
+    a.run(&code);
+    host.render(&[&a, &b], seconds(2.3));
+    b.run(&code);
+    let from = host.beat;
+    let heard = host.render(&[&a, &b], seconds(17.0));
+    let (in_a, in_b) = (onsets(&heard[0]), onsets(&heard[1]));
+    assert_on_the_same_frames(&in_a, &in_b, "link 8 in two instances");
+    for s in &in_b {
+        let at = from + *s as f64 * 120.0 / 60.0 / RATE;
+        let past = at % 8.0;
+        assert!(past.min(8.0 - past) <= 256.0 * 120.0 / 60.0 / RATE, "a sound at the host's beat {at:.4}, not a multiple of 8");
+    }
+}
+
+/// The host starts while one instance has a loop running. That loop is left alone, and a loop run in another
+/// instance with `link` is on the host's bar lines: the two instances keep one count, the host's, and only a wait
+/// for it puts a thread on it.
+#[test]
+fn when_the_host_starts_a_running_loop_is_left_alone_and_link_in_another_instance_takes_the_hosts_bars() {
+    let group = new_group();
+    let mut host = Host::stopped(120.0);
+    let a = in_group(group, REAL_ORIGIN);
+    host.render_until_loaded(&[&a], &a);
+    let b = in_group(group, REAL_ORIGIN + 2.1);
+    host.render_until_loaded(&[&a, &b], &b);
+    a.run(&format!("live_loop :t do\n  {BEEP}\n  sleep 1\nend\n"));
+    let mut in_a = host.render(&[&a, &b], seconds(2.4)).remove(0);
+    host.playing = true;
+    host.beat = 16.0;
+    // the second instance's run comes once the host plays: `link` reads the count as it is when it is called
+    in_a.extend(host.render(&[&a, &b], seconds(0.3)).remove(0));
+    b.run(&link_then_a_beep_every_bar());
+    let from = host.beat;
+    let mut heard = host.render(&[&a, &b], seconds(13.0));
+    let in_b = onsets(&heard.remove(1));
+    in_a.extend(heard.remove(0));
+    let in_a = onsets(&in_a);
+    assert!(in_a.len() >= 25, "the first instance's loop sounded {} times", in_a.len());
+    assert!(on_the_beat(&in_a, 24_000), "the loop that was running, in frames apart: {:?}", gaps(&in_a));
+    assert!(in_b.len() >= 3, "the second instance's loop: {in_b:?}");
+    for s in &in_b {
+        let at = from + *s as f64 * 120.0 / 60.0 / RATE;
+        let past = at % 4.0;
+        assert!(past.min(4.0 - past) <= 256.0 * 120.0 / 60.0 / RATE, "a sound at the host's beat {at:.4}, not on a bar line");
+    }
+}

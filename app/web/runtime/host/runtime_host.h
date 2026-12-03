@@ -164,6 +164,9 @@ public:
     // The session's timeline as the host keeps it (a plugin's DAW, through the engine's clock): its tempo, and when
     // its beat 0 was, on the engine's clock. Said before the first run and whenever it moves.
     void setLinkGrid(double bpm, double beatOrigin);
+    // Whether the host plays, and when it does, the moment it began to on the engine's clock (none: too long ago
+    // to say). A program's link_sync waits for it; a change is the cue "/link/start" or "/link/stop".
+    void setLinkPlaying(bool playing, std::optional<double> since);
     void setTimeWarp(double ms);
     void hold(double seconds);
     void engineLost();

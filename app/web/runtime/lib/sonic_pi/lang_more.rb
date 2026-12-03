@@ -858,7 +858,29 @@ module SonicPi
       nil
     end
 
-    def link_sync(*args) = link(*args)
+    # Waits for the session to play, then for the quantum boundary, as Sonic Pi's link_sync does against Ableton
+    # Link. Where nothing says whether the session plays (no host, or a host with no transport) it is `link`.
+    #
+    # A host's word that it plays comes a moment after it began to. A thread that was waiting since before then is
+    # put at the moment it began, so when a host starts on a bar line `link` finds that bar line, and the thread
+    # starts with the host and not a bar after it. Its first sound is then late by the delay of that word, as an
+    # armed buffer's is.
+    def link_sync(*args)
+      if SonicPi.link_playing == false
+        p = __p
+        waited_from = p.time
+        sync "/link/start"
+        since = SonicPi.link_playing_since
+        if since
+          began = [since - p.sched_ahead - p.start, waited_from].max
+          if began < p.time
+            p.time = began
+            __anchor_beat!(p) if p.bpm == :link
+          end
+        end
+      end
+      link(*args)
+    end
 
     def set_link_bpm!(bpm)
       raise ArgumentError, "use_bpm's BPM should be a positive value or :link. You tried to use: #{bpm}" unless bpm == :link || (bpm.is_a?(Numeric) && bpm > 0)

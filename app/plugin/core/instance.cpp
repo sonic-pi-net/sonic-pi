@@ -50,6 +50,8 @@ namespace {
 
 // The host's MIDI: the name of the instance's one port each way, and where a message from it is heard.
 constexpr const char* MIDI_PORT = "daw";
+// The clock group of the live instances in a process (SpInstanceConfig::group, clockwork_embed.h): any number but 0.
+constexpr uint64_t HOST_GROUP = 1;
 constexpr const char* MIDI_IN = "/clockwork/midi/in/";
 // A game controller: what it did, and the controllers there are, as the engine says them.
 constexpr const char* PAD_IN = "/clockwork/gamepad/in/";
@@ -107,7 +109,8 @@ public:
     // The engine's clock is timeOrigin + frames rendered / rate (Clockwork's time_origin_ntp), live and offline: it
     // reads no wall clock, so how early or how unevenly a host renders moves nothing. `offline`: nothing runs on a
     // thread of its own, and the guest's random numbers are seeded, so every render is the same.
-    bool attach(double rate, uint32_t maxFrames, double timeOrigin, bool offline, Heard heard, std::string* why)
+    // `group`: the instances that share a host (SpInstanceConfig::group); 0: none.
+    bool attach(double rate, uint32_t maxFrames, double timeOrigin, bool offline, uint64_t group, Heard heard, std::string* why)
     {
         ClockworkProfile profile{};
         profile.struct_bytes = sizeof profile;
@@ -125,6 +128,8 @@ public:
         const std::string options = std::string(GUEST_OPTIONS) + (offline ? OFFLINE_GUEST_OPTIONS : "");
         c.guest_config = options.c_str();
         c.time_origin_ntp = timeOrigin;
+        // The instances in one host keep one clock and start from one timeline (clockwork_embed.h, clock_group).
+        c.clock_group = group;
         // Game controllers: the machine's, heard by every instance. The engine answers their requests off the audio
         // thread, on a thread it starts (clockwork_embed.h). Not when rendering to a file, which hears no controller
         // and must come out the same every time.
@@ -177,6 +182,13 @@ public:
 
     double rate() const { return clockwork_embed_sample_rate(m_embed); }
 
+    // The audio thread: the host's own time for the next render's first frame, where it gives one. It tells the
+    // engine which of the host's audio cycles the render is in, when it joins its group's clock.
+    void stamp(double seconds) { clockwork_embed_stamp(m_embed, seconds); }
+    // The engine's time for the frame `frames` after the next it will render: 0 is that frame, a render's size is
+    // the time the render ends at.
+    double time(uint32_t frames) const { return clockwork_embed_time(m_embed, frames); }
+
     uint32_t render(float* const* out, uint32_t outChannels, const float* const* in, uint32_t inChannels, uint32_t frames)
     {
         return clockwork_embed_render(m_embed, out, outChannels, in, inChannels, frames);
@@ -198,6 +210,8 @@ public:
     void playing(bool on) { clockwork_embed_playing(m_embed, on ? 1 : 0, 0); }
     // Where the host is in its bar, in quarter notes: the timeline's bars are put on the host's.
     void beatInBar(double beat) { clockwork_embed_beat(m_embed, beat, CLOCKWORK_BEAT_REQUEST, 0); }
+    // Where the host is in its song, in quarter notes: the timeline's beat is the host's, number and all.
+    void songBeat(double beat) { clockwork_embed_beat(m_embed, beat, CLOCKWORK_BEAT_FORCE, 0); }
 
     // The session's timeline as the engine keeps it. Any thread.
     bool clock(ClockworkClientClock& out)
@@ -384,10 +398,11 @@ struct SpInstance final : AssetLoader
 
     std::vector<double> lastTable;           // the process table the page last heard (the runtime's thread)
     std::atomic<double> warpMs{ 0.0 };       // the global time warp, as last set (sp_instance_time_warp)
-    std::atomic<bool> alignBars{ true };     // the instance's bars follow its host's, and not its tempo alone
+    std::atomic<bool> alignBars{ true };     // the instance's beat follows its host's, and not its tempo alone
     std::atomic<bool> hostSaid{ false };     // a host has said its transport, and the runtime has taken it
     std::atomic<double> ahead{ AHEAD_LEAST };    // the schedule-ahead time the runtime has (setSchedAhead)
     std::atomic<bool> transportGiven{ false };   // sp_instance_transport has been called (the audio thread sets it)
+    std::atomic<bool> playingGiven{ false };     // and the host has said whether it plays
     // The instance's time, NTP seconds: the time the audio rendered so far ends at. It starts at an origin (offline,
     // SpInstanceConfig::time_origin_ntp; live, the wall clock as the instance starts) and moves only as the host
     // renders, so a host that renders early, in bursts, or not at all for a while is all the same to it. Until
@@ -399,6 +414,21 @@ struct SpInstance final : AssetLoader
     // the count again from the time reached, as the engine's clock carries on from its value (reconfigure).
     double clockBase = 0.0;
     uint64_t framesSinceBase = 0;   // render's alone
+    // The time the audio ends at, after a render of `frames`. Render's alone. The engine's clock is read, not worked
+    // out again here: an engine that joins its clock group is put on the group's count of frames
+    // (clockwork_embed.h), which is not the frames this instance has rendered.
+    double timeAfter(uint32_t frames)
+    {
+        framesSinceBase += frames;
+        if (const double time = engine.time(0); time != 0.0) return time;
+        return clockBase + static_cast<double>(framesSinceBase) / engine.rate();
+    }
+    // The time the audio will end at once `frames` more are rendered, by the clock as it is now.
+    double timeAhead(uint32_t frames) const
+    {
+        if (const double time = engine.time(frames); time != 0.0) return time;
+        return clockBase + static_cast<double>(framesSinceBase + frames) / engine.rate();
+    }
     bool isOffline = false;
     bool offline() const { return isOffline; }
     double now() const { return renderedTo.load(std::memory_order_relaxed); }
@@ -418,6 +448,7 @@ struct SpInstance final : AssetLoader
     std::vector<Armed> armed;
     double hostBpm = 0;                      // as it was last heard (the engine's thread)
     bool hostPlaying = false;
+    std::optional<bool> saidPlaying;         // what the runtime was last told of it, for a program's link_sync
 
     void say(uint32_t kind, const void* bytes, size_t size)
     {
@@ -600,9 +631,18 @@ struct SpInstance final : AssetLoader
             if (transportGiven.load(std::memory_order_relaxed) && !hostSaid.load()) timelineMoved();
             logMidiDropped();
         });
-        if (!engine.attach(cfg.sample_rate, cfg.max_frames ? cfg.max_frames : 4096, clockBase, isOffline,
+        // A live instance is in the group every instance in this process is in. An offline one is in the group it
+        // was given, and in none when it was given none.
+        const uint64_t group = cfg.group != 0 ? cfg.group : isOffline ? 0 : HOST_GROUP;
+        if (!engine.attach(cfg.sample_rate, cfg.max_frames ? cfg.max_frames : 4096, clockBase, isOffline, group,
                            [this](const uint8_t* d, uint32_t n) { heard(d, n); }, why))
             return false;
+        // An engine that joins a group whose clock is running starts from the others' time, not from its own origin.
+        if (const double time = engine.time(0); time != 0.0)
+        {
+            clockBase = time;
+            renderedTo.store(clockBase, std::memory_order_relaxed);
+        }
 
         // The timeline's moves (the host's tempo, its bars, playing or stopped) are said only to a client that
         // asked to hear them (heard: /clockwork/clock/notify/…).
@@ -911,6 +951,14 @@ struct SpInstance final : AssetLoader
         runtime.setLinkGrid(c.bpm, c.beat_origin_ntp);
         const bool playing = c.is_playing != 0;
         const bool first = !hostSaid.exchange(true);
+        // Whether it plays, for a program's link_sync, after the grid so a thread that was waiting wakes on the
+        // host's beat. Only from a host that says: one that says a tempo alone is never known to play, and
+        // link_sync there is link.
+        if (playingGiven.load(std::memory_order_relaxed) && saidPlaying != playing)
+        {
+            saidPlaying = playing;
+            runtime.setLinkPlaying(playing, playing ? playBegan() : std::nullopt);
+        }
         // the host began to play, or stopped: the armed buffers go with it. Its first word is where it stands, and
         // starts nothing.
         if (!first && playing != hostPlaying) armedFollow(playing);
@@ -930,11 +978,19 @@ struct SpInstance final : AssetLoader
     // ago: the word of it came too late to be the start's.
     std::optional<double> playStart()
     {
+        const auto began = playBegan();
+        return began ? std::optional<double>(*began - ahead.load()) : std::nullopt;
+    }
+
+    // The moment the host began to play, as it sounded. None when it began over a second ago: the word of it came
+    // too late to be the start's.
+    std::optional<double> playBegan()
+    {
         ClockworkClientClock c{};
         const double at = now();
         if (!engine.clock(c) || !(c.flags & SC_FLAG_HOST_TIMELINE) || !c.is_playing) return std::nullopt;
         if (c.is_playing_at_ntp > at || at - c.is_playing_at_ntp >= 1.0) return std::nullopt;
-        return c.is_playing_at_ntp - ahead.load();
+        return c.is_playing_at_ntp;
     }
 
     // A run, said to the page by its job.
@@ -1120,6 +1176,12 @@ int sp_instance_reconfigure(SpInstance* instance, double rate, uint32_t maxFrame
         instance->framesSinceBase = 0;
         instance->runtime.engineLost();
     }
+    // The engine's count of frames starts again with every reconfigure, its clock carrying on from the time reached.
+    if (const double time = instance->engine.time(0); time != 0.0)
+    {
+        instance->clockBase = time;
+        instance->framesSinceBase = 0;
+    }
     return 0;
 }
 
@@ -1136,26 +1198,26 @@ uint32_t sp_instance_loading(SpInstance* instance)
 uint32_t sp_instance_render(SpInstance* instance, float* const* out, uint32_t outChannels,
                             const float* const* in, uint32_t inChannels, uint32_t frames)
 {
-    instance->framesSinceBase += frames;
-    const double end = instance->clockBase + static_cast<double>(instance->framesSinceBase) / instance->engine.rate();
     if (!instance->offline())
     {
         // Live: the time is this buffer's end once it is rendered, and the runtime's thread is woken if the code
         // it next has to run is due by then.
         const uint32_t done = instance->engine.render(out, outChannels, in, inChannels, frames);
+        const double end = instance->timeAfter(frames);
         instance->renderedTo.store(end, std::memory_order_relaxed);
         instance->runtime.timeMoved(end);
         return done;
     }
     // Offline: run the Sonic Pi code due up to the end of this buffer first, so every sound in the buffer is in the
-    // engine, with its exact time, before the buffer is rendered. This blocks while the code runs.
-    instance->runtime.advanceTo(end);
+    // engine, with its exact time, before the buffer is rendered. This blocks while the code runs. The end is by the
+    // clock as it is before the render.
+    instance->runtime.advanceTo(instance->timeAhead(frames));
     // Then the file work that code asked for, the buffer, and the engine's replies to it, in that order every time.
     // A sound waiting on a load is sent by the next render's advanceTo, once the reply saying it is in has been heard.
     instance->engine.service();
     const uint32_t done = instance->engine.render(out, outChannels, in, inChannels, frames);
     instance->engine.collectOffline();
-    instance->renderedTo.store(end, std::memory_order_relaxed);
+    instance->renderedTo.store(instance->timeAfter(frames), std::memory_order_relaxed);
     return done;
 }
 
@@ -1181,6 +1243,17 @@ void sp_instance_midi_dropped(SpInstance* instance, uint32_t count)
     if (instance && count) instance->midiDropped.fetch_add(count, std::memory_order_relaxed);
 }
 
+// Whether the host's song position counts its bars: its bar began a whole number of its bars from the start of its
+// song. It does not once the meter has changed on the way (three bars of 3/4, then 4/4: a bar line at beat 9), and
+// a beat number taken from it would then put a quantum's boundaries off the host's bar lines.
+static bool countsBars(const SpTransport& t)
+{
+    if (!std::isfinite(t.song_beat) || !(t.beat_in_bar >= 0.0)) return false;
+    const double bar = t.meter_num > 0 && t.meter_den > 0 ? t.meter_num * 4.0 / t.meter_den : 4.0;   // the timeline's own is 4/4
+    const double bars = (t.song_beat - t.beat_in_bar) / bar;
+    return std::abs(bars - std::round(bars)) < 1e-6;
+}
+
 void sp_instance_transport(SpInstance* instance, const SpTransport* transport)
 {
     if (!transport) return;   // a host with no transport says nothing, and the timeline is left as it is
@@ -1188,10 +1261,20 @@ void sp_instance_transport(SpInstance* instance, const SpTransport* transport)
     Engine& engine = instance->engine;
     if (transport->bpm > 0.0) engine.tempo(transport->bpm);
     if (transport->meter_num > 0 && transport->meter_den > 0) engine.meter(transport->meter_num, transport->meter_den);
-    if (transport->playing >= 0) engine.playing(transport->playing != 0);
-    // The host's bars, only while the instance follows them (sp_instance_align_bars).
-    if (transport->beat_in_bar >= 0.0 && instance->alignBars.load(std::memory_order_relaxed))
-        engine.beatInBar(transport->beat_in_bar);
+    if (transport->playing >= 0)
+    {
+        instance->playingGiven.store(true, std::memory_order_relaxed);
+        engine.playing(transport->playing != 0);
+    }
+    // The host's beat, only while the instance follows it (sp_instance_align_bars). Its own beat number where its
+    // song position counts its bars, so a quantum longer than a bar (`link 8`) counts from the start of the host's
+    // song. Else its place in the bar alone, and the timeline's bars are put on its bars.
+    if (instance->alignBars.load(std::memory_order_relaxed))
+    {
+        if (countsBars(*transport)) engine.songBeat(transport->song_beat);
+        else if (transport->beat_in_bar >= 0.0) engine.beatInBar(transport->beat_in_bar);
+    }
+    if (transport->block_time > 0.0) engine.stamp(transport->block_time);
 }
 
 void sp_instance_align_bars(SpInstance* instance, int on)

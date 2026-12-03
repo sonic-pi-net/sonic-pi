@@ -52,6 +52,7 @@ void sp_group_under(int group, int parent);
 double sp_tick(double now);
 void sp_set_link_bpm(double bpm, double at);
 void sp_set_link_grid(double bpm, double at, double beat);
+void sp_set_link_playing(int playing, double now, double since);
 void sp_cue(const char* address, const char* nums, double now);
 void sp_gamepad(const char* address, const char* vals, double now);
 double sp_set_time_warp(double seconds);

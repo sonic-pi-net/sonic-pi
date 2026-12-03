@@ -395,18 +395,30 @@ for (const spec of specs) {
     if (beatAt(saw[0], first) - beatAt(asked, first) > 4 + 1.01) problems.push(`link waited more than a bar: asked at beat ${beatAt(asked, first).toFixed(3)}, sounded at ${b.toFixed(3)}`);
   }
 
-  // The host's bars move back by a beat and a quarter (its playhead jumped): the loop's next beat is that much later.
+  // The host's count of beats jumps back by a beat and a quarter: its transport started, or its playhead moved. A
+  // loop that is running is left alone. Its sounds come when they would have, the one after the jump half a second
+  // after the one before it, and they are where they were in a beat of the grid as it was, not of the new one.
+  const before = beeps().at(-1);
   records = [];
   const moved = { bpm: 120, at: now + 0.5, beat: beatAt(now + 0.5, first) - 1.25 };
   give(moved.bpm, moved.at, moved.beat);
   tickUntil(now + 3);
   times = beeps();
-  let gaps = gapsOf(times);
-  if (gaps.some((g) => g <= 0)) problems.push(`a sound went back in time when the bars moved: ${times.map((t) => (t - 2000).toFixed(3)).join(" ")}`);
-  const after = times.filter((t) => t > moved.at + 0.7);
-  if (after.length < 3) problems.push(`the loop played ${after.length} times after the bars moved`);
-  if (after.some((t) => Math.abs(place(t, moved) - where) > 1e-6 && Math.abs(place(t, moved) - where) < 1 - 1e-6)) problems.push(`after the bars moved the loop is not on its beats of the new grid: ${after.map((t) => beatAt(t, moved).toFixed(4)).join(" ")} (it was ${where.toFixed(4)} into each beat)`);
-  if (gapsOf(after).some((g) => Math.abs(g - 0.5) > 1e-6)) problems.push(`after the bars moved the loop's sounds are not 0.5 s apart: ${gapsOf(after).map((g) => g.toFixed(3)).join(" ")}`);
+  let gaps = gapsOf([before, ...times]);
+  if (times.length < 4) problems.push(`the loop played ${times.length} times after the count jumped`);
+  if (gaps.some((g) => Math.abs(g - 0.5) > 1e-6)) problems.push(`the count jumped and the loop's sounds were moved: they are ${gaps.map((g) => g.toFixed(3)).join(" ")} s apart, not 0.5`);
+  if (times.some((t) => Math.abs(place(t, first) - where) > 1e-6 && Math.abs(place(t, first) - where) < 1 - 1e-6)) problems.push(`after the count jumped the loop is not where it was in its beats: ${times.map((t) => place(t, first).toFixed(4)).join(" ")}, was ${where.toFixed(4)}`);
+  // `link` after the jump waits for a bar line of the count as it now is.
+  const askedAgain = now;
+  m.ccall("sp_run", "number", ["string", "number"], ["link\nsynth :tri, note: 72, release: 0.1\n", now]);
+  drain();
+  tickUntil(askedAgain + 3);
+  const tri = records.filter((r) => r.kind === "synth" && r.synth === "sonic-pi-tri").map((r) => r.time);
+  if (tri.length !== 1) problems.push(`link's sound after the jump played ${tri.length} times`);
+  else {
+    const b = beatAt(tri[0], moved);
+    if (Math.abs(b - Math.round(b)) > 1e-6 || Math.round(b) % 4 !== 0) problems.push(`after the jump link's sound is at the new count's beat ${b.toFixed(4)}, not on a bar line`);
+  }
 
   // The host slows to 90, the beat playing held: the loop's beats are two thirds of a second apart.
   records = [];
@@ -422,7 +434,98 @@ for (const spec of specs) {
   if (last.length < 3 || last.some((g) => Math.abs(g - 60 / 90) > 1e-6)) problems.push(`at the host's 90 the loop's sounds are not 0.667 s apart: ${gaps.map((g) => g.toFixed(3)).join(" ")}`);
 
   const ok = problems.length === 0;
-  console.log(`${ok ? "pass" : "FAIL"} a host's timeline: a loop keeps its tempo, link waits for its bar, and moved bars and tempo are followed${ok ? "" : ": " + problems.join("; ")}`);
+  console.log(`${ok ? "pass" : "FAIL"} a host's timeline: a loop keeps its tempo, link waits for its bar, a jump of its count leaves a running loop alone, and its tempo is followed${ok ? "" : ": " + problems.join("; ")}`);
+  if (ok) pass++; else fail++;
+}
+// A host that says whether it plays (a plugin's DAW): link_sync waits for it to play and then for its bar line, and
+// the change is the cue "/link/start" or "/link/stop", as a Link session's is on the desktop. A thread that was
+// waiting since before the host began starts with it when it begins on a bar line. Where no host says, link_sync
+// is link. And a jump of the count that comes with a new tempo: the tempo is followed, the jump is not.
+{
+  const problems = [];
+  let now = 3000;
+  const tickUntil = (until) => {
+    for (let i = 0; i < 100000 && now < until; i++) {
+      const next = m._sp_tick(now);
+      drain();
+      now = next < 0 ? until : Math.min(Math.max(now, next), until);
+    }
+  };
+  const boot = () => { records = []; audio = []; m._sp_live_boot(); m._sp_live_stop_after(-1); };
+  const run = (code) => { m.ccall("sp_run", "number", ["string", "number"], [code, now]); drain(); };
+  const times = (synth) => records.filter((r) => r.kind === "synth" && r.synth === synth).map((r) => r.time);
+  const cues = (address) => records.filter((r) => r.kind === "cue" && r.address === address).length;
+  const AHEAD = 0.05;   // the session's schedule-ahead: the host says its grid for that long after now
+
+  // No host says whether it plays: link_sync is link, and returns by the next bar line.
+  boot();
+  m._sp_set_link_grid(120, now + AHEAD, 0);
+  run("link_sync\nsynth :saw, note: 72, release: 0.1\n");
+  tickUntil(now + 2.5);
+  if (times("sonic-pi-saw").length !== 1) problems.push(`with no word of playing, link_sync's sound played ${times("sonic-pi-saw").length} times in over a bar`);
+
+  // The host is stopped: link_sync waits, however long. Its first word is where it stands, and no cue.
+  boot();
+  m._sp_set_link_grid(120, now + AHEAD, 0);
+  m._sp_set_link_playing(0, now, 0);
+  drain();
+  if (cues("/link/stop") !== 0) problems.push("the host's first word, that it is stopped, was a cue");
+  run("link_sync\nsynth :saw, note: 72, release: 0.1\n");
+  run("link_sync\nsynth :tri, note: 72, release: 0.1\nsleep 4\nsynth :tri, note: 72, release: 0.1\n");
+  tickUntil(now + 9);
+  if (times("sonic-pi-saw").length || times("sonic-pi-tri").length) problems.push("link_sync returned while the host was stopped");
+  // It begins to play from beat 40, a bar line, 20 ms before the word of it: both threads start there, with it.
+  const began = now - 0.02;
+  m._sp_set_link_grid(120, now + AHEAD, 40 + (now + AHEAD - began) * 2);
+  m._sp_set_link_playing(1, now, began);
+  drain();
+  if (cues("/link/start") !== 1) problems.push(`the host began to play and "/link/start" was cued ${cues("/link/start")} times`);
+  tickUntil(now + 3);
+  const [saw, tri] = [times("sonic-pi-saw"), times("sonic-pi-tri")];
+  // a sound's record carries the time it is heard at
+  if (saw.length !== 1 || Math.abs(saw[0] - began) > 1e-6) problems.push(`link_sync's sound is heard at ${saw.map((t) => (t - began).toFixed(4))} s after the host began on a bar line, not with it`);
+  if (tri.length !== 2 || Math.abs(tri[0] - began) > 1e-6 || Math.abs(tri[1] - tri[0] - 2) > 1e-6) problems.push(`the second thread's sounds, from when the host began: ${tri.map((t) => (t - began).toFixed(4))}; wanted 0 and 2`);
+  // It stops, and a thread that calls link_sync then waits for the next start; this one comes mid-bar (beat 9.5,
+  // at 120), so the thread waits on for the bar line, beat 12: 1.25 s after the host began.
+  m._sp_set_link_playing(0, now, 0);
+  drain();
+  if (cues("/link/stop") !== 1) problems.push(`the host stopped and "/link/stop" was cued ${cues("/link/stop")} times`);
+  run("link_sync\nsynth :pulse, note: 72, release: 0.1\n");
+  tickUntil(now + 5);
+  if (times("sonic-pi-pulse").length) problems.push("link_sync returned after the host had stopped again");
+  const again = now - 0.02;
+  m._sp_set_link_grid(120, now + AHEAD, 9.5 + (now + AHEAD - again) * 2);
+  m._sp_set_link_playing(1, now, again);
+  drain();
+  tickUntil(now + 3);
+  const pulse = times("sonic-pi-pulse");
+  if (pulse.length !== 1 || Math.abs(pulse[0] - again - 1.25) > 1e-6) problems.push(`after a start mid-bar link_sync's sound is heard ${pulse.map((t) => (t - again).toFixed(4))} s after it, not at the bar line 1.25 s on`);
+
+  // A loop is running at 120. The count jumps by 7.3 beats and the tempo becomes 90 in one word, for `at`. The jump
+  // moves nothing and the tempo is followed from `at`: what the loop had left to sleep after `at` takes 120/90 as
+  // long, and its sounds are then two thirds of a second apart.
+  boot();
+  const zero = now + AHEAD;                         // when the count's beat 0 sounds
+  m._sp_set_link_grid(120, zero, 0);
+  run("live_loop :t do\n  play 60, release: 0.1\n  sleep 1\nend\n");
+  tickUntil(now + 2.2);
+  const before = times("sonic-pi-beep");
+  const at = now + AHEAD;
+  m._sp_set_link_grid(90, at, (at - zero) * 2 + 7.3);
+  tickUntil(now + 4);
+  const all = times("sonic-pi-beep");
+  const next = all[before.length];
+  const due = before[before.length - 1] + 0.5;      // when the next would have sounded
+  const wanted = due <= at ? due : at + (due - at) * 120 / 90;
+  if (before.length < 4 || due <= at) problems.push(`the scenario no longer has a sound due after the word: ${before.length} sounds before it, the next due ${(due - at).toFixed(3)} s after it`);
+  if (!(Math.abs(next - wanted) < 1e-6)) problems.push(`a jump with a new tempo: the loop's next sound is ${(next - before[before.length - 1]).toFixed(4)} s after the last, wanted ${(wanted - before[before.length - 1]).toFixed(4)}`);
+  const later = all.slice(before.length);
+  if (later.length < 4 || later.slice(1).some((t, i) => Math.abs(t - later[i] - 60 / 90) > 1e-6)) problems.push(`after the jump and the new tempo the loop's sounds are ${later.slice(1).map((t, i) => (t - later[i]).toFixed(3)).join(" ")} s apart, not 0.667`);
+  m._sp_stop_all();
+  drain();
+
+  const ok = problems.length === 0;
+  console.log(`${ok ? "pass" : "FAIL"} a host that plays and stops: link_sync waits for it and starts with it, its change is a cue, and a jump with a new tempo follows the tempo alone${ok ? "" : ": " + problems.join("; ")}`);
   if (ok) pass++; else fail++;
 }
 // The global time warp: every sound, and its record, that much later.

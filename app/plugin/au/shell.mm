@@ -29,6 +29,7 @@
 #include <vector>
 
 #include "plugin.h"
+#include <cmath>
 
 // What a host makes the view with (AUCocoaUIBase): an object of the class the Audio Unit names, asked for a view.
 // A class the compiler makes, where the view's own is made as the program runs: a host looks it up by name in the
@@ -797,6 +798,7 @@ SpTransport transportOf (SonicPiAU* au)
     SpTransport transport {};
     transport.beat_in_bar = -1.0;
     transport.playing = -1;
+    transport.song_beat = NAN;
     const HostCallbackInfo* host = au->host.read ();
     if (!host) return transport;
     Float64 beat = 0, tempo = 0;
@@ -817,6 +819,7 @@ SpTransport transportOf (SonicPiAU* au)
         && host->transportStateProc (host->hostUserData, &playing, &stateChanged, &sample, &cycling, &cycleStart, &cycleEnd) == noErr)
         transport.playing = playing ? 1 : 0;
     if (hasBeat) {
+        transport.song_beat = beat;
         const double fromBar = hasBar ? beat - barStart : beat;
         // a position before the project's start counts back from its first bar line
         transport.beat_in_bar = fromBar >= 0.0 ? fromBar : 0.0;
