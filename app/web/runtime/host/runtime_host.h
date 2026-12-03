@@ -157,6 +157,9 @@ public:
     // A group sits under another: stopping the parent stops it too (Scheduler#group_under).
     void groupUnder(int group, int parent);
     void cue(std::string address, std::vector<osc::Value> args);
+    // What a game controller did, as the engine said it ("/clockwork/gamepad/in/button", ".../in/axis",
+    // "/clockwork/gamepad/devices") with its values: the runtime names the cues (sp_gamepad), so a host does not.
+    void gamepad(std::string address, std::vector<osc::Value> args);
     void setLinkBpm(double bpm);
     // The session's timeline as the host keeps it (a plugin's DAW, through the engine's clock): its tempo, and when
     // its beat 0 was, on the engine's clock. Said before the first run and whenever it moves.
@@ -216,6 +219,7 @@ private:
     double now() const;
     void runDue(double until);
     void drain();
+    void cued();   // after a cue from outside: its record handed on, and what it woke run
     void sayLongPass(double secs, double collecting);
     bool ready(const Sound& q);
     bool loaded(const Sound& q, bool& failed);

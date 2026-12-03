@@ -43,7 +43,7 @@ serde_json = "1"
 # (.cargo/config.toml) and links the C++: Clockwork and the scsynth guest.
 # clockwork-native is the Rust half; the DAW is the device, the MIDI and the
 # clock, so its subsystems for those are left out (and off in the CMake).
-clockwork-native = { path = "../external/supersonic/clockwork/rust/clockwork-native", default-features = false, features = ["schedule"] }
+clockwork-native = { path = "../external/supersonic/clockwork/rust/clockwork-native", default-features = false, features = ["schedule", "gamepad"] }
 clockwork-sys = { path = "../external/supersonic/clockwork/rust/clockwork-sys" }
 
 [build-dependencies]

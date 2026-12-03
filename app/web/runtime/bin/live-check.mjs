@@ -544,6 +544,37 @@ for (const spec of specs) {
     if (dupes) t.problems.push(`${dupes} sounds sent twice: scsynth refuses those as duplicate node IDs`);
   });
 
+  // A game controller's message arrives as the engine sent it (sp_gamepad), and the runtime names its cues from
+  // Sonic Pi's own gamepad_cues.rb, the file the desktop app reads: the change, then the press or the release.
+  // The engine says which it is (the edge), so nothing here or in a host keeps a table of what is held.
+  scenario("a game controller's press is the change and the down, its release the change and the up", (t) => {
+    const loop = (name, address, note) => `live_loop :${name} do\n  use_real_time\n  sync "${address}"\n  play ${note}, release: 0.05\nend\n`;
+    t.run(CARD(loop("change", "/gamepad:pad_1/button/south", 48) + loop("down", "/gamepad:pad_1/button/south/down", 60)
+             + loop("up", "/gamepad:pad_1/button/south/up", 72) + loop("stick", "/gamepad:pad_1/axis/left_x", 84)
+             + loop("pads", "/gamepad/devices", 96)
+             + loop("any", "/gamepad:*/button/*/down", 36)), t.now, 1);   // any controller, any button: how a program that names no pad listens
+    t.tickUntil(t.now + 0.5);
+    // the notes played by what the controller did since `from`, lowest first
+    const notesSince = (from) => t.osc().slice(from).filter((x) => x.msg[0] === "/s_new")
+      .map((x) => x.msg[x.msg.indexOf("note") + 1]).sort((a, b) => a - b);
+    const said = (address, vals) => {
+      const from = t.osc().length;
+      m.ccall("sp_gamepad", null, ["string", "string", "number"], [address, vals, t.now]);
+      drain();                       // the cues' own records, before the tick refills
+      t.tickUntil(t.now + 0.2);
+      return notesSince(from).join(" ");
+    };
+    const button = "/clockwork/gamepad/in/button", SEP = "\x1f";
+    const expect = (what, got, want) => { if (got !== want) t.problems.push(`${what}: played [${got}], wanted [${want}]`); };
+    expect("a press", said(button, ["spad_1", "ssouth", "i1", "f1.0", "i1"].join(SEP)), "36 48 60");
+    expect("a trigger squeezed further (no edge)", said(button, ["spad_1", "ssouth", "i1", "f0.5", "i0"].join(SEP)), "48");
+    expect("a release", said(button, ["spad_1", "ssouth", "i0", "f0.0", "i-1"].join(SEP)), "48 72");
+    expect("a stick moving", said("/clockwork/gamepad/in/axis", ["spad_1", "sleft_x", "f-0.5"].join(SEP)), "84");
+    expect("the controllers there are", said("/clockwork/gamepad/devices", ["i1", "spad_1", "i1"].join(SEP)), "96");
+    expect("another pad's button", said(button, ["spad_2", "ssouth", "i1", "f1.0", "i1"].join(SEP)), "36");
+    expect("an answer to a question is no cue", said("/clockwork/gamepad/devices.reply", ["i1", "spad_1", "i1"].join(SEP)), "");
+  });
+
   scenario("a group stops: its loop, its fx and its sounds go, the others' stay", (t) => {
     t.run(LOOP, t.now, 1);
     t.run(CARD("live_loop :other do\n  play 60, release: 0.1\n  sleep 0.5\nend", 2), t.now, 2);

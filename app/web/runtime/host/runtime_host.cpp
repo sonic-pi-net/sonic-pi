@@ -53,6 +53,7 @@ double sp_tick(double now);
 void sp_set_link_bpm(double bpm, double at);
 void sp_set_link_grid(double bpm, double at, double beat);
 void sp_cue(const char* address, const char* nums, double now);
+void sp_gamepad(const char* address, const char* vals, double now);
 double sp_set_time_warp(double seconds);
 double sp_sched_ahead(void);
 void sp_hold(double seconds);
@@ -612,15 +613,29 @@ void RuntimeHost::cue(std::string address, std::vector<osc::Value> args)
 {
     post([this, address = std::move(address), args = std::move(args)] {
         sp_cue(address.c_str(), cueValues(args).c_str(), now());
-        drain();   // the cue's own record, before the tick empties the outbox to fill it again
-        // a woken sync runs now; a program whose threads all wait on syncs has stopped ticking
-        if (!m_running)
-        {
-            m_running = true;
-            if (m_deps.state) m_deps.state(true);
-        }
-        tick();
+        cued();
     });
+}
+
+void RuntimeHost::gamepad(std::string address, std::vector<osc::Value> args)
+{
+    post([this, address = std::move(address), args = std::move(args)] {
+        sp_gamepad(address.c_str(), cueValues(args).c_str(), now());
+        cued();
+    });
+}
+
+// After a cue from outside, on the runtime's thread: its record is handed on, and what it woke runs.
+void RuntimeHost::cued()
+{
+    drain();   // the cue's own record, before the tick empties the outbox to fill it again
+    // a woken sync runs now; a program whose threads all wait on syncs has stopped ticking
+    if (!m_running)
+    {
+        m_running = true;
+        if (m_deps.state) m_deps.state(true);
+    }
+    tick();
 }
 
 void RuntimeHost::setLinkBpm(double bpm)
@@ -638,6 +653,14 @@ void RuntimeHost::setLinkGrid(double bpm, double beatOrigin)
         const double at = now() + schedAhead();
         sp_set_link_grid(bpm, at, (at - beatOrigin) * bpm / 60.0);
         if (m_running) tick();   // a sleeping thread may now be due sooner
+    });
+}
+
+void RuntimeHost::setLinkPlaying(bool playing, std::optional<double> since)
+{
+    post([this, playing, since] {
+        sp_set_link_playing(playing ? 1 : 0, now(), since.value_or(0.0));
+        cued();   // a thread waiting for the host to play runs now
     });
 }
 

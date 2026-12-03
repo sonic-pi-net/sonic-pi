@@ -768,6 +768,19 @@ SP_EXPORT void sp_cue(const char *address, const char *nums, double now) {
   if (mrb->exc) report_exception(mrb, "an incoming cue");
 }
 
+// What a game controller did, as the engine said it ("/clockwork/gamepad/in/button", ".../in/axis",
+// "/clockwork/gamepad/devices"): its address and its values, tagged as a cue's are. The runtime names the cues
+// (adapter.rb gamepad_in, from Sonic Pi's gamepad_cues.rb), so no host does, and each is a cue from outside at `now`.
+SP_EXPORT void sp_gamepad(const char *address, const char *vals, double now) {
+  if (!current) return;
+  mrb_state *mrb = current->mrb;
+  current->outbox.len = 0;   // this call records the cues, so it empties the outbox first, as sp_cue does
+  int ai = mrb_gc_arena_save(mrb);
+  mrb_funcall(mrb, live_module(mrb), "gamepad_in", 3, mrb_str_new_cstr(mrb, address), mrb_str_new_cstr(mrb, vals), mrb_float_value(mrb, now));
+  mrb_gc_arena_restore(mrb, ai);
+  if (mrb->exc) report_exception(mrb, "a game controller's message");
+}
+
 // The global time warp, in seconds: every message to the engine that much
 // later, or earlier when negative.
 // Sets the Global Time Warp, in seconds. The runtime holds it to the slider's range (Scheduler::TIME_WARP_MIN/MAX);

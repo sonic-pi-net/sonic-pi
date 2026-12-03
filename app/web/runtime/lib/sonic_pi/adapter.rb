@@ -86,6 +86,12 @@ module SonicPi
       def set_link_grid(bpm, at, beat) = @sched.set_link_grid(bpm, at, beat)
       # a cue from outside (MIDI in): its address, its values as "60,100", at `now` on the session's clock
       def external_cue(address, vals, now) = @sched.external_cue(address, host_values(vals), now)
+      # what a game controller did, as the engine said it (its address and values, tagged as a cue's are): each cue it
+      # names, in order, as a cue from outside. Which cues those are is said once for every Sonic Pi, in the server's
+      # gamepad_cues.rb, compiled in here as it is (scripts/build-runtime.sh)
+      def gamepad_in(address, vals, now)
+        GamepadCues.from(address, host_values(vals)).each { |cue| @sched.external_cue(cue[0], cue[1], now) }
+      end
       # a host cue's values, each tagged with its kind (web/live-core.js cue): i an integer, f a float, b a boolean,
       # s a string, a unit separator between them
       def host_values(vals)

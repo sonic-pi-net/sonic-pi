@@ -51,6 +51,9 @@ namespace {
 // The host's MIDI: the name of the instance's one port each way, and where a message from it is heard.
 constexpr const char* MIDI_PORT = "daw";
 constexpr const char* MIDI_IN = "/clockwork/midi/in/";
+// A game controller: what it did, and the controllers there are, as the engine says them.
+constexpr const char* PAD_IN = "/clockwork/gamepad/in/";
+constexpr const char* PAD_DEVICES = "/clockwork/gamepad/devices";
 constexpr double STOP_FADE = 1.0;      // seconds a Stop fades over (Scheduler#silence), as the desktop's
 // How far ahead of its time a sound is handed to the engine: the host's largest buffer and AHEAD_MARGIN, AHEAD_LEAST
 // at the least. The language thread is woken as the host renders, so a buffer's length can pass before it runs; the
@@ -122,6 +125,10 @@ public:
         const std::string options = std::string(GUEST_OPTIONS) + (offline ? OFFLINE_GUEST_OPTIONS : "");
         c.guest_config = options.c_str();
         c.time_origin_ntp = timeOrigin;
+        // Game controllers: the machine's, heard by every instance. The engine answers their requests off the audio
+        // thread, on a thread it starts (clockwork_embed.h). Not when rendering to a file, which hears no controller
+        // and must come out the same every time.
+        if (!offline) c.flags |= CLOCKWORK_EMBED_GAMEPAD;
         ClockworkStatus status = CLOCKWORK_OK;
         m_embed = clockwork_embed_attach(&c, &status);
         if (!m_embed)
@@ -531,6 +538,18 @@ struct SpInstance final : AssetLoader
         runtime.cue("/midi:" + m.args[0].s + ":" + std::to_string(m.args[1].i) + "/" + kind, std::move(values));
     }
 
+    // What a game controller did, as the engine said it, goes to the runtime as it came: the cues it names
+    // ("/gamepad:<pad>/button/<name>/down" and the rest) are said in one place for every Sonic Pi (the server's
+    // gamepad_cues.rb, compiled into the runtime), so nothing here names one. The time it arrived is the engine's
+    // and is left off.
+    void padIn(const osc::Message& m)
+    {
+        std::vector<osc::Value> values;
+        for (const auto& v : m.args)
+            if (v.type != osc::Value::TimeTag) values.push_back(v);
+        runtime.gamepad(m.address, std::move(values));
+    }
+
     // A record (gui-stream.js reads it): kept if it is a line of the Log pane, a cue, or a thread's start or end
     void record(const osc::Message& m)
     {
@@ -590,6 +609,8 @@ struct SpInstance final : AssetLoader
         engine.send(osc::Message("/clockwork/clock/notify/subscribe"));
         // And what the host's MIDI port sends is said only to a client that asked to hear it (heard: MIDI_IN).
         engine.send(osc::Message("/clockwork/midi/notify/subscribe"));
+        // And what a game controller does (heard: PAD_IN, PAD_DEVICES). An engine with none refuses the request.
+        if (!isOffline) engine.send(osc::Message("/clockwork/gamepad/notify/subscribe"));
 
         // Every built-in synthdef, as the desktop app starts with them: /d_loadDir through the front, which says
         // /done once they are all in. A sound that wants one before then waits for it.
@@ -864,6 +885,7 @@ struct SpInstance final : AssetLoader
             else if (m.address == "/clockwork/clock/notify/tempo" || m.address == "/clockwork/clock/notify/transport")
                 timelineMoved();
             else if (m.address.rfind(MIDI_IN, 0) == 0) midiIn(m);
+            else if (m.address.rfind(PAD_IN, 0) == 0 || m.address == PAD_DEVICES) padIn(m);
             else if (m.address == "/clockwork/error" || m.address == "/clockwork/debug")
             {
                 std::string text;

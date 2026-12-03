@@ -136,7 +136,7 @@ module SonicPi
           # swallow the first /down after a reconnect.
           @pressed.delete_if { |(pad, _button), _| !names.include?(pad) }
           @updated_gamepads_handler.call(pads) if @updated_gamepads_handler
-          cue("/clockwork/gamepad/devices", names) if addr == "/clockwork/gamepad/devices"
+          cue("/gamepad/devices", names) if addr == "/clockwork/gamepad/devices"
         end
       end
     end

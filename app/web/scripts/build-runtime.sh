@@ -102,9 +102,10 @@ if [ -n "${SP_MRUBY_BUILD_DIR:-}" ] && [ "$MODE" != "--bytecode" ]; then exit 0;
 
 # The runtime's Ruby, in load order, as one bytecode blob.
 LIB="$ROOT/runtime/lib/sonic_pi"
-# the rules are Sonic Pi's own file, compiled in as it is: the server reads it, the runtime is built from it
+# the rules are Sonic Pi's own file, compiled in as it is: the server reads it, the runtime is built from it. And so
+# is the naming of a game controller's cues (gamepad_cues.rb), which the server reads the same way
 SERVER_LIB="$(cd "$ROOT/../../app/server/ruby/lib/sonicpi" && pwd)"
-cat "$LIB/errors.rb" "$LIB/defaults.rb" "$SERVER_LIB/validation.rb" "$LIB/float_format.rb" "$LIB/ring.rb" "$LIB/rand.rb" "$LIB/rand_verbs.rb" "$LIB/note.rb" "$LIB/time_state.rb" "$LIB/preparser.rb" "$ROOT/runtime/data/synths.rb" "$ROOT/runtime/data/theory.rb" "$ROOT/runtime/data/lang.rb" "$ROOT/runtime/data/samples.rb" "$LIB/theory.rb" "$LIB/samples.rb" "$LIB/cue_history.rb" "$LIB/scheduler.rb" "$LIB/lang.rb" "$LIB/lang_more.rb" "$LIB/synth_meta.rb" "$LIB/adapter.rb" > "$OUT/runtime.rb"
+cat "$LIB/errors.rb" "$LIB/defaults.rb" "$SERVER_LIB/validation.rb" "$SERVER_LIB/gamepad_cues.rb" "$LIB/float_format.rb" "$LIB/ring.rb" "$LIB/rand.rb" "$LIB/rand_verbs.rb" "$LIB/note.rb" "$LIB/time_state.rb" "$LIB/preparser.rb" "$ROOT/runtime/data/synths.rb" "$ROOT/runtime/data/theory.rb" "$ROOT/runtime/data/lang.rb" "$ROOT/runtime/data/samples.rb" "$LIB/theory.rb" "$LIB/samples.rb" "$LIB/cue_history.rb" "$LIB/scheduler.rb" "$LIB/lang.rb" "$LIB/lang_more.rb" "$LIB/synth_meta.rb" "$LIB/adapter.rb" > "$OUT/runtime.rb"
 "$MRUBY_BUILD_DIR/host/bin/mrbc" -B sp_runtime_irep -o "$OUT/runtime_irep.c" "$OUT/runtime.rb"
 # A native host's runtime (runtime/host/runtime_host.h, in a plugin or an app): the same, with what a program can do
 # where there are files (native.rb). The web's, and sp-trace's, carry none of it.
@@ -116,7 +117,7 @@ if [ -z "$MODE" ] || [ "$MODE" = "--wasm" ]; then
     "$ROOT/runtime/host/sp_host.c" "$OUT/runtime_irep.c" $(mruby_flag emscripten LIBS) \
     -O2 -g0 -o "$OUT/sp_runtime.mjs" \
     -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=node,web,worker -sALLOW_MEMORY_GROWTH=1 \
-    -sEXPORTED_FUNCTIONS=_sp_init,_sp_install_table,_sp_install_synth,_sp_set_samples_dir,_sp_install_sample,_sp_trace,_sp_version,_sp_live_boot,_sp_run,_sp_tick,_sp_stop_all,_sp_silence,_sp_engine_lost,_sp_stop_job,_sp_run_group,_sp_stop_group,_sp_group_under,_sp_stop_subtree,_sp_stop_run,_sp_process_table,_sp_process_table_len,_sp_live_stop_after,_sp_set_link_bpm,_sp_set_link_grid,_sp_set_time_warp,_sp_hold,_sp_sched_ahead,_sp_cue,_sp_out_ptr,_sp_out_len,_sp_buffer_for,_sp_synthdef_for,_malloc,_free \
+    -sEXPORTED_FUNCTIONS=_sp_gamepad,_sp_init,_sp_install_table,_sp_install_synth,_sp_set_samples_dir,_sp_install_sample,_sp_trace,_sp_version,_sp_live_boot,_sp_run,_sp_tick,_sp_stop_all,_sp_silence,_sp_engine_lost,_sp_stop_job,_sp_run_group,_sp_stop_group,_sp_group_under,_sp_stop_subtree,_sp_stop_run,_sp_process_table,_sp_process_table_len,_sp_live_stop_after,_sp_set_link_bpm,_sp_set_link_grid,_sp_set_time_warp,_sp_hold,_sp_sched_ahead,_sp_cue,_sp_out_ptr,_sp_out_len,_sp_buffer_for,_sp_synthdef_for,_malloc,_free \
     -sEXPORTED_RUNTIME_METHODS=ccall,cwrap,UTF8ToString,HEAPU8,HEAPF64
   ls -la "$OUT/sp_runtime.mjs" "$OUT/sp_runtime.wasm"
 

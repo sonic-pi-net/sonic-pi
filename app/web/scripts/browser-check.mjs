@@ -2682,15 +2682,42 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     }
 
     // a game controller, as native's: its buttons and sticks as cues, a press and a release as their own edges. The
-    // browser's Gamepad API stood in for by a pad the check presses (the engine's front polls getGamepads)
+    // browser's Gamepad API is stood in for by a pad the check presses (the engine's front polls getGamepads), and it
+    // behaves as a browser's pad does: it is not listed at all until one of its buttons is pressed, every look is given
+    // new snapshot objects, and their fields are getters on a prototype. (A plain object that is there from the start
+    // would pass where a real pad might not.)
     {
       const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1280, height: 900 } });
       await ctx.addInitScript(() => {
         try { localStorage.setItem("sp-help-seen", "true"); } catch {}
-        const pad = { id: "Test Pad (STANDARD GAMEPAD)", index: 0, connected: true, mapping: "standard", timestamp: 0, axes: [0, 0, 0, 0],
-          buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
-        window.__pad = pad;
-        Object.defineProperty(Navigator.prototype, "getGamepads", { configurable: true, value: () => [pad, null, null, null] });
+        const state = { listed: false, buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0], stamp: 0 };
+        class Button {
+          #b;
+          constructor(b) { this.#b = { ...b }; }
+          get pressed() { return this.#b.pressed; }
+          get touched() { return this.#b.pressed; }
+          get value() { return this.#b.value; }
+        }
+        class Pad {
+          #buttons = Object.freeze(state.buttons.map((b) => new Button(b)));
+          #axes = Object.freeze([...state.axes]);
+          #stamp = state.stamp;
+          get id() { return "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)"; }   // as Chrome names one
+          get index() { return 0; }
+          get connected() { return true; }
+          get mapping() { return "standard"; }
+          get timestamp() { return this.#stamp; }
+          get buttons() { return this.#buttons; }
+          get axes() { return this.#axes; }
+        }
+        Object.defineProperty(Navigator.prototype, "getGamepads", { configurable: true, value: () => (state.listed ? [new Pad(), null, null, null] : [null, null, null, null]) });
+        // the south button pressed or let go; the pad's first press is what lists it, and the browser says so
+        window.__press = (on) => {
+          Object.assign(state.buttons[0], { pressed: on, value: on ? 1 : 0 });
+          state.stamp++;
+          if (on && !state.listed) { state.listed = true; window.dispatchEvent(new Event("gamepadconnected")); }
+        };
+        window.__stick = (x) => { state.axes[0] = x; state.stamp++; };
       });
       const gp = await ctx.newPage();
       await gp.goto(BASE + "code.html");
@@ -2699,10 +2726,23 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await gp.click("#btn-run");
       await gp.waitForFunction(() => window.sonicPi.engine?.gamepad, null, { timeout: 60000 }).catch(timedOut);
       await gp.waitForTimeout(1000);
-      await gp.evaluate(() => { Object.assign(__pad.buttons[0], { pressed: true, value: 1 }); __pad.timestamp++; });
-      // hold the button until the press has been seen (its cue is in the cues pane), then release
-      await gp.waitForFunction(() => /\/button\/south\/down/.test(document.getElementById("cues").shadowRoot.textContent), null, { timeout: 30000 }).catch(timedOut);
-      await gp.evaluate(() => { Object.assign(__pad.buttons[0], { pressed: false, value: 0 }); __pad.axes[0] = 0.8; __pad.timestamp++; });
+      const cuesSay = (re) => gp.waitForFunction((src) => new RegExp(src).test(document.getElementById("cues").shadowRoot.textContent), re.source, { timeout: 30000 }).then(() => true, () => false);
+      const before = await gp.evaluate(() => window.sonicPi.engine.gamepad.deviceRows().length);
+      // its first press, which is what brings it: it arrives, and that is a cue
+      await gp.evaluate(() => __press(true));
+      const arrived = await cuesSay(/\/gamepad\/devices/);
+      const listed = await gp.evaluate(() => window.sonicPi.engine.gamepad.deviceRows().length);
+      check("gamepad: no pad is listed before its first button press; that press lists it and makes a /gamepad/devices cue", before === 0 && arrived && listed === 1, JSON.stringify({ before, arrived, listed }));
+      await gp.waitForTimeout(300);
+      await gp.evaluate(() => __press(false));
+      await gp.waitForTimeout(300);
+      // pressed again, and held until this press has been seen (one more "down" in the cues pane than before it: the
+      // press it arrived with may have been one already), then let go
+      const downs = () => gp.evaluate(() => [...document.getElementById("cues").shadowRoot.querySelectorAll(".cue-path")].filter((p) => p.textContent.endsWith("/button/south/down")).length);
+      const downsBefore = await downs();
+      await gp.evaluate(() => __press(true));
+      await gp.waitForFunction((n) => [...document.getElementById("cues").shadowRoot.querySelectorAll(".cue-path")].filter((p) => p.textContent.endsWith("/button/south/down")).length > n, downsBefore, { timeout: 30000 }).catch(timedOut);
+      await gp.evaluate(() => { __press(false); __stick(0.8); });
       await gp.waitForFunction(() => /pressed/.test(document.getElementById("log").shadowRoot.textContent) && /\/axis\/left_x/.test(document.getElementById("cues").shadowRoot.textContent) && /\/south\/up/.test(document.getElementById("cues").shadowRoot.textContent), null, { timeout: 5000 }).catch(timedOut);
       const pad = await gp.evaluate(() => ({ cues: [...document.getElementById("cues").shadowRoot.querySelectorAll(".shadow-pane > *")].map((e) => e.textContent.trim()).filter((t) => t.startsWith("/gamepad:")).map((t) => t.replace(/\[.*$/, "")), synced: /pressed/.test(document.getElementById("log").shadowRoot.textContent) }));
       const want = ["button/south", "button/south/down", "button/south/up", "axis/left_x"].every((w) => pad.cues.some((c) => c.endsWith(`/${w}`)));

@@ -190,12 +190,14 @@ function handleEgress(port, messages) {
     if (address.startsWith(MIDI_IN)) (mine ??= []).push(m.oscData);
     else if (address.startsWith(PAD_IN)) (pads ??= []).push(m.oscData);
     else {
-      if (address === PAD_DEVICES) padDevices(m.oscData);   // a cue here, and the page's list of controllers
+      // a cue here, and the page's list of controllers. In its turn among what the controllers did: one that is
+      // unplugged lets go of what it held first, and its release must be heard before it is forgotten
+      if (address === PAD_DEVICES) (pads ??= []).push(m.oscData);
       (keep ??= []).push(m);
     }
   }
   if (keep) port.postMessage({ type: "messages", messages: keep });
-  if (pads) { for (const b of pads) padIn(b); }
+  if (pads) { for (const b of pads) (addressOf(b) === PAD_DEVICES ? padDevices(b) : padIn(b)); }
   // A cue from outside, at the address Sonic Pi knows it by. What midiIn will not take (a tempo from a
   // clock) goes on to the page after all.
   if (mine) { let late = null; for (const b of mine) if (!midiIn(b)) (late ??= []).push({ oscData: b }); if (late) port.postMessage({ type: "messages", messages: late }); }
@@ -225,7 +227,7 @@ function midiIn(bytes) {
 //   /gamepad:<pad>/button/<name>/down   [value]           the press
 //   /gamepad:<pad>/button/<name>/up     [value]           the release
 //   /gamepad:<pad>/axis/<name>          [value]           a stick moving (-1..1, up and right positive)
-//   /clockwork/gamepad/devices          [name, …]         a controller connecting or leaving
+//   /gamepad/devices                    [name, …]         a controller connecting or leaving
 const padPressed = new Map();   // "pad\0button" → held, for the edges
 function padIn(bytes) {
   if (!core) return;
@@ -252,7 +254,7 @@ function padDevices(bytes) {
   const names = [];
   for (let i = 0; i + 1 < pairs.length; i += 2) names.push(String(pairs[i]));
   for (const key of padPressed.keys()) if (!names.includes(key.split("\0")[0])) padPressed.delete(key);
-  core.cue(PAD_DEVICES, names);
+  core.cue("/gamepad/devices", names);   // Sonic Pi's own name for it: the engine's is the message it came as
   flushSoon();
 }
 

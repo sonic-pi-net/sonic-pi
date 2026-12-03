@@ -468,6 +468,37 @@ int main(int argc, char** argv)
         for (size_t i = 1; halves && i < t62.size(); ++i) halves = near(t62[i] - t62[i - 1], 0.5);
         check("stepped: at 120 bpm a beat is 0.5 s", halves, listed(t62));
 
+        // A game controller's message goes to the runtime as the engine said it, and the runtime names its cues
+        // (RuntimeHost::gamepad; Sonic Pi's gamepad_cues.rb, the file the desktop app reads): the press wakes a sync
+        // on the button's down, the release one on its up, and the devices one on the controllers there are.
+        {
+            auto pad = std::make_unique<Host>();
+            pad->steppedFrom = kSteppedFrom;
+            std::string why;
+            if (pad->start(etc, &why)) {
+                pad->runtime.run("puts sync(\"/gamepad:pad_1/button/south/down\")\nputs sync(\"/gamepad:pad_1/button/south/up\")\n"
+                                 "puts sync(\"/gamepad/devices\")\n", 0, nullptr);
+                const auto str = [](const char* text) { return osc::Value::str(text); };
+                const auto num = [](int32_t n) { return osc::Value::int32(n); };
+                int block = 1;
+                const auto advance = [&] { for (int k = 0; k < 40; ++k, ++block) pad->runtime.advanceTo(kSteppedFrom + block * kBlockSeconds); };
+                advance();
+                pad->runtime.gamepad("/clockwork/gamepad/in/button", { str("pad_1"), str("south"), num(1), osc::Value::dbl(0.75), num(1) });
+                advance();
+                pad->runtime.gamepad("/clockwork/gamepad/in/button", { str("pad_1"), str("south"), num(0), osc::Value::dbl(0.25), num(-1) });
+                advance();
+                pad->runtime.gamepad("/clockwork/gamepad/devices", { num(1), str("pad_1"), num(1) });
+                advance();
+                pad->runtime.stop();
+                std::string all;
+                for (const auto& said : pad->said) all += said + " | ";
+                const auto has = [&](const std::string& text) { return std::find(pad->said.begin(), pad->said.end(), text) != pad->said.end(); };
+                check("a game controller's press, its release and the devices each wake the sync on the cue the runtime names",
+                      has("[0.75]") && has("[0.25]") && has("[\"pad_1\"]"), all);
+            } else {
+                check("a runtime starts for the game controller check", false, why);
+            }
+        }
         const auto cued = stepped(etc, "in_thread { sync :go; play 72 }\nplay 60\nsleep 2\ncue :go\n", 4.0);
         const auto first = timesOf(*cued, 60), synced = timesOf(*cued, 72);
         check("stepped: a thread waiting on sync plays at the time of the cue, 2 s after the first note",
