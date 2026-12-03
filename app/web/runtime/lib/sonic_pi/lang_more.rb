@@ -816,8 +816,15 @@ module SonicPi
 
     # ── Link: the shared timeline ─────────────────────────────────────────
 
+    # Tolerance, in beats, when link compares a thread's beat with a quantum boundary. A beat computed from a time has
+    # rounding error: with the session clock in NTP seconds (about 4e9, as in the plugin) a double resolves about 0.5
+    # microseconds, which is a few millionths of a beat. Without the tolerance a thread exactly on a boundary could
+    # be made to wait a whole quantum.
+    LINK_ON_THE_LINE = 1e-4
+
     # Waits for the next quantum boundary (plus phase) on the shared
-    # timeline, as Sonic Pi's link does against Ableton Link.
+    # timeline, as Sonic Pi's link does against Ableton Link. A thread that
+    # is already on a boundary returns at once.
     def link(*args)
       params, opts = split_params_and_merge_opts_array(args)
       quantum = params[0] || opts.fetch(:quantum, 4)
@@ -827,17 +834,26 @@ module SonicPi
       p.last_sync = nil
       bpm = SonicPi.link_bpm
       anchored = !p.link_plain?          # a later run, or the tempo has changed: the session's timeline
-      b = anchored ? p.link_beat_at_time(p.time) : (p.time - p.sched_ahead + DEFAULT_SCHED_AHEAD) * bpm / 60.0
+      # b is the thread's current beat on the Link timeline.
+      # - Not on the timeline yet (the first run): compute it from the thread's time with SonicPi.link_ahead, the
+      #   schedule-ahead the timeline was anchored with. DEFAULT_SCHED_AHEAD is wrong in the plugin, which has its own.
+      # - Already in :link mode: use p.beat. Sleeps count in beats and the time is derived from them (advance!), so
+      #   the beat is exact. Recomputing it from p.time could land just past a boundary, and link then waited a whole
+      #   extra quantum: a loop of `link; sleep 4` played every other bar.
+      # - Otherwise: convert p.time with link_beat_at_time.
+      b = if !anchored then (p.time - p.sched_ahead + SonicPi.link_ahead) * bpm / 60.0
+          elsif p.bpm == :link then p.beat
+          else p.link_beat_at_time(p.time)
+          end
       nb = (b / quantum).floor * quantum + phase
-      nb += quantum while nb < b
+      nb += quantum while nb < b - LINK_ON_THE_LINE
       p.bpm = :link
       p.beat = nb.to_f
-      target = anchored ? p.link_time_at_beat(nb) : (nb * 60.0 / bpm - p.sched_ahead + DEFAULT_SCHED_AHEAD).to_f
+      # the boundary's time from link_time_at_beat, the conversion advance! uses, so the beat after a link is a whole beat
+      target = p.link_time_at_beat(nb)
       if target > p.time
         p.time = target
         Fiber.yield([:sleep, p.time]) unless p.in_time_warp
-      else
-        p.time = target
       end
       nil
     end

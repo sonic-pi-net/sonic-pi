@@ -1233,3 +1233,78 @@ fn the_armed_buffers_are_read_from_the_pages_storage_and_nothing_is_guessed() {
     }
 }
 
+// ── link, against a host's bars ────────────────────────────────────────────────────────────────────────────────
+
+/// A realistic session clock: NTP seconds for about now. At this size a double resolves about 0.5 microseconds. The
+/// other tests' ORIGIN is 1000, where it resolves about 0.1 nanoseconds, so a rounding bug that needs a real clock
+/// does not show in them.
+const REAL_ORIGIN: f64 = 3_973_000_000.0;
+
+fn offline_at(origin: f64) -> Instance {
+    Instance::offline(RATE, BLOCK as u32, &resources(), origin).expect("an offline instance")
+}
+
+/// Converts onset frames to host beats, given the host's beat at frame 0.
+fn beats_of(starts: &[usize], beat_at_0: f64, bpm: f64) -> Vec<f64> {
+    starts.iter().map(|s| beat_at_0 + *s as f64 * bpm / 60.0 / RATE).collect()
+}
+
+/// `link` called exactly on a bar line must return at once. The loop sleeps one bar and calls `link`, so it should
+/// sound every bar. Before the fix `link` recomputed the beat from the thread's time, and rounding could put it just
+/// past the line, so it waited another bar (at 137 bpm the gaps were 4, 4, 4, 8, 8, 8 beats). Checked at four
+/// tempos, with the clock at 1000 and at NTP size.
+#[test]
+fn link_on_a_bar_line_returns_at_once_at_every_tempo_and_clock_size() {
+    for origin in [ORIGIN, REAL_ORIGIN] {
+        for bpm in [120.0, 137.0, 93.7, 174.0] {
+            let instance = offline_at(origin);
+            let mut daw = Daw { bpm, playing: true, beat: 0.0 };
+            render_until_loaded(&instance);
+            daw.render(&instance, seconds(1.0));
+            let beat_at_run = daw.beat;
+            instance.run(&format!("live_loop :t do\n  link\n  {BEEP}\n  sleep 4\nend\n"));
+            let beats = beats_of(&onsets(&daw.render(&instance, seconds(40.0))), beat_at_run, bpm);
+            assert!(beats.len() >= 10, "the loop sounded {} times in forty seconds at {bpm}", beats.len());
+            let gaps: Vec<f64> = beats.windows(2).map(|w| w[1] - w[0]).collect();
+            // gaps of 4 beats, within one engine block at each end
+            let block = 2.0 * 64.0 * bpm / 60.0 / RATE;
+            assert!(gaps.iter().all(|g| (g - 4.0).abs() <= block), "at {bpm} bpm, clock {origin:e}: the bars between the loop's sounds were {:?}", gaps.iter().map(|g| format!("{g:.2}")).collect::<Vec<_>>());
+            // each onset is on a host bar line
+            assert!(beats.iter().all(|b| (b % 4.0).min(4.0 - b % 4.0) <= 5.0 * 64.0 * bpm / 60.0 / RATE), "at {bpm} bpm: {:?}", beats.iter().map(|b| format!("{b:.3}")).collect::<Vec<_>>());
+        }
+    }
+}
+
+/// Without host transport Sonic Pi uses its own timeline. The beat after a `link` must be one whole beat (48000
+/// frames at 60 bpm). It was 24 ms short at this buffer size, because `link` used DEFAULT_SCHED_AHEAD where the
+/// timeline uses the plugin's own schedule-ahead.
+#[test]
+fn without_host_transport_the_beat_after_link_is_one_whole_beat() {
+    let instance = offline_at(REAL_ORIGIN);
+    render_until_loaded(&instance);
+    render(&instance, seconds(1.0));
+    instance.run(&format!("link\n{BEEP}\nsleep 1\n{BEEP}\nsleep 1\n{BEEP}\n"));
+    let starts = onsets(&render(&instance, seconds(8.0)));
+    assert!(starts.len() == 3 && on_the_beat(&starts, 48_000), "after link, the beats were {:?} frames apart", gaps(&starts));
+}
+
+/// `link` called while the host is mid-bar waits for the host's next bar line, at tempos whose beats are not a
+/// whole number of frames.
+#[test]
+fn link_called_mid_bar_waits_for_the_hosts_next_bar_line() {
+    for (bpm, from) in [(120.0, 1.5), (137.0, 2.25), (93.7, 3.9)] {
+        let instance = offline_at(REAL_ORIGIN);
+        let mut daw = Daw { bpm, playing: true, beat: from };
+        render_until_loaded(&instance);
+        daw.render(&instance, seconds(1.0));
+        let beat_at_run = daw.beat;
+        instance.run(&format!("link\nlive_loop :t do\n  {BEEP}\n  sleep 1\nend\n"));
+        let beats = beats_of(&onsets(&daw.render(&instance, seconds(8.0))), beat_at_run, bpm);
+        let first = *beats.first().expect("the loop sounds");
+        let line = (beat_at_run / 4.0).ceil() * 4.0;
+        // the next bar line, or the one after it when the next is closer than the plugin's schedule-ahead (a few
+        // hundredths of a second)
+        assert!((first - line).abs() <= 0.02 || (first - line - 4.0).abs() <= 0.02, "at {bpm} bpm, run at the host's beat {beat_at_run:.3}: the first sound was on beat {first:.3}");
+    }
+}
+

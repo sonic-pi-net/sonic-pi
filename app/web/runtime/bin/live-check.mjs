@@ -544,6 +544,54 @@ for (const spec of specs) {
     if (dupes) t.problems.push(`${dupes} sounds sent twice: scsynth refuses those as duplicate node IDs`);
   });
 
+  // link called exactly on a bar line must return at once. This loop sleeps one bar and calls link, so it should play
+  // every bar. Before the fix link recomputed the beat from the thread's time, and rounding could put it just past
+  // the line, so it waited another bar. It showed at tempos that are not round numbers, and more often with the
+  // clock at NTP size (about 4e9 seconds) than at the 1000 seconds the other scenarios use.
+  for (const [clock, bpm] of [[1000, 137], [3_973_000_000, 137], [3_973_000_000, 93.7], [3_973_000_000, 174]]) {
+    scenario(`link on a bar line returns at once (${bpm} bpm, clock at ${clock})`, (t) => {
+      t.now = clock;
+      m._sp_set_link_grid(bpm, t.now + 0.05, 0);   // a host's timeline: beat 0 sounds a schedule-ahead from now
+      t.run(CARD("live_loop :bar do\n  link\n  play 60, release: 0.05\n  sleep 4\nend"), t.now, 1);
+      const bar = 4 * 60 / bpm, bars = 20;
+      t.tickUntil(t.now + bars * bar + 0.5 * bar);
+      const played = t.osc().filter((x) => x.msg[0] === "/s_new" && x.msg.includes("note")).length;
+      // one note a bar from the first bar line: 20.5 bars hold 20 lines, or 19 when the run began just after one
+      if (played < bars - 1) t.problems.push(`${played} notes in ${bars} bars: link waited an extra bar about ${bars - played} times`);
+      if (played > bars + 1) t.problems.push(`${played} notes in ${bars} bars`);
+    });
+  }
+
+  // Two buffers that each call link, run a moment apart, must start on the same bar line and stay together. The first
+  // run of a session and a later run take different branches in link (Process#link_plain?), so this compares the two.
+  // Run with no host grid (the session's own timeline) and with one (sp_set_link_grid), at a round tempo and an
+  // awkward one, with the clock at 1000 and at NTP size, and with the second run 30 ms, 0.4 s and 1.3 beats later.
+  for (const grid of [false, true]) for (const [clock, bpm] of [[1000, 120], [1000, 137], [3_973_000_000, 137]]) for (const later of [0.03, 0.4, 1.3 * 60 / bpm]) {
+    scenario(`two buffers calling link ${later.toFixed(2)} s apart start on the same bar line (${bpm} bpm, clock at ${clock}, ${grid ? "host grid" : "no host grid"})`, (t) => {
+      t.now = clock;
+      if (grid) m._sp_set_link_grid(bpm, t.now + 0.05, 0);
+      const buffer = (note) => CARD(`use_bpm :link\nlink\nlive_loop :n${note} do\n  play ${note}, release: 0.05\n  sleep 1\nend`, note === 60 ? 1 : 2);
+      const first = t.now;
+      t.run(buffer(60), t.now, 1);
+      t.tickUntil(first + later);
+      t.run(buffer(72), t.now, 2);
+      t.tickUntil(first + 14 * 60 / (grid ? bpm : 60));
+      // when each buffer's notes are scheduled to sound
+      const times = (note) => t.osc().filter((x) => x.msg[0] === "/s_new" && x.msg[x.msg.indexOf("note") + 1] === note).map((x) => x.t);
+      const a = times(60), b = times(72);
+      if (a.length < 4 || b.length < 4) { t.problems.push(`too few notes: ${a.length} and ${b.length}`); return; }
+      const beat = 60 / (grid ? bpm : 60);
+      // every note of the second buffer is a whole number of beats from the first buffer's first note
+      const off = b.map((x) => { const beats = (x - a[0]) / beat; return Math.abs(beats - Math.round(beats)); });
+      const worst = Math.max(...off);
+      if (worst > 1e-3) t.problems.push(`the second buffer is ${(worst * beat * 1000).toFixed(2)} ms off the first buffer's beats`);
+      // and its first note is on a bar line counted from the first buffer's: 0, 4, 8... beats later
+      const bars = (b[0] - a[0]) / beat / 4;
+      if (Math.abs(bars - Math.round(bars)) > 1e-3 / 4) t.problems.push(`the second buffer started ${(bars * 4).toFixed(3)} beats after the first, which is not a whole number of bars`);
+      if (Math.round(bars) > 1) t.problems.push(`the second buffer waited ${Math.round(bars)} bars`);
+    });
+  }
+
   // A game controller's message arrives as the engine sent it (sp_gamepad), and the runtime names its cues from
   // Sonic Pi's own gamepad_cues.rb, the file the desktop app reads: the change, then the press or the release.
   // The engine says which it is (the edge), so nothing here or in a host keeps a table of what is held.
