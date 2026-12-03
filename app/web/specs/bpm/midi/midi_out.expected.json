@@ -9,7 +9,7 @@
       "path": "/note_on",
       "args": [
         "*",
-        -1,
+        1,
         52,
         50
       ]
@@ -23,7 +23,7 @@
       "path": "/note_off",
       "args": [
         "*",
-        -1,
+        1,
         52,
         127
       ]
@@ -51,7 +51,7 @@
       "path": "/note_on",
       "args": [
         "*",
-        -1,
+        1,
         62,
         127
       ]
@@ -65,7 +65,7 @@
       "path": "/note_off",
       "args": [
         "*",
-        -1,
+        1,
         62,
         127
       ]
@@ -79,7 +79,7 @@
       "path": "/control_change",
       "args": [
         "*",
-        -1,
+        1,
         10,
         64
       ]
@@ -121,7 +121,7 @@
       "path": "/program_change",
       "args": [
         "*",
-        -1,
+        1,
         5
       ]
     },
@@ -134,7 +134,7 @@
       "path": "/pitch_bend",
       "args": [
         "*",
-        -1,
+        1,
         12287
       ]
     },
@@ -147,7 +147,7 @@
       "path": "/pitch_bend",
       "args": [
         "*",
-        -1,
+        1,
         100
       ]
     },
@@ -160,7 +160,7 @@
       "path": "/channel_pressure",
       "args": [
         "*",
-        -1,
+        1,
         90
       ]
     },
@@ -173,7 +173,7 @@
       "path": "/aftertouch",
       "args": [
         "*",
-        -1,
+        1,
         60,
         30
       ]
@@ -258,7 +258,7 @@
       "path": "/control_change",
       "args": [
         "*",
-        -1,
+        1,
         122,
         0
       ]
@@ -272,7 +272,7 @@
       "path": "/control_change",
       "args": [
         "*",
-        -1,
+        1,
         122,
         127
       ]
@@ -286,7 +286,7 @@
       "path": "/control_change",
       "args": [
         "*",
-        -1,
+        1,
         126,
         4
       ]
@@ -359,13 +359,13 @@
       "t": 0.0,
       "thread": "0.0",
       "name": "",
-      "text": "midi_note_on 52, 50, channel: \"*\", port: \"*\""
+      "text": "midi_note_on 52, 50, channel: 1, port: \"*\""
     },
     {
       "t": 0.0,
       "thread": "0.0",
       "name": "",
-      "text": "midi_note_off 52, 127, channel: \"*\", port: \"*\""
+      "text": "midi_note_off 52, 127, channel: 1, port: \"*\""
     },
     {
       "t": 0.0,
@@ -377,13 +377,13 @@
       "t": 0.0,
       "thread": "0.0",
       "name": "",
-      "text": "midi 62, 127, sustain: 0.5, port: \"*\", channel: \"*\""
+      "text": "midi 62, 127, sustain: 0.5, port: \"*\", channel: 1"
     },
     {
       "t": 0.25,
       "thread": "0.0",
       "name": "",
-      "text": "midi_cc 10, 64, port: \"*\", channel: \"*\""
+      "text": "midi_cc 10, 64, port: \"*\", channel: 1"
     },
     {
       "t": 0.25,
@@ -395,31 +395,31 @@
       "t": 0.25,
       "thread": "0.0",
       "name": "",
-      "text": "midi_pc 5, port: \"*\", channel: \"*\""
+      "text": "midi_pc 5, port: \"*\", channel: 1"
     },
     {
       "t": 0.25,
       "thread": "0.0",
       "name": "",
-      "text": "midi_pitch_bend 0.75, delta_midi: 12287, port: \"*\", channel: \"*\""
+      "text": "midi_pitch_bend 0.75, delta_midi: 12287, port: \"*\", channel: 1"
     },
     {
       "t": 0.25,
       "thread": "0.0",
       "name": "",
-      "text": "midi_pitch_bend 0.0061038881767686015, delta_midi: 100, port: \"*\", channel: \"*\""
+      "text": "midi_pitch_bend 0.0061038881767686015, delta_midi: 100, port: \"*\", channel: 1"
     },
     {
       "t": 0.25,
       "thread": "0.0",
       "name": "",
-      "text": "midi_channel_pressure 90, port: \"*\", channel: \"*\""
+      "text": "midi_channel_pressure 90, port: \"*\", channel: 1"
     },
     {
       "t": 0.25,
       "thread": "0.0",
       "name": "",
-      "text": "midi_poly_pressure 60, 30, port: \"*\", channel: \"*\""
+      "text": "midi_poly_pressure 60, 30, port: \"*\", channel: 1"
     },
     {
       "t": 0.25,
@@ -455,19 +455,19 @@
       "t": 0.25,
       "thread": "0.0",
       "name": "",
-      "text": "midi_mode_local_control_off port: \"*\", channel: \"*\""
+      "text": "midi_mode_local_control_off port: \"*\", channel: 1"
     },
     {
       "t": 0.25,
       "thread": "0.0",
       "name": "",
-      "text": "midi_mode_local_control_on port: \"*\", channel: \"*\""
+      "text": "midi_mode_local_control_on port: \"*\", channel: 1"
     },
     {
       "t": 0.25,
       "thread": "0.0",
       "name": "",
-      "text": "midi_mode :mono, num_chans: 4, port: \"*\", channel: \"*\""
+      "text": "midi_mode :mono, num_chans: 4, port: \"*\", channel: 1"
     },
     {
       "t": 0.5,

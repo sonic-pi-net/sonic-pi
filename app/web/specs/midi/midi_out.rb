@@ -1,4 +1,4 @@
-# MIDI out: each verb sends its messages at logical time, to every port and channel unless told
+# MIDI out: each verb sends its messages at logical time, to every port on channel 1 unless told (midi_all_notes_off, midi_sound_off and midi_reset on every channel)
 midi_note_on :e3, 50
 midi_note_off 52
 midi_note_on 60, vel_f: 0.5, channel: 3, port: "synth"

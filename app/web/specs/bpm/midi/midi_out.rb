@@ -1,4 +1,4 @@
-# MIDI out: each verb sends its messages at logical time, to every port and channel unless told
+# MIDI out: each verb sends its messages at logical time, to every port on channel 1 unless told (midi_all_notes_off, midi_sound_off and midi_reset on every channel)
 use_bpm 120   # at twice the tempo: specs/midi/midi_out.rb
 midi_note_on :e3, 50
 midi_note_off 52
