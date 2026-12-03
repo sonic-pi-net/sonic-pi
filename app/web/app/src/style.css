@@ -1155,13 +1155,20 @@ body:is(.no-scope, .scope-line) #scope-divider, body:is(.no-log, .no-cues) #log-
 .log-info span { background: var(--LogInfoBackground_1); padding: 0 6px; }
 
 /* Cues: native's pink paths beside their data */
-/* the address as wide as it is, up to most of the pane; the value beside it has the rest and wraps in it. A long
-   address wraps rather than being cut, at its slashes (addCue), so its end always shows (/gamepad:<pad>/axis/left_x) */
-#cues { display: grid; grid-template-columns: fit-content(70%) minmax(0, 1fr); column-gap: 8px; align-content: start; }
-.cue-row { display: contents; }
+/* Each cue is a flex row: .cue-path, then .cue-data. addCue (main.js) sets --pad and --chars on the row: the widths
+   in characters of the address and the value (the font is fixed-width).
+   --ask is the width kept for the value: --chars of it, capped at 30% of the row.
+   .cue-path is min(--pad characters + its 16px padding + 2px, the row less the gap less --ask) wide (the 2px stops an
+   address that exactly fills the width from wrapping on a rounding error), so consecutive similar cues have the same address
+   width and their values start in one column. A longer address wraps inside that width, before a "/" (addCue).
+   Wrapped lines are indented 2ch: padding-left is 8px + 2ch and text-indent is -2ch, which puts the first line
+   back at 8px. */
+#cues { display: block; }
+.cue-row { display: flex; column-gap: 8px; --ask: min(calc(var(--chars, 2) * 1ch + 10px), 30%); }
+.cue-join { white-space: nowrap; }
 .cue-t, .log-row { display: none; }   /* a phone's compact rows (below) */
-.cue-path { background: var(--CuePathBackground); color: var(--CuePathForeground); padding: 0 8px; overflow-wrap: anywhere; }   /* anywhere: only a part with no slash in it that is too long alone */
-.cue-data { justify-self: start; color: var(--CueDataBackground); border-left: 2px solid var(--CueDataBackground); border-right: 2px solid var(--CueDataBackground); padding: 0 3px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cue-path { flex: none; width: min(calc(var(--pad, 999) * 1ch + 18px), calc(100% - 8px - var(--ask))); background: var(--CuePathBackground); color: var(--CuePathForeground); padding: 0 8px 0 calc(8px + 2ch); text-indent: -2ch; overflow-wrap: anywhere; }   /* overflow-wrap: anywhere only applies to a single part that is wider than the column */
+.cue-data { color: var(--CueDataBackground); border-left: 2px solid var(--CueDataBackground); border-right: 2px solid var(--CueDataBackground); padding: 0 3px; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Link metronome and time warp, drawn as native draws it */
 .link-bar { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; margin: 0; padding: 8px 10px 14px; border: none; min-width: 0; }
@@ -2109,7 +2116,7 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   #cues { display: block; }
   .cue-row { display: flex; gap: 10px; align-items: center; margin: 4px 0; white-space: nowrap; }
   .cue-t { display: inline; flex: 0 0 5.5ch; text-align: right; color: var(--faintText); }
-  .cue-path { border-radius: var(--r-s); padding: 1px 8px; }
+  .cue-path { border-radius: var(--r-s); padding: 1px 8px; text-indent: 0; flex: 0 1 auto; width: auto; }   /* phone rows are one line: no indent and no fixed width */
   .cue-data { display: none; }
   #link-section { display: none; }
 

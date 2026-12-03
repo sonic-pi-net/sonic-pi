@@ -1130,19 +1130,41 @@ function logInfo(text) {
 }
 
 // A cue as native lists it: its path, then its data ([] for none)
+// Column widths for the cue log, in characters. linedUp() returns the longest of the last 20 lengths that is less
+// than 10 characters longer than `length`, or `length` itself. addCue calls it for the address and for the value, so
+// consecutive similar cues get the same widths and line up. The desktop app pads addresses in a similar way (CueGui
+// in app/gui/qt_api_client.cpp).
+const recentCues = { address: new Array(20).fill(0), value: new Array(20).fill(0) };
+let cuesSeen = 0;
+const linedUp = (lengths, length) => Math.max(length, ...lengths.filter((other) => other - length < 10));
 function addCue(path, data, t = null) {
   // whatever sent it — a program's cue, a live loop going round, a knob on a MIDI controller — the completion
   // learns the path here, since this is the one place they all pass through (sync takes a cue path: api.js)
   api.addCuePath(path, data);
   const when = t == null ? new Date().toLocaleTimeString() : `time: ${fmtTime(t)}`;
+  const text = data || "[]", length = Array.from(String(path)).length, valueLength = Array.from(text).length;
+  const padded = linedUp(recentCues.address, length), asked = linedUp(recentCues.value, valueLength);
+  const slot = cuesSeen++ % recentCues.address.length;
+  recentCues.address[slot] = length;
+  recentCues.value[slot] = valueLength;
   append(cueBox, { make: () => {
     const row = el("div", "cue-row");
+    // --pad and --chars are the widths, in characters, of .cue-path and .cue-data (style.css); the log font is fixed-width
+    row.style.setProperty("--pad", padded);
+    row.style.setProperty("--chars", asked);
     row.appendChild(el("span", "cue-t", t == null ? "" : fmtTime(t)));   // a phone's column (style.css)
-    // a break allowed after each slash (a <wbr>: copied, the address is as it was), so a long one wraps between its parts
+    // Allow a line break before each "/" except the first (a <wbr>, which adds nothing to copied text). Each "/" and
+    // the character after it go in a nowrap span (.cue-join): browsers otherwise break after a slash, which left the
+    // first "/" alone on a line.
     const cell = el("span", "cue-path");
-    String(path).split(/(?<=\/)/).forEach((part, i) => { if (i) cell.appendChild(document.createElement("wbr")); cell.appendChild(document.createTextNode(part)); });
+    for (const part of String(path).split(/(?=\/)/)) {
+      if (cell.firstChild) cell.appendChild(document.createElement("wbr"));
+      const letters = Array.from(part);
+      if (letters[0] === "/" && letters.length > 1) cell.append(el("span", "cue-join", letters.slice(0, 2).join("")), letters.slice(2).join(""));
+      else cell.append(part);
+    }
     cell.title = when;
-    row.append(cell, el("span", "cue-data", data || "[]"));
+    row.append(cell, el("span", "cue-data", text));
     return row;
   } });
 }

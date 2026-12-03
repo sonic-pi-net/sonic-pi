@@ -2481,6 +2481,59 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         unread.runtimeHeld && unread.runtimeLoaded && !unread.played && /Error/.test(unread.status) && /engine\/version\.json/.test(unread.error), JSON.stringify(unread));
     }
 
+    // The cue log's layout (main.js addCue, style.css .cue-row), checked with cues a program sends itself, so it needs
+    // nothing from the engine. The program sends one cue with a long value, then four pairs of similar long addresses
+    // with short values, then one address too long for a row.
+    {
+      const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+      await ctx.addInitScript(() => { try { localStorage.setItem("sp-help-seen", "true"); } catch {} });
+      const cp = await ctx.newPage();
+      await cp.goto(BASE + "code.html");
+      await cp.waitForFunction(() => window.sonicPi?.editor, null, { timeout: 30000 }).catch(timedOut);
+      const PAD = "/pad:a_long_controller_name/button";
+      await cp.evaluate((PAD) => window.sonicPi.editor.setCode([
+        `cue "/short", "a value much longer than the address beside it, which may have 30 percent of the row"`,
+        `4.times do`,
+        `  cue "${PAD}/south", 1, 1`,
+        `  cue "${PAD}/south/down", 1`,
+        `end`,
+        `cue "${PAD}/and/then/several/more/parts/so/that/it/cannot/fit/on/one/line", 1`,
+      ].join("\n")), PAD);
+      await cp.click("#btn-run");
+      await cp.waitForFunction(() => document.getElementById("cues").shadowRoot.querySelectorAll(".cue-row").length >= 10, null, { timeout: 60000 }).catch(timedOut);
+      await cp.waitForTimeout(300);
+      // each row: its address and value, the address's share of the row's width, where the value starts, and the text
+      // of each line the address is drawn on (found from where each character is drawn)
+      const rows = await cp.evaluate(() => [...document.getElementById("cues").shadowRoot.querySelectorAll(".cue-row")].map((row) => {
+        const path = row.querySelector(".cue-path"), data = row.querySelector(".cue-data"), p = path.getBoundingClientRect(), d = data.getBoundingClientRect();
+        const lines = [];
+        let top = null;
+        const walker = document.createTreeWalker(path, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) for (let i = 0; i < n.length; i++) {
+          const letter = document.createRange();
+          letter.setStart(n, i); letter.setEnd(n, i + 1);
+          const y = Math.round(letter.getBoundingClientRect().top);
+          if (top === null || Math.abs(y - top) > 2) { lines.push(""); top = y; }
+          lines[lines.length - 1] += n.data[i];
+        }
+        return { address: path.textContent, value: data.textContent, lines, share: Math.round(100 * p.width / row.getBoundingClientRect().width), width: Math.round(p.width), valueAt: Math.round(d.left), valueWidth: Math.round(d.width) };
+      }));
+      const long = rows.find((r) => r.address.endsWith("/on/one/line"));
+      check("cue log: an address too long for its row wraps before a slash, and no line is a \"/\" on its own",
+        !!long && long.lines.length > 1 && long.lines.every((l) => l.startsWith("/") && l.length > 1), JSON.stringify(long?.lines));
+      // the old layout gave every address at most 70% of the row once any value in the log was long
+      const presses = rows.filter((r) => r.address.endsWith("/button/south/down"));
+      check("cue log: an address beside a short value has over 72% of its row, though another row's long value has 30% of its own",
+        presses.length === 4 && presses.every((r) => r.share > 72 && r.lines.length === 1) && rows.some((r) => r.address === "/short" && r.value.length > 60 && r.share < 30), JSON.stringify(rows.slice(0, 4).map((r) => [r.address.slice(-18), r.share, r.lines.length])));
+      // from the third row of the run the longest address has been seen: those rows must have one address width and
+      // one x for the value, though the addresses differ in length. The value boxes keep their own widths.
+      const run = rows.filter((r) => /\/button\/south(\/down)?$/.test(r.address)).slice(2);
+      const same = (of) => new Set(run.map(of)).size === 1;
+      check("cue log: consecutive similar cues have the same address width and their values start at the same x",
+        run.length === 6 && new Set(run.map((r) => r.address.length)).size === 2 && same((r) => r.width) && same((r) => r.valueAt) && !same((r) => r.valueWidth), JSON.stringify(run.map((r) => [r.address.length, r.width, r.valueAt, r.valueWidth])));
+      await ctx.close();
+    }
+
     // a game controller, as native's: its buttons and sticks as cues, a press and a release as their own edges. The
     // browser's Gamepad API stood in for by a pad the check presses (the engine's front polls getGamepads)
     {
