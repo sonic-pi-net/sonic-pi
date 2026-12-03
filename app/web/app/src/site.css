@@ -392,7 +392,7 @@ a.way-web:hover .button { background: var(--HoverButton); border-color: var(--Ho
 .tut-page .tut-part { width: auto; max-width: 46em; margin: 0 auto; padding: 0 24px; text-align: left; }   /* width: landing.css's .container sets one, fixed */
 .tut-page .tut-part header { margin: 0 0 0.9em; text-align: left; }
 /* words set apart: the web's own note (build-site.mjs WEB_NOTES), and a box (> in the tutorial's source) */
-.tut-page .tut-part > :is(p.tut-note, .tut-box) { padding: 0.8em 1.1em; border-left: 3px solid var(--HighlightedBackground); border-radius: var(--r-s); background: var(--accentTint); }
+.tut-page .tut-part > :is(p.tut-note, .tut-box) { padding: 0.8em 1.1em; border: 1px solid color-mix(in srgb, var(--HighlightedBackground) 45%, var(--Background)); border-radius: var(--r-s); background: var(--accentTint); }   /* a 1px border in the accent mixed 45% into the page background, over the accent tint */
 .tut-page .tut-part .sec-title { margin: 0; font-size: var(--t-title); text-align: left; }
 .tut-page .tut-part > :is(h2, h3, h4, h5) { margin: 1.3em 0 0.4em; font: 700 var(--t-ui) var(--prose-font); color: var(--Foreground); text-align: left; }
 .tut-page :is(.tut-part, .tut-box) > p:not(.kicker), .tut-page :is(.tut-part, .tut-box) > :is(ul, ol) > li { margin: 0 0 0.9em; font: var(--t-ui)/1.6 var(--prose-font); color: var(--Foreground); text-align: left; }
