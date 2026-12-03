@@ -2,7 +2,7 @@
       <article class="container small thanks again" id="again" data-title="Your licence" data-icon="key">
         <header>
           <h1 class="sec-title">Your licence and downloads</h1>
-          <p>Enter the email address you bought the plugin with and we will send your licence and download links to it again.</p>
+          <p class="again-intro">Need your licence or download links again? Enter the email address you provided when you bought the plugin and we'll send them to you.</p>
         </header>
 
         <!-- the address to send a licence to again (app/src/again.js): with no script the form is not shown, and the
@@ -17,10 +17,18 @@
             </div>
           </div>
         </form>
-        <p class="again-sent" hidden>If that address has a licence, it is on its way: an email titled "Your Sonic Pi Plugin v5 licence". It can take a minute or two. If it does not come, look in your spam folder.</p>
 
-        <h3>{{icon lifebuoy class="thanks-icon"}}Bought with an address you no longer use?</h3>
-        <p>Email <a href="mailto:support@sonic-pi.net">support@sonic-pi.net</a> and we will sort it out.</p>
+        <!-- what the form gives way to once it is sent: the address typed, said back, and a way to try another -->
+        <div class="again-sent thanks-licence-panel" hidden role="status">
+          {{icon mail-check class="again-sent-icon"}}
+          <h2>Check your inbox</h2>
+          <p>If <strong class="again-address"></strong> is the address you bought the plugin with, your licence and download links are on their way to you in an email titled "Your Sonic Pi Plugin v5 licence".</p>
+          <p>If you can't find it in your mailbox, please <a href="mailto:support@sonic-pi.net">contact us</a>.</p>
+          <button class="button quiet again-other" type="button">Try another address</button>
+        </div>
+
+        <h3>{{icon lifebuoy class="thanks-icon"}}No longer use that email address?</h3>
+        <p>No problem - email <a href="mailto:support@sonic-pi.net">support@sonic-pi.net</a> and we'll get you sorted.</p>
 
         <p class="thanks-back"><a class="button medium quiet" href="plugin.html">Back to the plugin page</a></p>
       </article>

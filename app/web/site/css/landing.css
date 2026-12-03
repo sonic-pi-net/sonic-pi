@@ -1103,8 +1103,40 @@ iframe {
 .again .button.again-send:disabled {
   opacity: 0.6;
 }
+/* what the form gives way to once sent: the same panel, its words in the middle: where the letter is going, what to
+   do if it does not come, and a way to try another address */
 .again > .again-sent {
-  margin-top: 1.8em;
+  box-sizing: border-box;
+  max-width: var(--measure);
+  margin: 1.8em auto 0;
+  padding: 2em 1.6em 1.9em;
+  text-align: center;
+}
+.again-sent-icon {
+  width: 3rem;
+  height: 3rem;
+  color: var(--HighlightedBackground);
+}
+.again .again-sent h2 {
+  margin: 0.3em 0 0.6em;
+  font-size: var(--t-heading);
+  color: var(--WindowForeground);
+}
+.again .again-sent p {
+  max-width: 31em;
+  margin: 0 auto 0.8em;
+  font-size: var(--t-lead);
+  color: var(--Foreground);
+}
+/* the address typed, said back: a long one breaks where it must rather than push the panel wide */
+.again-address {
+  color: var(--WindowForeground);
+  overflow-wrap: anywhere;
+}
+.again .again-sent .button.again-other {
+  margin-top: 0.7em;
+  padding: 0.6em 1.2em;
+  font-size: var(--t-ui);
 }
 /* a quiet button: unfilled, the grey edge and the text's colour, the hover's colour under the pointer. For a page's
    lesser ways on, so its one filled button is the thing to press (Send on the licence page, Buy on the plugin's) */

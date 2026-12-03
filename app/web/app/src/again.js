@@ -20,9 +20,9 @@ export function saidFor(status) {
 }
 
 const WORDS = {
-  empty: "Enter the email address you bought with",
+  empty: "Please enter your email address",
   sending: "Sending…",
-  busy: "Too many tries just now. Wait a minute and try again.",
+  busy: "Too many tries just now. Please wait a minute and try again.",
   failed: "Sorry, there was an issue. Please try again or email support@sonic-pi.net",
 };
 
@@ -31,9 +31,12 @@ export function mountAgain(form, { post = (path, body) => fetch(path, { method: 
   headers: { "content-type": "application/x-www-form-urlencoded" }, body }) } = {}) {
   const page = form.closest(".again") ?? document;
   const field = form.querySelector(".again-email"), said = form.querySelector(".again-said"), send = form.querySelector(".again-send");
-  const sent = page.querySelector(".again-sent");
+  const sent = page.querySelector(".again-sent"), intro = page.querySelector(".again-intro");
+  const address = page.querySelector(".again-address"), other = page.querySelector(".again-other");
   form.hidden = false;
   const say = (text) => { said.textContent = text; };
+  // the form, or what it gives way to once sent; the words that ask for an address go with the form
+  const show = (done) => { form.hidden = done; sent.hidden = !done; if (intro) intro.hidden = done; };
   field.addEventListener("input", () => { if (said.textContent === WORDS.empty) say(""); });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -45,8 +48,12 @@ export function mountAgain(form, { post = (path, body) => fetch(path, { method: 
     try { outcome = saidFor((await post(AGAIN_PATH, `email=${encodeURIComponent(email)}`)).status); } catch { outcome = "failed"; }
     send.disabled = false;
     if (outcome !== "sent") { say(WORDS[outcome]); return; }
-    // the form gives way to what was done: the same words for any address
-    form.hidden = true;
-    sent.hidden = false;
+    // the form gives way to what was done: the same words for any address, with the address typed said back, so a
+    // slip in it is seen
+    say("");
+    if (address) address.textContent = email;
+    show(true);
   });
+  // another address: the form again, with the one typed still in it to be put right
+  other?.addEventListener("click", () => { show(false); field.focus(); });
 }

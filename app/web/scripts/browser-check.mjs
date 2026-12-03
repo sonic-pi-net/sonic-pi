@@ -2236,7 +2236,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       {
         // The page a buyer asks for their licence email again on (plugin-licence.html, app/src/again.js), with the shop
         // stood in for: what the page posts, that it says the same for an address the shop would know and one it would
-        // not (the shop answers both alike), and what it says when the shop is down, at fault or asked too often.
+        // not (the shop answers both alike) with the address typed said back, that another address can be tried, and
+        // what it says when the shop is down, at fault or asked too often.
         const againPage = async (answer) => {
           const p = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
           const asked = [];
@@ -2251,7 +2252,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           return { p, asked };
         };
         const againState = (p) => p.evaluate(() => ({ form: !document.querySelector(".again-form").hidden, sent: !document.querySelector(".again-sent").hidden,
-          said: document.querySelector(".again-said").textContent, sentWords: document.querySelector(".again-sent").textContent, sendOff: document.querySelector(".again-send").disabled }));
+          intro: !document.querySelector(".again-intro").hidden, address: document.querySelector(".again-address").textContent, typed: document.querySelector(".again-email").value,
+          said: document.querySelector(".again-said").textContent, sentWords: document.querySelector(".again-sent").textContent.replace(/\s+/g, " ").trim(), sendOff: document.querySelector(".again-send").disabled }));
         const sendAgain = async (p, typed) => { await p.fill(".again-email", typed); await p.click(".again-send"); };
 
         const told = [];
@@ -2259,24 +2261,29 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           const { p, asked } = await againPage(204);
           await sendAgain(p, typed);
           await p.waitForSelector(".again-sent:not([hidden])", { timeout: 10000 }).catch(timedOut);
-          told.push({ ...(await againState(p)), asked });
+          const after = await againState(p);
+          // and another address can be tried: the form again, with the one typed still in it
+          await p.click(".again-other");
+          told.push({ ...after, asked, wanted: typed.trim(), other: await againState(p) });
           await p.close();
         }
-        check("the licence page posts the address typed to the shop as a form, and says the same for any address: its letter is on its way, in an email it names",
-          told.every((t) => t.sent && !t.form && t.asked.length === 1 && t.asked[0].method === "POST" && t.asked[0].type === "application/x-www-form-urlencoded") &&
+        check("the licence page posts the address typed to the shop as a form, and says the same for any address, with that address said back: its letter is on its way, in an email it names",
+          told.every((t) => t.sent && !t.form && !t.intro && t.address === t.wanted && t.asked.length === 1 && t.asked[0].method === "POST" && t.asked[0].type === "application/x-www-form-urlencoded") &&
           told[0].asked[0].body === "email=Ada%40Example.COM" && told[1].asked[0].body === "email=nobody%40example.com" &&
-          told[0].sentWords === told[1].sentWords && /Your Sonic Pi Plugin v5 licence/.test(told[0].sentWords), JSON.stringify(told));
+          told[0].sentWords.replace(told[0].wanted, "") === told[1].sentWords.replace(told[1].wanted, "") && /Your Sonic Pi Plugin v5 licence/.test(told[0].sentWords) && /please contact us/.test(told[0].sentWords), JSON.stringify(told));
+        check("the licence page's Try another address brings the form back, with the address typed still in it",
+          told.every((t) => t.other.form && !t.other.sent && t.other.intro && t.other.typed.trim() === t.wanted), JSON.stringify(told.map((t) => t.other)));
 
         {
           const { p, asked } = await againPage(204);
           await sendAgain(p, "ada");
           const s = await againState(p);
-          check("the licence page asks the shop nothing for what is not an address, and says what it needs", s.form && !s.sent && asked.length === 0 && /email address you bought with/.test(s.said), JSON.stringify({ s, asked }));
+          check("the licence page asks the shop nothing for what is not an address, and says what it needs", s.form && !s.sent && asked.length === 0 && s.said === "Please enter your email address", JSON.stringify({ s, asked }));
           await p.close();
         }
 
         for (const [what, answer, words] of [["the shop down", "down", /^Sorry, there was an issue\. Please try again or email support@sonic-pi\.net$/],
-          ["the shop at fault", 502, /^Sorry, there was an issue\. Please try again or email support@sonic-pi\.net$/], ["asked too often", 429, /Wait a minute and try again/]]) {
+          ["the shop at fault", 502, /^Sorry, there was an issue\. Please try again or email support@sonic-pi\.net$/], ["asked too often", 429, /Please wait a minute and try again/]]) {
           const { p, asked } = await againPage(answer);
           await sendAgain(p, "ada@example.com");
           await p.waitForFunction(() => { const said = document.querySelector(".again-said").textContent; return said && said !== "Sending…"; }, null, { timeout: 10000 }).catch(timedOut);
