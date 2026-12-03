@@ -1,0 +1,27 @@
+    <div class="wrapper style1 first">
+      <article class="container small thanks again" id="again" data-title="Your licence" data-icon="key">
+        <header>
+          <h1 class="sec-title">Your licence and downloads</h1>
+          <p>Enter the email address you bought the plugin with and we will send your licence and download links to it again.</p>
+        </header>
+
+        <!-- the address to send a licence to again (app/src/again.js): with no script the form is not shown, and the
+             page still says where to write -->
+        <form class="again-form" hidden novalidate>
+          <div class="thanks-licence-panel">
+            <label class="again-label" for="again-email">Email address</label>
+            <input class="again-email" id="again-email" name="email" type="email" autocomplete="email" inputmode="email" spellcheck="false" autocapitalize="off" required>
+            <div class="thanks-licence-foot">
+              <p class="again-said" role="status"></p>
+              <button class="button again-send" type="submit">{{icon mail class="thanks-copy-icon"}}<span>Send it again</span></button>
+            </div>
+          </div>
+        </form>
+        <p class="again-sent" hidden>If that address has a licence, it is on its way: an email titled "Your Sonic Pi Plugin v5 licence". It can take a minute or two. If it does not come, look in your spam folder.</p>
+
+        <h3>{{icon lifebuoy class="thanks-icon"}}Bought with an address you no longer use?</h3>
+        <p>Email <a href="mailto:support@sonic-pi.net">support@sonic-pi.net</a> and we will sort it out.</p>
+
+        <p class="thanks-back"><a class="button medium quiet" href="plugin.html">Back to the plugin page</a></p>
+      </article>
+    </div>

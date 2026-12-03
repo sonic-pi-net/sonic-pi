@@ -65,6 +65,8 @@ const ALL_PAGES = [
   { key: "plugin-terms", untabbed: true, tab: "plugin", title: "Plugin terms", file: "plugin-terms.html", lead: "Plugin terms", description: "The terms of sale, privacy notice and refund policy for Sonic Pi Plugin." },
   // where a buyer lands after the checkout: thanks, and what happens next
   { key: "plugin-thanks", untabbed: true, tab: "plugin", title: "Thank you", file: "plugin-thanks.html", lead: "Thank you", description: "Thank you for buying Sonic Pi Plugin: where your licence is and how to get started." },
+  // where a buyer who has lost the licence email asks for it again
+  { key: "plugin-licence", untabbed: true, tab: "plugin", title: "Your licence", file: "plugin-licence.html", lead: "Your licence", description: "Have your Sonic Pi Plugin licence and download links sent to you again." },
 ];
 
 const PAGES = ALL_PAGES.filter((p) => TARGET === "site" || p.plugin);

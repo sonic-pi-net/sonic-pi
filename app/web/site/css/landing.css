@@ -1025,7 +1025,7 @@ iframe {
   flex: none;
   width: 1.3em;
   height: 1.3em;
-  color: #ff2d92;
+  color: var(--HighlightedBackground);
 }
 .thanks > p,
 .thanks ol {
@@ -1045,6 +1045,128 @@ iframe {
 /* what app/src/thanks.js hides stays hidden, whatever display the page gives it (its headings are flex) */
 .thanks [hidden] {
   display: none;
+}
+/* the page a buyer asks for their licence email again on (app/src/again.js): the thank-you page's measure and its
+   licence panel, here holding the address to send to, with what is happening and Send in its foot */
+.again-form {
+  max-width: var(--measure);
+  margin: 1.8em auto 0;
+}
+.again-label {
+  display: block;
+  padding: 1.1em 1.3em 0.5em;
+  color: var(--Foreground);
+  font-size: var(--t-ui);
+  text-align: left;
+}
+.again-email {
+  display: block;
+  box-sizing: border-box;
+  width: calc(100% - 2.6em);
+  margin: 0 1.3em 1.1em;
+  padding: 0.55em 0.75em;
+  border: 2px solid var(--Button);
+  border-radius: var(--r-s);
+  background: var(--Background);
+  color: var(--WindowForeground);
+  font: inherit;
+  font-size: var(--t-lead);
+}
+.again-email:focus-visible {
+  border-color: var(--HoverButton);
+  outline: none;
+}
+/* what is happening, beside Send where there is room and on a line above it where there is not (a phone): Send keeps
+   its one line, and with nothing said it is alone in the foot */
+.again .thanks-licence-foot {
+  flex-wrap: wrap;
+  gap: 0.6em 1em;
+}
+.again .again-said {
+  flex: 1 1 15em;
+  margin: 0;
+  text-align: left;
+}
+.again .again-said:empty {
+  display: none;
+}
+.again .button.again-send {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5em;
+  margin-left: auto;
+  padding: 0.6em 1.2em;
+  font-size: var(--t-ui);
+  white-space: nowrap;
+}
+.again .button.again-send:disabled {
+  opacity: 0.6;
+}
+.again > .again-sent {
+  margin-top: 1.8em;
+}
+/* a quiet button: unfilled, the grey edge and the text's colour, the hover's colour under the pointer. For a page's
+   lesser ways on, so its one filled button is the thing to press (Send on the licence page, Buy on the plugin's) */
+.site-body .button.quiet {
+  border-color: var(--Button);
+  background: none;
+  color: var(--WindowForeground) !important;
+}
+@media (hover: hover) {
+  .site-body .button.quiet:hover {
+    border-color: var(--HoverButton);
+    background: none;
+    color: var(--HoverButton) !important;
+  }
+}
+.site-body .button.quiet:focus-visible {
+  border-color: var(--HoverButton);
+  background: none;
+  color: var(--HoverButton) !important;
+}
+/* the plugin page's Support: the site's cards (the Learn page's), each with an icon and its name where those have a
+   picture, three abreast where there is room. A card's name, words and foot sit on the grid's own rows, so the three
+   line up across the cards whichever name runs to a second line */
+.qs-grid.support-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1.4em;
+}
+/* laid out with the others, not skipped while off screen as a code card is: a card laid out on its own cannot share rows */
+.qs-card.support-card {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+  padding-bottom: 0;
+  content-visibility: visible;
+}
+/* a card's icon and its name, on one line: a name is short enough for a third of the section's width (a longer one
+   runs to a second line, and the cards' words still line up, on the grid's rows) */
+.support-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6em;
+  padding: 18px 20px 0;
+}
+.support-icon {
+  flex: none;
+  width: 1.7em;
+  height: 1.7em;
+  margin-top: 0.15em;
+  color: var(--HighlightedBackground);
+}
+.course-card .support-head h3 {
+  padding: 0;
+  font-size: var(--t-heading);
+  text-align: left;
+}
+/* a card's second paragraph, set off from its first (the card's words have no margins of their own) */
+.site-body .support-card .course-copy p + p {
+  margin-top: 0.8em;
+}
+.support-card .qs-card-foot {
+  justify-content: flex-end;
 }
 /* the buyer's own licence (app/src/thanks.js): on the page's measure, as its paragraphs are */
 .thanks-licence {

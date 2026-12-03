@@ -2234,6 +2234,74 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       }
 
       {
+        // The page a buyer asks for their licence email again on (plugin-licence.html, app/src/again.js), with the shop
+        // stood in for: what the page posts, that it says the same for an address the shop would know and one it would
+        // not (the shop answers both alike), and what it says when the shop is down, at fault or asked too often.
+        const againPage = async (answer) => {
+          const p = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+          const asked = [];
+          await p.route(/\/plugin\/licence\/again$/, async (r) => {
+            const req = r.request();
+            asked.push({ method: req.method(), type: req.headers()["content-type"], body: req.postData() });
+            if (answer === "down") return r.abort("connectionrefused").catch(() => {});
+            await r.fulfill({ status: answer, body: "" }).catch(() => {});
+          });
+          await p.goto(BASE + "plugin-licence.html");
+          await p.waitForSelector(".again-form:not([hidden])", { timeout: 60000 }).catch(timedOut);
+          return { p, asked };
+        };
+        const againState = (p) => p.evaluate(() => ({ form: !document.querySelector(".again-form").hidden, sent: !document.querySelector(".again-sent").hidden,
+          said: document.querySelector(".again-said").textContent, sentWords: document.querySelector(".again-sent").textContent, sendOff: document.querySelector(".again-send").disabled }));
+        const sendAgain = async (p, typed) => { await p.fill(".again-email", typed); await p.click(".again-send"); };
+
+        const told = [];
+        for (const typed of ["  Ada@Example.COM ", "nobody@example.com"]) {
+          const { p, asked } = await againPage(204);
+          await sendAgain(p, typed);
+          await p.waitForSelector(".again-sent:not([hidden])", { timeout: 10000 }).catch(timedOut);
+          told.push({ ...(await againState(p)), asked });
+          await p.close();
+        }
+        check("the licence page posts the address typed to the shop as a form, and says the same for any address: its letter is on its way, in an email it names",
+          told.every((t) => t.sent && !t.form && t.asked.length === 1 && t.asked[0].method === "POST" && t.asked[0].type === "application/x-www-form-urlencoded") &&
+          told[0].asked[0].body === "email=Ada%40Example.COM" && told[1].asked[0].body === "email=nobody%40example.com" &&
+          told[0].sentWords === told[1].sentWords && /Your Sonic Pi Plugin v5 licence/.test(told[0].sentWords), JSON.stringify(told));
+
+        {
+          const { p, asked } = await againPage(204);
+          await sendAgain(p, "ada");
+          const s = await againState(p);
+          check("the licence page asks the shop nothing for what is not an address, and says what it needs", s.form && !s.sent && asked.length === 0 && /email address you bought with/.test(s.said), JSON.stringify({ s, asked }));
+          await p.close();
+        }
+
+        for (const [what, answer, words] of [["the shop down", "down", /^Sorry, there was an issue\. Please try again or email support@sonic-pi\.net$/],
+          ["the shop at fault", 502, /^Sorry, there was an issue\. Please try again or email support@sonic-pi\.net$/], ["asked too often", 429, /Wait a minute and try again/]]) {
+          const { p, asked } = await againPage(answer);
+          await sendAgain(p, "ada@example.com");
+          await p.waitForFunction(() => { const said = document.querySelector(".again-said").textContent; return said && said !== "Sending…"; }, null, { timeout: 10000 }).catch(timedOut);
+          const s = await againState(p);
+          check(`the licence page, ${what}: says so, and keeps the form for another try`, s.form && !s.sent && !s.sendOff && words.test(s.said) && asked.length === 1, JSON.stringify({ s, asked: asked.length }));
+          await p.close();
+        }
+
+        // The plugin page's Support, for someone who has the plugin: the licence page, the forum and where to write.
+        // The forum's link is its public Plugin section: the Plugin Lounge's own address is "not found" to anyone who
+        // is not a member and logged in, so the Lounge is named and nothing on the page links to it.
+        const sup = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+        await sup.goto(BASE + "plugin.html");
+        await sup.waitForSelector("#plugin-support .support-card", { state: "attached", timeout: 60000 }).catch(timedOut);
+        const support = await sup.evaluate(() => ({
+          cards: [...document.querySelectorAll("#plugin-support .support-card")].map((c) => ({ name: c.querySelector("h3").textContent, to: c.querySelector(".qs-card-foot a").getAttribute("href"), words: c.querySelector(".course-copy").textContent })),
+          forum: [...document.querySelectorAll("a[href*='in-thread.sonic-pi.net']")].map((a) => a.getAttribute("href")),
+          listed: [...document.querySelectorAll(".ic-side .docs-item")].some((a) => a.textContent.trim() === "Support") }));
+        check("the plugin page's Support has a card each for the licence page, the forum and the support address, and names the Plugin Lounge without a link to it",
+          support.cards.length === 3 && support.cards[0].to === "plugin-licence.html" && support.cards[1].to === "https://in-thread.sonic-pi.net/c/plugin/18" && support.cards[2].to === "mailto:support@sonic-pi.net" &&
+          /Plugin Lounge/.test(support.cards[1].words) && support.forum.length >= 1 && support.forum.every((href) => !/lounge/i.test(href)) && support.listed, JSON.stringify(support));
+        await sup.close();
+      }
+
+      {
         // The plugin page's opening: the app itself in a frame, playing a piece to be looked at (showcase.js, site.js
         // mountShowcase). Silent, with no press; nothing a person does to it reaches it; nothing of it is kept; the
         // page's own buttons say what it shows and whether it is heard.
