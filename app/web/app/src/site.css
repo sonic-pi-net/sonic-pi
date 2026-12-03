@@ -149,7 +149,8 @@
 /* the three ways to have Sonic Pi, alike: the same button, the same size, side by side; each its name, and a few words
    on where it runs under it */
 .hero-ways { flex-direction: row; flex-wrap: wrap; align-items: stretch; gap: 12px; }
-#intro .hero-ways .button { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 0.2em; flex: 0 1 14em; margin: 0; padding: 0.75em 1em; line-height: 1.2; text-align: center; }
+/* justify-content: flex-start, not center, so the three product names line up even if one button has fewer lines */
+#intro .hero-ways .button { display: flex; flex-direction: column; justify-content: flex-start; align-items: center; gap: 0.2em; flex: 0 1 14em; margin: 0; padding: 0.75em 1em; line-height: 1.2; text-align: center; }
 /* the app and the plugin, either side of Web: the site's unfilled button (shared.css: the button's grey edge, the
    text's colour, as the view buttons under the picture are), their icons in the accent; Web the filled one */
 #intro .hero-ways .way-outline { background: none; border-color: var(--Button); color: var(--WindowForeground) !important; }
@@ -175,9 +176,15 @@
   #intro .hero-ways .button:is(:hover, :focus-visible) .w2 { animation-delay: 0.12s; }
   #intro .hero-ways .button:is(:hover, :focus-visible) .w3 { animation-delay: 0.24s; }
 }
+/* Each button has three lines: a verb (.way-verb), the product name (.way-name, bold) and a short note (.way-what). */
+.hero-ways .way-verb { font-weight: 400; }
+/* The note is in --mutedForeground. margin-inline: -0.5em lets it use half an em of the button's padding on each
+   side, so "for Windows | macOS | Linux" stays on one line if a fallback font is wider. */
+.hero-ways .way-what { white-space: nowrap; margin-inline: -0.5em; color: var(--mutedForeground); }
+#intro .hero-ways .launch .way-what { color: inherit; }   /* the filled button's note keeps the button's text colour: grey does not read on the accent */
+.hero-ways .way-os + .way-os::before { content: ""; display: inline-block; height: 0.8em; margin: 0 0.4em -0.05em; border-left: 1px solid currentColor; opacity: 0.6; }   /* a thin divider between the platform names */
 .hero-ways .way-name { font-weight: 700; }
 .hero-ways .way-what { font-size: var(--t-small); font-weight: 400; }
-.hero-ways .way-price { margin-top: 0.3em; font-size: var(--t-small); font-weight: 700; letter-spacing: 0.02em; }   /* what it costs, last: Free, Free, the plugin's price */
 /* the supporters' strip at a page's foot: a title, the line, the button */
 .ic-support h2 { margin: 0 0 0.4em; font-size: var(--t-title); font-weight: 700; color: var(--WindowForeground); }
 .ic-support .button { display: inline-block; margin-top: 1.2em; }
@@ -227,6 +234,14 @@ a.way-web:hover .button { background: var(--HoverButton); border-color: var(--Ho
 /* a wide screen: the page bar (main.js) stands over the page's column; the column starts under it (main.js measures the bar) */
 @container (min-width: 821px) {
   .ic-main { padding-top: var(--strip-h, 0px); scroll-padding-top: var(--strip-h, 0px); }
+}
+/* Below 1020px the row is narrower than three 14em buttons and their gaps (654px; the row is the page's width less
+   357px). Keep the buttons on one row at equal widths and hide .way-what, which no longer fits. With flex-wrap: wrap
+   the third button moved to a second row, and its icon, which is positioned above it, overlapped the first row. */
+@container (max-width: 1020px) {
+  .hero-ways { flex-wrap: nowrap; }
+  #intro .hero-ways .button { flex: 1 1 0; min-width: 0; }
+  .hero-ways .way-what { display: none; }
 }
 /* a phone: one column; the page's list folds behind a chip above the page (info.js adds it), About's mark and ways stack on top */
 @container (max-width: 820px) {   /* the fold itself: shared.css */

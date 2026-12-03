@@ -1905,6 +1905,26 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         check("at a phone's width the home page's live picture is neither shown nor loaded, its still is in its place, and its four statements are there", !phone.frame && !phone.shown && phone.still && asked.length === 0 && phone.statements === 4, JSON.stringify({ ...phone, asked: asked.length }));
         await narrow.close();
       }
+      {
+        // The home page's three buttons (App, Web, Plugin), at a laptop's width, an in-between width and a phone's.
+        // Between 820 and 1020px they used to wrap: the third button moved to a second row and its icon, which is
+        // positioned above the button, overlapped the first row.
+        for (const width of [1440, 940, 390]) {
+          const pg = await browser.newPage({ ...HTTPS, viewport: { width, height: 900 } });
+          await pg.goto(BASE + "index.html");
+          await pg.waitForSelector(".hero-ways .button", { timeout: 30000 }).catch(timedOut);
+          const ways = await pg.evaluate(() => [...document.querySelectorAll(".hero-ways .button")].map((btn) => {
+            const box = btn.getBoundingClientRect(), note = btn.querySelector(".way-what");
+            const lines = [...btn.children].filter((c) => getComputedStyle(c).position !== "absolute" && getComputedStyle(c).display !== "none");
+            return { top: Math.round(box.top), name: Math.round(btn.querySelector(".way-name").getBoundingClientRect().top), note: !!note && getComputedStyle(note).display !== "none",
+              fits: lines.every((c) => c.getBoundingClientRect().left >= box.left && c.getBoundingClientRect().right <= box.right) };
+          }));
+          const same = (of) => new Set(ways.map(of)).size === 1;
+          check(`home page at ${width}px: the three hero buttons are on one row, their product names are at the same height, their text is inside them, and the third line shows only at full width`,
+            ways.length === 3 && same((w) => w.top) && same((w) => w.name) && ways.every((w) => w.fits && w.note === (width > 1020)), JSON.stringify(ways));
+          await pg.close();
+        }
+      }
 
       {
         // The page a buyer lands on from Polar's checkout (plugin-thanks.html, app/src/thanks.js): their licence, its
