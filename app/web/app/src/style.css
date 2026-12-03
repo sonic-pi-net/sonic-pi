@@ -726,8 +726,9 @@ body.kbd-open #info-card { bottom: var(--kbd-h, 250px); }   /* a site page's car
 .info-mark { flex: none; width: 72px; height: 72px; border-radius: 16px; }
 .info-lockup h3 { margin: 0 0 4px; font: 700 var(--t-heading) var(--prose-font); color: var(--HighlightedBackground); }
 .info-lead { margin: 0; font-size: var(--t-ui); line-height: 1.45; color: var(--softForeground); }
-.info-versions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 12px 16px; border-radius: var(--r-m); background: var(--raisedSurface); }
+.info-versions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 12px 16px; border-radius: var(--r-m); background: var(--PaneBackground); }   /* set into the card in the page's own colour, as the shortcuts' keys are */
 .info-versions div { min-width: 0; }
+.info-versions > div:has(+ #about-licence[hidden]) { grid-column: 1 / -1; }   /* the web has no licence row, so the Sound row spans both columns and its version string is not truncated */
 .info-versions dt { --kicker-color: var(--mutedForeground); }
 .info-versions dd { margin: 2px 0 0; font: var(--t-small)/1.4 var(--code-font); color: var(--WindowForeground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* the app's benefits, each ticked (Tabler's square-check, in the accent) */
@@ -738,7 +739,7 @@ body.kbd-open #info-card { bottom: var(--kbd-h, 250px); }   /* a site page's car
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14'/%3E%3Cpath d='M9 12l2 2l4 -4'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14'/%3E%3Cpath d='M9 12l2 2l4 -4'/%3E%3C/svg%3E") center / contain no-repeat; }
 .info-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.info-panel { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px 18px; border: 1px solid var(--WindowBorder); border-radius: var(--r-m); }
+.info-panel { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px 18px; border: 1px solid color-mix(in srgb, var(--Foreground) 22%, transparent); border-radius: var(--r-m); }
 .info-k { }
 .info-panel p { flex: 1; margin: 0; font-size: var(--t-ui); line-height: 1.5; color: var(--softForeground); }
 .info-dl { display: flex; flex-wrap: wrap; gap: 8px; }   /* the panel's chips share its width, three platforms or the one ask, each at least its own words' width: a narrow panel wraps them rather than cut one */
@@ -753,7 +754,7 @@ body.kbd-open #info-card { bottom: var(--kbd-h, 250px); }   /* a site page's car
 .info-page .info-names li { break-inside: avoid; margin: 0; padding: 0 0 6px; }   /* the room below only, so every column's first name lines up */
 .info-join { max-width: 260px; margin: 0 auto 8px; }
 @media (max-width: 600px) { .info-panels { grid-template-columns: 1fr; } .info-versions { grid-template-columns: 1fr; gap: 8px; } .info-lockup { align-items: flex-start; } }
-.install-card { max-width: 420px; padding: 22px 24px 16px; border: 1px solid var(--WindowBorder); border-radius: var(--r-m); background: var(--PaneBackground); color: var(--Foreground); font: var(--t-ui)/1.5 var(--prose-font); }
+.install-card { max-width: 420px; padding: 22px 24px 16px; border-radius: var(--r-m); color: var(--Foreground); font: var(--t-ui)/1.5 var(--prose-font); }
 .install-card h3 { margin: 0 0 10px; color: var(--HighlightedBackground); font: 700 var(--t-heading) var(--prose-font); }
 .install-card ol { padding-left: 1.4em; }
 .install-card li { margin: 6px 0; }
@@ -793,25 +794,31 @@ body.focus-mode #main { grid-template-columns: 1fr 0 0 !important; grid-template
   backdrop-filter: blur(7px) saturate(0.8);
   -webkit-backdrop-filter: blur(7px) saturate(0.8);
 }
+/* A dialog over the page (the shortcuts, Info, the iPad's install card, the resume card): a surface a step lighter
+ * than the page it covers, an edge that shows and a shadow, so it stands off the frosted page as a window */
+.sc-dialog, .install-card {
+  --dialog-surface: color-mix(in srgb, var(--PaneBackground) 89%, var(--Foreground) 11%);
+  border: 1px solid color-mix(in srgb, var(--WindowBorder) 45%, var(--Foreground) 55%);
+  background: var(--dialog-surface);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.6);
+}
 .sc-dialog {
-  --sc-surface: color-mix(in srgb, var(--PaneBackground) 89%, var(--Foreground) 11%);
   width: min(1060px, 100%);
   height: min(82vh, 880px);
   display: flex;
   flex-direction: column;
-  border: 1px solid color-mix(in srgb, var(--WindowBorder) 45%, var(--Foreground) 55%);
   border-radius: var(--r-m);
-  background: var(--sc-surface);
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.6);
   color: var(--Foreground);
   font: var(--t-small)/1.5 var(--prose-font);
   overflow: hidden;
 }
 .sc-head { display: flex; align-items: center; gap: 18px; padding: 18px 22px 12px; }
 .sc-title { margin: 0; color: var(--HighlightedBackground); font: 700 var(--t-lead) var(--prose-font); white-space: nowrap; }
-.sc-close { width: 28px; height: 28px; border-color: color-mix(in srgb, var(--Foreground) 40%, transparent); color: var(--Foreground); }
-.sc-close svg { width: 16px; height: 16px; }
-.sc-close:hover, .sc-close:focus-visible { border-color: var(--HighlightedBackground); background: var(--accentTint); color: var(--HighlightedBackground); outline: none; }
+/* a dialog's close (the shortcuts', Info's): a button with an edge, in the text's colour. Two classes: .round-btn,
+ * further down, has none and is grey */
+.round-btn.dialog-close { flex: none; width: 30px; height: 30px; border: 1.5px solid color-mix(in srgb, var(--Foreground) 55%, transparent); color: var(--Foreground); }
+.round-btn.dialog-close svg { width: 18px; height: 18px; }
+.round-btn.dialog-close:hover, .round-btn.dialog-close:focus-visible { border-color: var(--HighlightedBackground); background: var(--accentTint); color: var(--HighlightedBackground); outline: none; }
 .sc-done { min-width: 5.5em; }
 .sc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 0 22px 10px; }
 .sc-bar[hidden] { display: none; }
@@ -860,7 +867,7 @@ body.focus-mode #main { grid-template-columns: 1fr 0 0 !important; grid-template
   z-index: 1;
   margin: 0 -22px;
   padding: 18px 22px 6px;
-  background: var(--sc-surface);
+  background: var(--dialog-surface);
   color: var(--HighlightedBackground);
   font: 600 var(--t-label) var(--prose-font);
   letter-spacing: 0.16em;

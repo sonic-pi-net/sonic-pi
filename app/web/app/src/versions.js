@@ -31,5 +31,8 @@ export const versionLine = (release, plugin, own = "") => {
   return `Sonic Pi ${release.short} ${plugin || "Web"}${pre ? ` ${pre}` : ""}`;
 };
 
+/** The label of About's first row: "Plugin" in a DAW, "Build" in a browser. */
+export const targetKind = (plugin) => (plugin ? "Plugin" : "Build");
+
 /** The text for About's App row: "Web 1.0.0", "VST 0.1.0" or "AU 0.1.0". */
 export const targetVersion = (plugin, own) => (plugin ? `${plugin} ${own.plugin}` : `Web ${own.web}`);

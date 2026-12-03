@@ -29,7 +29,7 @@ import { createDeck } from "./ui/deck.js";
 import { pageFromMeta, pageFromSynthdef } from "./synth-meta.js";
 import { createQuickstart } from "./quickstart.js";
 import { createInsight, threadLabel } from "./insight.js";
-import { releaseVersion, versionLine, targetVersion } from "./versions.js";
+import { releaseVersion, versionLine, targetVersion, targetKind } from "./versions.js";
 import { loopName } from "./loop-name.js";
 import { createFlightRecorder } from "./flight.js";
 import { createAudioTrail, trailText } from "./audio-trail.js";
@@ -192,7 +192,9 @@ if (inPlugin && window.__sonicPiPlugin) createLicenceGate({
   },
 });
 $("about-v-language").textContent = `Sonic Pi ${RELEASE.stable}`;
+$("about-l-target").textContent = targetKind(PLUGIN_FORMAT);
 $("about-v-target").textContent = TARGET_VERSION;
+$("about-close").innerHTML = icon("x");   // the shortcuts' close (shortcuts-ui.js)
 const paintVersions = () => { $("info-versions").textContent = VERSION_LINE; };
 paintVersions();
 supersonicVersion().then(paintVersions, () => {});   // the local build's version.json (unreadable: the engine's boot says so)

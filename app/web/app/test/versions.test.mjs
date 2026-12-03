@@ -2,7 +2,7 @@
 // Tests for app/src/versions.js, which formats the versions the page shows.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { releaseVersion, versionLine, targetVersion } from "../src/versions.js";
+import { releaseVersion, versionLine, targetVersion, targetKind } from "../src/versions.js";
 
 test("formats VERSION like native's Version#to_s, with major.minor for the status line", () => {
   assert.deepEqual(releaseVersion("5.1.0-beta1"), { full: "v5.1.0-beta1", stable: "v5.1", short: "v5.1", pre: "beta1" });
@@ -34,6 +34,12 @@ test("the language's version is Sonic Pi's without any pre-release word", () => 
   assert.equal(releaseVersion("5.1.0-beta1").stable, "v5.1");
   assert.equal(releaseVersion("5.1.2-rc1").stable, "v5.1.2");
   assert.equal(releaseVersion("5.1.0").stable, "v5.1");
+});
+
+test("About's first row is named for what is running: the plugin in a DAW, the app in a browser", () => {
+  assert.equal(targetKind(""), "Build");
+  assert.equal(targetKind("VST"), "Plugin");
+  assert.equal(targetKind("AU"), "Plugin");
 });
 
 test("About's App row: 'Web' or the plugin's format, plus that target's own version", () => {

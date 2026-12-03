@@ -61,7 +61,7 @@ export function createShortcutEditor({ keys, unavailable = {}, standalone = fals
     b.addEventListener("click", () => { state.hint = null; state.confirmReset = false; keys.setMode(id); });
     modeSeg.appendChild(b);
   }
-  const closeBtn = button("round-btn square sc-close", "", "Close (Esc)");
+  const closeBtn = button("round-btn square dialog-close", "", "Close (Esc)");
   closeBtn.innerHTML = icon("x");
   head.append(title, modeSeg, el("span", "sc-spacer"), closeBtn);
 
