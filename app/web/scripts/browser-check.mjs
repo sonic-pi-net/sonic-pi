@@ -1719,6 +1719,153 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await fp.evaluate(() => window.sonicPi.editor.setCode("play 60\n"));
     await drop("kick.wav", Buffer.from([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x41, 0x56, 0x45, 1, 2, 3, 4]));
     check("a file that isn't text dropped on the code puts nothing in", (await fp.evaluate(() => window.sonicPi.editor.getCode())) === "play 60\n");
+    // ── a drag shown where it will land (drop-preview.js) ──
+    // The events a drag makes over the code with the pointer at height `y`. They carry one file, or nothing when it is
+    // a card of the page's own that is carried (the editor knows a card by ui/card.js's word, not by the drag's data).
+    const WAV = [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x41, 0x56, 0x45, 1, 2, 3, 4];
+    const dragAt = (kinds, y, file = "kick 01.wav", bytes = WAV, type = "") => fp.evaluate(({ kinds, y, file, bytes, type }) => {
+      const view = window.sonicPi.editor.view, dt = new DataTransfer();
+      if (file) dt.items.add(new File([new Uint8Array(bytes)], file, { type }));   // its kind, as the system says it of a real file ("" where it knows none)
+      const x = view.contentDOM.getBoundingClientRect().left + 80;
+      for (const kind of kinds) view.contentDOM.dispatchEvent(new DragEvent(kind, { dataTransfer: dt, clientX: x, clientY: y, bubbles: true, cancelable: true, composed: true }));
+      // whether the code set off to make room, seen at once: by the time it is next looked at it may have arrived
+      window.__gliding = [...view.contentDOM.children, ...view.dom.querySelectorAll(".cm-gutterElement")].some((part) => part.getAnimations().length > 0);
+    }, { kinds, y, file, bytes, type });
+    // The slot: its name, its code, the line it stands before (by its number, one past the last for the end, and by its
+    // text), whether that line's number stands level with it, whether the code is on its way to make room, and how far
+    // the slot's middle is from height `y` once everything has arrived.
+    const slotNow = (y = 0) => fp.evaluate((y) => {
+      const view = window.sonicPi.editor.view, el = view.contentDOM.querySelector(".sp-drop-slot");
+      if (!el) return null;
+      const next = el.nextElementSibling, title = el.querySelector(".sp-drop-title");
+      const line = next ? view.state.doc.lineAt(view.posAtDOM(next)).number : view.state.doc.lines + 1;
+      const number = next && [...view.dom.querySelectorAll(".cm-lineNumbers .cm-gutterElement")].find((g) => g.textContent === String(line));
+      const parts = [...view.contentDOM.children, ...view.dom.querySelectorAll(".cm-gutterElement")];
+      const gliding = window.__gliding === true;
+      const level = !number || Math.abs(number.getBoundingClientRect().top - next.getBoundingClientRect().top) < 2;
+      for (const part of parts) for (const a of part.getAnimations()) a.finish();
+      const box = el.querySelector(".sp-drop").getBoundingClientRect();
+      return { title: title?.textContent ?? "", cut: !!title && title.scrollWidth > title.clientWidth, code: [...el.querySelectorAll(".sp-drop-line")].map((l) => l.textContent).join("\n"), line, before: next?.textContent ?? null, level, gliding, off: Math.abs((box.top + box.bottom) / 2 - y) };
+    }, y);
+    const lineHeight = () => fp.evaluate(() => window.sonicPi.editor.view.defaultLineHeight);
+    // The pointer brought to where the slot stands before line `n`: put near it, then moved by as many lines as the
+    // slot is out, since a line of pointer travel is one gap. The height the pointer ends at.
+    const dragTo = async (n, { enter = false, file = "kick 01.wav", bytes = WAV, type = "" } = {}) => {
+      let y = await fp.evaluate((n) => { const v = window.sonicPi.editor.view; return v.documentTop + v.lineBlockAt(v.state.doc.line(Math.min(n, v.state.doc.lines)).from).top; }, n);
+      await dragAt(enter ? ["dragenter", "dragover"] : ["dragover"], y, file, bytes, type);
+      const at = (await slotNow())?.line;
+      if (at != null && at !== n) { y += (n - at) * await lineHeight(); await dragAt(["dragover"], y, file, bytes, type); }
+      return y;
+    };
+    const LOOPS = "use_bpm 120\n\nlive_loop :drums do\n  sample :bd_haus\n  sleep 0.5\nend\n";
+    const codeNow = () => fp.evaluate(() => window.sonicPi.editor.getCode());
+    await fp.evaluate((code) => window.sonicPi.editor.setCode(code), LOOPS);
+    // In the plugin, which tells the page the paths of what is dragged over it and dropped on it (bridge.js): a
+    // stand-in gives them here, and is gone afterwards.
+    await fp.evaluate(() => { window.__sonicPiPlugin = { dragging: ["/Users/me/samples/kick 01.wav"], droppedPaths: async (files) => files.map((f) => `/Users/me/samples/${f.name}`) }; });
+    let at = await dragTo(6, { enter: true });   // before "end": inside the loop, after "  sleep 0.5"
+    let slot = await slotNow(at);
+    check("in the plugin, a sample dragged over the code is shown where it will land: named, as the line it will make, indented to the loop it is in, the code untouched",
+      slot?.title === "kick 01.wav" && !slot.cut && slot.code === "  sample \"/Users/me/samples/kick 01.wav\"" && slot.before === "end" && (await codeNow()) === LOOPS, JSON.stringify(slot));
+    check("the slot is held by its middle, under the pointer, and the line below it keeps its number level with it", slot?.off <= (await lineHeight()) * 0.75 && slot.level, JSON.stringify(slot));
+    at = await dragTo(1);
+    slot = await slotNow(at);
+    check("the slot follows the pointer to another gap, and takes that gap's indentation", slot?.code === "sample \"/Users/me/samples/kick 01.wav\"" && slot.before === "use_bpm 120" && slot.level, JSON.stringify(slot));
+    at = await dragTo(5);                         // before "  sleep 0.5": after "  sample :bd_haus"
+    await dragAt(["drop"], at);
+    await fp.waitForTimeout(300);
+    const landedCode = await codeNow();
+    const caretAtEnd = await fp.evaluate(() => { const s = window.sonicPi.editor.view.state, l = s.doc.lineAt(s.selection.main.head); return s.selection.main.empty && s.selection.main.head === l.to && l.text.endsWith("kick 01.wav\""); });
+    check("let go, the sample goes in on a line of its own where it was shown, the caret at its end, and the slot is gone",
+      landedCode === LOOPS.replace("  sample :bd_haus\n", "  sample :bd_haus\n  sample \"/Users/me/samples/kick 01.wav\"\n") && caretAtEnd && (await slotNow()) === null, JSON.stringify(landedCode));
+    await fp.keyboard.press(process.platform === "darwin" ? "Meta+z" : "Control+z");
+    check("one undo takes out what a drag put in", (await codeNow()) === LOOPS, JSON.stringify(await codeNow()));
+    at = await dragTo(3, { enter: true });
+    const shownAgain = (await slotNow()) !== null;
+    await dragAt(["dragleave"], at);
+    check("a drag that leaves the editor leaves nothing shown and the code as it was", shownAgain && (await slotNow()) === null && (await codeNow()) === LOOPS);
+
+    // The slot follows the pointer like water: a line of travel is a gap, down and back up, from the first step,
+    // however tall what is carried, and the code glides out of its way. (Told by its own box, a slot that lands under
+    // the pointer would not move again until the pointer had crossed all of it: the taller the card, the further.)
+    await fp.evaluate(() => window.sonicPi.editor.setCode(Array.from({ length: 24 }, (_, i) => `play ${60 + i}`).join("\n") + "\n"));
+    for (const [what, paths] of [["a sample", ["/s/kick.wav"]], ["six samples at once", ["/s/a.wav", "/s/b.wav", "/s/c.wav", "/s/d.wav", "/s/e.wav", "/s/f.wav"]]]) {
+      await fp.evaluate((paths) => { window.__sonicPiPlugin = { dragging: paths }; }, paths);
+      const step = await lineHeight();
+      let y = await dragTo(6, { enter: true });
+      const trail = [(await slotNow(y))];
+      for (const way of [1, -1]) for (let i = 0; i < 10; i++) { y += way * step; await dragAt(["dragover"], y); trail.push(await slotNow(y)); }
+      const moves = trail.slice(1).map((s, i) => s.line - trail[i].line);
+      check(`dragging ${what}, every line the pointer travels moves the slot one gap, down and back up, with no stretch where it will not move`,
+        moves.slice(0, 10).every((m) => m === 1) && moves.slice(10).every((m) => m === -1), JSON.stringify(moves));
+      check(`dragging ${what}, the slot stays under the pointer, its numbers level, and the code glides out of its way`,
+        trail.every((s) => s.off <= step * 0.75 && s.level) && trail.slice(1).every((s) => s.gliding), JSON.stringify(trail.map((s) => [Math.round(s.off), s.level, s.gliding])));
+      await dragAt(["dragleave"], y);
+    }
+    // The plugin on Windows is told the paths only with the drop (bridge.js: WebView2 hands the files over then), so
+    // while they hover the page knows how many files there are and each one's kind, no more: a sound is shown as the
+    // line it will make, its path still to come (drop.js draggedKinds)
+    await fp.evaluate((code) => window.sonicPi.editor.setCode(code), LOOPS);
+    await fp.evaluate(() => { window.__sonicPiPlugin = { droppedPaths: async (files) => files.map((f) => `C:\\samples\\${f.name}`) }; });
+    const sound = { type: "audio/wav" };
+    at = await dragTo(6, { enter: true, ...sound });
+    slot = await slotNow(at);
+    check("drop preview, plugin with no paths while hovering (Windows): an audio file shows \"1 sound\" and an indented sample \"…\" line",
+      slot?.title === "1 sound" && slot.code === "  sample \"…\"" && slot.before === "end" && slot.level && (await codeNow()) === LOOPS, JSON.stringify(slot));
+    await dragAt(["drop"], at, "kick 01.wav", WAV, sound.type);
+    await fp.waitForTimeout(300);
+    check("drop preview, plugin with no paths while hovering (Windows): the drop inserts sample \"C:/samples/kick 01.wav\" at the previewed line",
+      (await codeNow()) === LOOPS.replace("  sleep 0.5\n", "  sleep 0.5\n  sample \"C:/samples/kick 01.wav\"\n") && (await slotNow()) === null, JSON.stringify(await codeNow()));
+    await fp.evaluate(() => { delete window.__sonicPiPlugin; });
+    await fp.evaluate((code) => window.sonicPi.editor.setCode(code), LOOPS);
+
+    // In a browser the page is told of a file being dragged only that it is one, and its kind: the slot says how many
+    // there are and stands where they will land. A sound is called one, and is shown no line, as it will put none in
+    at = await dragTo(3, { enter: true, ...sound });
+    slot = await slotNow(at);
+    check("drop preview, browser: an audio file shows \"1 sound\" and no code line", slot?.title === "1 sound" && slot.code === "" && slot.before === "live_loop :drums do" && slot.level, JSON.stringify(slot));
+    await dragAt(["drop"], at, "kick 01.wav", WAV, sound.type);
+    await fp.waitForTimeout(300);
+    check("drop preview, browser: dropping an audio file inserts nothing and removes the preview", (await codeNow()) === LOOPS && (await slotNow()) === null, JSON.stringify(await codeNow()));
+    const riff = { file: "riff.rb", bytes: [...Buffer.from("play 72\n")] };
+    at = await dragTo(3, { enter: true, ...riff });
+    slot = await slotNow(at);
+    check("drop preview, browser: a file shows \"1 file\" at the line where it will be inserted", slot?.title === "1 file" && slot.code === "" && slot.before === "live_loop :drums do" && slot.level, JSON.stringify(slot));
+    await dragAt(["drop"], at, riff.file, riff.bytes);
+    await fp.waitForTimeout(300);
+    check("a file of code dropped there goes in on lines of its own, as it is", (await codeNow()) === LOOPS.replace("live_loop :drums do", "play 72\nlive_loop :drums do"), JSON.stringify(await codeNow()));
+
+    // A QuickStart card dragged by its handle is shown the same way, by its name and as its code (ui/card.js carries
+    // it: a page is shown nothing of a drag's data before the drop, its own drags included).
+    await fp.evaluate((code) => window.sonicPi.editor.setCode(code), LOOPS);
+    if (!(await fp.evaluate(() => document.body.dataset.drawer))) await fp.click("#btn-help");
+    if ((await fp.evaluate(() => document.body.dataset.drawer)) !== "quickstart") await fp.click("#drawer-rail button[data-drawer='quickstart']");
+    await fp.waitForSelector("#quickstart-pane .qs-card", { timeout: 5000 });
+    await fp.waitForTimeout(400);
+    if (await fp.locator("#quickstart-pane .qs-start").count()) await fp.locator("#quickstart-pane .qs-start").press("Enter");
+    await fp.waitForSelector("#quickstart-pane .qs-card .qs-card-drag", { timeout: 5000 }).catch(timedOut);
+    await fp.waitForTimeout(400);
+    // the handle's own dragstart and dragend: what it is carrying, by its name and as text
+    const handle = (kind) => fp.evaluate((kind) => {
+      const h = document.querySelector("#quickstart-pane .qs-card .qs-card-drag"), dt = new DataTransfer();
+      h.dispatchEvent(new DragEvent(kind, { dataTransfer: dt, bubbles: true, cancelable: true, composed: true }));
+      return { title: h.closest(".qs-card").dataset.title, text: dt.getData("text/plain") };
+    }, kind);
+    const card = { file: null };
+    const dealt = await handle("dragstart");
+    at = await dragTo(7, { enter: true, ...card });   // before the empty last line: after the loop
+    slot = await slotNow(at);
+    check("a card dragged over the code is shown where it will land, by its whole name, as its code", dealt.title.length > 0 && slot?.title === dealt.title && !slot.cut && `${slot.code}\n` === dealt.text && slot.level, JSON.stringify({ slot, dealt }).slice(0, 300));
+    await dragAt(["drop"], at, null);
+    await handle("dragend");
+    await fp.waitForTimeout(300);
+    check("let go, the card's code goes in on lines of its own, and the slot is gone", (await codeNow()) === LOOPS + dealt.text && (await slotNow()) === null, JSON.stringify(await codeNow()).slice(0, 200));
+    await handle("dragstart");
+    await dragTo(1, { enter: true, ...card });
+    const cardShown = (await slotNow()) !== null;
+    await handle("dragend");
+    check("a card let go anywhere but the code leaves nothing shown and the code as it was", cardShown && (await slotNow()) === null && (await codeNow()) === LOOPS + dealt.text);
+    await fp.click("#drawer-rail button[data-drawer='quickstart']");   // the pane shut again, as the checks below found it
     await drop("dropped.sonicpi", Buffer.from("#-- Sonic Pi Set v1\n#-- buffer 0\nplay 80\n"));
     w = await ws();
     check("a set dropped on the code opens as a set, nothing put in the code", w.set === "dropped" && w.texts[0] === "play 80", JSON.stringify({ set: w.set, b0: w.texts[0] }));

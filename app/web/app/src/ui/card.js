@@ -28,6 +28,7 @@ import { css, colour, blend, cssColour } from "../theme.js";
 import { createEventStrip } from "./strip.js";
 import { loopName } from "../loop-name.js";
 import { FLASH_HOLD_MS, codeSpan } from "../flash.js";
+import { carry, carryNothing } from "../drop-preview.js";
 import { TRANSPORT, TRANSPORT_STOP, SIZE_LABELS, sizeOf } from "./card-html.js";
 
 // The classes CodeMirror puts on an editor in a root (its base theme's, the highlighter's): a still block wears
@@ -345,7 +346,16 @@ export function createCard(o) {
   if (actions.includes("drag")) {
     buttons.drag = action("drag", "Drag into the editor", "Drag me into your editor.");
     buttons.drag.draggable = true;
-    buttons.drag.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", code().replace(/\n?$/, "\n")); e.dataTransfer.effectAllowed = "copy"; });
+    // The card is carried by name as well as by its text (drop-preview.js carry): an editor it passes over shows it
+    // where it would land, which the drag's own data, hidden from the page until the drop, could not tell it. Anywhere
+    // else it is dropped (another app, a text field) it is its code as text.
+    buttons.drag.addEventListener("dragstart", (e) => {
+      const text = code().replace(/\n?$/, "\n");
+      e.dataTransfer.setData("text/plain", text);
+      e.dataTransfer.effectAllowed = "copy";
+      carry({ title, code: text });
+    });
+    buttons.drag.addEventListener("dragend", carryNothing);
   }
   if (open) buttons.open = action("open", "Open in Sonic Pi", "Open this card's code in the editor.", (ev) => { ev.stopPropagation(); open(code(), api.job); });
   if (extra) head.append(...[extra].flat());

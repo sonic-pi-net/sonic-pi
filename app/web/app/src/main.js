@@ -771,6 +771,11 @@ const hooks = {
   onCaret: (line, position) => { $("caret-pos").textContent = `Line: ${line},  Position: ${position}`; },
   onSetDropped: (text, fileName) => arrive(text, fileName.replace(/\.(rb|txt|sonicpi)$/i, ""), fileName),   // a set dropped on the code opens as a set
   onLinkDropped: (link) => openLink(link),   // a Sonic Pi link dropped on the code opens as the link does
+  // the paths of files dropped on the code, and of files still being dragged over it, which only the plugin can give
+  // (bridge.js); null in a browser
+  droppedPaths: (files) => window.__sonicPiPlugin?.droppedPaths?.(files) ?? null,
+  draggedPaths: () => window.__sonicPiPlugin?.dragging ?? null,
+  givesPaths: () => typeof window.__sonicPiPlugin?.droppedPaths === "function",
   playNote: (n, { synth, fx } = {}) => {
     if (fx) return play(`${realTime}with_fx :${fx} do\n  synth :prophet, note: ${n}, release: 0.6, cutoff: 90\nend`);   // an FX's keys: a note through it
     const s = synth ?? caretSynth();

@@ -1518,6 +1518,23 @@ body[data-drawer="logs"] #logs-pane { display: flex; }
 /* the lines a sound came from, lit behind their code as native's code flash (editor.js flashField, flash.js): painted
    over the text, never put into it (editor.js codeHighlights); and a dot by each one's number as native's gutter
    flash: an accent disc in the gap before the number */
+/* ── A drag onto the code, shown where it will land (drop-preview.js) ──
+   The card it will be, in the gap it will fill: a fine line round it in the accent, its name on the top edge, its
+   code in the colours it will have, a little quiet until it is let go. It hugs its code, and its code stands on the
+   editor's own left edge, so letting go moves nothing: the line goes and the code is simply there. It is as wide as
+   its name when that is the wider. The pointer goes through it (the editor hears the drag, not the slot). Its
+   height is worked out before it is drawn (drop-preview.js slotHeight): change a size here and change it there. */
+.sp-drop-slot { padding: 0.4em 0; pointer-events: none; }
+.sp-drop-slot:has(.sp-drop-title) { padding-top: 0.75em; }   /* room for the name on the top edge */
+.sp-drop { box-sizing: border-box; width: fit-content; max-width: calc(100% - 4px); border: 2px solid var(--HighlightedBackground); border-radius: var(--r-m); background: var(--accentTint); }
+.sp-drop-title { box-sizing: border-box; width: fit-content; max-width: calc(100% - 16px); margin: -0.72em 8px -0.28em; padding: 0 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background: var(--Background); color: var(--HighlightedBackground); font: 700 var(--t-small)/1.25 var(--prose-font); }
+.sp-drop-code { padding: 0.2em 14px 0.2em 4px; opacity: 0.78; }   /* 4px and the 2px line: the editor's own 6px before a line's text */
+.sp-drop-line { white-space: pre; }
+.sp-drop:not(:has(.sp-drop-title)) .sp-drop-code { min-width: 9em; }   /* files a browser tells the page nothing of: an empty slot, wide enough to be one */
+/* what has just landed: a wash that lets go of it, the one movement in the whole drag */
+.cm-line.sp-landed { animation: sp-landed 1s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes sp-landed { from { background-color: color-mix(in srgb, var(--HighlightedBackground) 28%, transparent); } to { background-color: transparent; } }
+body.reduce-motion .cm-line.sp-landed, :host([data-page~="reduce-motion"]) .cm-line.sp-landed { animation: none; }
 ::highlight(sp-flash) { background-color: var(--flashWash); }
 .cm-gutterElement.sp-flash-dot { position: relative; }
 .cm-gutterElement.sp-flash-dot::before { content: ""; position: absolute; left: 0.4em; top: 50%; width: 0.4em; height: 0.4em; margin-top: -0.2em; border-radius: 50%; background: var(--HighlightedBackground); }

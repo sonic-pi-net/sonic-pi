@@ -9,6 +9,8 @@
   if (window.top !== window) return;
   const listeners = new Set();
   const backlog = [];   // what arrived before anyone listened: a log line from before the page asked
+  const pathsAsked = new Map();   // droppedPaths requests waiting for the plugin's answer, by id
+  let lastPathsAsk = 0;
   const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
   const hand = (fn, kind, b) => {
     try { fn(kind, b); } catch (e) { console.error("plugin message", kind, e); }
@@ -24,6 +26,44 @@
     ownFullScreen: window.__sonicPiPluginFullScreen === true,
     /** One verb for the instance: {t: "run", code, group} and the rest (sonic_pi.js PluginSession). */
     post(message) { window.ipc.postMessage(JSON.stringify(message)); },
+    /**
+     * The paths of files just dropped on the page, which a web page is never told (editor.js asks, to put in a sample
+     * by its path as native does). The plugin sees the drop before the page does and matches these files' names to
+     * its paths (lib.rs droppedPaths). Resolves to one path per file, "" for a file the plugin has no path for, and
+     * to all "" if the plugin doesn't answer within 2 s.
+     *
+     * On Windows the plugin sees no drop (lib.rs attach says why), so the page hands it the dropped File objects
+     * first, over WebView2's own channel: native code is given them as they are, paths and all (lockdown's
+     * dropped.rs), and the request that follows is answered from them. The page itself still learns no path but
+     * those of files a person gave it.
+     */
+    droppedPaths(files) {
+      const id = ++lastPathsAsk;
+      const webview2 = window.chrome?.webview;
+      if (typeof webview2?.postMessageWithAdditionalObjects === "function") {
+        try { webview2.postMessageWithAdditionalObjects('{"t":"droppedFiles"}', files); } catch { /* not files WebView2 takes: no paths */ }
+      }
+      return new Promise((resolve) => {
+        pathsAsked.set(id, resolve);
+        window.__sonicPiPlugin.post({ t: "droppedPaths", id, names: files.map((f) => f.name) });
+        setTimeout(() => { if (pathsAsked.delete(id)) resolve(files.map(() => "")); }, 2000);
+      });
+    },
+    /**
+     * The paths of the files being dragged over the page now, a folder's ending in a slash, or null when none are:
+     * the plugin sees a drag enter and leave before the page does (lib.rs), and says so here, so the editor can show
+     * what the files will put in while they are still in the air (drop-preview.js).
+     */
+    dragging: null,
+    /** From the plugin: files have been dragged onto the page, or (null) have left it or been dropped. */
+    dragIs(paths) { this.dragging = Array.isArray(paths) ? paths.filter((p) => typeof p === "string") : null; },
+    /** From the plugin: the answer to droppedPaths request `id`. */
+    droppedPathsFound(id, paths) {
+      const resolve = pathsAsked.get(id);
+      if (!resolve) return;
+      pathsAsked.delete(id);
+      resolve(Array.isArray(paths) ? paths.map((p) => (typeof p === "string" ? p : "")) : []);
+    },
     /**
      * fn(kind, bytes) for each thing the instance says; what came before anyone listened is replayed to the first,
      * once this has returned, so fn may stop listening with what this returns.

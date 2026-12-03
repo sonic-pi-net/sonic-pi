@@ -39,6 +39,11 @@ use mac as platform;
 mod win;
 #[cfg(windows)]
 use win as platform;
+// Windows: the paths of files a person dropped on the page, which the page hands over itself (dropped.rs says why).
+#[cfg(windows)]
+mod dropped;
+#[cfg(windows)]
+pub use dropped::{FILES_MESSAGE, files_from_page};
 
 /// The plugin's own URL scheme, which the page's files are served under. On macOS wry serves it. On Windows wry would
 /// turn it into an https:// address with a domain name, so win.rs registers it with WebView2 itself and serves it.

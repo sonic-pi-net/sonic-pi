@@ -40,3 +40,9 @@ name = "outbound"
 path = "tests/outbound.rs"
 # The test has its own main(), so it runs on the main thread, where WebKit and WebView2 must be created and run.
 harness = false
+
+[[test]]
+name = "dropped"
+path = "tests/dropped.rs"
+# Its own main(), as outbound has: WebView2 must be created and run on the main thread.
+harness = false

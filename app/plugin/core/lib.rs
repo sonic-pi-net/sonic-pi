@@ -5,11 +5,12 @@
 #![cfg(any(target_os = "macos", windows))]
 
 use std::borrow::Cow;
-use std::cell::Cell;
-use std::ffi::{CStr, CString, c_char, c_int, c_uint, c_void};
+use std::cell::{Cell, RefCell};
+use std::ffi::{CStr, CString, OsStr, c_char, c_int, c_uint, c_void};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::ptr::{self, NonNull};
+use std::rc::Rc;
 use std::sync::atomic::{AtomicPtr, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -107,6 +108,62 @@ fn zoom_after(now: c_int, step: c_int) -> c_int {
         s if s > 0 => ZOOMS.iter().copied().find(|&z| z > now).unwrap_or(ZOOMS[ZOOMS.len() - 1]),
         _ => ZOOMS.iter().rev().copied().find(|&z| z < now).unwrap_or(ZOOMS[0]),
     }
+}
+
+/// The paths of files a person dropped on the page, for the names the page has (bridge.js droppedPaths): for each
+/// name, the first path in the drop with that file name that hasn't been given already, or "" when there is none.
+fn paths_named(names: &[&str], drop: &[PathBuf]) -> Vec<String> {
+    let mut given = vec![false; drop.len()];
+    names
+        .iter()
+        .map(|name| {
+            let Some(i) = (0..drop.len()).find(|&i| !given[i] && drop[i].file_name() == Some(OsStr::new(name))) else {
+                return String::new();
+            };
+            given[i] = true;
+            drop[i].to_str().unwrap_or("").to_owned()
+        })
+        .collect()
+}
+
+/// A path as the page is told it: a folder's ends in a slash, which is how the page knows it for one (drop.js). One
+/// slash, after the folder's name, however its path ended: Windows may give one that ends in a backslash already. A
+/// drive keeps the backslash that makes it one ("C:\/", which drop.js writes as "C:/").
+fn told(path: &Path) -> String {
+    if path.as_os_str().is_empty() || !path.is_dir() {
+        return path.to_str().unwrap_or("").to_owned();
+    }
+    // its parts put together again: as it was, without a separator after the last of them
+    let said = path.components().collect::<PathBuf>().to_str().unwrap_or("").to_owned();
+    if said.is_empty() || said.ends_with('/') { said } else { said + "/" }
+}
+
+/// Whether a message from the page asks the plugin anything (page_message). One doesn't: on Windows the page hands
+/// over the files dropped on it beside a message of their own (bridge.js droppedPaths), which says nothing more. The
+/// files are taken where WebView2 gives them (attach, lockdown's dropped.rs); wry gives the IPC handler the message.
+fn asks(body: &str) -> bool {
+    #[cfg(windows)]
+    if body == lockdown::FILES_MESSAGE {
+        return false;
+    }
+    let _ = body;
+    true
+}
+
+/// Tells the page what files are being dragged over it (bridge.js dragIs): their paths, or none once they have left
+/// or been dropped.
+#[cfg(target_os = "macos")]
+fn dragging(mailbox: &Mailbox, paths: Option<&[PathBuf]>) {
+    let editor = mailbox.editor.load(Ordering::Acquire);
+    if editor.is_null() {
+        return;
+    }
+    let said = match paths {
+        Some(paths) => serde_json::to_string(&paths.iter().map(|p| told(p)).collect::<Vec<_>>()).unwrap_or_else(|_| "null".into()),
+        None => "null".into(),
+    };
+    // SAFETY: set and cleared on this thread, while the editor lives.
+    let _ = unsafe { &(*editor).webview }.evaluate_script(&format!("window.__sonicPiPlugin&&__sonicPiPlugin.dragIs({said})"));
 }
 
 /// The plugin's format as the page names it ("VST", "AU"), from the shell that made the plugin (plugin.h).
@@ -375,7 +432,7 @@ extern "C" fn deliver(ctx: *mut c_void) {
 }
 
 /// What the page asked of its instance.
-fn page_message(id: u32, instance: *mut RawInstance, host: *mut c_void, mailbox: &Arc<Mailbox>, body: &str) {
+fn page_message(id: u32, instance: *mut RawInstance, host: *mut c_void, mailbox: &Arc<Mailbox>, last_drop: &RefCell<Vec<PathBuf>>, body: &str) {
     let Ok(m) = serde_json::from_str::<serde_json::Value>(body) else {
         log(id, &format!("page sent what is not JSON: {body}"));
         return;
@@ -425,6 +482,26 @@ fn page_message(id: u32, instance: *mut RawInstance, host: *mut c_void, mailbox:
             if !editor.is_null() {
                 // SAFETY: set and cleared on this thread, while the editor lives.
                 unsafe { sp_monitor_full_screen((*editor).monitor, c_int::from(m["on"].as_bool() == Some(true))) };
+            }
+        }
+        // the paths of the files just dropped on the page, for the names it has (bridge.js droppedPaths): given once,
+        // for that drop only, so the page learns no path but those of files the person dropped on it
+        "droppedPaths" => {
+            let names: Vec<&str> = m["names"].as_array().map(|a| a.iter().map(|n| n.as_str().unwrap_or("")).collect()).unwrap_or_default();
+            let drop = std::mem::take(&mut *last_drop.borrow_mut());
+            let paths: Vec<String> = paths_named(&names, &drop).iter().map(|p| told(Path::new(p))).collect();
+            log(id, &format!("{} file(s) dropped on the page: {} given their path", names.len(), paths.iter().filter(|p| !p.is_empty()).count()));
+            let editor = mailbox.editor.load(Ordering::Acquire);
+            if !editor.is_null() {
+                let script = format!(
+                    "window.__sonicPiPlugin&&__sonicPiPlugin.droppedPathsFound({},{})",
+                    m["id"].as_u64().unwrap_or(0),
+                    serde_json::to_string(&paths).unwrap_or_else(|_| "[]".into())
+                );
+                // SAFETY: set and cleared on this thread, while the editor lives.
+                if let Err(error) = unsafe { &(*editor).webview }.evaluate_script(&script) {
+                    log(id, &format!("could not give the page the dropped files' paths: {error}"));
+                }
             }
         }
         // the page's resize grip (plugin-grip.js): a drag begins, and how far the pointer has gone since
@@ -521,14 +598,45 @@ fn attach(parent: *mut c_void, width: u32, height: u32, instance: *mut RawInstan
     if std::env::var_os("SONIC_PI_PLUGIN_PROBE").is_some() {
         builder = builder.with_initialization_script(include_str!("../test/probe.js"));
     }
+    // The paths of files dragged onto the page, which a page is never told. While they are over it the page is told
+    // them (dragging), so the editor can show what they will put in where they would land; once they are dropped they
+    // are kept here for the page to ask for by name (page_message droppedPaths), so a sample goes in by its path. The
+    // drag itself still goes on to the page (false), which takes it as a browser does. Not on Windows: there wry would
+    // replace WebView2's drag and drop, and the page's own dragging (an example card onto the code) would stop working.
+    // There the page hands the plugin the dropped files itself (further down), and while they are only being dragged
+    // it knows nothing of them, as in a browser.
+    let last_drop: Rc<RefCell<Vec<PathBuf>>> = Rc::default();
+    #[cfg(target_os = "macos")]
+    {
+        let last_drop = last_drop.clone();
+        let for_drag = mailbox.clone();
+        builder = builder.with_drag_drop_handler(move |event| {
+            fence((), || match event {
+                wry::DragDropEvent::Enter { paths, .. } => dragging(&for_drag, Some(&paths)),
+                wry::DragDropEvent::Drop { paths, .. } => {
+                    *last_drop.borrow_mut() = paths;
+                    dragging(&for_drag, None);
+                }
+                wry::DragDropEvent::Leave => dragging(&for_drag, None),
+                _ => {}
+            });
+            false
+        });
+    }
+    // On Windows the page hands the dropped files over itself, and WebView2 gives their paths (below, once there is a
+    // web view): kept in the same place, for the same asking.
+    #[cfg(windows)]
+    let handed_over = last_drop.clone();
     let builder = builder
         // The bridge's messages run code and write the user's stored buffers, so only accept them from the page's
         // own files.
         .with_ipc_handler(move |request: Request<String>| {
             fence((), || {
                 let from = request.uri().to_string();
-                if lockdown::from_page(&from) {
-                    page_message(id, instance_addr as *mut RawInstance, plugin_addr as *mut c_void, &for_page, request.body());
+                if !asks(request.body()) {
+                    // the message dropped files came beside (Windows): the files are taken below, and it asks nothing
+                } else if lockdown::from_page(&from) {
+                    page_message(id, instance_addr as *mut RawInstance, plugin_addr as *mut c_void, &for_page, &last_drop, request.body());
                 } else {
                     log(id, &format!("refused a message from {from}"));
                 }
@@ -542,6 +650,13 @@ fn attach(parent: *mut c_void, width: u32, height: u32, instance: *mut RawInstan
     };
     let url = format!("{}code.html", lockdown::PAGE);
     let webview = lockdown::create(builder, &HostView(host), &url, page_files, move |line| log(id, line), webview2_folder().as_deref())?;
+    // Windows: the files the page hands over when they are dropped on it, with the paths WebView2 has for them, kept
+    // as macOS keeps a drop's for the page to ask for by name (page_message droppedPaths). The page hands them over
+    // just before it asks. Without this the editor still opens: files dropped on it go in as they would in a browser.
+    #[cfg(windows)]
+    if let Err(error) = lockdown::files_from_page(&webview, move |paths| fence((), || *handed_over.borrow_mut() = paths)) {
+        log(id, &error);
+    }
 
     // the size the interface was left at
     let zoom = if plugin.is_null() { 100 } else { unsafe { sp_host_zoom(plugin) } };
@@ -752,7 +867,80 @@ pub extern "C" fn bundleExit() -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::zoom_after;
+    use super::{paths_named, zoom_after};
+    use std::path::PathBuf;
+
+    #[test]
+    fn a_dropped_file_is_given_the_path_with_its_name() {
+        let drop = [PathBuf::from("/Users/me/samples/kick.wav"), PathBuf::from("/Users/me/riff.rb")];
+        assert_eq!(paths_named(&["riff.rb", "kick.wav"], &drop), ["/Users/me/riff.rb", "/Users/me/samples/kick.wav"]);
+        // a name not in the drop has no path: the page puts it in as a browser would
+        assert_eq!(paths_named(&["snare.wav"], &drop), [""]);
+        // no drop seen, no paths
+        assert_eq!(paths_named(&["kick.wav"], &[]), [""]);
+    }
+
+    #[test]
+    fn the_page_is_told_a_folder_by_the_slash_its_path_ends_in() {
+        let folder = std::env::temp_dir();
+        let said = super::told(&folder);
+        assert!(said.ends_with('/'), "{said}");
+        assert_eq!(super::told(std::path::Path::new(&said)), said, "one slash, however it is said");
+        // a file, or a path with nothing at it, is told as it is
+        let file = folder.join("no-such-sample.wav");
+        assert_eq!(super::told(&file), file.to_str().unwrap());
+        assert_eq!(super::told(std::path::Path::new("")), "");
+    }
+
+    #[test]
+    fn two_dropped_files_with_one_name_are_each_given_their_own_path() {
+        let drop = [PathBuf::from("/a/kick.wav"), PathBuf::from("/b/kick.wav")];
+        assert_eq!(paths_named(&["kick.wav", "kick.wav"], &drop), ["/a/kick.wav", "/b/kick.wav"]);
+        assert_eq!(paths_named(&["kick.wav", "kick.wav", "kick.wav"], &drop), ["/a/kick.wav", "/b/kick.wav", ""]);
+    }
+
+    // Windows, where a path is told with its backslashes (drop.js writes them as /) and WebView2 gives the paths
+    #[cfg(windows)]
+    #[test]
+    fn a_file_dropped_on_windows_is_given_the_path_with_its_name() {
+        let drop = [PathBuf::from(r"C:\Users\me\samples\kick 01.wav"), PathBuf::from(r"C:\Users\me\samples\drums"), PathBuf::from(r"\\studio\share\riff.rb")];
+        assert_eq!(
+            paths_named(&["riff.rb", "drums", "kick 01.wav"], &drop),
+            [r"\\studio\share\riff.rb", r"C:\Users\me\samples\drums", r"C:\Users\me\samples\kick 01.wav"]
+        );
+        // a name is the whole of a path's last part, not the end of it
+        assert_eq!(paths_named(&["01.wav", "samples"], &drop), ["", ""]);
+        let same = [PathBuf::from(r"C:\a\kick.wav"), PathBuf::from(r"D:\b\kick.wav")];
+        assert_eq!(paths_named(&["kick.wav", "kick.wav"], &same), [r"C:\a\kick.wav", r"D:\b\kick.wav"]);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_windows_folder_is_told_with_one_slash_after_its_name_however_its_path_ends() {
+        let folder = std::env::temp_dir().join(format!("sonic-pi-told-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let plain = folder.to_str().unwrap().trim_end_matches(['\\', '/']).to_owned();
+        let want = format!("{plain}/");
+        // as WebView2 gives a dropped folder, and as a path that ends in a separator already (temp_dir()'s does)
+        for said in [plain.clone(), format!("{plain}\\"), format!("{plain}/"), format!("{plain}\\/")] {
+            assert_eq!(super::told(std::path::Path::new(&said)), want, "{said}");
+        }
+        // a drive keeps the backslash that makes it one, before the slash that says it is a folder (drop.js quoted
+        // writes the two as "C:/")
+        let drive = &plain[..3];
+        assert_eq!(super::told(std::path::Path::new(drive)), format!("{drive}/"), "{drive}");
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_message_dropped_files_are_handed_over_beside_asks_the_plugin_nothing() {
+        assert!(!super::asks(sonic_pi_lockdown::FILES_MESSAGE));
+        // every other message does, the request for those files' paths among them
+        assert!(super::asks(r#"{"t":"droppedPaths","id":1,"names":["kick.wav"]}"#));
+        assert!(super::asks(r#"{"t":"hello"}"#));
+        assert!(super::asks(""));
+    }
 
     #[test]
     fn the_interface_steps_through_a_browsers_sizes() {
