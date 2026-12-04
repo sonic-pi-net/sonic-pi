@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # The runtime's mruby: one gem set, built twice. `host` is the native
-# interpreter and mrbc for tests and for compiling the runtime to bytecode;
-# `emscripten` is the library the wasm links against.
+# interpreter and mrbc: mrbc compiles the runtime to bytecode, and
+# scripts/build-runtime.sh --plain links the library into sp-trace-plain, for
+# use with a debugger or a sanitizer. `emscripten` is the library both wasm
+# modules link against: the web runtime and the host module (which native
+# hosts compile as C).
 #
 #   MRUBY_CONFIG=runtime/build_config.rb MRUBY_BUILD_DIR=build/mruby rake -C build/mruby-src
 #
@@ -25,15 +28,11 @@ end
 
 MRuby::Build.new("host") do |conf|
   conf.toolchain
-  # macOS only: SP_MRUBY_ARCHS="arm64 x86_64" builds libmruby for both, which a universal plugin links
-  # (app/plugin/scripts/build.sh --universal). Unset, the build is for this machine's architecture.
-  ENV.fetch("SP_MRUBY_ARCHS", "").split.each do |arch|
-    conf.cc.flags << "-arch" << arch
-    conf.linker.flags << "-arch" << arch
-  end
-  # The gems a program gets are the web's and no more. This is the mruby a plugin and an app link, and whatever is
-  # in it every program can use: with mruby's io gems (File, Dir, IO.popen, sockets, ENV) a stranger's code had the
-  # run of the machine. The host hands the runtime its tables and sound files (sp_install_table, runtime_host.h);
+  # Every build has the same gems, and no more than the web build. A program can use everything compiled into
+  # mruby, so mruby's io gems (File, Dir, IO.popen, sockets, ENV) are left out: with them, code from someone else
+  # could read and write files and run commands. The runtime reads no files itself: the host passes it the random
+  # tables and sample details (sp_install_table, sp_install_sample; see runtime_host.h). The io gems' classes stay
+  # undefined in every build:
   # runtime/host/runtime_host_check.cpp holds a program to finding none of them.
   COMMON_GEMS.call(conf)
   conf.gem core: "mruby-bin-mrbc"
@@ -61,9 +60,8 @@ if ENV["SP_FUZZ_COVERAGE"]
   fuzz_build.call("fuzz-coverage", %w[-fprofile-instr-generate -fcoverage-mapping], %w[-fprofile-instr-generate])
 end
 
-# The wasm target needs Emscripten. A build that only wants the native runtime (scripts/build-runtime.sh --native,
-# and the CI job that runs the specs through mruby on each operating system) says so, and asks for nothing it has
-# no compiler for.
+# The emscripten target needs Emscripten. Set SP_HOST_ONLY to skip it: scripts/build-runtime.sh --bytecode and
+# --plain and scripts/build-fuzz.sh do, so they work on a machine without Emscripten.
 unless ENV["SP_HOST_ONLY"]
 MRuby::CrossBuild.new("emscripten") do |conf|
   conf.toolchain :emscripten

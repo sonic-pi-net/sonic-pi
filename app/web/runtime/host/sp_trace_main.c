@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The runtime as a native command: mruby, the runtime's bytecode and the
-// same assets the page hands it, running one program and printing its trace
-// as JSON. runtime/bin/trace.rb prints that JSON under MRI; this prints it
-// under real mruby, so scripts/check.rb can hold the interpreter Sonic Pi
-// actually ships to the specs, where a core method mruby lacks would
-// otherwise only show up in the browser.
+// sp-trace: a command that runs one Sonic Pi program in the runtime and
+// prints its trace as JSON. It links the host module (sp_module.c: mruby and
+// the runtime's bytecode compiled to WebAssembly and translated to C by
+// wasm2c), the same module that a native host ships, and installs the same
+// assets as the web page. runtime/bin/trace.rb prints the same JSON under
+// MRI. With ADAPTER set to sp-trace, scripts/check.rb runs the specs on the
+// mruby that Sonic Pi ships, so a core method that mruby lacks fails a spec
+// instead of failing only in the browser. scripts/build-runtime.sh --plain
+// links this file with sp_host.c and mruby instead of the module
+// (sp-trace-plain), for use under a debugger.
 //
 //   build/runtime/sp-trace specs/play/use_arg_checks.rb
 //   ADAPTER="$PWD/build/runtime/sp-trace" ruby scripts/check.rb
@@ -25,13 +29,11 @@
 #include <dirent.h>
 #endif
 
-// The seam sp_host.c exports; the page reaches the same functions through
-// the wasm, in this order (web/runtime.js loadRuntime).
-int sp_init(void);
-int sp_install_table(const char *source, const uint8_t *bytes, int len);
-int sp_set_samples_dir(const char *dir);
-int sp_install_sample(const char *path, int num_frames, int num_chans, int sample_rate, const double *onsets, int num_onsets);
-const char *sp_trace(const char *code, const char *file);
+// sp_host.h declares the runtime's C API. The web page calls the same functions in the wasm build, in the same order
+// as trace() below (web/runtime.js loadRuntime). trace() runs on a thread from sp_thread_start() (sp_thread.h), which
+// has the stack size the host module needs, as RuntimeHost's thread does.
+#include "sp_host.h"
+#include "sp_thread.h"
 
 #ifndef SP_ASSET_ROOT
 #define SP_ASSET_ROOT "."
@@ -134,15 +136,10 @@ static void install_samples(const char *dir) {
   if (!n) die("no samples in %s", dir);
 }
 
-int main(int argc, char **argv) {
-  if (argc < 2 || argc > 3) {
-    fprintf(stderr, "usage: sp-trace <program.rb> [asset root]\n");
-    return 2;
-  }
-  const char *spec = argv[1];
-  const char *root = argc > 2 ? argv[2] : getenv("SP_RUNTIME_ASSETS");
-  if (!root || !*root) root = SP_ASSET_ROOT;
+static const char *spec, *root;
 
+static void trace(void *unused) {
+  (void)unused;
   if (sp_init() != 0) die("the runtime did not boot");
 
   char *buffers = join(root, "../../etc/buffers");
@@ -167,11 +164,25 @@ int main(int argc, char **argv) {
   long len;
   char *code = (char *)slurp(spec, &len);
   const char *json = sp_trace(code, spec);
+  if (sp_fault()) die("the host module trapped while tracing %s: %s", spec, sp_fault());
   if (!json) die("no trace for %s", spec);
   // sp_trace answers with host_error rather than raising when the runtime
   // itself fell over; that is a broken run, not a trace to compare.
   if (strncmp(json, "{\"host_error\"", 13) == 0) die("%s", json);
   printf("%s\n", json);
   free(code);
+}
+
+int main(int argc, char **argv) {
+  if (argc < 2 || argc > 3) {
+    fprintf(stderr, "usage: sp-trace <program.rb> [asset root]\n");
+    return 2;
+  }
+  spec = argv[1];
+  root = argc > 2 ? argv[2] : getenv("SP_RUNTIME_ASSETS");
+  if (!root || !*root) root = SP_ASSET_ROOT;
+  sp_thread *thread = sp_thread_start(trace, NULL);
+  if (!thread) die("could not start the trace thread");
+  sp_thread_join(thread);
   return 0;
 }

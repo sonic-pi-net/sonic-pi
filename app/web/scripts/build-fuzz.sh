@@ -10,7 +10,7 @@
 #                 build/fuzz/seeds-host.
 #   fuzz_osc      osc_codec.cpp (runtime/fuzz/fuzz_osc.cpp). Seeds in build/fuzz/seeds-osc.
 #
-#   scripts/build-runtime.sh --native && scripts/build-fuzz.sh
+#   scripts/build-runtime.sh --bytecode && scripts/build-fuzz.sh
 #   build/fuzz/fuzz_program <a scratch corpus> build/fuzz/seeds runtime/fuzz/corpus -max_total_time=60
 #
 # --coverage builds build/fuzz/fuzz_program_coverage instead, which counts the lines a corpus reaches
@@ -26,7 +26,7 @@ export MRUBY_CONFIG="$ROOT/runtime/build_config.rb"
 export MRUBY_BUILD_DIR="$ROOT/build/mruby"
 : "${CC:=clang}" "${CXX:=clang++}"
 export CC LD="$CC"
-[ -f "$SRC/Rakefile" ] && [ -f "$ROOT/build/runtime/runtime_irep.c" ] || { echo "no runtime: scripts/build-runtime.sh --native first" >&2; exit 1; }
+[ -f "$SRC/Rakefile" ] && [ -f "$ROOT/build/runtime/runtime_irep.c" ] || { echo "no runtime bytecode: run scripts/build-runtime.sh --bytecode first" >&2; exit 1; }
 mkdir -p "$OUT"
 if [ "${1:-}" = "--coverage" ]; then
   BUILD=fuzz-coverage; ASK=SP_FUZZ_COVERAGE; BIN=fuzz_program_coverage; HARNESS="-fsanitize=fuzzer -fprofile-instr-generate -fcoverage-mapping"
@@ -44,34 +44,36 @@ rm -rf "$OUT/seeds" && mkdir -p "$OUT/seeds"
 FLAGS="$MRUBY_BUILD_DIR/$BUILD/lib/libmruby.flags.mak"
 mruby_flag() { sed -n "s/^MRUBY_$1 = *//p" "$FLAGS" | sed -e "s|\$(MRUBY_PACKAGE_DIR)|$MRUBY_BUILD_DIR/$BUILD|g" -e 's/"//g'; }
 # shellcheck disable=SC2046,SC2086
-"$CC" $(mruby_flag CFLAGS) $HARNESS -I"$OUT" \
+"$CC" $(mruby_flag CFLAGS) $HARNESS -I"$OUT" -I"$ROOT/runtime/host" \
   "$ROOT/runtime/fuzz/fuzz_program.c" "$ROOT/runtime/host/sp_host.c" "$ROOT/build/runtime/runtime_irep.c" \
   $(mruby_flag LDFLAGS) $(mruby_flag LIBS) -o "$OUT/$BIN"
 ls -la "$OUT/$BIN"
 echo "$(find "$OUT/seeds" -type f | wc -l | tr -d ' ') seeds in $OUT/seeds"
 
-# fuzz_host: RuntimeHost (runtime/host) linked with the fuzz build of mruby and runtime_native_irep.c, which includes
-# native.rb (needed for load_synthdefs, sample paths and run_file). The C++ is compiled with the -D and -I flags from
-# mruby's CFLAGS, as the plugin's build.rs does, because mruby's defines change the layout of mrb_state.
-# fuzz_host_seeds is the same file built with SP_FUZZ_SEEDS, and writes the seed inputs.
+# fuzz_host: RuntimeHost (runtime/host) linked directly with sp_host.c and the fuzz build of mruby. It does not use
+# the host module the plugin ships, because the sanitizers cannot detect a bad access that stays inside the
+# module's linear memory. It links runtime_native_irep.c, which includes native.rb (needed for load_synthdefs,
+# sample paths and run_file). sp_host.c is compiled with SP_HOST_CALLS, so SonicPi::Native calls
+# runtime_host.cpp's sp_host_* functions directly. fuzz_host_seeds is fuzz_host.cpp built with SP_FUZZ_SEEDS: it
+# writes the seed inputs.
 if [ "$BUILD" = fuzz ]; then
   HOST="$ROOT/runtime/host"
   OSC="$ROOT/../external/supersonic/clockwork/src/vendor/oscpack"
   [ -f "$OSC/osc/OscTypes.cpp" ] || { echo "no oscpack at $OSC: check out the submodules" >&2; exit 1; }
   ETC="$(cd "$ROOT/../../etc" && pwd)"
-  MRUBY_WORDS=$(mruby_flag CFLAGS | tr ' ' '\n' | grep -E '^-[DI]' | tr '\n' ' ')
   SAN="-fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -g -O1"
   # shellcheck disable=SC2046,SC2086
-  "$CC" $(mruby_flag CFLAGS) -c "$HOST/sp_host.c" -o "$OUT/host_sp_host.o"
+  "$CC" $(mruby_flag CFLAGS) -DSP_HOST_CALLS -c "$HOST/sp_host.c" -o "$OUT/host_sp_host.o"
+  "$CC" $SAN -c "$HOST/sp_thread.c" -o "$OUT/host_sp_thread.o"
   # shellcheck disable=SC2046,SC2086
   "$CC" $(mruby_flag CFLAGS) -c "$ROOT/build/runtime/runtime_native_irep.c" -o "$OUT/host_runtime_native_irep.o"
   # shellcheck disable=SC2046,SC2086
-  "$CXX" -std=c++20 $SAN -fsanitize=fuzzer $MRUBY_WORDS -I"$HOST" -I"$OSC" -DSP_FUZZ_ETC="\"$ETC\"" \
+  "$CXX" -std=c++20 $SAN -fsanitize=fuzzer -I"$HOST" -I"$OSC" -DSP_FUZZ_ETC="\"$ETC\"" \
     "$ROOT/runtime/fuzz/fuzz_host.cpp" "$HOST/runtime_host.cpp" "$HOST/files.cpp" "$HOST/osc_codec.cpp" \
     "$OSC/osc/OscOutboundPacketStream.cpp" "$OSC/osc/OscReceivedElements.cpp" "$OSC/osc/OscTypes.cpp" \
-    "$OUT/host_sp_host.o" "$OUT/host_runtime_native_irep.o" $(mruby_flag LDFLAGS) $(mruby_flag LIBS) -o "$OUT/fuzz_host"
+    "$OUT/host_sp_host.o" "$OUT/host_sp_thread.o" "$OUT/host_runtime_native_irep.o" $(mruby_flag LDFLAGS) $(mruby_flag LIBS) -o "$OUT/fuzz_host"
   # shellcheck disable=SC2086
-  "$CXX" -std=c++20 -DSP_FUZZ_SEEDS $MRUBY_WORDS -I"$HOST" -I"$OSC" "$ROOT/runtime/fuzz/fuzz_host.cpp" -o "$OUT/fuzz_host_seeds"
+  "$CXX" -std=c++20 -DSP_FUZZ_SEEDS -I"$HOST" -I"$OSC" "$ROOT/runtime/fuzz/fuzz_host.cpp" -o "$OUT/fuzz_host_seeds"
   rm -rf "$OUT/seeds-host" && mkdir -p "$OUT/seeds-host"
   "$OUT/fuzz_host_seeds" "$OUT/seeds-host"
   ls -la "$OUT/fuzz_host"

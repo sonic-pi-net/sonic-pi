@@ -825,6 +825,28 @@ fn deaf(instance: &Instance) {
     unsafe { instance.listen(None, std::ptr::null_mut()) };
 }
 
+/// Calls break_runtime(), which traps the runtime's module as a memory bug in mruby could, while a 60 s note plays.
+/// The instance must free the note, send the "language runtime stopped" error, and play code that is run afterwards
+/// in the new runtime.
+#[test]
+fn break_runtime_frees_the_playing_note_sends_an_error_and_the_next_run_plays() {
+    let instance = offline();
+    let heard = listening(&instance);
+    render_until_loaded(&instance);
+    instance.run("synth :beep, note: 72, attack: 0, sustain: 60, release: 0, amp: 0.5");
+    let before = render(&instance, seconds(0.5));
+    assert!(peak(&before) > 0.1, "the note is not playing before break_runtime(), peak {}", peak(&before));
+    instance.break_runtime();
+    render(&instance, seconds(0.5));
+    let quiet = render(&instance, seconds(0.5));
+    assert!(peak(&quiet) < 1e-3, "the note is still playing after the runtime trapped, peak {}", peak(&quiet));
+    assert!(errors(&heard).iter().any(|e| e.contains("runtime stopped")), "no \"runtime stopped\" error: {:?}", errors(&heard));
+    instance.run(BEEP);
+    let after = render(&instance, seconds(0.5));
+    deaf(&instance);
+    assert_eq!(onsets(&after).len(), 1, "expected one beep after the runtime restarted, peak {}", peak(&after));
+}
+
 // ── What the page is told of a run ────────────────────────────────────────────
 
 /// The runs with something of theirs live in a process table the instance said, as the page reads it

@@ -4,9 +4,10 @@
 # submodules). The versions are the workflow's (.github/workflows/plugin.yml env), passed in, so they are named in one
 # place.
 #
-# The runtime is the whole of scripts/build-runtime.sh, the wasm runtime included, not --native alone: only then does
-# the page build copy in the share link's codec (sp_share), samples.json and the random tables
-# (lib/runtime-assets.mjs copyRuntime), which the plugin's page uses.
+# The runtime step runs scripts/build-runtime.sh with no arguments. That builds the host module, which the plugin
+# compiles, and also the wasm runtime. The plugin's page does not load the wasm runtime, but it needs the share
+# link's codec (sp_share), and the page build only copies the codec into the page (with samples.json and the random
+# tables) when sp_runtime.wasm exists: see copyRuntime in scripts/lib/runtime-assets.mjs.
 name: Plugin Mac page
 description: Tools, SuperSonic's client, the tutorial, the runtime and the page, for building the Mac plugin.
 

@@ -26,27 +26,8 @@
 #include <string.h>
 #include <time.h>
 
-typedef struct sp_host sp_host;
-sp_host *sp_open(void);
-void sp_close(sp_host *h);
-void sp_abandon(sp_host *h);
-void *sp_mrb_state(void);
-int sp_install_table(const char *source, const uint8_t *bytes, int len);
-int sp_live_boot(void);
-int sp_run(const char *code, double now);
-double sp_tick(double now);
-void sp_stop_all(void);
-void sp_cue(const char *address, const char *nums, double now);
-int sp_set_samples_dir(const char *dir);
-int sp_install_sample(const char *path, int num_frames, int num_chans, int sample_rate, const double *onsets, int num_onsets);
-void sp_hold(double seconds);
-void sp_set_link_bpm(double bpm, double at);
-const double *sp_process_table(double now);
-int sp_process_table_len(void);
-void sp_silence(double fade, double since, double now);
-void sp_engine_lost(void);
-const uint8_t *sp_out_ptr(void);
-int sp_out_len(void);
+#include "sp_host.h"
+void *sp_mrb_state(void);   // defined in sp_host.c, not declared in sp_host.h; used below to set code_fetch_hook
 
 // ── memory: every block mruby holds is on a list, so an interpreter left mid-run can be freed whole ──────────────
 typedef struct block { struct block *prev, *next; size_t size; size_t pad; } block;

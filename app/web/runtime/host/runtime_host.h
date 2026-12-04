@@ -12,9 +12,12 @@
 //++
 
 // The runtime in a native host's own process (a plugin, an app): mruby running
-// the runtime's native bytecode (the web's, with lib/sonic_pi/native.rb) behind
-// the seam the web uses (sp_host.c), driven the way the web's live loop drives
-// it (app/web/web/live-core.js). One thread owns the interpreter, which is
+// the runtime's bytecode (the web build's bytecode plus
+// lib/sonic_pi/native.rb). A shipped host links sp_module.c, so mruby and the
+// bytecode are inside the host module and can read and write only the
+// module's memory. RuntimeHost calls the runtime through the C API in
+// sp_host.h, as the web build does, and drives it like the web's live loop
+// (app/web/web/live-core.js). One thread owns the interpreter, which is
 // opened there and is that thread's runtime (the seam's calls act on the
 // calling thread's); every call in is posted to it. A process may hold
 // several, each its own. The runtime's scheduler never sleeps: this thread
@@ -42,12 +45,12 @@
 #include <optional>
 #include <semaphore>
 #include <string>
-#include <thread>
 #include <vector>
 
 #include "osc_codec.h"
 
-struct sp_host;   // one runtime of the seam's (sp_host.c)
+struct sp_host;     // one runtime instance (sp_host.h)
+struct sp_thread;   // the runtime's thread (sp_thread.h)
 
 namespace SonicPi
 {
@@ -108,6 +111,14 @@ public:
         std::function<void(bool)> state;                                 // a run started; everything ended
         std::function<void()> ticked;                                    // the process table may have moved
         std::function<void(const std::string&)> log;
+        // Maximum size of the runtime's memory in bytes, set with sp_limit_memory(). 0 keeps sp_module.c's default
+        // (SP_MODULE_MEMORY_BYTES).
+        uint64_t memoryLimit = 0;
+        // Called on the runtime's thread after the host module trapped and replaceStopped() abandoned the runtime.
+        // `why` is sp_fault()'s reason; `again` is true if a new runtime booted. The old runtime's runs are gone but
+        // their nodes are still in the engine: clear the engine, call engineLost(), then repeat the setLinkGrid(),
+        // setLinkPlaying() and setTimeWarp() calls for the new runtime.
+        std::function<void(const std::string& why, bool again)> stopped;
         // A pass of the runtime's thread that takes this many seconds or more is said in the log; 0 says none. A
         // pass much shorter than the schedule-ahead time cannot make a sound late.
         double longPass = 0.0;
@@ -201,7 +212,23 @@ public:
     std::optional<double> t0() const { return m_t0; }
     // Ruby, run on the interpreter (a program's own tracks, say).
     void eval(const std::string& code);
+
+    // Called by the sp_host_* functions in sp_host.h, which SonicPi::Native's file methods (describe_sample,
+    // list_sound_files, read_file, ...) use. They run on the runtime's thread, during a call into the runtime.
+    bool hostDescribeSample(const char* path, int64_t facts[3]);
+    int32_t hostListSoundFiles(const char* dir, bool recursive);
+    int32_t hostListSynthdefs(const char* dir);
+    int32_t hostReadFile(const char* path);
+    int32_t hostExpandPath(const char* path);
+    int32_t hostSampleOnsets(const char* path);
+    void hostTake(void* into, int32_t size);
     bool running() const { return m_running; }
+    // Returns sp_memory(): the current size of the host module's memory in bytes, or 0 in a build without the
+    // module. Posts to the runtime's thread and blocks until it replies, so don't call it on that thread.
+    uint64_t memory();
+    // For tests: posts sp_test_fault(), which traps the host module with an out-of-bounds read, as a memory bug in
+    // mruby could. The runtime's thread then calls replaceStopped(). No effect in a build without the module.
+    void breakForTest();
 
 private:
     struct Sound
@@ -216,7 +243,8 @@ private:
     };
 
     bool boot(const Paths& paths, std::string* err);
-    void threadMain(Paths paths, std::promise<std::string>* booted);
+    void threadMain(std::promise<std::string>* booted);
+    bool replaceStopped();
     void doRun(const std::string& code, int group, std::function<void(int)> reply, std::optional<double> at = std::nullopt);
     void tick();
     double now() const;
@@ -230,7 +258,6 @@ private:
     void sendSound(Sound& q);
     void handleHost(const osc::Message& m);
     void preload(const std::string& code);
-    void installNativeHooks();
     void arm(double at);
     void disarm();
     // The process table may have moved: the host is told (Deps::ticked, which reads it), and the runtime asked when
@@ -240,7 +267,8 @@ private:
     void wakeFor();
 
 public:
-    // for the interpreter's native hooks (file-local C functions)
+    // Wrappers for Deps::describeSample and Deps::sampleOnsets, used by hostDescribeSample(), hostSampleOnsets(),
+    // boot() and preload().
     bool describeSample(const std::string& path, SoundFacts& facts);
     const std::vector<double>* sampleOnsets(const std::string& path);   // found once per file for the session
 
@@ -248,11 +276,14 @@ private:
 
     Deps m_deps;
     std::map<std::string, std::vector<double>> m_onsets;
+    int32_t storePathList(const std::vector<std::string>& found);
+    std::string m_hostResult;                         // result of the last host*() call, until hostTake() copies it
     std::string m_version;
     std::vector<std::string> m_sampleFiles;
     std::string m_samplesDir;
 
-    std::thread m_thread;
+    sp_thread* m_thread = nullptr;                    // the runtime's thread; sp_thread_start() sets its stack size
+    Paths m_paths;
     std::mutex m_mutex;
     std::counting_semaphore<> m_wake{ 0 };            // a command was posted, or the clock reached m_wakeAt
     std::deque<std::function<void()>> m_commands;

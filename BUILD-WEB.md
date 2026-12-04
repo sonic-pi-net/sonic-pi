@@ -12,7 +12,9 @@ builds except SuperSonic itself, and there is a flag for that too.
 
 - **Ruby 3.x** — the same one the app's server uses. `rake` comes with it.
 - **Node 22 or later**, with npm.
-- **A C compiler** — clang or gcc.
+- **A C and C++ compiler** — clang or gcc.
+- **CMake** — builds wasm2c (from `runtime/wabt`), which translates the runtime
+  to C for native hosts. `scripts/build-runtime.sh --wasm` does not need it.
 - **Emscripten 4.0.14** — for the WebAssembly build only. If you just want
   to run the specs, you can skip it (see *Without Emscripten* below).
 
@@ -27,6 +29,9 @@ emsdk. On Arm64 Windows set `EMSDK_ARCH=x86_64` before `emsdk install 4.0.14`:
 emsdk has no Arm64 build for Windows, and the x64 one runs there. In bash,
 `emcc` wants a Python it can find: point `EMSDK_PYTHON` at emsdk's own
 (`emsdk\python\<version>\python.exe`) or run `emsdk_env` first.
+The C compiler can be the one in RubyInstaller's devkit (MSYS2): put its `bin`
+folder on bash's `PATH`, for example `C:\Ruby34-x64\msys64\ucrt64\bin`, or
+`msys64\clangarm64\bin` under an Arm64 Ruby.
 
 ### Building it
 
@@ -40,7 +45,7 @@ ruby bin/web-tutorial.rb
 
 cd ../../web
 npm ci
-scripts/build-runtime.sh        # mruby, then the runtime as wasm and as a command
+scripts/build-runtime.sh --wasm # mruby, then the runtime as wasm
 node scripts/build-web.mjs      # everything, into build/web
 ```
 
@@ -112,18 +117,43 @@ node scripts/browser-check.mjs https://localhost:8460/web/    # the page, in Chr
 A spec is a trace: which synth, with which opts, at which moment — which is
 the OSC the engine is sent. A spec that passes is the same sound.
 
-### Without Emscripten
+### As a native command
 
 The runtime also builds as a native command, which is how the specs are run
 on machines that will never see a browser:
 
 ```bash
+scripts/build-runtime.sh --module
 scripts/build-runtime.sh --native
 ADAPTER="$PWD/build/runtime/sp-trace" ruby scripts/check.rb
 ```
 
-That builds the host interpreter if it is missing and asks for no Emscripten
-at all.
+Native hosts such as the plugin do not link mruby. `--module` compiles the
+runtime and mruby to WebAssembly (the host module), then runs wasm2c (built
+from `runtime/wabt`) to translate it to C in `build/runtime/module`. mruby can
+then read and write only the module's linear memory
+(`runtime/host/sp_module.c`). `--native`
+compiles `sp-trace` from that C and needs no mruby, no Emscripten and no
+WABT. The C is the same on every platform and the wasm2c runtime is in the
+same folder, so a machine without Emscripten can copy
+`build/runtime/module` from one that has built it.
+
+### Without Emscripten
+
+If you have no Emscripten and no copy of `build/runtime/module` from another
+machine, build `sp-trace-plain` instead. It is the same command linked directly
+against mruby built for your machine, with no WebAssembly module:
+
+```bash
+scripts/build-runtime.sh --plain
+ADAPTER="$PWD/build/runtime/sp-trace-plain" ruby scripts/check.rb
+```
+
+`--plain` builds that mruby first if it is missing. `sp-trace-plain` runs the
+same specs. It is also the build to use with a debugger or a sanitizer. With
+`sp-trace`, a debugger shows the C that wasm2c generated instead of mruby's
+source, and a sanitizer cannot detect a bad access that stays inside the
+module's memory.
 
 ### The share link's codec alone
 
@@ -136,10 +166,12 @@ on its own it needs Emscripten and nothing of mruby:
 scripts/build-runtime.sh --share
 ```
 
-The VST3 plugin's page keeps this module and none of the rest of the wasm (its
-engine and runtime are native), so that is all of Emscripten a plugin build
-needs: `app/plugin/scripts/build-windows.ps1` runs it when it finds emsdk, and
-its head lists everything else a Windows plugin build wants.
+The VST3 plugin's page uses this module and none of the other wasm: the
+plugin's engine is native, and its runtime is the host module's C (see *As a
+native command* above). `app/plugin/scripts/build-windows.ps1` builds the codec
+and the host module when it finds emsdk. The comment at the top of that script
+lists where it looks for them otherwise, and everything else a Windows plugin
+build needs.
 
 ### What is generated, and what is kept
 
@@ -163,7 +195,8 @@ Built, and not committed: `build/`, `web/app.js`, `web/index.html`,
 - **`no mruby`** — the submodule is not checked out: `git submodule update
   --init --depth 1 app/web/runtime/mruby`.
 - **`emcc: command not found`** — either activate Emscripten's environment
-  (`source /path/to/emsdk/emsdk_env.sh`) or build with `--native`.
+  (`source /path/to/emsdk/emsdk_env.sh`) or build with `--plain`, which needs
+  no Emscripten.
 - **`Python was not found`, from `emcc` on Windows** — bash found Windows'
   placeholder `python3`: set `EMSDK_PYTHON` to emsdk's own Python.
 - **No recording and no scopes, and the console mentions SharedArrayBuffer**

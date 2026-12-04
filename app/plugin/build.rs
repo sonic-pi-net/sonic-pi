@@ -131,10 +131,11 @@ fn front() -> Vec<String> {
     flags
 }
 
-/// The language: mruby and the runtime's native bytecode as the web's native
-/// build makes them (app/web/scripts/build-runtime.sh --native), the seam the
-/// web shares and the native host over it (app/web/runtime/host), and this
-/// plugin's instance (core/instance.cpp) composing that with the engine.
+/// Compiles the language runtime. The host module is the runtime and mruby compiled to WebAssembly and translated to
+/// C by wasm2c (app/web/scripts/build-runtime.sh --module generates it), so no native mruby is linked and mruby
+/// reads and writes only the module's memory. That C is the same for every platform and architecture. Also compiles
+/// sp_module.c and RuntimeHost (app/web/runtime/host), which call the module, and core/instance.cpp, which connects
+/// RuntimeHost to the engine.
 fn runtime(clockwork: &[String]) {
     println!("cargo:rerun-if-changed=core/instance.cpp");
     println!("cargo:rerun-if-changed=core/instance.h");
@@ -144,44 +145,55 @@ fn runtime(clockwork: &[String]) {
     let web = std::env::var("SONIC_PI_WEB_ROOT")
         .map(PathBuf::from)
         .unwrap_or_else(|_| manifest.join("../web"));
-    // SONIC_PI_MRUBY: another build of mruby than the web's usual one (scripts/build.sh --universal gives one that
-    // holds both of a Mac's architectures)
-    println!("cargo:rerun-if-env-changed=SONIC_PI_MRUBY");
-    let mruby = std::env::var("SONIC_PI_MRUBY").map(PathBuf::from).unwrap_or_else(|_| web.join("build/mruby/host"));
-    let irep = web.join("build/runtime/runtime_native_irep.c");
-    // MSVC's mruby (its visualcpp toolchain) is libmruby.lib
-    let libmruby = mruby.join(if msvc() { "lib/libmruby.lib" } else { "lib/libmruby.a" });
+    let host = web.join("runtime/host");
+    let module = web.join("build/runtime/module");
+    let module_rt = module.join("wasm-rt");
+    let mut generated: Vec<PathBuf> = std::fs::read_dir(&module)
+        .map(|dir| {
+            dir.flatten()
+                .map(|e| e.path())
+                .filter(|p| {
+                    let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                    name.starts_with("sp_module_gen_") && name.ends_with(".c")
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    generated.sort();
     assert!(
-        libmruby.is_file() && irep.is_file(),
-        "no native runtime under {}: run scripts/build-runtime.sh --native there",
+        !generated.is_empty(),
+        "no host module under {}: run scripts/build-runtime.sh --module there, or copy build/runtime/module from a machine that has built it",
         web.display()
     );
-    let host = web.join("runtime/host");
-    let seam = host.join("sp_host.c");
-    for f in [seam.clone(), irep.clone(), libmruby.clone()] {
+    // The wasm2c runtime (wasm-rt.h and its sources), which the generated C needs. build-runtime.sh --module copies
+    // it into this folder from the WABT checkout that generated the C.
+    assert!(
+        module_rt.join("wasm-rt.h").is_file(),
+        "no wasm2c runtime in {}: this host module was built by an older scripts/build-runtime.sh --module; run it again",
+        module_rt.display()
+    );
+    let seam = ["sp_module.c", "sp_module_rt.c", "sp_thread.c"].map(|f| host.join(f));
+    for f in generated.iter().chain(&seam) {
         println!("cargo:rerun-if-changed={}", f.display());
     }
-
-    // mruby's own defines decide its object layout: everything that reads its headers takes them
-    let flags_mak = std::fs::read_to_string(mruby.join("lib/libmruby.flags.mak")).expect("libmruby.flags.mak");
-    let cflags = flags_mak
-        .lines()
-        .find_map(|l| l.strip_prefix("MRUBY_CFLAGS = "))
-        .expect("MRUBY_CFLAGS in libmruby.flags.mak");
-    // cl's are /D, which cc passes on as -D as it does its own
-    let defines: Vec<String> = cflags
-        .split_whitespace()
-        .filter_map(|w| w.strip_prefix("-D").or_else(|| w.strip_prefix("/D")))
-        .map(|d| format!("-D{d}"))
-        .collect();
-    let mruby_include = mruby.join("include");
-
-    let mut c = cc::Build::new();
-    c_std(hidden(&mut c), "gnu99").include(&mruby_include).warnings(false);
-    for d in &defines {
-        c.flag(d);
+    for f in ["sp_module_config.h", "sp_host.h", "sp_thread.h"] {
+        println!("cargo:rerun-if-changed={}", host.join(f).display());
     }
-    c.file(&seam).file(&irep).compile("sp_runtime");
+
+    // sp_module_config.h holds the wasm2c settings and the module's C includes it first, so we pass no defines for
+    // them here. Always optimise, whatever the cargo profile: SP_MODULE_CALL_DEPTH nested calls must fit the
+    // runtime thread's stack, which they do with optimised stack frames. Unoptimised frames are many times larger.
+    let mut c = cc::Build::new();
+    c_std(hidden(&mut c), "gnu11")
+        .include(&module)
+        .include(&module_rt)
+        .include(&host)
+        .opt_level(2)
+        .warnings(false);
+    if msvc() {
+        c.flag("/bigobj");
+    }
+    c.files(&generated).files(&seam).compile("sp_runtime");
 
     // aubio's onset detector, as Sonic Pi vendors it: its own file readers (io/) left out
     let aubio = web.join("../external/aubio-0.4.9/src");
@@ -213,9 +225,8 @@ fn runtime(clockwork: &[String]) {
         .cpp(true)
         .std("c++20")
         .include(&host)
-        .include(&aubio)
-        .include(&mruby_include);
-    for f in clockwork.iter().chain(&defines) {
+        .include(&aubio);
+    for f in clockwork {
         x.flag(f);
     }
     for f in ["runtime_host.cpp", "files.cpp", "osc_codec.cpp"] {
@@ -230,12 +241,6 @@ fn runtime(clockwork: &[String]) {
     }
     x.file("core/sound_files.cpp").file("core/instance.cpp").compile("sp_instance");
 
-    println!("cargo:rustc-link-search=native={}", mruby.join("lib").display());
-    if msvc() {
-        println!("cargo:rustc-link-lib=static=libmruby");
-    } else {
-        println!("cargo:rustc-link-lib=static=mruby");
-    }
     // aubio's vector maths, on Apple platforms
     if macos() {
         println!("cargo:rustc-link-lib=framework=Accelerate");

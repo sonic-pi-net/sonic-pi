@@ -2,34 +2,41 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Builds the runtime: mruby for the host and for wasm, the runtime's Ruby
 # compiled to bytecode, the wasm module the page and Node load, the share
-# link's codec as a wasm module of its own, and sp-trace, the same runtime as a
-# native command.
+# link's codec as a separate wasm module, the host module (the runtime
+# translated to C, which native hosts compile), and sp-trace, a command
+# built from that C which runs one program and prints its trace.
 #
 #   scripts/build-runtime.sh            # everything
 #   scripts/build-runtime.sh --wasm     # relink the wasm
-#   scripts/build-runtime.sh --native   # relink sp-trace, building only the host mruby if it is missing
-#   scripts/build-runtime.sh --bytecode # the host mruby if it is missing, and the runtime's bytecode: what a native
-#                                       # host links (app/plugin), with no Emscripten and no sp-trace
+#   scripts/build-runtime.sh --module   # build the host module and translate it to C (build/runtime/module)
+#   scripts/build-runtime.sh --native   # compile sp-trace from the host module's C; needs no mruby and no Emscripten
+#   scripts/build-runtime.sh --plain    # build sp-trace-plain: sp-trace linked directly against the host mruby, for
+#                                       # a debugger or a sanitizer; builds the host mruby first if it is missing
+#   scripts/build-runtime.sh --bytecode # compile the runtime's Ruby to bytecode, which scripts/build-fuzz.sh links;
+#                                       # builds the host mruby first if it is missing, and needs no Emscripten
 #   scripts/build-runtime.sh --share    # the share link's codec alone: what a native host's page needs of the wasm
 #                                       # (app/plugin), with Emscripten and no mruby
 #
-# Needs rake, a C compiler and Emscripten (emcc on PATH). --native wants no
-# Emscripten: it links the runtime against the host's mruby, so the specs can
-# be run through the interpreter Sonic Pi ships rather than through MRI
-# (ADAPTER="$PWD/build/runtime/sp-trace" ruby scripts/check.rb), where a core
-# method mruby lacks would otherwise only show up in the browser.
+# Needs rake, a C compiler, cmake and Emscripten (emcc on PATH).
+#
+# Native hosts (the plugin) do not link mruby. They compile the host module: sp_host.c and mruby built as
+# WebAssembly, then translated to C by wasm2c (built here from runtime/wabt). mruby can then read and write only
+# the module's linear memory (see runtime/host/sp_module.c). The generated C is the same on every platform.
+# --native needs only that C and a C compiler, so a machine without Emscripten can run the specs against the
+# runtime that native hosts ship (ADAPTER="$PWD/build/runtime/sp-trace" ruby scripts/check.rb). Build
+# build/runtime/module with --module, or copy it from a machine that has built it.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MR="$ROOT/runtime/mruby"                 # mruby as upstream has it: the submodule, never changed in place
 SRC="$ROOT/build/mruby-src"             # the copy the build patches and builds
 PATCHES="$ROOT/runtime/mruby-patches"   # ours, over the pin
 export MRUBY_CONFIG="$ROOT/runtime/build_config.rb"
-export MRUBY_BUILD_DIR="${SP_MRUBY_BUILD_DIR:-$ROOT/build/mruby}"   # SP_MRUBY_BUILD_DIR: another build of mruby beside the usual one
+export MRUBY_BUILD_DIR="$ROOT/build/mruby"
 OUT="$ROOT/build/runtime"
 mkdir -p "$OUT"
 
 MODE="${1:-}"
-case "$MODE" in ""|--wasm|--native|--bytecode|--share) ;; *) echo "usage: $(basename "$0") [--wasm|--native|--bytecode|--share]" >&2; exit 1;; esac
+case "$MODE" in ""|--wasm|--module|--native|--plain|--bytecode|--share) ;; *) echo "usage: $(basename "$0") [--wasm|--module|--native|--plain|--bytecode|--share]" >&2; exit 1;; esac
 
 # The share link's codec (app/sharelink): the native app's own, so a link either writes the other reads, and both
 # write the same link. A module of its own, loaded the first time a link is made or read (app/src/share.js).
@@ -46,6 +53,36 @@ build_share() {
 }
 # --share is that and no more: it has nothing of mruby in it, so it asks for none.
 if [ "$MODE" = "--share" ]; then build_share; exit 0; fi
+
+EXE=""
+case "$(uname -s 2>/dev/null || echo)" in MINGW*|MSYS*|CYGWIN*) EXE=".exe";; esac
+HOST="$ROOT/runtime/host"
+MODULE="$OUT/module"               # the host module: sp_module.wasm and its translation to C (sp_module_gen*)
+MODULE_RT="$MODULE/wasm-rt"        # the wasm2c runtime the generated C needs; --module copies it from runtime/wabt
+WABT="$ROOT/runtime/wabt"          # the WABT submodule, unmodified upstream; wasm2c is built from it
+WABT_BUILD="$ROOT/build/wabt"
+
+# Builds sp-trace: sp_trace_main.c linked with the host module's C, sp_module.c and sp_host_none.c. sp_host_none.c
+# implements the sp_host_* file functions to report that there is no file access, so programs trace the same as on
+# the web. SP_ASSET_ROOT is the folder sp-trace loads the random tables and built-in samples from when it is given
+# no second argument and SP_RUNTIME_ASSETS is unset. We set it to this checkout, where the specs are run from.
+build_native() {
+  { ls "$MODULE"/sp_module_gen_*.c > /dev/null 2>&1 && [ -f "$MODULE_RT/wasm-rt.h" ]; } || { echo "no host module in $MODULE: run scripts/build-runtime.sh --module (needs Emscripten), or copy build/runtime/module from a machine that has built it" >&2; exit 1; }
+  local OBJ="$OUT/sp-trace.objects" jobs
+  jobs="$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
+  mkdir -p "$OBJ"
+  local INC="-I$MODULE -I$MODULE_RT -I$HOST"
+  # The generated C is large, so compile its files in parallel, one object per file, and skip a file whose object
+  # is newer than the file, sp_module_config.h and sp_thread.h. sp_module.c and the other three host files are
+  # compiled every time.
+  printf '%s\n' "$MODULE"/sp_module_gen_*.c \
+    | xargs -P "$jobs" -I{} sh -c 'o="$3/$(basename "$1" .c).o"; { [ "$o" -nt "$1" ] && [ "$o" -nt "$4/sp_module_config.h" ] && [ "$o" -nt "$4/sp_thread.h" ]; } || "${CC:-cc}" -O2 $2 -c "$1" -o "$o" || exit 255' _ {} "$INC" "$OBJ" "$HOST"
+  for c in sp_module sp_module_rt sp_thread sp_host_none; do "${CC:-cc}" -O2 $INC -c "$HOST/$c.c" -o "$OBJ/$c.o"; done
+  "${CC:-cc}" -O2 $INC -DSP_ASSET_ROOT="\"$ROOT\"" "$HOST/sp_trace_main.c" "$OBJ"/*.o -lm -o "$OUT/sp-trace$EXE"
+  ls -la "$OUT/sp-trace$EXE"
+}
+# --native only builds sp-trace: it exits here, before the steps that need mruby or Emscripten.
+if [ "$MODE" = "--native" ]; then build_native; exit 0; fi
 
 [ -f "$MR/Rakefile" ] || { echo "no mruby: git submodule update --init --depth 1 runtime/mruby" >&2; exit 1; }
 
@@ -69,9 +106,9 @@ built() { [ "$(cat "$MRUBY_BUILD_DIR/$1/built-from" 2>/dev/null)" = "$FROM" ]; }
 NEED_MRUBY=""
 if [ -z "$MODE" ]; then
   NEED_MRUBY="host + emscripten"
-elif { [ "$MODE" = "--native" ] || [ "$MODE" = "--bytecode" ]; } && { ! built host || [ ! -x "$HOST_MRBC" ]; }; then
+elif { [ "$MODE" = "--plain" ] || [ "$MODE" = "--bytecode" ]; } && { ! built host || [ ! -x "$HOST_MRBC" ]; }; then
   NEED_MRUBY="host"
-elif [ "$MODE" = "--wasm" ] && { ! built host || ! built emscripten || [ ! -x "$HOST_MRBC" ] || [ ! -f "$(mruby_flags_file emscripten)" ]; }; then
+elif { [ "$MODE" = "--wasm" ] || [ "$MODE" = "--module" ]; } && { ! built host || ! built emscripten || [ ! -x "$HOST_MRBC" ] || [ ! -f "$(mruby_flags_file emscripten)" ]; }; then
   NEED_MRUBY="host + emscripten"
 fi
 if [ -n "$NEED_MRUBY" ]; then
@@ -95,11 +132,6 @@ if [ -n "$NEED_MRUBY" ]; then
   echo "$FROM" > "$MRUBY_BUILD_DIR/host/built-from"
   if [ "$NEED_MRUBY" != "host" ]; then echo "$FROM" > "$MRUBY_BUILD_DIR/emscripten/built-from"; fi
 fi
-# Another build of mruby beside the usual one (SP_MRUBY_BUILD_DIR, with SP_MRUBY_ARCHS: the other architecture of a
-# universal plugin) is only that: the runtime and sp-trace in build/runtime stay the usual build's.
-# --bytecode goes on, for the bytecode from that mruby (a Windows plugin's, built with MSVC for each architecture).
-if [ -n "${SP_MRUBY_BUILD_DIR:-}" ] && [ "$MODE" != "--bytecode" ]; then exit 0; fi
-
 # The runtime's Ruby, in load order, as one bytecode blob.
 LIB="$ROOT/runtime/lib/sonic_pi"
 # the rules are Sonic Pi's own file, compiled in as it is: the server reads it, the runtime is built from it. And so
@@ -131,15 +163,61 @@ if [ -z "$MODE" ] || [ "$MODE" = "--wasm" ]; then
   build_share
 fi
 
-# The native command: the same host seam and the same bytecode, linked
-# against the host's mruby. SP_ASSET_ROOT is where it looks for the random
-# tables and the built-in sounds when it is not told; this checkout, since
-# that is what the specs are run from.
-if [ -z "$MODE" ] || [ "$MODE" = "--native" ]; then
-  EXE=""
-  case "$(uname -s 2>/dev/null || echo)" in MINGW*|MSYS*|CYGWIN*) EXE=".exe";; esac
+# wasm2c() prints the path of the built wasm2c binary, and fails if there is none. build_wasm2c builds it from the
+# WABT submodule, unless build/wabt already has one built from the same commit. wasm2c is the only WABT tool we
+# use. Its source includes picosha2.h from WABT's third_party/picosha2 submodule, so build_wasm2c fetches that
+# submodule first.
+wasm2c() { for c in "$WABT_BUILD/wasm2c$EXE" "$WABT_BUILD/Release/wasm2c$EXE"; do [ -x "$c" ] && { echo "$c"; return 0; }; done; return 1; }
+build_wasm2c() {
+  [ -f "$WABT/CMakeLists.txt" ] || { echo "no WABT: git submodule update --init --depth 1 runtime/wabt" >&2; exit 1; }
+  local pin
+  pin="$(git -C "$WABT" rev-parse HEAD)"
+  if [ "$(cat "$WABT_BUILD/built-from" 2>/dev/null)" = "$pin" ] && wasm2c > /dev/null; then return 0; fi
+  echo "wasm2c, from WABT $(git -C "$WABT" describe --tags 2>/dev/null || echo "$pin")…"
+  [ -f "$WABT/third_party/picosha2/picosha2.h" ] || git -C "$WABT" submodule update --init --depth 1 third_party/picosha2
+  { cmake -S "$WABT" -B "$WABT_BUILD" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=OFF -DBUILD_LIBWASM=OFF -DBUILD_FUZZ_TOOLS=OFF -DWITH_WASI=OFF \
+      && cmake --build "$WABT_BUILD" --config Release --target wasm2c -j "$(sysctl -n hw.ncpu 2>/dev/null || nproc)"; } > "$OUT/wabt-build.log" 2>&1 \
+    || { tail -40 "$OUT/wabt-build.log"; exit 1; }
+  wasm2c > /dev/null || { echo "the WABT build left no wasm2c under $WABT_BUILD" >&2; exit 1; }
+  echo "$pin" > "$WABT_BUILD/built-from"
+}
+
+# Builds the host module and translates it to C. The module differs from the web runtime (sp_runtime.wasm) in two
+# ways. First, its bytecode includes native.rb (sample paths, load_synthdefs and run_file). Second, sp_host.c is
+# compiled with SP_HOST_CALLS, which defines the SonicPi::Native methods that native.rb calls; they call the host
+# through the module's "sp_host" imports. emcc also writes sp_module.mjs, the JavaScript a page would load the
+# module with. Native hosts use sp_module.c instead, so we delete the .mjs. wasm2c then translates sp_module.wasm
+# to C, split into 8 files so they can compile in parallel. We prepend #include "sp_module_config.h" to the two
+# generated headers, so every file that includes them is compiled with our wasm2c settings
+# (runtime/host/sp_module_config.h).
+build_module() {
+  build_wasm2c
+  rm -rf "$MODULE" && mkdir -p "$MODULE"
+  emcc $(mruby_flag emscripten CFLAGS) $(mruby_flag emscripten LDFLAGS) -DSP_HOST_CALLS \
+    "$HOST/sp_host.c" "$OUT/runtime_native_irep.c" $(mruby_flag emscripten LIBS) \
+    -O2 -g0 -o "$MODULE/sp_module.mjs" $MODULE_STACK \
+    -sMODULARIZE=1 -sEXPORT_ES6=1 -sALLOW_MEMORY_GROWTH=1 -sEXPORTED_FUNCTIONS=_malloc,_free \
+    -sERROR_ON_UNDEFINED_SYMBOLS=0 -sWARN_ON_UNDEFINED_SYMBOLS=0   # sp_module.c implements the sp_host imports, not JavaScript
+  rm "$MODULE/sp_module.mjs"
+  "$(wasm2c)" "$MODULE/sp_module.wasm" --module-name=spm --num-outputs=8 -o "$MODULE/sp_module_gen.c"
+  for h in "$MODULE/sp_module_gen.h" "$MODULE/sp_module_gen-impl.h"; do
+    { echo '#include "sp_module_config.h"'; cat "$h"; } > "$h.new" && mv "$h.new" "$h"
+  done
+  # Copy the wasm2c runtime next to the generated C. Both must come from the same WABT version, and with the
+  # runtime in this folder a machine that compiles the module needs no WABT checkout.
+  mkdir "$MODULE_RT" && cp "$WABT"/wasm2c/wasm-rt* "$MODULE_RT/"
+  ls -la "$MODULE/sp_module.wasm"
+}
+if [ -z "$MODE" ] || [ "$MODE" = "--module" ]; then build_module; fi
+if [ -z "$MODE" ]; then build_native; fi
+
+# --plain: sp-trace-plain is sp_trace_main.c linked with sp_host.c, the web runtime's bytecode (runtime_irep.c) and
+# the host mruby, with no WebAssembly module. Use it with a debugger or a sanitizer. On sp-trace a debugger shows
+# wasm2c's generated C instead of mruby's source, and a sanitizer cannot detect a bad access that stays inside the
+# module's linear memory.
+if [ "$MODE" = "--plain" ]; then
   "${CC:-cc}" $(mruby_flag host CFLAGS) -DSP_ASSET_ROOT="\"$ROOT\"" -O2 \
-    "$ROOT/runtime/host/sp_host.c" "$ROOT/runtime/host/sp_trace_main.c" "$OUT/runtime_irep.c" \
-    $(mruby_flag host LDFLAGS) $(mruby_flag host LIBS) -o "$OUT/sp-trace$EXE"
-  ls -la "$OUT/sp-trace$EXE"
+    "$HOST/sp_host.c" "$HOST/sp_trace_main.c" "$HOST/sp_thread.c" "$OUT/runtime_irep.c" \
+    $(mruby_flag host LDFLAGS) $(mruby_flag host LIBS) -o "$OUT/sp-trace-plain$EXE"
+  ls -la "$OUT/sp-trace-plain$EXE"
 fi

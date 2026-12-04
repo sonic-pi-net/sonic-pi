@@ -29,9 +29,9 @@ The rules an opt has to keep live in one file, the server's own
 See [BUILD-WEB.md](../../BUILD-WEB.md) for the whole thing. The short version:
 
 ```
-git submodule update --init --depth 1 app/web/runtime/mruby
+git submodule update --init --depth 1 app/web/runtime/mruby app/web/runtime/wabt
 npm ci
-scripts/build-runtime.sh        # mruby, then the runtime as wasm and as a command
+scripts/build-runtime.sh        # mruby, the wasm runtime, the host module's C and sp-trace
 node scripts/build-web.mjs      # build/web: static files, ready to host
 ```
 
@@ -67,7 +67,8 @@ ADAPTER="<your runtime>" node scripts/serve.mjs     # Evaluate and Run use it to
 node scripts/serve.mjs                       # 127.0.0.1:8460/web/ the app, /web/specs.html the specs
 node scripts/build-app.mjs                   # after an edit to app/src
 scripts/build-runtime.sh --wasm              # after an edit to the runtime's Ruby
-scripts/build-runtime.sh --native            # the same runtime as a command, no Emscripten needed
+scripts/build-runtime.sh --module            # the host module's C, which native hosts (the plugin) compile
+scripts/build-runtime.sh --native            # sp-trace, compiled from that C
 ruby scripts/gen-expected.rb [specs/play]    # rewrite recordings after the server's behaviour changes
 ruby scripts/gen-synth-data.rb               # the synths, their opts and their rules, from the server
 ruby scripts/gen-editor-data.rb              # what the editor knows: completions, reference, cards

@@ -1,9 +1,12 @@
 # Fuzzing for Sonic Pi Plugin (app/plugin) and the runtime it links (app/web/runtime), under ASan and UBSan.
 #
 # Runtime targets (app/web/runtime/fuzz, built by app/web/scripts/build-fuzz.sh):
-#   fuzz_program  Sonic Pi programs, run on mruby and sp_host.c. Programs get no file, process, socket or environment
-#                 access (runtime/build_config.rb, checked by runtime/host/runtime_host_check.cpp in web.yml), so the
-#                 memory safety of mruby, our patches to it and the C under it is what protects the process.
+#   fuzz_program  Sonic Pi programs, run on mruby and sp_host.c linked directly (no host module), so the sanitizers
+#                 check every memory access. mruby gives programs no file, process, socket or environment access
+#                 (runtime/build_config.rb, checked by runtime/host/runtime_host_check.cpp in web.yml). The plugin
+#                 runs the same code inside the host module (runtime/host/sp_module.c), which confines a memory bug
+#                 in mruby, our patches to it, sp_host.c or the sonic-pi-core gem to the module's linear memory.
+#                 This target finds those bugs.
 #   fuzz_host     RuntimeHost, the C++ class the plugin runs the runtime in, called the way instance.cpp calls it.
 #   fuzz_osc      osc_codec.cpp, the OSC reader and writer RuntimeHost and the plugin use.
 #
@@ -70,7 +73,7 @@ jobs:
           ruby-version: "3.2"
       - name: Build the runtime and its fuzz targets
         run: |
-          scripts/build-runtime.sh --native
+          scripts/build-runtime.sh --bytecode
           CC=clang scripts/build-fuzz.sh
       - name: Replay the specs and the regressions
         # -runs=0 with directories reads every file in them and writes nothing. The count is checked: a replay
@@ -125,7 +128,7 @@ jobs:
           ruby-version: "3.2"
       - name: Build the runtime and its fuzz targets
         run: |
-          scripts/build-runtime.sh --native
+          scripts/build-runtime.sh --bytecode
           CC=clang scripts/build-fuzz.sh
       - name: Fuzz ${{ matrix.target }} for ${{ matrix.seconds }} seconds
         # the scratch corpus first: libFuzzer writes what it finds into the first directory it is given

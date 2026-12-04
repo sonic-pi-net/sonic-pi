@@ -5,3 +5,6 @@
 	path = app/web/runtime/mruby
 	url = https://github.com/mruby/mruby
 	branch = master
+[submodule "app/web/runtime/wabt"]
+	path = app/web/runtime/wabt
+	url = https://github.com/WebAssembly/wabt

@@ -3,25 +3,17 @@
 // trace, and play a live session, exactly as one alone does. A runtime is its thread's (sp_init), so what one
 // thread does never reaches another's.
 //
-//   cc $(mruby flags) sp_host.c sp_instances_check.c runtime_irep.c $(mruby libs) -lpthread -o sp-instances-check
+// scripts/check-runtime-host.sh builds this check with the host module (sp_module.c) that a native host ships, and
+// runs it.
+//
 //   sp-instances-check <etc/buffers>
-#include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-int sp_init(void);
-int sp_install_table(const char *source, const uint8_t *bytes, int len);
-const char *sp_trace(const char *code, const char *file);
-int sp_live_boot(void);
-int sp_run(const char *code, double now);
-double sp_tick(double now);
-void sp_stop_all(void);
-const uint8_t *sp_out_ptr(void);
-int sp_out_len(void);
-const double *sp_process_table(double now);
-int sp_process_table_len(void);
+#include "sp_host.h"
+#include "sp_thread.h"
 
 #ifndef THREADS
 #define THREADS 4
@@ -82,9 +74,11 @@ static size_t program_at(long id, size_t step) {   // each thread in its own ord
   return (step % NPROGRAMS + (size_t)id + step / NPROGRAMS) % NPROGRAMS;
 }
 
-static void *worker(void *arg) {
-  long id = (long)arg, bad = 0;
-  if (boot() != 0) { fprintf(stderr, "thread %ld: the runtime did not boot\n", id); return (void *)1; }
+static long differed[THREADS];   // per thread: how many runs differed from expected_trace or expected_live
+
+static void worker(void *arg) {
+  long id = (long)(intptr_t)arg, bad = 0;
+  if (boot() != 0) { fprintf(stderr, "thread %ld: the runtime did not boot\n", id); differed[id] = 1; return; }
   for (size_t step = 0; step < STEPS; step++) {
     const size_t which = program_at(id, step);
     const char *trace = sp_trace(PROGRAMS[which], "check.rb");
@@ -98,7 +92,7 @@ static void *worker(void *arg) {
     }
     free(l.text);
   }
-  return (void *)bad;
+  differed[id] = bad;
 }
 
 // What a thread's sequence does in a fresh runtime alone, on this thread.
@@ -131,13 +125,15 @@ int main(int argc, char **argv) {
   for (long t = 0; t < THREADS; t++)
     if (alone(t) != 0) return 1;
 
-  pthread_t threads[THREADS];
-  for (long t = 0; t < THREADS; t++) pthread_create(&threads[t], NULL, worker, (void *)t);
+  sp_thread *threads[THREADS];
+  for (long t = 0; t < THREADS; t++) {
+    threads[t] = sp_thread_start(worker, (void *)(intptr_t)t);
+    if (!threads[t]) { fprintf(stderr, "could not start thread %ld\n", t); return 2; }
+  }
   long bad = 0;
   for (int t = 0; t < THREADS; t++) {
-    void *r;
-    pthread_join(threads[t], &r);
-    bad += (long)r;
+    sp_thread_join(threads[t]);
+    bad += differed[t];
   }
   const int runs = THREADS * (int)STEPS;
   if (bad) { printf("FAIL %ld of %d runs on %d threads differed from the same program alone\n", bad, runs * 2, THREADS); return 1; }

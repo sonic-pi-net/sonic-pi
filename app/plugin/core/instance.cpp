@@ -697,6 +697,7 @@ struct SpInstance final : AssetLoader
             lastTable = std::move(table);
             say(SP_SAYS_TABLE, lastTable.data(), lastTable.size() * sizeof(double));
         };
+        deps.stopped = [this](const std::string&, bool again) { runtimeStopped(again); };
         deps.describeSample = [](const std::string& path, SoundFacts& facts) { return sound_files::describe(path, facts); };
         deps.sampleOnsets = [](const std::string& path) { return sound_files::onsets(path); };
         if (!runtime.start({ buffersDir, samplesDir }, std::move(deps), why)) return false;
@@ -712,11 +713,39 @@ struct SpInstance final : AssetLoader
     {
         const double secs = schedAhead(rate, maxFrames);
         ahead.store(secs);
+        postSchedAhead(secs);
+    }
+
+    void postSchedAhead(double secs)
+    {
         runtime.post([this, secs] {
             char ahead[32];
             const auto written = std::to_chars(ahead, ahead + sizeof ahead, secs);
             runtime.eval("SonicPi.sched_ahead = " + std::string(ahead, written.ptr));
         });
+    }
+
+    // RuntimeHost::Deps::stopped callback, called on the runtime's thread after the host module trapped. `again` is
+    // true if RuntimeHost booted a new runtime. The old runtime's runs are gone, so flush the engine's schedules and
+    // free all its nodes (as Stop does, but with no fade), then send the user an error. For a new runtime, call
+    // engineLost() so that it creates its groups and mixer again, and set sched_ahead, the time warp and the host's
+    // tempo and play state on it. RuntimeHost has already logged the trap's reason to the Runtime tab (Deps::log).
+    void runtimeStopped(bool again)
+    {
+        engine.send(osc::Message("/clockwork/sched/flush").addStr("synth"));
+        engine.send(osc::Message("/clockwork/sched/flush").addStr("default"));
+        engine.send(osc::Message("/g_freeAll").addInt(0));
+        error(again ? "The language runtime stopped and has been started again. Code that was running has stopped."
+                    : "The language runtime stopped and could not be started again. Close and reopen the plugin to continue.");
+        if (!again) return;
+        runtime.engineLost();
+        postSchedAhead(ahead.load());
+        runtime.setTimeWarp(warpMs.load());
+        ClockworkClientClock c{};
+        if (!engine.clock(c) || !(c.flags & SC_FLAG_HOST_TIMELINE)) return;
+        runtime.setLinkGrid(c.bpm, c.beat_origin_ntp);
+        if (playingGiven.load(std::memory_order_relaxed))
+            runtime.setLinkPlaying(c.is_playing != 0, c.is_playing ? playBegan() : std::nullopt);
     }
 
     // Ends in the order things depend on each other: the runtime (it sends to the engine), then the engine's
@@ -1302,6 +1331,11 @@ void sp_instance_time_warp(SpInstance* instance, double ms)
     if (!instance || !std::isfinite(ms)) return;
     instance->warpMs.store(ms);
     instance->runtime.setTimeWarp(ms);
+}
+
+void sp_instance_break_runtime(SpInstance* instance)
+{
+    if (instance) instance->runtime.breakForTest();
 }
 
 void sp_instance_stop(SpInstance* instance, int midi_all_notes_off)

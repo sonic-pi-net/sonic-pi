@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Builds and runs runtime/host/runtime_host_check.cpp: the runtime in a native host (runtime/host/runtime_host.h),
-# as a plugin or an app runs it, with no engine. Samples by name, by path and from a folder, and several runtimes at
-# once, each on its own thread. Then runtime/host/sp_instances_check.c: several bare runtimes at once, below any
-# host, each tracing and playing a live session on its own thread exactly as one alone does.
+# run the way a plugin or an app runs it, but with no audio engine. It checks samples by name, by path and from a
+# folder, and several runtimes running at once on separate threads. For the host module it checks that deep
+# nesting raises SystemStackError or SyntaxError, that a program over the memory limit gets NoMemoryError, and that
+# a runtime which traps on an out-of-bounds read is replaced. Then builds and runs
+# runtime/host/sp_instances_check.c, which calls the sp_host.h functions directly, with no RuntimeHost. It runs one
+# runtime per thread on several threads and checks that each one traces and plays a live session exactly as it
+# does with no other threads running. Both programs link the host module's C and runtime/host/sp_module.c, as
+# native hosts do.
 #
 #   scripts/build-runtime.sh --native && scripts/check-runtime-host.sh
 #
@@ -12,30 +17,38 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/build/runtime"
 HOST="$ROOT/runtime/host"
-MRUBY_BUILD_DIR="$ROOT/build/mruby"
+MODULE="$OUT/module"
+MODULE_RT="$MODULE/wasm-rt"
 OSC="$ROOT/../external/supersonic/clockwork/src/vendor/oscpack"
-[ -f "$OUT/runtime_native_irep.c" ] || { echo "no native runtime: scripts/build-runtime.sh --native first" >&2; exit 1; }
-[ -f "$OUT/runtime_irep.c" ] || { echo "no runtime: scripts/build-runtime.sh first" >&2; exit 1; }
+GEN="$OUT/sp-trace.objects"   # object files of the host module's C, compiled by build-runtime.sh --native
+ls "$GEN"/sp_module_gen_*.o > /dev/null 2>&1 || { echo "no host module compiled: scripts/build-runtime.sh --native first" >&2; exit 1; }
+for c in "$MODULE"/sp_module_gen_*.c; do
+  o="$GEN/$(basename "$c" .c).o"
+  { [ "$o" -nt "$c" ] && [ "$o" -nt "$HOST/sp_module_config.h" ]; } || { echo "$(basename "$o") is older than $(basename "$c") or sp_module_config.h: run scripts/build-runtime.sh --native first" >&2; exit 1; }
+done
 [ -f "$OSC/osc/OscTypes.cpp" ] || { echo "no oscpack at $OSC: git submodule update --init --recursive app/external/supersonic" >&2; exit 1; }
 
-# mruby's flags, as build-runtime.sh reads them
-FLAGS="$MRUBY_BUILD_DIR/host/lib/libmruby.flags.mak"
-mruby_flag() { sed -n "s/^MRUBY_$1 = *//p" "$FLAGS" | sed -e "s|\$(MRUBY_PACKAGE_DIR)|$MRUBY_BUILD_DIR/host|g" -e 's/"//g'; }
 EXE=""
 case "$(uname -s 2>/dev/null || echo)" in MINGW*|MSYS*|CYGWIN*) EXE=".exe";; esac
 
+# Compile the host files that native hosts link with the generated C: sp_module.c (sp_host.h implemented over the
+# module), sp_module_rt.c (wasm2c's runtime) and sp_thread.c (the runtime's thread). sp_host_none.c is for
+# sp-instances-check below.
 OBJ="$OUT/runtime-host-check.objects"
 mkdir -p "$OBJ"
-"${CC:-cc}" $(mruby_flag CFLAGS) -O1 -c "$HOST/sp_host.c" -o "$OBJ/sp_host.o"
-"${CC:-cc}" $(mruby_flag CFLAGS) -O1 -c "$OUT/runtime_native_irep.c" -o "$OBJ/runtime_native_irep.o"
-"${CXX:-c++}" -std=c++20 -pthread $(mruby_flag CXXFLAGS) -O1 -I"$OSC" \
+INC="-I$MODULE -I$MODULE_RT -I$HOST"
+for c in sp_module sp_module_rt sp_thread sp_host_none; do
+  "${CC:-cc}" -O1 $INC -c "$HOST/$c.c" -o "$OBJ/$c.o"
+done
+SEAM="$OBJ/sp_module.o $OBJ/sp_module_rt.o $OBJ/sp_thread.o"
+
+"${CXX:-c++}" -std=c++20 -pthread -O1 -I"$HOST" -I"$OSC" \
   "$HOST/runtime_host_check.cpp" "$HOST/runtime_host.cpp" "$HOST/files.cpp" "$HOST/osc_codec.cpp" \
   "$OSC/osc/OscOutboundPacketStream.cpp" "$OSC/osc/OscReceivedElements.cpp" "$OSC/osc/OscTypes.cpp" \
-  "$OBJ/sp_host.o" "$OBJ/runtime_native_irep.o" \
-  $(mruby_flag LDFLAGS) $(mruby_flag LIBS) -o "$OUT/runtime-host-check$EXE"
+  "$GEN"/sp_module_gen_*.o $SEAM -lm -o "$OUT/runtime-host-check$EXE"
 "$OUT/runtime-host-check$EXE" "$ROOT"
 
-"${CC:-cc}" $(mruby_flag CFLAGS) -O1 -c "$OUT/runtime_irep.c" -o "$OBJ/runtime_irep.o"
-"${CC:-cc}" -pthread $(mruby_flag CFLAGS) -O1 "$HOST/sp_instances_check.c" "$OBJ/sp_host.o" "$OBJ/runtime_irep.o" \
-  $(mruby_flag LDFLAGS) $(mruby_flag LIBS) -o "$OUT/sp-instances-check$EXE"
+# sp-instances-check links sp_host_none.o, so its runtimes have no file access.
+"${CC:-cc}" -pthread -O1 -I"$HOST" "$HOST/sp_instances_check.c" "$GEN"/sp_module_gen_*.o $SEAM "$OBJ/sp_host_none.o" \
+  -lm -o "$OUT/sp-instances-check$EXE"
 "$OUT/sp-instances-check$EXE" "$ROOT/../../etc/buffers"

@@ -23,7 +23,8 @@
 #
 # Needs: Visual Studio 2022 or later with the MSVC tools for both architectures; CMake and Ninja; rustup with
 # the aarch64-pc-windows-msvc and x86_64-pc-windows-msvc targets; Ruby with rake; Git for Windows (its bash runs
-# the web's shell scripts); Node 22; and Sonic Pi's submodules (app/external/supersonic, app/web/runtime/mruby).
+# the web's shell scripts); Node 22; and Sonic Pi's submodules (app/external/supersonic, and
+# app/web/runtime/mruby and app/web/runtime/wabt when this script builds the host module).
 # SuperSonic's client is built from app/external/supersonic, which needs `npm ci` there once, and clockwork's
 # browser subsystems (clockwork/scripts/build-web-subsystems.sh: a nightly Rust with wasm32-unknown-unknown, and
 # wasm-bindgen) built once. SUPERSONIC_DIST names a whole SuperSonic web build to use instead.
@@ -39,6 +40,14 @@
 # Without Emscripten the codec is taken as it is from app\web\build\runtime, or from the folder SP_SHARE_DIR names
 # (which is used in place of building it, when set): the `sp_share` artifact of the Web workflow's run for the same
 # commit, or a Mac build's app/web/build/runtime. The same commit, as the link's tables are compiled in.
+#
+# The language runtime is the host module's C (sp_module_gen*.c and .h, and the wasm-rt folder): mruby and the
+# runtime compiled to WebAssembly and translated to C by wasm2c. The plugin compiles that C for each architecture.
+# The C is the same on every platform. If SP_MODULE_DIR is set, this script copies the host module from that
+# folder: use the `host-module` artifact of the Plugin or Web workflow's run for the same commit, or a Mac build's
+# app/web/build/runtime/module. Otherwise it uses app\web\build\runtime\module if a host module is already there.
+# Otherwise, if Emscripten is installed, it runs app/web's scripts/build-runtime.sh --module, which builds mruby
+# and wasm2c first.
 [CmdletBinding()]
 param(
     [ValidateSet('x64', 'arm64')] [string[]] $Arch = @('x64', 'arm64'),
@@ -155,6 +164,18 @@ if (-not $Emcc) {
     }
 }
 
+# Check for the host module's C before the build too. It comes from SP_MODULE_DIR when that is set, else from
+# app\web\build\runtime\module if a host module is already there, else it is built below, which needs Emscripten.
+$ModuleDir = Join-Path $Web 'build\runtime\module'
+function Test-Module([string] $dir) { [bool](Get-ChildItem (Join-Path $dir 'sp_module_gen_*.c') -ErrorAction SilentlyContinue) -and (Test-Path (Join-Path $dir 'sp_module_gen.h') -PathType Leaf) -and (Test-Path (Join-Path $dir 'wasm-rt\wasm-rt.h') -PathType Leaf) }
+if ($env:SP_MODULE_DIR) {
+    if (-not (Test-Module $env:SP_MODULE_DIR)) { Die "no host module (sp_module_gen_*.c, sp_module_gen.h and wasm-rt\wasm-rt.h) in SP_MODULE_DIR ($($env:SP_MODULE_DIR))" }
+} elseif (-not (Test-Module $ModuleDir) -and -not $Emcc) {
+    Die ("no host module in $ModuleDir, the language runtime as C, and no Emscripten to build it with: take the 'host-module' " +
+         "artifact of the Plugin or Web workflow's run for this commit, or a Mac build's app/web/build/runtime/module, and put it " +
+         "there or in a folder SP_MODULE_DIR names; or install Emscripten 4.0.14 (emsdk, as the head of this script says)")
+}
+
 # The environment of Visual Studio's developer prompt for a target, for the length of $body.
 function With-VsEnv([string] $target, [scriptblock] $body) {
     $spec = if ($target -eq $HostArch) { $target } else { "${HostArch}_$target" }
@@ -257,6 +278,23 @@ if ($Emcc) {
     if (-not $env:EMSDK_PYTHON -and $python) { $env:EMSDK_PYTHON = $python.FullName; $ours += 'EMSDK_PYTHON' }
     try {
         Run 'build-runtime.sh --share' { & $Bash -lc "cd '$(Posix $Web)' && scripts/build-runtime.sh --share" | Out-Null }
+        # Build the host module if SP_MODULE_DIR is unset and $ModuleDir has none. build-runtime.sh --module builds
+        # mruby for this machine (its mrbc compiles the runtime's Ruby) and for WebAssembly, then wasm2c, then the
+        # module's C. LD and AR are set to the full paths of MSVC's link.exe and lib.exe, because Git's bash puts
+        # the coreutils link.exe ahead of MSVC's on PATH. The paths are quoted because mruby's build runs its tools
+        # through a shell without quoting them.
+        if (-not $env:SP_MODULE_DIR -and -not (Test-Module $ModuleDir)) {
+            Step 'the host module, with mruby and wasm2c'
+            With-VsEnv $HostArch {
+                $env:LD = '"' + (Get-Command link.exe).Source + '"'
+                $env:AR = '"' + (Get-Command lib.exe).Source + '"'
+                try {
+                    Run 'build-runtime.sh --module' { & $Bash -lc "cd '$(Posix $Web)' && scripts/build-runtime.sh --module" }
+                } finally {
+                    Remove-Item env:LD, env:AR
+                }
+            }
+        }
     } finally {
         $env:PATH = $savedPath
         foreach ($variable in $ours) { Remove-Item "env:$variable" }
@@ -264,6 +302,15 @@ if ($Emcc) {
     $missing = @($ShareFiles | Where-Object { -not (Test-Path (Join-Path $ShareDir $_) -PathType Leaf) })
     if ($missing) { Die "build-runtime.sh --share left no $($missing -join ' or ') in $ShareDir" }
 }
+# Copy the host module from SP_MODULE_DIR to $ModuleDir, where the plugin's build.rs reads it.
+if ($env:SP_MODULE_DIR -and ((Resolve-Path $env:SP_MODULE_DIR).Path -ne (Resolve-Path $ModuleDir -ErrorAction SilentlyContinue).Path)) {
+    Step "the host module, from $($env:SP_MODULE_DIR)"
+    if (Test-Path $ModuleDir) { Remove-Item -Recurse -Force $ModuleDir }
+    New-Item -ItemType Directory -Force $ModuleDir | Out-Null
+    Copy-Item (Join-Path $env:SP_MODULE_DIR 'sp_module_gen*') $ModuleDir
+    Copy-Item -Recurse (Join-Path $env:SP_MODULE_DIR 'wasm-rt') $ModuleDir
+}
+if (-not (Test-Module $ModuleDir)) { Die "no host module in $ModuleDir (sp_module_gen_*.c, sp_module_gen.h and wasm-rt\wasm-rt.h)" }
 
 # ── The page ────────────────────────────────────────────────────────────────
 Step 'the tutorial'
@@ -310,28 +357,16 @@ $Binaries = @{}
 foreach ($a in $Arch) {
     $t = $Targets[$a]
     With-VsEnv $t.Vs {
-        # mruby, built by MSVC for this architecture, and the runtime's bytecode from it (the same for both)
-        $mruby = Join-Path $Web "build\mruby-msvc-$a"
-        Step "mruby for $a"
-        # Git's bash has a link.exe of its own (coreutils) ahead of MSVC's, and mruby's toolchain runs its tools
-        # through a shell unquoted: so both by their full paths, quoted.
-        $env:LD = '"' + (Get-Command link.exe).Source + '"'
-        $env:AR = '"' + (Get-Command lib.exe).Source + '"'
-        $env:SP_MRUBY_BUILD_DIR = Posix $mruby
-        Run 'build-runtime.sh --bytecode' { & $Bash -lc "cd '$(Posix $Web)' && scripts/build-runtime.sh --bytecode" }
-        Remove-Item env:LD, env:AR, env:SP_MRUBY_BUILD_DIR
-
         Step "the plugin for $a ($($t.Triple))"
         Run "rustup target add $($t.Triple)" { rustup target add $t.Triple | Out-Null }
         # Ninja, not the Visual Studio generator: build.rs reads Clockwork's flags from compile_commands.json,
         # which only a Makefile or Ninja generator writes. vcvarsall has chosen the compiler for this target.
         $env:CMAKE_GENERATOR = 'Ninja'
-        $env:SONIC_PI_MRUBY = Join-Path $mruby 'host'
         $env:VST3_PLUGINTERFACES_INCLUDE_DIR = $Vst3
         Push-Location $Here
         try {
             Run 'cargo build' { cargo build --release --target $t.Triple }
-            # Run the tests in the build's environment, so cargo reuses what it built (the engine, the mruby link) and
+            # Run the tests in the build's environment, so cargo reuses what it built (the engine, the host module) and
             # only builds the tests. The offline tests count time in rendered frames, so a slow machine gives the same
             # results. The live tests (test/sound.rs) render in real time, so we run them on a developer's machine.
             if ($Test -and ($a -eq $HostArch -or $HostArch -eq 'arm64')) {

@@ -1,6 +1,6 @@
 # Sonic Pi Plugin (app/plugin): built from a clean checkout.
 #
-# The plugin is four things built together: Sonic Pi's runtime (app/web/runtime, as a native library), the page
+# The plugin is four things built together: Sonic Pi's runtime (app/web/runtime, as the host module's C), the page
 # it shows (app/web), the engine (app/external/supersonic, compiled into the plugin) and SuperSonic's JavaScript
 # client, which the page uses to read the engine's memory. The client has to be the engine's own, so it is built
 # here from the same checkout as the engine and not taken from a release.
@@ -96,14 +96,61 @@ jobs:
           name: plugin-logs
           path: ~/Library/Logs/Sonic Pi/
 
+  # Builds the host module's C with app/web/scripts/build-runtime.sh --module: mruby and the language runtime
+  # compiled to WebAssembly, then translated to C by wasm2c. The C is the same on every platform, so this job
+  # builds it once and the Windows jobs download and compile it. The Mac jobs build it themselves in the
+  # plugin-mac-page action, which runs all of build-runtime.sh. On a release tag the mruby cache is not used, so
+  # everything a release signs is built from the tagged commit.
+  module:
+    name: host module
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: app/web
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          submodules: recursive   # app/web/runtime/mruby and app/web/runtime/wabt
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
+        with:
+          ruby-version: "3.2"     # rake builds mruby
+      - name: Install Emscripten ${{ env.WEB_EMSDK_VERSION }}
+        # install the pinned version from the emsdk repository, the same way web.yml does
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$WEB_EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$WEB_EMSDK_VERSION"
+          echo "$RUNNER_TEMP/emsdk/upstream/emscripten" >> "$GITHUB_PATH"
+      - id: pins
+        run: echo "mruby=$(git rev-parse HEAD:app/web/runtime/mruby)" >> "$GITHUB_OUTPUT"
+      - name: Cache mruby
+        if: ${{ !startsWith(github.ref, 'refs/tags/plugin-v') }}
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: app/web/build/mruby   # relative to the repository root: actions ignore the run steps' working directory
+          # the key covers every input to the mruby build (FROM in scripts/build-runtime.sh), including runtime/mrbgems
+          key: mruby-wasm-${{ steps.pins.outputs.mruby }}-${{ env.WEB_EMSDK_VERSION }}-${{ hashFiles('app/web/runtime/build_config.rb', 'app/web/runtime/mruby-patches/**', 'app/web/runtime/mrbgems/**') }}
+      - name: Build the host module
+        run: scripts/build-runtime.sh --module
+      - name: Upload the host module's C
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: host-module
+          path: |
+            app/web/build/runtime/module/*.c
+            app/web/build/runtime/module/*.h
+            app/web/build/runtime/module/wasm-rt/
+          if-no-files-found: error
+
   # Builds the Windows plugin with scripts/build-windows.ps1, as on a developer's machine: the tutorial, the page,
-  # SuperSonic's JavaScript client (the page in the plugin doesn't run the wasm engine), the share link codec, mruby
-  # (built with MSVC for each architecture) and the plugin. mruby's build runs the mrbc it has just built, so each
-  # architecture's mruby has to be built on a machine that can run that architecture. x64 Windows can't run arm64
-  # code, but Arm64 Windows can run x64 code. So the x64 runner builds only the x64 plugin, and the Arm64 runner
-  # builds both, in the same layout as a release (Contents\x86_64-win and Contents\arm64-win).
+  # SuperSonic's JavaScript client (the page in the plugin doesn't run the wasm engine), the share link codec and the
+  # plugin, with the host module's C from the module job. x64 Windows can't run arm64 code, but Arm64 Windows can run
+  # x64 code. So the x64 runner builds only the x64 plugin, and the Arm64 runner builds both, in the same layout as a
+  # release (Contents\x86_64-win and Contents\arm64-win).
   windows:
     name: build · Windows (${{ matrix.runner }})
+    needs: module
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 150
     strategy:
@@ -137,6 +184,12 @@ jobs:
       - name: WebView2
         run: app/plugin/scripts/ci-webview2.ps1
 
+      - name: Download the host module's C
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: host-module
+          path: app/web/build/runtime/module
+
       # -Test runs the library's unit tests and the offline tests inside the build script, in the same environment
       # as the build, for each architecture this runner can run. The offline tests count time in rendered frames, so
       # their results don't depend on the runner's speed. The live tests (test/sound.rs) and the test host
@@ -152,14 +205,13 @@ jobs:
         run: scripts/ci-pluginval-windows.sh "dist/Sonic Pi.vst3"
 
       # upload-artifact needs one folder above every file it uploads, and the plugin's logs are on C: while the
-      # workspace (and mruby's build log) is on D:, so the logs are copied into one folder first.
+      # workspace is on D:, so the logs are copied into one folder first.
       - name: Gather the plugin's own logs, on a failure
         if: failure()
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/plugin-logs"
           cp -R ~/AppData/Local/"Sonic Pi"/Logs/. "$RUNNER_TEMP/plugin-logs/" || echo "no plugin logs"
-          cp app/web/build/runtime/mruby-build.log "$RUNNER_TEMP/plugin-logs/" || echo "no mruby build log"
       - name: The plugin's own logs, on a failure
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -172,15 +224,16 @@ jobs:
   # while a test is red. It then runs in the release environment, which waits for a reviewer's approval and is the
   # only place that can sign as Sonic Pi Ltd. Signing uses Azure Artifact Signing, signed in with the short-lived
   # token GitHub gives the job, so no secret is stored. It builds the release bundle (x64 and arm64) the same way the
-  # windows job does, but without reusing an earlier run's mruby, so everything it signs is built from the tagged
-  # commit. Then it signs the bundle, the installer and the installer's uninstaller, and attests the installer:
+  # windows job does, using the host module from the module job. On a tag the module job does not use the mruby
+  # cache, so everything this job signs is built from the tagged commit. Then it signs the bundle, the installer and
+  # the installer's uninstaller, and attests the installer:
   #   gh attestation verify <installer> --repo sonic-pi-net/sonic-pi
   # Anyone signed in to GitHub can download this repository's artifacts, so it uploads the installer only encrypted
   # to the release key (scripts/seal-release.sh says how to open it).
   release-windows:
     name: release · Windows
     if: startsWith(github.ref, 'refs/tags/plugin-v')
-    needs: [lockdown, windows]
+    needs: [lockdown, windows, module]
     runs-on: windows-11-arm
     timeout-minutes: 150
     environment: release
@@ -222,11 +275,15 @@ jobs:
           rust-nightly: ${{ env.RUST_NIGHTLY }}
           wasm-bindgen: ${{ env.WASM_BINDGEN_VERSION }}
           share-emsdk: ${{ env.WEB_EMSDK_VERSION }}
-          cache-mruby: "false"
       - name: WebView2
         run: app/plugin/scripts/ci-webview2.ps1
 
 
+      - name: Download the host module's C
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: host-module
+          path: app/web/build/runtime/module
       - name: Build, test, sign and package
         working-directory: app/plugin
         env:
@@ -267,7 +324,6 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/plugin-logs"
           cp -R ~/AppData/Local/"Sonic Pi"/Logs/. "$RUNNER_TEMP/plugin-logs/" || echo "no plugin logs"
-          cp app/web/build/runtime/mruby-build.log "$RUNNER_TEMP/plugin-logs/" || echo "no mruby build log"
       - name: The plugin's own logs, on a failure
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

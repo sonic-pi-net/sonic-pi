@@ -23,56 +23,10 @@
 #include <regex>
 #include <set>
 
-#include <mruby.h>
-#include <mruby/array.h>
-#include <mruby/compile.h>
-#include <mruby/error.h>
-#include <mruby/string.h>
-#include <mruby/variable.h>
-
 #include "files.h"
 
-// The seam shared with the web build (app/web/runtime/host/sp_host.c): each call acts on the calling thread's runtime.
-extern "C" {
-struct sp_host;
-sp_host* sp_open(void);
-void sp_close(sp_host* h);
-void sp_set_user(void* user);
-void* sp_user(void* mrb);
-int sp_install_table(const char* source, const uint8_t* bytes, int len);
-int sp_set_samples_dir(const char* dir);
-int sp_install_sample(const char* path, int num_frames, int num_chans, int sample_rate, const double* onsets, int num_onsets);
-const char* sp_version(void);
-void* sp_mrb_state(void);
-int sp_live_boot(void);
-int sp_run_group(const char* code, double now, int group);
-void sp_stop_group(int group, double fade, double now);
-void sp_stop_run(int job, double fade, double now);
-void sp_group_under(int group, int parent);
-double sp_tick(double now);
-void sp_set_link_bpm(double bpm, double at);
-void sp_set_link_grid(double bpm, double at, double beat);
-void sp_set_link_playing(int playing, double now, double since);
-void sp_cue(const char* address, const char* nums, double now);
-void sp_gamepad(const char* address, const char* vals, double now);
-double sp_set_time_warp(double seconds);
-double sp_sched_ahead(void);
-void sp_hold(double seconds);
-const double* sp_process_table(double now);
-int sp_process_table_len(void);
-double sp_table_changes_at(double now);
-void sp_stop_job(int job);
-void sp_stop_all(void);
-void sp_silence(double fade, double since, double now);
-void sp_engine_lost(void);
-const uint8_t* sp_out_ptr(void);
-int sp_out_len(void);
-const char* sp_synthdef_for(const char* name, int fx);
-int sp_buffer_for(const char* file);
-void sp_gc_when_idle(void);
-int sp_gc_step(void);
-double sp_gc_interrupted(void);
-}
+#include "sp_host.h"   // the runtime's C API: each function acts on the calling thread's runtime
+#include "sp_thread.h"
 
 namespace SonicPi
 {
@@ -92,12 +46,6 @@ const struct { const char* source; const char* file; } TABLES[] = {
     { "dark_pink", "rand-stream-dark-pink.wav" },
     { "perlin", "rand-stream-perlin.wav" },
 };
-
-// The runtime the interpreter calling a native hook belongs to.
-RuntimeHost* runtimeOf(mrb_state* mrb)
-{
-    return static_cast<RuntimeHost*>(sp_user(mrb));
-}
 
 uint32_t le32(const uint8_t* p) { return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24); }
 int32_t be32(const uint8_t* p) { return int32_t((uint32_t(p[0]) << 24) | (uint32_t(p[1]) << 16) | (uint32_t(p[2]) << 8) | uint32_t(p[3])); }
@@ -164,93 +112,13 @@ std::optional<SoundRecord> readSoundRecord(const uint8_t* p, uint32_t size)
     return r;
 }
 
-// ── Native hooks (lib/sonic_pi/native.rb) ───────────────────────────────────
-
-// Native.has_files? -> true: this host reads files (lib/sonic_pi/native.rb asks before using any of the below)
-static mrb_value native_has_files(mrb_state*, mrb_value) { return mrb_true_value(); }
-
-// Native.describe_sample(path) -> [frames, channels, rate] or nil
-static mrb_value native_describe_sample(mrb_state* mrb, mrb_value)
-{
-    const char* path;
-    mrb_get_args(mrb, "z", &path);
-    SoundFacts facts;
-    RuntimeHost* runtime = runtimeOf(mrb);
-    if (!runtime || !runtime->describeSample(path, facts)) return mrb_nil_value();
-    mrb_value a = mrb_ary_new_capa(mrb, 3);
-    mrb_ary_push(mrb, a, mrb_int_value(mrb, static_cast<mrb_int>(facts.frames)));
-    mrb_ary_push(mrb, a, mrb_int_value(mrb, facts.channels));
-    mrb_ary_push(mrb, a, mrb_int_value(mrb, facts.sampleRate));
-    return a;
-}
-
-// Native.list_sound_files(dir, recursive) -> [paths] or nil when not a directory
-static mrb_value native_list_sound_files(mrb_state* mrb, mrb_value)
-{
-    const char* dir;
-    mrb_bool recursive = FALSE;
-    mrb_get_args(mrb, "z|b", &dir, &recursive);
-    if (!files::isDirectory(dir)) return mrb_nil_value();
-    const auto found = files::soundFilesIn(dir, recursive != 0);
-    mrb_value a = mrb_ary_new_capa(mrb, static_cast<mrb_int>(found.size()));
-    for (const auto& f : found)
-        mrb_ary_push(mrb, a, mrb_str_new_cstr(mrb, f.c_str()));
-    return a;
-}
-
-// Native.list_synthdefs(dir) -> [paths] of the .scsyndef files in dir and its folders, or nil when not a directory
-static mrb_value native_list_synthdefs(mrb_state* mrb, mrb_value)
-{
-    const char* dir;
-    mrb_get_args(mrb, "z", &dir);
-    if (!files::isDirectory(dir)) return mrb_nil_value();
-    const auto found = files::synthdefsIn(dir);
-    mrb_value a = mrb_ary_new_capa(mrb, static_cast<mrb_int>(found.size()));
-    for (const auto& f : found)
-        mrb_ary_push(mrb, a, mrb_str_new_cstr(mrb, f.c_str()));
-    return a;
-}
-
-// Native.read_file(path) -> the file's text, or nil when it is not there (~ expands to the home folder)
-static mrb_value native_read_file(mrb_state* mrb, mrb_value)
-{
-    const char* path;
-    mrb_get_args(mrb, "z", &path);
-    const std::string p = expandUserPath(path);
-    if (!files::isFile(p)) return mrb_nil_value();
-    const std::string text = files::readTextFile(p);
-    return mrb_str_new(mrb, text.data(), static_cast<mrb_int>(text.size()));
-}
-
-// Native.expand_path(path) -> the path as the host knows it: ~ expanded, separators as "/", trailing slashes
-// dropped (a folder named with one is the same folder), so one spelling keys the runtime's tables
-static mrb_value native_expand_path(mrb_state* mrb, mrb_value)
-{
-    const char* path;
-    mrb_get_args(mrb, "z", &path);
-    const std::string p = expandUserPath(path);
-    return mrb_str_new(mrb, p.data(), static_cast<mrb_int>(p.size()));
-}
-
-// Native.sample_onsets(path) -> [seconds...] as the host's detector finds them, or nil when the file cannot be read
-static mrb_value native_sample_onsets(mrb_state* mrb, mrb_value)
-{
-    const char* path;
-    mrb_get_args(mrb, "z", &path);
-    RuntimeHost* runtime = runtimeOf(mrb);
-    const std::vector<double>* found = runtime ? runtime->sampleOnsets(path) : nullptr;
-    if (!found) return mrb_nil_value();
-    mrb_value a = mrb_ary_new_capa(mrb, static_cast<mrb_int>(found->size()));
-    for (double t : *found) mrb_ary_push(mrb, a, mrb_float_value(mrb, t));
-    return a;
-}
-
 bool RuntimeHost::describeSample(const std::string& path, SoundFacts& facts)
 {
     return m_deps.describeSample && m_deps.describeSample(path, facts);
 }
 
-// Found once per file for the session: the sample is the same file next time.
+// Caches each file's onsets in m_onsets until this RuntimeHost is destroyed. Returns nullptr if Deps::sampleOnsets is
+// unset or returns nullopt.
 const std::vector<double>* RuntimeHost::sampleOnsets(const std::string& path)
 {
     auto it = m_onsets.find(path);
@@ -263,20 +131,93 @@ const std::vector<double>* RuntimeHost::sampleOnsets(const std::string& path)
     return &it->second;
 }
 
-void RuntimeHost::installNativeHooks()
+// ── File access for SonicPi::Native (sp_host.h) ─────────────────────────────
+// The runtime calls these on the runtime thread, from inside a call into the runtime. hostDescribeSample() writes
+// to `facts`. The others store their result (paths, text or onsets) in m_hostResult and return its size in bytes, or
+// -1 on failure; the runtime then calls hostTake() to copy it.
+
+bool RuntimeHost::hostDescribeSample(const char* path, int64_t facts[3])
 {
-    auto* mrb = static_cast<mrb_state*>(sp_mrb_state());
-    if (!mrb) return;
-    struct RClass* sonic_pi = mrb_module_get(mrb, "SonicPi");
-    struct RClass* native = mrb_define_module_under(mrb, sonic_pi, "Native");
-    mrb_define_module_function(mrb, native, "has_files?", native_has_files, MRB_ARGS_NONE());
-    mrb_define_module_function(mrb, native, "describe_sample", native_describe_sample, MRB_ARGS_REQ(1));
-    mrb_define_module_function(mrb, native, "list_sound_files", native_list_sound_files, MRB_ARGS_ARG(1, 1));
-    mrb_define_module_function(mrb, native, "list_synthdefs", native_list_synthdefs, MRB_ARGS_REQ(1));
-    mrb_define_module_function(mrb, native, "read_file", native_read_file, MRB_ARGS_REQ(1));
-    mrb_define_module_function(mrb, native, "expand_path", native_expand_path, MRB_ARGS_REQ(1));
-    mrb_define_module_function(mrb, native, "sample_onsets", native_sample_onsets, MRB_ARGS_REQ(1));
+    SoundFacts found;
+    if (!describeSample(path, found)) return false;
+    facts[0] = found.frames;
+    facts[1] = found.channels;
+    facts[2] = found.sampleRate;
+    return true;
 }
+
+// Stores the paths in `found` in m_hostResult, each followed by a NUL. Returns the size in bytes.
+int32_t RuntimeHost::storePathList(const std::vector<std::string>& found)
+{
+    m_hostResult.clear();
+    for (const auto& f : found) m_hostResult.append(f).push_back('\0');
+    return int32_t(m_hostResult.size());
+}
+
+int32_t RuntimeHost::hostListSoundFiles(const char* dir, bool recursive)
+{
+    if (!files::isDirectory(dir)) return -1;
+    return storePathList(files::soundFilesIn(dir, recursive));
+}
+
+int32_t RuntimeHost::hostListSynthdefs(const char* dir)
+{
+    if (!files::isDirectory(dir)) return -1;
+    return storePathList(files::synthdefsIn(dir));
+}
+
+// Reads the text file at expandUserPath(path) into m_hostResult. Returns its size, or -1 if there is no such file.
+int32_t RuntimeHost::hostReadFile(const char* path)
+{
+    const std::string p = expandUserPath(path);
+    if (!files::isFile(p)) return -1;
+    m_hostResult = files::readTextFile(p);
+    return int32_t(m_hostResult.size());
+}
+
+// Stores expandUserPath(path) in m_hostResult and returns its size.
+int32_t RuntimeHost::hostExpandPath(const char* path)
+{
+    m_hostResult = expandUserPath(path);
+    return int32_t(m_hostResult.size());
+}
+
+int32_t RuntimeHost::hostSampleOnsets(const char* path)
+{
+    const std::vector<double>* found = sampleOnsets(path);
+    if (!found) return -1;
+    m_hostResult.assign(reinterpret_cast<const char*>(found->data()), found->size() * sizeof(double));
+    return int32_t(m_hostResult.size());
+}
+
+void RuntimeHost::hostTake(void* into, int32_t size)
+{
+    if (size > 0) std::memcpy(into, m_hostResult.data(), std::min(size_t(size), m_hostResult.size()));
+}
+
+} // namespace SonicPi
+
+// The sp_host_* functions declared in sp_host.h. `host` is the RuntimeHost that boot() passed to sp_set_user().
+// callHost() returns `fallback` if `host` is null or fn throws, so no C++ exception propagates into the C caller.
+using SonicPi::RuntimeHost;
+template <typename Fn>
+static int32_t callHost(void* host, int32_t fallback, Fn fn) noexcept
+{
+    try { return host ? fn(*static_cast<RuntimeHost*>(host)) : fallback; } catch (...) { return fallback; }
+}
+extern "C" {
+int sp_host_has_files(void* host) { return host ? 1 : 0; }
+int sp_host_describe_sample(void* host, const char* path, int64_t facts[3]) { return callHost(host, 0, [&](RuntimeHost& r) { return r.hostDescribeSample(path, facts) ? 1 : 0; }); }
+int32_t sp_host_list_sound_files(void* host, const char* dir, int recursive) { return callHost(host, -1, [&](RuntimeHost& r) { return r.hostListSoundFiles(dir, recursive != 0); }); }
+int32_t sp_host_list_synthdefs(void* host, const char* dir) { return callHost(host, -1, [&](RuntimeHost& r) { return r.hostListSynthdefs(dir); }); }
+int32_t sp_host_read_file(void* host, const char* path) { return callHost(host, -1, [&](RuntimeHost& r) { return r.hostReadFile(path); }); }
+int32_t sp_host_expand_path(void* host, const char* path) { return callHost(host, -1, [&](RuntimeHost& r) { return r.hostExpandPath(path); }); }
+int32_t sp_host_sample_onsets(void* host, const char* path) { return callHost(host, -1, [&](RuntimeHost& r) { return r.hostSampleOnsets(path); }); }
+void sp_host_take(void* host, void* into, int32_t size) { callHost(host, 0, [&](RuntimeHost& r) { r.hostTake(into, size); return 0; }); }
+}
+
+namespace SonicPi
+{
 
 // ── Lifecycle ───────────────────────────────────────────────────────────────
 
@@ -299,13 +240,25 @@ bool RuntimeHost::start(const Paths& paths, Deps deps, std::string* err)
     if (m_deps.stepped && m_deps.now) m_steppedNow = m_deps.now();
     m_samplesDir = files::runtimePath(paths.samples);
     while (!m_samplesDir.empty() && m_samplesDir.back() == '/') m_samplesDir.pop_back();
+    m_paths = paths;
     std::promise<std::string> booted;
     auto result = booted.get_future();
-    m_thread = std::thread([this, paths, &booted] { threadMain(paths, &booted); });
+    auto* body = new std::function<void()>([this, &booted] { threadMain(&booted); });
+    m_thread = sp_thread_start([](void* p) {
+        const std::unique_ptr<std::function<void()>> run(static_cast<std::function<void()>*>(p));
+        (*run)();
+    }, body);
+    if (!m_thread)
+    {
+        delete body;
+        if (err) *err = "no thread for the language runtime";
+        return false;
+    }
     const std::string why = result.get();
     if (why.empty()) return true;
     if (err) *err = why;
-    m_thread.join();
+    sp_thread_join(m_thread);
+    m_thread = nullptr;
     return false;
 }
 
@@ -320,9 +273,9 @@ bool RuntimeHost::boot(const Paths& paths, std::string* err)
         return false;
     }
     sp_set_user(this);
+    if (m_deps.memoryLimit) sp_limit_memory(m_deps.memoryLimit);
     sp_gc_when_idle();
     m_version = sp_version();
-    installNativeHooks();
     for (const auto& t : TABLES)
     {
         const auto bytes = files::readFile(paths.buffers + "/" + t.file);
@@ -361,7 +314,8 @@ void RuntimeHost::stop()
         m_quit = true;
     }
     m_wake.release();
-    if (m_thread.joinable()) m_thread.join();
+    if (m_thread) sp_thread_join(m_thread);
+    m_thread = nullptr;
 }
 
 void RuntimeHost::post(std::function<void()> fn)
@@ -406,11 +360,45 @@ void RuntimeHost::timeMoved(double now)
     if (now >= m_wakeAt.load(std::memory_order_relaxed) && !m_wakeSaid.exchange(true)) m_wake.release();
 }
 
-void RuntimeHost::threadMain(Paths paths, std::promise<std::string>* booted)
+// Returns false if sp_fault() is null: the host module has not trapped. Otherwise abandons the runtime with
+// sp_abandon(), clears m_queue and the run state, boots a new runtime on this thread, calls Deps::state(false) and
+// Deps::stopped(why, again), and returns true.
+bool RuntimeHost::replaceStopped()
+{
+    const char* fault = sp_fault();
+    if (!fault) return false;
+    const std::string why = fault;
+    sp_abandon(m_host);
+    m_host = nullptr;
+    m_queue.clear();
+    m_synthdefs.clear();
+    m_running = false;
+    m_t0.reset();
+    m_expectedWake.reset();
+    m_tableAt.reset();
+    m_nextWake.reset();
+    m_tickAt = NEVER;
+    m_stops = 0;
+    m_lead = 0.0;
+    disarm();
+    std::string err;
+    const bool again = boot(m_paths, &err);
+    if (!again && m_host)
+    {
+        sp_close(m_host);
+        m_host = nullptr;
+    }
+    if (m_deps.log) m_deps.log("runtime: stopped: " + why + (again ? "; another started in its place" : "; another did not start: " + err));
+    if (m_deps.state) m_deps.state(false);
+    if (m_deps.stopped) m_deps.stopped(why, again);
+    return true;
+}
+
+void RuntimeHost::threadMain(std::promise<std::string>* booted)
 {
     {
         std::string why;
-        const bool ok = boot(paths, &why);
+        const bool ok = boot(m_paths, &why);
         booted->set_value(ok ? std::string() : why.empty() ? "the language runtime did not boot" : why);
         if (!ok)
         {
@@ -434,8 +422,12 @@ void RuntimeHost::threadMain(Paths paths, std::promise<std::string>* booted)
             if (m_quit) return;
             cmds.swap(m_commands);
         }
+        // Check for a trap after each command, so that the commands after it run in the new runtime.
         for (auto& c : cmds)
+        {
             c();
+            replaceStopped();
+        }
         // The tick that is due, by the engine's clock. Looked at here as well as in timeMoved: the clock may have
         // passed a wake time in the moment before it was armed.
         if (!m_deps.stepped && m_deps.now && m_deps.now() >= m_wakeAt.load())
@@ -444,6 +436,7 @@ void RuntimeHost::threadMain(Paths paths, std::promise<std::string>* booted)
             if (m_tableAt && m_deps.now() >= *m_tableAt && m_deps.now() < m_tickAt) tableMoved();
             else if (m_running) tick();
             else disarm();   // nothing to tick: no wake left over to spin on
+            replaceStopped();
             continue;
         }
         // Nothing to do until a command is posted or the clock reaches the wake time: the time the collector gets
@@ -453,6 +446,7 @@ void RuntimeHost::threadMain(Paths paths, std::promise<std::string>* booted)
         while (!m_wake.try_acquire())
         {
             if (sp_gc_step()) continue;
+            if (replaceStopped()) break;   // sp_gc_step() can trap the module too
             m_wake.acquire();
             break;
         }
@@ -1014,19 +1008,21 @@ std::string RuntimeHost::synthdefFor(const std::string& name, bool fx)
     return s ? s : "";
 }
 
+uint64_t RuntimeHost::memory()
+{
+    std::promise<uint64_t> size;
+    post([&size] { size.set_value(sp_memory()); });
+    return size.get_future().get();
+}
+
+void RuntimeHost::breakForTest()
+{
+    post([] { sp_test_fault(); });
+}
+
 void RuntimeHost::eval(const std::string& code)
 {
-    auto* mrb = static_cast<mrb_state*>(sp_mrb_state());
-    if (!mrb) return;
-    const int ai = mrb_gc_arena_save(mrb);
-    mrb_load_string(mrb, code.c_str());
-    if (mrb->exc)
-    {
-        mrb_value msg = mrb_funcall(mrb, mrb_obj_value(mrb->exc), "inspect", 0);
-        if (m_deps.log) m_deps.log(std::string("runtime: eval failed: ") + mrb_str_to_cstr(mrb, msg));
-        mrb->exc = nullptr;
-    }
-    mrb_gc_arena_restore(mrb, ai);
+    if (const char* error = sp_eval(code.c_str()); error && m_deps.log) m_deps.log(std::string("runtime: eval failed: ") + error);
 }
 
 } // namespace SonicPi

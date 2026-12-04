@@ -23,7 +23,7 @@
 # release a bundle that does. A build without --test takes real licences only. --test-key is the same build without
 # the tests being run: to try in a DAW with a licence signed by the test key.
 #
-# Needs the web's native runtime (app/web: scripts/build-runtime.sh --native)
+# Needs the host module built first (in app/web: scripts/build-runtime.sh --module)
 # and Sonic Pi's SuperSonic checked out (app/external/supersonic).
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -60,18 +60,9 @@ fi
 
 LIB="$HERE/target/release/libsonic_pi_plugin.dylib"
 if [ "$UNIVERSAL" = 1 ]; then
-    # mruby once more, for the architecture this machine is not, and the two joined: its build cannot make both at
-    # once (it runs the preprocessor alone, which takes one architecture)
-    MRUBY="$WEB/build/mruby"
-    case "$(uname -m)" in arm64) OTHER=x86_64 ;; *) OTHER=arm64 ;; esac
-    ( cd "$WEB" && SP_MRUBY_ARCHS="$OTHER" SP_MRUBY_BUILD_DIR="$MRUBY-$OTHER" scripts/build-runtime.sh --native )
-    rm -rf "$MRUBY-universal"
-    mkdir -p "$MRUBY-universal/host/lib"
-    cp -R "$MRUBY/host/include" "$MRUBY-universal/host/include"
-    cp "$MRUBY/host/lib/libmruby.flags.mak" "$MRUBY-universal/host/lib/"
-    lipo -create "$MRUBY/host/lib/libmruby.a" "$MRUBY-$OTHER/host/lib/libmruby.a" -output "$MRUBY-universal/host/lib/libmruby.a"
-    export SONIC_PI_MRUBY="$MRUBY-universal/host"
-    # the engine's C++ for both architectures at once, with the options .cargo/config.toml gives every build
+    # The language runtime is the host module's C (app/web/build/runtime/module). build.rs compiles it once for
+    # each target in the loop below. The engine's C++ is built for both architectures at once: take the CMake
+    # arguments that .cargo/config.toml sets for every build and add CMAKE_OSX_ARCHITECTURES.
     ARGS="$(sed -n 's/^CLOCKWORK_SYS_CMAKE_ARGS = "\(.*\)"$/\1/p' "$HERE/.cargo/config.toml")"
     [ -n "$ARGS" ] || { echo "no CLOCKWORK_SYS_CMAKE_ARGS in .cargo/config.toml" >&2; exit 1; }
     export CLOCKWORK_SYS_CMAKE_ARGS="$ARGS -DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"

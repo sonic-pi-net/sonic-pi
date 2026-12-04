@@ -2,7 +2,8 @@
 // Sonic Pi's runtime in a native host (runtime_host.h) with no engine: what it sends and what it asks to have loaded
 // are kept and checked. Every runtime here is in stepped mode, so the check moves time itself and never waits on a
 // clock. Covers samples by name, by path and from a folder (lib/sonic_pi/native.rb), several runtimes at once on
-// their own threads, and the timing of what a stepped runtime sends.
+// their own threads, the bundle times a stepped runtime sends, and the host module's limits: programs that nest too
+// deep or allocate past the memory limit, and a module trap, after which RuntimeHost boots a new runtime.
 //
 //   runtime-host-check <app/web>     (scripts/check-runtime-host.sh builds and runs it)
 #ifndef _WIN32
@@ -11,6 +12,7 @@
 #include "files.h"
 #include "osc_codec.h"
 #include "runtime_host.h"
+#include "sp_host.h"
 
 #include <algorithm>
 #include <clocale>
@@ -65,6 +67,8 @@ struct Host final : AssetLoader
     std::vector<std::vector<uint8_t>> raw;                // every packet sent, as bytes
     std::vector<std::string> lates;                       // what each sound said to have left late waited on (Deps::late)
     double steppedFrom = 0.0;                             // the runtime's starting time (NTP seconds)
+    uint64_t memoryLimit = 0;                             // copied to Deps::memoryLimit; 0 keeps the default
+    std::vector<std::pair<std::string, bool>> stops;      // one entry per Deps::stopped call: its `why` and `again`
     std::atomic<bool> defsReady{ true };                  // false: no synthdef has loaded yet, so sounds wait
     RuntimeHost runtime;
 
@@ -86,6 +90,11 @@ struct Host final : AssetLoader
         RuntimeHost::Deps deps;
         deps.stepped = true;
         deps.now = [from = steppedFrom] { return from; };
+        deps.memoryLimit = memoryLimit;
+        deps.stopped = [this](const std::string& why, bool again) {
+            std::lock_guard<std::mutex> lk(mutex);
+            stops.emplace_back(why, again);
+        };
         deps.loader = this;
         deps.send = [this](const std::vector<uint8_t>& bytes) {
             osc::Packet p;
@@ -712,6 +721,98 @@ int main(int argc, char** argv)
             nested.runtime.advanceTo(kSteppedFrom + 5.0);
             check("stopGroup(5) stops group 5", heard(60) == stoppedAt, std::to_string(heard(60) - stoppedAt) + " of 60 after 5 stopped");
             nested.runtime.stop();
+        }
+    }
+
+    // ── Host module: call depth, memory limit and traps ──
+    check("sp_fenced() returns 1: this build runs the runtime in the host module", sp_fenced() == 1);
+    if (sp_fenced())
+    {
+        const auto outputHas = [](Host& h, const std::string& part) {
+            std::lock_guard<std::mutex> lk(h.mutex);
+            return std::any_of(h.said.begin(), h.said.end(), [&](const std::string& s) { return s.find(part) != std::string::npos; });
+        };
+        const auto errorsOf = [](Host& h) {
+            std::lock_guard<std::mutex> lk(h.mutex);
+            return listed(h.errors);
+        };
+        // Deep nesting: mruby must raise SystemStackError (or SyntaxError from eval) before the module reaches
+        // SP_MODULE_CALL_DEPTH and traps, so the program can rescue the error and the run continues. The runtime's
+        // thread (sp_thread.h) has the stack that depth needs.
+        const struct { const char* what; const char* code; const char* expect; } deep[] = {
+            { "unbounded recursion through a block",
+              "f = lambda { |n| [1].each { f.call(n + 1) } }\nbegin\n  f.call(0)\nrescue SystemStackError\n  puts 'too deep'\nend\nplay 60\n", "too deep" },
+            { "inspect on an array nested 3,000 deep",
+              "a = []\n3000.times { a = [a] }\nbegin\n  a.inspect\nrescue SystemStackError\n  puts 'too deep'\nend\nplay 60\n", "too deep" },
+            { "eval of 3,000 nested brackets",
+              "begin\n  eval('[' * 3000 + ']' * 3000)\nrescue SyntaxError => e\n  puts e.message\nend\nplay 60\n", "nesting too deep" },
+        };
+        for (const auto& d : deep)
+        {
+            auto host = stepped(etc, d.code, 0.2);
+            check(std::string(d.what) + " raises an error the program rescues, and the run continues without a trap",
+                  outputHas(*host, d.expect) && timesOf(*host, 60).size() == 1 && host->stops.empty(),
+                  "errors: " + errorsOf(*host) + "; notes: " + std::to_string(timesOf(*host, 60).size()) + "; stopped " + std::to_string(host->stops.size()) + " times");
+        }
+
+        // With Deps::memoryLimit set to 64 MB, a program that keeps allocating gets NoMemoryError, memory() stays
+        // at or below the limit, and the runtime runs the next program without trapping.
+        {
+            Host host;
+            host.steppedFrom = kSteppedFrom;
+            host.memoryLimit = 64ull << 20;
+            std::string why;
+            if (!host.start(etc, &why)) check("a runtime with a memory limit starts", false, why);
+            else
+            {
+                host.runtime.run("a = []\n100_000.times { a << ('x' * 500_000) }\nplay 60\n", 0, nullptr);
+                host.runtime.advanceTo(kSteppedFrom + 0.2);
+                const uint64_t used = host.runtime.memory();
+                check("with a 64 MB memory limit, a program that tries to allocate 50 GB gets NoMemoryError",
+                      errorsOf(host).find("NoMemoryError") != std::string::npos && timesOf(host, 60).empty(), "errors: " + errorsOf(host));
+                check("memory() is then above 0 and at most Deps::memoryLimit", used > 0 && used <= host.memoryLimit,
+                      std::to_string(used >> 20) + " MB used, limit " + std::to_string(host.memoryLimit >> 20) + " MB");
+                host.runtime.run("play 62\n", 0, nullptr);
+                host.runtime.advanceTo(kSteppedFrom + 0.4);
+                check("after NoMemoryError the next program runs, and the module has not trapped",
+                      timesOf(host, 62).size() == 1 && host.stops.empty(),
+                      "errors: " + errorsOf(host) + "; stopped " + std::to_string(host.stops.size()) + " times");
+                host.runtime.stop();
+            }
+        }
+
+        // breakForTest() makes the module read outside its memory and trap, as a memory bug in mruby could.
+        // RuntimeHost must call Deps::stopped once with the trap's reason, end the old runtime's runs, boot a new
+        // runtime, and run the next program in it.
+        {
+            Host host;
+            host.steppedFrom = kSteppedFrom;
+            std::string why;
+            if (!host.start(etc, &why)) check("a runtime starts for the trap check", false, why);
+            else
+            {
+                host.runtime.run("live_loop :a do\n  play 60\n  sleep 0.1\nend\n", 0, nullptr);
+                host.runtime.advanceTo(kSteppedFrom + 0.35);
+                const size_t before = timesOf(host, 60).size();
+                host.runtime.breakForTest();
+                host.runtime.advanceTo(kSteppedFrom + 0.7);
+                std::pair<std::string, bool> stop{ "Deps::stopped was not called", false };
+                {
+                    std::lock_guard<std::mutex> lk(host.mutex);
+                    if (!host.stops.empty()) stop = host.stops.front();
+                }
+                check("after breakForTest(), Deps::stopped is called once with an out-of-bounds trap as the reason",
+                      host.stops.size() == 1 && stop.first.find("Out-of-bounds") != std::string::npos, stop.first);
+                check("the live loop that was running before the trap sends no more notes",
+                      before >= 3 && timesOf(host, 60).size() == before,
+                      std::to_string(before) + " notes before, " + std::to_string(timesOf(host, 60).size()) + " after");
+                host.runtime.run("play 62\n", 0, nullptr);
+                host.runtime.advanceTo(kSteppedFrom + 0.9);
+                check("Deps::stopped reports a new runtime (again is true), and it runs the next program",
+                      stop.second && timesOf(host, 62).size() == 1,
+                      "errors: " + errorsOf(host) + "; notes: " + std::to_string(timesOf(host, 62).size()));
+                host.runtime.stop();
+            }
         }
     }
 
