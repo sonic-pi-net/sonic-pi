@@ -112,10 +112,17 @@ cat "$LIB/errors.rb" "$LIB/defaults.rb" "$SERVER_LIB/validation.rb" "$SERVER_LIB
 cat "$OUT/runtime.rb" "$LIB/native.rb" > "$OUT/runtime_native.rb"
 "$MRUBY_BUILD_DIR/host/bin/mrbc" -B sp_runtime_irep -o "$OUT/runtime_native_irep.c" "$OUT/runtime_native.rb"
 
+# The module's own stack. C calls inside it (the interpreter, the parser, a value asked for its text) nest as deep as
+# the program makes them, and mruby stops each at a limit of its own (SystemStackError, "nesting too deep"). The stack
+# has to hold that depth for the limit to be what stops it: the parser's is the deepest and needs between 512 KB and
+# 1 MB, where Emscripten's default is 64 KB. The stack comes first in the memory, so one that does run out stops the
+# runtime at once and cannot write over the data that would otherwise lie below it.
+MODULE_STACK="-sSTACK_SIZE=4194304 -Wl,--stack-first"
+
 if [ -z "$MODE" ] || [ "$MODE" = "--wasm" ]; then
   emcc $(mruby_flag emscripten CFLAGS) $(mruby_flag emscripten LDFLAGS) \
     "$ROOT/runtime/host/sp_host.c" "$OUT/runtime_irep.c" $(mruby_flag emscripten LIBS) \
-    -O2 -g0 -o "$OUT/sp_runtime.mjs" \
+    -O2 -g0 -o "$OUT/sp_runtime.mjs" $MODULE_STACK \
     -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=node,web,worker -sALLOW_MEMORY_GROWTH=1 \
     -sEXPORTED_FUNCTIONS=_sp_gamepad,_sp_init,_sp_install_table,_sp_install_synth,_sp_set_samples_dir,_sp_install_sample,_sp_trace,_sp_version,_sp_live_boot,_sp_run,_sp_tick,_sp_stop_all,_sp_silence,_sp_engine_lost,_sp_stop_job,_sp_run_group,_sp_stop_group,_sp_group_under,_sp_stop_subtree,_sp_stop_run,_sp_process_table,_sp_process_table_len,_sp_live_stop_after,_sp_set_link_bpm,_sp_set_link_grid,_sp_set_link_playing,_sp_set_time_warp,_sp_hold,_sp_sched_ahead,_sp_cue,_sp_out_ptr,_sp_out_len,_sp_buffer_for,_sp_synthdef_for,_malloc,_free \
     -sEXPORTED_RUNTIME_METHODS=ccall,cwrap,UTF8ToString,HEAPU8,HEAPF64
