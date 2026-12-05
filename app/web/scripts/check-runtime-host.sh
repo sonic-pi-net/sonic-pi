@@ -48,6 +48,10 @@ SEAM="$OBJ/sp_module.o $OBJ/sp_module_rt.o $OBJ/sp_thread.o"
   "$GEN"/sp_module_gen_*.o $SEAM -lm -o "$OUT/runtime-host-check$EXE"
 "$OUT/runtime-host-check$EXE" "$ROOT"
 
+# sp-reserve-check: sp_module_rt.c's wasm_rt_allocate_memory() traps when it cannot reserve a module's memory.
+"${CC:-cc}" -O1 $INC "$HOST/sp_reserve_check.c" "$OBJ/sp_module_rt.o" -lm -o "$OUT/sp-reserve-check$EXE"
+"$OUT/sp-reserve-check$EXE"
+
 # sp-instances-check links sp_host_none.o, so its runtimes have no file access.
 "${CC:-cc}" -pthread -O1 -I"$HOST" "$HOST/sp_instances_check.c" "$GEN"/sp_module_gen_*.o $SEAM "$OBJ/sp_host_none.o" \
   -lm -o "$OUT/sp-instances-check$EXE"
