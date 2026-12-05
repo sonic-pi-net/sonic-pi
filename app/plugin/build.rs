@@ -23,8 +23,7 @@ fn hidden(b: &mut cc::Build) -> &mut cc::Build {
     b
 }
 
-/// A C standard: cl has no gnu99 (or c99), and takes C11 for what it is asked to compile from C99 on
-/// (sp_host.c's _Thread_local is C11's, which clang and gcc allow in gnu99).
+/// Sets the C standard for aubio's sources. cl has no c99 mode, so it compiles them as C11.
 fn c_std<'a>(b: &'a mut cc::Build, std: &str) -> &'a mut cc::Build {
     b.std(if msvc() { "c11" } else { std })
 }
@@ -184,14 +183,21 @@ fn runtime(clockwork: &[String]) {
     // them here. Always optimise, whatever the cargo profile: SP_MODULE_CALL_DEPTH nested calls must fit the
     // runtime thread's stack, which they do with optimised stack frames. Unoptimised frames are many times larger.
     let mut c = cc::Build::new();
-    c_std(hidden(&mut c), "gnu11")
+    hidden(&mut c)
         .include(&module)
         .include(&module_rt)
         .include(&host)
         .opt_level(2)
         .warnings(false);
+    // gcc and clang compile the module's C as gnu11. cl gets no /std flag. With /std:c11, wasm-rt.h declares
+    // wasm_rt_shared_memory_t, and cl rejects its _Atomic members (error C2061) unless /experimental:c11atomics is
+    // passed too. Without /std, wasm-rt.h leaves that type out. Only a module with threads uses it, and this module
+    // has none. WABT's tests compile wasm2c output for modules without threads the same way
+    // (test/run-spec-wasm2c.py).
     if msvc() {
         c.flag("/bigobj");
+    } else {
+        c.std("gnu11");
     }
     c.files(&generated).files(&seam).compile("sp_runtime");
 
