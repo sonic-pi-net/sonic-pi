@@ -60,7 +60,7 @@ const ALL_PAGES = [
   { key: "examples", plugin: true, title: "Examples", tip: "Pieces of music to play, change and learn from", file: "examples.html", list: "All examples", description: "Explore some of the different ways to work with Sonic Pi" },
   { key: "learn", title: "Learn", tip: "The tutorial, lessons, books and talks", file: "learn.html", lead: "Start here", description: "Learn Sonic Pi: the tutorial, the video course, the book, and Sonic Pi in the classroom." },
   { key: "support", title: "Support", tip: "Help keep Sonic Pi free for everyone", file: "support.html", lead: "Support", description: "Sonic Pi is free because it is supported by the community." },
-  { key: "plugin", title: "Plugin", tip: "Sonic Pi as a plugin in your DAW", file: "plugin.html", lead: "Sonic Pi Plugin", description: "Sonic Pi as a plugin for your DAW, a VST3 and an Audio Unit: live code music in time with your session." },
+  { key: "plugin", title: "Plugin", tip: "Sonic Pi as a plugin in your DAW", file: "plugin.html", lead: "Sonic Pi Plugin", card: "plugin", description: "Sonic Pi as a plugin for your DAW, a VST3 and an Audio Unit: live code music in time with your session." },
   // the terms the plugin is sold on: a page with no tab of its own, reached from the plugin's page, whose tab it lights
   { key: "plugin-terms", untabbed: true, tab: "plugin", title: "Plugin terms", file: "plugin-terms.html", lead: "Plugin terms", description: "The terms of sale, privacy notice and refund policy for Sonic Pi Plugin." },
   // where a buyer lands after the checkout: thanks, and what happens next
@@ -74,8 +74,13 @@ const PAGES = ALL_PAGES.filter((p) => TARGET === "site" || p.plugin);
 // the editor's own document: the app with Home in its card, put away (the Code tab's, and the tutorial's, in its docs)
 // where the site lives, for what must be absolute (a shared link's tags, below)
 const SITE_ORIGIN = "https://sonic-pi.net/";
-// the picture every link to the site shows (scripts/build-social-card.mjs, its logo-name design): its size as drawn
-const SOCIAL_CARD = { url: `${SITE_ORIGIN}site/media/images/social-card.png`, width: "2400", height: "1260", alt: "Sonic Pi's logo, a pink square with a π and three sound waves, above the name Sonic Pi and the address sonic-pi.net" };
+// Social media cards, the og:image and twitter:image of each page, all 2400×1260. scripts/build-social-card.mjs
+// draws them into site/media/images/ (its CARDS). A page uses SOCIAL_CARDS[page.card], or SOCIAL_CARDS.site when
+// it has no card field.
+const SOCIAL_CARDS = {
+  site: { file: "social-card.png", alt: "Sonic Pi's logo, a pink square with a π and three sound waves, above the name Sonic Pi and the address sonic-pi.net" },
+  plugin: { file: "social-card-plugin.png", alt: "Sonic Pi's logo and the words Sonic Pi Plugin, VST3 and Audio Unit, beside the plugin's window playing a piece" },
+};
 const CODE = { file: "code.html", title: "Code · Sonic Pi", tip: "Open the Sonic Pi code editor", description: "Sonic Pi's code editor: write and live code music in your browser.",
   // what a link to the editor says where it is shared: nearly always a program someone has shared (the Share menu)
   shared: { title: "Sonic Pi Code Link", description: "Open to view, play and modify the code in this link." } };
@@ -396,20 +401,22 @@ function document(page, { code = false } = {}) {
   html = swap(html, '<span id="status-version" class="status-version"></span>', `<span id="status-version" class="status-version">${esc(VERSION_LINE)}</span>`);
   html = swap(html, "<title>Sonic Pi</title>", `<title>${esc(code ? CODE.title : page.docTitle ?? `${page.title} · Sonic Pi`)}</title>`);
   html = html.replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(code ? CODE.description : page.description)}">`);
-  // what a link to the page shows where it is shared (Open Graph, and X's twitter: tags): the page's own title and
-  // words, and the one picture every Sonic Pi link carries (site/media/images/social-card.png, from
-  // scripts/build-social-card.mjs) — a shared program's too, whose code is after the # where no crawler looks.
-  // Absolute, as the networks' crawlers need them.
+  // Open Graph and X (twitter:) tags, for the preview a social network shows when someone posts a link to the page:
+  // the page's title and description, and its card from SOCIAL_CARDS. code.html uses the site card: its program is
+  // after the #, which crawlers never fetch. URLs are absolute because crawlers need them to be.
   {
     const title = code ? CODE.shared.title : page.docTitle ?? `${page.title} · Sonic Pi`;
     const words = code ? CODE.shared.description : page.description;
     const file = code ? CODE.file : page.file;
     const url = SITE_ORIGIN + (file === "index.html" ? "" : file);
+    const card = SOCIAL_CARDS[(!code && page.card) || "site"];
+    if (!card) throw new Error(`${page.file}: card ${page.card} is not in SOCIAL_CARDS`);
+    const image = `${SITE_ORIGIN}site/media/images/${card.file}`;
     const meta = (k, v, attr = "property") => `<meta ${attr}="${k}" content="${esc(v)}">`;
     html = swap(html, "</head>", [
       meta("og:site_name", "Sonic Pi"), meta("og:type", "website"), meta("og:url", url), meta("og:title", title), meta("og:description", words),
-      meta("og:image", SOCIAL_CARD.url), meta("og:image:width", SOCIAL_CARD.width), meta("og:image:height", SOCIAL_CARD.height), meta("og:image:alt", SOCIAL_CARD.alt),
-      meta("twitter:card", "summary_large_image", "name"), meta("twitter:image", SOCIAL_CARD.url, "name"), meta("twitter:image:alt", SOCIAL_CARD.alt, "name"),
+      meta("og:image", image), meta("og:image:width", "2400"), meta("og:image:height", "1260"), meta("og:image:alt", card.alt),
+      meta("twitter:card", "summary_large_image", "name"), meta("twitter:image", image, "name"), meta("twitter:image:alt", card.alt, "name"),
       "</head>"].join("\n"));
   }
   // the page's own stylesheet ahead of the app's: the app's win a tie

@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The picture a link to the site shows on social media (og:image, twitter:image; scripts/build-site.mjs names it):
-// by default the chosen design, Sonic Pi's logo with the name and the address beneath it (logo-name); the others are
-// kept to compare against (--options). Each is drawn from Sonic Pi's own pieces — the logo as its EPS draws it
-// (app/gui/images/logo.eps), the logo's lettering, native's toolbar glyphs, a quickstart card as the site draws one
-// (app/src/ui/card-html.js), the site's own CSS and theme — photographed at 1200×630, the shape every network crops a
-// link's picture to, at twice the pixels, for a phone's screen. Written to site/media/images/social-card.png and committed: run it again
-// when the card or the site's look changes.
+// Draws Sonic Pi's social media cards: the og:image and twitter:image that scripts/build-site.mjs puts on each page
+// (its SOCIAL_CARDS). CARDS, below, lists each card's file in site/media/images/ and the design it is drawn from. The
+// other designs in DESIGNS are kept to compare against (--options). The designs use Sonic Pi's own pieces: the logo
+// as app/gui/images/logo.eps draws it, the logo's lettering, native's toolbar glyphs, a quickstart card as
+// app/src/ui/card-html.js draws it, the site's CSS and theme, and (plugin-window) a screenshot of the plugin page's
+// showcase. Each is laid out at 1200×630, the shape social networks crop a link's picture to, and screenshotted at 2x
+// (2400×1260) for phone screens. The PNGs are committed: run this again when a card or the site's look changes.
 //
-//   node scripts/serve.mjs &                                        # the site, built (build-app, build-site)
-//   node scripts/build-social-card.mjs [--design card-dark] [--base http://127.0.0.1:8460/web/]
-//   node scripts/build-social-card.mjs --options <dir>              # every design, <dir>/<design>.png, to choose from
+//   node scripts/serve.mjs &                                          # the site, built (build-app, build-site)
+//   node scripts/build-social-card.mjs [--card social-card-plugin.png] [--base http://127.0.0.1:8460/web/]
+//   node scripts/build-social-card.mjs --options <dir> [--only a,b]   # every design (or those named), <dir>/<design>.png
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,8 +21,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback; };
 const BASE = arg("--base", "http://127.0.0.1:8460/web/");
 const OPTIONS = arg("--options", null);
-const DESIGN = arg("--design", "logo-name");   // the one chosen (2026-09-24): the logo, the name, the address
-const OUT = path.join(ROOT, "site/media/images/social-card.png");
+// The cards the site uses: file in site/media/images/ → design. With --card, only that one is drawn.
+const CARDS = {
+  "social-card.png": "logo-name",             // chosen 2026-09-24
+  "social-card-plugin.png": "plugin-window",  // chosen 2026-12-05, for plugin.html
+};
+const CARD = arg("--card", null);
+const IMAGES = path.join(ROOT, "site/media/images");
 const LOGO_FILE = path.join(ROOT, "../../app/gui/images/logo-square.svg");
 const mark = logo(LOGO_FILE);
 // native's toolbar glyphs, its "pro" ones at full size (masks: only their shape is used)
@@ -121,6 +126,9 @@ const DESIGNS = {
   "synth-dark": { scheme: "dark", what: "The same synth card in the dark theme", synth: { width: 884, scale: 1.24 } },
   "synth-split": { scheme: "dark", what: "The mark and the name on the left, the synth card beside them", synth: { width: 760, scale: 0.98, side: true } },
   "jam-pads": { scheme: "dark", what: "The jam pads, one lit, beside the mark: play code like an instrument", html: () => `<main class="sc ab ab-pads"><div class="ab-words"><div class="ab-glyph ab-small">${mark.glyph}</div><h1>Sonic Pi</h1><p>Code music, live.</p><p class="ab-url ab-inline">sonic-pi.net</p></div><div class="ab-grid">${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<span class="${i === 2 ? "on" : i === 5 ? "hit" : ""}">${i}</span>`).join("")}</div></main>` },
+  // ── the plugin page's card. html() gets the showcase screenshot from captureShowcase() ──
+  "plugin-window": { scheme: "dark", showcase: true, wordmark: true, what: "The plugin page's card: the logo, Sonic Pi Plugin, VST3 and Audio Unit, and the address on the left; the plugin's window from the plugin page's showcase on the right, running off the right and bottom edges",
+    html: (shot) => `<main class="sc pl"><div class="pl-side"><div class="pl-logo">${LOGO_SVG}</div>${WORDMARK}<p class="pl-kind">Plugin</p><ul class="pl-formats"><li>VST3</li><li>Audio Unit</li></ul><p class="v2-url">sonic-pi.net/plugin</p></div><div class="pl-shot"><img src="${shot}" alt=""></div></main>` },
 };
 
 // the brackets' frame: the glyph (π and brackets) in a full-frame layer the fade under the name masks, the name, the address
@@ -270,7 +278,22 @@ const CSS = `
   .ab-grid { display: grid; grid-template-columns: repeat(4, 118px); gap: 18px; }
   .ab-grid span { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; border: 4px solid #ff1493; border-radius: 20px; font: 500 48px/1 var(--code-font); color: #ff1493; }
   .ab-grid span.on { background: #ff1493; color: #000; }
-  .ab-grid span.hit { border-color: #4c83ff; color: #4c83ff; box-shadow: 0 0 36px rgba(76, 131, 255, 0.55); }`;
+  .ab-grid span.hit { border-color: #4c83ff; color: #4c83ff; box-shadow: 0 0 36px rgba(76, 131, 255, 0.55); }
+  /* plugin-window */
+  .pl { position: relative; background: #000; overflow: hidden; }
+  /* bottom: 90px keeps the lower left clear: X draws the page's title over it */
+  .pl-side { position: absolute; left: 64px; top: 0; bottom: 90px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+  .pl-logo { width: 130px; margin-bottom: 34px; }
+  .pl-logo svg { display: block; width: 100%; height: auto; }
+  .pl .sc-wordmark { width: 300px; color: #fff; }
+  /* Helvetica Neue Light is close to the wordmark's lettering */
+  .pl-kind { margin: 10px 0 0; font: 300 72px/1 "Helvetica Neue", var(--prose-font); letter-spacing: -0.01em; color: ${LOGO.tile.fill}; }
+  .pl-formats { display: flex; gap: 12px; margin: 30px 0 0; padding: 0; list-style: none; }
+  .pl-formats li { padding: 9px 18px; border: 2px solid rgba(255, 255, 255, 0.3); border-radius: 999px; font: 600 22px/1 var(--prose-font); color: #fff; }
+  .pl .v2-url { margin-top: 30px; font-size: 24px; }
+  /* the window: a 1px dark grey edge and a pink glow; it runs off the right and bottom of the frame */
+  .pl-shot { position: absolute; left: 470px; top: 70px; width: 900px; overflow: hidden; border-radius: 18px 0 0 0; box-shadow: 0 0 0 1px #3a3a3a, 0 0 140px rgba(232, 71, 139, 0.3); }
+  .pl-shot img { display: block; width: 100%; height: auto; }`;
 
 // the canvases, drawn in the page at twice the pixels (one seeded random, so a design draws the same every time)
 const DRAW = (kind) => {
@@ -367,9 +390,32 @@ const ICON_ARCS = ({ brackets }) => {
   return { ratio: +r.toFixed(3), drawn };
 };
 
+// Screenshot of the showcase on plugin.html (site.js mountShowcase: the app in an iframe, in plugin mode, playing the
+// piece plugin.html names) at 2x, as a PNG data URL. Waits until the framed app's body has the class sounding, then
+// SETTLE_MS more so the scope, log and process tree have something in them. Before the screenshot it removes two
+// borders: the 2px frame site.css draws round .showcase (the card draws a 1px edge instead), and the same .showcase
+// rule matching the framed app's body, which main.js gives the class showcase.
+const SETTLE_MS = 5000;
+async function captureShowcase(browser) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  await ctx.addInitScript(() => { try { localStorage.setItem("sp-theme", JSON.stringify({ scheme: "dark" })); localStorage.removeItem("sp-theme-vars"); } catch {} });
+  const page = await ctx.newPage();
+  await page.goto(BASE + "plugin.html");
+  const frame = await (await page.waitForSelector(".showcase iframe")).contentFrame();
+  await frame.waitForSelector("body.showcase.sounding", { timeout: 30000 });
+  await page.waitForTimeout(SETTLE_MS);
+  await page.addStyleTag({ content: ".showcase { border: 0 !important; border-radius: 0 !important; } .showcase-sound { display: none !important; }" });
+  await frame.addStyleTag({ content: "body.showcase { border: 0 !important; border-radius: 0 !important; }" });
+  await page.waitForTimeout(300);
+  const png = await page.locator(".showcase").screenshot();
+  await ctx.close();
+  return `data:image/png;base64,${png.toString("base64")}`;
+}
+
 async function render(browser, name, file) {
   const d = DESIGNS[name];
   if (!d) throw new Error(`no design ${name}: ${Object.keys(DESIGNS).join(", ")}`);
+  const shot = d.showcase ? await captureShowcase(browser) : null;
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 2 });
   await ctx.addInitScript((scheme) => { try { localStorage.setItem("sp-theme", JSON.stringify({ scheme })); localStorage.removeItem("sp-theme-vars"); } catch {} }, d.scheme);
   const page = await ctx.newPage();
@@ -402,7 +448,7 @@ async function render(browser, name, file) {
     style.textContent = css;
     document.head.appendChild(style);
     if (withLogo) { const m = document.createElement("span"); m.className = "sc-title-mark"; m.innerHTML = glyph; document.querySelector(".qs-card-head").prepend(m); }
-  }, { html: d.html(), css: CSS, glyph: mark.glyph, withLogo: !!d.logo });
+  }, { html: d.html(shot), css: CSS, glyph: mark.glyph, withLogo: !!d.logo });
   if (d.draw) await page.evaluate(DRAW, d.draw);
   if (d.brackets) await page.evaluate(BRACKETS);
   if (d.wordmark) await page.evaluate(() => { const w = document.querySelector(".sc-wordmark"), b = w.getBBox(); w.setAttribute("viewBox", `${b.x} ${b.y} ${b.width} ${b.height}`); w.removeAttribute("width"); w.removeAttribute("height"); });   // fitted to its glyphs
@@ -410,7 +456,7 @@ async function render(browser, name, file) {
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(300);
   // everything inside the frame: a card taller than the picture would be cut, which a check should say, not a viewer
-  const over = await page.evaluate(() => [...document.querySelectorAll(".qs-card, .sc-url, .sc-side, .sy-holder, .sy-side, .home-synth")].some((e) => e.getBoundingClientRect().bottom > 630 || e.getBoundingClientRect().right > 1200));
+  const over = await page.evaluate(() => [...document.querySelectorAll(".qs-card, .sc-url, .sc-side, .sy-holder, .sy-side, .home-synth, .pl-side")].some((e) => e.getBoundingClientRect().bottom > 630 || e.getBoundingClientRect().right > 1200));
   if (over) console.warn(`${name}: something runs past the 1200×630 frame`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   await page.screenshot({ path: file, clip: { x: 0, y: 0, width: 1200, height: 630 } });
@@ -424,6 +470,7 @@ if (OPTIONS) {
   for (const name of Object.keys(DESIGNS).filter((n) => !only || only.includes(n))) await render(browser, name, path.join(OPTIONS, `${name}.png`));
   fs.writeFileSync(path.join(OPTIONS, "designs.json"), JSON.stringify(Object.fromEntries(Object.entries(DESIGNS).map(([k, d]) => [k, d.what]))));
 } else {
-  await render(browser, DESIGN, OUT);
+  if (CARD && !CARDS[CARD]) throw new Error(`--card ${CARD}: one of ${Object.keys(CARDS).join(", ")}`);
+  for (const [file, design] of Object.entries(CARDS).filter(([f]) => !CARD || f === CARD)) await render(browser, design, path.join(IMAGES, file));
 }
 await browser.close();
