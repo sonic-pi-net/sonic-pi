@@ -23,6 +23,7 @@
 
 extern "C" void sp_host_note(const char* text);
 extern "C" void sp_editor_zoom(void* editor, int step);
+extern "C" void sp_editor_stop(void* editor);
 extern "C" void sp_editor_full_screen(void* editor, int on);
 
 namespace {
@@ -43,6 +44,7 @@ struct Monitor {
     bool takenByOffer = false;         // given it through the host's offer, not the monitor
     NSTimeInterval passedAt = 0;       // the last key the page left, gone on to the host
     NSSet<NSString*>* hostKeys = [NSSet set];
+    NSSet<NSString*>* stopKeys = [NSSet set];   // the chords bound to Stop (sp_monitor_stop_keys)
     NSWindow* full = nil;               // the page's window while it is full screen
     id activeToken = nil, inactiveToken = nil;            // the application coming forward and going back
     WKWebView* web = nil;              // ... and the page, away from the host's view
@@ -146,6 +148,9 @@ Route route(Monitor* monitor, NSEvent* event, bool offered)
     if (!offered && !monitor->saidMonitored) { monitor->saidMonitored = true; sp_host_note("keys come through the application"); }
     monitor->takenAt = event.timestamp;
     monitor->takenByOffer = offered;
+    // For a chord bound to Stop, call sp_editor_stop before the key goes to the page, so Stop works when the page is
+    // not responding. The page still receives the key and sends a "stop" message, which lib.rs skips.
+    if (NSString* chord = chordOf(event); chord && [monitor->stopKeys containsObject:chord]) sp_editor_stop(monitor->editor);
     noteShortcut(event, offered, "to the page");
     // Delivering a key can close the editor (a host's Escape), so nothing of the monitor is used afterwards.
     [first keyDown:event];
@@ -338,6 +343,17 @@ extern "C" void* sp_monitor_install(void* hostView, void* editor)
         return route(monitor, event, false) == Route::Pass ? event : nil;
     }];
     return monitor;
+}
+
+// The chords bound to Stop (the page's list), one to a line. route() calls sp_editor_stop for them.
+extern "C" void sp_monitor_stop_keys(void* opaque, const char* chords)
+{
+    auto* monitor = static_cast<Monitor*>(opaque);
+    if (!monitor || !chords) return;
+    NSMutableSet* keys = [NSMutableSet set];
+    for (NSString* chord in [@(chords) componentsSeparatedByString:@"\n"])
+        if (chord.length) [keys addObject:chord];
+    monitor->stopKeys = keys;
 }
 
 // The chords the host keeps (the page's list), one to a line.

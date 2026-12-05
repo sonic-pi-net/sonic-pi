@@ -447,6 +447,9 @@ export function createShortcuts({ store = null, platform = hostPlatform(), holde
     hostKeeps,
     /** the chords the host keeps, for the plugin to hand it; none on the web */
     hostKeys: () => (plugin ? [...hostKept(platform)] : []),
+    /** the chords bound to Stop that the host does not keep, or [] on the web. In a plugin, route() in
+     * plugin/core/mac.mm calls sp_editor_stop when one is pressed, so Stop works when this page is not responding */
+    stopKeys: () => (plugin ? (bindings.chords.get("Stop") ?? []).filter((chord) => chord && !hostKeeps(chord)) : []),
     browserZoom: (chord) => browserZoom(platform).has(chord),
     onChange: (fn) => (listeners.add(fn), () => listeners.delete(fn)),
   };

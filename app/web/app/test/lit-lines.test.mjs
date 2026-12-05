@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// createLitLines (app/src/lit-lines.js): how many times flash() calls apply(), and with which lines.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createLitLines } from "../src/lit-lines.js";
+import { createDueQueue } from "../src/due-queue.js";
+
+// Stub clock and timers: advance(ms) moves `time` forward and runs the timers that come due. `applied` records every
+// apply() call as the line numbers it lit (adds) and put out (drops).
+function rig() {
+  let time = 0, ids = 0;
+  const pending = new Map(), applied = [], soon = [];
+  const queue = createDueQueue({
+    now: () => time,
+    setTimer: (fn, ms) => { pending.set(++ids, { fn, at: time + ms }); return ids; },
+    clearTimer: (id) => pending.delete(id),
+  });
+  const flush = () => { while (soon.length) soon.shift()(); };
+  const lit = createLitLines({
+    hold: 150,
+    now: () => time,
+    after: (ms, fn) => queue.after(ms, fn),
+    soon: (fn) => soon.push(fn),
+    apply: (adds, drops) => applied.push({ adds: adds.map((a) => a.line), drops: drops.map((d) => d.line) }),
+  });
+  const advance = (ms) => {
+    const end = time + ms;
+    for (;;) {
+      const next = [...pending.entries()].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
+      if (!next) break;
+      time = Math.max(time, next[1].at);
+      pending.delete(next[0]);
+      next[1].fn();
+      flush();
+    }
+    time = end;
+  };
+  return { lit, applied, flush, advance };
+}
+
+test("flash() on a lit line does not call apply(), and apply() puts the line out 150 ms after that flash()", () => {
+  const r = rig();
+  r.lit.flash(7);
+  r.flush();
+  r.advance(100);
+  r.lit.flash(7);
+  r.flush();
+  assert.deepEqual(r.applied, [{ adds: [7], drops: [] }], "one apply() call, to light the line");
+  r.advance(100);
+  assert.equal(r.applied.length, 1, "200 ms after the first flash the line is still lit");
+  r.advance(60);
+  assert.deepEqual(r.applied, [{ adds: [7], drops: [] }, { adds: [], drops: [7] }]);
+});
+
+test("flash() on three lines in one task calls apply() once to light them and once to put them out", () => {
+  const r = rig();
+  for (const line of [3, 4, 5]) r.lit.flash(line);
+  r.flush();
+  assert.deepEqual(r.applied, [{ adds: [3, 4, 5], drops: [] }]);
+  r.advance(200);
+  assert.deepEqual(r.applied[1], { adds: [], drops: [3, 4, 5] });
+  assert.equal(r.applied.length, 2);
+});
+
+test("1,000 flash() calls on one line over a second call apply() twice", () => {
+  const r = rig();
+  for (let i = 0; i < 1000; i++) {
+    r.lit.flash(9);
+    r.flush();
+    r.advance(1);
+  }
+  r.advance(200);
+  assert.deepEqual(r.applied, [{ adds: [9], drops: [] }, { adds: [], drops: [9] }]);
+});
+
+test("flash() lights a line again after apply() has put it out", () => {
+  const r = rig();
+  r.lit.flash(2);
+  r.flush();
+  r.advance(200);
+  r.lit.flash(2);
+  r.flush();
+  assert.deepEqual(r.applied.map((a) => a.adds), [[2], [], [2]]);
+});
+
+test("after clear(), flash() lights the line again and the timer of the earlier flash() does not call apply()", () => {
+  const r = rig();
+  r.lit.flash(2);
+  r.flush();
+  r.lit.clear();   // editor.js calls clear() on a document change, after flashField has removed its lit lines
+  r.lit.flash(2);
+  r.flush();
+  assert.deepEqual(r.applied.map((a) => a.adds), [[2], [2]]);
+  r.advance(200);
+  assert.deepEqual(r.applied[2], { adds: [], drops: [2] });
+  assert.equal(r.applied.length, 3);
+});
+
+test("apply() gets an id with each line it lights and the same id when it puts the line out", () => {
+  const ends = [];
+  let time = 0;
+  const waiting = [];
+  const lit = createLitLines({
+    hold: 150, now: () => time, after: (ms, fn) => waiting.push(fn), soon: (fn) => fn(),
+    apply: (adds, drops) => ends.push(...adds.map((a) => ["add", a.line, a.id]), ...drops.map((d) => ["drop", d.line, d.id])),
+  });
+  lit.flash(1);
+  time = 200;
+  waiting.shift()();
+  assert.equal(ends[0][0], "add");
+  assert.deepEqual(ends[1], ["drop", 1, ends[0][2]]);
+});

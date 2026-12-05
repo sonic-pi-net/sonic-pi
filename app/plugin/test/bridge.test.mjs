@@ -68,3 +68,70 @@ test("files WebView2 will not take are still asked for, and get whatever answer 
   bridge.droppedPathsFound(1, ["", ""]);
   assert.deepEqual(await asked, ["", ""]);
 });
+
+// pump() in bridge.js fetches the instance's messages from the plugin (lib.rs pending_frames) as frames of
+// [kind u32][length u32][bytes], little-endian, and passes each one to the functions registered with listen().
+function encodeFrames(messages) {
+  const size = messages.reduce((n, [, bytes]) => n + 8 + bytes.length, 0);
+  const body = new Uint8Array(size);
+  const view = new DataView(body.buffer);
+  let at = 0;
+  for (const [kind, bytes] of messages) {
+    view.setUint32(at, kind, true);
+    view.setUint32(at + 4, bytes.length, true);
+    body.set(bytes, at + 8);
+    at += 8 + bytes.length;
+  }
+  return body.buffer;
+}
+
+/** Runs bridge.js in a stub page. fetch() records each URL in `fetched` and returns `bodies` one per request, then
+ *  empty bodies. setTimeout only records its timers and tick() runs the oldest one, so each test controls when
+ *  pump() sends its next request. */
+function pumping(bodies) {
+  const fetched = [], timers = [];
+  const window = { ipc: { postMessage() {} }, addEventListener() {} };
+  window.top = window;
+  const context = {
+    window,
+    document: { addEventListener() {} },
+    sessionStorage: { getItem: () => null, setItem() {} },
+    location: { reload() {} },
+    console: { error() {} },
+    setTimeout: (fn, ms) => timers.push({ fn, ms }),
+    fetch: async (url) => { fetched.push(url); return { ok: true, arrayBuffer: async () => bodies.shift() ?? new ArrayBuffer(0) }; },
+    atob, queueMicrotask,
+  };
+  vm.runInNewContext(BRIDGE, context);
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  return { bridge: window.__sonicPiPlugin, fetched, timers, settle, tick: async () => { timers.shift().fn(); await settle(); } };
+}
+
+test("pump() fetches /__plugin/messages and passes each frame to the listen() callbacks in order", async () => {
+  const page = pumping([encodeFrames([[2, Uint8Array.of(104, 105)], [3, Uint8Array.of(1)]]), encodeFrames([[5, Uint8Array.of()]])]);
+  const received = [];
+  page.bridge.listen((kind, bytes) => received.push([kind, [...bytes]]));
+  await page.settle();
+  assert.deepEqual(page.fetched, ["/__plugin/messages"]);
+  assert.deepEqual(received, [[2, [104, 105]], [3, [1]]]);
+  await page.tick();
+  assert.deepEqual(received, [[2, [104, 105]], [3, [1]], [5, []]]);
+});
+
+test("pump() sets a 0 ms timer after a response with messages and a 16 ms timer after an empty response", async () => {
+  const page = pumping([encodeFrames([[2, Uint8Array.of(1)]])]);
+  await page.settle();
+  assert.equal(page.timers[0].ms, 0, "after a response with messages");
+  await page.tick();
+  assert.equal(page.timers[0].ms, 16, "after an empty response");
+});
+
+test("a frame whose length runs past the end of the response is discarded, with the frames after it", async () => {
+  const body = new Uint8Array(encodeFrames([[2, Uint8Array.of(7)], [3, Uint8Array.of(1, 2, 3)]]));
+  new DataView(body.buffer).setUint32(9 + 4, 1000, true);   // the second frame's length field
+  const page = pumping([body.buffer]);
+  const received = [];
+  page.bridge.listen((kind, bytes) => received.push([kind, [...bytes]]));
+  await page.settle();
+  assert.deepEqual(received, [[2, [7]]]);
+});

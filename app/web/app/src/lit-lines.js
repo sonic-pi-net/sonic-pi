@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (c) 2026 Sam Aaron
+// Tracks which editor lines are lit by code-line flashes and calls apply() with the lines to light and the lines to
+// put out (editor.js flashLine). A flash on a line that is already lit only extends how long the line stays lit, so
+// overlapping flashes on a line are one long flash and cost one update to light the line and one to put it out.
+// All the lines lit or put out in the same task go to apply() in one call, which the editor turns into one
+// transaction.
+
+/**
+ * @param hold   how long a line stays lit after its latest flash, in ms
+ * @param now    returns the current time in ms
+ * @param after  after(ms, fn) runs fn after ms (a due queue: due-queue.js)
+ * @param soon   soon(fn) runs fn at the end of the current task (queueMicrotask)
+ * @param apply  apply(adds, drops): adds are { line, id, ...options } to light, drops are { line, id } to put out
+ */
+export function createLitLines({ hold, now = () => performance.now(), after, soon = (fn) => queueMicrotask(fn), apply }) {
+  const lit = new Map();   // line -> { id, until }
+  let ids = 0;
+  let adds = [], drops = [], flushing = false;
+  const flush = () => {
+    flushing = false;
+    const a = adds, d = drops;
+    adds = [];
+    drops = [];
+    if (a.length || d.length) apply(a, d);
+  };
+  const batch = () => { if (!flushing) { flushing = true; soon(flush); } };
+  // Runs `hold` ms after flash() lit the line. If a later flash() extended entry.until, waits for the remaining time.
+  const check = (line, id) => {
+    const entry = lit.get(line);
+    if (!entry || entry.id !== id) return;   // clear() removed the line, or flash() lit it again after that
+    const left = entry.until - now();
+    if (left > 0) return after(left, () => check(line, id));
+    lit.delete(line);
+    drops.push({ line, id });
+    batch();
+  };
+  return {
+    /** Lights `line`, or extends its hold if it is already lit. apply() receives `options` (the editor's wash and dot)
+     *  with the line when it lights it. */
+    flash(line, options = {}) {
+      const entry = lit.get(line);
+      if (entry) {
+        entry.until = now() + hold;
+        return;
+      }
+      const id = ++ids;
+      lit.set(line, { id, until: now() + hold });
+      adds.push({ line, id, ...options });
+      batch();
+      after(hold, () => check(line, id));
+    },
+    /** Empties the map of lit lines without calling apply(). editor.js calls it on a document change, when flashField
+     *  has already removed its lit lines. */
+    clear() { lit.clear(); },
+    /** How many lines are lit. */
+    get size() { return lit.size; },
+  };
+}

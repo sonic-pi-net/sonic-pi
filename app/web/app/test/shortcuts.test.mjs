@@ -285,6 +285,14 @@ test("in a plugin the host keeps its own commands: saving, opening and starting 
   assert.ok(other.hostKeeps(resolve("Ctrl+s", "other")) && other.hostKeeps(resolve("Alt+F4", "other")));
 });
 
+test("stopKeys lists the chords bound to Stop that the host does not keep, in a plugin only", () => {
+  // The plugin stops the code itself when one of these is pressed (plugin/core/mac.mm), so Stop works even when
+  // the page is not responding. Stop's second chord on a Mac, Meta+S, is the host's Save in a plugin.
+  const keys = createShortcuts({ store: null, platform: "mac", holder: "plugin" });
+  assert.deepEqual(keys.stopKeys(), [resolve("Meta+.", "mac")]);
+  assert.deepEqual(createShortcuts({ store: null, platform: "mac" }).stopKeys(), []);
+});
+
 test("in a plugin the keys a browser tab never gets are Sonic Pi's", () => {
   const keys = createShortcuts({ store: null, platform: "mac", holder: "plugin" });
   for (const k of ["Meta+t", "ShiftMeta+[", "ShiftMeta+]", "Meta+1", "Meta+m", "Meta+p", "Meta+r", "Meta+?", "Meta+l"]) {

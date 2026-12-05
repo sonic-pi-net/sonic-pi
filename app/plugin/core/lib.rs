@@ -62,13 +62,13 @@ unsafe extern "C" {
     fn sp_au_factory(description: *const c_void) -> *mut c_void;
     fn sp_monitor_install(host_view: *mut c_void, editor: *mut c_void) -> *mut c_void;
     fn sp_monitor_host_keys(monitor: *mut c_void, chords: *const c_char);
+    fn sp_monitor_stop_keys(monitor: *mut c_void, chords: *const c_char);
     fn sp_monitor_take_key(monitor: *mut c_void, down: c_int) -> c_int;
     fn sp_monitor_remove(monitor: *mut c_void);
     fn sp_monitor_full_screen(monitor: *mut c_void, on: c_int) -> c_int;
     fn sp_monitor_is_full_screen(monitor: *mut c_void) -> c_int;
     fn sp_own_path() -> *const c_char;
     fn sp_home_folder() -> *const c_char;
-    fn sp_main_async(ctx: *mut c_void, work: extern "C" fn(*mut c_void));
     fn sp_instance_run(instance: *mut RawInstance, code: *const c_char, group: c_int);
     fn sp_instance_stop(instance: *mut RawInstance, midi_all_notes_off: c_int);
     fn sp_instance_time_warp(instance: *mut RawInstance, ms: f64);
@@ -100,6 +100,16 @@ unsafe extern "C" {
 
 /// The interface's sizes, a browser's (WebKit's): Cmd-= and Cmd-- step through them, Cmd-0 is 100.
 const ZOOMS: [c_int; 11] = [50, 75, 85, 100, 115, 125, 150, 175, 200, 250, 300];
+
+/// How long after sp_editor_stop a "stop" message from the page counts as the same key press.
+const KEY_STOP_WINDOW: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// Returns true if a "stop" message from the page arrives within KEY_STOP_WINDOW of sp_editor_stop stopping the
+/// instance for the same Stop key. The instance is already stopped, so the message is not acted on again (a second
+/// stop would send MIDI All Notes Off twice).
+fn page_stop_repeats_key_stop(key_stop_at: Option<std::time::Instant>, now: std::time::Instant) -> bool {
+    key_stop_at.is_some_and(|at| now.duration_since(at) < KEY_STOP_WINDOW)
+}
 
 /// The size `step` from `now`: 1 larger, -1 smaller, 0 as it was.
 fn zoom_after(now: c_int, step: c_int) -> c_int {
@@ -205,12 +215,85 @@ struct Editor {
     mailbox: Arc<Mailbox>,
     monitor: *mut c_void,
     zoom: Cell<c_int>,
+    /// The page's "Send All Notes Off on Stop" setting, from its last "stopKeys" message. Used by sp_editor_stop.
+    stop_notes_off: Cell<bool>,
+    /// When sp_editor_stop last stopped the instance for a Stop key. The page receives the same key and sends a "stop"
+    /// message, which page_message skips (page_stop_repeats_key_stop).
+    key_stop_at: Cell<Option<std::time::Instant>>,
 }
 
-/// What the instance has said and the page has not yet heard. Filled on the instance's threads; emptied on the
-/// main thread, into the editor while it is open.
+/// The path the page fetches its instance's messages from (bridge.js pump). serve() returns pending_frames() for it.
+const MESSAGES_PATH: &str = "__plugin/messages";
+/// Message kinds where the page only needs the newest one. A newer message replaces a queued older one.
+const LATEST_ONLY: [u32; 3] = [instance::SAYS_TABLE, instance::SAYS_CLOCK, instance::SAYS_TEMPO];
+/// The most messages queued for a page that is not fetching them. Over this, the oldest records are dropped.
+const PENDING_LIMIT: usize = 20_000;
+
+/// The instance's messages that the page has not fetched yet (pending_frames).
+#[derive(Default)]
+struct Pending {
+    queue: Vec<(u32, Vec<u8>)>,
+    /// For each LATEST_ONLY kind, the index in `queue` of its queued message, if there is one.
+    latest: [Option<usize>; 3],
+    /// How many messages push() has dropped since take() was last called.
+    dropped: u64,
+}
+
+impl Pending {
+    /// Queues a message. A LATEST_ONLY kind replaces its queued message in place. When the queue is over PENDING_LIMIT
+    /// it drops the oldest half of the SAYS_RECORD messages (flashes, cues, log records), and after that the oldest
+    /// messages of any kind, so a page that has stopped fetching cannot make the plugin's memory grow without end.
+    fn push(&mut self, kind: u32, bytes: Vec<u8>) {
+        if let Some(slot) = LATEST_ONLY.iter().position(|&k| k == kind) {
+            if let Some(at) = self.latest[slot] {
+                self.queue[at].1 = bytes;
+                return;
+            }
+            self.latest[slot] = Some(self.queue.len());
+        }
+        self.queue.push((kind, bytes));
+        if self.queue.len() <= PENDING_LIMIT {
+            return;
+        }
+        let before = self.queue.len();
+        let mut records = self.queue.iter().filter(|(k, _)| *k == instance::SAYS_RECORD).count() / 2;
+        self.queue.retain(|(k, _)| {
+            let drop = *k == instance::SAYS_RECORD && records > 0;
+            records -= usize::from(drop);
+            !drop
+        });
+        if self.queue.len() > PENDING_LIMIT {
+            let over = self.queue.len() - PENDING_LIMIT;
+            self.queue.drain(..over);
+        }
+        self.dropped += (before - self.queue.len()) as u64;
+        for (slot, kind) in LATEST_ONLY.iter().enumerate() {
+            self.latest[slot] = self.queue.iter().position(|(k, _)| k == kind);
+        }
+    }
+
+    /// Returns every queued message and the number dropped since the last call, and empties the queue.
+    fn take(&mut self) -> (Vec<(u32, Vec<u8>)>, u64) {
+        self.latest = [None; 3];
+        (std::mem::take(&mut self.queue), std::mem::take(&mut self.dropped))
+    }
+}
+
+/// Encodes messages as the body bridge.js reads: for each, [kind u32][length u32][bytes], little-endian.
+fn frames(messages: &[(u32, Vec<u8>)]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(messages.iter().map(|(_, b)| 8 + b.len()).sum());
+    for (kind, bytes) in messages {
+        out.extend_from_slice(&kind.to_le_bytes());
+        out.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
+        out.extend_from_slice(bytes);
+    }
+    out
+}
+
+/// One editor's queue of messages from its instance. `heard` fills it on the instance's threads. The page empties
+/// it by fetching /__plugin/messages (pending_frames), on the main thread.
 struct Mailbox {
-    said: Mutex<Vec<(u32, Vec<u8>)>>,
+    pending: Mutex<Pending>,
     editor: AtomicPtr<Editor>,
 }
 
@@ -339,11 +422,14 @@ fn engine_copy(instance: *mut RawInstance, query: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// A file from the bundle, or a copy of the engine (engine_copy). Only plain relative paths are served (page_files).
-fn serve(root: &Path, id: u32, instance: *mut RawInstance, request: Request<Vec<u8>>) -> Response<Cow<'static, [u8]>> {
+/// A file from the bundle, a copy of the engine (engine_copy), or the instance's queued messages (pending_frames). Only
+/// plain relative paths are served (page_files).
+fn serve(root: &Path, id: u32, instance: *mut RawInstance, mailbox: &Mailbox, request: Request<Vec<u8>>) -> Response<Cow<'static, [u8]>> {
     let relative = page_files::asked(request.uri().path());
     let found = if relative == "__engine/copy" {
         engine_copy(instance, request.uri().query().unwrap_or(""))
+    } else if relative == MESSAGES_PATH {
+        Some(pending_frames(mailbox, id))
     } else {
         page_files::read(root, &relative)
     };
@@ -367,35 +453,32 @@ fn serve(root: &Path, id: u32, instance: *mut RawInstance, request: Request<Vec<
     }
 }
 
-fn base64(bytes: &[u8]) -> String {
-    const ABC: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for chunk in bytes.chunks(3) {
-        let n = (u32::from(chunk[0]) << 16)
-            | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8)
-            | u32::from(*chunk.get(2).unwrap_or(&0));
-        for (k, shift) in [18, 12, 6, 0].into_iter().enumerate() {
-            out.push(if k <= chunk.len() { ABC[(n >> shift) as usize & 63] as char } else { '=' });
+/// Queues a message for the page. With no editor open there is no page to fetch it, so the message is discarded.
+/// A page that loads later sends "earlier", and sp_instance_earlier then sends the log lines and thread table again.
+fn post(mailbox: &Arc<Mailbox>, kind: u32, bytes: Vec<u8>) {
+    if mailbox.editor.load(Ordering::Acquire).is_null() {
+        return;
+    }
+    mailbox.pending.lock().unwrap().push(kind, bytes);
+}
+
+/// Returns the response body for the page's GET /__plugin/messages (bridge.js pump): every message queued since the
+/// last request, encoded by frames(). Logs each SAYS_RUN message and the number of messages that push() dropped.
+fn pending_frames(mailbox: &Mailbox, id: u32) -> Vec<u8> {
+    let (messages, dropped) = mailbox.pending.lock().unwrap().take();
+    if dropped > 0 {
+        log(id, &format!("page: {dropped} messages dropped, the page was not fetching them"));
+    }
+    for (kind, bytes) in &messages {
+        if *kind == instance::SAYS_RUN && bytes.len() == 4 {
+            log(id, &format!("instance: run {} started", i32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])));
         }
     }
-    out
+    frames(&messages)
 }
 
-/// Keeps what is said for the page, and tells the main thread the first time since it last delivered.
-fn post(mailbox: &Arc<Mailbox>, kind: u32, bytes: Vec<u8>) {
-    let first = {
-        let mut said = mailbox.said.lock().unwrap();
-        said.push((kind, bytes));
-        said.len() == 1
-    };
-    if first {
-        let ctx = Arc::into_raw(mailbox.clone()).cast_mut().cast::<c_void>();
-        // SAFETY: deliver takes the count back.
-        unsafe { sp_main_async(ctx, deliver) };
-    }
-}
-
-/// The instance said something, on one of its threads.
+/// The callback attach() passes to sp_instance_listen. The instance calls it on its threads with each message, and
+/// it queues the message for the page (post).
 unsafe extern "C" fn heard(ctx: *mut c_void, kind: u32, bytes: *const u8, size: u32) {
     fence((), || {
         // SAFETY: the editor's mailbox, whose count the listening holds (attach); the instance stops calling
@@ -404,30 +487,6 @@ unsafe extern "C" fn heard(ctx: *mut c_void, kind: u32, bytes: *const u8, size: 
         // SAFETY: `size` bytes, for the call.
         let bytes = if size == 0 { Vec::new() } else { unsafe { std::slice::from_raw_parts(bytes, size as usize) }.to_vec() };
         post(&mailbox, kind, bytes);
-    })
-}
-
-/// On the main thread: everything said since the last time, to the page, while the editor is open.
-extern "C" fn deliver(ctx: *mut c_void) {
-    fence((), || {
-        // SAFETY: the count post() took.
-        let mailbox = unsafe { Arc::from_raw(ctx.cast::<Mailbox>()) };
-        let said = std::mem::take(&mut *mailbox.said.lock().unwrap());
-        let editor = mailbox.editor.load(Ordering::Acquire);
-        if editor.is_null() || said.is_empty() {
-            return;
-        }
-        // SAFETY: set and cleared on this thread, while the editor lives.
-        let editor = unsafe { &*editor };
-        for (kind, bytes) in &said {
-            if *kind == instance::SAYS_RUN && bytes.len() == 4 {
-                log(editor.id, &format!("instance: run {} started", i32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])));
-            }
-        }
-        let batch: Vec<String> = said.iter().map(|(k, b)| format!("[{k},\"{}\"]", base64(b))).collect();
-        let _ = editor
-            .webview
-            .evaluate_script(&format!("window.__sonicPiPlugin&&__sonicPiPlugin.receive([{}])", batch.join(",")));
     })
 }
 
@@ -466,6 +525,19 @@ fn page_message(id: u32, instance: *mut RawInstance, host: *mut c_void, mailbox:
         }
         // an editor that has just opened: what its instance said before it, its log's lines and the threads running
         "earlier" if !instance.is_null() => unsafe { sp_instance_earlier(instance) },
+        // Stop's keys and the page's "Send All Notes Off on Stop" setting (main.js sendStopKeys). mac.mm calls
+        // sp_editor_stop when one of the keys is pressed.
+        "stopKeys" => {
+            let editor = mailbox.editor.load(Ordering::Acquire);
+            let keys: Vec<&str> = m["keys"].as_array().map(|a| a.iter().filter_map(|k| k.as_str()).collect()).unwrap_or_default();
+            if let (false, Ok(list)) = (editor.is_null(), CString::new(keys.join("\n"))) {
+                // SAFETY: set and cleared on this thread, while the editor lives.
+                unsafe {
+                    (*editor).stop_notes_off.set(m["midiAllNotesOff"].as_bool().unwrap_or(true));
+                    sp_monitor_stop_keys((*editor).monitor, list.as_ptr());
+                }
+            }
+        }
         // the keys the host keeps (shortcuts.js), which the page is never to see
         "hostKeys" => {
             let editor = mailbox.editor.load(Ordering::Acquire);
@@ -537,8 +609,15 @@ fn page_message(id: u32, instance: *mut RawInstance, host: *mut c_void, mailbox:
         "stop" => {
             // the page's "Send All Notes Off on Stop" setting; on if the message leaves it out
             let notes_off = m["midiAllNotesOff"].as_bool().unwrap_or(true);
-            log(id, &format!("page stops everything{}", if notes_off { ", MIDI All Notes Off" } else { "" }));
-            unsafe { sp_instance_stop(instance, c_int::from(notes_off)) }
+            let editor = mailbox.editor.load(Ordering::Acquire);
+            // SAFETY: set and cleared on this thread, while the editor lives.
+            let key_stop_at = if editor.is_null() { None } else { unsafe { (*editor).key_stop_at.take() } };
+            if page_stop_repeats_key_stop(key_stop_at, std::time::Instant::now()) {
+                log(id, "page stops everything: already stopped for the Stop key");
+            } else {
+                log(id, &format!("page stops everything{}", if notes_off { ", MIDI All Notes Off" } else { "" }));
+                unsafe { sp_instance_stop(instance, c_int::from(notes_off)) }
+            }
         }
         "stopRun" => {
             log(id, &format!("page stops run {} over {} s", int("job"), num("fade")));
@@ -562,7 +641,7 @@ fn attach(parent: *mut c_void, width: u32, height: u32, instance: *mut RawInstan
     let host = NonNull::new(parent).ok_or("the host gave no view")?;
     let root = page_root().ok_or("cannot find the plugin's own folder")?;
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-    let mailbox = Arc::new(Mailbox { said: Mutex::new(Vec::new()), editor: AtomicPtr::new(ptr::null_mut()) });
+    let mailbox = Arc::new(Mailbox { pending: Mutex::new(Pending::default()), editor: AtomicPtr::new(ptr::null_mut()) });
 
     let for_page = mailbox.clone();
     let instance_addr = instance as usize;
@@ -645,8 +724,11 @@ fn attach(parent: *mut c_void, width: u32, height: u32, instance: *mut RawInstan
     // Create the web view with every defence that stops the page connecting to anything outside the bundle
     // (lockdown), serving the page at sonic-pi://app/, a secure context. If the lockdown can't be put in place, there's
     // no web view and the editor doesn't open.
+    let for_files = mailbox.clone();
     let page_files = move |request| {
-        fence(Response::builder().status(500).body(Cow::Owned(Vec::new())).unwrap(), || serve(&root, id, instance_addr as *mut RawInstance, request))
+        fence(Response::builder().status(500).body(Cow::Owned(Vec::new())).unwrap(), || {
+            serve(&root, id, instance_addr as *mut RawInstance, &for_files, request)
+        })
     };
     let url = format!("{}code.html", lockdown::PAGE);
     let webview = lockdown::create(builder, &HostView(host), &url, page_files, move |line| log(id, line), webview2_folder().as_deref())?;
@@ -671,6 +753,8 @@ fn attach(parent: *mut c_void, width: u32, height: u32, instance: *mut RawInstan
         mailbox: mailbox.clone(),
         monitor: ptr::null_mut(),
         zoom: Cell::new(zoom),
+        stop_notes_off: Cell::new(true),
+        key_stop_at: Cell::new(None),
     }));
     // SAFETY: just made, on this thread; the monitor is removed (detach) before the editor is freed.
     unsafe { (*editor).monitor = sp_monitor_install(parent, editor.cast()) };
@@ -734,8 +818,8 @@ pub extern "C" fn sp_view_resize(view: *mut c_void, width: c_uint, height: c_uin
 pub extern "C" fn sp_view_detach(view: *mut c_void) {
     fence((), || {
         let editor = unsafe { Box::from_raw(view.cast::<Editor>()) };
-        // Nothing more is said to this editor: the instance stops calling (and has finished any call under way),
-        // its count of the mailbox comes back, and the main thread's next delivery finds no editor.
+        // Stop the instance calling `heard` for this editor (sp_instance_listen returns once any call under way has
+        // finished) and release the mailbox reference that the listener held.
         if !editor.instance.is_null() {
             unsafe {
                 sp_instance_listen(editor.instance, None, ptr::null_mut());
@@ -760,6 +844,27 @@ pub extern "C" fn sp_host_key(view: *mut c_void, down: c_int, _key: c_int, _code
         // Delivering a key can close the editor, so nothing of it is used afterwards.
         let monitor = unsafe { &*view.cast::<Editor>() }.monitor;
         unsafe { sp_monitor_take_key(monitor, down) }
+    })
+}
+
+/// Called by mac.mm when a Stop key is pressed, before the key goes to the page. Stops everything in the editor's
+/// instance, so Stop does not depend on the page responding.
+#[unsafe(no_mangle)]
+pub extern "C" fn sp_editor_stop(view: *mut c_void) {
+    fence((), || {
+        if view.is_null() {
+            return;
+        }
+        // SAFETY: the monitor's editor, which removes the monitor before it is freed, on the main thread.
+        let editor = unsafe { &*view.cast::<Editor>() };
+        if editor.instance.is_null() {
+            return;
+        }
+        let notes_off = editor.stop_notes_off.get();
+        log(editor.id, &format!("Stop key: stops everything{}", if notes_off { ", MIDI All Notes Off" } else { "" }));
+        editor.key_stop_at.set(Some(std::time::Instant::now()));
+        // SAFETY: a live instance, on the main thread.
+        unsafe { sp_instance_stop(editor.instance, c_int::from(notes_off)) }
     })
 }
 
@@ -867,8 +972,63 @@ pub extern "C" fn bundleExit() -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{paths_named, zoom_after};
+    use super::{KEY_STOP_WINDOW, MESSAGES_PATH, PENDING_LIMIT, Pending, frames, instance, page_stop_repeats_key_stop, paths_named, zoom_after};
     use std::path::PathBuf;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn push_replaces_the_queued_message_of_a_latest_only_kind_and_keeps_the_others_in_order() {
+        let mut pending = Pending::default();
+        pending.push(instance::SAYS_TABLE, vec![1]);
+        pending.push(instance::SAYS_RECORD, vec![10]);
+        pending.push(instance::SAYS_TABLE, vec![2]);
+        pending.push(instance::SAYS_CLOCK, vec![3]);
+        pending.push(instance::SAYS_RECORD, vec![11]);
+        pending.push(instance::SAYS_CLOCK, vec![4]);
+        let (messages, dropped) = pending.take();
+        assert_eq!(dropped, 0);
+        assert_eq!(
+            messages,
+            [(instance::SAYS_TABLE, vec![2]), (instance::SAYS_RECORD, vec![10]), (instance::SAYS_CLOCK, vec![4]), (instance::SAYS_RECORD, vec![11])]
+        );
+        // after take() a LATEST_ONLY message is queued again, not written over a message that has gone
+        pending.push(instance::SAYS_TABLE, vec![5]);
+        assert_eq!(pending.take().0, [(instance::SAYS_TABLE, vec![5])]);
+    }
+
+    #[test]
+    fn push_over_the_limit_drops_the_oldest_records_and_keeps_errors() {
+        let mut pending = Pending::default();
+        pending.push(instance::SAYS_ERROR, vec![9]);
+        for n in 0..=PENDING_LIMIT as u32 {
+            pending.push(instance::SAYS_RECORD, n.to_le_bytes().to_vec());
+        }
+        let (messages, dropped) = pending.take();
+        assert_eq!(dropped, (PENDING_LIMIT as u64 + 1) / 2);
+        assert_eq!(messages.len() as u64 + dropped, PENDING_LIMIT as u64 + 2);
+        assert_eq!(messages[0], (instance::SAYS_ERROR, vec![9]), "the error is kept");
+        assert_eq!(messages[1].1, ((PENDING_LIMIT as u32 + 1) / 2).to_le_bytes().to_vec(), "the oldest records are the ones dropped");
+        assert_eq!(messages.last().unwrap().1, (PENDING_LIMIT as u32).to_le_bytes().to_vec());
+    }
+
+    #[test]
+    fn frames_are_kind_then_length_then_bytes_little_endian() {
+        assert_eq!(frames(&[(2, vec![104, 105]), (0x0102_0304, vec![])]), [2, 0, 0, 0, 2, 0, 0, 0, 104, 105, 4, 3, 2, 1, 0, 0, 0, 0]);
+        assert!(frames(&[]).is_empty());
+    }
+
+    #[test]
+    fn bridge_js_fetches_the_path_that_serve_matches() {
+        assert!(include_str!("bridge.js").contains(&format!("fetch(\"/{MESSAGES_PATH}\"")));
+    }
+
+    #[test]
+    fn a_page_stop_is_skipped_only_within_the_window_after_a_key_stop() {
+        let key_stop = Instant::now();
+        assert!(page_stop_repeats_key_stop(Some(key_stop), key_stop + Duration::from_millis(20)));
+        assert!(!page_stop_repeats_key_stop(Some(key_stop), key_stop + KEY_STOP_WINDOW));
+        assert!(!page_stop_repeats_key_stop(None, key_stop));
+    }
 
     #[test]
     fn a_dropped_file_is_given_the_path_with_its_name() {

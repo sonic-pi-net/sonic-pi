@@ -15,6 +15,7 @@ import { cardRings } from "./ui/card.js";
 import { createCodeKeyboard } from "./keyboard.js";
 import * as theme from "./theme.js";
 import { FLASH_BRIGHTNESS } from "./flash.js";
+import { createDueQueue } from "./due-queue.js";
 import { LoopScopeState, drawLoopScope, SWEEP_WINDOW, SWEEP_SEARCH } from "./loopscope.js";
 import { Scope } from "./scope.js";
 import { CompletionAPI, synthAt } from "./completion/api.js";
@@ -659,6 +660,11 @@ const safeMode = { on: store.get("sp-safe-mode", true) };
 // The "Send All Notes Off on Stop" setting, on by default, as in the desktop app's Preferences > MIDI. stop() passes it
 // to the session only when there is MIDI out: always in the plugin, and on the web once MIDI is enabled.
 const midiNotesOffOnStop = () => store.get("sp-midi-notes-off-on-stop", true);
+// In a plugin, post the chords bound to Stop and this setting to the plugin. route() in plugin/core/mac.mm calls
+// sp_editor_stop when one of those chords is pressed, so Stop works when this page is not responding. Posted again
+// when the keymap or the setting changes.
+const sendStopKeys = () => window.__sonicPiPlugin?.post({ t: "stopKeys", keys: keys.stopKeys(), midiAllNotesOff: midiNotesOffOnStop() });
+if (inPlugin) { sendStopKeys(); keys.onChange(sendStopKeys); }
 // the web's own, on by default and apart from Safe mode (native says nothing of it): an opt no synth, FX or sample
 // takes is warned of, as the misspelling it most likely is
 const unknownOpts = { warn: store.get("sp-warn-unknown-opts", true) };
@@ -1460,14 +1466,16 @@ function onRecord(r, at, stale = false) {
 // A line the runtime lights as its sound plays (scheduler.rb record_flash), as native's code flash: in the editor, or
 // on the card whose run it is, at the moment it sounds, not when it was scheduled.
 // A card washes its code or nothing (it has no gutter); the editor its code, a dot by its number, or both.
+// Every flash waits on this one queue, which keeps a single timer pending however many flashes are due (due-queue.js).
+const flashes = createDueQueue();
 function flashLine(r, deck) {
   if (motionPrefs.reduce) return;
   const delay = Math.max(0, (r.time - session.clockNow()) * 1000);
-  if (deck) return void (flashPrefs.code && setTimeout(() => deck.flash(r.job, r.line), delay));
+  if (deck) return void (flashPrefs.code && flashes.after(delay, () => deck.flash(r.job, r.line)));
   if (!flashPrefs.code && !flashPrefs.gutter) return;
   const buffer = jobBuffer.get(r.job) ?? startingBuffer;
   if (buffer == null || buffer !== editor.active) return;
-  setTimeout(() => { if (editor.active === buffer) editor.flashLine(r.line, { wash: flashPrefs.code, dot: flashPrefs.gutter }); }, delay);
+  flashes.after(delay, () => { if (editor.active === buffer) editor.flashLine(r.line, { wash: flashPrefs.code, dot: flashPrefs.gutter }); });
 }
 
 async function loadExample(name) {
@@ -2966,7 +2974,7 @@ editor.onFontSize(() => showCodeSize());
 // The MIDI preferences of a page that has ports of its own (the web; not a plugin, whose port is its host's).
 // The switch for it, in the MIDI preferences of both the web and the plugin
 function midiNotesOffSwitch() {
-  return toggle("Send All Notes Off on Stop", midiNotesOffOnStop(), (on) => store.set("sp-midi-notes-off-on-stop", on),
+  return toggle("Send All Notes Off on Stop", midiNotesOffOnStop(), (on) => { store.set("sp-midi-notes-off-on-stop", on); if (inPlugin) sendStopKeys(); },
     "When you press Stop, send All Notes Off (MIDI CC 123) on all 16 channels of every MIDI output. Stop cancels note offs that haven't been sent yet, so without this, notes can keep playing.", "pref-midi-notes-off");
 }
 

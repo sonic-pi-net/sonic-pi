@@ -19,6 +19,8 @@ import { search, searchKeymap, highlightSelectionMatches, openSearchPanel, close
 import { acceptCompletion, closeCompletion, completionKeymap, completionStatus, startCompletion, selectedCompletion } from "@codemirror/autocomplete";
 import { highlighting } from "./highlight.js";
 import { FLASH_HOLD_MS, codeSpan } from "./flash.js";
+import { createDueQueue } from "./due-queue.js";
+import { createLitLines } from "./lit-lines.js";
 import { completionExtensions, completionDocText, hideSlider, moveCompletion } from "./completion/cm.js";
 import { announce, Announcement } from "./announce.js";
 import { LoopScopeState, drawLoopScope, SWEEP_WINDOW, SWEEP_SEARCH, SCROLL_WINDOW } from "./loopscope.js";
@@ -711,7 +713,15 @@ export function createEditor(mount, { api, hooks, workspace }) {
   const keyOf = () => `${workspace.set().id}:${workspace.active}`;
   let shownKey = keyOf(), shownBuffer = workspace.active;
   let killRing = "";
-  let flashSeq = 0, flashTimer = 0, kickSeq = 0;
+  let flashTimer = 0, kickSeq = 0;
+  // Line flashes (flashLine). litLines merges overlapping flashes on a line into one and gathers the lines lit and
+  // put out in the same task, so they go to the editor in one transaction (lit-lines.js). Its waits share one timer.
+  const flashWaits = createDueQueue();
+  const litLines = createLitLines({
+    hold: FLASH_HOLD_MS,
+    after: (ms, fn) => flashWaits.after(ms, fn),
+    apply: (adds, drops) => view.dispatch({ effects: [...adds.map((a) => addFlash.of(a)), ...drops.map((d) => dropFlash.of(d))] }),
+  });
 
   // native's "Line: 20,  Position: 11": the caret's line, and its column from 1
   const reportCaret = (state) => {
@@ -789,6 +799,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
     codeHighlights(),
     completionExtensions(api, { ...hooks, registerNudge: (f) => { nudgeSlider = f; } }),
     EditorView.updateListener.of((u) => {
+      if (u.docChanged) litLines.clear();   // flashField has removed its lit lines for this edit (above), so empty litLines to match
       if (u.docChanged || u.viewportChanged || u.geometryChanged) toolbarCheck?.();
       if (u.docChanged || u.transactions.some((t) => t.isUserEvent("select.pointer"))) marking = false;   // an edit or a click lets go of the mark
       if (u.selectionSet || u.docChanged) {
@@ -1084,11 +1095,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
       flashTimer = setTimeout(() => { view.dom.classList.remove("sp-run-flash"); view.dispatch({ effects: dropKick.of(id) }); }, 320);
     },
     /** A line flashes, as native's code flash (./flash.js): its code washed, a dot by its number, or both. */
-    flashLine(line, { wash = true, dot = false } = {}) {
-      const id = ++flashSeq;
-      view.dispatch({ effects: addFlash.of({ line, id, wash, dot }) });
-      setTimeout(() => view.dispatch({ effects: dropFlash.of({ line, id }) }), FLASH_HOLD_MS);
-    },
+    flashLine(line, { wash = true, dot = false } = {}) { litLines.flash(line, { wash, dot }); },
     /** The live loops with a scope stream, drawn after their header lines: [{ name, slot }] (./loopscope.js). */
     setLoopScopes(list) { view.dispatch({ effects: setLoopScopes.of(list) }); },
     /** The buffer's lines with a thread held on a sync: [{line, key, who}]. */

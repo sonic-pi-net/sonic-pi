@@ -27,6 +27,7 @@ pub const SAYS_LOG: u32 = 2;
 pub const SAYS_STATE: u32 = 3;
 pub const SAYS_RUN: u32 = 4;
 pub const SAYS_ERROR: u32 = 5;
+pub const SAYS_TABLE: u32 = 6;
 pub const SAYS_EARLIER: u32 = 7;
 pub const SAYS_ENGINE: u32 = 8;
 pub const SAYS_RUNTIME: u32 = 9;

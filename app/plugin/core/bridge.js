@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (c) 2026 Sam Aaron
 //
-// Runs before the page: the page's way to its plugin instance. What the page
-// asks (run, stop) goes over the web view's channel; what the instance says
-// arrives in batches (receive) and goes to whoever listens. The page knows
-// it is in a plugin by this being there (web/sonic_pi.js inPlugin).
+// Runs before the page and defines window.__sonicPiPlugin, the page's
+// connection to its plugin instance. post() sends a request (run, stop) over
+// the web view's message channel. pump() (below) fetches the instance's
+// messages from the plugin and passes them to the callbacks registered with
+// listen(). web/sonic_pi.js checks for window.__sonicPiPlugin to know it is
+// in a plugin.
 (() => {
   if (window.top !== window) return;
   const listeners = new Set();
   const backlog = [];   // what arrived before anyone listened: a log line from before the page asked
   const pathsAsked = new Map();   // droppedPaths requests waiting for the plugin's answer, by id
   let lastPathsAsk = 0;
-  const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
   const hand = (fn, kind, b) => {
     try { fn(kind, b); } catch (e) { console.error("plugin message", kind, e); }
   };
@@ -74,15 +75,43 @@
       if (missed.length) queueMicrotask(() => { for (const [kind, b] of missed) hand(fn, kind, b); });
       return () => listeners.delete(fn);
     },
-    /** From the plugin: [[kind, base64], ...]. */
+    /** Passes each [kind, Uint8Array] in `batch` to the listeners (pump calls it). */
     receive(batch) {
-      for (const [kind, b64] of batch) {
-        const b = bytes(b64);
+      for (const [kind, b] of batch) {
         if (!listeners.size) backlog.push([kind, b]);
         for (const fn of [...listeners]) hand(fn, kind, b);
       }
     },
   };
+  // Fetches the instance's messages from the plugin. GET /__plugin/messages returns every message queued since the
+  // last request (lib.rs pending_frames) as frames of [kind u32][length u32][bytes], little-endian. After a response
+  // with messages, pump() sends the next request immediately; after an empty response it waits POLL_MS. The plugin
+  // does not send these messages with evaluateJavaScript: WebKit treats each such call as a user gesture and
+  // re-times every pending DOM timer, which slows a busy page further with each batch.
+  const POLL_MS = 16;
+  const framesIn = (buffer) => {
+    const view = new DataView(buffer), batch = [];
+    for (let at = 0; at + 8 <= view.byteLength;) {
+      const kind = view.getUint32(at, true), length = view.getUint32(at + 4, true);
+      if (at + 8 + length > view.byteLength) break;   // truncated frame: discard it and the rest of the body
+      batch.push([kind, new Uint8Array(buffer, at + 8, length)]);
+      at += 8 + length;
+    }
+    return batch;
+  };
+  const pump = async () => {
+    let wait = POLL_MS;
+    try {
+      const response = await fetch("/__plugin/messages", { cache: "no-store" });
+      const batch = response.ok ? framesIn(await response.arrayBuffer()) : [];
+      if (batch.length) {
+        wait = 0;
+        window.__sonicPiPlugin.receive(batch);
+      }
+    } catch { wait = 250; }   // the request failed: try again in a quarter of a second
+    setTimeout(pump, wait);
+  };
+  pump();
   // The page's storage is the instance's, kept in the host's project with the plugin's state (plugin.cpp), not the
   // host's WebKit storage, which every Sonic Pi in the host would share: its buffers, its sets, its preferences. Seeded
   // as the editor opens (lib.rs, __sonicPiPluginSeed), each write sent to the plugin. A reload keeps what was written

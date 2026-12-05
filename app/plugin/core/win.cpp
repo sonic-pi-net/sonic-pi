@@ -247,6 +247,9 @@ extern "C" void* sp_monitor_install(void* hostView, void* editor)
 // The chords the host keeps (the page's list): the host has them whenever it has the focus, which on Windows is
 // the only time it sees a key at all.
 extern "C" void sp_monitor_host_keys(void*, const char*) {}
+// Does nothing on Windows: key presses go directly to the web view and this Monitor does not see them, so only the
+// page handles Stop keys.
+extern "C" void sp_monitor_stop_keys(void*, const char*) {}
 
 // A host that offers keys through IPlugView acts on any we decline: all of them, as the page has its own already.
 extern "C" int sp_monitor_take_key(void*, int) { return 0; }
