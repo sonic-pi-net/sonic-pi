@@ -26,10 +26,14 @@ impl Place {
         Place(dir)
     }
     fn file(&self) -> std::path::PathBuf {
+        self.0.join(FOLDER).join("licence.txt")
+    }
+    /// where a plugin before 1.1.2 kept its licence
+    fn older(&self) -> std::path::PathBuf {
         self.0.join("Sonic Pi").join("plugin-licence.txt")
     }
     fn keeper(&self, revoked: &str) -> Keeper {
-        Keeper::new(Some(self.file()), keys(), (5, 1), revoked)
+        Keeper::new(Some(self.file()), keys(), (5, 1), revoked).with_older(Some(self.older()))
     }
 }
 impl Drop for Place {
@@ -63,6 +67,29 @@ fn a_licence_entered_is_kept_and_found_again_by_another_plugin() {
 
     // another instance, another plugin format, the next day: the same file
     assert_eq!(place.keeper("").standing(), Standing::Licensed { name: "Ada Lovelace".into(), id: "SP-AAAAA-11111".into() });
+}
+
+#[test]
+fn a_licence_kept_by_a_plugin_before_1_1_2_still_stands_and_is_left_where_it_was() {
+    let place = Place::new("older");
+    let text = signed("SP-AAAAA-11111", "Ada Lovelace");
+    keep(&place.older(), &text).unwrap();
+
+    assert_eq!(place.keeper("").standing(), Standing::Licensed { name: "Ada Lovelace".into(), id: "SP-AAAAA-11111".into() });
+    assert!(!place.file().exists(), "reading it writes nothing");
+    assert_eq!(std::fs::read_to_string(place.older()).unwrap(), text);
+}
+
+#[test]
+fn a_licence_entered_goes_in_the_new_file_and_stands_over_an_older_plugins() {
+    let place = Place::new("newer");
+    keep(&place.older(), &signed("SP-AAAAA-11111", "Ada Lovelace")).unwrap();
+    let keeper = place.keeper("");
+
+    assert!(matches!(keeper.enter(&signed("SP-BBBBB-22222", "Grace Hopper")), Standing::Licensed { .. }));
+    assert_eq!(keeper.standing(), Standing::Licensed { name: "Grace Hopper".into(), id: "SP-BBBBB-22222".into() });
+    assert_eq!(std::fs::read_to_string(place.file()).unwrap(), signed("SP-BBBBB-22222", "Grace Hopper"));
+    assert!(place.older().exists(), "the older plugin's file is left alone");
 }
 
 #[test]
@@ -133,10 +160,21 @@ fn a_standing_is_said_to_the_page_as_json() {
 fn the_file_is_the_users_own_wherever_the_plugin_runs() {
     let home = std::path::Path::new("/Users/ada");
     assert_eq!(file_in(Some("/somewhere/else.txt"), "macos", Some(home), None), Some("/somewhere/else.txt".into()), "a file named outright (a test's)");
-    assert_eq!(file_in(None, "macos", Some(home), None), Some("/Users/ada/Library/Application Support/Sonic Pi/plugin-licence.txt".into()));
-    assert_eq!(file_in(None, "windows", None, Some(std::path::Path::new("C:\\Users\\ada\\AppData\\Roaming"))), Some(std::path::Path::new("C:\\Users\\ada\\AppData\\Roaming").join("Sonic Pi").join("plugin-licence.txt")));
-    assert_eq!(file_in(None, "linux", Some(home), None), Some("/Users/ada/.config/sonic-pi/plugin-licence.txt".into()));
+    let appdata = std::path::Path::new("C:\\Users\\ada\\AppData\\Roaming");
+    assert_eq!(file_in(None, "macos", Some(home), None), Some("/Users/ada/Library/Application Support/Sonic Pi Plugin/licence.txt".into()));
+    assert_eq!(file_in(None, "windows", None, Some(appdata)), Some(appdata.join("Sonic Pi Plugin").join("licence.txt")));
+    assert_eq!(file_in(None, "linux", Some(home), None), Some("/Users/ada/.config/sonic-pi-plugin/licence.txt".into()));
     assert_eq!(file_in(None, "macos", None, None), None, "no home: nowhere");
+}
+
+#[test]
+fn the_older_file_is_where_a_plugin_before_1_1_2_kept_its_licence() {
+    let home = std::path::Path::new("/Users/ada");
+    let appdata = std::path::Path::new("C:\\Users\\ada\\AppData\\Roaming");
+    assert_eq!(older_file_in(None, "macos", Some(home), None), Some("/Users/ada/Library/Application Support/Sonic Pi/plugin-licence.txt".into()));
+    assert_eq!(older_file_in(None, "windows", None, Some(appdata)), Some(appdata.join("Sonic Pi").join("plugin-licence.txt")));
+    assert_eq!(older_file_in(None, "linux", Some(home), None), Some("/Users/ada/.config/sonic-pi/plugin-licence.txt".into()));
+    assert_eq!(older_file_in(Some("/somewhere/else.txt"), "macos", Some(home), None), None, "a file named outright has no older one");
 }
 
 #[test]

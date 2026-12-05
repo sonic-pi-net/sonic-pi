@@ -63,7 +63,9 @@ fn the_keeper() -> &'static Keeper {
         let mut keys = KEYS.to_vec();
         #[cfg(feature = "test-licence-key")]
         keys.push(TEST_KEY);
-        Keeper::new(keeper::file(crate::home_folder().as_deref()), keys, version_of(SONIC_PI).unwrap_or((0, 0)), REVOKED)
+        let home = crate::home_folder();
+        Keeper::new(keeper::file(home.as_deref()), keys, version_of(SONIC_PI).unwrap_or((0, 0)), REVOKED)
+            .with_older(keeper::older_file(home.as_deref()))
     })
 }
 

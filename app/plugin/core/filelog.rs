@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (c) 2026 Sam Aaron
 
-//! The plugin's file log: one file per host session in `~/Library/Logs/Sonic Pi/` (on Windows
-//! `%LOCALAPPDATA%\Sonic Pi\Logs\`), keeping the last ten, as the native app keeps its own in `~/.sonic-pi/log`.
+//! The plugin's file log: one file per host session in `~/Library/Logs/Sonic Pi Plugin/` (on Windows
+//! `%LOCALAPPDATA%\Sonic Pi Plugin\Logs\`), keeping the last ten, as the native app keeps its own in `~/.sonic-pi/log`.
+//! The folder is named for the plugin, so a user sent to it can't mistake it for the app's. A plugin before 1.1.2
+//! wrote to `Sonic Pi` in place of `Sonic Pi Plugin`; those files are left there.
 //! Each line starts with the milliseconds since the session began and a tag: `[2]` for instance 2 (its engine, its
 //! runtime and the instance itself), `[2/5]` for the fifth editor opened this session, showing instance 2, and `[0]`
 //! for the plugin as a whole. Instances write their lines whether or not an editor is open.
@@ -17,6 +19,8 @@ use std::ffi::{CStr, CString, c_char, c_uint};
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+
+use sonic_pi_licence::keeper;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -112,14 +116,19 @@ fn open() -> Option<File> {
 }
 
 /// The folder for the log files: the platform's usual place for an application's logs.
-#[cfg(target_os = "macos")]
 fn log_dir() -> Option<PathBuf> {
-    Some(crate::home_folder()?.join("Library/Logs/Sonic Pi"))
+    let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+    log_dir_in(std::env::consts::OS, crate::home_folder().as_deref(), local.as_deref())
 }
 
-#[cfg(windows)]
-fn log_dir() -> Option<PathBuf> {
-    Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("Sonic Pi").join("Logs"))
+/// The log folder on `os` (std::env::consts::OS), given the user's home folder and, on Windows, their local
+/// application data. None elsewhere: no log.
+fn log_dir_in(os: &str, home: Option<&Path>, local: Option<&Path>) -> Option<PathBuf> {
+    match os {
+        "macos" => Some(home?.join("Library").join("Logs").join(keeper::FOLDER)),
+        "windows" => Some(local?.join(keeper::FOLDER).join("Logs")),
+        _ => None,
+    }
 }
 
 /// Deletes old session files so that, with the new one, there are at most KEEP.
@@ -185,6 +194,16 @@ pub extern "C" fn sp_log_line(instance: c_uint, text: *const c_char) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_logs_go_in_the_plugins_own_folder_apart_from_the_apps() {
+        let home = Path::new("/Users/ada");
+        let local = Path::new("C:\\Users\\ada\\AppData\\Local");
+        assert_eq!(log_dir_in("macos", Some(home), None), Some("/Users/ada/Library/Logs/Sonic Pi Plugin".into()));
+        assert_eq!(log_dir_in("windows", None, Some(local)), Some(local.join("Sonic Pi Plugin").join("Logs")));
+        assert_eq!(log_dir_in("linux", Some(home), None), None, "no log elsewhere");
+        assert_eq!(log_dir_in("macos", None, None), None, "no home: no log");
+    }
 
     #[test]
     fn a_session_is_named_for_when_it_began_its_host_its_process_and_the_format() {

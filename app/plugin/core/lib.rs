@@ -319,14 +319,20 @@ impl HasWindowHandle for HostView {
 /// WebView2's folder (its cache, its settings): the user's, as a DAW's own folder may not be written to, which is
 /// where WebView2 would otherwise put it. None on macOS, where WebKit keeps its own. The lockdown starts WebView2's
 /// browser with its own arguments and the plugin's scheme (lockdown/src/win.rs). If a browser is already running on
-/// this folder with different ones, for an older plugin open in another DAW, WebView2 refuses to create the web view:
-/// the editor doesn't open until that DAW quits, and the log has the error (attach failed). A new folder name would
-/// avoid that, but would leave this folder behind on every user's machine.
+/// this folder with different ones, for another version of the plugin open in another DAW, WebView2 refuses to create
+/// the web view: the editor doesn't open until that DAW quits, and the log has the error (attach failed). A plugin
+/// before 1.1.2 used `Sonic Pi\Plugin\WebView2`, so it never shares a browser with this one; that folder is left there.
 fn webview2_folder() -> Option<PathBuf> {
-    if !cfg!(windows) {
+    let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+    webview2_folder_in(std::env::consts::OS, local.as_deref())
+}
+
+/// WebView2's folder on `os` (std::env::consts::OS), given the user's local application data.
+fn webview2_folder_in(os: &str, local: Option<&Path>) -> Option<PathBuf> {
+    if os != "windows" {
         return None;
     }
-    std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("Sonic Pi").join("Plugin").join("WebView2"))
+    Some(local?.join(sonic_pi_licence::keeper::FOLDER).join("WebView2"))
 }
 
 /// A line for the plugin's file log (filelog.rs): editor `id`'s, or the plugin's own for 0.
@@ -974,9 +980,17 @@ pub extern "C" fn bundleExit() -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{KEY_STOP_WINDOW, MESSAGES_PATH, PENDING_LIMIT, Pending, frames, instance, page_stop_repeats_key_stop, paths_named, zoom_after};
-    use std::path::PathBuf;
+    use super::{KEY_STOP_WINDOW, MESSAGES_PATH, PENDING_LIMIT, Pending, frames, instance, page_stop_repeats_key_stop, paths_named, webview2_folder_in, zoom_after};
+    use std::path::{Path, PathBuf};
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn webview2_keeps_its_data_in_the_plugins_own_folder() {
+        let local = Path::new("C:\\Users\\ada\\AppData\\Local");
+        assert_eq!(webview2_folder_in("windows", Some(local)), Some(local.join("Sonic Pi Plugin").join("WebView2")));
+        assert_eq!(webview2_folder_in("macos", Some(local)), None, "WebKit keeps its own");
+        assert_eq!(webview2_folder_in("windows", None), None);
+    }
 
     #[test]
     fn push_replaces_the_queued_message_of_a_latest_only_kind_and_keeps_the_others_in_order() {

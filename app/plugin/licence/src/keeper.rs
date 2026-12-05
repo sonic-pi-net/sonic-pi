@@ -75,6 +75,7 @@ impl Standing {
 /// Keeps a plugin's licence and says how the plugin stands.
 pub struct Keeper {
     file: Option<PathBuf>,
+    older: Option<PathBuf>,
     keys: Vec<PublicKey>,
     version: (u16, u16),
     revoked: Vec<String>,
@@ -86,7 +87,13 @@ impl Keeper {
     /// release carries them (blank lines and lines beginning with # are not marks).
     pub fn new(file: Option<PathBuf>, keys: Vec<PublicKey>, version: (u16, u16), revoked: &str) -> Keeper {
         let revoked = revoked.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(str::to_string).collect();
-        Keeper { file, keys, version, revoked }
+        Keeper { file, older: None, keys, version, revoked }
+    }
+
+    /// This keeper, reading `older` (older_file()) when `file` can't be read, so a licence a plugin before 1.1.2 kept
+    /// still stands. A licence entered still goes in `file`, and `older` is never written.
+    pub fn with_older(self, older: Option<PathBuf>) -> Keeper {
+        Keeper { older, ..self }
     }
 
     /// The licence in `text`, if it is one this plugin takes.
@@ -114,7 +121,10 @@ impl Keeper {
 
     /// How the plugin stands by the licence that is kept.
     pub fn standing(&self) -> Standing {
-        let Some(text) = self.file.as_ref().and_then(|f| std::fs::read_to_string(f).ok()) else { return Standing::Unlicensed(Why::None) };
+        let read = |file: &PathBuf| std::fs::read_to_string(file).ok();
+        let Some(text) = self.file.as_ref().and_then(read).or_else(|| self.older.as_ref().and_then(read)) else {
+            return Standing::Unlicensed(Why::None);
+        };
         match self.judge(&text) {
             Ok(l) => Standing::Licensed { name: l.name, id: l.id },
             Err(why) => Standing::Unlicensed(why),
@@ -159,11 +169,28 @@ fn keep(file: &Path, text: &str) -> std::io::Result<()> {
     std::fs::rename(&beside, file)
 }
 
+/// The name of the plugin's own folder, apart from the Sonic Pi app's (~/.sonic-pi): the licence is kept in a folder
+/// of this name, and the plugin's logs and WebView2's data go in one too (the plugin's filelog.rs and lib.rs).
+pub const FOLDER: &str = "Sonic Pi Plugin";
+
 /// Where a user's licence is kept, on `os` (std::env::consts::OS), given their home folder and, on Windows, their
 /// roaming application data. `named`: a file named outright (SONIC_PI_LICENCE_FILE), which wins.
 pub fn file_in(named: Option<&str>, os: &str, home: Option<&Path>, appdata: Option<&Path>) -> Option<PathBuf> {
     if let Some(named) = named.filter(|n| !n.is_empty()) {
         return Some(PathBuf::from(named));
+    }
+    match os {
+        "macos" => Some(home?.join("Library").join("Application Support").join(FOLDER).join("licence.txt")),
+        "windows" => Some(appdata?.join(FOLDER).join("licence.txt")),
+        _ => Some(home?.join(".config").join("sonic-pi-plugin").join("licence.txt")),
+    }
+}
+
+/// Where a plugin before 1.1.2 kept the licence, on `os` as file_in() has it: in a folder named for the app. None for
+/// a file named outright, a test's, which has no older one.
+pub fn older_file_in(named: Option<&str>, os: &str, home: Option<&Path>, appdata: Option<&Path>) -> Option<PathBuf> {
+    if named.is_some_and(|n| !n.is_empty()) {
+        return None;
     }
     match os {
         "macos" => Some(home?.join("Library").join("Application Support").join("Sonic Pi").join("plugin-licence.txt")),
@@ -175,9 +202,21 @@ pub fn file_in(named: Option<&str>, os: &str, home: Option<&Path>, appdata: Opti
 /// Returns the licence file's path inside `home`, the user's home folder. The caller passes in the folder from
 /// files::home (through lib.rs home_folder), because $HOME is wrong inside a sandboxed plugin host such as Logic.
 pub fn file(home: Option<&Path>) -> Option<PathBuf> {
+    let (named, appdata) = from_env();
+    file_in(named.as_deref(), std::env::consts::OS, home, appdata.as_deref())
+}
+
+/// Returns where a plugin before 1.1.2 kept the licence, as file() returns where it's kept now.
+pub fn older_file(home: Option<&Path>) -> Option<PathBuf> {
+    let (named, appdata) = from_env();
+    older_file_in(named.as_deref(), std::env::consts::OS, home, appdata.as_deref())
+}
+
+/// This process's SONIC_PI_LICENCE_FILE and, on Windows, its APPDATA.
+fn from_env() -> (Option<String>, Option<PathBuf>) {
     let named = std::env::var("SONIC_PI_LICENCE_FILE").ok();
     let appdata = std::env::var_os("APPDATA").filter(|v| !v.is_empty()).map(PathBuf::from);
-    file_in(named.as_deref(), std::env::consts::OS, home, appdata.as_deref())
+    (named, appdata)
 }
 
 #[cfg(test)]

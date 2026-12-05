@@ -142,7 +142,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: plugin-logs
-          path: ~/Library/Logs/Sonic Pi/
+          path: ~/Library/Logs/Sonic Pi Plugin/
 
   # Builds the host module's C with app/web/scripts/build-runtime.sh --module: mruby and the language runtime
   # compiled to WebAssembly, then translated to C by wasm2c. The C is the same on every platform, so this job
@@ -318,7 +318,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/plugin-logs"
-          cp -R ~/AppData/Local/"Sonic Pi"/Logs/. "$RUNNER_TEMP/plugin-logs/" || echo "no plugin logs"
+          cp -R ~/AppData/Local/"Sonic Pi Plugin"/Logs/. "$RUNNER_TEMP/plugin-logs/" || echo "no plugin logs"
       - name: The plugin's own logs, on a failure
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -444,7 +444,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/plugin-logs"
-          cp -R ~/AppData/Local/"Sonic Pi"/Logs/. "$RUNNER_TEMP/plugin-logs/" || echo "no plugin logs"
+          cp -R ~/AppData/Local/"Sonic Pi Plugin"/Logs/. "$RUNNER_TEMP/plugin-logs/" || echo "no plugin logs"
       - name: The plugin's own logs, on a failure
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -555,7 +555,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: plugin-logs-release-mac
-          path: ~/Library/Logs/Sonic Pi/
+          path: ~/Library/Logs/Sonic Pi Plugin/
       - name: Delete the keychain
         if: always()
         working-directory: app/plugin
