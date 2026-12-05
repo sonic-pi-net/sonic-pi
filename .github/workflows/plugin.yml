@@ -56,6 +56,28 @@ jobs:
       - name: Tests
         working-directory: app/plugin
         run: cargo test --locked -p sonic-pi-lockdown
+      # The plugin runs in whatever WebView2 the user's machine has, which can be older than the runner's. So on
+      # Windows the outbound test runs again in Microsoft's Fixed Version WebView2 156, which
+      # WEBVIEW2_BROWSER_EXECUTABLE_FOLDER chooses, and checks its page runs in that version (LOCKDOWN_WEBVIEW2_MAJOR).
+      # The cab is cached: Microsoft's download page lists only the five newest versions.
+      - name: Cache the WebView2 156 cab
+        if: runner.os == 'Windows'
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/webview2-fixed/cab
+          key: webview2-fixed-156.0.4314.58-${{ runner.arch }}
+      - name: Download and expand WebView2 156
+        id: webview2-156
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: app/plugin/scripts/ci-webview2-fixed.ps1
+      - name: Run the outbound test in WebView2 156
+        if: runner.os == 'Windows'
+        working-directory: app/plugin
+        env:
+          WEBVIEW2_BROWSER_EXECUTABLE_FOLDER: ${{ steps.webview2-156.outputs.folder }}
+          LOCKDOWN_WEBVIEW2_MAJOR: ${{ steps.webview2-156.outputs.major }}
+        run: cargo test --locked -p sonic-pi-lockdown --test outbound
 
   mac:
     name: build · macOS

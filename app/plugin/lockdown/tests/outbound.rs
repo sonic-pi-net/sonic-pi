@@ -56,9 +56,6 @@ mod test {
     const WINDOW: (&str, &str) =
         ("window", "wry denies every new-window request when no new-window handler is set, and the plugin sets none");
 
-    /// The address of the page Chromium shows when a navigation fails.
-    const ERROR_PAGE: &str = "chrome-error://chromewebdata/";
-
     #[derive(Clone, Copy, PartialEq)]
     enum Run {
         Open,
@@ -149,7 +146,7 @@ mod test {
             pump(0.1);
         }
         pump(5.0);
-        // Ask the document where it is, for the navigation check: on Windows the page's own script is gone by then.
+        // Ask the document where it is, for the navigation check.
         let document_at: Arc<Mutex<Option<String>>> = Arc::default();
         let answer = document_at.clone();
         let asked = webview.evaluate_script_with_callback("location.href", move |json| *answer.lock().unwrap() = Some(json));
@@ -168,6 +165,13 @@ mod test {
             check(&mut failed, run, "the page loads and reports", false, &format!("no report in 30 s; lockdown log: {:?}", logged.borrow()));
             return failed;
         };
+        // CI runs this test a second time with an older WebView2, which WEBVIEW2_BROWSER_EXECUTABLE_FOLDER chooses, and
+        // sets LOCKDOWN_WEBVIEW2_MAJOR to that runtime's major version. Each run checks the page's user agent for it,
+        // so a run on the wrong WebView2 fails rather than passing on a newer one.
+        if let Ok(major) = std::env::var("LOCKDOWN_WEBVIEW2_MAJOR") {
+            let agent = report["context"]["agent"].as_str().unwrap_or_default();
+            check(&mut failed, run, &format!("the page runs in WebView2 {major}"), agent.contains(&format!("Edg/{major}.")), agent);
+        }
         let own = &report["own"];
         check(
             &mut failed,
@@ -224,18 +228,17 @@ mod test {
                 context["secure"] == true && context["origin"] == lockdown::PAGE.trim_end_matches('/'),
                 &context.to_string(),
             );
-            // The page sets location.href to the listener's /navigate. On macOS the navigation handler cancels that and
-            // the page stays. On Windows the Connection-Allowlist header blocks it first: as the header's spec says,
-            // the navigation gets a network error, so WebView2 shows Chromium's error page in place of the page. Either
-            // way nothing reaches /navigate, which the listener check above covers.
+            // The page sets location.href to the listener's /navigate. The navigation handler cancels that and the page
+            // stays. Nothing reaches /navigate, which the listener check above covers.
             let still = heard("still here");
             let stayed = still.as_ref().is_some_and(|m| m["href"] == url.as_str());
-            let (what, ok) = if cfg!(windows) {
-                ("the page's navigation ended on Chromium's error page", !stayed && document_at.as_deref() == Some(ERROR_PAGE))
-            } else {
-                ("the page did not navigate away", stayed && document_at.as_deref() == Some(url.as_str()))
-            };
-            check(&mut failed, run, what, ok, &format!("{still:?}; the document is at {document_at:?}; the web view is at {now_at}"));
+            check(
+                &mut failed,
+                run,
+                "the page did not navigate away",
+                stayed && document_at.as_deref() == Some(url.as_str()),
+                &format!("{still:?}; the document is at {document_at:?}; the web view is at {now_at}"),
+            );
             if cfg!(target_os = "macos") {
                 check(&mut failed, run, "RTCPeerConnection is undefined in the page and in an iframe", rtc["page"] == "undefined" && rtc["frame"] == "undefined", &rtc.to_string());
                 // no way to the microphone, the camera or the screen at all

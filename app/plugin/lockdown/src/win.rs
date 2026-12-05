@@ -15,9 +15,10 @@
 //! Then one request handler, for every request from the page or its workers: it serves sonic-pi://app/ from the
 //! plugin's files and answers every other request whose URL isn't in ALLOWED with a 403, before it reaches the network.
 //!
-//! Neither the proxy nor the request handler sees WebRTC, which sends UDP from WebView2's network service. Its block
-//! is the Connection-Allowlist header (crate::CONNECTION_ALLOWLIST) on the page's files, which WebView2's browser
-//! process enforces from version OLDEST, so create() refuses an older WebView2.
+//! The proxy and the request handler don't see WebRTC, which sends UDP from WebView2's network service. The
+//! --webrtc-ip-handling-policy flag in ARGS blocks it: WebRTC may then connect only through the proxy, which refuses
+//! every connection. CI's lockdown job runs tests/outbound.rs in the runner's WebView2 and in the older WebView2 156,
+//! and checks that WebRTC reaches none of its listeners in either.
 
 use std::borrow::Cow;
 use std::fmt::Write as _;
@@ -59,10 +60,6 @@ const ARGS: &str = concat!(
     " --disable-audio-input",
 );
 
-/// The oldest WebView2 that enforces the Connection-Allowlist header's WebRTC block in its browser process: with
-/// Chromium 157 that process makes no WebRTC sockets for a page that has the header.
-const OLDEST: u32 = 157;
-
 /// Creates the web view in an environment of our own (environment()), adds the request handler, and loads `url`.
 pub(crate) fn create(
     builder: WebViewBuilder<'_>,
@@ -77,7 +74,7 @@ pub(crate) fn create(
     let started = Instant::now();
     log("starting WebView2's browser");
     let environment = environment(webview2_folder)?;
-    let version = new_enough(&environment)?;
+    let version = browser_version(&environment)?;
     log(&format!("WebView2 {version} started in {} ms; creating the web view", started.elapsed().as_millis()));
     let webview = builder.with_environment(environment.clone()).build_as_child(parent).map_err(|e| e.to_string())?;
     log(&format!("the web view was ready after {} ms", started.elapsed().as_millis()));
@@ -120,24 +117,14 @@ fn environment(folder: Option<&Path>) -> Result<ICoreWebView2Environment, String
         .map_err(failed("WebView2's environment could not be created"))
 }
 
-/// `environment`'s WebView2 version, or Err if it's older than OLDEST.
-fn new_enough(environment: &ICoreWebView2Environment) -> Result<String, String> {
+/// `environment`'s WebView2 version, for the log.
+fn browser_version(environment: &ICoreWebView2Environment) -> Result<String, String> {
     // SAFETY: a WebView2 call on the thread that created the environment, which is live.
-    let version = unsafe {
+    unsafe {
         let mut version = PWSTR::null();
         environment.BrowserVersionString(&mut version).map_err(failed("WebView2's version could not be read"))?;
-        take_pwstr(version)
-    };
-    if major(&version).is_some_and(|major| major >= OLDEST) {
-        Ok(version)
-    } else {
-        Err(format!("this WebView2 ({version}) is too old to block WebRTC: version {OLDEST} or later is needed"))
+        Ok(take_pwstr(version))
     }
-}
-
-/// The major version in a WebView2 version such as "158.0.4370.33", or "158.0.4370.33 canary".
-fn major(version: &str) -> Option<u32> {
-    version.split('.').next()?.parse().ok()
 }
 
 /// Adds a handler for every request from the page or its workers: requests for the page's files go to `serve`, and
@@ -241,13 +228,5 @@ mod tests {
         let args: Vec<&str> = ARGS.split(' ').collect();
         assert!(args.contains(&"--use-fake-device-for-media-stream"), "{ARGS}");
         assert!(args.contains(&"--disable-audio-input"), "{ARGS}");
-    }
-
-    #[test]
-    fn major_reads_the_first_part_of_a_version() {
-        assert_eq!(major("158.0.4370.33"), Some(158));
-        assert_eq!(major("157.0.4000.0 canary"), Some(157));
-        assert_eq!(major(""), None);
-        assert_eq!(major("x.0"), None);
     }
 }

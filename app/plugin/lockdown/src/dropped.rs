@@ -69,7 +69,8 @@ unsafe fn handed_over(args: &ICoreWebView2WebMessageReceivedEventArgs) -> Option
         if !hands_over(&source, &take_pwstr(message)) {
             return None;
         }
-        // WebView2 before 1.0.1518 has no objects beside a message; the lockdown asks for one far newer (win.rs OLDEST)
+        // WebView2 before 1.0.1518 has no objects beside a message; the lockdown needs one far newer (ICoreWebView2_22 in
+        // win.rs handle_requests())
         let objects = args.cast::<ICoreWebView2WebMessageReceivedEventArgs2>().ok()?.AdditionalObjects().ok()?;
         let mut count = 0u32;
         objects.Count(&mut count).ok()?;

@@ -8,16 +8,14 @@
 //!
 //! - The page's address is `sonic-pi://app/`, the plugin's own URL scheme, on both platforms, never a domain name.
 //! - CSP: the Content-Security-Policy the plugin sends with each page file (serve() in the plugin's lib.rs).
-//! - Connection-Allowlist: a header create() adds to every response, which in WebView2 limits the page's connections
-//!   and navigations to its own origin and blocks WebRTC in the browser process.
 //! - A navigation handler that refuses any URL not in ALLOWED.
 //! - On macOS, the web view is created with no network hosts allowed, and with WebRTC, media devices (the microphone,
 //!   the camera and the screen) and speech recognition off (mac.rs).
 //! - A permission handler (permission()) that denies the microphone, the camera, the screen and every other
 //!   permission but reading the clipboard.
-//! - On Windows, all of WebView2's traffic goes to a proxy that refuses connections, and a request filter answers
-//!   every request not in ALLOWED with a 403. WebView2 lists only fake microphones and cameras, and reads only fake
-//!   audio from a microphone (win.rs).
+//! - On Windows, all of WebView2's traffic goes to a proxy that refuses connections, WebRTC may connect only through
+//!   that proxy, and a request filter answers every request not in ALLOWED with a 403. WebView2 lists only fake
+//!   microphones and cameras, and reads only fake audio from a microphone (win.rs).
 //!
 //! Only add to ALLOWED with a comment giving the reason. The unit test below checks the exact list, so a new entry
 //! needs a test change too. tests/outbound.rs creates a real web view and checks that none of 21 ways of connecting
@@ -28,7 +26,7 @@ use std::borrow::Cow;
 use std::path::Path;
 
 use raw_window_handle::HasWindowHandle;
-use wry::http::{HeaderValue, Request, Response};
+use wry::http::{Request, Response};
 use wry::{PermissionKind, PermissionResponse, WebView, WebViewBuilder};
 
 #[cfg(target_os = "macos")]
@@ -74,17 +72,6 @@ pub fn from_page(url: &str) -> bool {
     url.starts_with(PAGE)
 }
 
-/// The Connection-Allowlist header create() adds to every response for the page's files. It's Chromium's, so
-/// WebView2's (on by default from version 152): the page may connect only to its own origin, and it and its frames may
-/// not use WebRTC at all. From version 157 Chromium enforces the WebRTC part in the browser process, which then
-/// creates no WebRTC sockets for the page, so win.rs refuses an older WebView2. WebKit ignores it; on macOS WebRTC is
-/// off (mac.rs).
-///
-/// A navigation it blocks gets a network error before any request is made, so WebView2 shows Chromium's error page in
-/// place of the plugin's page. The header's spec (https://wicg.github.io/connection-allowlists/) reads any `webrtc`
-/// value but `block` as `allow`, so a mistyped value would let WebRTC through.
-pub const CONNECTION_ALLOWLIST: &str = "(response-origin);webrtc=block";
-
 /// The Content-Security-Policy the plugin sends with each page file. Its sources are the ones in ALLOWED (sonic-pi: is
 /// the plugin's own URL scheme, which only the plugin serves). 'unsafe-inline' and 'wasm-unsafe-eval' let the page run
 /// its own inline scripts and WebAssembly.
@@ -119,11 +106,6 @@ pub fn create(
             ours
         })
         .with_permission_handler(permission);
-    let serve = move |request| {
-        let mut response = serve(request);
-        response.headers_mut().insert("connection-allowlist", HeaderValue::from_static(CONNECTION_ALLOWLIST));
-        response
-    };
     platform::create(builder, parent, url, serve, log, webview2_folder)
 }
 
