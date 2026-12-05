@@ -377,7 +377,12 @@ fn the_page_copy_holds_the_scopes_it_draws() {
 
     const TAP: u32 = 1;
     const SCOPE: u32 = 2;
-    let windows = copy_windows(&instance.copy(2, &[TAP, 31, 1024, SCOPE, 0, 2048]));
+    // Call copy() twice with a few buffers in between, as the page does on every animation frame. Only the render
+    // thread can read the engine module's memory, so the copy for a request is made after the next block.
+    let wants = [TAP, 31, 1024, SCOPE, 0, 2048];
+    instance.copy(2, &wants);
+    listen(&host, 0.05);
+    let windows = copy_windows(&instance.copy(2, &wants));
     assert_eq!(windows.len(), 2);
     let (source, slot, channels, frames, samples) = &windows[0];
     assert_eq!((*source, *slot, *channels, *frames), (TAP, 31, 2, 1024), "scope 31's window");
@@ -385,6 +390,26 @@ fn the_page_copy_holds_the_scopes_it_draws() {
     let (source, slot, channels, frames, samples) = &windows[1];
     assert_eq!((*source, *slot, *channels, *frames), (SCOPE, 0, 2, 2048), "the output's window");
     assert!(peak(samples) > 0.05, "the output holds the sine, peak {}", peak(samples));
+    drop(host);
+}
+
+/// The editor can be closed and opened again. The new page requests the engine's arena tables (parts bit 1) in its
+/// first copy, after the old page had been requesting the metrics and scope windows only. That copy must contain the
+/// tables: without them the page reports "The host's first copy has no arena tables" and does not start.
+#[test]
+fn a_copy_requested_with_the_arena_tables_has_them_after_copies_requested_without() {
+    const ARENA: u32 = 1;
+    const METRICS: u32 = 2;
+    let instance = Arc::new(Instance::new(RATE, BLOCK as u32, &resources()).expect("an instance"));
+    let host = Host::start(instance.clone());
+    let arena_bytes = |copy: &[u8]| u32::from_le_bytes(copy[16..20].try_into().unwrap());
+    assert!(arena_bytes(&instance.copy(ARENA | METRICS, &[])) > 0, "the first page's first copy has the arena tables");
+    for _ in 0..4 {
+        instance.copy(METRICS, &[]);
+        listen(&host, 0.05);
+    }
+    let second_page = instance.copy(ARENA | METRICS, &[]);
+    assert!(second_page.len() >= 32 && arena_bytes(&second_page) > 0, "the second page's first copy has no arena tables");
     drop(host);
 }
 
@@ -709,4 +734,50 @@ fn a_pass_that_holds_the_language_thread_is_said_in_the_log() {
     unsafe { instance.listen(None, std::ptr::null_mut()) };
     assert!(said.is_some(), "the long pass was not said in the log");
     assert!(quick.is_none(), "a pass of under a millisecond was said: {quick:?}");
+}
+
+/// Waits up to `seconds` for `done` to return true, checking every 20 ms. Returns whether it did.
+fn wait_until(seconds: f64, done: impl Fn() -> bool) -> bool {
+    let deadline = Instant::now() + Duration::from_secs_f64(seconds);
+    while !done() {
+        if Instant::now() > deadline {
+            return false;
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+    true
+}
+
+/// A 60 s note plays in a live instance when break_engine() traps the engine's module. The host's thread keeps
+/// calling render while the instance attaches a new engine on the runtime's thread (instance.cpp restartEngine).
+/// The instance must send the "started again" error, end the note, load its synthdefs again and play the next run.
+#[test]
+fn a_live_instance_attaches_a_new_engine_after_break_engine_and_the_next_run_plays() {
+    use sonic_pi_plugin::instance::SAYS_ERROR;
+    let instance = Arc::new(Instance::new(RATE, BLOCK as u32, &resources()).expect("an instance"));
+    let heard = Box::new(Heard(Mutex::new(Vec::new())));
+    // SAFETY: the box outlives the listening, which ends below
+    unsafe { instance.listen(Some(keep), (&*heard as *const Heard).cast_mut().cast()) };
+    let host = Host::start(instance.clone());
+    instance.run("synth :sine, note: 69, sustain: 60, release: 0.1, amp: 0.5\n");
+    let before = listen(&host, 1.5);
+    assert!(peak(&before[before.len() - 4800..]) > 0.05, "the note is not playing before break_engine()");
+
+    instance.break_engine();
+    let error = |needle: &str| {
+        heard.0.lock().unwrap().iter().any(|(kind, b)| *kind == SAYS_ERROR && String::from_utf8_lossy(b).contains(needle))
+    };
+    let started_again = wait_until(10.0, || error("has been started again"));
+    let loaded = started_again && wait_until(30.0, || instance.loading() == 0);
+    let quiet = listen(&host, 0.5);
+    instance.run("synth :sine, note: 69, sustain: 2, release: 0.1, amp: 0.5\n");
+    let after = listen(&host, 1.5);
+    unsafe { instance.listen(None, std::ptr::null_mut()) };
+    drop(host);
+    assert!(started_again, "no \"started again\" error within 10 s of break_engine()");
+    assert!(loaded, "the synthdefs were not loaded into the new engine within 30 s");
+    assert!(peak(&quiet) < 1e-3, "the 60 s note is still playing on the new engine, peak {}", peak(&quiet));
+    let loud = after.iter().position(|s| s.abs() > 0.05).expect("the next run's sine sounds within a second and a half");
+    let hz = frequency(&after[loud + 4800..(loud + 4800 + 24000).min(after.len())]);
+    assert!((hz - 440.0).abs() < 5.0, "note 69 is 440 Hz on the new engine, heard {hz:.1}");
 }

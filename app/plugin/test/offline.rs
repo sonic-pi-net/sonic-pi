@@ -847,6 +847,117 @@ fn break_runtime_frees_the_playing_note_sends_an_error_and_the_next_run_plays() 
     assert_eq!(onsets(&after).len(), 1, "expected one beep after the runtime restarted, peak {}", peak(&after));
 }
 
+/// Calls break_engine() and renders until the instance has attached a new engine and loaded its synthdefs again.
+/// break_engine() traps the sandboxed engine's module during its next block, as a memory bug in scsynth could.
+fn break_engine_and_reload(instance: &Instance) {
+    instance.break_engine();
+    render(instance, seconds(0.1));
+    assert!(instance.loading() > 0, "no loads were sent again after break_engine()");
+    render_until_loaded(instance);
+}
+
+/// A 60 s note plays when the engine traps. The instance must attach a new engine, send the "audio stopped" error,
+/// stop the run, and play code that is run afterwards.
+#[test]
+fn break_engine_ends_the_playing_note_sends_an_error_and_the_next_run_plays() {
+    let instance = offline();
+    let heard = listening(&instance);
+    render_until_loaded(&instance);
+    instance.run("synth :beep, note: 72, attack: 0, sustain: 60, release: 0, amp: 0.5");
+    let before = render(&instance, seconds(0.5));
+    assert!(peak(&before) > 0.1, "the note is not playing before break_engine(), peak {}", peak(&before));
+    break_engine_and_reload(&instance);
+    let quiet = render(&instance, seconds(0.5));
+    assert!(peak(&quiet) < 1e-3, "the note is still playing on the new engine, peak {}", peak(&quiet));
+    let started_again: Vec<String> = errors(&heard).into_iter().filter(|e| e.contains("has been started again")).collect();
+    assert_eq!(started_again.len(), 1, "expected one \"started again\" error: {:?}", errors(&heard));
+    instance.run(BEEP);
+    let after = render(&instance, seconds(0.5));
+    deaf(&instance);
+    assert_eq!(onsets(&after).len(), 1, "expected one beep on the new engine, peak {}", peak(&after));
+}
+
+/// The new engine has no piano table. The instance must read the table and send it to the piano again.
+#[test]
+fn the_piano_sounds_at_its_pitch_after_break_engine() {
+    let instance = offline();
+    render_until_loaded(&instance);
+    break_engine_and_reload(&instance);
+    instance.run(PIANO);
+    let out = render(&instance, seconds(1.0));
+    let starts = onsets(&out);
+    assert_eq!(starts.len(), 1, "one note on the new engine: peak {}", peak(&out));
+    let pitch = frequency(&out[starts[0] + 4_800..starts[0] + 28_800]);
+    assert!((pitch - NOTE_70).abs() < NOTE_70 * 0.02, "note 70 plays at {pitch:.1} Hz, not {NOTE_70}");
+}
+
+/// The runtime keeps the buffer number of a sample it has loaded and does not ask for the file again. The instance
+/// must load every buffer in bufferFiles into the new engine.
+#[test]
+fn a_sample_loaded_before_break_engine_plays_after_it() {
+    let instance = offline();
+    render_until_loaded(&instance);
+    instance.run("sample :bd_haus\n");
+    let before = render(&instance, seconds(1.0));
+    assert_eq!(onsets(&before).len(), 1, "the sample plays before break_engine(), peak {}", peak(&before));
+    break_engine_and_reload(&instance);
+    instance.run("sample :bd_haus\n");
+    let after = render(&instance, seconds(1.0));
+    assert_eq!(onsets(&after).len(), 1, "the sample plays on the new engine, peak {}", peak(&after));
+}
+
+/// A synthdef loaded with load_synthdef is not in synthdefs/, so /d_loadDir does not load it into the new engine.
+/// The instance must send /d_load for its path again (defPaths).
+#[test]
+fn a_synthdef_loaded_by_its_path_before_break_engine_plays_after_it() {
+    let instance = offline();
+    render_until_loaded(&instance);
+    instance.run(&load_synthdef(&own_synthdefs().join("whoosh.scsyndef")));
+    render(&instance, seconds(0.5));
+    render_until_loaded(&instance);
+    break_engine_and_reload(&instance);
+    let heard = listening(&instance);
+    instance.run(WHOOSH);
+    let out = render(&instance, seconds(1.5));
+    deaf(&instance);
+    assert!(errors(&heard).is_empty(), "{:?}", errors(&heard));
+    assert_eq!(onsets(&out).len(), 1, "whoosh plays on the new engine, peak {}", peak(&out));
+}
+
+/// An engine that traps again less than 10 s of rendered time after a restart is not restarted a second time:
+/// restarting loads every synthdef and sample again, and an engine that traps on one of those loads would be
+/// restarted repeatedly. The instance sends the "could not be started again" error and renders silence.
+#[test]
+fn a_second_break_engine_within_ten_seconds_leaves_the_engine_stopped() {
+    let instance = offline();
+    let heard = listening(&instance);
+    render_until_loaded(&instance);
+    break_engine_and_reload(&instance);
+    instance.break_engine();
+    render(&instance, seconds(0.5));
+    instance.run(BEEP);
+    let out = render(&instance, seconds(0.5));
+    deaf(&instance);
+    assert!(peak(&out) == 0.0, "the stopped engine renders silence, peak {}", peak(&out));
+    assert!(errors(&heard).iter().any(|e| e.contains("could not be started again")), "no \"could not be started again\" error: {:?}", errors(&heard));
+}
+
+/// clockwork_embed_reconfigure fails on a trapped engine, so reconfigure() stores the new rate and the new engine is
+/// attached with it.
+#[test]
+fn a_new_sample_rate_between_break_engine_and_the_restart_is_accepted_and_the_next_run_plays() {
+    let instance = offline();
+    render_until_loaded(&instance);
+    instance.break_engine();
+    render_in(&instance, BLOCK, &[BLOCK]);
+    assert!(instance.reconfigure(44_100.0, BLOCK as u32), "the instance takes the new rate while its engine is stopped");
+    render(&instance, seconds(0.1));
+    render_until_loaded(&instance);
+    instance.run(BEEP);
+    let out = render(&instance, seconds(0.5));
+    assert_eq!(onsets(&out).len(), 1, "expected one beep on the new engine, peak {}", peak(&out));
+}
+
 // ── What the page is told of a run ────────────────────────────────────────────
 
 /// The runs with something of theirs live in a process table the instance said, as the page reads it

@@ -165,6 +165,10 @@ public:
             return false;
         }
         m_heard = std::move(heard);
+        m_rate = rate;
+        m_maxFrames = maxFrames;
+        m_group = group;
+        m_quit = false;
         if (!m_offline) m_thread = std::thread([this] { replies(); });
         return true;
     }
@@ -177,17 +181,48 @@ public:
         c.output_channels = 2;
         c.input_channels = 2;
         c.max_render_frames = maxFrames;
-        return m_embed && clockwork_embed_reconfigure(m_embed, &c) == CLOCKWORK_OK;
+        if (!m_embed || clockwork_embed_reconfigure(m_embed, &c) != CLOCKWORK_OK) return false;
+        format(rate, maxFrames);
+        return true;
     }
 
-    double rate() const { return clockwork_embed_sample_rate(m_embed); }
+    // Sets the sample rate and buffer size that restart() attaches the next engine with.
+    void format(double rate, uint32_t maxFrames)
+    {
+        m_rate = rate;
+        m_maxFrames = maxFrames;
+    }
+
+    // Closes the engine and attaches a new one, with the format, group and reply callback of the one it replaces and
+    // its clock starting at timeOrigin. Used after the engine has trapped (fault). Call it only while the render
+    // thread is not calling the engine (SpInstance::engineDown). On failure there is no engine: render() must not
+    // be called again, and the functions for other threads do nothing.
+    bool restart(double timeOrigin, std::string* why)
+    {
+        Heard heard = m_heard;
+        close();
+        return attach(m_rate, m_maxFrames, timeOrigin, m_offline, m_group, std::move(heard), why);
+    }
+
+    // Returns why the engine stopped (clockwork_embed_fault: its module trapped), or null while it runs. Called on
+    // the render thread after each render.
+    const char* fault() const { return m_embed ? clockwork_embed_fault(m_embed) : nullptr; }
+
+    // For tests: makes the engine's module trap during its next block. Any thread.
+    void breakForTest()
+    {
+        std::lock_guard<std::mutex> lk(m_embedMutex);
+        if (m_embed) clockwork_embed_test_trap(m_embed);
+    }
+
+    double rate() const { return m_embed ? clockwork_embed_sample_rate(m_embed) : m_rate; }
 
     // The audio thread: the host's own time for the next render's first frame, where it gives one. It tells the
     // engine which of the host's audio cycles the render is in, when it joins its group's clock.
     void stamp(double seconds) { clockwork_embed_stamp(m_embed, seconds); }
     // The engine's time for the frame `frames` after the next it will render: 0 is that frame, a render's size is
     // the time the render ends at.
-    double time(uint32_t frames) const { return clockwork_embed_time(m_embed, frames); }
+    double time(uint32_t frames) const { return m_embed ? clockwork_embed_time(m_embed, frames) : 0.0; }
 
     uint32_t render(float* const* out, uint32_t outChannels, const float* const* in, uint32_t inChannels, uint32_t frames)
     {
@@ -217,6 +252,7 @@ public:
     bool clock(ClockworkClientClock& out)
     {
         out.struct_bytes = sizeof out;
+        std::lock_guard<std::mutex> lk(m_embedMutex);
         return m_embed && clockwork_client_clock(clockwork_embed_client(m_embed), &out) == CLOCKWORK_OK;
     }
 
@@ -259,6 +295,9 @@ public:
             if (m_front) supersonic_commands_close(m_front);
             m_front = nullptr;
         }
+        // m_embedMutex: clock() and breakForTest() read m_embed on other threads, and restart() closes the engine
+        // while those threads are running.
+        std::lock_guard<std::mutex> lk(m_embedMutex);
         if (m_embed) clockwork_embed_close(m_embed);
         m_embed = nullptr;
     }
@@ -289,6 +328,7 @@ private:
             std::vector<std::vector<uint8_t>> batch;
             {
                 std::lock_guard<std::mutex> lk(m_sendMutex);
+                if (!m_front) return;
                 const uint32_t n = supersonic_commands_poll(m_front, got, 64);
                 for (uint32_t k = 0; k < n; k++) batch.emplace_back(got[k].bytes, got[k].bytes + got[k].length);
             }
@@ -302,7 +342,7 @@ public:
     // decoding samples and synthdefs), done here and now. After it: the replies that buffer produced.
     void service()
     {
-        if (m_offline) supersonic_commands_run_pending(m_front);
+        if (m_offline && m_front) supersonic_commands_run_pending(m_front);
     }
     void collectOffline()
     {
@@ -324,11 +364,17 @@ private:
     Heard m_heard;
     std::mutex m_sendMutex;
     std::mutex m_readMutex;
+    std::mutex m_embedMutex;   // m_embed, for clock(), breakForTest() and close()
+    // The arguments of the last attach(), updated by reconfigure() and format(). restart() attaches with them.
+    double m_rate = 0.0;
+    uint32_t m_maxFrames = 0;
+    uint64_t m_group = 0;
     std::thread m_thread;
     std::atomic<bool> m_quit{ false };
 };
 
 } // namespace
+
 
 struct SpInstance final : AssetLoader
 {
@@ -381,6 +427,27 @@ struct SpInstance final : AssetLoader
     uint32_t builtinsAskedAt = 0;
     std::map<int, uint32_t> bufferAskedAt;
     bool rebuilding = false;   // sp_instance_reconfigure is rebuilding the engine
+    // The path of every synthdef sent with /d_load, by name. restartEngine() sends them to the new engine, which
+    // /d_loadDir does not do for a synthdef outside synthdefs/. Protected by loadMutex.
+    std::map<std::string, std::string> defPaths;
+
+    // Restart after a trap. An engine whose module has trapped does not run again (Engine::fault).
+    //   1. sp_instance_render sets engineDown when Engine::fault() is set after a render. While engineDown is set
+    //      the render thread outputs silence and does not call the engine, and the instance's clock does not move.
+    //   2. Live, the afterReplies callback sees engineDown and calls stopForRestart(), once (restartPosted).
+    //      Offline, sp_instance_render calls it at the start of the next buffer.
+    //   3. stopForRestart() stops every run, then calls restartEngine() on the runtime's thread.
+    //   4. restartEngine() attaches a new engine, sends every load again and clears engineDown.
+    // restartMutex stops sp_instance_reconfigure and restartEngine() changing the engine at the same time.
+    std::atomic<bool> engineDown{ false };
+    std::atomic<bool> restartPosted{ false };
+    std::mutex restartMutex;
+    // now() when restartEngine() last attached an engine, and 0 before the first time. The runtime's thread.
+    double restartedAt = 0.0;
+    // restartEngine() leaves the engine stopped if it traps again within this much rendered time of a restart.
+    // Each restart loads every synthdef and sample again, so an engine that traps on one of those loads would
+    // otherwise be restarted repeatedly.
+    static constexpr double RESTART_SPACING = 10.0;
 
     // The :piano synth's sample table (buffers/piano-wavetable.wav). The engine has none of its own: the table is read
     // into PIANO_BUFFER as a sample is, handed to the piano with /supersonic/piano/wavetable, which copies it, and the
@@ -627,6 +694,8 @@ struct SpInstance final : AssetLoader
         // 120 moves nothing: no notice comes, and the runtime would stay at Sonic Pi's own 60. So until the runtime
         // has the host's timeline, look for it directly whenever replies are collected.
         engine.afterReplies([this] {
+            // Live only. Offline, sp_instance_render calls stopForRestart() at the start of the next buffer.
+            if (!isOffline && engineDown.load(std::memory_order_acquire) && !restartPosted.exchange(true)) stopForRestart();
             sayClock(false);
             if (transportGiven.load(std::memory_order_relaxed) && !hostSaid.load()) timelineMoved();
             logMidiDropped();
@@ -748,6 +817,74 @@ struct SpInstance final : AssetLoader
             runtime.setLinkPlaying(c.is_playing != 0, c.is_playing ? playBegan() : std::nullopt);
     }
 
+    // Step 3 of the restart after a trap (engineDown). Stops every run, as Stop does, and then calls restartEngine()
+    // on the runtime's thread. Nothing is sent to free the runs' nodes:
+    // the trapped engine takes no messages and the new engine has none of those nodes.
+    void stopForRestart()
+    {
+        runtime.stopAll([this] { restartEngine(); });
+    }
+
+    // Step 4 of the restart after a trap. Runs on the runtime's thread. Closes the trapped engine and attaches a new
+    // one. The new engine has no synthdefs, samples, piano table or subscriptions, so this sends all of them again,
+    // marking each load Pending so that a sound waits for its synthdef or sample as it does when the plugin starts.
+    // Then it clears engineDown, the render thread starts calling the new engine, and runtime.engineLost() makes the
+    // runtime create its groups and mixer again with the next sound. The host's tempo and play state reach the new
+    // engine with the next sp_instance_transport call.
+    void restartEngine()
+    {
+        bool again = false;
+        {
+            std::lock_guard<std::mutex> restart(restartMutex);
+            const char* fault = engine.fault();
+            const std::string reason = fault ? fault : "unknown reason";
+            std::string why;
+            if (restartedAt != 0.0 && now() - restartedAt < RESTART_SPACING)
+                why = "it stopped again within " + std::to_string(int(RESTART_SPACING)) + " s of being started";
+            else again = engine.restart(now(), &why);
+            engineLine(again ? "stopped (" + reason + "): a new one has been started"
+                             : "stopped (" + reason + ") and was not started again: " + why);
+            if (again)
+            {
+                // The new engine's clock starts at now(), or at its clock group's time if the group's clock is running.
+                clockBase = now();
+                if (const double time = engine.time(0); time != 0.0) clockBase = time;
+                framesSinceBase = 0;
+                renderedTo.store(clockBase, std::memory_order_relaxed);
+                restartedAt = clockBase;
+                engine.send(osc::Message("/clockwork/clock/notify/subscribe"));
+                engine.send(osc::Message("/clockwork/midi/notify/subscribe"));
+                if (!isOffline) engine.send(osc::Message("/clockwork/gamepad/notify/subscribe"));
+                {
+                    std::lock_guard<std::mutex> lk(loadMutex);
+                    ++rebuilds;
+                    builtinsAskedAt = rebuilds;
+                    for (const auto& name : builtins) synthdefs[name] = Load::Pending;
+                    engine.send(osc::Message("/d_loadDir").addStr(synthdefDir));
+                    pendingDefs.clear();
+                    for (const auto& [name, path] : defPaths)
+                    {
+                        synthdefs[name] = Load::Pending;
+                        pendingDefs.push_back({ name, path, rebuilds });
+                        engine.send(osc::Message("/d_load").addStr(path));
+                    }
+                    for (auto& [bufnum, load] : buffers)
+                    {
+                        load = Load::Pending;
+                        askForBuffer(bufnum);
+                    }
+                    pianoHandsOut = 0;
+                    readPiano();
+                }
+                restartPosted.store(false);
+                engineDown.store(false, std::memory_order_release);
+            }
+        }
+        error(again ? "The audio stopped and has been started again. Code that was running has stopped."
+                    : "The audio stopped and could not be started again. Close and reopen the plugin to continue.");
+        if (again) runtime.engineLost();
+    }
+
     // Ends in the order things depend on each other: the runtime (it sends to the engine), then the engine's
     // thread, front and engine. The engine's thread may call into the runtime until it ends; the runtime is
     // stopped by then, and is still there.
@@ -797,6 +934,7 @@ struct SpInstance final : AssetLoader
             return;
         }
         synthdefs[name] = Load::Pending;
+        defPaths[name] = path;
         pendingDefs.push_back({ name, path, rebuilds });
         engine.send(osc::Message("/d_load").addStr(path));
     }
@@ -817,6 +955,7 @@ struct SpInstance final : AssetLoader
             return;
         }
         synthdefs[name] = Load::Pending;
+        defPaths[name] = path;
         pendingDefs.push_back({ name, path, rebuilds });
         engine.send(osc::Message("/d_load").addStr(path));
     }
@@ -1175,6 +1314,19 @@ void sp_instance_free(SpInstance* instance)
 int sp_instance_reconfigure(SpInstance* instance, double rate, uint32_t maxFrames)
 {
     if (!instance) return 1;
+    std::unique_lock<std::mutex> restart(instance->restartMutex);
+    if (instance->engineDown.load(std::memory_order_acquire) || instance->engine.fault())
+    {
+        // The engine has trapped and restartEngine() has not attached a new one yet. clockwork_embed_reconfigure
+        // fails on a trapped engine, so store the format: restartEngine() attaches the new engine with it. If the
+        // engine trapped in the last buffer the host rendered, the render thread has not set engineDown yet, so set
+        // it here: a host does not render during this call.
+        instance->engine.format(rate, maxFrames);
+        instance->engineDown.store(true, std::memory_order_release);
+        restart.unlock();
+        instance->setSchedAhead(rate, maxFrames);
+        return 0;
+    }
     // A new rate always rebuilds the engine: clockwork_embed_reconfigure keeps the instance only if the rate is
     // unchanged or the guest accepts the new one, and scsynth's dsp_reconfigure refuses every change. The rebuilt
     // engine has none of the groups and mixer nodes the runtime made, so call runtime.engineLost(), as the browser
@@ -1224,6 +1376,14 @@ uint32_t sp_instance_loading(SpInstance* instance)
     return pending;
 }
 
+// Fills the host's buffers with silence. sp_instance_render calls it instead of the engine while engineDown is set.
+static uint32_t renderSilence(float* const* out, uint32_t outChannels, uint32_t frames)
+{
+    for (uint32_t channel = 0; out && channel < outChannels; channel++)
+        if (out[channel]) std::fill_n(out[channel], frames, 0.0f);
+    return frames;
+}
+
 uint32_t sp_instance_render(SpInstance* instance, float* const* out, uint32_t outChannels,
                             const float* const* in, uint32_t inChannels, uint32_t frames)
 {
@@ -1231,20 +1391,31 @@ uint32_t sp_instance_render(SpInstance* instance, float* const* out, uint32_t ou
     {
         // Live: the time is this buffer's end once it is rendered, and the runtime's thread is woken if the code
         // it next has to run is due by then.
+        if (instance->engineDown.load(std::memory_order_acquire)) return renderSilence(out, outChannels, frames);
         const uint32_t done = instance->engine.render(out, outChannels, in, inChannels, frames);
         const double end = instance->timeAfter(frames);
         instance->renderedTo.store(end, std::memory_order_relaxed);
         instance->runtime.timeMoved(end);
+        // A trapped engine renders silence in every later call. Set engineDown as the last step of this call: once
+        // it is set, restartEngine() can close the engine on the runtime's thread at any moment.
+        if (instance->engine.fault()) instance->engineDown.store(true, std::memory_order_release);
         return done;
     }
     // Offline: run the Sonic Pi code due up to the end of this buffer first, so every sound in the buffer is in the
     // engine, with its exact time, before the buffer is rendered. This blocks while the code runs. The end is by the
     // clock as it is before the render.
-    instance->runtime.advanceTo(instance->timeAhead(frames));
+    const double until = instance->timeAhead(frames);
+    // After a trap in the previous buffer, post stopForRestart() here. advanceTo() returns after the runtime's thread
+    // has run it, so this thread is not calling the engine while restartEngine() replaces it. engineDown is still
+    // set afterwards only if restartEngine() did not attach a new engine.
+    if (instance->engineDown.load(std::memory_order_acquire) && !instance->restartPosted.exchange(true)) instance->stopForRestart();
+    instance->runtime.advanceTo(until);
+    if (instance->engineDown.load(std::memory_order_acquire)) return renderSilence(out, outChannels, frames);
     // Then the file work that code asked for, the buffer, and the engine's replies to it, in that order every time.
     // A sound waiting on a load is sent by the next render's advanceTo, once the reply saying it is in has been heard.
     instance->engine.service();
     const uint32_t done = instance->engine.render(out, outChannels, in, inChannels, frames);
+    if (instance->engine.fault()) instance->engineDown.store(true, std::memory_order_release);
     instance->engine.collectOffline();
     instance->renderedTo.store(instance->timeAfter(frames), std::memory_order_relaxed);
     return done;
@@ -1252,6 +1423,7 @@ uint32_t sp_instance_render(SpInstance* instance, float* const* out, uint32_t ou
 
 int sp_instance_midi_in(SpInstance* instance, const uint8_t* bytes, uint32_t length, uint32_t frame)
 {
+    if (instance->engineDown.load(std::memory_order_acquire)) return 0;
     return instance->engine.midiIn(bytes, length, frame) ? 1 : 0;
 }
 
@@ -1262,6 +1434,7 @@ uint32_t sp_instance_midi_out(SpInstance* instance, SpMidi* events, uint32_t cap
     // The two are one layout: the engine's events are copied out as the instance's.
     static_assert(sizeof(SpMidi) == sizeof(ClockworkEmbedMidi) && offsetof(SpMidi, bytes) == offsetof(ClockworkEmbedMidi, bytes)
                   && offsetof(SpMidi, length) == offsetof(ClockworkEmbedMidi, length), "SpMidi is ClockworkEmbedMidi");
+    if (instance->engineDown.load(std::memory_order_acquire)) return 0;
     const uint32_t n = instance->engine.midiOut(reinterpret_cast<ClockworkEmbedMidi*>(events), capacity);
     instance->midiToHost.fetch_add(n, std::memory_order_relaxed);
     return n;
@@ -1336,6 +1509,11 @@ void sp_instance_time_warp(SpInstance* instance, double ms)
 void sp_instance_break_runtime(SpInstance* instance)
 {
     if (instance) instance->runtime.breakForTest();
+}
+
+void sp_instance_break_engine(SpInstance* instance)
+{
+    if (instance) instance->engine.breakForTest();
 }
 
 void sp_instance_stop(SpInstance* instance, int midi_all_notes_off)

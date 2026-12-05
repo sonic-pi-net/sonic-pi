@@ -51,6 +51,7 @@ fn c_std<'a>(b: &'a mut cc::Build, std: &str) -> &'a mut cc::Build {
 }
 
 fn main() {
+    require_sandboxed_engine();
     for file in ["vst3/shell.cpp", "au/shell.mm", "core/plugin.cpp", "core/plugin.h", "core/mac.mm", "core/win.cpp"] {
         println!("cargo:rerun-if-changed={file}");
     }
@@ -206,7 +207,14 @@ fn runtime(clockwork: &[String]) {
         "no wasm2c runtime in {}: this host module was built by an older scripts/build-runtime.sh --module; run it again",
         module_rt.display()
     );
-    let seam = ["sp_module.c", "sp_module_rt.c", "sp_thread.c"].map(|f| host.join(f));
+    // A binary can hold only one copy of the wasm2c runtime. Clockwork's clockwork_sandboxed library provides it for
+    // the engine module, and the mruby module uses that copy, so sp_module_rt.c is not compiled here (the runtime's
+    // checks in app/web, which have no engine, compile it).
+    let seam = [host.join("sp_module.c"), host.join("sp_thread.c")];
+    // The four WASI imports that every Emscripten module has can also be defined only once. Clockwork defines them
+    // (clockwork/src/sandbox/sandbox_imports.h), and sp_module.c is compiled with SP_SHARED_IMPORTS so that it uses
+    // Clockwork's struct instead of defining a second one.
+    let shared_imports = PathBuf::from(std::env::var("CLOCKWORK_SYS_SOURCE").expect("CLOCKWORK_SYS_SOURCE")).join("clockwork/src/sandbox");
     for f in generated.iter().chain(&seam) {
         println!("cargo:rerun-if-changed={}", f.display());
     }
@@ -234,6 +242,7 @@ fn runtime(clockwork: &[String]) {
     } else {
         c.std("gnu11");
     }
+    c.define("SP_SHARED_IMPORTS", None).include(&shared_imports);
     c.files(&generated).files(&seam);
     compile(&c, "sp_runtime");
 
@@ -290,17 +299,32 @@ fn runtime(clockwork: &[String]) {
     }
 }
 
+/// Panics unless clockwork-sys built Clockwork's sandboxed library (DEP_CLOCKWORK_SANDBOXED=1). It builds that
+/// library when CLOCKWORK_SYS_CMAKE_ARGS sets -DCLOCKWORK_SANDBOX_DIR to the engine module's folder, which
+/// scripts/engine-module.sh does (scripts/build.sh sources it; scripts/build-windows.ps1 takes -EngineModule).
+fn require_sandboxed_engine() {
+    println!("cargo:rerun-if-env-changed=DEP_CLOCKWORK_SANDBOXED");
+    assert!(
+        std::env::var("DEP_CLOCKWORK_SANDBOXED").as_deref() == Ok("1"),
+        "the engine was built without its sandbox module. On macOS run `source scripts/engine-module.sh` before \
+         cargo, or build with scripts/build.sh. On Windows build with scripts\\build-windows.ps1 -EngineModule <folder>."
+    );
+}
+
 /// The -D and -I flags Clockwork's own sources were compiled with, read from
 /// the build's compile_commands.json (CMAKE_EXPORT_COMPILE_COMMANDS).
 fn clockwork_flags(build: &Path) -> Vec<String> {
     let path = build.join("compile_commands.json");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let commands: serde_json::Value = serde_json::from_str(&text).expect("compile_commands.json");
+    // compile_commands.json has two entries for the embed source, one for each of Clockwork's libraries (native
+    // and sandboxed). Take the flags from the entry of clockwork_sandboxed, the library the plugin links.
     let entry = commands
         .as_array()
         .and_then(|all| {
             all.iter().find(|e| {
                 e["file"].as_str().is_some_and(|f| f.ends_with("src/embed/clockwork_embed.cpp"))
+                    && e["output"].as_str().is_some_and(|o| o.contains("clockwork_sandboxed"))
             })
         })
         .expect("Clockwork's embed source in compile_commands.json");

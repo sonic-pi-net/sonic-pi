@@ -1,9 +1,14 @@
-# The engine's CMake tree, for clockwork-sys: SuperSonic's root, which adds
-# Clockwork beneath it and chooses the scsynth guest. Relative, so a clean
-# checkout builds from Sonic Pi's own SuperSonic (app/external/supersonic); CLOCKWORK_SYS_SOURCE in the shell wins.
+# The engine's CMake tree, for clockwork-sys: SuperSonic's root, which adds Clockwork beneath it and chooses the
+# scsynth guest. The path is relative, so a clean checkout builds from Sonic Pi's SuperSonic
+# (app/external/supersonic). CLOCKWORK_SYS_SOURCE in the shell overrides it.
 #
-# The DAW is the audio device, the MIDI ports and the clock, so the plugin's
-# engine has no device layer, no MIDI or OSC subsystem and no Link.
+# The DAW is the audio device, the MIDI ports and the clock, so the plugin's engine has no device layer, no MIDI or
+# OSC subsystem and no Link.
+#
+# The plugin's engine is always sandboxed, which needs one more option: -DCLOCKWORK_SANDBOX_DIR=<the engine
+# module's folder>. A value here cannot hold a path relative to this file, so scripts/engine-module.sh sets
+# CLOCKWORK_SYS_CMAKE_ARGS in the shell to the options below plus that one. On macOS run
+# `source scripts/engine-module.sh` before cargo. scripts/build.sh and scripts/build-windows.ps1 set it themselves.
 [env]
 CLOCKWORK_SYS_SOURCE = { value = "../external/supersonic", relative = true }
 CLOCKWORK_SYS_CMAKE_ARGS = "-DCLOCKWORK_DEVICE=OFF -DCLOCKWORK_MIDI=OFF -DCLOCKWORK_GAMEPAD=ON -DCLOCKWORK_OSC=OFF -DCLOCKWORK_LINK=OFF -DCLOCKWORK_LINK_AUDIO=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON"

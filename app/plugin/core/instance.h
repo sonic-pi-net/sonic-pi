@@ -109,6 +109,9 @@ void sp_instance_time_warp(SpInstance* instance, double ms);
 /* For tests: makes the language runtime's module read outside its memory and trap, as a memory bug in mruby could.
  * RuntimeHost then boots a new runtime and calls runtimeStopped() (core/instance.cpp). Any thread. */
 void sp_instance_break_runtime(SpInstance* instance);
+/* For tests: makes the engine's module trap during its next block (clockwork_embed_test_trap), as a memory bug in
+ * scsynth could. The instance then attaches a new engine (restartEngine in core/instance.cpp). Any thread. */
+void sp_instance_break_engine(SpInstance* instance);
 
 /* A program as a new run, in `group` (0: none in particular). */
 void sp_instance_run(SpInstance* instance, const char* code, int group);

@@ -92,6 +92,7 @@ unsafe extern "C" {
     fn sp_instance_align_bars(instance: *mut RawInstance, on: c_int);
     fn sp_instance_time_warp(instance: *mut RawInstance, ms: f64);
     fn sp_instance_break_runtime(instance: *mut RawInstance);
+    fn sp_instance_break_engine(instance: *mut RawInstance);
     fn sp_instance_run(instance: *mut RawInstance, code: *const c_char, group: c_int);
     fn sp_instance_armed(instance: *mut RawInstance, armed: *const RawArmed, count: std::ffi::c_uint);
     fn sp_instance_stop(instance: *mut RawInstance, midi_all_notes_off: c_int);
@@ -285,6 +286,12 @@ impl Instance {
     pub fn break_runtime(&self) {
         // SAFETY: a live instance.
         unsafe { sp_instance_break_runtime(self.as_ptr()) };
+    }
+
+    /// For tests: makes the engine's module trap during its next block (sp_instance_break_engine).
+    pub fn break_engine(&self) {
+        // SAFETY: a live instance.
+        unsafe { sp_instance_break_engine(self.as_ptr()) };
     }
 
     pub fn run(&self, code: &str) {

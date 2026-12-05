@@ -39,11 +39,14 @@ sonic-pi-licence = { path = "licence" }
 sonic-pi-lockdown = { path = "lockdown" }
 wry = "0.57"
 serde_json = "1"
-# The engine in this process. clockwork-sys builds SuperSonic's CMake tree
-# (.cargo/config.toml) and links the C++: Clockwork and the scsynth guest.
-# clockwork-native is the Rust half; the DAW is the device, the MIDI and the
-# clock, so its subsystems for those are left out (and off in the CMake).
-clockwork-native = { path = "../external/supersonic/clockwork/rust/clockwork-native", default-features = false, features = ["schedule", "gamepad"] }
+# The engine, in this process and sandboxed. Clockwork and the scsynth guest are compiled to WebAssembly and
+# translated to C by wasm2c (the engine module: scripts/engine-module.sh). clockwork-sys builds SuperSonic's CMake
+# tree (.cargo/config.toml) with -DCLOCKWORK_SANDBOX_DIR set to that module, and links Clockwork's
+# clockwork_sandboxed library, which compiles the module's C. Two of Clockwork's Rust crates are linked natively,
+# outside the module: the sound file decoder and the game controller reader. The DAW is the audio device, the MIDI
+# ports and the clock, so the engine's subsystems for those are off in the CMake options.
+clockwork-audio-decode = { path = "../external/supersonic/clockwork/rust/clockwork-audio-decode" }
+clockwork-gamepad = { path = "../external/supersonic/clockwork/rust/clockwork-gamepad" }
 clockwork-sys = { path = "../external/supersonic/clockwork/rust/clockwork-sys" }
 
 [build-dependencies]

@@ -158,7 +158,7 @@
       "analysis": {
         "state": "not_affected",
         "justification": "code_not_present",
-        "detail": "The crash is in wabt::interp::BinaryReaderInterp::BeginFunctionBody (src/interp/binary-reader-interp.cc), which is part of WABT's interpreter. The plugin contains none of WABT's C++. From WABT it compiles only the wasm2c runtime, three C files (wasm2c/wasm-rt-impl.c, wasm-rt-mem-impl.c and wasm-rt-exceptions-impl.c), through app/web/runtime/host/sp_module_rt.c. When the runtime is built, app/web/scripts/build-runtime.sh --module builds one WABT tool, wasm2c, and runs it on one file: the module that the same build has just compiled from our own sources. wasm2c reads that file with ReadBinaryIr (src/tools/wasm2c.cc) and does not call the interpreter's reader."
+        "detail": "The crash is in wabt::interp::BinaryReaderInterp::BeginFunctionBody (src/interp/binary-reader-interp.cc), which is part of WABT's interpreter. The plugin contains none of WABT's C++. From WABT it compiles only the wasm2c runtime, three C files (wasm2c/wasm-rt-impl.c, wasm-rt-mem-impl.c and wasm-rt-exceptions-impl.c), in Clockwork's clockwork_sandboxed library. Two builds make one WABT tool, wasm2c, and each runs it on one file, the module that the same build has just compiled from our own sources: app/web/scripts/build-runtime.sh --module for the host module (mruby), and Clockwork's CMake for the engine module (clockwork/external/fetch-wabt.cmake). wasm2c reads that file with ReadBinaryIr (src/tools/wasm2c.cc) and does not call the interpreter's reader."
       }
     },
     {
@@ -175,7 +175,7 @@
       "analysis": {
         "state": "not_affected",
         "justification": "code_not_present",
-        "detail": "The crash is in a std::vector of wabt::interp::HandlerDesc (include/wabt/interp/interp.h), which is part of WABT's interpreter. The plugin contains none of WABT's C++. From WABT it compiles only the wasm2c runtime, three C files (wasm2c/wasm-rt-impl.c, wasm-rt-mem-impl.c and wasm-rt-exceptions-impl.c), through app/web/runtime/host/sp_module_rt.c. When the runtime is built, app/web/scripts/build-runtime.sh --module builds one WABT tool, wasm2c, and runs it on one file: the module that the same build has just compiled from our own sources. wasm2c reads that file with ReadBinaryIr (src/tools/wasm2c.cc) and does not create an interpreter."
+        "detail": "The crash is in a std::vector of wabt::interp::HandlerDesc (include/wabt/interp/interp.h), which is part of WABT's interpreter. The plugin contains none of WABT's C++. From WABT it compiles only the wasm2c runtime, three C files (wasm2c/wasm-rt-impl.c, wasm-rt-mem-impl.c and wasm-rt-exceptions-impl.c), in Clockwork's clockwork_sandboxed library. Two builds make one WABT tool, wasm2c, and each runs it on one file, the module that the same build has just compiled from our own sources: app/web/scripts/build-runtime.sh --module for the host module (mruby), and Clockwork's CMake for the engine module (clockwork/external/fetch-wabt.cmake). wasm2c reads that file with ReadBinaryIr (src/tools/wasm2c.cc) and does not create an interpreter."
       }
     },
     {
@@ -192,7 +192,7 @@
       "analysis": {
         "state": "not_affected",
         "justification": "code_not_present",
-        "detail": "The crash is in wabt::BinaryReaderObjdump::PrintInitExpr (src/binary-reader-objdump.cc), which is part of the wasm-objdump tool. The plugin contains none of WABT's C++. From WABT it compiles only the wasm2c runtime, three C files (wasm2c/wasm-rt-impl.c, wasm-rt-mem-impl.c and wasm-rt-exceptions-impl.c), through app/web/runtime/host/sp_module_rt.c. When the runtime is built, app/web/scripts/build-runtime.sh --module builds one WABT tool, wasm2c, and runs it on one file: the module that the same build has just compiled from our own sources. Nothing here builds or runs wasm-objdump."
+        "detail": "The crash is in wabt::BinaryReaderObjdump::PrintInitExpr (src/binary-reader-objdump.cc), which is part of the wasm-objdump tool. The plugin contains none of WABT's C++. From WABT it compiles only the wasm2c runtime, three C files (wasm2c/wasm-rt-impl.c, wasm-rt-mem-impl.c and wasm-rt-exceptions-impl.c), in Clockwork's clockwork_sandboxed library. Two builds make one WABT tool, wasm2c, and each runs it on one file, the module that the same build has just compiled from our own sources: app/web/scripts/build-runtime.sh --module for the host module (mruby), and Clockwork's CMake for the engine module (clockwork/external/fetch-wabt.cmake). Nothing here builds or runs wasm-objdump."
       }
     },
     {
@@ -209,7 +209,7 @@
       "analysis": {
         "state": "not_affected",
         "justification": "code_not_present",
-        "detail": "OSS-Fuzz issue 54424 reports a null dereference with an empty stack trace from read_binary_interp_fuzzer, the fuzz target that calls ReadBinaryInterp, the reader of WABT's interpreter. The plugin contains none of WABT's C++. From WABT it compiles only the wasm2c runtime, three C files (wasm2c/wasm-rt-impl.c, wasm-rt-mem-impl.c and wasm-rt-exceptions-impl.c), through app/web/runtime/host/sp_module_rt.c. When the runtime is built, app/web/scripts/build-runtime.sh --module builds one WABT tool, wasm2c, and runs it on one file: the module that the same build has just compiled from our own sources. wasm2c reads that file with ReadBinaryIr (src/tools/wasm2c.cc) and does not call the interpreter's reader. Both readers call wabt::ReadBinary (src/binary-reader.cc). If the crash is in that function, it needs a malformed module, and it would stop that build."
+        "detail": "OSS-Fuzz issue 54424 reports a null dereference with an empty stack trace from read_binary_interp_fuzzer, the fuzz target that calls ReadBinaryInterp, the reader of WABT's interpreter. The plugin contains none of WABT's C++. From WABT it compiles only the wasm2c runtime, three C files (wasm2c/wasm-rt-impl.c, wasm-rt-mem-impl.c and wasm-rt-exceptions-impl.c), in Clockwork's clockwork_sandboxed library. Two builds make one WABT tool, wasm2c, and each runs it on one file, the module that the same build has just compiled from our own sources: app/web/scripts/build-runtime.sh --module for the host module (mruby), and Clockwork's CMake for the engine module (clockwork/external/fetch-wabt.cmake). wasm2c reads that file with ReadBinaryIr (src/tools/wasm2c.cc) and does not call the interpreter's reader. Both readers call wabt::ReadBinary (src/binary-reader.cc). If the crash is in that function, it needs a malformed module, and it would stop the build that ran wasm2c."
       }
     }
   ]

@@ -25,9 +25,11 @@ use wry::{Rect, WebView, WebViewBuilder};
 #[cfg(windows)]
 use wry::WebViewExtWindows;
 
-// The engine: its C++ archives (Clockwork, scsynth), which rustc links only for
-// a crate named here, and its Rust half, which the C++ calls into.
-use clockwork_native as _;
+// The engine. rustc links a crate's archives only when the crate is named here: clockwork_sys holds the C++
+// (Clockwork's sandboxed library and the engine module), and the C++ calls the other two crates, which decode
+// sound files and read game controllers natively.
+use clockwork_audio_decode as _;
+use clockwork_gamepad as _;
 use clockwork_sys as _;
 
 mod filelog;

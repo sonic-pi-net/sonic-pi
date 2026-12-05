@@ -59,8 +59,13 @@ jobs:
 
   mac:
     name: build · macOS
+    needs: engine-module
     runs-on: macos-latest
     timeout-minutes: 90
+    env:
+      # scripts/engine-module.sh uses this folder, which the engine-module job's artifact is downloaded to, instead
+      # of building the engine module here.
+      SP_ENGINE_MODULE_DIR: ${{ github.workspace }}/app/plugin/target/engine-module/sandbox
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -71,6 +76,12 @@ jobs:
           wasm-bindgen: ${{ env.WASM_BINDGEN_VERSION }}
           supersonic-emsdk: ${{ env.EMSDK_VERSION }}
           web-emsdk: ${{ env.WEB_EMSDK_VERSION }}
+
+      - name: Download the engine module's C
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: engine-module
+          path: app/plugin/target/engine-module/sandbox
 
       - name: Build the plugin
         working-directory: app/plugin
@@ -98,7 +109,7 @@ jobs:
       # them on a developer's machine with scripts/build.sh --test.
       - name: Offline tests
         working-directory: app/plugin
-        run: cargo test --release --lib --test offline
+        run: source scripts/engine-module.sh && cargo test --release --lib --test offline
 
       # pluginval on the VST3 and auval on the Audio Unit (scripts/ci-validate-mac.sh says what each checks).
       - name: pluginval and auval
@@ -158,6 +169,47 @@ jobs:
             app/web/build/runtime/module/wasm-rt/
           if-no-files-found: error
 
+  # Builds the engine module: Clockwork and the scsynth guest, compiled to WebAssembly and translated to C by wasm2c
+  # (SuperSonic's scripts/build-sandbox-module.sh), with the Emscripten and nightly Rust that SuperSonic's
+  # workflow (native.yml) builds it with. The generated C checks every memory access of the engine against the module's memory.
+  # The C is the same on every platform, so this job builds it once, and the macOS and Windows build jobs and both
+  # release jobs compile it into the plugin (scripts/engine-module.sh, scripts/build-windows.ps1).
+  engine-module:
+    name: engine module
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          submodules: recursive   # app/external/supersonic and the clockwork inside it
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Emscripten ${{ env.EMSDK_VERSION }}
+        uses: emscripten-core/setup-emsdk@4528d102f7230f0e7b276855c01ea1159be0e984 # v16
+        with:
+          version: ${{ env.EMSDK_VERSION }}
+          actions-cache-folder: emsdk-cache
+      - name: Rust nightly, with the Emscripten target
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: ${{ env.RUST_NIGHTLY }}
+          targets: wasm32-unknown-emscripten
+          components: rust-src
+      - name: Build the engine module
+        run: app/external/supersonic/scripts/build-sandbox-module.sh "$RUNNER_TEMP/engine-module"
+      # The native builds compile the C and the two folders of headers and runtime sources. They don't read the
+      # .wasm file the C was translated from, or its name map.
+      - name: Upload the engine module's C
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: engine-module
+          path: |
+            ${{ runner.temp }}/engine-module/sandbox/
+            !${{ runner.temp }}/engine-module/sandbox/*.wasm
+            !${{ runner.temp }}/engine-module/sandbox/*.map
+          if-no-files-found: error
+
   # Builds the Windows plugin with scripts/build-windows.ps1, as on a developer's machine: the tutorial, the page,
   # SuperSonic's JavaScript client (the page in the plugin doesn't run the wasm engine), the share link codec and the
   # plugin, with the host module's C from the module job. x64 Windows can't run arm64 code, but Arm64 Windows can run
@@ -165,7 +217,7 @@ jobs:
   # release (Contents\x86_64-win and Contents\arm64-win).
   windows:
     name: build · Windows (${{ matrix.runner }})
-    needs: module
+    needs: [module, engine-module]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 150
     strategy:
@@ -204,6 +256,11 @@ jobs:
         with:
           name: host-module
           path: app/web/build/runtime/module
+      - name: Download the engine module's C
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: engine-module
+          path: app/plugin/target/engine-module/sandbox
 
       # -Test runs the library's unit tests and the offline tests inside the build script, in the same environment
       # as the build, for each architecture this runner can run. The offline tests count time in rendered frames, so
@@ -261,7 +318,7 @@ jobs:
   release-windows:
     name: release · Windows
     if: startsWith(github.ref, 'refs/tags/plugin-v')
-    needs: [lockdown, windows, module]
+    needs: [lockdown, windows, module, engine-module]
     runs-on: windows-11-arm
     timeout-minutes: 150
     environment: release
@@ -312,6 +369,11 @@ jobs:
         with:
           name: host-module
           path: app/web/build/runtime/module
+      - name: Download the engine module's C
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: engine-module
+          path: app/plugin/target/engine-module/sandbox
       - name: Build, test, sign and package
         working-directory: app/plugin
         env:
@@ -381,10 +443,14 @@ jobs:
   release-mac:
     name: release · macOS
     if: startsWith(github.ref, 'refs/tags/plugin-v')
-    needs: [lockdown, mac]
+    needs: [lockdown, mac, engine-module]
     runs-on: macos-latest
     timeout-minutes: 150
     environment: release
+    env:
+      # scripts/engine-module.sh uses this folder, which the engine-module job's artifact is downloaded to, instead
+      # of building the engine module here.
+      SP_ENGINE_MODULE_DIR: ${{ github.workspace }}/app/plugin/target/engine-module/sandbox
     permissions:
       contents: read
       id-token: write       # the token the attestation takes in place of a secret
@@ -418,6 +484,11 @@ jobs:
           universal: "true"
           cache-mruby: "false"
 
+      - name: Download the engine module's C
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: engine-module
+          path: app/plugin/target/engine-module/sandbox
       - name: Build, sign, notarise and package
         working-directory: app/plugin
         env:

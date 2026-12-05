@@ -17,7 +17,7 @@
       { "name": "clockwork:targets", "value": "macos-arm64,macos-x64,windows-x64,windows-arm64" },
       { "name": "clockwork:cargo-manifest", "value": "Cargo.toml" },
       { "name": "clockwork:npm", "value": "../web,../external/supersonic" },
-      { "name": "clockwork:own-dirs", "value": "../web/runtime/host,../web/build/runtime" }
+      { "name": "clockwork:own-dirs", "value": "../web/runtime/host,../web/build/runtime,target/engine-module/sandbox" }
     ]
   },
   "components": [
@@ -115,22 +115,40 @@
       "name": "WABT",
       "version": "1.0.42",
       "author": "WebAssembly Community Group participants",
-      "description": "The WebAssembly Binary Toolkit. app/web/scripts/build-runtime.sh --module builds its wasm2c tool and runs it to translate the host module (mruby and the runtime's C, compiled to WebAssembly) into C. The plugin compiles that C, and with it the wasm2c runtime that the C calls for memory, tables, traps and exceptions (wasm2c/wasm-rt*.c and .h, included by app/web/runtime/host/sp_module_rt.c). None of WABT's C++ is compiled into the plugin.",
+      "description": "The WebAssembly Binary Toolkit. Its wasm2c tool translates two modules into C when they are built: the host module (mruby and the runtime's C; app/web/scripts/build-runtime.sh --module builds the tool from this submodule) and the engine module (Clockwork and the scsynth guest; Clockwork's CMake fetches the same WABT release and builds the tool, clockwork/external/fetch-wabt.cmake). The plugin compiles that C, and one copy of the wasm2c runtime that both modules call for memory, tables, traps and exceptions: Clockwork's clockwork_sandboxed library compiles wasm2c/wasm-rt-impl.c, wasm-rt-mem-impl.c and wasm-rt-exceptions-impl.c from the engine module's folder (target/engine-module/sandbox/wasm-rt). None of WABT's C++ is compiled into the plugin.",
       "licenses": [{ "expression": "Apache-2.0" }],
       "purl": "pkg:github/WebAssembly/wabt@1.0.42",
       "externalReferences": [{ "type": "vcs", "url": "https://github.com/WebAssembly/wabt" }],
       "pedigree": {
-        "notes": "No file is changed. app/web/runtime/host/sp_module_rt.c compiles wasm-rt-mem-impl.c with abort() defined as a trap, so a memory reservation that fails stops the module with an error instead of ending the process. On MSVC for processors other than x86-64, app/web/runtime/host/sp_module_config.h defines _addcarry_u64, which the generated C calls and that compiler does not have."
+        "notes": "No file is changed. Clockwork's src/sandbox/sandbox_wasm_rt_mem.c compiles wasm-rt-mem-impl.c with abort() defined as a trap, so a memory reservation that fails stops the module with an error instead of ending the process. On MSVC for processors other than x86-64, Clockwork's src/sandbox/sandbox_compat.h and app/web/runtime/host/sp_module_config.h define _addcarry_u64, which the generated C calls and that compiler does not have."
       },
       "properties": [
         { "name": "clockwork:path", "value": "../web/runtime/wabt" },
-        { "name": "clockwork:build-path", "value": "../web/build/runtime/module/wasm-rt" },
+        { "name": "clockwork:build-path", "value": "../web/build/runtime/module/wasm-rt,target/engine-module/sandbox/wasm-rt" },
         { "name": "clockwork:submodule", "value": "yes" },
         { "name": "clockwork:modified", "value": "no" },
         { "name": "clockwork:upstream_commit", "value": "ff0ef7e0009402740c805a9744c09b05be063e48" },
         { "name": "clockwork:version_file", "value": "../web/runtime/wabt/CMakeLists.txt" },
         { "name": "clockwork:version_pattern", "value": "project\\(WABT LANGUAGES C CXX VERSION (\\d+\\.\\d+\\.\\d+)\\)" },
         { "name": "clockwork:targets", "value": "native" }
+      ],
+      "components": [
+        {
+          "type": "library",
+          "bom-ref": "simde",
+          "name": "SIMDe",
+          "version": "v0.8.2",
+          "author": "Evan Nemerson",
+          "description": "WABT's third_party/simde submodule: headers that implement WebAssembly's SIMD instructions with each processor's native SIMD instructions. The engine module's generated C includes simde/wasm/simd128.h, from the engine module's folder.",
+          "licenses": [{ "expression": "MIT" }],
+          "purl": "pkg:github/simd-everywhere/simde@v0.8.2",
+          "externalReferences": [{ "type": "vcs", "url": "https://github.com/simd-everywhere/simde" }],
+          "properties": [
+            { "name": "clockwork:build-path", "value": "target/engine-module/sandbox/simde" },
+            { "name": "clockwork:modified", "value": "no" },
+            { "name": "clockwork:upstream_commit", "value": "71fd833d9666141edcd1d3c109a80e228303d8d7" }
+          ]
+        }
       ]
     },
     {

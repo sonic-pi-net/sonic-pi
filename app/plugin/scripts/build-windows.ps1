@@ -48,6 +48,13 @@
 # app/web/build/runtime/module. Otherwise it uses app\web\build\runtime\module if a host module is already there.
 # Otherwise, if Emscripten is installed, it runs app/web's scripts/build-runtime.sh --module, which builds mruby
 # and wasm2c first.
+#
+# The engine is the engine module's C (clockwork_module_*.c and .h, and the wasm-rt and simde folders): Clockwork and
+# the scsynth guest compiled to WebAssembly and translated to C by wasm2c, which SuperSonic's
+# scripts/build-sandbox-module.sh builds on macOS or Linux. The plugin compiles that C for each architecture, and
+# the C is the same on every platform. This script does not build it. If SP_ENGINE_MODULE_DIR is set, the engine
+# module is the folder it names: use the `engine-module` artifact of the Plugin workflow's run for the same commit,
+# or a Mac build's app/plugin/target/engine-module/sandbox. Otherwise it is app\plugin\target\engine-module\sandbox.
 [CmdletBinding()]
 param(
     [ValidateSet('x64', 'arm64')] [string[]] $Arch = @('x64', 'arm64'),
@@ -351,6 +358,21 @@ if (-not (Test-Path (Join-Path $Vst3 'pluginterfaces\base\funknown.h'))) {
     New-Item -ItemType Directory -Force $Vst3 | Out-Null
     Run 'git clone' { git -c advice.detachedHead=false clone --quiet --depth 1 --branch $Vst3Tag https://github.com/steinbergmedia/vst3_pluginterfaces.git (Join-Path $Vst3 'pluginterfaces') }
 }
+
+# ── The engine module ───────────────────────────────────────────────────────
+# clockwork-sys compiles the engine module's C when CLOCKWORK_SYS_CMAKE_ARGS sets -DCLOCKWORK_SANDBOX_DIR, and
+# build.rs stops the build without it. Set CLOCKWORK_SYS_CMAKE_ARGS to the options in .cargo\config.toml plus that
+# one, as scripts/engine-module.sh does on macOS.
+$EngineModule = if ($env:SP_ENGINE_MODULE_DIR) { $env:SP_ENGINE_MODULE_DIR } else { Join-Path $Here 'target\engine-module\sandbox' }
+if (-not (Test-Path (Join-Path $EngineModule 'clockwork_module.h') -PathType Leaf)) {
+    Die "no engine module in $EngineModule (no clockwork_module.h): set SP_ENGINE_MODULE_DIR to the engine-module artifact of the Plugin workflow's run for this commit, or to a Mac build's app/plugin/target/engine-module/sandbox"
+}
+$EngineModule = Posix (Resolve-Path $EngineModule).Path
+# clockwork-sys splits CLOCKWORK_SYS_CMAKE_ARGS at spaces, so a path with a space in it cannot be passed.
+if ($EngineModule -match '\s') { Die "the engine module's path has a space in it: $EngineModule" }
+$cargoConfig = Get-Content -Raw (Join-Path $Here '.cargo\config.toml')
+if ($cargoConfig -notmatch '(?m)^CLOCKWORK_SYS_CMAKE_ARGS = "(.*)"\r?$') { Die 'no CLOCKWORK_SYS_CMAKE_ARGS in .cargo\config.toml' }
+$env:CLOCKWORK_SYS_CMAKE_ARGS = "$($Matches[1]) -DCLOCKWORK_SANDBOX_DIR=$EngineModule"
 
 # ── The plugin, for each architecture ───────────────────────────────────────
 $Binaries = @{}

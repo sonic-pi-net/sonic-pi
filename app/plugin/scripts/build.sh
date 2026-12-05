@@ -24,7 +24,8 @@
 # the tests being run: to try in a DAW with a licence signed by the test key.
 #
 # Needs the host module built first (in app/web: scripts/build-runtime.sh --module)
-# and Sonic Pi's SuperSonic checked out (app/external/supersonic).
+# and Sonic Pi's SuperSonic checked out (app/external/supersonic). The engine is built sandboxed, from the engine
+# module: scripts/engine-module.sh builds it here, or takes the folder that SP_ENGINE_MODULE_DIR names.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WEB="${SONIC_PI_WEB_ROOT:-$HERE/../web}"
@@ -58,14 +59,16 @@ if [ ! -f "$VST3/pluginterfaces/base/funknown.h" ]; then
     git clone --quiet --depth 1 --branch "$VST3_TAG" https://github.com/steinbergmedia/vst3_pluginterfaces.git "$VST3/pluginterfaces"
 fi
 
+# The engine module, and CLOCKWORK_SYS_CMAKE_ARGS with its folder (.cargo/config.toml's options plus
+# -DCLOCKWORK_SANDBOX_DIR).
+source "$HERE/scripts/engine-module.sh"
+
 LIB="$HERE/target/release/libsonic_pi_plugin.dylib"
 if [ "$UNIVERSAL" = 1 ]; then
     # The language runtime is the host module's C (app/web/build/runtime/module). build.rs compiles it once for
-    # each target in the loop below. The engine's C++ is built for both architectures at once: take the CMake
-    # arguments that .cargo/config.toml sets for every build and add CMAKE_OSX_ARCHITECTURES.
-    ARGS="$(sed -n 's/^CLOCKWORK_SYS_CMAKE_ARGS = "\(.*\)"$/\1/p' "$HERE/.cargo/config.toml")"
-    [ -n "$ARGS" ] || { echo "no CLOCKWORK_SYS_CMAKE_ARGS in .cargo/config.toml" >&2; exit 1; }
-    export CLOCKWORK_SYS_CMAKE_ARGS="$ARGS -DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+    # each target in the loop below. The engine's C and C++ are built for both architectures at once: add
+    # CMAKE_OSX_ARCHITECTURES to the CMake arguments.
+    export CLOCKWORK_SYS_CMAKE_ARGS="$CLOCKWORK_SYS_CMAKE_ARGS -DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
     # rustup's toolchain, which holds the standard library for both targets (a Rust from a package manager has it
     # for its own machine only)
     command -v rustup > /dev/null || { echo "a universal build needs rustup, with: rustup target add aarch64-apple-darwin x86_64-apple-darwin" >&2; exit 1; }
