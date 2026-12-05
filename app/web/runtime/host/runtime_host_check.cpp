@@ -67,9 +67,14 @@ struct Host final : AssetLoader
     std::vector<std::vector<uint8_t>> raw;                // every packet sent, as bytes
     std::vector<std::string> lates;                       // what each sound said to have left late waited on (Deps::late)
     double steppedFrom = 0.0;                             // the runtime's starting time (NTP seconds)
+    bool live = false;                                    // start the runtime in live mode (Deps::stepped = false)
+    std::atomic<double> clock{ 0.0 };                     // what Deps::now returns in live mode (NTP seconds)
     uint64_t memoryLimit = 0;                             // copied to Deps::memoryLimit; 0 keeps the default
     std::vector<std::pair<std::string, bool>> stops;      // one entry per Deps::stopped call: its `why` and `again`
     std::atomic<bool> defsReady{ true };                  // false: no synthdef has loaded yet, so sounds wait
+    std::atomic<long> tables{ 0 };                        // how many times Deps::ticked has been called
+    bool steadySet = false;                               // true: Deps::steady returns `steady` instead of the wall clock
+    std::atomic<double> steady{ 0.0 };                    // seconds
     RuntimeHost runtime;
 
     void loadSynthDef(const std::string&) override {}
@@ -88,14 +93,17 @@ struct Host final : AssetLoader
     bool start(const std::string& etc, std::string* why)
     {
         RuntimeHost::Deps deps;
-        deps.stepped = true;
-        deps.now = [from = steppedFrom] { return from; };
+        deps.stepped = !live;
+        if (live) deps.now = [this] { return clock.load(); };
+        else deps.now = [from = steppedFrom] { return from; };
         deps.memoryLimit = memoryLimit;
         deps.stopped = [this](const std::string& why, bool again) {
             std::lock_guard<std::mutex> lk(mutex);
             stops.emplace_back(why, again);
         };
         deps.loader = this;
+        deps.ticked = [this] { tables++; };
+        if (steadySet) deps.steady = [this] { return steady.load(); };
         deps.send = [this](const std::vector<uint8_t>& bytes) {
             osc::Packet p;
             if (!osc::decode(bytes.data(), bytes.size(), p)) return;
@@ -507,6 +515,65 @@ int main(int argc, char** argv)
             } else {
                 check("a runtime starts for the game controller check", false, why);
             }
+        }
+        // The rate limit on Deps::ticked in live mode (RuntimeHost::tableMoved). Deps::ticked builds the whole process
+        // table, so a loop that ticks every 10 ms must not make the host build it 100 times a second. The check sets
+        // Deps::steady itself, so the result does not depend on the machine's speed:
+        //   1. run() starts the loop: the first table change is passed on at once (1 call).
+        //   2. With Deps::steady held at 0, the engine's clock moves 1 s in 100 steps of 10 ms, as a host's render
+        //      calls move it, and the loop plays a note in each step. Every tick changes the table, and none of the
+        //      changes is passed on (still 1 call).
+        //   3. Deps::steady moves on by TABLE_SPACING and a posted command wakes the thread: the held change is
+        //      passed on (2 calls). A second command with nothing changed since adds no call.
+        {
+            Host live;
+            live.live = true;
+            live.steadySet = true;
+            live.clock = kSteppedFrom;
+            std::string why;
+            if (!live.start(etc, &why)) check("a live runtime starts for the table check", false, why);
+            else
+            {
+                const auto notes = [&] {
+                    std::lock_guard<std::mutex> lk(live.mutex);
+                    return std::count_if(live.sent.begin(), live.sent.end(),
+                                         [](const osc::Message& m) { return m.address == "/s_new" && opt(m, "note") == 60; });
+                };
+                const auto within10s = [](const std::function<bool()>& done) {
+                    const auto giveUp = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+                    while (!done() && std::chrono::steady_clock::now() < giveUp) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                    return done();
+                };
+                live.runtime.run("live_loop :fast do\n  play 60\n  sleep 0.01\nend\n", 0, nullptr);
+                const bool started = within10s([&] { return live.tables.load() >= 1 && notes() >= 1; });
+                bool played = started;
+                for (int step = 1; step <= 100 && played; step++)
+                {
+                    live.clock = kSteppedFrom + step * 0.01;
+                    live.runtime.timeMoved(kSteppedFrom + step * 0.01);
+                    played = within10s([&] { return notes() >= 1 + step; });
+                }
+                const long held = live.tables.load();
+                live.steady = RuntimeHost::TABLE_SPACING;
+                live.runtime.post([] {});
+                const bool passedOn = within10s([&] { return live.tables.load() >= 2; });
+                live.runtime.post([] {});
+                std::promise<void> ran;
+                live.runtime.post([&ran] { ran.set_value(); });
+                ran.get_future().wait();
+                const long after = live.tables.load();
+                live.runtime.stop();
+                check("live: 100 ticks inside TABLE_SPACING call Deps::ticked once, for the first table change",
+                      started && played && held == 1,
+                      std::to_string(held) + " calls after " + std::to_string(notes()) + " notes");
+                check("live: the held table change is passed on once TABLE_SPACING has ended, and only once",
+                      passedOn && after == 2, std::to_string(after) + " calls");
+            }
+        }
+        {
+            const auto fast = stepped(etc, "live_loop :fast do\n  play 60\n  sleep 0.01\nend\n", 1.0);
+            check("stepped: Deps::ticked is called after every tick, with no rate limit",
+                  fast->tables.load() >= 100, std::to_string(fast->tables.load()) + " calls in 1 s of 10 ms ticks");
         }
         const auto cued = stepped(etc, "in_thread { sync :go; play 72 }\nplay 60\nsleep 2\ncue :go\n", 4.0);
         const auto first = timesOf(*cued, 60), synced = timesOf(*cued, 72);

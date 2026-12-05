@@ -347,8 +347,32 @@ void RuntimeHost::wakeFor()
     m_wakeSaid.store(false);
 }
 
+double RuntimeHost::steady() const
+{
+    if (m_deps.steady) return m_deps.steady();
+    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+bool RuntimeHost::tableSpacingEnded() const
+{
+    return !m_tableSentAt || steady() - *m_tableSentAt >= TABLE_SPACING;
+}
+
 void RuntimeHost::tableMoved()
 {
+    if (!m_deps.stepped)
+    {
+        if (!tableSpacingEnded())
+        {
+            // Clear m_tableAt so that threadMain() does not wake for it: the held call reads the table and sets it.
+            m_tableHeld = true;
+            m_tableAt.reset();
+            wakeFor();
+            return;
+        }
+        m_tableSentAt = steady();
+        m_tableHeld = false;
+    }
     if (m_deps.ticked) m_deps.ticked();
     const double at = sp_table_changes_at(m_deps.now ? now() : 0.0);
     m_tableAt = at >= 0 ? std::optional<double>(at) : std::nullopt;
@@ -442,12 +466,24 @@ void RuntimeHost::threadMain(std::promise<std::string>* booted)
         // Nothing to do until a command is posted or the clock reaches the wake time: the time the collector gets
         // (sp_gc_when_idle), a small step at a time, each ended by a look at whether the thread is wanted. A release
         // with nothing behind it (a wake time this thread got to first) costs one more turn of this loop.
+        // A table change held back by TABLE_SPACING (tableMoved): pass it on now that the spacing has ended.
+        if (m_tableHeld && tableSpacingEnded())
+        {
+            tableMoved();
+            replaceStopped();
+        }
         if (!cmds.empty()) continue;
         while (!m_wake.try_acquire())
         {
+            if (m_tableHeld && tableSpacingEnded()) break;
             if (sp_gc_step()) continue;
             if (replaceStopped()) break;   // sp_gc_step() can trap the module too
-            m_wake.acquire();
+            // With a table change held, wait only until TABLE_SPACING ends: if the host has stopped rendering, no
+            // timeMoved() call arrives to wake this thread.
+            if (m_tableHeld)
+                (void)m_wake.try_acquire_for(std::chrono::duration<double>(TABLE_SPACING - (steady() - *m_tableSentAt)));
+            else
+                m_wake.acquire();
             break;
         }
     }

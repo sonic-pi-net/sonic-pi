@@ -110,6 +110,9 @@ public:
         std::function<void(double, const std::string&)> late;            // a timed sound left this long after its time: what it waited on
         std::function<void(bool)> state;                                 // a run started; everything ended
         std::function<void()> ticked;                                    // the process table may have moved
+        // Monotonic seconds, for the rate limit on `ticked` (RuntimeHost::tableMoved). Unset: std::chrono::steady_clock.
+        // A check sets it to control the time.
+        std::function<double()> steady;
         std::function<void(const std::string&)> log;
         // Maximum size of the runtime's memory in bytes, set with sp_limit_memory(). 0 keeps sp_module.c's default
         // (SP_MODULE_MEMORY_BYTES).
@@ -186,6 +189,8 @@ public:
     void synthdefLoaded(const std::string& name, bool ok);
     // Anything else on the runtime's thread (the interpreter is its own).
     void post(std::function<void()> fn);
+    // The shortest time, in Deps::steady seconds, between two Deps::ticked calls in live mode (tableMoved).
+    static constexpr double TABLE_SPACING = 1.0 / 30.0;
 
     // ── On the runtime's thread only ──────────────────────────────────────
     // The process table as it stands: FieldCount doubles per row.
@@ -260,10 +265,19 @@ private:
     void preload(const std::string& code);
     void arm(double at);
     void disarm();
-    // The process table may have moved: the host is told (Deps::ticked, which reads it), and the runtime asked when
-    // it next changes with nothing run (a sound ending, what has ended leaving it). It is read again then, so a
-    // program that only waits, and asks for no tick, does not leave its host showing sounds that are over.
+    // Call when the process table may have changed. Calls Deps::ticked, which reads the table, then calls
+    // sp_table_changes_at() for the time the table next changes with nothing run (a sound ending, an ended thread
+    // leaving the table) and stores it in m_tableAt, so that threadMain() calls tableMoved() again then.
+    //
+    // Live, Deps::ticked is called at most once per TABLE_SPACING. It builds the whole table, and a program that
+    // ticks hundreds of times a second otherwise spends a large part of this thread's time building tables faster
+    // than a page can draw them. A call inside the spacing sets m_tableHeld and returns, and threadMain() calls
+    // tableMoved() again when the spacing has ended, so the newest table always reaches the host. The spacing is
+    // measured with Deps::steady, not the engine's clock: a host that has stopped rendering must still get the table
+    // after a Stop. Stepped, every call is passed on, so an offline render does not depend on the machine's speed.
     void tableMoved();
+    double steady() const;
+    bool tableSpacingEnded() const;
     void wakeFor();
 
 public:
@@ -302,6 +316,8 @@ private:
     std::optional<double> m_expectedWake;             // live: the engine time the next tick is for
     double m_steppedNow = 0.0;                        // stepped mode: the time advanced to
     std::optional<double> m_tableAt;                  // when the process table is to be read again; none: not until something runs
+    std::optional<double> m_tableSentAt;              // live: steady() at the last Deps::ticked call; none: not called yet
+    bool m_tableHeld = false;                         // live: tableMoved() returned inside TABLE_SPACING without calling Deps::ticked
     double m_tickAt = NEVER;                          // live: when the next tick is due (NEVER: none)
     std::optional<double> m_nextWake;                 // stepped mode: when the runtime next wants a tick; none: now
     int m_stops = 0;
