@@ -93,9 +93,14 @@ cp "$LIB" "$BUNDLE/Contents/MacOS/$NAME"
 # The page, less what only the web's own engine and runtime use. In the plugin the sound is the plugin's and so is
 # the runtime (web/runtime.js inPlugin), so the page never asks for the wasm engine, the wasm runtime, their random
 # tables, or the engine's copies of the samples and synthdefs: 44 MB the bundle would otherwise carry twice.
-# The other wasm beside the runtime stays: the Share button makes its links with it (sp_share).
+# Also leave out the client's MIDI and game controller modules (engine/midi, engine/gamepad and their wasm files).
+# The client only loads them when it is created with the midi or gamepad option, and bootPluginEngine
+# (web/sonic_pi.js) sets neither: in a plugin, MIDI comes from and goes to the host. Keep the other wasm file beside
+# the runtime, sp_share: the Share button makes its links with it.
 rsync -a --exclude '*.map' --exclude '.DS_Store' \
     --exclude '/engine/samples' --exclude '/engine/synthdefs' --exclude '/engine/wasm/clockwork-scsynth*' \
+    --exclude '/engine/midi' --exclude '/engine/gamepad' \
+    --exclude '/engine/wasm/clockwork_midi_bg.wasm' --exclude '/engine/wasm/clockwork_gamepad_bg.wasm' \
     --exclude '/runtime/sp_runtime.wasm' --exclude '/buffers' \
     "$PAGE/" "$BUNDLE/Contents/Resources/page/"
 rsync -a --include '*.scsyndef' --exclude '*' "$ETC/synthdefs/compiled/" "$BUNDLE/Contents/Resources/synthdefs/"

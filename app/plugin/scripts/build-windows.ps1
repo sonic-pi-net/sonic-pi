@@ -389,12 +389,15 @@ foreach ($a in $Arch) {
     Copy-Item $Binaries[$a] (Join-Path $dir "$Name.vst3")
 }
 # The page, less what only the web's own engine and runtime use, as scripts/build.sh leaves out: in the plugin the
-# sound is the plugin's and so is the runtime (web/runtime.js inPlugin). The other wasm beside the runtime stays:
-# the Share button makes its links with it (sp_share).
+# sound is the plugin's and so is the runtime (web/runtime.js inPlugin). Also remove the client's MIDI and game
+# controller modules (engine\midi, engine\gamepad and their wasm files): the client only loads them when it is
+# created with the midi or gamepad option, and bootPluginEngine (web/sonic_pi.js) sets neither. Keep the other wasm
+# file beside the runtime, sp_share: the Share button makes its links with it.
 Copy-Item -Recurse $Page (Join-Path $Resources 'page')
 $p = Join-Path $Resources 'page'
 Get-ChildItem $p -Recurse -Filter *.map | Remove-Item
-foreach ($gone in 'engine\samples', 'engine\synthdefs', 'engine\wasm\clockwork-scsynth*', 'runtime\sp_runtime.wasm', 'buffers') {
+foreach ($gone in 'engine\samples', 'engine\synthdefs', 'engine\wasm\clockwork-scsynth*', 'engine\midi', 'engine\gamepad',
+                  'engine\wasm\clockwork_midi_bg.wasm', 'engine\wasm\clockwork_gamepad_bg.wasm', 'runtime\sp_runtime.wasm', 'buffers') {
     Remove-Item -Recurse -Force (Join-Path $p $gone) -ErrorAction SilentlyContinue
 }
 # The codec, from where it was built or found above: the page build brings it only when the wasm runtime is built
