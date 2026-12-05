@@ -1,6 +1,8 @@
 #include <cassert>
 #include <cstdlib>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <catch2/catch_test_macros.hpp>
 
 #include <api/sonicpi_api.h>
@@ -154,6 +156,11 @@ TEST_CASE("Init", "API")
 
     std::cout << "Logs: " << std::endl
               << logs << std::flush;
+    std::string daemonLog;
+    {
+        std::ifstream f(home / ".sonic-pi" / "log" / "daemon.log");
+        daemonLog.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+    }
     std::error_code removeError;
     fs::remove_all(home, removeError);
 
@@ -166,6 +173,11 @@ TEST_CASE("Init", "API")
     // still have a file in the home open.
     INFO("removing " << home.string() << ": " << removeError.message());
     REQUIRE_FALSE(removeError);
+    // The daemon stops SuperSonic by closing its stdin (--exit-when-stdin-closes). SuperSonic then shuts down by
+    // itself and closes its audio device, instead of being killed. On Windows, where no TERM reaches a
+    // process, killing it was the daemon's only way until 5.1.
+    INFO(daemonLog);
+    CHECK(daemonLog.find("shut down after its stdin closed") != std::string::npos);
 }
 
 // A home directory containing non-ASCII characters must be usable end to

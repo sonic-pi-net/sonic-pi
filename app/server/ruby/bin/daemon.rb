@@ -30,6 +30,8 @@ require_relative "../lib/sonicpi/engine_forwards"
 require_relative "../lib/sonicpi/engine_secret"
 require_relative "../lib/sonicpi/plugins"
 require_relative "../lib/sonicpi/daemon/kill_switch"
+require_relative "../lib/sonicpi/daemon/util"
+require_relative "../lib/sonicpi/daemon/process_booter"
 require_relative "../lib/sonicpi/stall_monitor"
 
 
@@ -185,8 +187,9 @@ module SonicPi
         @spider_booter     = nil
         @supersonic_booter = nil
 
-        # Set (only) by cleanup_any_running_processes BEFORE it sends /quit to
-        # SuperSonic, so the resulting process exit doesn't read as a crash.
+        # Set (only) by cleanup_any_running_processes BEFORE it closes
+        # SuperSonic's stdin to stop it, so the resulting process exit doesn't
+        # read as a crash.
         @exiting = false
 
         if @no_scsynth_inputs
@@ -348,71 +351,6 @@ module SonicPi
     end
 
 
-    module Util
-      def self.open_log
-        begin
-          @@log_file = File.open(Paths.daemon_log_path, 'a')
-        rescue StandardError => e
-          STDERR.puts "Unable to open log file #{Paths.daemon_log_path}"
-          STDERR.puts e.inspect
-          STDERR.puts "----\n\n"
-          @@log_file = nil
-        end
-      end
-
-      def self.close_log
-        @@log_file.close if @@log_file
-      end
-
-      # Unified log line format across gui/spider/daemon/supersonic logs:
-      # [HH:MM:SS.mmm] [tag] message. Logs are per-session (archived on each
-      # boot) so the date is omitted; millis matter when debugging timing.
-      def self.timestamp_for_log
-        "[#{Time.now.strftime("%H:%M:%S.%3N")}]"
-      end
-
-      def self.log(msg)
-        begin
-          if @@log_file
-            @@log_file.puts("#{timestamp_for_log} #{msg}")
-            @@log_file.flush
-          end
-        rescue IOError => e
-          STDERR.puts "Error. Unable to write to log file: #{e.message}"
-          STDERR.puts e.inspect
-        end
-      end
-
-      def self.log_error(e)
-        spacer = "\n " + (" " * timestamp_for_log.size)
-        log "#{e.class}"
-        log "#{e.message}"
-        log "##{e.backtrace.join(spacer)}"
-      end
-
-      def self.os
-        case RUBY_PLATFORM
-        when /.*linux.*/
-          if File.exist?('/etc/rpi-issue')
-            :raspberry
-          else
-            :linux
-          end
-        when /.*darwin.*/
-          :macos
-        when /.*mingw.*/
-          :windows
-        else
-          raise "Unsupported platform #{RUBY_PLATFORM}"
-        end
-      end
-
-      def self.pipewire?
-        `which pw-link`
-        $?.success?
-      end
-    end
-
     class SafeExit
 
       def initialize(&cleanup_procedure)
@@ -456,210 +394,6 @@ module SonicPi
             @exit_cleanup_completed = true
           end
         end
-      end
-    end
-
-    class ProcessBooter
-      attr_reader :pid, :args, :cmd, :log
-      def initialize(cmd, args, log_path, record_log=false, env=nil, mirror_log=true)
-        @env = env
-        @pid = nil
-        @log_file = nil
-        @args = args.map {|el| el.to_s}
-        @cmd = cmd
-        @log = ""
-        @record_log = record_log
-        # Whether to also echo this process's output into the shared daemon log.
-        # SuperSonic and Spider are already surfaced live in the GUI (shm debug
-        # ring / OSC), so mirroring them just doubles their own log files as noise.
-        @mirror_log = mirror_log
-        @log_path = log_path
-        @shutdown_requested = false
-        @log_tail_logged = false
-        @log_tail_mutex = Mutex.new
-        if log_path
-          begin
-            @log_file = File.open(log_path, 'a')
-          rescue StandardError => e
-            STDERR.puts "Unable to open log file #{log_path}"
-            STDERR.puts e.inspect
-            STDERR.puts "----\n\n"
-            @log_file = nil
-          end
-        end
-
-        begin
-          boot
-        rescue StandardError => e
-          Util.log "Error: something went wrong booting process: #{cmd}, #{args}, #{log_path}"
-          Util.log_error(e)
-          @log_file.close if @log_file
-        end
-      end
-
-      def inspect
-        "<ProcessBooter - cmd: #{@cmd}, pid: #{@pid.inspect}, args: #{@args.inspect}>"
-      end
-
-      def enable_internal_log_recording!
-        @record_log = true
-      end
-
-      def disable_internal_log_recording!
-        @record_log = false
-      end
-
-      def boot
-        Util.log "Process Booter - booting #{@cmd}"
-
-        # Uncomment for debugging
-        # Util.log "Process Booter - booting #{@cmd} with args #{@args.inspect}"
-        # Util.log "#{@cmd} #{@args.join(' ')}"
-        if @env
-          @stdin, @stdout_and_err, @wait_thr = Open3.popen2e @env, @cmd, *@args
-        else
-          @stdin, @stdout_and_err, @wait_thr = Open3.popen2e @cmd, *@args
-        end
-        @pid = @wait_thr.pid
-        # What the process reads from its stdin before anything else: the
-        # engine's secret, for SuperSonic and for Spider. Closed after, so a
-        # process that reads to the end of its stdin is not held.
-        @stdin.write(@stdin_line) if @stdin_line
-        @stdin.close
-        if @log_file
-          @io_thr = Thread.new do
-            @stdout_and_err.each do |line|
-              begin
-                line = line.force_encoding("UTF-8")
-                # Stamp here rather than in each child process so every
-                # per-process log file shares the unified line format.
-                @log_file << "#{Util.timestamp_for_log} #{line}"
-                @log_file.flush
-                @log << line if @record_log
-                Util.log "[#{File.basename(@cmd, ".*")}] #{line}" if @mirror_log
-              rescue IOError
-                # don't attempt to write
-              end
-            end
-            # EOF here means the process has exited. If we didn't ask it
-            # to, surface its final output in the daemon log for triage -
-            # for non-mirrored processes the failure would otherwise only
-            # be visible in the process's own log file.
-            unless @shutdown_requested
-              log_tail_to_daemon_log
-              @unexpected_exit_blk.call if @unexpected_exit_blk
-            end
-          end
-        end
-      end
-
-      # Register a block to run when the process exits without kill having
-      # been requested. Runs on this process's log-reader thread, after the
-      # log tail has been surfaced. A booter rebooted from inside the block
-      # gets a fresh log-reader thread, so the block fires again if the new
-      # process also dies.
-      def on_unexpected_exit(&blk)
-        @unexpected_exit_blk = blk
-      end
-
-      # Append the tail of this process's own log file to the daemon log,
-      # clearly labelled with the process name. Only needed for
-      # non-mirrored processes - mirrored ones already have their output
-      # in the daemon log. Idempotent, so it's safe to call from both the
-      # unexpected-exit and failed-boot paths.
-      def log_tail_to_daemon_log(num_lines=30)
-        return if @mirror_log || !@log_path
-        @log_tail_mutex.synchronize do
-          return if @log_tail_logged
-          @log_tail_logged = true
-        end
-        name = File.basename(@cmd, ".*")
-        begin
-          tail = File.readlines(@log_path).last(num_lines)
-          Util.log "Last #{tail.size} lines of #{@log_path} for #{name}:"
-          tail.each { |line| Util.log "[#{name}] #{line.chomp}" }
-        rescue StandardError => e
-          Util.log "Unable to read log file #{@log_path} for #{name}"
-          Util.log_error(e)
-        end
-      end
-
-      def process_running?
-        return false unless @wait_thr
-        @wait_thr.status
-      end
-
-      def wait
-        begin
-          @wait_thr.join if @wait_thr
-        rescue Interrupt => e
-          Util.log "Got interrupted waiting for #{@cmd} to complete"
-        end
-      end
-
-      def kill
-        @shutdown_requested = true
-        if process_running? && @pid
-          Util.log "Process Booter - killing #{@cmd} with pid #{@pid} and args #{@args.inspect}, wait_thr status: #{@wait_thr}, #{@wait_thr.status}"
-
-          unless Util.os == :windows
-            begin
-              Util.log "Sending TERM kill command to #{@pid.inspect}"
-              Process.kill("TERM", @pid)
-            rescue Errno::ESRCH
-              Util.log "Unable to send TERM kill command to #{@pid.inspect} as it's no longer running"
-            end
-
-            countdown = 5
-
-            while process_running? && countdown >= 0
-              Util.log "Process #{@pid.inspect} still running, waiting for it to finish... [#{countdown}]"
-              sleep 1
-              countdown -= 1
-            end
-          end
-
-          if process_running?
-
-            # We're either running on Windows (which doesn't seem to
-            # support SIGTERM) or we attempted to kill the process nicely,
-            # but unfortunately that didn't work, so let's forcefully kill
-            # it
-            begin
-              Util.log "Sending KILL kill command to #{@pid.inspect}"
-              Process.kill("KILL", @pid)
-            rescue Errno::ESRCH
-              Util.log "Unable to send KILL kill command to #{@pid.inspect} as it's no longer running"
-            end
-
-            countdown = 5
-
-            while process_running? && countdown >= 0
-              Util.log "Process #{@pid.inspect} still running, waiting for it to finish... [#{countdown}]"
-              sleep 1
-              countdown -= 1
-            end
-          end
-
-          if process_running?
-            Util.log "Unable to terminate process #{@pid.inspect}"
-          else
-            Util.log "Process #{@pid.inspect} terminated"
-          end
-        else
-          # @wait_thr is nil when boot itself failed (e.g. the binary doesn't
-          # exist) - this log must not raise or it aborts the cleanup sweep.
-          Util.log "Process Booter - no need to kill #{@cmd} with pid #{@pid} and args #{@args.inspect} - already terminated, wait_thr status: #{@wait_thr}, #{@wait_thr ? @wait_thr.status : 'never spawned'}"
-        end
-
-
-        unless @pid
-          Util.log "Process Booter - Unfortunately we don't have a @pid for  #{@cmd} with args #{@args.inspect}. wait_thr: #{@wait_thr}"
-        end
-
-        @io_thr.kill if @io_thr
-        @log_file.close if @log_file
-
       end
     end
 
@@ -805,6 +539,10 @@ module SonicPi
         input_sound_card_name = opts.delete("__HI__")
         output_sound_card_name = opts.delete("__HO__")
         args = opts.to_a.flatten
+        # SuperSonic stops when its stdin ends: the daemon keeps it open while it
+        # should run (@keep_stdin_open), so it stops when the daemon closes it
+        # (kill) or when the daemon itself ends.
+        args << "--exit-when-stdin-closes"
 
         if ENV["SONIC_PI_ENV"] == "test"
           # With SONIC_PI_ENV=test (set by CI and by the API tests
@@ -848,6 +586,7 @@ module SonicPi
         @success = Promise.new
         # ProcessBooter boots in its initialize, so the stdin line is set first.
         @stdin_line = SonicPi::EngineSecret.stdin_line(engine_secret) if engine_secret
+        @keep_stdin_open = true
         # SuperSonic's output is shown live in the GUI (shm debug ring) and kept
         # in supersonic.log; don't also mirror it into the daemon log.
         super(cmd, args, Paths.supersonic_log_path, false, env, false)
