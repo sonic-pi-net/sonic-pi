@@ -498,10 +498,19 @@ unsafe extern "C" fn heard(ctx: *mut c_void, kind: u32, bytes: *const u8, size: 
     })
 }
 
+/// What the log says of a message from the page that the plugin doesn't act on: its kind, or its length if it isn't
+/// JSON. It is given nothing else of the message, which can hold the user's code.
+fn not_taken(kind: Option<&str>, length: usize) -> String {
+    match kind {
+        Some(kind) => format!("page asked for {kind} with no instance"),
+        None => format!("page sent {length} bytes that are not JSON"),
+    }
+}
+
 /// What the page asked of its instance.
 fn page_message(id: u32, instance: *mut RawInstance, host: *mut c_void, mailbox: &Arc<Mailbox>, last_drop: &RefCell<Vec<PathBuf>>, body: &str) {
     let Ok(m) = serde_json::from_str::<serde_json::Value>(body) else {
-        log(id, &format!("page sent what is not JSON: {body}"));
+        log(id, &not_taken(None, body.len()));
         return;
     };
     let int = |k: &str| m[k].as_i64().unwrap_or(0) as c_int;
@@ -603,7 +612,7 @@ fn page_message(id: u32, instance: *mut RawInstance, host: *mut c_void, mailbox:
             let ours = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0) + 2_208_988_800.0;
             log(id, &format!("page clock {:+.3} s from the plugin's; the page's wall clock {:+.3} s", num("page") - ours, num("wall") - ours));
         }
-        _ if instance.is_null() => log(id, &format!("page asked with no instance: {body}")),
+        _ if instance.is_null() => log(id, &not_taken(Some(m["t"].as_str().unwrap_or("?")), body.len())),
         // SAFETY (each below): a live instance, which the processor owns and which outlives this editor.
         "run" if !licence::licensed() => {
             log(id, "page asked to run code: refused, the plugin is not licensed");
@@ -980,7 +989,7 @@ pub extern "C" fn bundleExit() -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{KEY_STOP_WINDOW, MESSAGES_PATH, PENDING_LIMIT, Pending, frames, instance, page_stop_repeats_key_stop, paths_named, webview2_folder_in, zoom_after};
+    use super::{KEY_STOP_WINDOW, MESSAGES_PATH, PENDING_LIMIT, Pending, frames, instance, not_taken, page_stop_repeats_key_stop, paths_named, webview2_folder_in, zoom_after};
     use std::path::{Path, PathBuf};
     use std::time::{Duration, Instant};
 
@@ -1044,6 +1053,14 @@ mod tests {
         assert!(page_stop_repeats_key_stop(Some(key_stop), key_stop + Duration::from_millis(20)));
         assert!(!page_stop_repeats_key_stop(Some(key_stop), key_stop + KEY_STOP_WINDOW));
         assert!(!page_stop_repeats_key_stop(None, key_stop));
+    }
+
+    /// What the page sends can hold the user's code: a run's, or anything in a message that isn't JSON. The log says
+    /// what kind of message it was, or how long, and never what it held.
+    #[test]
+    fn the_log_keeps_none_of_what_the_page_sent() {
+        assert_eq!(not_taken(Some("run"), 120), "page asked for run with no instance");
+        assert_eq!(not_taken(None, 18), "page sent 18 bytes that are not JSON");
     }
 
     #[test]

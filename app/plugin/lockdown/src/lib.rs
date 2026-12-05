@@ -101,7 +101,7 @@ pub fn create(
         .with_navigation_handler(move |url| {
             let ours = allowed(&url);
             if !ours {
-                refused(&format!("refused navigation to {url}"));
+                refused(&format!("refused navigation to {}", shown(&url)));
             }
             ours
         })
@@ -123,9 +123,25 @@ pub fn permission(kind: PermissionKind) -> PermissionResponse {
     }
 }
 
+/// A URL as the log has it: no query or fragment, as a share link carries the user's code in its fragment. What it
+/// had in their place is marked `?…` or `#…`.
+pub(crate) fn shown(url: &str) -> String {
+    match url.find(['?', '#']) {
+        Some(at) => format!("{}{}…", &url[..at], &url[at..=at]),
+        None => url.to_owned(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_url_in_the_log_keeps_none_of_its_query_or_fragment() {
+        assert_eq!(shown("https://sonic-pi.net/code.html#code=cGxheSA2MA"), "https://sonic-pi.net/code.html#…");
+        assert_eq!(shown("https://example.com/find?name=ada#top"), "https://example.com/find?…");
+        assert_eq!(shown("https://example.com/a.js"), "https://example.com/a.js");
+    }
 
     #[test]
     fn allowed_accepts_only_the_bundle_blob_and_data_urls() {

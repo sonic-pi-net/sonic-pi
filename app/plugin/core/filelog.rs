@@ -9,6 +9,12 @@
 //! runtime and the instance itself), `[2/5]` for the fifth editor opened this session, showing instance 2, and `[0]`
 //! for the plugin as a whole. Instances write their lines whether or not an editor is open.
 //!
+//! A user may send us their log, so it holds no one's name and none of the code they run. Every line goes through
+//! write(), which writes a user's folder as `~` (private()) and keeps the rest of a path. The lines on what the page
+//! sent give its kind or length (lib.rs not_taken()), and a refused URL loses its query and fragment (the lockdown's
+//! shown()), as a share link carries code in its fragment. What the user's code prints, and its errors, go only to
+//! the page.
+//!
 //! Only a plugin loaded by a host writes to the log folder: each shell calls sp_log_enable with its format when the
 //! host loads it. Tests write nothing, unless `SONIC_PI_PLUGIN_LOG` names a file to append to (the test host sets it).
 //! The VST3 and the AU are separate binaries, so a host session that loads both writes two files. Each file's name and
@@ -84,6 +90,9 @@ pub fn editor_closed(editor: u32) {
 }
 
 fn write(tag: &str, text: &str) {
+    let text = private(text, homes());
+    #[cfg(test)]
+    WRITTEN.with(|w| w.borrow_mut().push(format!("{tag} {text}")));
     let ms = START.get_or_init(Instant::now).elapsed().as_millis();
     let file = FILE.get_or_init(|| Mutex::new(open()));
     if let Ok(mut file) = file.lock() {
@@ -91,6 +100,114 @@ fn write(tag: &str, text: &str) {
             let _ = writeln!(f, "{ms} {tag} {text}");
         }
     }
+}
+
+/// The user's home folders this process knows, shortest first: the account's (files::home) and the one the host
+/// gives it, which a sandboxed host puts inside the account's. Shortest first, so that a path in the sandbox's home is
+/// written from the account's, and `~` means one folder throughout a file.
+fn homes() -> &'static [String] {
+    static HOMES: OnceLock<Vec<String>> = OnceLock::new();
+    HOMES.get_or_init(|| {
+        let found = [crate::home_folder().map(PathBuf::into_os_string), std::env::var_os("HOME"), std::env::var_os("USERPROFILE")];
+        let mut homes: Vec<String> = found.into_iter().flatten().map(|h| h.to_string_lossy().into_owned()).filter(|h| !h.is_empty()).collect();
+        homes.sort_by(|a, b| a.len().cmp(&b.len()).then(a.cmp(b)));
+        homes.dedup();
+        homes
+    })
+}
+
+/// A line as the file keeps it. A user may send us their log, so it holds no one's name: each of `homes`, then any
+/// other folder in a system's folder of users (`/Users/ada`, `C:\Users\Ada`), is written as `~`. The rest of a path
+/// is kept, as it is what tells us what happened.
+fn private(text: &str, homes: &[String]) -> String {
+    let mut text = text.to_owned();
+    for home in homes {
+        text = without_home(&text, home);
+    }
+    without_users_folders(&text)
+}
+
+/// Whether `c` can be in a folder's name, as far as finding where a name ends in a line goes: a separator, a space,
+/// a quote, a bracket or a mark of punctuation other than `.`, `-`, `_` and `~` (Windows' short names) ends it.
+fn in_name(c: char) -> bool {
+    !(c.is_whitespace() || matches!(c, '/' | '\\' | '"' | '\'' | '`' | '(' | ')' | '[' | ']' | '{' | '}' | '<' | '>' | ',' | ';' | ':' | '|' | '*' | '?'))
+}
+
+fn separator(c: char) -> bool {
+    c == '/' || c == '\\'
+}
+
+/// `text` with `home` written as `~` wherever a path starts with it. A Windows folder (one on a drive, or on the
+/// network) matches in any case and with either slash, as Windows takes it. A folder at the top of a disk is not
+/// taken as a home, which would make every path `~`.
+fn without_home(text: &str, home: &str) -> String {
+    let home = home.trim_end_matches(separator);
+    let mut chars = home.chars();
+    let windows = home.starts_with("\\\\") || matches!((chars.next(), chars.next()), (Some(d), Some(':')) if d.is_ascii_alphabetic());
+    if home.is_empty() || (windows && home.len() <= 2) {
+        return text.to_owned();
+    }
+    let same = |a: char, b: char| if windows { a.eq_ignore_ascii_case(&b) || (separator(a) && separator(b)) } else { a == b };
+    let mut kept = String::with_capacity(text.len());
+    let mut at = 0;
+    while let Some(c) = text[at..].chars().next() {
+        let mut rest = text[at..].char_indices();
+        let matched = home.chars().all(|h| rest.next().is_some_and(|(_, c)| same(c, h)));
+        let end = at + rest.next().map_or(text.len() - at, |(i, _)| i);
+        if matched && !text[end..].chars().next().is_some_and(in_name) {
+            kept.push('~');
+            at = end;
+        } else {
+            kept.push(c);
+            at += c.len_utf8();
+        }
+    }
+    kept
+}
+
+/// `text` with any folder in a system's folder of users written as `~`: `/Users/<name>` on a Mac, and
+/// `<drive>:\Users\<name>` on Windows, in any case and with either slash. The folders shared by all of a system's
+/// users are left as they are.
+fn without_users_folders(text: &str) -> String {
+    let mut kept = String::with_capacity(text.len());
+    let mut at = 0;
+    while let Some(c) = text[at..].chars().next() {
+        let rest = &text[at..];
+        let after_word = text[..at].chars().next_back().is_some_and(|p| p.is_alphanumeric());
+        // where the name starts, after `/Users/` or `C:\Users\`
+        let start = if rest.starts_with("/Users/") {
+            Some(7)
+        } else {
+            let b = rest.as_bytes();
+            (!after_word && b.len() > 9 && b[0].is_ascii_alphabetic() && b[1] == b':' && separator(b[2] as char)
+                && b[3..8].eq_ignore_ascii_case(b"users") && separator(b[8] as char))
+                .then_some(9)
+        };
+        let shared: &[&str] = if start == Some(7) { &["Shared"] } else { &["public", "default", "all"] };
+        if let Some(start) = start {
+            let name: &str = &rest[start..rest[start..].find(|c: char| !in_name(c)).map_or(rest.len(), |n| start + n)];
+            let everyones = shared.iter().any(|s| if start == 7 { name == *s } else { name.eq_ignore_ascii_case(s) });
+            if !name.is_empty() && !everyones {
+                kept.push('~');
+                at += start + name.len();
+                continue;
+            }
+        }
+        kept.push(c);
+        at += c.len_utf8();
+    }
+    kept
+}
+
+#[cfg(test)]
+thread_local! {
+    static WRITTEN: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The lines this thread has written since it last asked, as the file keeps them after their tag: for a test.
+#[cfg(test)]
+pub(crate) fn written() -> Vec<String> {
+    WRITTEN.with(|w| w.take())
 }
 
 fn open() -> Option<File> {
@@ -203,6 +320,78 @@ mod tests {
         assert_eq!(log_dir_in("windows", None, Some(local)), Some(local.join("Sonic Pi Plugin").join("Logs")));
         assert_eq!(log_dir_in("linux", Some(home), None), None, "no log elsewhere");
         assert_eq!(log_dir_in("macos", None, None), None, "no home: no log");
+    }
+
+    /// A user may send us their log, so it keeps no one's name. A user's folder is written as `~` wherever it is and
+    /// however the path is written; the rest of the path stays, as it is what tells us what happened.
+    #[test]
+    fn a_users_folder_is_written_as_a_tilde() {
+        let mac = ["/Users/ada".to_owned(), "/Users/ada/Library/Containers/com.apple.logic10/Data".to_owned()];
+        for (line, kept) in [
+            ("/Users/ada/Music/kick.wav", "~/Music/kick.wav"),
+            ("loaded /Users/ada/a.wav, then /Users/ada/b.wav", "loaded ~/a.wav, then ~/b.wav"),
+            ("home: /Users/ada", "home: ~"),
+            // a sandboxed host's home is inside the account's, so `~` means one folder throughout
+            ("/Users/ada/Library/Containers/com.apple.logic10/Data/tmp/x.wav", "~/Library/Containers/com.apple.logic10/Data/tmp/x.wav"),
+            // another account's folder, and a user's folder in a file URL
+            ("/Users/adam/x.wav", "~/x.wav"),
+            ("file:///Users/ada/x.wav", "file://~/x.wav"),
+            // the folder all of a Mac's users share holds no one's name
+            ("/Users/Shared/Loops/a.wav", "/Users/Shared/Loops/a.wav"),
+            ("/Library/Audio/Plug-Ins/VST3/Sonic Pi.vst3", "/Library/Audio/Plug-Ins/VST3/Sonic Pi.vst3"),
+        ] {
+            assert_eq!(private(line, &mac), kept, "{line}");
+        }
+
+        // Windows: a name may have spaces in it, and the folder may be written with either slash, in any case, or in
+        // the short form Windows gives a long name
+        let windows = [r"C:\Users\Ada Lovelace".to_owned()];
+        for (line, kept) in [
+            (r"C:\Users\Ada Lovelace\Music\kick 01.wav", r"~\Music\kick 01.wav"),
+            ("c:/users/ada lovelace/Music/kick.wav", "~/Music/kick.wav"),
+            (r"C:\Users\ADALOV~1\AppData\Local\Temp\x.wav", r"~\AppData\Local\Temp\x.wav"),
+            (r"D:\Users\ada.lovelace\x.wav", r"~\x.wav"),
+            (r"C:\Users\山田\Music\a.wav", r"~\Music\a.wav"),
+            (r"C:\Users\Public\Music\a.wav", r"C:\Users\Public\Music\a.wav"),
+            // a line from a real log (pluginval, 3 Dec 2026, plugin 1.0.2), with the bundle in a checkout in the
+            // user's folder and both slashes in one path
+            (
+                r"engine: /fail /d_loadDir the engine was rebuilt while 'C:\Users\Ada Lovelace\Development\sonic-pi\app\plugin\dist\Sonic Pi.vst3\Contents/Resources/synthdefs' was loading (rebuilding)",
+                r"engine: /fail /d_loadDir the engine was rebuilt while '~\Development\sonic-pi\app\plugin\dist\Sonic Pi.vst3\Contents/Resources/synthdefs' was loading (rebuilding)",
+            ),
+            (r"D:\Samples\kick.wav", r"D:\Samples\kick.wav"),
+        ] {
+            assert_eq!(private(line, &windows), kept, "{line}");
+        }
+
+        // a home folder somewhere else is the user's, and a folder whose name only starts with it is not
+        let elsewhere = ["/Volumes/Homes/ada".to_owned()];
+        assert_eq!(private("/Volumes/Homes/ada/x.wav", &elsewhere), "~/x.wav");
+        assert_eq!(private("/Volumes/Homes/adam/x.wav", &elsewhere), "/Volumes/Homes/adam/x.wav");
+        // a home folder at the top of the disk would make every path `~`, so it is not taken as one
+        assert_eq!(private("/Library/x", &["/".to_owned()]), "/Library/x");
+        assert_eq!(private(r"C:\x", &[r"C:\".to_owned()]), r"C:\x");
+    }
+
+    /// Every line goes into the file through one place, which writes a user's folder as `~`.
+    #[test]
+    fn every_line_is_written_with_a_users_folder_as_a_tilde() {
+        written();
+        instance_line(3, "the sample /Users/ada/Music/kick.wav could not be loaded");
+        editor_line(4, r"page error: C:\Users\Ada\riff.rb");
+        assert_eq!(written(), ["[3] the sample ~/Music/kick.wav could not be loaded", r"[4] page error: ~\riff.rb"]);
+    }
+
+    /// The folders written as `~` include the user's own home folder, and the one a sandboxed host gives the plugin.
+    #[test]
+    fn the_home_folders_are_the_accounts_and_the_one_the_host_gives() {
+        let homes = homes();
+        let account = crate::home_folder().expect("a home folder").to_string_lossy().into_owned();
+        assert!(homes.contains(&account), "{homes:?}");
+        if let Some(given) = std::env::var_os("HOME") {
+            assert!(homes.contains(&given.to_string_lossy().into_owned()), "{homes:?}");
+        }
+        assert!(homes.windows(2).all(|w| w[0].len() <= w[1].len()), "shortest first: {homes:?}");
     }
 
     #[test]

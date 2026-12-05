@@ -167,7 +167,7 @@ fn handle_requests(
                         Err(_) => refuse(&environment, 400, w!("Bad Request"))?,
                     }
                 } else if !crate::allowed(&uri) {
-                    log(&format!("refused a request for {uri}"));
+                    log(&format!("refused a request for {}", crate::shown(&uri)));
                     refuse(&environment, 403, w!("Forbidden"))?
                 } else {
                     return Ok(());
