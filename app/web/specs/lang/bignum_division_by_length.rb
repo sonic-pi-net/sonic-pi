@@ -1,9 +1,13 @@
-# dividing a big number by a shorter one, of every length, gives the quotient and remainder Ruby gives; and a number
-# built as q * y + r divides back into q and r. OSV-2022-679 (mruby, August 2022): the long division's first step
-# read the digit above the dividend's top one, and wrote past the end of it. Fixed upstream in 441c6ea30, which the
-# mruby here has.
-p2 = ->(n) { v = 1; n.times { v *= 2 }; v }   # 2**n by doubling: nothing here is made by dividing
-show = ->(x, y) { puts "#{x.to_s(16)} / #{y.to_s(16)} = #{(x / y).to_s(16)} r #{(x % y).to_s(16)}" }
+# Divides big numbers by shorter ones and prints the quotient and remainder, and checks that a number built as
+# q * y + r divides back into q and r. Until 441c6ea30 (August 2022) the first step of mruby's udiv read the digit
+# above the dividend's top digit. That is not the bug that OSV-2022-679 reports: bignum_division_leading_zeros.rb
+# covers that one.
+doubled = [1]; 320.times { doubled << doubled.last * 2 }
+p2 = ->(n) { doubled[n] }   # 2**n from a table made by doubling: no number here is made by dividing
+# puts takes each number as a separate argument. The fuzz target that runs this spec under the sanitizers
+# (runtime/fuzz/fuzz_program.c) stops a program after 3,000,000 instructions, and puts of one long string costs
+# about 30 instructions a character.
+show = ->(x, y) { puts :x, x, :y, y, :q, x / y, :r, x % y }
 
 # a divisor of each length, and a dividend from one bit to four digits longer
 [17, 32, 33, 64, 65, 96, 128, 129].each do |ybits|

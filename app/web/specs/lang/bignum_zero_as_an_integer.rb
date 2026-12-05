@@ -1,7 +1,7 @@
-# a zero that big-number arithmetic made is 0 wherever an Integer is asked for: a count, an index, a shift; and a
-# small number made the same way is that number. OSV-2022-599 (mruby, July 2022): a big number that had come to
-# zero keeps no digits, and reading it as an Integer (mrb_bint_as_int, for a method's argument) read digits that
-# were not there. Fixed upstream in d2d105b58, which the mruby here has.
+# Passes a zero made by big-number arithmetic to methods that take an Integer: as a count, an index, a shift and the
+# start of a range. Small numbers made the same way are passed too. Until d2d105b58 (July 2022) mruby's mpz_get_int
+# did pointer arithmetic on the null digit array of such a zero. That is not the bug that OSV-2022-599 reports:
+# bignum_power_zero_as_an_integer.rb covers that one.
 big = 18446744073709551616                          # 2**64
 bigger = 340282366920938463463374607431768211456    # 2**128
 zeros = [
@@ -16,13 +16,13 @@ zeros.each_with_index do |z, i|
   puts "  as a start: #{(z..2).to_a.length} #{[10, 20, 30][z, 2].length} #{z.succ}"
 end
 
-# small numbers that came out of big arithmetic are Integers like any other
+# small numbers made by big-number arithmetic, passed to the same methods
 twos = [big + 2 - big, (bigger + 2) % big, (big * 2) / big, bigger / big / 9223372036854775808]
 twos.each_with_index do |n, i|
   puts "two #{i}: #{n} [#{"ab" * n}] #{[7, 8, 9][n]} #{1 << n} #{Array.new(n).length} #{"xyz"[n]}"
 end
 
-# and one too big to be a count or an index gives nothing, whether by an error or by nil: never some other element
+# a number too big to be a count or an index must raise an error or give nil, and never give an element
 nothing = ->(&ask) { v = begin; ask.call; rescue StandardError; nil; end; v.nil? ? "nothing" : "SOMETHING #{v.inspect}" }
 [big, bigger, -big, -bigger].each_with_index do |n, i|
   puts "too big #{i}: #{nothing.() { [7, 8, 9][n] }} #{nothing.() { "xyz"[n] }} #{nothing.() { [7, 8, 9].fetch(n) }} #{nothing.() { ("ab" * n).length }} #{nothing.() { Array.new(n).length }}"
