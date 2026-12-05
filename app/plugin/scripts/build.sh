@@ -73,15 +73,21 @@ if [ "$UNIVERSAL" = 1 ]; then
     CARGO="$(rustup which cargo --toolchain stable)"
     RUSTC="$(rustup which rustc --toolchain stable)"
     for target in aarch64-apple-darwin x86_64-apple-darwin; do
-        ( cd "$HERE" && RUSTC="$RUSTC" "$CARGO" build --release --target "$target" $FEATURES )
+        mkdir -p "$HERE/target/$target/release"
+        ( cd "$HERE" && RUSTC="$RUSTC" "$CARGO" build --release --target "$target" $FEATURES \
+            --message-format=json-render-diagnostics > "$HERE/target/$target/release/cargo-build.jsonl" )
     done
     LIB="$HERE/target/universal/libsonic_pi_plugin.dylib"
     mkdir -p "$HERE/target/universal"
     lipo -create "$HERE/target/aarch64-apple-darwin/release/libsonic_pi_plugin.dylib" \
                  "$HERE/target/x86_64-apple-darwin/release/libsonic_pi_plugin.dylib" -output "$LIB"
 else
-    ( cd "$HERE" && cargo build --release $FEATURES )
+    mkdir -p "$HERE/target/release"
+    ( cd "$HERE" && cargo build --release $FEATURES --message-format=json-render-diagnostics > "$HERE/target/release/cargo-build.jsonl" )
 fi
+# cargo writes its JSON messages to cargo-build.jsonl in each build's folder. scripts/sbom.mjs reads the OUT_DIR of
+# the plugin's build script from them, to find compile_commands.json and the engine's CMake build, and checks the
+# SBOM's component lists against both. cargo still prints compiler diagnostics to the terminal.
 
 NAME="Sonic Pi"
 VERSION="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$HERE/Cargo.toml" | head -n 1)"   # the plugin's version is Cargo.toml's

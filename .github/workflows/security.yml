@@ -23,6 +23,8 @@
 #                          clockwork/scripts/encrypt-crasher.sh (its header says how to decrypt it), and
 #                          clockwork/scripts/run-fuzzer.sh filters the fuzzer's output so no input appears in the
 #                          public log.
+#   plugin-advisories      nightly, and by hand: look every component in the plugin's SBOMs up in the advisory
+#                          databases. The comment above the job has the details.
 #
 # Clockwork's and SuperSonic's own targets run in their own repositories.
 name: security
@@ -242,3 +244,52 @@ jobs:
           path: |
             app/plugin/plugin-${{ matrix.target }}-crasher.tar.enc
             app/plugin/plugin-${{ matrix.target }}-crasher.key.enc
+
+  # Looks every component of the plugin up in the advisory databases, each night and when started by hand. It does
+  # not run on a push: a newly published advisory or a failed lookup would fail a push that changed nothing.
+  #
+  # The Plugin workflow writes the SBOMs from each build and uploads them (plugin.yml, "Write the SBOMs"). This job
+  # downloads the SBOMs of the newest successful Plugin run on dev and checks out that run's commit, so the SBOMs and
+  # the VEX statements (app/plugin/docs/vex.cdx.json, and SuperSonic's and Clockwork's) come from the same commit.
+  # Clockwork's scripts/sbom.mjs scan looks crates and npm packages up by package URL and vendored code by upstream
+  # commit. The job fails if an advisory has no VEX statement for that component, or if a statement matches no
+  # advisory. The release jobs in plugin.yml run the same scan on the release build.
+  plugin-advisories:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read   # to list the Plugin workflow's runs and download their artifacts
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Find the newest successful Plugin run on dev that uploaded SBOMs
+        id: run
+        run: |
+          for id in $(gh run list --workflow plugin.yml --branch dev --event push --status success --limit 20 --json databaseId --jq '.[].databaseId'); do
+            names=$(gh api "repos/$GH_REPO/actions/runs/$id/artifacts?per_page=100" --jq '.artifacts[] | select(.expired | not) | .name')
+            if grep -q '^plugin-sboms-' <<< "$names"; then
+              echo "id=$id" >> "$GITHUB_OUTPUT"
+              echo "sha=$(gh run view "$id" --json headSha --jq .headSha)" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "none of the last 20 successful Plugin runs on dev has SBOM artifacts that have not expired" >&2
+          exit 1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ steps.run.outputs.sha }}
+          submodules: recursive
+      - name: Download that run's SBOMs
+        run: gh run download "${{ steps.run.outputs.id }}" --pattern 'plugin-sboms-*' --dir sboms
+      - name: Scan the SBOMs
+        run: node app/external/supersonic/clockwork/scripts/sbom.mjs --root app/plugin scan sboms/*/*.cdx.json
+      # The scan must fail on a document that has a known advisory. A scan that looked nothing up would pass.
+      - name: Check that the scan fails on Clockwork's canary document
+        run: |
+          if node app/external/supersonic/clockwork/scripts/sbom.mjs --root app/plugin scan app/external/supersonic/clockwork/test/fixtures/sbom-canary.cdx.json; then
+            echo "the scan passed a document that has a known advisory" >&2
+            exit 1
+          fi

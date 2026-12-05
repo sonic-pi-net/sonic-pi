@@ -364,8 +364,13 @@ foreach ($a in $Arch) {
         $env:CMAKE_GENERATOR = 'Ninja'
         $env:VST3_PLUGINTERFACES_INCLUDE_DIR = $Vst3
         Push-Location $Here
+        # Save cargo's JSON messages as cargo-build.jsonl in the build's folder. scripts\sbom.mjs reads the OUT_DIR
+        # of the plugin's build script from them, to find compile_commands.json and the engine's CMake build, and
+        # checks the SBOM's component lists against both. cargo still prints compiler diagnostics to the terminal.
+        $messages = Join-Path $Here "target\$($t.Triple)\release\cargo-build.jsonl"
+        New-Item -ItemType Directory -Force (Split-Path -Parent $messages) | Out-Null
         try {
-            Run 'cargo build' { cargo build --release --target $t.Triple }
+            Run 'cargo build' { cargo build --release --target $t.Triple --message-format=json-render-diagnostics | Set-Content -Encoding utf8 $messages }
             # Run the tests in the build's environment, so cargo reuses what it built (the engine, the host module) and
             # only builds the tests. The offline tests count time in rendered frames, so a slow machine gives the same
             # results. The live tests (test/sound.rs) render in real time, so we run them on a developer's machine.

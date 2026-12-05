@@ -5,6 +5,28 @@
 //! layout constants are compile-time, and a front built with others reads
 //! the engine's memory wrong).
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+/// One entry for each source file that the cc builds in this script compile, with the compiler's arguments. main()
+/// writes the list to `$OUT_DIR/compile_commands.json`, in the format of CMake's compilation database.
+/// scripts/sbom.mjs reads it, with CMake's compile_commands.json for the engine, to check that every compiled file
+/// and include directory belongs to a component in the SBOM's lists.
+static COMPILED: Mutex<Vec<serde_json::Value>> = Mutex::new(Vec::new());
+
+/// Compiles `b` into the static library `lib`, and adds an entry to COMPILED for each of its files.
+fn compile(b: &cc::Build, lib: &str) {
+    let tool = b.try_get_compiler().expect("cc found no compiler");
+    let dir = std::env::var("CARGO_MANIFEST_DIR").unwrap();
+    let mut compiled = COMPILED.lock().unwrap();
+    for file in b.get_files() {
+        let mut arguments = vec![tool.path().display().to_string()];
+        arguments.extend(tool.args().iter().map(|a| a.to_string_lossy().into_owned()));
+        arguments.extend(["-c".to_owned(), file.display().to_string()]);
+        compiled.push(serde_json::json!({ "directory": dir, "file": file.display().to_string(), "arguments": arguments, "output": lib }));
+    }
+    drop(compiled);
+    b.compile(lib);
+}
 
 /// Building for Windows with MSVC: cl's flags, not clang's, and Windows' libraries in place of Apple's frameworks.
 fn msvc() -> bool {
@@ -53,34 +75,47 @@ fn main() {
         // the version a host is told is this crate's (Cargo.toml), as the bundle's Info.plist is (scripts/build.sh)
         .define("SONIC_PI_PLUGIN_VERSION", Some(format!("\"{}\"", std::env::var("CARGO_PKG_VERSION").unwrap()).as_str()))
         .file("vst3/shell.cpp")
-        .file("core/plugin.cpp")
-        .compile("sp_shell");
+        .file("core/plugin.cpp");
+    compile(&shell, "sp_shell");
 
     if macos() {
-        cc::Build::new()
-            .cpp(true)
-            .std("c++17")
-            .flag("-fobjc-arc")
-            .flag("-fvisibility=hidden")
-            .file("core/mac.mm")
-            .compile("sp_mac");
+        compile(
+            cc::Build::new()
+                .cpp(true)
+                .std("c++17")
+                .flag("-fobjc-arc")
+                .flag("-fvisibility=hidden")
+                .file("core/mac.mm"),
+            "sp_mac",
+        );
         // the Audio Unit, for the hosts that take no VST3: compiled without ARC (it makes its classes by hand)
-        cc::Build::new()
-            .cpp(true)
-            .std("c++17")
-            .flag("-fvisibility=hidden")
-            .include("core")
-            .file("au/shell.mm")
-            .compile("sp_au");
+        compile(
+            cc::Build::new()
+                .cpp(true)
+                .std("c++17")
+                .flag("-fvisibility=hidden")
+                .include("core")
+                .file("au/shell.mm"),
+            "sp_au",
+        );
         println!("cargo:rustc-link-lib=framework=AppKit");
         println!("cargo:rustc-link-lib=framework=AudioToolbox");
     } else {
-        cc::Build::new().cpp(true).std("c++17").file("core/win.cpp").compile("sp_win");
+        compile(cc::Build::new().cpp(true).std("c++17").file("core/win.cpp"), "sp_win");
         println!("cargo:rustc-link-lib=dylib=user32");
     }
 
     let flags = front();
     runtime(&flags);
+
+    // Write COMPILED to compile_commands.json, and the path of the engine's CMake build (clockwork-sys sets
+    // DEP_CLOCKWORK_BUILD_DIR) to engine-build-dir.txt. scripts/sbom.mjs reads compile_commands.json and
+    // CMakeCache.txt from that build as well.
+    let out = PathBuf::from(std::env::var("OUT_DIR").unwrap());
+    let compiled = COMPILED.lock().unwrap();
+    let write = |name: &str, text: String| std::fs::write(out.join(name), text).unwrap_or_else(|e| panic!("{}: {e}", out.join(name).display()));
+    write("compile_commands.json", serde_json::to_string_pretty(&*compiled).unwrap());
+    write("engine-build-dir.txt", std::env::var("DEP_CLOCKWORK_BUILD_DIR").unwrap());
 }
 
 /// SuperSonic's front (front/), behind its C API: the file verbs, answered by
@@ -122,7 +157,7 @@ fn front() -> Vec<String> {
     for s in sources {
         b.file(front.join(s));
     }
-    b.compile("supersonic_front");
+    compile(&b, "supersonic_front");
     let mut flags = flags;
     flags.push(format!("-I{}", front.display()));
     flags.push(format!("-I{}", supersonic.join("clockwork/src").display()));
@@ -199,7 +234,8 @@ fn runtime(clockwork: &[String]) {
     } else {
         c.std("gnu11");
     }
-    c.files(&generated).files(&seam).compile("sp_runtime");
+    c.files(&generated).files(&seam);
+    compile(&c, "sp_runtime");
 
     // aubio's onset detector, as Sonic Pi vendors it: its own file readers (io/) left out
     let aubio = web.join("../external/aubio-0.4.9/src");
@@ -224,7 +260,7 @@ fn runtime(clockwork: &[String]) {
             }
         }
     }
-    a.compile("aubio_onset");
+    compile(&a, "aubio_onset");
 
     let mut x = cc::Build::new();
     hidden(&mut x)
@@ -245,7 +281,8 @@ fn runtime(clockwork: &[String]) {
     for f in ["OscOutboundPacketStream.cpp", "OscReceivedElements.cpp", "OscTypes.cpp"] {
         x.file(oscpack.join(f));
     }
-    x.file("core/sound_files.cpp").file("core/instance.cpp").compile("sp_instance");
+    x.file("core/sound_files.cpp").file("core/instance.cpp");
+    compile(&x, "sp_instance");
 
     // aubio's vector maths, on Apple platforms
     if macos() {

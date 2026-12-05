@@ -1,0 +1,239 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "bom-ref": "sonic-pi-plugin",
+      "name": "sonic-pi-plugin",
+      "author": "Sam Aaron",
+      "licenses": [{ "expression": "AGPL-3.0-or-later" }],
+      "externalReferences": [{ "type": "vcs", "url": "https://github.com/sonic-pi-net/sonic-pi" }]
+    },
+    "properties": [
+      { "name": "clockwork:vendor-dirs", "value": "external" },
+      { "name": "clockwork:pins", "value": "../external/supersonic" },
+      { "name": "clockwork:targets", "value": "macos-arm64,macos-x64,windows-x64,windows-arm64" },
+      { "name": "clockwork:cargo-manifest", "value": "Cargo.toml" },
+      { "name": "clockwork:npm", "value": "../web,../external/supersonic" },
+      { "name": "clockwork:own-dirs", "value": "../web/runtime/host,../web/build/runtime" }
+    ]
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "objc2",
+      "name": "objc2",
+      "version": "0.6.5",
+      "author": "Mads Marquart",
+      "licenses": [{ "expression": "MIT" }],
+      "purl": "pkg:cargo/objc2@0.6.5",
+      "externalReferences": [{ "type": "vcs", "url": "https://github.com/madsmtm/objc2" }],
+      "pedigree": {
+        "notes": "crates.io's objc2 0.6.5 with one change, in src/__macro_helpers/define_class.rs: a class whose name objc2 generates is registered under that name and the address of a static of the copy that makes it, so the VST3 and the Audio Unit in one host each have classes of their own. Taken in by [patch.crates-io]; see external/README.md."
+      },
+      "properties": [
+        { "name": "clockwork:path", "value": "external/objc2" },
+        { "name": "clockwork:modified", "value": "yes" },
+        { "name": "clockwork:upstream_commit", "value": "d7d2fa23ceaa5e6096c923b081040e5d81b3b9df" },
+        { "name": "clockwork:version_file", "value": "external/objc2/Cargo.toml" },
+        { "name": "clockwork:version_pattern", "value": "^version = \"([^\"]+)\"" },
+        { "name": "clockwork:targets", "value": "cargo" }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "aubio",
+      "name": "aubio",
+      "version": "0.4.9",
+      "author": "Paul Brossier",
+      "description": "Onset detection in sound files (app/plugin/core/sound_files.cpp calls new_aubio_onset). build.rs compiles the src/ folder of aubio's 0.4.9 release unchanged, except src/io (file readers and writers) and windll.c. The FFT is aubio's copy of Takuya Ooura's fft8g (src/spectral/ooura_fft8g.c).",
+      "licenses": [{ "expression": "GPL-3.0-or-later" }],
+      "purl": "pkg:github/aubio/aubio@0.4.9",
+      "externalReferences": [{ "type": "vcs", "url": "https://github.com/aubio/aubio" }],
+      "properties": [
+        { "name": "clockwork:path", "value": "../external/aubio-0.4.9" },
+        { "name": "clockwork:modified", "value": "no" },
+        { "name": "clockwork:upstream_commit", "value": "90bd27a23123fcc524c31787c9c8fc0ae4c79378" },
+        { "name": "clockwork:version_file", "value": "../external/aubio-0.4.9/VERSION" },
+        { "name": "clockwork:version_pattern", "value": "AUBIO_MAJOR_VERSION=(\\d+)\\s+AUBIO_MINOR_VERSION=(\\d+)\\s+AUBIO_PATCH_VERSION=(\\d+)" },
+        { "name": "clockwork:targets", "value": "native" }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "mruby",
+      "name": "mruby",
+      "version": "c363c04",
+      "author": "mruby developers",
+      "description": "The Ruby interpreter that runs Sonic Pi programs: mruby's master branch at c363c04 (version.h gives 4.0.0 with no release suffix). The build (app/web/runtime/build_config.rb) takes the stdlib, stdlib-ext, math and metaprog gemboxes, mruby-rational, mruby-bigint and mruby-bin-config from mruby's tree, and adds Sonic Pi's sonic-pi-core gem (app/web/runtime/mrbgems). mruby's LEGAL file lists three files under other licences: memsearch_swar in src/string.c (BSD-2-Clause, compiled in), src/fmt_fp.c and mrbgems/mruby-dir/src/Win/dirent.c (neither file exists at this commit). Two more parts come from other projects: mruby-bigint is based on fgmp (public domain), and mruby-regexp's property tables are generated from the Unicode 17.0.0 character database. The plugin contains mruby inside the host module (app/web/build/runtime/module): Emscripten compiles mruby and the runtime's C to WebAssembly, wasm2c translates that to C, and the plugin compiles the C. The generated C checks every memory access against the module's memory (app/web/runtime/host/sp_module.c, sp_module_config.h).",
+      "licenses": [{ "expression": "MIT AND BSD-2-Clause" }],
+      "purl": "pkg:github/mruby/mruby@c363c04b4317c4cef82d6a2e3067f2d18e228a6c",
+      "externalReferences": [{ "type": "vcs", "url": "https://github.com/mruby/mruby" }],
+      "pedigree": {
+        "notes": "app/web/scripts/build-runtime.sh applies two patches to a copy of the submodule before it builds. Patch 0001 gives a method body's implicit return the line number of its end, as CRuby does. Patch 0002 makes the symbol tables that mrbc -S writes const, so an interpreter writes nothing to them when it starts. ThreadSanitizer reported that write as a data race in sp_instances_check.c, a test that starts interpreters on several threads.",
+        "patches": [
+          { "type": "unofficial", "diff": { "url": "../web/runtime/mruby-patches/0001-a-body-returns-on-its-end-line.patch" } },
+          { "type": "unofficial", "diff": { "url": "../web/runtime/mruby-patches/0002-symbol-tables-are-constants.patch" } }
+        ]
+      },
+      "properties": [
+        { "name": "clockwork:path", "value": "../web/runtime/mruby" },
+        { "name": "clockwork:build-path", "value": "../web/build/runtime/module" },
+        { "name": "clockwork:submodule", "value": "yes" },
+        { "name": "clockwork:modified", "value": "yes" },
+        { "name": "clockwork:upstream_commit", "value": "c363c04b4317c4cef82d6a2e3067f2d18e228a6c" },
+        { "name": "clockwork:version_from", "value": "upstream_commit" },
+        { "name": "clockwork:targets", "value": "native" }
+      ],
+      "components": [
+        {
+          "type": "library",
+          "bom-ref": "prism",
+          "name": "prism",
+          "version": "2.1.0",
+          "author": "Ruby developers",
+          "description": "Ruby's parser, which mruby-compiler compiles in (mrbgems/mruby-compiler/lib/prism, a submodule of mruby's).",
+          "licenses": [{ "expression": "MIT" }],
+          "purl": "pkg:gem/prism@2.1.0",
+          "externalReferences": [{ "type": "vcs", "url": "https://github.com/ruby/prism" }],
+          "properties": [
+            { "name": "clockwork:path", "value": "../web/runtime/mruby/mrbgems/mruby-compiler/lib/prism" },
+            { "name": "clockwork:submodule", "value": "yes" },
+            { "name": "clockwork:modified", "value": "no" },
+            { "name": "clockwork:upstream_commit", "value": "ca15cb3d8b30144b8589e053db24c9be5a204fcf" },
+            { "name": "clockwork:version_file", "value": "../web/runtime/mruby/mrbgems/mruby-compiler/lib/prism/include/prism/version.h" },
+            { "name": "clockwork:version_pattern", "value": "PRISM_VERSION_MAJOR (\\d+)[\\s\\S]*?PRISM_VERSION_MINOR (\\d+)[\\s\\S]*?PRISM_VERSION_PATCH (\\d+)" }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "wabt",
+      "name": "WABT",
+      "version": "1.0.42",
+      "author": "WebAssembly Community Group participants",
+      "description": "The WebAssembly Binary Toolkit. app/web/scripts/build-runtime.sh --module builds its wasm2c tool and runs it to translate the host module (mruby and the runtime's C, compiled to WebAssembly) into C. The plugin compiles that C, and with it the wasm2c runtime that the C calls for memory, tables, traps and exceptions (wasm2c/wasm-rt*.c and .h, included by app/web/runtime/host/sp_module_rt.c). None of WABT's C++ is compiled into the plugin.",
+      "licenses": [{ "expression": "Apache-2.0" }],
+      "purl": "pkg:github/WebAssembly/wabt@1.0.42",
+      "externalReferences": [{ "type": "vcs", "url": "https://github.com/WebAssembly/wabt" }],
+      "pedigree": {
+        "notes": "No file is changed. app/web/runtime/host/sp_module_rt.c compiles wasm-rt-mem-impl.c with abort() defined as a trap, so a memory reservation that fails stops the module with an error instead of ending the process. On MSVC for processors other than x86-64, app/web/runtime/host/sp_module_config.h defines _addcarry_u64, which the generated C calls and that compiler does not have."
+      },
+      "properties": [
+        { "name": "clockwork:path", "value": "../web/runtime/wabt" },
+        { "name": "clockwork:build-path", "value": "../web/build/runtime/module/wasm-rt" },
+        { "name": "clockwork:submodule", "value": "yes" },
+        { "name": "clockwork:modified", "value": "no" },
+        { "name": "clockwork:upstream_commit", "value": "ff0ef7e0009402740c805a9744c09b05be063e48" },
+        { "name": "clockwork:version_file", "value": "../web/runtime/wabt/CMakeLists.txt" },
+        { "name": "clockwork:version_pattern", "value": "project\\(WABT LANGUAGES C CXX VERSION (\\d+\\.\\d+\\.\\d+)\\)" },
+        { "name": "clockwork:targets", "value": "native" }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "vst3-pluginterfaces",
+      "name": "VST 3 pluginterfaces",
+      "version": "v3.8.1_build_84",
+      "author": "Steinberg Media Technologies GmbH",
+      "description": "The VST 3 interface headers the plugin's shell is compiled against (vst3/shell.cpp), cloned at this tag by scripts/build.sh and scripts/build-windows.ps1.",
+      "licenses": [{ "expression": "MIT" }],
+      "purl": "pkg:github/steinbergmedia/vst3_pluginterfaces@v3.8.1_build_84",
+      "externalReferences": [{ "type": "vcs", "url": "https://github.com/steinbergmedia/vst3_pluginterfaces" }],
+      "properties": [
+        { "name": "clockwork:fetch", "value": "steinbergmedia/vst3_pluginterfaces" },
+        { "name": "clockwork:build-path", "value": "target/vst3_pluginterfaces" },
+        { "name": "clockwork:modified", "value": "no" },
+        { "name": "clockwork:upstream_commit", "value": "4f547e8e102b47de4a8b8aaf343c73b700786372" },
+        { "name": "clockwork:version_file", "value": "scripts/build.sh" },
+        { "name": "clockwork:version_pattern", "value": "^VST3_TAG=\"([^\"]+)\"" },
+        { "name": "clockwork:targets", "value": "native" }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "zstd",
+      "name": "zstd",
+      "version": "1.5.7",
+      "author": "Meta Platforms, Inc. and affiliates",
+      "description": "The share link's codec compresses format 2 links with it, in the page's sp_share.wasm.",
+      "licenses": [{ "expression": "BSD-3-Clause" }],
+      "purl": "pkg:github/facebook/zstd@v1.5.7",
+      "externalReferences": [{ "type": "vcs", "url": "https://github.com/facebook/zstd" }],
+      "pedigree": {
+        "notes": "zstd.c is the single-file amalgamation of v1.5.7's lib/ folder, made with zstd's combine.py script without the dictionary builder and multithreading (app/sharelink/zstd/README.md gives the steps). Making it again from the v1.5.7 tag gives the same bytes. zstd is also offered under GPL-2.0-only; we use it under BSD-3-Clause."
+      },
+      "properties": [
+        { "name": "clockwork:path", "value": "../sharelink/zstd" },
+        { "name": "clockwork:modified", "value": "no" },
+        { "name": "clockwork:upstream_commit", "value": "f8745da6ff1ad1e7bab384bd1f9d742439278e99" },
+        { "name": "clockwork:version_file", "value": "../sharelink/zstd/zstd.h" },
+        { "name": "clockwork:version_pattern", "value": "#define ZSTD_VERSION_MAJOR\\s+(\\d+)[\\s\\S]*?#define ZSTD_VERSION_MINOR\\s+(\\d+)[\\s\\S]*?#define ZSTD_VERSION_RELEASE\\s+(\\d+)" },
+        { "name": "clockwork:targets", "value": "native" }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "qrcodegen",
+      "name": "QR Code generator",
+      "version": "1.8.0",
+      "author": "Project Nayuki",
+      "description": "The share link's QR codes, in the page's sp_share.wasm: cpp/qrcodegen.hpp and cpp/qrcodegen.cpp.",
+      "licenses": [{ "expression": "MIT" }],
+      "purl": "pkg:github/nayuki/QR-Code-generator@v1.8.0",
+      "externalReferences": [{ "type": "vcs", "url": "https://github.com/nayuki/QR-Code-generator" }],
+      "properties": [
+        { "name": "clockwork:path", "value": "../sharelink/qrcodegen" },
+        { "name": "clockwork:modified", "value": "no" },
+        { "name": "clockwork:upstream_commit", "value": "720f62bddb7226106071d4728c292cb1df519ceb" },
+        { "name": "clockwork:version_file", "value": "../sharelink/qrcodegen/README.md" },
+        { "name": "clockwork:version_pattern", "value": "Project Nayuki's, v(\\d+\\.\\d+\\.\\d+)" },
+        { "name": "clockwork:targets", "value": "native" }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "zlib",
+      "name": "zlib",
+      "version": "v1.3.1",
+      "author": "Jean-loup Gailly and Mark Adler",
+      "description": "Raw DEFLATE compression for format 1 share links, in the page's sp_share.wasm. app/web/scripts/build-runtime.sh links Emscripten's zlib port (emcc -sUSE_ZLIB=1). With Emscripten 4.0.14 the port downloads the zlib 1.3.1 release from github.com/madler/zlib.",
+      "licenses": [{ "expression": "Zlib" }],
+      "purl": "pkg:github/madler/zlib@v1.3.1",
+      "externalReferences": [{ "type": "vcs", "url": "https://github.com/madler/zlib" }],
+      "pedigree": {
+        "notes": "Emscripten's port compiles the zlib 1.3.1 release with Emscripten's zconf.h in place of zlib's."
+      },
+      "properties": [
+        { "name": "clockwork:fetch", "value": "zlib" },
+        { "name": "clockwork:modified", "value": "yes" },
+        { "name": "clockwork:upstream_commit", "value": "51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf" },
+        { "name": "clockwork:targets", "value": "native" }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "hack",
+      "name": "Hack",
+      "version": "b47d21f",
+      "author": "Source Foundry Authors",
+      "description": "The editor's code font: Hack v3.003 (tag v3.003 is commit b47d21f) as four WOFF2 files, and a subset of each (the -core files).",
+      "licenses": [{ "expression": "MIT AND Bitstream-Vera" }],
+      "purl": "pkg:github/source-foundry/Hack@v3.003",
+      "externalReferences": [{ "type": "vcs", "url": "https://github.com/source-foundry/Hack" }],
+      "pedigree": {
+        "notes": "The four full WOFF2 files are our conversions of v3.003's TTFs (app/gui/fonts holds the same TTFs). The conversion leaves out the DSIG table and writes loca again. glyf holds the same glyphs, head differs only in checkSumAdjustment and one bit of flags, and the other 13 tables are byte for byte the same. Each -core file is a subset of about 590 glyphs with name IDs 0 to 6 only, so it does not hold the licence text that the full files hold in name ID 13."
+      },
+      "properties": [
+        { "name": "clockwork:path", "value": "../web/web/fonts" },
+        { "name": "clockwork:modified", "value": "yes" },
+        { "name": "clockwork:upstream_commit", "value": "b47d21f808fbf4784565feccde2213ef2af924b3" },
+        { "name": "clockwork:version_from", "value": "upstream_commit" },
+        { "name": "clockwork:targets", "value": "native" }
+      ]
+    }
+  ]
+}

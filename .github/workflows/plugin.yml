@@ -78,6 +78,21 @@ jobs:
           SUPERSONIC_DIST: ${{ github.workspace }}/app/external/supersonic/dist
         run: scripts/build.sh
 
+      # Write this build's SBOMs (scripts/sbom.mjs): a CycloneDX document each for the plugin, SuperSonic and
+      # Clockwork. The step fails if the build compiled a file that no component in the three lists covers
+      # (docs/components.cdx.json, and SuperSonic's and Clockwork's). It needs no network. The plugin-advisories job
+      # in security.yml looks the components up in the advisory databases each night, and the release jobs below
+      # look them up before a release.
+      - name: Write the SBOMs
+        working-directory: app/plugin
+        run: node scripts/sbom.mjs
+      - name: Upload the SBOMs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: plugin-sboms-mac
+          path: app/plugin/dist/sbom/*.cdx.json
+          if-no-files-found: error
+
       # The library's unit tests, and the offline tests, which count time in rendered frames, so their results don't
       # depend on the runner's speed. The live tests (test/sound.rs) and the test host render in real time, so we run
       # them on a developer's machine with scripts/build.sh --test.
@@ -198,6 +213,19 @@ jobs:
         working-directory: app/plugin
         run: ./scripts/build-windows.ps1 -Arch ${{ matrix.arch }} -Test
 
+      # Write this build's SBOMs, as the macOS job does: one set for each architecture this runner built.
+      - name: Write the SBOMs
+        working-directory: app/plugin
+        run: |
+          $triples = '${{ matrix.arch }}'.Split(',') | ForEach-Object { '--triple'; if ($_ -eq 'arm64') { 'aarch64-pc-windows-msvc' } else { 'x86_64-pc-windows-msvc' } }
+          node scripts/sbom.mjs @triples
+      - name: Upload the SBOMs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: plugin-sboms-windows-${{ runner.arch }}
+          path: app/plugin/dist/sbom/*.cdx.json
+          if-no-files-found: error
+
       # pluginval: crashes, hangs and wrong answers, not timing (scripts/ci-pluginval-windows.sh says more).
       - name: pluginval
         working-directory: app/plugin
@@ -298,16 +326,25 @@ jobs:
         shell: bash
         run: scripts/ci-pluginval-windows.sh "dist/Sonic Pi.vst3"
 
-      - name: Attest the installer
+      # Write the release build's SBOMs and look every component up in the advisory databases (--scan). The step
+      # fails, and the release stops, if an advisory has no VEX statement for that component. The SBOMs are attested
+      # and encrypted with the installer.
+      - name: Write and scan the SBOMs
+        working-directory: app/plugin
+        run: node scripts/sbom.mjs --triple x86_64-pc-windows-msvc --triple aarch64-pc-windows-msvc --scan
+
+      - name: Attest the installer and the SBOMs
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: app/plugin/dist/Sonic-Pi-Plugin-${{ env.PLUGIN_VERSION }}-windows-setup.exe
+          subject-path: |
+            app/plugin/dist/Sonic-Pi-Plugin-${{ env.PLUGIN_VERSION }}-windows-setup.exe
+            app/plugin/dist/sbom/*.cdx.json
       - name: Encrypt to the release key
         working-directory: app/plugin
         shell: bash
         run: |
-          scripts/seal-release.sh "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-windows" "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-windows-setup.exe"
-          sha256sum "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-windows-setup.exe"
+          scripts/seal-release.sh "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-windows" "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-windows-setup.exe" dist/sbom/*.cdx.json
+          sha256sum "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-windows-setup.exe" dist/sbom/*.cdx.json
       - name: Upload, encrypted
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -391,18 +428,26 @@ jobs:
         working-directory: app/plugin
         run: scripts/ci-validate-mac.sh dist
 
-      - name: Attest the package and the zip
+      # Write the release build's SBOMs and look every component up in the advisory databases (--scan). The step
+      # fails, and the release stops, if an advisory has no VEX statement for that component. The SBOMs are attested
+      # and encrypted with the package and the zip.
+      - name: Write and scan the SBOMs
+        working-directory: app/plugin
+        run: node scripts/sbom.mjs --triple aarch64-apple-darwin --triple x86_64-apple-darwin --scan
+
+      - name: Attest the package, the zip and the SBOMs
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             app/plugin/dist/Sonic-Pi-Plugin-${{ env.PLUGIN_VERSION }}-mac.pkg
             app/plugin/dist/Sonic-Pi-Plugin-${{ env.PLUGIN_VERSION }}-mac.zip
+            app/plugin/dist/sbom/*.cdx.json
       - name: Encrypt to the release key
         working-directory: app/plugin
         run: |
           scripts/seal-release.sh "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-mac" \
-            "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-mac.pkg" "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-mac.zip"
-          shasum -a 256 "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-mac.pkg" "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-mac.zip"
+            "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-mac.pkg" "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-mac.zip" dist/sbom/*.cdx.json
+          shasum -a 256 "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-mac.pkg" "dist/Sonic-Pi-Plugin-$PLUGIN_VERSION-mac.zip" dist/sbom/*.cdx.json
       - name: Upload, encrypted
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
