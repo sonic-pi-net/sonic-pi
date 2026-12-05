@@ -36,7 +36,25 @@
 // wasm2c passes each import a context struct for its namespace ("env", "wasi_snapshot_preview1", "sp_host"). The
 // structs defined here hold the sp_host that owns the module instance.
 struct w2c_env { sp_host *h; };
+// Every Emscripten module imports the same four WASI functions, and wasm2c gives them the same C names in every
+// module. The plugin links this module and Clockwork's engine module into one binary, and its build.rs defines
+// SP_SHARED_IMPORTS: Clockwork's sandbox_imports.c then defines those four for both modules, and we fill in its
+// struct w2c_wasi__snapshot__preview1 (sandbox_imports.h) with this module's memory and the sp_host in ctx.
+// Without SP_SHARED_IMPORTS (the runtime's checks in app/web, which have no engine) the four functions are
+// defined below.
+#ifdef SP_SHARED_IMPORTS
+#include "sandbox_imports.h"
+#define WASI_HOST(w) ((sp_host *)(w)->ctx)
+// Output callback for Clockwork's fd_write. Copies the module's stdout and stderr text to the process's stdout and
+// stderr, as this file's own fd_write does without SP_SHARED_IMPORTS.
+static void write_output(void *ctx, int fd, const char *text, size_t len) {
+  (void)ctx;
+  fwrite(text, 1, len, fd == 1 ? stdout : stderr);
+}
+#else
 struct w2c_wasi__snapshot__preview1 { sp_host *h; };
+#define WASI_HOST(w) ((w)->h)
+#endif
 struct w2c_sp__host { sp_host *h; };
 
 struct sp_host {
@@ -222,6 +240,7 @@ u32 w2c_env_emscripten_resize_heap(struct w2c_env *e, u32 wanted) {
   return wasm_rt_grow_memory(m, pages - m->pages) == (uint64_t)-1 ? 0 : 1;
 }
 
+#ifndef SP_SHARED_IMPORTS
 u32 w2c_wasi__snapshot__preview1_clock_time_get(struct w2c_wasi__snapshot__preview1 *w, u32 id, u64 precision, u32 out) {
   (void)precision;
   if (id == 0) {
@@ -236,12 +255,14 @@ u32 w2c_wasi__snapshot__preview1_clock_time_get(struct w2c_wasi__snapshot__previ
 // The module has no file system. Its only output is stdout (fd 1) and stderr (fd 2), which fd_write copies to the
 // process's stdout and stderr. sp_host.c's report_exception() prints to stderr.
 u32 w2c_wasi__snapshot__preview1_fd_close(struct w2c_wasi__snapshot__preview1 *w, u32 fd) { (void)w; (void)fd; return 0; }
+#endif
 u32 w2c_wasi__snapshot__preview1_fd_fdstat_get(struct w2c_wasi__snapshot__preview1 *w, u32 fd, u32 out) {
   if (fd > 2) return 8;                               // EBADF
-  memset(at(w->h, out, 24), 0, 24);
-  *at(w->h, out, 1) = 2;                              // a character device
+  memset(at(WASI_HOST(w), out, 24), 0, 24);
+  *at(WASI_HOST(w), out, 1) = 2;                      // a character device
   return 0;
 }
+#ifndef SP_SHARED_IMPORTS
 u32 w2c_wasi__snapshot__preview1_fd_seek(struct w2c_wasi__snapshot__preview1 *w, u32 fd, u64 offset, u32 whence, u32 out) {
   (void)w; (void)fd; (void)offset; (void)whence; (void)out;
   return 70;                                          // ESPIPE
@@ -257,6 +278,7 @@ u32 w2c_wasi__snapshot__preview1_fd_write(struct w2c_wasi__snapshot__preview1 *w
   wr32(w->h, written, total);
   return 0;
 }
+#endif
 
 // ── Imports: file access for SonicPi::Native ───────────────────────────────────────────────────────────────────
 // The module's "sp_host" imports. Each calls the host's sp_host_* function of the same name (sp_host.h) with the
@@ -323,7 +345,14 @@ sp_host *sp_open(void) {
   sp_host *h = calloc(1, sizeof *h);
   if (!h) return NULL;
   h->cap = SP_MODULE_MEMORY_BYTES;
-  h->env.h = h->wasi.h = h->calls.h = h;
+  h->env.h = h->calls.h = h;
+#ifdef SP_SHARED_IMPORTS
+  h->wasi.memory = &h->module.w2c_memory;
+  h->wasi.line = write_output;
+  h->wasi.ctx = h;
+#else
+  h->wasi.h = h;
+#endif
   wasm_rt_init();
   const wasm_rt_trap_t trap = wasm_rt_impl_try();
   if (trap != WASM_RT_TRAP_NONE) { release(h); return NULL; }
