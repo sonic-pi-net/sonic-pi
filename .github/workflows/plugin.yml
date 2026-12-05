@@ -218,10 +218,14 @@ jobs:
           toolchain: ${{ env.RUST_NIGHTLY }}
           targets: wasm32-unknown-emscripten
           components: rust-src
-      - name: Build the engine module
-        run: app/external/supersonic/scripts/build-sandbox-module.sh "$RUNNER_TEMP/engine-module"
-      # The native builds compile the C and the two folders of headers and runtime sources. They don't read the
-      # .wasm file the C was translated from, or its name map.
+      # --sbom also writes the module's SBOMs into the module's folder (sandbox/sbom): one each for SuperSonic and
+      # Clockwork, listing the crates, the vendored code and Emscripten's system libraries in the module. The step
+      # fails if the build compiled a file that no component list covers, or if the Emscripten installed above is not
+      # the version Clockwork's list records. The SBOMs of each plugin build refer to these documents.
+      - name: Build the engine module and write its SBOMs
+        run: app/external/supersonic/scripts/build-sandbox-module.sh "$RUNNER_TEMP/engine-module" --sbom
+      # The native builds compile the C and the two folders of headers and runtime sources, and their SBOM steps read
+      # sandbox/sbom. They don't read the .wasm file the C was translated from, or its name map.
       - name: Upload the engine module's C
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -411,8 +415,9 @@ jobs:
         run: scripts/ci-pluginval-windows.sh "dist/Sonic Pi.vst3"
 
       # Write the release build's SBOMs and look every component up in the advisory databases (--scan). The step
-      # fails, and the release stops, if an advisory has no VEX statement for that component. The SBOMs are attested
-      # and encrypted with the installer.
+      # fails, and the release stops, if an advisory has no VEX statement for that component, if a statement's review
+      # date has passed, or if the build compiled a file that a statement's build rule does not list. The SBOMs are
+      # attested and encrypted with the installer.
       - name: Write and scan the SBOMs
         working-directory: app/plugin
         run: node scripts/sbom.mjs --triple x86_64-pc-windows-msvc --triple aarch64-pc-windows-msvc --scan
@@ -522,8 +527,9 @@ jobs:
         run: scripts/ci-validate-mac.sh dist
 
       # Write the release build's SBOMs and look every component up in the advisory databases (--scan). The step
-      # fails, and the release stops, if an advisory has no VEX statement for that component. The SBOMs are attested
-      # and encrypted with the package and the zip.
+      # fails, and the release stops, if an advisory has no VEX statement for that component, if a statement's review
+      # date has passed, or if the build compiled a file that a statement's build rule does not list. The SBOMs are
+      # attested and encrypted with the package and the zip.
       - name: Write and scan the SBOMs
         working-directory: app/plugin
         run: node scripts/sbom.mjs --triple aarch64-apple-darwin --triple x86_64-apple-darwin --scan

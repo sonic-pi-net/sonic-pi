@@ -253,7 +253,9 @@ jobs:
   # the VEX statements (app/plugin/docs/vex.cdx.json, and SuperSonic's and Clockwork's) come from the same commit.
   # Clockwork's scripts/sbom.mjs scan looks crates and npm packages up by package URL and vendored code by upstream
   # commit. The job fails if an advisory has no VEX statement for that component, or if a statement matches no
-  # advisory. The release jobs in plugin.yml run the same scan on the release build.
+  # advisory. It also fails from the day after a statement's review date (clockwork:review_by), and if an SBOM lists
+  # the component of a statement's build rule (clockwork:compiles_only) with no record that its build was checked
+  # against that rule. The release jobs in plugin.yml run the same scan on the release build.
   plugin-advisories:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest

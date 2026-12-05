@@ -17,7 +17,7 @@
       { "name": "clockwork:targets", "value": "macos-arm64,macos-x64,windows-x64,windows-arm64" },
       { "name": "clockwork:cargo-manifest", "value": "Cargo.toml" },
       { "name": "clockwork:npm", "value": "../web,../external/supersonic" },
-      { "name": "clockwork:own-dirs", "value": "../web/runtime/host,../web/build/runtime,target/engine-module/sandbox" }
+      { "name": "clockwork:own-dirs", "value": "../web/runtime/host,../web/build/runtime" }
     ]
   },
   "components": [
@@ -147,6 +147,85 @@
             { "name": "clockwork:build-path", "value": "target/engine-module/sandbox/simde" },
             { "name": "clockwork:modified", "value": "no" },
             { "name": "clockwork:upstream_commit", "value": "71fd833d9666141edcd1d3c109a80e228303d8d7" }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "emscripten-system-libraries",
+      "name": "Emscripten system libraries",
+      "version": "4.0.14",
+      "author": "The Emscripten Authors",
+      "description": "Emscripten compiles the host module (sp_module.wasm, which wasm2c translates to the C the plugin compiles) and the share link codec (sp_share.wasm), and links its system libraries into each (app/web/scripts/build-runtime.sh). The entries nested below are the third-party code among them. The rest is Emscripten's code. The audio module is built with another version of Emscripten, which Clockwork's list records.",
+      "licenses": [{ "expression": "MIT OR NCSA" }],
+      "purl": "pkg:github/emscripten-core/emscripten@4.0.14",
+      "externalReferences": [{ "type": "vcs", "url": "https://github.com/emscripten-core/emscripten" }],
+      "properties": [
+        { "name": "clockwork:toolchain", "value": "emscripten" },
+        { "name": "clockwork:modified", "value": "no" },
+        { "name": "clockwork:upstream_commit", "value": "96371ed7888fc78c040179f4d4faa82a6a07a116" },
+        { "name": "clockwork:version_file", "value": "../../.github/workflows/plugin.yml" },
+        { "name": "clockwork:version_pattern", "value": "WEB_EMSDK_VERSION: \"(\\d+\\.\\d+\\.\\d+)\"" },
+        { "name": "clockwork:targets", "value": "native" }
+      ],
+      "components": [
+        {
+          "type": "library",
+          "bom-ref": "musl",
+          "name": "musl",
+          "version": "1.2.5",
+          "author": "Rich Felker and the musl contributors",
+          "description": "The C library. Emscripten carries a changed copy in system/lib/libc/musl and links the parts a module calls.",
+          "licenses": [{ "expression": "MIT" }],
+          "externalReferences": [{ "type": "vcs", "url": "https://git.musl-libc.org/git/musl" }],
+          "pedigree": {
+            "notes": "Emscripten's changes are listed in system/lib/libc/README.md of its repository and kept in https://github.com/emscripten-core/musl."
+          },
+          "properties": [
+            { "name": "clockwork:toolchain", "value": "emscripten" },
+            { "name": "clockwork:modified", "value": "yes" },
+            { "name": "clockwork:upstream_commit", "value": "0784374d561435f7c787a555aeab8ede699ed298" },
+            { "name": "clockwork:toolchain_file", "value": "system/lib/libc/musl/VERSION" },
+            { "name": "clockwork:toolchain_pattern", "value": "^(\\d+\\.\\d+\\.\\d+)" }
+          ]
+        },
+        {
+          "type": "library",
+          "bom-ref": "llvm-runtime-libraries",
+          "name": "LLVM runtime libraries (libc++, libc++abi, compiler-rt, libunwind)",
+          "version": "20.1.8",
+          "author": "The LLVM Project",
+          "description": "The C++ standard library, its ABI library, the compiler's helper functions and the unwinder. Emscripten carries a changed copy of each in system/lib and links the parts a module calls.",
+          "licenses": [{ "expression": "Apache-2.0 WITH LLVM-exception" }],
+          "purl": "pkg:github/llvm/llvm-project@llvmorg-20.1.8",
+          "externalReferences": [{ "type": "vcs", "url": "https://github.com/llvm/llvm-project" }],
+          "pedigree": {
+            "notes": "Emscripten's changes are in its fork, https://github.com/emscripten-core/llvm-project."
+          },
+          "properties": [
+            { "name": "clockwork:toolchain", "value": "emscripten" },
+            { "name": "clockwork:modified", "value": "yes" },
+            { "name": "clockwork:upstream_commit", "value": "87f0227cb60147a26a1eeb4fb06e3b505e9c7261" },
+            { "name": "clockwork:toolchain_file", "value": "system/lib/libcxx/readme.txt, system/lib/libcxxabi/readme.txt, system/lib/compiler-rt/readme.txt, system/lib/libunwind/readme.txt" },
+            { "name": "clockwork:toolchain_pattern", "value": "based on release (\\d+\\.\\d+\\.\\d+)" }
+          ]
+        },
+        {
+          "type": "library",
+          "bom-ref": "dlmalloc",
+          "name": "dlmalloc",
+          "version": "2.8.6",
+          "author": "Doug Lea",
+          "description": "The memory allocator, Emscripten's default. Emscripten carries a changed copy in system/lib/dlmalloc.c.",
+          "licenses": [{ "expression": "CC0-1.0" }],
+          "externalReferences": [{ "type": "website", "url": "https://gee.cs.oswego.edu/dl/html/malloc.html" }],
+          "properties": [
+            { "name": "clockwork:toolchain", "value": "emscripten" },
+            { "name": "clockwork:modified", "value": "yes" },
+            { "name": "clockwork:advisory_search", "value": "dlmalloc" },
+            { "name": "clockwork:toolchain_file", "value": "system/lib/dlmalloc.c" },
+            { "name": "clockwork:toolchain_pattern", "value": "Version (\\d+\\.\\d+\\.\\d+)" }
           ]
         }
       ]

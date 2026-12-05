@@ -17,6 +17,9 @@
 # builds the module into target/engine-module, which needs emcc on the PATH, the nightly Rust that SuperSonic's web
 # build uses, node and a C++ compiler. The first build takes several minutes. A later one rebuilds only the files
 # that have changed. The build's output goes to target/engine-module.log.
+#
+# A module built here has no SBOMs, so scripts/sbom.mjs stops on a plugin built with it. CI's engine-module job
+# builds the module with --sbom, which needs the Emscripten version that Clockwork's component list records.
 
 _engine_here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)"   # $0 is this file's path when zsh sources it
 _engine_fail() { echo "engine-module: $1" >&2; unset -f _engine_fail; unset _engine_here _engine_dir _engine_args; return 1; }

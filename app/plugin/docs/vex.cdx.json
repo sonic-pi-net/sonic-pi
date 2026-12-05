@@ -26,7 +26,13 @@
         "state": "not_affected",
         "justification": "code_not_present",
         "detail": "The bug is in the crate's AVX-512 backend only. In curve25519-dalek 4.0.0 to 4.1.3 that backend is compiled only when the compiler is nightly Rust and the target is x86-64. The released plugin is built with stable Rust. scripts/release-mac.sh runs scripts/build.sh --universal, which uses rustup's stable toolchain. The CI actions that set up the macOS and Windows builds install stable last, which makes it the default toolchain (.github/actions/plugin-mac-page, plugin-windows-tools). Nightly Rust builds the browser's WebAssembly, and the fuzz targets of the Security workflow, which link this crate and are not shipped. The crate is a dependency of ed25519-dalek, which the licence check uses to verify a signature against the plugin's public key."
-      }
+      },
+      "properties": [
+        {
+          "name": "clockwork:review_by",
+          "value": "2027-06-05"
+        }
+      ]
     },
     {
       "id": "CVE-2026-22184",
@@ -43,7 +49,13 @@
         "state": "not_affected",
         "justification": "code_not_present",
         "detail": "The overflow is in contrib/untgz, a demonstration program that is not part of the zlib library. sp_share.wasm links Emscripten's zlib port (emcc -sUSE_ZLIB=1 in app/web/scripts/build-runtime.sh), which builds the library and not contrib."
-      }
+      },
+      "properties": [
+        {
+          "name": "clockwork:review_by",
+          "value": "2027-06-05"
+        }
+      ]
     },
     {
       "id": "CVE-2026-27171",
@@ -60,7 +72,13 @@
         "state": "not_affected",
         "justification": "code_not_reachable",
         "detail": "The bug is in crc32_combine64 and crc32_combine_gen64, which nothing here calls. app/sharelink/sharelink.cpp is the only caller of zlib and uses raw DEFLATE (windowBits -15), which has no checksum: deflateInit2, deflateSetDictionary, deflateBound, deflate, deflateEnd, inflateInit2, inflateSetDictionary, inflate and inflateEnd."
-      }
+      },
+      "properties": [
+        {
+          "name": "clockwork:review_by",
+          "value": "2027-06-05"
+        }
+      ]
     },
     {
       "id": "CVE-2026-3381",
@@ -77,7 +95,13 @@
         "state": "not_affected",
         "justification": "code_not_reachable",
         "detail": "This advisory is for the Perl module Compress::Raw::Zlib, which bundles zlib; it matches here by zlib's version. The zlib bug it names is CVE-2026-27171 (crc32_combine64), which nothing here calls: see that statement."
-      }
+      },
+      "properties": [
+        {
+          "name": "clockwork:review_by",
+          "value": "2027-06-05"
+        }
+      ]
     },
     {
       "id": "CVE-2026-85091",
@@ -94,7 +118,13 @@
         "state": "not_affected",
         "justification": "code_not_reachable",
         "detail": "The overflow is in gz_write, part of zlib's gz* file API. app/sharelink/sharelink.cpp compresses and decompresses buffers in memory with deflate and inflate and calls no gz* function."
-      }
+      },
+      "properties": [
+        {
+          "name": "clockwork:review_by",
+          "value": "2027-06-05"
+        }
+      ]
     },
     {
       "id": "OSV-2022-599",
@@ -110,7 +140,13 @@
       "analysis": {
         "state": "resolved",
         "detail": "OSS-Fuzz issue 49268 (filed 19 July 2022, closed 20 July 2022): mpz_get_int read the second digit of a big number that had only one digit allocated. Integer#** and Integer#pow returned such a number when the exponent was 0, and mrb_bint_as_int called mpz_get_int on it when it was passed to a method as an Integer. mruby fixed mpz_get_int in b84bca666 (19 July 2022), which is an ancestor of the mruby here (c363c04). The OSV record has no fixed commit, so it matches every later version. app/web/specs/lang/bignum_power_zero_as_an_integer.rb raises big numbers to the power 0 and passes each result to methods as a count, an index and a shift. The Web workflow runs the spec on the host module compiled natively and on the WebAssembly runtime, and compares the output with expected.json, which is recorded from desktop Sonic Pi's Ruby runtime. The Security workflow's replay job runs the spec on mruby under ASan and UBSan. On mruby at b84bca666's parent, built with those sanitizers, the spec stops with a heap-buffer-overflow in mpz_get_int, called from mrb_bint_as_int. On the mruby here it prints the expected output."
-      }
+      },
+      "properties": [
+        {
+          "name": "clockwork:review_by",
+          "value": "2027-06-05"
+        }
+      ]
     },
     {
       "id": "OSV-2022-652",
@@ -126,7 +162,13 @@
       "analysis": {
         "state": "resolved",
         "detail": "OSS-Fuzz issue 49542 (filed 27 July 2022, closed 29 July 2022): when the dividend and the divisor had the same number of digits, udiv started its loop one step too early and read and wrote outside its arrays. mruby fixed udiv in de2ea3c38 (28 July 2022), which is an ancestor of the mruby here (c363c04). The OSV record has no fixed commit, so it matches every later version. app/web/specs/lang/bignum_division_same_size.rb divides numbers of the same length, at 18 lengths from 33 to 257 bits and with each sign. The Web workflow runs the spec on the host module compiled natively and on the WebAssembly runtime, and compares the output with expected.json, which is recorded from desktop Sonic Pi's Ruby runtime. The Security workflow's replay job runs the spec on mruby under ASan and UBSan. On mruby at de2ea3c38's parent, built with those sanitizers, the spec stops in udiv. On the mruby here it prints the expected output."
-      }
+      },
+      "properties": [
+        {
+          "name": "clockwork:review_by",
+          "value": "2027-06-05"
+        }
+      ]
     },
     {
       "id": "OSV-2022-679",
@@ -142,7 +184,13 @@
       "analysis": {
         "state": "resolved",
         "detail": "OSS-Fuzz issue 49845 (filed 6 August 2022, closed 29 October 2022): udiv wrote outside its arrays when the dividend had fewer digits than the divisor. udiv returns early when ucmp reports that the dividend is smaller than the divisor, but ucmp compared the two allocated sizes, and Integer#^ and Integer#& returned a number with zero digits at its top when the top digits of their operands cancelled. mruby fixed udiv in 5ccca7e45 (28 October 2022), which is an ancestor of the mruby here (c363c04). The OSV record has no fixed commit, so it matches every later version. app/web/specs/lang/bignum_division_leading_zeros.rb makes such dividends with ^ and & and divides each by longer numbers. The Web workflow runs the spec on the host module compiled natively and on the WebAssembly runtime, and compares the output with expected.json, which is recorded from desktop Sonic Pi's Ruby runtime. The Security workflow's replay job runs the spec on mruby under ASan and UBSan. On mruby at 5ccca7e45's parent, built with those sanitizers, the spec stops in udiv. At 5ccca7e45, and on the mruby here, it prints the expected output."
-      }
+      },
+      "properties": [
+        {
+          "name": "clockwork:review_by",
+          "value": "2027-06-05"
+        }
+      ]
     },
     {
       "id": "OSV-2022-916",
@@ -159,7 +207,13 @@
         "state": "not_affected",
         "justification": "code_not_present",
         "detail": "The crash is in wabt::interp::BinaryReaderInterp::BeginFunctionBody (src/interp/binary-reader-interp.cc), which is part of WABT's interpreter. The plugin contains none of WABT's C++. From WABT it compiles only the wasm2c runtime, three C files (wasm2c/wasm-rt-impl.c, wasm-rt-mem-impl.c and wasm-rt-exceptions-impl.c), in Clockwork's clockwork_sandboxed library. Two builds make one WABT tool, wasm2c, and each runs it on one file, the module that the same build has just compiled from our own sources: app/web/scripts/build-runtime.sh --module for the host module (mruby), and Clockwork's CMake for the engine module (clockwork/external/fetch-wabt.cmake). wasm2c reads that file with ReadBinaryIr (src/tools/wasm2c.cc) and does not call the interpreter's reader."
-      }
+      },
+      "properties": [
+        {
+          "name": "clockwork:compiles_only",
+          "value": "target/engine-module/sandbox/wasm-rt/wasm-rt-*.c"
+        }
+      ]
     },
     {
       "id": "OSV-2023-346",
@@ -176,7 +230,13 @@
         "state": "not_affected",
         "justification": "code_not_present",
         "detail": "The crash is in a std::vector of wabt::interp::HandlerDesc (include/wabt/interp/interp.h), which is part of WABT's interpreter. The plugin contains none of WABT's C++. From WABT it compiles only the wasm2c runtime, three C files (wasm2c/wasm-rt-impl.c, wasm-rt-mem-impl.c and wasm-rt-exceptions-impl.c), in Clockwork's clockwork_sandboxed library. Two builds make one WABT tool, wasm2c, and each runs it on one file, the module that the same build has just compiled from our own sources: app/web/scripts/build-runtime.sh --module for the host module (mruby), and Clockwork's CMake for the engine module (clockwork/external/fetch-wabt.cmake). wasm2c reads that file with ReadBinaryIr (src/tools/wasm2c.cc) and does not create an interpreter."
-      }
+      },
+      "properties": [
+        {
+          "name": "clockwork:compiles_only",
+          "value": "target/engine-module/sandbox/wasm-rt/wasm-rt-*.c"
+        }
+      ]
     },
     {
       "id": "OSV-2024-398",
@@ -193,7 +253,13 @@
         "state": "not_affected",
         "justification": "code_not_present",
         "detail": "The crash is in wabt::BinaryReaderObjdump::PrintInitExpr (src/binary-reader-objdump.cc), which is part of the wasm-objdump tool. The plugin contains none of WABT's C++. From WABT it compiles only the wasm2c runtime, three C files (wasm2c/wasm-rt-impl.c, wasm-rt-mem-impl.c and wasm-rt-exceptions-impl.c), in Clockwork's clockwork_sandboxed library. Two builds make one WABT tool, wasm2c, and each runs it on one file, the module that the same build has just compiled from our own sources: app/web/scripts/build-runtime.sh --module for the host module (mruby), and Clockwork's CMake for the engine module (clockwork/external/fetch-wabt.cmake). Nothing here builds or runs wasm-objdump."
-      }
+      },
+      "properties": [
+        {
+          "name": "clockwork:compiles_only",
+          "value": "target/engine-module/sandbox/wasm-rt/wasm-rt-*.c"
+        }
+      ]
     },
     {
       "id": "OSV-2022-1263",
@@ -210,7 +276,59 @@
         "state": "not_affected",
         "justification": "code_not_present",
         "detail": "OSS-Fuzz issue 54424 reports a null dereference with an empty stack trace from read_binary_interp_fuzzer, the fuzz target that calls ReadBinaryInterp, the reader of WABT's interpreter. The plugin contains none of WABT's C++. From WABT it compiles only the wasm2c runtime, three C files (wasm2c/wasm-rt-impl.c, wasm-rt-mem-impl.c and wasm-rt-exceptions-impl.c), in Clockwork's clockwork_sandboxed library. Two builds make one WABT tool, wasm2c, and each runs it on one file, the module that the same build has just compiled from our own sources: app/web/scripts/build-runtime.sh --module for the host module (mruby), and Clockwork's CMake for the engine module (clockwork/external/fetch-wabt.cmake). wasm2c reads that file with ReadBinaryIr (src/tools/wasm2c.cc) and does not call the interpreter's reader. Both readers call wabt::ReadBinary (src/binary-reader.cc). If the crash is in that function, it needs a malformed module, and it would stop the build that ran wasm2c."
-      }
+      },
+      "properties": [
+        {
+          "name": "clockwork:compiles_only",
+          "value": "target/engine-module/sandbox/wasm-rt/wasm-rt-*.c"
+        }
+      ]
+    },
+    {
+      "id": "CVE-2025-26519",
+      "source": {
+        "name": "OSV",
+        "url": "https://osv.dev/vulnerability/CVE-2025-26519"
+      },
+      "affects": [
+        {
+          "ref": "musl"
+        }
+      ],
+      "analysis": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "detail": "The out-of-bounds write is in iconv (musl's src/locale/iconv.c), when it converts EUC-KR text to UTF-8. Emscripten links from musl only the functions that a module calls. The plugin's build makes two modules with Emscripten: the host module (sp_module.wasm: app/web/runtime/host/sp_host.c, the compiled runtime and libmruby, which holds mruby, its gems and Prism) and the share link codec (sp_share.wasm: app/sharelink with zstd, qrcodegen and Emscripten's zlib port). app/web/scripts/build-runtime.sh builds both. No file compiled into either calls iconv or iconv_open, or includes iconv.h. SuperSonic's and Clockwork's statements cover the audio module."
+      },
+      "properties": [
+        {
+          "name": "clockwork:review_by",
+          "value": "2027-06-05"
+        }
+      ]
+    },
+    {
+      "id": "CVE-2026-107891",
+      "source": {
+        "name": "OSV",
+        "url": "https://osv.dev/vulnerability/CVE-2026-107891"
+      },
+      "affects": [
+        {
+          "ref": "musl"
+        }
+      ],
+      "analysis": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "detail": "The integer overflows are in regcomp (musl's src/regex/regcomp.c), when it compiles a regular expression that comes from an untrusted source. Emscripten links from musl only the functions that a module calls. The plugin's build makes two modules with Emscripten: the host module (sp_module.wasm: app/web/runtime/host/sp_host.c, the compiled runtime and libmruby, which holds mruby, its gems and Prism) and the share link codec (sp_share.wasm: app/sharelink with zstd, qrcodegen and Emscripten's zlib port). app/web/scripts/build-runtime.sh builds both. No file compiled into either calls regcomp or regexec, or includes regex.h. Ruby's Regexp is mruby's gem mruby-regexp, and its matcher is the gem's re_compile.c and re_exec.c. SuperSonic's and Clockwork's statements cover the audio module."
+      },
+      "properties": [
+        {
+          "name": "clockwork:review_by",
+          "value": "2027-06-05"
+        }
+      ]
     }
   ]
 }

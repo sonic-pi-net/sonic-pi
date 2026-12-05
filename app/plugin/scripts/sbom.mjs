@@ -21,9 +21,20 @@
 //
 // The documents are written to dist/sbom (or --out), after deleting every *.cdx.json already there. They are named
 // <project>-<target>.cdx.json. The plugin's document links to SuperSonic's, and SuperSonic's links to Clockwork's.
+//
+// The engine module has two documents, supersonic-module.cdx.json and clockwork-module.cdx.json, in the sbom folder
+// inside the module's folder. SuperSonic's scripts/build-sandbox-module.sh --sbom writes them when it builds the
+// module (CI's engine-module job does; scripts/engine-module.sh does not). Clockwork's script copies them to dist/sbom
+// and lists the module in Clockwork's document with a link to them. It exits with an error if the module's folder has
+// no documents, or if they were written for other C than the folder holds.
 // --scan then looks up every component in the advisory databases, which needs the network. It exits with an error
 // if an advisory has no VEX statement for that component in docs/vex.cdx.json or in SuperSonic's or Clockwork's
 // vex.cdx.json, or if a statement matches no advisory.
+//
+// Each statement that accepts an advisory has one of two properties, which Clockwork's script describes.
+// clockwork:review_by is a date, and --scan exits with an error from the day after it. clockwork:compiles_only lists
+// the only files of the component that a build may compile. This script exits with an error, and writes no document,
+// if the build compiled any other file of that component, and it records each rule it checked in the documents.
 //
 // By default this runs the copy of Clockwork's script in the SuperSonic submodule
 // (app/external/supersonic/clockwork). --clockwork <path> runs a different copy.
