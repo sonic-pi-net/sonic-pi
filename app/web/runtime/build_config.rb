@@ -71,5 +71,14 @@ MRuby::CrossBuild.new("emscripten") do |conf|
   # frames, NTP seconds), which on 32 bits means unboxed values.
   conf.cc.defines << "MRB_INT64" << "MRB_NO_BOXING"
   conf.cc.flags << "-O2"
+  # On Windows, archive libmruby.a with llvm-ar.exe. The toolchain's archiver is emar, which on Windows is emar.bat.
+  # Ruby runs a .bat file through cmd.exe, and cmd.exe rejects a command line longer than 8191 characters ("The
+  # command line is too long"). The command that archives libmruby.a is about 15000 characters. emar runs llvm-ar
+  # with the same arguments, and Ruby starts an .exe with CreateProcess, whose limit is 32767 characters.
+  if Gem.win_platform?
+    emar = ENV["PATH"].to_s.split(File::PATH_SEPARATOR).map { |d| File.join(d, "emar.bat") }.find { |f| File.exist?(f) }
+    llvm_ar = emar && File.expand_path("../bin/llvm-ar.exe", File.dirname(emar))
+    conf.archiver.command = llvm_ar if llvm_ar && File.exist?(llvm_ar)
+  end
 end
 end
