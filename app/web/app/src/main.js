@@ -264,7 +264,9 @@ const scope = new Scope($("scope-canvas"), { mode: window.matchMedia("(max-width
 function listenEngine(engine) {
   const on = (event, fn) => engine.on?.(event, fn);
   logOsc(engine);   // the Debug pane's OSC logs, from the boot on (oscLogs)
-  on("debug", (m) => logs.add("SuperSonic", String(m?.text ?? "").replace(/\n$/, "")));
+  // In the plugin the engine's lines come from the plugin (PluginSession's notes, under this tab), with the lines
+  // from before the editor opened. The engine's 'debug' events carry the same lines, so they are not added there.
+  if (!inPlugin) on("debug", (m) => logs.add("SuperSonic", String(m?.text ?? "").replace(/\n$/, "")));
   on("error", (e) => logs.add("SuperSonic", `error: ${describe(e)}`));
   on("shutdown", () => logs.add("SuperSonic", "shutting down"));
   on("reload:start", () => logs.add("SuperSonic", "reloading"));
@@ -1639,8 +1641,10 @@ async function logOsc(engine) {
     if (oscLogged !== engine) return;
     // how far ahead it is measured on the engine's clock, the one its time stamp is on, as it arrives here: Clockwork's
     // d.timestamp is the wall clock, which drifts from the audio clock (by the length of a stall, until Clockwork's
-    // offset is back on the wall), and read against it a bundle in good time showed as late ("+-0.010s")
-    try { oscLogs.add("To SuperSonic", oscText(decode(d.oscData), engine.clock?.now?.() ?? 0)); }
+    // offset is back on the wall), and read against it a bundle in good time showed as late ("+-0.010s"). In the
+    // plugin the page has no engine.clock (Clockwork's copies mode), and d.timestamp there is the time of the
+    // engine's block that took the message.
+    try { oscLogs.add("To SuperSonic", oscText(decode(d.oscData), engine.clock?.now?.() ?? d.timestamp ?? 0)); }
     catch (e) { oscLogs.add("To SuperSonic", `<${d.oscData?.length ?? "?"} bytes: ${describe(e)}>`); }
   });
   engine.on?.("in", (m) => { if (oscLogged === engine) oscLogs.add("From SuperSonic", Array.isArray(m) ? oscText(m) : String(m)); });
