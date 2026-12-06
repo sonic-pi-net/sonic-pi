@@ -614,6 +614,46 @@ int main(int argc, char** argv)
                   after ? "freed " + std::to_string(frees[0] - ended) + " s after the engine's end, not " + std::to_string(want - ended)
                         : std::to_string(frees.size()) + " frees after the report");
         }
+        // In native Sonic Pi, Node#ctl sends nothing when the node is destroyed. With Deps::engineReportsNodes set,
+        // Scheduler#record_control sends no /n_set once the thread's time has reached Scheduler#sound_end for the
+        // node: the End report's time + NODE_END_DELAY (0.25 s) + the schedule-ahead (0.05 s). The note is made for
+        // 0.05 s after the run starts and the End report is 0.1 s after that, so sound_end is 0.45 s after the
+        // start. The control at 0.2 s is sent and the control at 0.7 s is not.
+        {
+            auto host = std::make_unique<Host>();
+            host->reports = true;
+            host->steppedFrom = kSteppedFrom;
+            std::string why;
+            if (host->start(etc, &why)) {
+                host->runtime.run("n = play 60, release: 0.1\nsleep 0.2\ncontrol n, note: 62\nsleep 0.5\ncontrol n, note: 64\n", 0, nullptr);
+                int block = 1;
+                const auto advanceTo = [&](double secs) { for (; block * kBlockSeconds < secs; ++block) host->runtime.advanceTo(kSteppedFrom + block * kBlockSeconds); };
+                advanceTo(0.3);
+                int64_t id = 0;
+                double beepAt = 0.0;
+                {
+                    std::lock_guard<std::mutex> lk(host->mutex);
+                    for (const auto& [at, m] : host->timed)
+                        if (m.address == "/s_new" && m.strArg(0) == "sonic-pi-beep") { id = m.intArg(1); beepAt = at; }
+                }
+                host->runtime.nodeEvent(RuntimeHost::NodeReport::End, int(id), beepAt + 0.1);
+                advanceTo(1.0);
+                host->runtime.stop();
+                std::vector<double> notes;
+                {
+                    std::lock_guard<std::mutex> lk(host->mutex);
+                    for (const auto& m : host->sent) {
+                        if (m.address != "/n_set" || m.intArg(0) != id) continue;
+                        for (size_t i = 1; i + 1 < m.args.size(); i += 2)
+                            if (m.args[i].type == osc::Value::String && m.args[i].s == "note") notes.push_back(m.args[i + 1].number());
+                    }
+                }
+                check("following the engine: record_control sends no /n_set for a node once its sound_end has passed",
+                      id != 0 && notes == std::vector<double>{ 62.0 }, "node " + std::to_string(id) + ", /n_set for notes " + listed(notes));
+            } else {
+                check("a runtime starts for the check of a control after a node's end", false, why);
+            }
+        }
         // nodeEvent(NodeReport::Refused, id, at) ends the sound with that id NODE_END_DELAY (0.25 s) after `at`, and
         // the runtime then frees the with_fx round it.
         {

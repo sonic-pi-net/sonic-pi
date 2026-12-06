@@ -1119,12 +1119,22 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       refused.failures ? JSON.stringify({ failures: refused.failures, said: refused.said.map((r) => `${r.said} (after "${checkBefore(r.at)}")`) }) : "");
     const bent = (await page.evaluate(() => window.sonicPi.pianoRoll())).notes.filter((n) => n.notes[0] === 60);
     check("the piano roll bends a controlled note to its new pitch", bent.some((n) => n.notes.includes(72)), JSON.stringify(bent.map((n) => n.notes)));
-    // and a refusal is seen: control a synth that has already ended
+    // and a refusal is seen: control a synth 0.15 s after it started, when scsynth has ended it (its release is
+    // 0.05 s). The runtime still sends a control until NODE_END_DELAY (0.25 s) and the schedule-ahead after the end.
     const refusedBefore = await page.evaluate(() => window.sonicPi.session.failures);
-    await setCode("n = play 60, release: 0.05\nsleep 0.5\ncontrol n, note: 72");
+    await setCode("n = play 60, release: 0.05\nsleep 0.15\ncontrol n, note: 72");
     await page.click("#btn-run");
     await page.waitForFunction((b) => window.sonicPi.session.failures > b, refusedBefore, { timeout: 5000 }).catch(timedOut);
     check("a message scsynth refuses is counted", (await page.evaluate(() => window.sonicPi.session.failures)) > refusedBefore);
+    // A control one second after the same note started is not sent (Scheduler#record_control, like Node#ctl in
+    // native Sonic Pi for a destroyed node), so scsynth has nothing to refuse and the count of failures stays
+    // the same.
+    const refusedAfterEarly = await page.evaluate(() => window.sonicPi.session.failures);
+    await setCode('n = play 60, release: 0.05\nsleep 1\ncontrol n, note: 72\nsleep 0.5\nputs "controlled a node that has ended"');
+    await page.click("#btn-run");
+    await page.waitForFunction(() => /controlled a node that has ended/.test(document.getElementById("log").shadowRoot.textContent), null, { timeout: 10000 }).catch(timedOut);
+    const refusedAfterLate = await page.evaluate(() => window.sonicPi.session.failures);
+    check("a control after a node's sound_end is not sent: scsynth refuses nothing", refusedAfterLate === refusedAfterEarly, `${refusedAfterLate - refusedAfterEarly} more failures`);
     // There is no synthdef named no_such_synth, so its load fails. The page still sends the /s_new, scsynth fails
     // it and sends /supersonic/node/refused with the node's id, and the page passes that to the runtime
     // (web/live-worker.js handleEgress, web/sonic_pi.js). The program prints the node's engine_state.

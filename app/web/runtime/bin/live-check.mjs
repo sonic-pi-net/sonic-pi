@@ -791,6 +791,40 @@ for (const spec of specs) {
       if (JSON.stringify(printed()) !== JSON.stringify(want)) t.problems.push(`the program printed ${JSON.stringify(printed())}`);
     });
 
+    // In native Sonic Pi, Node#ctl sends nothing when the node is destroyed. With sp_follow_node_reports on,
+    // Scheduler#record_control sends no /n_set once SynthNode#destroyed? is true: the thread's time has reached
+    // Scheduler#sound_end for the node. A control before that time is still sent, although scsynth has ended the
+    // node and replies /fail. The eight controls set notes 61 to 68, and the fifth is the first at or after sound_end.
+    const CONTROLS = "n = play 60, release: 0.1\n8.times do |i|\n  sleep 0.125\n  control n, note: 61 + i\nend\n";
+    const controlled = (t, id) => t.osc().filter((x) => x.msg[0] === "/n_set" && x.msg[1] === id).map((x) => x.msg[x.msg.indexOf("note") + 1]);
+    scenario("following the engine, record_control sends no /n_set for a node once its sound_end has passed", (t) => {
+      if (!follow(t)) return;
+      const start = t.now;
+      t.run(CONTROLS, start, 1);
+      t.tickUntil(start + 0.1);
+      const beep = made(t, "sonic-pi-beep");
+      if (!beep) { t.problems.push("no beep was sent"); return; }
+      const ended = start + 0.35;
+      t.tickUntil(ended);
+      report(END, beep.msg[2], ended);
+      t.tickUntil(start + 1.2);
+      const notes = controlled(t, beep.msg[2]);
+      if (JSON.stringify(notes) !== JSON.stringify([61, 62, 63, 64])) t.problems.push(`/n_set was sent for notes ${JSON.stringify(notes)}, not 61 to 64`);
+    });
+
+    scenario("without sp_follow_node_reports, record_control sends every /n_set after an /n_end report", (t) => {
+      const start = t.now;
+      t.run(CONTROLS, start, 1);
+      t.tickUntil(start + 0.1);
+      const beep = made(t, "sonic-pi-beep");
+      if (!beep) { t.problems.push("no beep was sent"); return; }
+      t.tickUntil(start + 0.35);
+      report(END, beep.msg[2], start + 0.35);
+      t.tickUntil(start + 1.2);
+      const notes = controlled(t, beep.msg[2]);
+      if (notes.length !== 8) t.problems.push(`/n_set was sent for notes ${JSON.stringify(notes)}, not all eight`);
+    });
+
     scenario("following the engine, a killed sound is over at its kill, with no report", (t) => {
       if (!follow(t)) return;
       const start = t.now;

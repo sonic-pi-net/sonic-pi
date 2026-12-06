@@ -1305,7 +1305,12 @@ module SonicPi
 
     # A control or kill names the synth it acts on by that synth's trigger:
     # its logical time and thread (and, live, its node id).
+    # In native Sonic Pi, Node#ctl sends nothing when the node is destroyed. Following the engine's reports, a
+    # control for a node whose SynthNode#destroyed? is true is not sent and makes no record for the page: scsynth
+    # has no node to set and would reply /fail. Without the reports the end is the one the runtime works out, which
+    # is wrong for some synths, so the control is sent.
     def record_control(p, node, args)
+      return if @follow_node_reports && node.destroyed?
       if @live
         Native.gui(:control, p.uid, live_time(p), p.code_job, line_of(p), p.time.round(6), p.beat.round(6), node.name, node.ref[:t], node.ref[:thread], node.id, args, p.sched_ahead.zero?)
         audio_n_set(p, node, args)
