@@ -80,14 +80,6 @@ unsafe extern "C" {
     fn sp_instance_listen(instance: *mut RawInstance, listener: Option<instance::Listener>, ctx: *mut c_void);
     fn sp_instance_earlier(instance: *mut RawInstance);
     fn sp_instance_number(instance: *const RawInstance) -> c_uint;
-    fn sp_instance_copy(
-        instance: *mut RawInstance,
-        parts: u32,
-        wants: *const u32,
-        count: u32,
-        out: *mut c_void,
-        bytes: u32,
-    ) -> u32;
     // The page's storage, kept by the plugin with its state (plugin.cpp): `host` is the plugin the editor belongs to.
     fn sp_host_store_put(host: *mut c_void, key: *const u8, key_len: usize, value: *const u8, value_len: usize, remove: c_int);
     fn sp_host_store_clear(host: *mut c_void);
@@ -414,20 +406,9 @@ fn engine_copy(instance: *mut RawInstance, query: &str) -> Option<Vec<u8>> {
     if wants.len() % 3 != 0 || wants.len() > 3 * 256 {
         return None;
     }
-    let count = (wants.len() / 3) as u32;
-    // SAFETY (both): a live instance, which the processor owns and which outlives this editor; on the main thread,
-    // where the page's every request is answered, so one at a time.
-    let size = unsafe { sp_instance_copy(instance, parts, wants.as_ptr(), count, ptr::null_mut(), 0) };
-    if size == 0 {
-        return None;
-    }
-    let mut out = vec![0u8; size as usize];
-    let n = unsafe { sp_instance_copy(instance, parts, wants.as_ptr(), count, out.as_mut_ptr().cast(), size) };
-    if n == 0 {
-        return None;
-    }
-    out.truncate(n as usize);
-    Some(out)
+    // SAFETY: a live instance, which the processor owns and which outlives this editor; on the main thread, where
+    // the page's every request is answered, so one at a time.
+    unsafe { instance::copy_of(instance, parts, &wants) }
 }
 
 /// A file from the bundle, a copy of the engine (engine_copy), or the instance's queued messages (pending_frames). Only

@@ -352,7 +352,9 @@ fn copy_windows(copy: &[u8]) -> Vec<(u32, u32, u32, u32, Vec<f32>)> {
     let word = |at: usize| u32::from_le_bytes(copy[at..at + 4].try_into().unwrap());
     assert_eq!(word(0), 0x5950_4F43, "a copy");
     let align = |n: usize| (n + 7) & !7;
-    let mut at = 32 + align(word(16) as usize) + align(word(20) as usize);
+    // the header is ten words: the arena tables' bytes at 16, the metrics' at 20, the windows' count at 24, the
+    // parameter table's bytes at 28 and the state's at 32. The windows follow those four parts.
+    let mut at = 40 + [16, 20, 28, 32].iter().map(|&part| align(word(part) as usize)).sum::<usize>();
     (0..word(24))
         .map(|_| {
             let (source, slot, channels, frames) = (word(at), word(at + 4), word(at + 8), word(at + 12));
@@ -393,23 +395,87 @@ fn the_page_copy_holds_the_scopes_it_draws() {
     drop(host);
 }
 
-/// The editor can be closed and opened again. The new page requests the engine's arena tables (parts bit 1) in its
-/// first copy, after the old page had been requesting the metrics and scope windows only. That copy must contain the
-/// tables: without them the page reports "The host's first copy has no arena tables" and does not start.
+/// The editor can be closed and opened again. The new page requests the engine's state (parts bit 8) until a copy
+/// has it, after the old page's last requests were for scope windows only. The engine returns the latest copy it
+/// made, which then has no state. The page's second request must return a copy with the state, whether or not the
+/// host has rendered a block since the first: the state holds the engine's tables, and without them the page
+/// cannot start.
 #[test]
-fn a_copy_requested_with_the_arena_tables_has_them_after_copies_requested_without() {
-    const ARENA: u32 = 1;
-    const METRICS: u32 = 2;
+fn a_page_that_starts_has_the_state_by_its_second_request() {
+    const STATE: u32 = 8;
     let instance = Arc::new(Instance::new(RATE, BLOCK as u32, &resources()).expect("an instance"));
     let host = Host::start(instance.clone());
-    let arena_bytes = |copy: &[u8]| u32::from_le_bytes(copy[16..20].try_into().unwrap());
-    assert!(arena_bytes(&instance.copy(ARENA | METRICS, &[])) > 0, "the first page's first copy has the arena tables");
+    let state_bytes = |copy: &[u8]| u32::from_le_bytes(copy[32..36].try_into().unwrap());
+    assert!(state_bytes(&instance.copy(STATE, &[])) > 0, "the first page's first copy has the state");
     for _ in 0..4 {
-        instance.copy(METRICS, &[]);
+        instance.copy(0, &[]);
         listen(&host, 0.05);
     }
-    let second_page = instance.copy(ARENA | METRICS, &[]);
-    assert!(second_page.len() >= 32 && arena_bytes(&second_page) > 0, "the second page's first copy has no arena tables");
+    assert_eq!(state_bytes(&instance.copy(0, &[])), 0, "a copy made for a request without the state has none");
+    instance.copy(STATE, &[]);
+    let second = instance.copy(STATE, &[]);
+    assert!(second.len() >= 40 && state_bytes(&second) > 0, "the second page's second request returned no state");
+    drop(host);
+}
+
+/// The page's panes of messages read the engine's rings from a copy of its state (Clockwork's clockwork_client_copy,
+/// part STATE: the engine's public memory up to the end of the guest's window, without the audio streams, as two
+/// runs of bytes). After a program has played a synth, the input ring in that copy holds the runtime's /s_new.
+#[test]
+fn the_state_in_a_page_copy_holds_the_messages_the_runtime_sent() {
+    const STATE: u32 = 8;
+    let instance = Arc::new(Instance::new(RATE, BLOCK as u32, &resources()).expect("an instance"));
+    let host = Host::start(instance.clone());
+    instance.run("synth :sine, note: 69, sustain: 0.2, release: 0.1, amp: 0.5\n");
+    let heard = listen(&host, 1.0);
+    assert!(peak(&heard) > 0.05, "the sine sounds, peak {}", peak(&heard));
+    // Only the render thread can read the engine module's memory, so the copy for a request is made after the next
+    // block: the second call returns the copy made for the first.
+    instance.copy(STATE, &[]);
+    listen(&host, 0.05);
+    let copy = instance.copy(STATE, &[]);
+    let word = |at: usize| u32::from_le_bytes(copy[at..at + 4].try_into().unwrap()) as usize;
+    assert_eq!(word(0), 0x5950_4F43, "a copy");
+    assert!(word(32) > 16, "the copy has the state");
+    // the state part, after the 40-byte header: the engine's memory size, where its audio streams start, their size
+    // and where the state ends
+    let (memory, audio_at, audio_bytes, state_end) = (word(40), word(44), word(48), word(52));
+    assert!(audio_at + audio_bytes <= state_end && state_end <= memory, "the state's ranges lie inside the engine's memory");
+    // a block the size of the engine's memory, each run written at its offset, as the page keeps one
+    let mut block = vec![0u8; memory];
+    let runs = 40 + 16;
+    block[..audio_at].copy_from_slice(&copy[runs..runs + audio_at]);
+    let after = audio_at + audio_bytes;
+    let from = runs + ((audio_at + 7) & !7);
+    block[after..state_end].copy_from_slice(&copy[from..from + state_end - after]);
+    // the table at the start of the block: 16 words of header, 16 areas of 6 words, then entries of 16 words each
+    // (id, offset, bytes, ...). Entry 11 is the ring of messages into the engine.
+    let at = |i: usize| u32::from_le_bytes(block[i..i + 4].try_into().unwrap()) as usize;
+    assert_eq!(at(0), 0x4357_4152, "the table is at the start of the block");
+    let entry = (0..48).map(|i| 64 + 16 * 24 + i * 64).find(|&e| at(e) == 11).expect("the table has the input ring");
+    let ring = &block[at(entry + 4)..at(entry + 4) + at(entry + 8)];
+    assert!(ring.windows(6).any(|bytes| bytes == b"/s_new"), "the input ring in the copy holds the runtime's /s_new");
+    // The engine's metrics, entry 1, count them: words 9 and 10 are the messages sent to the engine and their bytes
+    // (Clockwork's metrics_schema.h). The page's Debug pane shows the two as "OSC out".
+    let metrics = (0..48).map(|i| 64 + 16 * 24 + i * 64).find(|&e| at(e) == 1).expect("the table has the metrics");
+    let (sent, sent_bytes) = (at(at(metrics + 4) + 9 * 4), at(at(metrics + 4) + 10 * 4));
+    assert!(sent > 0 && sent_bytes > 0, "the engine's metrics count {sent} messages sent and {sent_bytes} bytes");
+    // Entry 20 has when the engine took each message off the ring: the count of records written (a u64), the
+    // number of records it holds, then records of 16 bytes (the sequence number of the last message a block took, a
+    // spare word, the block's time as NTP 32.32). The page's "To SuperSonic" pane works out from them how far ahead
+    // of its time each bundle arrived.
+    let arrivals = (0..48).map(|i| 64 + 16 * 24 + i * 64).find(|&e| at(e) == 20).expect("the table has the arrivals");
+    let region = at(arrivals + 4);
+    let (records, capacity) = (at(region), at(region + 8));
+    assert!(records > 0 && capacity > 0, "the engine recorded {records} arrivals in a region that holds {capacity}");
+    let newest = region + 16 + ((records - 1) % capacity) * 16;
+    assert!(at(newest + 12) > 0, "the newest record has no time");   // the seconds are the time's high word
+    // After the 80 words Clockwork writes, the metrics hold the guest's counters. scsynth sets three of them
+    // (SuperSonic's scsynth_profile.js: 8 the synthdefs it holds, 9 the buffers that hold samples, 10 their bytes).
+    // The page's Debug pane shows them, and the page loaded none of what they count: the plugin did.
+    let counter = |n: usize| at(at(metrics + 4) + (80 + n) * 4);
+    let (synthdefs, buffers, buffer_bytes) = (counter(8), counter(9), counter(10));
+    assert!(synthdefs > 0, "scsynth counts {synthdefs} synthdefs, {buffers} buffers and {buffer_bytes} bytes in them");
     drop(host);
 }
 

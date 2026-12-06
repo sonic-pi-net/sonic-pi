@@ -112,6 +112,37 @@ unsafe extern "C" {
 /// An instance this side owns.
 pub struct Instance(NonNull<RawInstance>);
 
+/// Reads something whose size can grow between the call that gives its size and the call that fills a buffer of
+/// that size. `call(out, bytes)` returns the size when `out` is null. Otherwise it returns the bytes it wrote, or 0
+/// when `bytes` is now too few, and the size is read again: three times at most. None when the size is 0.
+fn sized(mut call: impl FnMut(*mut c_void, u32) -> u32) -> Option<Vec<u8>> {
+    for _ in 0..3 {
+        let size = call(std::ptr::null_mut(), 0);
+        if size == 0 {
+            return None;
+        }
+        let mut out = vec![0u8; size as usize];
+        let n = call(out.as_mut_ptr().cast(), size);
+        if n != 0 {
+            out.truncate(n as usize);
+            return Some(out);
+        }
+    }
+    None
+}
+
+/// A copy of `instance`'s engine, as the page's Clockwork reads it (clockwork_client_copy): `wants` is three numbers
+/// a window (source, slot, frames). None when there is nothing to copy. The engine makes a copy as a block ends and
+/// returns the latest one, so the copy can be larger than the size just read (`sized`).
+///
+/// # Safety
+/// `instance` must be a live instance.
+pub(crate) unsafe fn copy_of(instance: *mut RawInstance, parts: u32, wants: &[u32]) -> Option<Vec<u8>> {
+    let count = (wants.len() / 3) as u32;
+    // SAFETY: a live instance, as the caller promises; `wants` holds `count` wants; `out` is null or holds `bytes` bytes.
+    sized(|out, bytes| unsafe { sp_instance_copy(instance, parts, wants.as_ptr(), count, out, bytes) })
+}
+
 // SAFETY: every call but render is any thread's (instance.h); render is the caller's to keep to one thread.
 unsafe impl Send for Instance {}
 unsafe impl Sync for Instance {}
@@ -325,13 +356,8 @@ impl Instance {
     /// A copy of the engine, as the page's Clockwork reads it (clockwork_client_copy): `wants` three numbers a window
     /// (source, slot, frames). Empty when there is nothing to copy.
     pub fn copy(&self, parts: u32, wants: &[u32]) -> Vec<u8> {
-        let count = (wants.len() / 3) as u32;
-        // SAFETY (both): a live instance; `wants` holds `count` wants, `out` the bytes the first call said.
-        let size = unsafe { sp_instance_copy(self.as_ptr(), parts, wants.as_ptr(), count, std::ptr::null_mut(), 0) };
-        let mut out = vec![0u8; size as usize];
-        let n = unsafe { sp_instance_copy(self.as_ptr(), parts, wants.as_ptr(), count, out.as_mut_ptr().cast(), size) };
-        out.truncate(n as usize);
-        out
+        // SAFETY: a live instance.
+        unsafe { copy_of(self.as_ptr(), parts, wants) }.unwrap_or_default()
     }
 
     /// What came before, to the listener as SAYS_EARLIER (instance.h): for an editor that has just opened.
@@ -352,5 +378,51 @@ impl Drop for Instance {
     fn drop(&mut self) {
         // SAFETY: ours, freed once.
         unsafe { sp_instance_free(self.as_ptr()) };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sized;
+
+    #[test]
+    fn a_copy_larger_than_the_size_just_read_is_read_again() {
+        // 10 bytes when its size is read, 20 when it is taken: the engine made a larger copy in between.
+        let mut calls = 0;
+        let got = sized(|out, bytes| {
+            calls += 1;
+            match calls {
+                1 => 10,
+                2 => {
+                    assert_eq!(bytes, 10);
+                    0
+                }
+                3 => 20,
+                _ => {
+                    assert_eq!(bytes, 20);
+                    // SAFETY: `out` holds `bytes` bytes.
+                    unsafe { std::ptr::write_bytes(out.cast::<u8>(), 7, 20) };
+                    20
+                }
+            }
+        });
+        assert_eq!(got, Some(vec![7u8; 20]));
+        assert_eq!(calls, 4);
+    }
+
+    #[test]
+    fn a_copy_that_keeps_growing_is_given_up_after_three_reads_of_its_size() {
+        let mut calls = 0;
+        let got = sized(|out, _| {
+            calls += 1;
+            if out.is_null() { 10 } else { 0 }
+        });
+        assert_eq!(got, None);
+        assert_eq!(calls, 6);
+    }
+
+    #[test]
+    fn nothing_to_copy_is_none() {
+        assert_eq!(sized(|_, _| 0), None);
     }
 }

@@ -21,11 +21,24 @@ const LIGHT: &str = "live_loop :a do\n  synth :beep, note: 72, release: 0.05, am
 /// on every pass: about 150 sounds a second.
 const BUSY: &str = "8.times do |i|\n  live_loop \"l#{i}\".to_sym do\n    with_fx :reverb, mix: 0.2 do\n      16.times do\n        synth [:beep, :saw, :tb303, :prophet].choose, note: scale(:e3, :minor_pentatonic).choose, release: 0.1, amp: 0.05\n        sample :bd_haus, amp: 0.05 if one_in(4)\n        sleep 0.0625\n      end\n    end\n  end\nend\nlive_loop :sums do\n  (1..3000).map { |x| Math.sin(x) }.sum\n  synth :beep, note: 60, release: 0.05, amp: 0.05\n  sleep 0.125\nend\n";
 
-/// The engine's metrics as words (shared_memory.h's PerformanceMetrics, after the copy's 32-byte header).
-fn metric(instance: &Instance, slot: usize) -> u32 {
-    let copy = instance.copy(2, &[]);
-    assert!(copy.len() >= 32 + (slot + 1) * 4, "a copy with metrics");
-    u32::from_le_bytes(copy[32 + slot * 4..36 + slot * 4].try_into().unwrap())
+/// The engine's metrics as they are now, as words (shared_memory.h's PerformanceMetrics). The engine returns the
+/// latest copy it made, which it made for the request before this one. So this requests the metrics, and reads
+/// them from the first copy that was made after that request: one with another serial (the tenth word of a copy's
+/// header) that holds the metrics.
+fn metrics(instance: &Instance) -> Vec<u32> {
+    const METRICS: u32 = 2;
+    let words = |copy: Vec<u8>| copy.chunks_exact(4).map(|w| u32::from_le_bytes(w.try_into().unwrap())).collect::<Vec<u32>>();
+    let before = words(instance.copy(METRICS, &[])).get(9).copied();
+    for _ in 0..400 {
+        thread::sleep(Duration::from_millis(5));
+        let copy = words(instance.copy(METRICS, &[]));
+        // The fifth word is the size of the arena's tables, which come first, and the sixth the size of the metrics.
+        if copy.len() >= 10 && copy.get(9).copied() != before && copy[5] != 0 {
+            let at = 10 + copy[4].div_ceil(8) as usize * 2;
+            return copy[at..at + copy[5] as usize / 4].to_vec();
+        }
+    }
+    panic!("the engine made no copy with its metrics in 2 seconds");
 }
 
 /// Lates, the worst late in ms, messages the engine took, the longest the host thread itself ran behind (ms), and
@@ -64,10 +77,12 @@ fn measure(block: usize, ahead: f64, code: &str, seconds: f64) -> (u32, u32, u32
     }
     behind.store(0, Ordering::Relaxed);
     dropouts.store(0, Ordering::Relaxed);
-    let (lates, taken) = (metric(&instance, 8), metric(&instance, 1));
+    let at_start = metrics(&instance);
+    let (lates, taken) = (at_start[8], at_start[1]);
     instance.run(&format!("set_sched_ahead_time! {ahead}\n{code}"));
     thread::sleep(Duration::from_secs_f64(seconds));
-    let found = (metric(&instance, 8) - lates, metric(&instance, 23), metric(&instance, 1) - taken, behind.load(Ordering::Relaxed) as f64 / 1000.0, dropouts.load(Ordering::Relaxed));
+    let at_end = metrics(&instance);
+    let found = (at_end[8] - lates, at_end[23], at_end[1] - taken, behind.load(Ordering::Relaxed) as f64 / 1000.0, dropouts.load(Ordering::Relaxed));
     instance.stop(true);
     quit.store(true, Ordering::Relaxed);
     host.join().unwrap();
