@@ -188,11 +188,12 @@ public:
     void setTimeWarp(double ms);
     void hold(double seconds);
     void engineLost();
-    // A report from the engine about one of its nodes: /n_go, /n_end, /n_on, /n_off or /n_move, which the engine
-    // sends to a client that has sent /notify. `id` is the node's id in the engine, and `at` is the time the
+    // A report from the engine about one of its nodes: /n_go, /n_end, /n_on, /n_off or /n_move, or
+    // /supersonic/node/refused when the engine failed to make the node. The engine sends them to a client that has
+    // sent /notify. `id` is the node's id in the engine, and `at` is the time the
     // engine wrote the report, in seconds on the engine's clock. The runtime records it on the node it made with
     // that id and sends nothing.
-    enum class NodeReport { Go, End, On, Off, Move };
+    enum class NodeReport { Go, End, On, Off, Move, Refused };
     void nodeEvent(NodeReport report, int id, double at);
     // The loader's word: what it was asked for has loaded, or could not.
     void bufferLoaded(int bufnum, bool ok);
@@ -252,7 +253,6 @@ private:
         bool starts = false;
         std::string name;   // the synthdef, when it starts one
         int buf = -1;
-        bool failed = false;
         bool structure = false;   // never dropped by a Stop (Native.structure)
         std::string waitedOn;     // the load the queue was held for while this was in it (pump), or empty: it waited on none
     };
@@ -268,7 +268,7 @@ private:
     void cued();   // after a cue from outside: its record handed on, and what it woke run
     void sayLongPass(double secs, double collecting);
     bool ready(const Sound& q);
-    bool loaded(const Sound& q, bool& failed);
+    bool settled(const Sound& q);
     void pump();
     void sendSound(Sound& q);
     void handleHost(const osc::Message& m);

@@ -724,8 +724,9 @@ struct SpInstance final : AssetLoader
         engine.send(osc::Message("/clockwork/midi/notify/subscribe"));
         // And what a game controller does (heard: PAD_IN, PAD_DEVICES). An engine with none refuses the request.
         if (!isOffline) engine.send(osc::Message("/clockwork/gamepad/notify/subscribe"));
-        // And each node's start, end, pause, resume and move (/n_go, /n_end, /n_off, /n_on, /n_move), which scsynth
-        // reports only to a client that has sent /notify (heard: nodeReport).
+        // And each node's start, end, pause, resume and move (/n_go, /n_end, /n_off, /n_on, /n_move), and each node
+        // scsynth fails to make (/supersonic/node/refused). scsynth sends these only to a client that has sent
+        // /notify. nodeReport() reads them.
         engine.send(osc::Message("/notify").addInt(1));
 
         // Every built-in synthdef, as the desktop app starts with them: /d_loadDir through the front, which says
@@ -1044,7 +1045,8 @@ struct SpInstance final : AssetLoader
     void pianoFailed(const std::string& why)
     {
         error("The piano's samples could not be loaded: " + why);
-        runtime.synthdefLoaded(PIANO_SYNTHDEF, false);   // the notes waiting for it are dropped
+        // pump() then sends the queued piano notes, and MdaPiano outputs silence because it has no samples
+        runtime.synthdefLoaded(PIANO_SYNTHDEF, false);
     }
 
     void loadBuffer(int bufnum, const std::string& file) override
@@ -1096,6 +1098,7 @@ struct SpInstance final : AssetLoader
     static std::optional<RuntimeHost::NodeReport> nodeReport(const std::string& address)
     {
         using Report = RuntimeHost::NodeReport;
+        if (address == "/supersonic/node/refused") return Report::Refused;   // scsynth failed to make the node
         if (address.rfind("/n_", 0) != 0) return std::nullopt;
         if (address == "/n_go") return Report::Go;
         if (address == "/n_end") return Report::End;

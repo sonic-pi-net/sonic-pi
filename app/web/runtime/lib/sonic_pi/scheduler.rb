@@ -626,13 +626,16 @@ module SonicPi
     # engine and the time the engine wrote it: the start of the block it happened in, on the session's clock. A
     # report is recorded on the node the runtime made with that id (SynthNode#engine_state). A report about any
     # other node is dropped: the studio's nodes, the groups, a node the host made, a node already reported ended.
-    NODE_REPORTS = [:go, :end, :on, :off, :move].freeze   # sp_host.h's SP_NODE_*, in that order
+    # :refused is scsynth's /supersonic/node/refused: /s_new failed (the id is in use, there is no memory for the
+    # node, or scsynth has no synthdef of that name). scsynth sends no /n_go or /n_end for that node, so node_event
+    # treats :refused as the node's end.
+    NODE_REPORTS = [:go, :end, :on, :off, :move, :refused].freeze   # sp_host.h's SP_NODE_*, in that order
     def node_event(kind, engine_id, at)
       @engine_reports = true
       report = kind.is_a?(Integer) && kind >= 0 ? NODE_REPORTS[kind] : nil
       node = report && @engine_nodes[engine_id - NODE_BASE] or return nil
       node.engine_reported(report, at)
-      if report == :end
+      if report == :end || report == :refused
         @engine_nodes.delete(node.id)
         @ends_reported = true if @follow_node_reports
       end

@@ -753,6 +753,29 @@ for (const spec of specs) {
       if (frees(t).length !== 1) t.problems.push(`the run's place should be freed once the engine has reported its sound's end: ${frees(t).length} frees`);
     });
 
+    // scsynth sends /supersonic/node/refused <node id> when /s_new fails (the id is in use, or there is no memory
+    // for the node). The host passes it to sp_node_event as SP_NODE_REFUSED. scsynth sends no /n_go or /n_end for
+    // that node, so Scheduler#sound_end returns the refusal's time + NODE_END_DELAY.
+    scenario("following the engine, SP_NODE_REFUSED ends the sound NODE_END_DELAY after the refusal, and its with_fx is freed", (t) => {
+      if (!follow(t)) return;
+      const REFUSED = 5;   // sp_host.h, SP_NODE_REFUSED
+      t.run(FX_NOTE, t.now, 1);
+      t.tickUntil(t.now + 0.1);
+      const beep = made(t, "sonic-pi-beep");
+      if (!beep) { t.problems.push("no beep was sent"); return; }
+      const refused = beep.t;   // in the block the note was due in
+      t.tickUntil(refused + 0.02);
+      if (frees(t).length) t.problems.push(`${frees(t).length} /n_free sent before SP_NODE_REFUSED`);
+      report(REFUSED, beep.msg[2], refused);
+      t.tickUntil(t.now + 0.01);
+      const sent = frees(t);
+      const want = refused + NODE_END_DELAY + 0.5 + DEFAULT_SCHED_AHEAD;
+      if (sent.length !== 1) t.problems.push(`expected one /n_free of the fx after SP_NODE_REFUSED, got ${sent.length}`);
+      else if (Math.abs(sent[0].t - want) > 1e-6) t.problems.push(`the fx is freed ${(sent[0].t - refused).toFixed(4)} s after the refusal, not ${(want - refused).toFixed(4)}`);
+      const error = m.ccall("sp_eval", "string", ["string"], [`raise "engine_node still returns the node" if SonicPi::Live.engine_node(${beep.msg[2]})`]);
+      if (error) t.problems.push(`after SP_NODE_REFUSED: ${error}`);
+    });
+
     scenario("following the engine, a program finds its node live until the delay after the engine's report of its end", (t) => {
       if (!follow(t)) return;
       const start = t.now;

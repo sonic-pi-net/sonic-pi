@@ -33,8 +33,8 @@ module SonicPi
     attr_accessor :job           # live: the run whose place in the engine it is in (Scheduler#track)
     # live: the engine's reports about the node, which a host passes in (Scheduler#node_event). The state is
     # :pending until the engine reports that the node started, then :running, :paused while it is switched off,
-    # and :destroyed once it has ended. The two times are the engine's: when it wrote the report of the start,
-    # and of the end.
+    # and :destroyed once it has ended. It is :refused when scsynth failed to make the node. engine_started_at is
+    # the time of the /n_go report, and engine_ended_at the time of the /n_end or the refusal.
     attr_reader :engine_state, :engine_started_at, :engine_ended_at
     # live, following the engine's reports: the moment the runtime itself ended the sound (a stop, a kill, a
     # live_audio that moved, an engine made again), on the session's clock (Scheduler#end_sound)
@@ -54,6 +54,7 @@ module SonicPi
       when :on  then @engine_state = :running
       when :off then @engine_state = :paused
       when :end then @engine_state = :destroyed; @engine_ended_at = at
+      when :refused then @engine_state = :refused; @engine_ended_at = at
       end
     end
 

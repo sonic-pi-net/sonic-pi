@@ -55,10 +55,11 @@ void sp_set_link_grid(double bpm, double at, double beat);
 void sp_set_link_playing(int playing, double now, double since);
 void sp_cue(const char *address, const char *nums, double now);
 void sp_gamepad(const char *address, const char *vals, double now);
-// A report from the engine about one of its nodes: /n_go, /n_end, /n_on, /n_off or /n_move. The engine sends them
-// to a client that has sent /notify. `id` is the node's id in the engine, and `at` is the time the engine wrote
-// the report, on the session's clock. The runtime records the report on the node it made with that id.
-enum { SP_NODE_GO = 0, SP_NODE_END = 1, SP_NODE_ON = 2, SP_NODE_OFF = 3, SP_NODE_MOVE = 4 };
+// A report from the engine about one of its nodes: /n_go, /n_end, /n_on, /n_off or /n_move, or
+// /supersonic/node/refused when the engine failed to make the node (SP_NODE_REFUSED). The engine sends them to a client
+// that has sent /notify. `id` is the node's id in the engine, and `at` is the time the engine wrote the report, on
+// the session's clock. The runtime records the report on the node it made with that id.
+enum { SP_NODE_GO = 0, SP_NODE_END = 1, SP_NODE_ON = 2, SP_NODE_OFF = 3, SP_NODE_MOVE = 4, SP_NODE_REFUSED = 5 };
 void sp_node_event(int kind, int id, double at);
 // The host's engine reports its nodes and the host passes every report in (sp_node_event). From this call on a
 // sound is over a fixed delay after the engine's report of its end (Scheduler#sound_end). Without it, as for a

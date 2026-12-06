@@ -733,16 +733,18 @@ void RuntimeHost::engineLost()
 void RuntimeHost::nodeEvent(NodeReport report, int id, double at)
 {
     static_assert(int(NodeReport::Go) == SP_NODE_GO && int(NodeReport::End) == SP_NODE_END && int(NodeReport::On) == SP_NODE_ON
-                      && int(NodeReport::Off) == SP_NODE_OFF && int(NodeReport::Move) == SP_NODE_MOVE,
+                      && int(NodeReport::Off) == SP_NODE_OFF && int(NodeReport::Move) == SP_NODE_MOVE
+                      && int(NodeReport::Refused) == SP_NODE_REFUSED,
                   "NodeReport is numbered as the runtime numbers a node's reports (sp_host.h)");
     post([this, report, id, at] {
         sp_node_event(int(report), id, at);
-        if (report == NodeReport::End) m_endsReported = true;
+        if (report == NodeReport::End || report == NodeReport::Refused) m_endsReported = true;
     });
 }
 
-// On the runtime's thread, once for the ends passed in since it last ran. An end may free a with_fx, end a run or
-// change the table, and a runtime with nothing scheduled has no tick due, so it is ticked here, as after a cue.
+// Runs on the runtime's thread, once for all the End and Refused reports passed to nodeEvent() since it last ran.
+// Either report can free a with_fx, end a run or change the process table, and a runtime with nothing scheduled has
+// no tick due, so this calls tick(), as cued() does.
 void RuntimeHost::endsReported()
 {
     if (!m_running)
@@ -899,34 +901,25 @@ bool RuntimeHost::ready(const Sound& q)
     return (q.name.empty() || loader->synthDefReady(q.name)) && (q.buf < 0 || loader->bufferReady(q.buf));
 }
 
-// settled: true once what a sound needs has loaded or failed; `failed` says which
-bool RuntimeHost::loaded(const Sound& q, bool& failed)
+// True when the sound's synthdef and its buffer have each either loaded or failed to load.
+bool RuntimeHost::settled(const Sound& q)
 {
     auto* loader = m_deps.loader;
-    failed = false;
     if (!loader) return true;
-    if (!q.name.empty())
-    {
-        if (loader->synthDefFailed(q.name)) { failed = true; return true; }
-        if (!loader->synthDefReady(q.name)) return false;
-    }
-    if (q.buf >= 0)
-    {
-        if (loader->bufferFailed(q.buf)) { failed = true; return true; }
-        if (!loader->bufferReady(q.buf)) return false;
-    }
-    return true;
+    if (!q.name.empty() && !loader->synthDefReady(q.name) && !loader->synthDefFailed(q.name)) return false;
+    return q.buf < 0 || loader->bufferReady(q.buf) || loader->bufferFailed(q.buf);
 }
 
-// the queue, in order: each sound goes once what it needs has loaded, with the time it was made for (late, when
-// that has passed), or is dropped when a load failed
+// Sends the queued sounds in order, each once settled(q) is true, with the time it was made for (late, when that
+// has passed). A synth whose synthdef failed to load is sent too: scsynth fails its /s_new and sends
+// /supersonic/node/refused with the node's id, which nodeEvent() passes to the runtime as NodeReport::Refused. A
+// sample whose buffer failed to load makes a player that plays silence and ends with /n_end.
 void RuntimeHost::pump()
 {
     while (!m_queue.empty())
     {
         Sound& q = m_queue.front();
-        bool failed = false;
-        if (!loaded(q, failed))
+        if (!settled(q))
         {
             // held for this one's load, and everything behind it with it: the queue goes in order
             const std::string what = q.buf >= 0 && !(m_deps.loader && m_deps.loader->bufferReady(q.buf)) ? "buffer " + std::to_string(q.buf) : "synthdef " + q.name;
@@ -936,7 +929,7 @@ void RuntimeHost::pump()
         }
         Sound taken = std::move(q);
         m_queue.pop_front();
-        if (!failed) sendSound(taken);
+        sendSound(taken);
     }
 }
 

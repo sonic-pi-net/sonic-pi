@@ -1629,6 +1629,27 @@ fn an_fx_goes_when_the_engine_has_ended_the_sound_inside_it() {
     assert!(last - first > 52_000 && last - first < 57_500, "the reverb is cut off where its fx is freed: it is loud for {} frames", last - first);
 }
 
+/// No whoosh synthdef is loaded here, so loadSynthDef fails. The plugin still sends the synth's /s_new, scsynth
+/// fails it and sends /supersonic/node/refused with the node's id, and the runtime ends that sound. A with_fx round
+/// the refused synth and a drum must then be freed when the drum ends, at the same time as a with_fx round the drum
+/// alone. The reverb is cut off where the fx is freed, so both renders are loud for the same number of frames.
+#[test]
+fn a_with_fx_round_a_refused_synth_is_freed_when_the_drum_inside_it_ends() {
+    let loud_for = |sounds: &str| {
+        let instance = offline();
+        render_until_loaded(&instance);
+        instance.run(&format!("use_external_synths true\n{}", reverb_round(sounds)));
+        let (first, last) = loud(&render(&instance, seconds(4.0)));
+        last - first
+    };
+    let alone = loud_for("sample :bd_haus, amp: 2");
+    let beside_refused = loud_for("synth :whoosh, note: 69\n  sample :bd_haus, amp: 2");
+    // scsynth ends the drum 0.25 s after it starts, and the fx is freed after NODE_END_DELAY (0.25 s), the
+    // kill_delay (0.05 s) and the schedule-ahead: under 0.7 s. A reverb that is not freed stays loud for seconds.
+    assert!(alone > 24_000 && alone < 33_000, "round the drum alone the reverb is cut off where its fx is freed: it is loud for {alone} frames");
+    assert!(beside_refused.abs_diff(alone) < 500, "with a refused synth beside the drum the reverb is loud for {beside_refused} frames, and for {alone} round the drum alone");
+}
+
 #[test]
 fn a_note_off_from_the_host_is_a_cue_too_and_what_is_not_a_note_is_refused() {
     let instance = offline();

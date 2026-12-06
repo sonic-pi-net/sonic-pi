@@ -263,9 +263,9 @@ export class LiveCore {
    */
   nodeEvent(kind, id, at) {
     this.#runtime.module._sp_node_event(kind, id, at);
-    // An end may free a with_fx, end a run or change the table, and a runtime with nothing scheduled has no tick
-    // due: so it is ticked, as after a cue, once for all the ends that arrive together.
-    if (kind !== NODE_REPORTS["/n_end"] || this.#endsReported) return;
+    // An /n_end or a refusal can free a with_fx, end a run or change the process table, and a runtime with nothing
+    // scheduled has no tick due. So tick it in a microtask, once for all the reports that arrive in the same task.
+    if ((kind !== NODE_REPORTS["/n_end"] && kind !== NODE_REPORTS["/supersonic/node/refused"]) || this.#endsReported) return;
     this.#endsReported = true;
     queueMicrotask(() => {
       this.#endsReported = false;
@@ -353,7 +353,10 @@ export class LiveCore {
     return !!(def && loaded);
   }
 
-  // the queue, in order: each sound goes once what it needs has loaded, or is dropped when a load failed; late
+  // Sends the queued sounds in order. Each waits until its synthdef and sample have loaded or failed to load, and
+  // is then sent, late if its time has passed. A synth whose synthdef failed to load is sent too: scsynth fails its
+  // /s_new and sends /supersonic/node/refused with the node's id, which nodeEvent() passes to the runtime. A sample
+  // whose buffer failed to load plays silence and ends with /n_end.
   #pump() {
     if (this.#pumping || this.#gate?.waiting) return;
     this.#pumping = true;
@@ -361,10 +364,10 @@ export class LiveCore {
     (async () => {
       while (this.#queue.length && stops === this.#stops && !this.#gate?.waiting) {
         const q = this.#queue[0];
-        const ok = this.#ready(q) || (await this.#loaded(q));
+        if (!this.#ready(q)) await this.#loaded(q);
         if (stops !== this.#stops || this.#gate?.waiting) break;
         this.#queue.shift();
-        if (ok) this.#send(q);
+        this.#send(q);
       }
     })().finally(() => { this.#pumping = false; if (this.#queue.length && stops !== this.#stops) this.#pump(); });
   }
@@ -377,7 +380,8 @@ export class LiveCore {
     gate.waiting = true;
     clearTimeout(this.#timer);
     gate.released = (async () => {
-      // a load that failed is not asked for again here (the Bridge would try it afresh each time): its sound is dropped
+      // #loaded() is not called again for a load that failed (the Bridge would retry it each time). The sound is
+      // still sent below, with the rest.
       do {
         await Promise.all(this.#queue.filter((q) => !q.failed).map(async (q) => { q.failed = !(await this.#loaded(q)); }));
         await new Promise((r) => setTimeout(r, SETTLE_SECS * 1000));
@@ -388,7 +392,7 @@ export class LiveCore {
       this.#runtime.module._sp_hold(shift);
       if (gate.first) this.t0 += shift;   // the session's first run: its records count from when it started
       const queued = this.#queue.splice(0);
-      for (const q of queued) if (!q.failed && this.#ready(q)) this.#send({ ...q, bundle: retime(q.bundle, shift) });
+      for (const q of queued) this.#send({ ...q, bundle: retime(q.bundle, shift) });
       gate.start = now;          // the run starts now: a schedule-ahead more of the window, in case it asks for more
       gate.waiting = false;
       this.#lastNow = null; this.#expectedWake = null;   // the wait is not time lost (tick's hold)
@@ -417,12 +421,16 @@ export class LiveCore {
 
 // The engine's reports about its nodes, which it sends to a client that has sent /notify: each is one OSC message
 // whose first argument is the node's id. The numbers are the runtime's (sp_host.h, SP_NODE_*).
-const NODE_REPORTS = { "/n_go": 0, "/n_end": 1, "/n_on": 2, "/n_off": 3, "/n_move": 4 };
+// scsynth sends /supersonic/node/refused when /s_new or /g_new fails (the id is in use, there is no memory). Its
+// first argument is the node's id, like the others, and scsynth sends no /n_go or /n_end for that node.
+const NODE_REPORTS = { "/n_go": 0, "/n_end": 1, "/n_on": 2, "/n_off": 3, "/n_move": 4, "/supersonic/node/refused": 5 };
 /** [the kind of report, the node's id] when `bytes` is one of the engine's reports about a node; null for anything else. */
 export function nodeReport(bytes) {
-  if (bytes.length < 16 || bytes[0] !== 47 || bytes[1] !== 110 || bytes[2] !== 95) return null;   // "/n_"
+  if (bytes.length < 16 || bytes[0] !== 47) return null;
+  // return early for most messages: every report's address starts "/n_" or "/su"
+  if (!(bytes[1] === 110 && bytes[2] === 95) && !(bytes[1] === 115 && bytes[2] === 117)) return null;
   let n = 3;
-  while (n < 8 && bytes[n] !== 0) n++;
+  while (n < 32 && n < bytes.length && bytes[n] !== 0) n++;
   const kind = NODE_REPORTS[String.fromCharCode.apply(null, bytes.subarray(0, n))];
   if (kind === undefined) return null;
   let p = (n + 4) & ~3;   // the type tags follow the address and its padding

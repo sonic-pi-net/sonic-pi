@@ -73,6 +73,9 @@ struct Host final : AssetLoader
     uint64_t memoryLimit = 0;                             // copied to Deps::memoryLimit; 0 keeps the default
     std::vector<std::pair<std::string, bool>> stops;      // one entry per Deps::stopped call: its `why` and `again`
     std::atomic<bool> defsReady{ true };                  // false: no synthdef has loaded yet, so sounds wait
+    std::atomic<bool> defsFailed{ false };                // true: every synthdef's load has failed
+    std::atomic<bool> bufsReady{ true };                  // false: no buffer has loaded yet, so samples wait
+    std::atomic<bool> bufsFailed{ false };                // true: every buffer's load has failed
     std::atomic<long> tables{ 0 };                        // how many times Deps::ticked has been called
     bool steadySet = false;                               // true: Deps::steady returns `steady` instead of the wall clock
     std::atomic<double> steady{ 0.0 };                    // seconds
@@ -81,15 +84,15 @@ struct Host final : AssetLoader
     void loadSynthDef(const std::string&) override {}
     void loadSynthDefUrl(const std::string&) override {}
     bool synthDefReady(const std::string&) override { return defsReady.load(); }
-    bool synthDefFailed(const std::string&) override { return false; }
+    bool synthDefFailed(const std::string&) override { return defsFailed.load(); }
     void loadBuffer(int bufnum, const std::string& file) override
     {
         std::lock_guard<std::mutex> lk(mutex);
         buffers.emplace_back(bufnum, file);
     }
     void freeBuffer(int, const std::string&) override {}
-    bool bufferReady(int) override { return true; }
-    bool bufferFailed(int) override { return false; }
+    bool bufferReady(int) override { return bufsReady.load(); }
+    bool bufferFailed(int) override { return bufsFailed.load(); }
 
     bool start(const std::string& etc, std::string* why)
     {
@@ -611,6 +614,47 @@ int main(int argc, char** argv)
                   after ? "freed " + std::to_string(frees[0] - ended) + " s after the engine's end, not " + std::to_string(want - ended)
                         : std::to_string(frees.size()) + " frees after the report");
         }
+        // nodeEvent(NodeReport::Refused, id, at) ends the sound with that id NODE_END_DELAY (0.25 s) after `at`, and
+        // the runtime then frees the with_fx round it.
+        {
+            auto host = std::make_unique<Host>();
+            host->reports = true;
+            host->steppedFrom = kSteppedFrom;
+            std::string why;
+            if (host->start(etc, &why)) {
+                host->runtime.run("with_fx :reverb, kill_delay: 0.5 do\n  play 60, release: 0.1\nend\n", 0, nullptr);
+                int block = 1;
+                const auto advance = [&] { for (int k = 0; k < 40; ++k, ++block) host->runtime.advanceTo(kSteppedFrom + block * kBlockSeconds); };
+                advance();
+                int64_t id = 0;
+                size_t before = 0;
+                {
+                    std::lock_guard<std::mutex> lk(host->mutex);
+                    for (const auto& m : host->sent) {
+                        if (m.address == "/s_new" && m.strArg(0) == "sonic-pi-beep") id = m.intArg(1);
+                        if (m.address == "/n_free") ++before;
+                    }
+                }
+                const double refused = kSteppedFrom + 0.05;
+                host->runtime.nodeEvent(RuntimeHost::NodeReport::Refused, int(id), refused);
+                advance();
+                host->runtime.stop();
+                std::vector<double> frees;
+                {
+                    std::lock_guard<std::mutex> lk(host->mutex);
+                    for (const auto& [at, m] : host->timed)
+                        if (m.address == "/n_free") frees.push_back(at);
+                }
+                // the delay after the refusal (0.25 s), the kill_delay and the default schedule-ahead
+                const double want = refused + 0.25 + 0.5 + 0.05;
+                check("following the engine: NodeReport::Refused frees the with_fx round the refused synth, timed from the report's time",
+                      id != 0 && before == 0 && !frees.empty() && std::abs(frees[0] - want) < 1e-6,
+                      frees.empty() ? "no /n_free; node " + std::to_string(id) + ", " + std::to_string(before) + " /n_free before the report"
+                                    : "freed " + std::to_string(frees[0] - refused) + " s after the refusal, not " + std::to_string(want - refused));
+            } else {
+                check("a runtime starts for the check of a refused node", false, why);
+            }
+        }
         // The rate limit on Deps::ticked in live mode (RuntimeHost::tableMoved). Deps::ticked builds the whole process
         // table, so a loop that ticks every 10 ms must not make the host build it 100 times a second. The check sets
         // Deps::steady itself, so the result does not depend on the machine's speed:
@@ -744,6 +788,57 @@ int main(int argc, char** argv)
             held.runtime.stop();
             const bool said = !held.lates.empty() && std::all_of(held.lates.begin(), held.lates.end(), [](const std::string& w) { return w.rfind("synthdef ", 0) == 0; });
             check("stepped: a sound held for a synthdef and sent after its time is said to be late, with the synthdef it waited on", said, listed(held.lates));
+        }
+        // pump() sends a synth whose synthdef failed to load. scsynth then fails the /s_new and sends
+        // /supersonic/node/refused with the node's id, and nodeEvent() passes that to the runtime.
+        Host failed;
+        failed.steppedFrom = kSteppedFrom;
+        failed.defsReady = false;
+        if (!failed.start(etc, &why)) check("a stepped runtime starts", false, why);
+        else
+        {
+            failed.runtime.run("play 60\nsleep 0.1\nplay 62\n", 0, nullptr);
+            failed.runtime.advanceTo(kSteppedFrom + 0.5);
+            size_t before = 0;
+            {
+                std::lock_guard<std::mutex> lk(failed.mutex);
+                for (const auto& m : failed.sent) before += m.address == "/s_new" && m.strArg(0) == "sonic-pi-beep";
+            }
+            failed.defsFailed = true;
+            failed.runtime.synthdefLoaded("", false);
+            failed.runtime.advanceTo(kSteppedFrom + 0.6);
+            failed.runtime.stop();
+            std::vector<double> notes;
+            {
+                std::lock_guard<std::mutex> lk(failed.mutex);
+                for (const auto& m : failed.sent) if (m.address == "/s_new" && m.strArg(0) == "sonic-pi-beep") notes.push_back(opt(m, "note"));
+            }
+            check("stepped: synths whose synthdef failed to load are sent, in order, once the load has failed",
+                  before == 0 && notes == std::vector<double>{ 60.0, 62.0 }, std::to_string(before) + " before; " + listed(notes));
+        }
+        // pump() sends a sample whose buffer failed to load. scsynth makes the sample player, which plays silence
+        // for the sample's length and then ends, with /n_end as usual.
+        Host noBuffer;
+        noBuffer.steppedFrom = kSteppedFrom;
+        noBuffer.bufsReady = false;
+        if (!noBuffer.start(etc, &why)) check("a stepped runtime starts", false, why);
+        else
+        {
+            const auto players = [&] {
+                std::lock_guard<std::mutex> lk(noBuffer.mutex);
+                size_t n = 0;
+                for (const auto& m : noBuffer.sent) n += m.address == "/s_new" && m.strArg(0).find("_player") != std::string::npos;
+                return n;
+            };
+            noBuffer.runtime.run("sample :loop_amen\n", 0, nullptr);
+            noBuffer.runtime.advanceTo(kSteppedFrom + 0.5);
+            const size_t before = players();
+            noBuffer.bufsFailed = true;
+            noBuffer.runtime.bufferLoaded(0, false);
+            noBuffer.runtime.advanceTo(kSteppedFrom + 0.6);
+            noBuffer.runtime.stop();
+            check("stepped: a sample whose buffer failed to load is sent once the load has failed",
+                  before == 0 && players() == 1, std::to_string(before) + " before, " + std::to_string(players()) + " after");
         }
         Host past;
         past.steppedFrom = kSteppedFrom;

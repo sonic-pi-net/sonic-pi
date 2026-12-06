@@ -1125,6 +1125,14 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await page.click("#btn-run");
     await page.waitForFunction((b) => window.sonicPi.session.failures > b, refusedBefore, { timeout: 5000 }).catch(timedOut);
     check("a message scsynth refuses is counted", (await page.evaluate(() => window.sonicPi.session.failures)) > refusedBefore);
+    // There is no synthdef named no_such_synth, so its load fails. The page still sends the /s_new, scsynth fails
+    // it and sends /supersonic/node/refused with the node's id, and the page passes that to the runtime
+    // (web/live-worker.js handleEgress, web/sonic_pi.js). The program prints the node's engine_state.
+    await setCode('use_external_synths true\nn = synth :no_such_synth, note: 60\nsleep 1\nputs "the node of a synth with no synthdef: #{n.engine_state}"');
+    await page.click("#btn-run");
+    await page.waitForFunction(() => /the node of a synth with no synthdef: \w+/.test(document.getElementById("log").shadowRoot.textContent), null, { timeout: 15000 }).catch(timedOut);
+    const noSynthdef = /the node of a synth with no synthdef: (\w+)/.exec(await logText())?.[1];
+    check("the runtime records scsynth's /supersonic/node/refused on the node: its engine_state is :refused", noSynthdef === "refused", noSynthdef ?? "the program printed no line about its node");
     await setCode("load_example :haunted");
     await page.click("#btn-run");
     await page.waitForFunction(() => window.sonicPi.editor.getCode().startsWith("# Haunted"), null, { timeout: 5000 }).catch(timedOut);

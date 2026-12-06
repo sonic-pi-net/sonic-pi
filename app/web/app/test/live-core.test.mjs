@@ -202,6 +202,37 @@ test("nothing overtakes a sound held back for a load: a control goes after its s
   core.stop();
 });
 
+// LiveCore sends a sound whose synthdef or sample failed to load, in queue order. scsynth then fails the /s_new
+// ("SynthDef not found") and sends /supersonic/node/refused with the node's id. nodeEvent() passes that to the
+// runtime, which ends the sound.
+test("a synth whose synthdef failed to load is still sent, before the control queued behind it", { skip, timeout: 10000 }, async () => {
+  const loader = slowLoader(new Set(["sonic-pi-beep", "sonic-pi-mixer", "sonic-pi-basic_mixer", "sonic-pi-fx_scope_out"]));
+  const { core, sent, advance } = await session(loader);
+  await core.run("live_loop :keep do\n  play 60\n  sleep 1\nend");
+  advance(0.2);
+  await core.run("s = synth :dsaw, note: 50, sustain: 4\nsleep 0.01\ncontrol s, note: 52");
+  for (let i = 0; i < 5; i++) { advance(0.01); core.tick(); }
+  const about = () => sent.flatMap((s) => s.msgs).filter((m) => m[0] === "/n_set" || (m[0] === "/s_new" && m[1] === "sonic-pi-dsaw")).map((m) => m[0]);
+  assert.deepEqual(about(), [], "both wait for the load to finish");
+  loader.come(false);
+  await sleep(10);
+  assert.deepEqual(about(), ["/s_new", "/n_set"]);
+  core.stop();
+});
+
+test("a run whose first synth's synthdef failed to load starts, and sends that synth", { skip, timeout: 10000 }, async () => {
+  const loader = slowLoader(new Set(["sonic-pi-beep", "sonic-pi-mixer", "sonic-pi-basic_mixer", "sonic-pi-fx_scope_out"]));
+  const { core, sent, advance } = await session(loader);
+  const run = core.run("synth :dsaw, note: 50, release: 0.1\nplay 60");
+  await sleep(20);
+  assert.equal(synths(sent).length, 0, "nothing is sent before the load has finished");
+  advance(1);
+  loader.come(false);
+  await run;
+  assert.deepEqual(synths(sent).map((x) => x.def).filter((def) => def === "sonic-pi-dsaw" || def === "sonic-pi-beep"), ["sonic-pi-dsaw", "sonic-pi-beep"]);
+  core.stop();
+});
+
 test("a Run after the clock has moved on with nothing playing starts now, not held back by the move", { skip, timeout: 10000 }, async () => {
   // A phone, 2026-09-28: the audio away for six seconds, the engine rebuilt on the tap, and its clock six seconds on.
   // The rebuilt engine's first word (its controllers) is a cue, which ticks the idle core on the clock from before;
@@ -388,5 +419,43 @@ test("following the engine, the report of a sound's end frees its with_fx, with 
   await new Promise((r) => setImmediate(r));   // the report's tick runs after the reports that arrived with it
   // the delay after the engine's end (0.25 s), the kill_delay and the schedule-ahead
   assert.deepEqual(frees().map((t) => +(t - ended).toFixed(6)), [+(0.25 + 0.5 + core.schedAhead).toFixed(6)], "the fx is freed at a time counted from the engine's end of the note");
+  core.stop();
+});
+
+// /supersonic/node/refused <node id> <command> <reason>: an integer and two strings
+function oscRefused(id, command, reason) {
+  const pad = (text) => { const n = (text.length + 4) & ~3; const b = new Uint8Array(n); for (let i = 0; i < text.length; i++) b[i] = text.charCodeAt(i); return b; };
+  const parts = [pad("/supersonic/node/refused"), pad(",iss"), new Uint8Array(4), pad(command), pad(reason)];
+  new DataView(parts[2].buffer).setInt32(0, id);
+  const out = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
+  let at = 0;
+  for (const part of parts) { out.set(part, at); at += part.length; }
+  return out;
+}
+
+test("nodeReport() returns [5, the node's id] for /supersonic/node/refused", () => {
+  assert.deepEqual(nodeReport(oscRefused(10042, "/s_new", "duplicate node ID")), [5, 10042]);
+  assert.deepEqual(nodeReport(oscRefused(-3, "/g_new", "too many nodes")), [5, -3]);
+  assert.equal(nodeReport(oscInts("/supersonic/node/refusedtoo", 1)), null);
+  assert.equal(nodeReport(oscInts("/supersonic/synthdef/loaded", 1)), null);
+  assert.equal(nodeReport(oscRefused(10042, "/s_new", "duplicate node ID").subarray(0, 30)), null, "cut short");
+});
+
+test("following the engine, nodeEvent() with a refusal frees the with_fx round the refused synth when nothing else is scheduled", { skip, timeout: 10000 }, async () => {
+  const loader = slowLoader(new Set(["sonic-pi-beep", "sonic-pi-mixer", "sonic-pi-basic_mixer", "sonic-pi-fx_scope_out", "sonic-pi-fx_reverb"]));
+  const { core, sent, advance } = await session(loader, null, { engineReportsNodes: true });
+  core.engineLost();
+  await core.run("with_fx :reverb, kill_delay: 0.5 do\n  play 60, release: 0.1\nend\n");
+  await new Promise((r) => setImmediate(r));
+  const beeps = sent.flatMap((b) => b.msgs.filter((m) => m[0] === "/s_new" && m[1] === "sonic-pi-beep").map((m) => ({ id: m[2], time: b.time })));
+  assert.equal(beeps.length, 1, "the note went to the engine");
+  const frees = () => sent.flatMap((b) => b.msgs.filter((m) => m[0] === "/n_free").map(() => b.time));
+  advance(1);
+  core.tick();
+  assert.deepEqual(frees(), [], "no /n_free before nodeEvent() is called");
+  const refused = beeps[0].time;
+  core.nodeEvent(...nodeReport(oscRefused(beeps[0].id, "/s_new", "duplicate node ID")), refused);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(frees().map((t) => +(t - refused).toFixed(6)), [+(0.25 + 0.5 + core.schedAhead).toFixed(6)], "the /n_free is timed from the refusal's time");
   core.stop();
 });
