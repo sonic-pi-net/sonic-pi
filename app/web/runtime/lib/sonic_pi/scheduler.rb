@@ -347,6 +347,8 @@ module SonicPi
     TIME_WARP_MIN = -0.25
     TIME_WARP_MAX = 0.999
     attr_reader :live
+    # RT: whether a sound is over when the engine reports its end (sound_end). A host with an engine sets it.
+    attr_accessor :follow_node_reports
 
     # How far ahead of the host's clock the threads run: a warp below 0, the whole of it. A sound goes to the engine
     # a schedule-ahead and the warp after its thread's time, so with a warp of -100 ms and a schedule-ahead of 25 a
@@ -426,6 +428,11 @@ module SonicPi
     # again (on that clock), or nil when nothing is waiting.
     def step(now)
       @now = now
+      # an end the engine reported since the last step may let a with_fx go
+      if @ends_reported
+        @ends_reported = false
+        settle_fx
+      end
       ahead = lead
       loop do
         break if @queue.empty?
@@ -603,7 +610,12 @@ module SonicPi
       @busses.clear
       @bus_used.clear
       @next_bus = BUS_FIRST
-      @engine_nodes.clear   # the new engine has none of them, so it reports no end for them
+      # the new engine has none of them, so it reports no end for them: each is over now
+      if @follow_node_reports
+        @engine_nodes.each_value { |n| end_sound(n, @now || 0.0) }
+        @ends_reported = true
+      end
+      @engine_nodes.clear
       nil
     end
 
@@ -620,8 +632,49 @@ module SonicPi
       report = kind.is_a?(Integer) && kind >= 0 ? NODE_REPORTS[kind] : nil
       node = report && @engine_nodes[engine_id - NODE_BASE] or return nil
       node.engine_reported(report, at)
-      @engine_nodes.delete(node.id) if report == :end
+      if report == :end
+        @engine_nodes.delete(node.id)
+        @ends_reported = true if @follow_node_reports
+      end
       nil
+    end
+
+    # ── When a sound is over ──────────────────────────────────────────────
+    #
+    # The end of a sound, on the clock native receives /n_end on (the session's), or nil while it is not known. Every
+    # wait on a sound reads it through node_end: a with_fx's free, a thread's and a run's end, a name's hold.
+    #
+    # With no engine to report it (a trace; a host that has not set follow_node_reports) it is the end worked out
+    # when the sound was made, from its envelope (Language#__node_lifetime).
+    #
+    # Following the engine, it is NODE_END_DELAY after the time in the engine's report of the end, and nil until
+    # that report has been passed in. The delay is longer than a report takes to reach the runtime (a host's
+    # buffer, and the host's thread passing it on), so by the time the session's clock is at the end the report is
+    # in. A reader takes nil as "later than now", so the moment a report arrives never changes an outcome: the
+    # same program gives the same messages at any host buffer size, live or rendered offline. Threads run `lead`
+    # ahead of the clock under a negative time warp, so the end is that much later too. An end the runtime
+    # itself decided (end_sound) counts as soon as it is decided, when it is the earlier.
+    NODE_END_DELAY = 0.25
+    def sound_end(n)
+      return n.ends_at unless @follow_node_reports
+      e = n.engine_ended_at && n.engine_ended_at + NODE_END_DELAY + lead
+      g = n.gone_at
+      e && g ? (e < g ? e : g) : e || g
+    end
+    # whether the sound is not over by `at`
+    def sounding?(n, at) = (e = sound_end(n)).nil? || e > at
+    # The runtime ends a sound itself at `at`: a stop, a kill, a live_audio that moved. A sound over sooner is left.
+    def end_sound(n, at)
+      if @follow_node_reports then n.gone_at = at if n.gone_at.nil? || at < n.gone_at
+      elsif n.ends_at && at < n.ends_at then n.ends_at = at
+      end
+    end
+    # The end of a sound as the process table shows it: the engine's time for it when the engine is followed,
+    # with no delay, since that is when the sound stopped.
+    def shown_end(n)
+      return n.ends_at unless @follow_node_reports
+      e, g = n.engine_ended_at, n.gone_at
+      e && g ? (e < g ? e : g) : e || g
     end
     def engine_node(engine_id) = @engine_nodes[engine_id - NODE_BASE]
     # A node the runtime has made in the engine. A node made again with the same id (a live_audio that moved)
@@ -761,16 +814,16 @@ module SonicPi
         # a sound outside any fx of its own plays into its run's place: turned down itself, and freed after, unless it
         # ends by itself first (a free then would name a node gone)
         @sounds.each do |(_, p, frame, node, _, _)|
-          next unless inside.call(p, frame) && node.ends_at > now
-          outlives = node.ends_at > at
-          node.ends_at = at if outlives
+          next unless inside.call(p, frame) && sounding?(node, now)
+          outlives = sounding?(node, at)
+          end_sound(node, at) if outlives
           next if frame && frames.include?(frame)   # inside one of the group's fx: it goes with the fx
           Native.n_set(0.0, -1, NODE_BASE + node.id, { "amp" => 0.0, "amp_slide" => fade })
           @node_frees << [at, node.id] if outlives
         end
       else
         frames.each { |f| held_by?(f, frames) ? free_fx_with(f, now, 0.0) : free_fx_now(f, now) }
-        @sounds.each { |(_, p, frame, node, _, _)| node.ends_at = now if inside.call(p, frame) && node.ends_at > now }
+        @sounds.each { |(_, p, frame, node, _, _)| end_sound(node, now) if inside.call(p, frame) && sounding?(node, now) }
       end
       settle_fx
       nil
@@ -842,7 +895,7 @@ module SonicPi
         keep[p.uid] = true unless gone
       end
       # So do the threads whose with_fx blocks and sounds are still shown.
-      @sounds.reject! { |s| now - s[3].ends_at > SOUND_LINGER }
+      @sounds.reject! { |s| (e = shown_end(s[3])) && now - e > SOUND_LINGER }
       @sounds.shift(@sounds.size - MAX_SOUNDS) if @sounds.size > MAX_SOUNDS
       @fx_gone.reject! { |f| now - (f.free_at + f.owner.sched_ahead) > LINGER }
       (@fx_open + @fx_gone).each { |f| keep[f.owner.uid] = true if f.uid && @procs[f.owner.uid] }
@@ -863,7 +916,7 @@ module SonicPi
       live_groups = {}
       @procs.each_value { |p| live_groups[p.group] = true if p.path.size > 1 && !p.ended_at }
       @fx_open.each { |f| live_groups[f.owner.group] = true }
-      @sounds.each { |(_, p, _, node, _, _)| live_groups[p.group] = true if node.ends_at > now }
+      @sounds.each { |(_, p, _, node, _, _)| live_groups[p.group] = true if (e = shown_end(node)).nil? || e > now }
       @group_uid.each do |g, uid|
         going = live_groups.any? { |lg, _| within?(lg, g) }
         parent = @group_parent[g] ? (@group_uid[@group_parent[g]] || -1) : -1
@@ -896,10 +949,10 @@ module SonicPi
       # A sound: sounding (0) or ended (3), from its start to its end.
       @sounds.each do |(uid, p, frame, node, line, start)|
         next unless @procs[p.uid]
-        finish = node.ends_at
+        finish = shown_end(node)   # nil: the engine is followed and has not reported the end
         kind = node.name.end_with?("_player") ? KIND_SAMPLE : KIND_SYNTH
-        rows.push(uid, hang_from(frame, p), p.path[0], kind, now >= finish ? 3 : 0, line || -1, -1.0, 0.0, 0.0,
-                  start, 0, 0, finish, node.id, p.group)
+        rows.push(uid, hang_from(frame, p), p.path[0], kind, finish && now >= finish ? 3 : 0, line || -1, -1.0, 0.0, 0.0,
+                  start, 0, 0, finish || -1.0, node.id, p.group)
       end
       rows
     end
@@ -915,7 +968,7 @@ module SonicPi
       due = ->(t) { at = t if t > now && (at.nil? || t < at) }
       left = ->(t, linger) { due.call(t + linger + TABLE_LEFT) }   # gone once it is over `linger` past
       @sounds.each do |s|
-        finish = s[3].ends_at
+        finish = shown_end(s[3]) or next   # no end known: the table changes when the engine's report is passed in
         next if finish >= Language::LIVE_AUDIO_FOREVER   # live audio: no end to wait for
         due.call(finish)
         left.call(finish, SOUND_LINGER)
@@ -1261,8 +1314,7 @@ module SonicPi
 
     def record_kill(p, node)
       # the synth ends when the kill reaches the engine, if it had not already
-      at = p.start + p.time + p.sched_ahead
-      node.ends_at = at if node.ends_at && at < node.ends_at
+      end_sound(node, p.start + p.time + p.sched_ahead)
       if @live
         Native.gui(:kill, p.uid, live_time(p), p.code_job, line_of(p), p.time.round(6), p.beat.round(6), node.name, node.ref[:t], node.ref[:thread], node.id, p.sched_ahead.zero?)
         audio_n_free(p, node)
@@ -1389,7 +1441,7 @@ module SonicPi
     def prune_nodes(nodes, wall) = nodes.reject! { |n| (e = node_end(n)) && e <= wall }
     def prune_threads(threads, wall) = threads.reject! { |c| (e = subtree_end(c)) && e <= wall }
 
-    def node_end(n) = n.frame ? n.frame.node_end : n.ends_at
+    def node_end(n) = n.frame ? n.frame.node_end : sound_end(n)
 
     # When a thread is done and every thread it started is too.
     def subtree_end(p)

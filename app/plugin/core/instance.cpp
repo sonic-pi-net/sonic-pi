@@ -743,6 +743,7 @@ struct SpInstance final : AssetLoader
         RuntimeHost::Deps deps;
         deps.now = [this] { return now(); };
         deps.stepped = offline();   // offline, render moves the runtime's time (sp_instance_render)
+        deps.engineReportsNodes = true;   // heard() passes them in: a sound is over when the engine reports its end
         deps.send = [this](const std::vector<uint8_t>& b) { engine.send(b); };
         deps.loader = this;
         deps.record = [this](const osc::Message& m) { record(m); };

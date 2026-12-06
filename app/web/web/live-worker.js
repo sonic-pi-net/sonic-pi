@@ -271,6 +271,7 @@ const deps = {
   host: (address, number, name) => host.push([address, number, name]),
   started: () => { started++; },
   ticked: flushSoon,
+  engineReportsNodes: true,   // handleEgress passes them in
 };
 
 const reply = (id, value, error) => postMessage({ type: "reply", id, value, error });

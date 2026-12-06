@@ -572,6 +572,7 @@ export class LiveSession {
       started: () => { this.bridge.sent++; on.sent?.(this.bridge.sent); },
       state: (running) => on.state?.(running),
       ticked: () => this.#report(),
+      engineReportsNodes: true,   // passed in below, from the engine's messages
     });
     this.bridge.numberBuffer = (file) => this.#core.bufferFor(file);
     engine.on?.("in", (msg) => { if (msg?.[0] === "/fail") { this.failures++; on.fail?.(msg); } });

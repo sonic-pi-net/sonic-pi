@@ -69,13 +69,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const cores = [];
 test.afterEach(() => { for (const c of cores.splice(0)) c.stop(); });   // a failed test's loops stop too, or node waits on them
 
-async function session(loader, records = null) {
+async function session(loader, records = null, more = {}) {
   const runtime = await RUNTIME;
   let clock = 1000;
   const sent = [];
   const reader = createRecordReader();   // the records, read as the page reads them
   const record = records && ((b) => records.push(reader.read(decode(b))));
-  const core = new LiveCore(runtime, { now: () => clock, send: (b) => sent.push({ at: clock, ...unbundle(b) }), loader, record });
+  const core = new LiveCore(runtime, { now: () => clock, send: (b) => sent.push({ at: clock, ...unbundle(b) }), loader, record, ...more });
   cores.push(core);
   return { core, sent, advance: (s) => { clock += s; }, now: () => clock };
 }
@@ -367,5 +367,26 @@ test("a node's report passed to the runtime is recorded on the node, at the engi
   core.nodeEvent(...nodeReport(oscInts("/n_end", id, 10002, -1, -1, 0)), 1000.75);
   holds("ended", `raise [$n.engine_state, $n.engine_ended_at].inspect unless $n.engine_state == :destroyed && $n.engine_ended_at == 1000.75`);
   assert.equal(sent.length, before, "a report sends nothing to the engine");
+  core.stop();
+});
+
+test("following the engine, the report of a sound's end frees its with_fx, with nothing else scheduled", { skip, timeout: 10000 }, async () => {
+  const loader = slowLoader(new Set(["sonic-pi-beep", "sonic-pi-mixer", "sonic-pi-basic_mixer", "sonic-pi-fx_scope_out", "sonic-pi-fx_reverb"]));
+  const { core, sent, advance } = await session(loader, null, { engineReportsNodes: true });
+  core.engineLost();
+  await core.run("with_fx :reverb, kill_delay: 0.5 do\n  play 60, release: 0.1\nend\n");
+  await new Promise((r) => setImmediate(r));
+  const beeps = sent.flatMap((b) => b.msgs.filter((m) => m[0] === "/s_new" && m[1] === "sonic-pi-beep").map((m) => ({ id: m[2], time: b.time })));
+  assert.equal(beeps.length, 1, "the note went to the engine");
+  const frees = () => sent.flatMap((b) => b.msgs.filter((m) => m[0] === "/n_free").map(() => b.time));
+  // three seconds on: long past the end the runtime would work out for the note itself (0.1 s), and nothing is scheduled
+  advance(3);
+  core.tick();
+  assert.deepEqual(frees(), [], "nothing is freed before the engine reports the note's end");
+  const ended = beeps[0].time + 2;
+  core.nodeEvent(...nodeReport(oscInts("/n_end", beeps[0].id, 10002, -1, -1, 0)), ended);
+  await new Promise((r) => setImmediate(r));   // the report's tick runs after the reports that arrived with it
+  // the delay after the engine's end (0.25 s), the kill_delay and the schedule-ahead
+  assert.deepEqual(frees().map((t) => +(t - ended).toFixed(6)), [+(0.25 + 0.5 + core.schedAhead).toFixed(6)], "the fx is freed at a time counted from the engine's end of the note");
   core.stop();
 });

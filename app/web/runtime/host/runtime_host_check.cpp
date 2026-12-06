@@ -68,6 +68,7 @@ struct Host final : AssetLoader
     std::vector<std::string> lates;                       // what each sound said to have left late waited on (Deps::late)
     double steppedFrom = 0.0;                             // the runtime's starting time (NTP seconds)
     bool live = false;                                    // start the runtime in live mode (Deps::stepped = false)
+    bool reports = false;                                 // copied to Deps::engineReportsNodes
     std::atomic<double> clock{ 0.0 };                     // what Deps::now returns in live mode (NTP seconds)
     uint64_t memoryLimit = 0;                             // copied to Deps::memoryLimit; 0 keeps the default
     std::vector<std::pair<std::string, bool>> stops;      // one entry per Deps::stopped call: its `why` and `again`
@@ -94,6 +95,7 @@ struct Host final : AssetLoader
     {
         RuntimeHost::Deps deps;
         deps.stepped = !live;
+        deps.engineReportsNodes = reports;
         if (live) deps.now = [this] { return clock.load(); };
         else deps.now = [from = steppedFrom] { return from; };
         deps.memoryLimit = memoryLimit;
@@ -547,6 +549,67 @@ int main(int argc, char** argv)
             } else {
                 check("a runtime starts for the node report check", false, why);
             }
+        }
+        // Following the engine (Deps::engineReportsNodes), a with_fx is freed after the engine's report of its sound's
+        // end, at a time counted from the time in the report. By then the program is over and the runtime has no
+        // tick scheduled, so the report itself makes it look again (RuntimeHost::endsReported). Stepped, and live.
+        for (const bool live : { false, true })
+        {
+            const std::string mode = live ? "live" : "stepped";
+            auto host = std::make_unique<Host>();
+            host->reports = true;
+            host->live = live;
+            host->steppedFrom = kSteppedFrom;
+            host->clock = kSteppedFrom;
+            std::string why;
+            if (!host->start(etc, &why)) {
+                check("a runtime starts for the check of following the engine, " + mode, false, why);
+                continue;
+            }
+            // live, the runtime's thread takes a moment to act
+            const auto within = [](const std::function<bool()>& done) {
+                const auto giveUp = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+                while (!done() && std::chrono::steady_clock::now() < giveUp) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                return done();
+            };
+            const auto moveTo = [&](double t) {
+                if (live) { host->clock = t; host->runtime.timeMoved(t); }
+                else host->runtime.advanceTo(t);
+            };
+            int64_t id = 0;
+            const auto beep = [&] {
+                std::lock_guard<std::mutex> lk(host->mutex);
+                for (const auto& m : host->sent)
+                    if (m.address == "/s_new" && m.strArg(0) == "sonic-pi-beep") id = m.intArg(1);
+                return id != 0;
+            };
+            std::vector<double> frees;   // the time of each /n_free's bundle
+            const auto freed = [&] {
+                std::lock_guard<std::mutex> lk(host->mutex);
+                frees.clear();
+                for (const auto& [at, m] : host->timed)
+                    if (m.address == "/n_free") frees.push_back(at);
+                return frees.size();
+            };
+            host->runtime.run("with_fx :reverb, kill_delay: 0.5 do\n  play 60, release: 0.1\nend\n", 0, nullptr);
+            moveTo(kSteppedFrom + 0.2);
+            const bool played = within(beep);
+            // three seconds on: long past the end the runtime would work out for the note itself (0.1 s)
+            moveTo(kSteppedFrom + 3.0);
+            std::this_thread::sleep_for(std::chrono::milliseconds(live ? 200 : 0));
+            const size_t before = freed();
+            const double ended = kSteppedFrom + 2.0;
+            host->runtime.nodeEvent(RuntimeHost::NodeReport::End, int(id), ended);
+            const bool after = within([&] { return freed() == 1; });
+            host->runtime.stop();
+            // the delay after the engine's end (0.25 s), the kill_delay and the default schedule-ahead
+            const double want = ended + 0.25 + 0.5 + 0.05;
+            check("following the engine, " + mode + ": a with_fx is not freed until the engine has reported its sound's end",
+                  played && before == 0, played ? std::to_string(before) + " frees before the report" : "the note was never sent");
+            check("following the engine, " + mode + ": the report frees the with_fx, with the runtime otherwise idle, at a time counted from the report's",
+                  after && std::abs(frees[0] - want) < 1e-6,
+                  after ? "freed " + std::to_string(frees[0] - ended) + " s after the engine's end, not " + std::to_string(want - ended)
+                        : std::to_string(frees.size()) + " frees after the report");
         }
         // The rate limit on Deps::ticked in live mode (RuntimeHost::tableMoved). Deps::ticked builds the whole process
         // table, so a loop that ticks every 10 ms must not make the host build it 100 times a second. The check sets

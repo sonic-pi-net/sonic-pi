@@ -539,6 +539,15 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     const nodeEnd = /node (\w+) (-?\d+)/.exec(await logText());
     check("the engine's report of a node's end reaches the runtime, with the engine's time",
       nodeEnd?.[1] === "destroyed" && Math.abs(Number(nodeEnd[2])) < 30, nodeEnd ? `${nodeEnd[1]}, ${nodeEnd[2]} ms from the end the runtime worked out` : "the program printed no line about its node");
+    // A sound is over for the program a quarter of a second after the engine ends it (Scheduler#sound_end), whatever
+    // the length the runtime works out from the envelope: for :sc808_congalo that is 18 s, and the engine ends it in under
+    // a second. The program looks every 10 ms and prints how many looks it took. (A synth called with no opts at all
+    // is a rest, so it is given one.)
+    await setCode('n = synth :sc808_congalo, amp: 1\nlooks = 0\nwhile n.live? && looks < 400\n  sleep 0.01\n  looks += 1\nend\nputs "congalo over after #{looks} looks"');
+    await page.click("#btn-run");
+    await page.waitForFunction(() => /congalo over after \d+ looks/.test(document.getElementById("log").shadowRoot.textContent), null, { timeout: 15000 }).catch(timedOut);
+    const looks = Number(/congalo over after (\d+) looks/.exec(await logText())?.[1] ?? NaN);
+    check("a program finds a sound over once the engine has ended it, not at the end the runtime works out", looks > 30 && looks < 200, `after ${looks} looks, 10 ms apart`);
     await setCode("live_loop :kick do\n  sample :bd_haus\n  puts :redefined\n  sleep 0.5\nend");
     await page.click("#btn-run");
     await page.waitForFunction(() => /redefined/.test(document.getElementById("log").shadowRoot.textContent), null, { timeout: 10000 }).catch(timedOut);

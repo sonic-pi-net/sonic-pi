@@ -103,6 +103,10 @@ public:
         // and `now` is read once, at start, for the starting time. For offline rendering and tests, where the result
         // must not depend on how fast the machine runs.
         bool stepped = false;
+        // The host's engine reports its nodes, and the host passes every report in (nodeEvent). A sound is then
+        // over a fixed delay after the engine's report of its end (sp_follow_node_reports). Leave it unset for a
+        // host with no engine: a sound is then over at the end the runtime works out from its envelope.
+        bool engineReportsNodes = false;
         std::function<void(const std::vector<uint8_t>&)> send;          // a sound's bundle, for the engine
         AssetLoader* loader = nullptr;
         std::function<void(const osc::Message&)> record;                // a record for the GUI (/sonic-pi/<kind>)
@@ -318,6 +322,8 @@ private:
 
     // live-core.js's state, on the runtime's thread
     bool m_running = false;
+    bool m_endsReported = false;                      // an end was passed in since the runtime last looked (endsReported)
+    void endsReported();
     std::optional<double> m_t0;
     std::optional<double> m_expectedWake;             // live: the engine time the next tick is for
     double m_steppedNow = 0.0;                        // stepped mode: the time advanced to

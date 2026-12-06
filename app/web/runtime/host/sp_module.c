@@ -533,6 +533,7 @@ void sp_stop_all(void) { ENTER(NOTHING); w2c_spm_sp_stop_all(M); }
 void sp_silence(double fade, double since, double now) { ENTER(NOTHING); w2c_spm_sp_silence(M, fade, since, now); }
 void sp_engine_lost(void) { ENTER(NOTHING); w2c_spm_sp_engine_lost(M); }
 void sp_node_event(int kind, int id, double at) { ENTER(NOTHING); w2c_spm_sp_node_event(M, (u32)kind, (u32)id, at); }
+void sp_follow_node_reports(int on) { ENTER(NOTHING); w2c_spm_sp_follow_node_reports(M, (u32)on); }
 
 // Reads the outbox's offset and length from the module, range-checks them together and keeps the result in h->out
 // and h->out_len until the next call into the module (ENTER clears out_known). sp_out_ptr() and sp_out_len() then

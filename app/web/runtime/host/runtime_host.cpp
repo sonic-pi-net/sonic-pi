@@ -304,6 +304,7 @@ bool RuntimeHost::boot(const Paths& paths, std::string* err)
         if (err) *err = "the live session did not boot";
         return false;
     }
+    if (m_deps.engineReportsNodes) sp_follow_node_reports(1);
     return true;
 }
 
@@ -450,6 +451,12 @@ void RuntimeHost::threadMain(std::promise<std::string>* booted)
         for (auto& c : cmds)
         {
             c();
+            replaceStopped();
+        }
+        if (m_endsReported)
+        {
+            m_endsReported = false;
+            endsReported();
             replaceStopped();
         }
         // The tick that is due, by the engine's clock. Looked at here as well as in timeMoved: the clock may have
@@ -728,7 +735,22 @@ void RuntimeHost::nodeEvent(NodeReport report, int id, double at)
     static_assert(int(NodeReport::Go) == SP_NODE_GO && int(NodeReport::End) == SP_NODE_END && int(NodeReport::On) == SP_NODE_ON
                       && int(NodeReport::Off) == SP_NODE_OFF && int(NodeReport::Move) == SP_NODE_MOVE,
                   "NodeReport is numbered as the runtime numbers a node's reports (sp_host.h)");
-    post([report, id, at] { sp_node_event(int(report), id, at); });
+    post([this, report, id, at] {
+        sp_node_event(int(report), id, at);
+        if (report == NodeReport::End) m_endsReported = true;
+    });
+}
+
+// On the runtime's thread, once for the ends passed in since it last ran. An end may free a with_fx, end a run or
+// change the table, and a runtime with nothing scheduled has no tick due, so it is ticked here, as after a cue.
+void RuntimeHost::endsReported()
+{
+    if (!m_running)
+    {
+        m_running = true;
+        if (m_deps.state) m_deps.state(true);
+    }
+    tick();
 }
 
 void RuntimeHost::bufferLoaded(int, bool)

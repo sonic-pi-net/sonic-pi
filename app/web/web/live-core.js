@@ -70,6 +70,7 @@ export class LiveCore {
   /** Timings since the last takePerf(): see freshPerf. */
   perf = freshPerf();
   running = false;
+  #endsReported = false;   // an end was passed in and the tick for it has not run yet (nodeEvent)
   /** The engine's clock when the session's first run started: records count their times from it. */
   t0 = null;
 
@@ -84,6 +85,9 @@ export class LiveCore {
    *   host(address, number, name): the runtime's word on what to load and free
    *   started(): a synth started (an /s_new went)
    *   state(running): a run started, or everything stopped or ended
+   *   engineReportsNodes: true when the engine's reports about its nodes are passed in (nodeEvent). A sound is
+   *     then over a fixed delay after the engine's report of its end, and without it at the end the runtime
+   *     works out from its envelope (sp_follow_node_reports)
    *   ticked(): after a tick, a stop or a job stopping: the process table may have moved
    */
   constructor(runtime, deps) {
@@ -92,6 +96,7 @@ export class LiveCore {
     // the runtime numbers synthdefs and buffers for as long as it lives, across sessions
     runtime.synthdefs ??= [];
     if (runtime.module._sp_live_boot() !== 0) throw new Error("the live session did not boot");
+    if (deps.engineReportsNodes) runtime.module._sp_follow_node_reports(1);
   }
 
   /** The buffer the runtime numbers a sample file with, or null. */
@@ -256,7 +261,18 @@ export class LiveCore {
    * seconds on the engine's clock. The runtime records it on the node it made (Scheduler#node_event) and sends
    * nothing, so there is nothing to drain.
    */
-  nodeEvent(kind, id, at) { this.#runtime.module._sp_node_event(kind, id, at); }
+  nodeEvent(kind, id, at) {
+    this.#runtime.module._sp_node_event(kind, id, at);
+    // An end may free a with_fx, end a run or change the table, and a runtime with nothing scheduled has no tick
+    // due: so it is ticked, as after a cue, once for all the ends that arrive together.
+    if (kind !== NODE_REPORTS["/n_end"] || this.#endsReported) return;
+    this.#endsReported = true;
+    queueMicrotask(() => {
+      this.#endsReported = false;
+      if (this.running) this.tick();
+      else { this.running = true; this.#deps.state?.(true); this.tick(); }
+    });
+  }
 
   /** Link's tempo, changing a schedule-ahead from now, where the next sounds are made. */
   setLinkBpm(bpm) {

@@ -619,7 +619,8 @@ for (const spec of specs) {
   // the group's own row: live (0) while anything of it or under it is; a run's row hangs from it
   const groupRow = (now, g) => { const t = table(now); for (let i = 0; i + FIELDS <= t.length; i += FIELDS) if (t[i + KIND] === 9 && t[i + GROUP] === g) return { uid: t[i], parent: t[i + 1], state: t[i + STATE] }; return null; };
   const run = (code, now, g) => { drainAt = now; const job = m.ccall("sp_run_group", "number", ["string", "number", "number"], [code, now, g]); drain(); return job; };
-  const osc = () => audio.map(({ msg }) => { const [, , , bytes] = msg; const b = decode(bytes); const pk = b.packets?.[0] ?? b; return { t: b.timeTag, msg: pk }; });
+  // the messages for the engine; a frame for the host (a synthdef or a sample to load, the first time a scenario uses one) is not one
+  const osc = () => audio.filter(({ kind }) => kind !== FRAME_HOST).map(({ msg }) => { const [, , , bytes] = msg; const b = decode(bytes); const pk = b.packets?.[0] ?? b; return { t: b.timeTag, msg: pk }; });
   const scenario = (name, body) => { records = []; audio = []; m._sp_live_boot(); m._sp_live_stop_after(-1); let now = 1000; const tickUntil = (until) => { for (let i = 0; i < 100000 && now < until; i++) { drainAt = now; const next = m._sp_tick(now); drain(); now = next < 0 ? until : Math.min(Math.max(now, next), until); } }; const problems = []; body({ run, tickUntil, get now() { return now; }, set now(v) { now = v; }, live, osc, problems, stop: (g, fade) => { drainAt = now; m._sp_stop_group(g, fade, now); drain(); }, stopRun: (job, fade) => { if (!m._sp_stop_run) { problems.push("the runtime has no sp_stop_run"); return; } drainAt = now; m._sp_stop_run(job, fade, now); drain(); } }); m._sp_stop_all(); drain(); const ok = problems.length === 0; console.log(`${ok ? "pass" : "FAIL"} ${name}${ok ? "" : ": " + problems.join("; ")}`); if (ok) pass++; else fail++; };
   const CARD = (code, slot = 1) => `with_fx :scope_out, scope_num: ${slot} do\n${code}\nend\n`;
   const LOOP = CARD("live_loop :flibble do\n  sample :bd_haus\n  sleep 0.5\nend");
@@ -683,6 +684,110 @@ for (const spec of specs) {
     if (errors.length) t.problems.push(`the runtime reported errors: ${errors.slice(0, 2).join("; ")}`);
   });
 
+
+  // ── Following the engine ─────────────────────────────────────────────────────────────────────────────────────
+  // A host whose engine reports its nodes states it (sp_follow_node_reports). From then on a sound is over once the
+  // engine has reported its end and NODE_END_DELAY has passed since the time in the report, not at the end the
+  // runtime works out from the sound's envelope. The delay is longer than a report takes to arrive, so the result
+  // is the same whenever within the delay the report is passed in. These scenarios pass the reports in by hand.
+  {
+    const NODE_END_DELAY = Number(/NODE_END_DELAY\s*=\s*([\d.]+)/.exec(fs.readFileSync(path.join(ROOT, "runtime/lib/sonic_pi/scheduler.rb"), "utf8"))?.[1]);
+    const GO = 0, END = 1;
+    const report = (kind, id, at) => m.ccall("sp_node_event", null, ["number", "number", "number"], [kind, id, at]);
+    const follow = (t) => { if (!m._sp_follow_node_reports) { t.problems.push("the runtime has no sp_follow_node_reports"); return false; } m._sp_follow_node_reports(1); return true; };
+    const made = (t, def) => t.osc().find((x) => x.msg[0] === "/s_new" && x.msg[1] === def);
+    const frees = (t) => t.osc().filter((x) => x.msg[0] === "/n_free");
+    const printed = () => records.filter((r) => r.kind === "output").map((r) => r.text);
+
+    // One with_fx round one short note. The fx is freed its kill_delay after the note is over, and the free is heard
+    // a schedule-ahead after that. The engine ends the note 0.4 s after its start, where the runtime works out 0.1.
+    const FX_NOTE = "with_fx :reverb, kill_delay: 0.5 do\n  play 60, release: 0.1\nend\n";
+    for (const late of [0, 0.2]) {
+      scenario(`following the engine, a with_fx is freed by the engine's report of its sound's end${late ? ", at the same moment when the report is passed in 0.2 s late" : ""}`, (t) => {
+        if (!follow(t)) return;
+        t.run(FX_NOTE, t.now, 1);
+        t.tickUntil(t.now + 0.1);
+        const beep = made(t, "sonic-pi-beep");
+        if (!beep) { t.problems.push("no beep was sent"); return; }
+        report(GO, beep.msg[2], beep.t);
+        const ended = beep.t + 0.4;
+        t.tickUntil(ended + late);
+        if (frees(t).length) t.problems.push(`${frees(t).length} frees sent before the engine reported the note's end`);
+        report(END, beep.msg[2], ended);
+        t.tickUntil(t.now + 0.01);
+        const sent = frees(t);
+        const want = ended + NODE_END_DELAY + 0.5 + DEFAULT_SCHED_AHEAD;
+        if (sent.length !== 1) t.problems.push(`one free of the fx should follow the report: ${sent.length}`);
+        else if (Math.abs(sent[0].t - want) > 1e-6) t.problems.push(`the fx is freed ${(sent[0].t - ended).toFixed(4)} s after the engine's end of the note, not ${(want - ended).toFixed(4)}`);
+      });
+    }
+
+    scenario("following the engine, with no report nothing is freed and the run stays live, and a Stop still ends it", (t) => {
+      if (!follow(t)) return;
+      t.run(FX_NOTE, t.now, 1);
+      t.tickUntil(t.now + 5);
+      if (frees(t).length) t.problems.push(`${frees(t).length} frees sent with no report from the engine`);
+      if (!t.live(t.now, 1).length) t.problems.push("the run is over though the engine has not reported its note's end");
+      t.stop(1, 0);
+      t.tickUntil(t.now + 0.1);
+      if (!frees(t).length) t.problems.push("the Stop freed nothing");
+      if (t.live(t.now, 1).length) t.problems.push("the group is still live after the Stop");
+    });
+
+    // A run's place in the engine is freed JOB_FREE_DELAY after the run is over, at the first tick from then
+    // (Scheduler#free_jobs), and the run is over when its last sound is.
+    scenario("following the engine, a run is over once the engine has reported its last sound's end, however long the runtime works out for it", (t) => {
+      if (!follow(t)) return;
+      const JOB_FREE_DELAY = Number(/JOB_FREE_DELAY\s*=\s*([\d.]+)/.exec(fs.readFileSync(path.join(ROOT, "runtime/lib/sonic_pi/scheduler.rb"), "utf8"))?.[1]);
+      t.run("play 60, release: 5\n", t.now, 1);
+      t.tickUntil(t.now + 0.1);
+      const beep = made(t, "sonic-pi-beep");
+      if (!beep) { t.problems.push("no beep was sent"); return; }
+      const ended = beep.t + 0.2, over = ended + NODE_END_DELAY;
+      t.tickUntil(ended);
+      report(END, beep.msg[2], ended);
+      const tickAt = (at) => { t.now = at; t.tickUntil(at + 0.001); };
+      tickAt(over + JOB_FREE_DELAY - 0.05);
+      if (frees(t).length) t.problems.push("the run's place was freed before the delay after the engine's report had passed");
+      tickAt(over + JOB_FREE_DELAY + 0.05);
+      if (frees(t).length !== 1) t.problems.push(`the run's place should be freed once the engine has reported its sound's end: ${frees(t).length} frees`);
+    });
+
+    scenario("following the engine, a program finds its node live until the delay after the engine's report of its end", (t) => {
+      if (!follow(t)) return;
+      const start = t.now;
+      t.run('n = play 60, release: 0.1\n8.times do\n  sleep 0.125\n  puts "live #{n.live?}"\nend\n', start, 1);
+      t.tickUntil(start + 0.1);
+      const beep = made(t, "sonic-pi-beep");
+      if (!beep) { t.problems.push("no beep was sent"); return; }
+      const ended = start + 0.35;   // the thread's fifth look, at 0.625 s, is the first at or after ended + the delay
+      t.tickUntil(ended);
+      report(END, beep.msg[2], ended);
+      t.tickUntil(start + 1.2);
+      const want = [...Array(4).fill('"live true"'), ...Array(4).fill('"live false"')];   // puts records a string as Ruby writes it
+      if (JSON.stringify(printed()) !== JSON.stringify(want)) t.problems.push(`the program printed ${JSON.stringify(printed())}`);
+    });
+
+    scenario("following the engine, a killed sound is over at its kill, with no report", (t) => {
+      if (!follow(t)) return;
+      const start = t.now;
+      t.run("n = play 60, sustain: 100\nsleep 0.5\nkill n\n", start, 1);
+      t.tickUntil(start + 0.4);
+      if (!t.live(t.now, 1).some((kind) => kind === 7)) t.problems.push("the note is not sounding before its kill");
+      t.tickUntil(start + 1);
+      if (t.live(t.now, 1).some((kind) => kind === 7)) t.problems.push("the note still sounds half a second after its kill");
+    });
+
+    scenario("following the engine, an engine made again leaves no sound sounding", (t) => {
+      if (!follow(t)) return;
+      t.run("play 60, sustain: 100\n", t.now, 1);
+      t.tickUntil(t.now + 0.5);
+      if (!t.live(t.now, 1).some((kind) => kind === 7)) t.problems.push("the note is not sounding");
+      m._sp_engine_lost();
+      t.tickUntil(t.now + 0.1);
+      if (t.live(t.now, 1).some((kind) => kind === 7)) t.problems.push("the note still sounds in an engine that no longer has it");
+    });
+  }
 
   // link called exactly on a bar line must return at once. This loop sleeps one bar and calls link, so it should play
   // every bar. Before the fix link recomputed the beat from the thread's time, and rounding could put it just past

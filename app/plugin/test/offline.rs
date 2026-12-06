@@ -697,6 +697,83 @@ fn a_synthdef_of_the_players_own_loaded_by_its_path_plays_at_its_pitch() {
     assert!((pitch - 440.0).abs() < 440.0 * 0.02, "note 69 plays at {pitch:.1} Hz, not 440");
 }
 
+/// whoosh with the default of its `release` control set to `seconds`, written as whoosh.scsyndef in a folder beside
+/// the other test synthdefs: a synthdef whose note lasts `seconds` when the code gives no envelope opts. The file
+/// holds one synthdef: its name, its constants, its controls' defaults, then each control's name and index. The
+/// counts are 16 bits in a version 1 file and 32 bits in a version 2 one.
+fn whoosh_with_release(seconds: f32) -> std::path::PathBuf {
+    let mut bytes = std::fs::read(own_synthdefs().join("whoosh.scsyndef")).unwrap();
+    assert_eq!(&bytes[0..4], b"SCgf");
+    let wide = i32::from_be_bytes(bytes[4..8].try_into().unwrap()) >= 2;
+    let count = |b: &[u8], at: usize| -> (usize, usize) {
+        if wide {
+            (i32::from_be_bytes(b[at..at + 4].try_into().unwrap()) as usize, 4)
+        } else {
+            (i16::from_be_bytes(b[at..at + 2].try_into().unwrap()) as usize, 2)
+        }
+    };
+    let mut at = 10;                                   // after "SCgf", the version and the number of synthdefs
+    at += 1 + bytes[at] as usize;                      // the synthdef's name
+    let (constants, width) = count(&bytes, at);
+    at += width + 4 * constants;
+    let (controls, width) = count(&bytes, at);
+    let defaults = at + width;
+    at = defaults + 4 * controls;
+    let (names, width) = count(&bytes, at);
+    at += width;
+    let mut release = None;
+    for _ in 0..names {
+        let len = bytes[at] as usize;
+        let (index, width) = count(&bytes, at + 1 + len);
+        if &bytes[at + 1..at + 1 + len] == b"release" {
+            release = Some(index);
+        }
+        at += 1 + len + width;
+    }
+    let release = release.expect("whoosh has a release control");
+    bytes[defaults + 4 * release..defaults + 4 * release + 4].copy_from_slice(&seconds.to_be_bytes());
+    // Not inside own_synthdefs(): load_synthdefs_loads_every_synthdef_in_a_folder loads every file under that.
+    let dir = own_synthdefs().with_file_name(format!("test-own-synthdef-release-{seconds}"));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("whoosh.scsyndef");
+    let part = dir.join(format!("whoosh.{:?}.part", std::thread::current().id()));
+    std::fs::write(&part, bytes).unwrap();
+    std::fs::rename(&part, &path).unwrap();
+    path
+}
+
+/// A synthdef the player wrote plays to its end inside an fx. The runtime has the envelope defaults of the
+/// synthdefs Sonic Pi ships and none for this one, so the opts do not give the note's length: the fx has to stay
+/// until scsynth has ended the note. The note releases for 6 s. Played with no envelope opts, it must sound as it
+/// does with `release: 6` written out, which gives the runtime the length.
+#[test]
+fn a_synthdef_of_the_players_own_plays_to_its_end_inside_an_fx() {
+    let long = whoosh_with_release(6.0);
+    let play = |opts: &str| {
+        let instance = offline();
+        render_until_loaded(&instance);
+        let heard = listening(&instance);
+        instance.run(&format!(
+            "{}use_external_synths true\nwith_fx :lpf, cutoff: 130 do\n  synth :whoosh, note: 69, amp: 0.8{opts}\nend\n",
+            load_synthdef(&long)
+        ));
+        let out = render(&instance, seconds(7.0));
+        deaf(&instance);
+        assert!(errors(&heard).is_empty(), "{:?}", errors(&heard));
+        // the peak of each half second
+        out.chunks(RATE as usize / 2).map(peak).collect::<Vec<f32>>()
+    };
+    let written_out = play(", release: 6");
+    let by_default = play("");
+    assert!(written_out[1] > 0.1 && written_out[10] > 0.01, "with release: 6 the note is heard for 6 s: {written_out:?}");
+    for (half, (want, got)) in written_out.iter().zip(&by_default).enumerate().take(12) {
+        assert!(
+            (want - got).abs() <= 0.05 * want.max(0.01),
+            "half second {half}: peak {got} with no envelope opts, {want} with release: 6\n  no opts:    {by_default:?}\n  release: 6: {written_out:?}"
+        );
+    }
+}
+
 /// What makes whoosh sound is loading it: not loaded, it is silent.
 #[test]
 fn a_synthdef_not_loaded_does_not_sound() {
@@ -1474,6 +1551,82 @@ fn the_engines_reports_about_a_node_reach_the_runtime_with_the_engines_times() {
     assert!(started > -0.003 && started <= 0.0005, "the node started {started} s from the note's time: {lines:?}");
     // in the block the envelope ended in, or the one after
     assert!(ended > -0.003 && ended < 0.006, "the node ended {ended} s from the end the runtime worked out: {lines:?}");
+}
+
+/// A reverb whose tail lasts for seconds, round one short sound, with next to no kill_delay: the reverb is cut off
+/// where the fx is freed, so the audio shows that moment.
+fn reverb_round(sound: &str) -> String {
+    format!("with_fx :reverb, room: 1, mix: 1, kill_delay: 0.05 do\n  {sound}\nend\n")
+}
+
+/// The first and the last frame at which the sound and its reverb are loud. After the fx is freed the mixer's
+/// filters leave a faint tail for most of a second more, far below this level.
+fn loud(audio: &[f32]) -> (usize, usize) {
+    let is_loud = |s: &f32| s.abs() > 1e-3;
+    (audio.iter().position(is_loud).expect("it sounds"), audio.iter().rposition(is_loud).expect("it sounds"))
+}
+
+/// A with_fx is freed once the engine has reported the end of the sounds inside it. The engine's reports reach the
+/// runtime after the buffer they were made in has been rendered, so they arrive later with a long buffer than with
+/// a short one. The runtime acts a fixed delay after the engine's time for the end, which is longer than a buffer,
+/// so the fx is freed at the same frame whatever the buffers are.
+#[test]
+fn an_fx_is_freed_at_the_same_moment_whatever_sizes_of_buffer_the_host_asks_for() {
+    let play = |sizes: &[usize]| {
+        let instance = Instance::offline(RATE, 4096, &resources(), ORIGIN).expect("an offline instance");
+        render_in(&instance, 48_000 * 4, sizes);
+        assert_eq!(instance.loading(), 0);
+        instance.run(&reverb_round("sample :bd_haus, amp: 2"));
+        render_in(&instance, 144_000, sizes)
+    };
+    let whole = play(&[512]);
+    let (first, last) = loud(&whole);
+    // The engine ends the drum 0.25 s after it starts, and the fx is freed after the delay (0.25 s), the kill_delay
+    // (0.05 s) and the schedule-ahead, which an instance made for 4096-frame buffers sets to 0.1 s: 0.65 s in all,
+    // 31,200 frames from the drum's start.
+    assert!(last - first > 30_000 && last - first < 33_000, "the reverb is cut off where its fx is freed: it is loud for {} frames", last - first);
+    for sizes in [&[64][..], &[256], &[100, 412], &[2048], &[4096], &[37, 3000, 3]] {
+        let other = play(sizes);
+        assert!(loud(&other) == (first, last), "buffers of {sizes:?}: the sound is loud over frames {:?}, not {:?}", loud(&other), (first, last));
+        assert!(whole == other, "buffers of {sizes:?} give different audio from buffers of 512");
+    }
+}
+
+/// A program can ask whether a sound is still live, and act when it is not. The engine's report of the sound's end
+/// reaches the runtime after the buffer it was made in, so sooner with short buffers than with long ones. The
+/// runtime takes the sound as over a fixed delay after the engine's time for its end, by which time the report is
+/// in at any buffer size: the program finds it over at the same moment, and what it plays then is at the same frame.
+#[test]
+fn a_program_finds_a_sound_over_at_the_same_moment_whatever_sizes_of_buffer_the_host_asks_for() {
+    let play = |sizes: &[usize]| {
+        let instance = Instance::offline(RATE, 4096, &resources(), ORIGIN).expect("an offline instance");
+        render_in(&instance, 48_000 * 4, sizes);
+        assert_eq!(instance.loading(), 0);
+        // a low note, and a high blip as soon as the program finds the note over, looking every 5 ms
+        instance.run("n = play 48, attack: 0, sustain: 0, release: 0.1, amp: 0.8\nloop do\n  sleep 0.005\n  next if n.live?\n  synth :beep, note: 96, attack: 0, sustain: 0, release: 0.05, amp: 0.8\n  stop\nend\n");
+        render_in(&instance, 48_000, sizes)
+    };
+    let whole = play(&[512]);
+    assert_eq!(onsets(&whole).len(), 2, "the note and then the blip: {:?}", onsets(&whole));
+    for sizes in [&[64][..], &[256], &[100, 412], &[2048], &[4096], &[37, 3000, 3]] {
+        let other = play(sizes);
+        assert!(onsets(&whole) == onsets(&other), "buffers of {sizes:?}: the sounds start at {:?}, not {:?}", onsets(&other), onsets(&whole));
+        assert!(whole == other, "buffers of {sizes:?} give different audio from buffers of 512");
+    }
+}
+
+/// The length the runtime works out for a sound is wrong for some synths: it gives :sc808_congalo 18 s, and
+/// the engine ends it in under a second. The fx round it goes when the engine has ended the sound.
+#[test]
+fn an_fx_goes_when_the_engine_has_ended_the_sound_inside_it() {
+    let instance = offline();
+    render_until_loaded(&instance);
+    instance.run(&reverb_round("synth :sc808_congalo, amp: 2"));
+    let out = render(&instance, seconds(4.0));
+    // At this level the engine ends the drum after 0.82 s, and the fx is freed 0.35 s later: 1.17 s, 56,160 frames,
+    // from the drum's start.
+    let (first, last) = loud(&out);
+    assert!(last - first > 52_000 && last - first < 57_500, "the reverb is cut off where its fx is freed: it is loud for {} frames", last - first);
 }
 
 #[test]

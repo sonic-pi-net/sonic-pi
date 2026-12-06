@@ -1158,6 +1158,16 @@ SP_EXPORT void sp_node_event(int kind, int id, double at) {
   if (mrb->exc) report_exception(mrb, "a report from the engine about a node");
 }
 
+// Whether a sound is over when the engine reports its end (sp_host.h).
+SP_EXPORT void sp_follow_node_reports(int on) {
+  if (!current) return;
+  mrb_state *mrb = current->mrb;
+  int ai = mrb_gc_arena_save(mrb);
+  mrb_funcall(mrb, live_module(mrb), "follow_node_reports", 1, mrb_bool_value(on != 0));
+  mrb_gc_arena_restore(mrb, ai);
+  if (mrb->exc) report_exception(mrb, "following the engine's reports about its nodes");
+}
+
 // The engine was made again (a recovery rebuilt it): nothing the runtime made in the old one is in it.
 SP_EXPORT void sp_engine_lost(void) {
   if (!current) return;

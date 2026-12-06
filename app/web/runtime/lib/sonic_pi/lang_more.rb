@@ -249,7 +249,7 @@ module SonicPi
       if node && __live_audio_on?(node, p) && node.name == synth
         return node if node.frame_place.equal?(place)   # where it is already: as it is (native's)
         @sched.live_move(p, node, place)
-        node.ends_at = p.start + p.time   # the fx it leaves may end now; the synth goes on in its new place
+        @sched.end_sound(node, p.start + p.time)   # the fx it leaves may end now; the synth goes on in its new place
         moved = SynthNode.new(synth, node.args, nil, node.id, node.ref)
         moved.ends_at = LIVE_AUDIO_FOREVER
         moved.frame_place = place
@@ -271,7 +271,7 @@ module SonicPi
       lives[id] = node
     end
     LIVE_AUDIO_FOREVER = 1.0e12
-    def __live_audio_on?(node, p) = node.ends_at && node.ends_at > p.start + p.time
+    def __live_audio_on?(node, p) = node.ends_at && @sched.sounding?(node, p.start + p.time)
 
     # ── External synthdefs ────────────────────────────────────────────────
     # Native loads a .scsyndef from a path; the web has no files, so a synthdef comes from a URL, which the page
@@ -325,7 +325,7 @@ module SonicPi
     def __node?(x) = x.is_a?(SynthNode) || x.is_a?(ChordGroup) || x.is_a?(BlankNode)
     # a node's pause (false) or run again (true), as native's node.pause and node.run; and whether it has ended
     def __node_run(node, on) = @sched.record_run(__p, node, on)
-    def __node_ended?(node) = !!(node.ends_at && __p && __p.start + __p.time >= node.ends_at)
+    def __node_ended?(node) = !!(node.ends_at && __p && (e = @sched.sound_end(node)) && __p.start + __p.time >= e)
 
     def control(*args) = __control(args, true)
 

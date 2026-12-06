@@ -125,6 +125,8 @@ module SonicPi
       def engine_lost = @sched.engine_lost
       # a report from the engine about one of its nodes, at the time the engine wrote it (Scheduler#node_event)
       def node_event(kind, id, at) = @sched.node_event(kind, id, at)
+      # whether a sound is over when the engine reports its end (Scheduler#sound_end)
+      def follow_node_reports(on) = @sched.follow_node_reports = on
       # the node the runtime made with this id in the engine, until the engine reports its end
       def engine_node(id) = @sched.engine_node(id)
       def stop_job(id) = @sched.stop_job(id)

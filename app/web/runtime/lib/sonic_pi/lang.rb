@@ -36,6 +36,9 @@ module SonicPi
     # and :destroyed once it has ended. The two times are the engine's: when it wrote the report of the start,
     # and of the end.
     attr_reader :engine_state, :engine_started_at, :engine_ended_at
+    # live, following the engine's reports: the moment the runtime itself ended the sound (a stop, a kill, a
+    # live_audio that moved, an engine made again), on the session's clock (Scheduler#end_sound)
+    attr_accessor :gone_at
     def initialize(name, args, info = nil, id = nil, ref = nil)
       @name = name
       @args = args

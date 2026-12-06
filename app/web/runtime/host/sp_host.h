@@ -60,6 +60,11 @@ void sp_gamepad(const char *address, const char *vals, double now);
 // the report, on the session's clock. The runtime records the report on the node it made with that id.
 enum { SP_NODE_GO = 0, SP_NODE_END = 1, SP_NODE_ON = 2, SP_NODE_OFF = 3, SP_NODE_MOVE = 4 };
 void sp_node_event(int kind, int id, double at);
+// The host's engine reports its nodes and the host passes every report in (sp_node_event). From this call on a
+// sound is over a fixed delay after the engine's report of its end (Scheduler#sound_end). Without it, as for a
+// host with no engine, a sound is over at the end the runtime works out from its envelope. sp_live_boot turns it
+// off again.
+void sp_follow_node_reports(int on);
 double sp_set_time_warp(double seconds);
 double sp_sched_ahead(void);
 void sp_hold(double seconds);
