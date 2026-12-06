@@ -11,14 +11,14 @@
  * sonic_pi.js WorkerSession is the page's half.
  *
  * Page → worker: live {channel, clock}, run {code, group},
- * stop, silence {fade, since}, lost, stopJob {job}, stopGroup {group, fade}, stopRun {job, fade}, cue {address, args}, groupUnder {group, parent}, linkBpm {bpm}, timeWarp {ms}, loaded {synthdef|bufnum, ok}.
+ * stop, silence {fade, since}, lost, node {kind, id, at}, stopJob {job}, stopGroup {group, fade}, stopRun {job, fade}, cue {address, args}, groupUnder {group, parent}, linkBpm {bpm}, timeWarp {ms}, loaded {synthdef|bufnum, ok}.
  * Worker → page: ready {version, samples} or failed {error}; reply {id, value|error};
  * batch {records, table, heap, perf, started, host, running, t0};
  * load {ops: [["synthdef", name, url?] | ["sample", bufnum, file] | ["free", bufnum, file]]};
  * error {error}.
  */
 import { loadRuntime, programTables, programSynthdefUrls, SUPERSONIC_BASE } from "./runtime.js";
-import { LiveCore } from "./live-core.js";
+import { LiveCore, nodeReport } from "./live-core.js";
 import { decode } from "./osc.js";
 
 // What the page says before the runtime is up is held here, and handled in order once it is (the foot) — all but
@@ -180,14 +180,16 @@ const addressOf = (bytes) => { let n = 0; while (n < bytes.length && bytes[n] !=
 
 // What the engine says, as its reader hears it (readEgress, above)
 function handleEgress(port, messages) {
-  // Split first, and send the page's on their way BEFORE running any of ours. Nothing the engine says is
-  // for the runtime — its channel only writes — so these are the page's: a refusal to log, the ports, and
-  // the sends that make MIDI leave a port. Handling a cue means a tick, and a tick can be long; the page
-  // should not wait behind it for something that was never ours.
-  let keep = null, mine = null, pads = null;
+  // Split first, and send the page's on their way BEFORE running any of ours. Apart from MIDI in, a game
+  // controller and the reports about nodes, nothing the engine sends is for the runtime, so the rest are the
+  // page's: a refusal to log, the ports, and the sends that make MIDI leave a port. Handling a cue means a tick,
+  // and a tick can be long; the page should not wait behind it for something that was never ours.
+  let keep = null, mine = null, pads = null, nodes = null, node;
   for (const m of messages) {
     const address = m.oscData ? addressOf(m.oscData) : "";
     if (address.startsWith(MIDI_IN)) (mine ??= []).push(m.oscData);
+    // a report about a node is the runtime's alone: with its time, the engine's when it wrote the report
+    else if (m.oscData && (node = nodeReport(m.oscData))) (nodes ??= []).push(node[0], node[1], m.timestamp);
     else if (address.startsWith(PAD_IN)) (pads ??= []).push(m.oscData);
     else {
       // a cue here, and the page's list of controllers. In its turn among what the controllers did: one that is
@@ -197,6 +199,7 @@ function handleEgress(port, messages) {
     }
   }
   if (keep) port.postMessage({ type: "messages", messages: keep });
+  if (nodes && core) for (let i = 0; i < nodes.length; i += 3) core.nodeEvent(nodes[i], nodes[i + 1], nodes[i + 2]);
   if (pads) { for (const b of pads) (addressOf(b) === PAD_DEVICES ? padDevices(b) : padIn(b)); }
   // A cue from outside, at the address Sonic Pi knows it by. What midiIn will not take (a tempo from a
   // clock) goes on to the page after all.
@@ -320,6 +323,8 @@ const handle = async ({ data: d }) => {
       case "stop": core.stop(); flush(); return reply(d.id, core.schedAhead);
       case "silence": core.silence(d.fade, d.since); return reply(d.id, true);   // the page has emptied the engine's schedule
       case "lost": core.engineLost(); return reply(d.id, true);
+      // a report about a node that reached the page: without shared memory the engine's messages arrive there
+      case "node": core.nodeEvent(d.kind, d.id, d.at); return;
       case "stopJob": core.stopJob(d.job); return;
       case "stopGroup": core.stopGroup(d.group, d.fade); flush(); return;
       case "stopRun": core.stopRun(d.job, d.fade); flush(); return;

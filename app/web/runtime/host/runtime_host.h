@@ -184,6 +184,12 @@ public:
     void setTimeWarp(double ms);
     void hold(double seconds);
     void engineLost();
+    // A report from the engine about one of its nodes: /n_go, /n_end, /n_on, /n_off or /n_move, which the engine
+    // sends to a client that has sent /notify. `id` is the node's id in the engine, and `at` is the time the
+    // engine wrote the report, in seconds on the engine's clock. The runtime records it on the node it made with
+    // that id and sends nothing.
+    enum class NodeReport { Go, End, On, Off, Move };
+    void nodeEvent(NodeReport report, int id, double at);
     // The loader's word: what it was asked for has loaded, or could not.
     void bufferLoaded(int bufnum, bool ok);
     void synthdefLoaded(const std::string& name, bool ok);

@@ -516,6 +516,38 @@ int main(int argc, char** argv)
                 check("a runtime starts for the game controller check", false, why);
             }
         }
+        // A host passes the engine's reports about a node to the runtime with the engine's times (RuntimeHost::nodeEvent),
+        // and the runtime records them on the node. The program reads them back from the node play gave it, and puts
+        // records a string as Ruby writes it, in quotes.
+        {
+            auto host = std::make_unique<Host>();
+            host->steppedFrom = kSteppedFrom;
+            std::string why;
+            if (host->start(etc, &why)) {
+                host->runtime.run("n = play 60, release: 0.2\nputs \"first #{n.engine_state}\"\nsleep 1\n"
+                                  "puts \"then #{n.engine_state} #{(n.engine_ended_at - n.engine_started_at).round(3)}\"\n", 0, nullptr);
+                int block = 1;
+                const auto advance = [&] { for (int k = 0; k < 40; ++k, ++block) host->runtime.advanceTo(kSteppedFrom + block * kBlockSeconds); };
+                advance();
+                int64_t id = 0;
+                {
+                    std::lock_guard<std::mutex> lk(host->mutex);
+                    for (const auto& m : host->sent)
+                        if (m.address == "/s_new" && m.strArg(0) == "sonic-pi-beep") id = m.intArg(1);
+                }
+                host->runtime.nodeEvent(RuntimeHost::NodeReport::Go, int(id), kSteppedFrom + 0.5);
+                host->runtime.nodeEvent(RuntimeHost::NodeReport::End, int(id), kSteppedFrom + 0.75);
+                for (int i = 0; i < 4; ++i) advance();   // past the program's sleep
+                host->runtime.stop();
+                std::string all;
+                for (const auto& line : host->said) all += line + " | ";
+                const auto has = [&](const std::string& text) { return std::find(host->said.begin(), host->said.end(), text) != host->said.end(); };
+                check("a node's reports from the engine reach the runtime with their times",
+                      id != 0 && has("\"first pending\"") && has("\"then destroyed 0.25\""), all + "node " + std::to_string(id));
+            } else {
+                check("a runtime starts for the node report check", false, why);
+            }
+        }
         // The rate limit on Deps::ticked in live mode (RuntimeHost::tableMoved). Deps::ticked builds the whole process
         // table, so a loop that ticks every 10 ms must not make the host build it 100 times a second. The check sets
         // Deps::steady itself, so the result does not depend on the machine's speed:

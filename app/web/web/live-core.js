@@ -251,6 +251,13 @@ export class LiveCore {
   /** The engine was made again: nothing the runtime made in the old one is in it (Scheduler#engine_lost). */
   engineLost() { this.#runtime.module._sp_engine_lost(); }
 
+  /**
+   * A report from the engine about one of its nodes (nodeReport, below), at the time the engine wrote it, in
+   * seconds on the engine's clock. The runtime records it on the node it made (Scheduler#node_event) and sends
+   * nothing, so there is nothing to drain.
+   */
+  nodeEvent(kind, id, at) { this.#runtime.module._sp_node_event(kind, id, at); }
+
   /** Link's tempo, changing a schedule-ahead from now, where the next sounds are made. */
   setLinkBpm(bpm) {
     this.#runtime.module._sp_set_link_bpm(bpm, this.#deps.now() + this.schedAhead);
@@ -390,4 +397,22 @@ export class LiveCore {
     else if (address === "/sonic-pi/sample") loader.loadBuffer(number, name);
     else if (address === "/sonic-pi/sample_free") loader.freeBuffer(number, name);
   }
+}
+
+// The engine's reports about its nodes, which it sends to a client that has sent /notify: each is one OSC message
+// whose first argument is the node's id. The numbers are the runtime's (sp_host.h, SP_NODE_*).
+const NODE_REPORTS = { "/n_go": 0, "/n_end": 1, "/n_on": 2, "/n_off": 3, "/n_move": 4 };
+/** [the kind of report, the node's id] when `bytes` is one of the engine's reports about a node; null for anything else. */
+export function nodeReport(bytes) {
+  if (bytes.length < 16 || bytes[0] !== 47 || bytes[1] !== 110 || bytes[2] !== 95) return null;   // "/n_"
+  let n = 3;
+  while (n < 8 && bytes[n] !== 0) n++;
+  const kind = NODE_REPORTS[String.fromCharCode.apply(null, bytes.subarray(0, n))];
+  if (kind === undefined) return null;
+  let p = (n + 4) & ~3;   // the type tags follow the address and its padding
+  if (bytes[p] !== 44 || bytes[p + 1] !== 105) return null;   // ",i": the id is the first argument, an integer
+  while (p < bytes.length && bytes[p] !== 0) p++;
+  p = (p + 4) & ~3;       // the arguments follow the type tags and their padding
+  if (p + 4 > bytes.length) return null;
+  return [kind, (bytes[p] << 24) | (bytes[p + 1] << 16) | (bytes[p + 2] << 8) | bytes[p + 3]];
 }

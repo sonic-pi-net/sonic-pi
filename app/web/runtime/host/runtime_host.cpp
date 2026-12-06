@@ -723,6 +723,14 @@ void RuntimeHost::engineLost()
     post([] { sp_engine_lost(); });
 }
 
+void RuntimeHost::nodeEvent(NodeReport report, int id, double at)
+{
+    static_assert(int(NodeReport::Go) == SP_NODE_GO && int(NodeReport::End) == SP_NODE_END && int(NodeReport::On) == SP_NODE_ON
+                      && int(NodeReport::Off) == SP_NODE_OFF && int(NodeReport::Move) == SP_NODE_MOVE,
+                  "NodeReport is numbered as the runtime numbers a node's reports (sp_host.h)");
+    post([report, id, at] { sp_node_event(int(report), id, at); });
+}
+
 void RuntimeHost::bufferLoaded(int, bool)
 {
     post([this] { pump(); });

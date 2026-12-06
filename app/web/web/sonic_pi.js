@@ -20,7 +20,7 @@ import { SuperSonic } from "./engine/supersonic.js";   // SUPERSONIC_BASE (runti
 import { decode } from "./osc.js";
 import { createRecordReader } from "./gui-stream.js";
 import { SUPERSONIC_BASE, supersonicInfo, PROCESS_FIELDS, liveRuns, programNeeds, workerSettled, TABLES, inPlugin } from "./runtime.js";
-import { LiveCore, freshPerf, addPerf, countHeadroom } from "./live-core.js";
+import { LiveCore, freshPerf, addPerf, countHeadroom, nodeReport } from "./live-core.js";
 
 const STOP_FADE = 1;           // seconds a Stop fades over (Scheduler#silence)
 const TRACE_GROUP = 999;       // a trace's synths (Bridge#playTrace), by hand, clear of the runtime's own: the spec page's Stop frees them
@@ -187,8 +187,14 @@ export class Bridge {
     // SuperSonic's own puts the synthdefs and sample buffers back. What is
     // this bridge's — the piano table, in the plugin's memory — goes back after.
     const base = engine.restoreClientState?.bind(engine);
-    engine.restoreClientState = async () => { this.#traces = false; await base?.(); await this.restorePiano(); await this.restoreRandStream(); };
+    engine.restoreClientState = async () => { this.#traces = false; await base?.(); this.#notify(); await this.restorePiano(); await this.restoreRandStream(); };
+    this.#notify();
   }
+
+  // Sends /notify, so that the engine reports each node's start, end, pause, resume and move (/n_go, /n_end, /n_off,
+  // /n_on, /n_move). A session passes the reports to the runtime. An engine that was built again has no record of
+  // the request, so it is sent to each one.
+  #notify() { this.#engine.send?.("/notify", 1); }
 
   synthDef(name) {
     if (!this.#defs.has(name)) {
@@ -569,6 +575,8 @@ export class LiveSession {
     });
     this.bridge.numberBuffer = (file) => this.#core.bufferFor(file);
     engine.on?.("in", (msg) => { if (msg?.[0] === "/fail") { this.failures++; on.fail?.(msg); } });
+    // a report about a node goes to the runtime, with the engine's time when it wrote the report
+    engine.on?.("in:osc", (m) => { const node = m?.oscData && nodeReport(m.oscData); if (node) this.#core.nodeEvent(node[0], node[1], m.timestamp); });
   }
 
   get running() { return this.#core.running; }
@@ -721,6 +729,10 @@ export class WorkerSession {
     this.#call("live", { channel: channel.transferable, clock: this.#anchor() }, channel.transferList)
       .catch((e) => console.error(`the runtime's worker did not take the engine: ${e.message}`));
     engine.on?.("in", (msg) => { if (msg?.[0] === "/fail") { this.failures++; on.fail?.(msg); } });
+    // A report about a node that arrives here goes on to the runtime in the worker, with the engine's time when it
+    // wrote the report. With shared memory the worker reads the engine's messages itself and keeps these
+    // (live-worker.js handleEgress), so none arrives here.
+    engine.on?.("in:osc", (m) => { const node = m?.oscData && nodeReport(m.oscData); if (node) this.#worker.postMessage({ type: "node", kind: node[0], id: node[1], at: m.timestamp }); });
   }
 
   #anchor() { return { ntp: this.#engine.clock.now(), wall: performance.timeOrigin + performance.now() }; }

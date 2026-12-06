@@ -31,14 +31,28 @@ module SonicPi
     attr_accessor :ends_at, :frame
     attr_accessor :frame_place   # live_audio's: the fx it sounds into (Scheduler#live_place)
     attr_accessor :job           # live: the run whose place in the engine it is in (Scheduler#track)
+    # live: the engine's reports about the node, which a host passes in (Scheduler#node_event). The state is
+    # :pending until the engine reports that the node started, then :running, :paused while it is switched off,
+    # and :destroyed once it has ended. The two times are the engine's: when it wrote the report of the start,
+    # and of the end.
+    attr_reader :engine_state, :engine_started_at, :engine_ended_at
     def initialize(name, args, info = nil, id = nil, ref = nil)
       @name = name
       @args = args
       @info = info
       @id = id
       @ref = ref
+      @engine_state = :pending
     end
     def to_s = "#<SonicPi::Node @name=#{@name}>"
+    def engine_reported(report, at)
+      case report
+      when :go  then @engine_state = :running; @engine_started_at ||= at
+      when :on  then @engine_state = :running
+      when :off then @engine_state = :paused
+      when :end then @engine_state = :destroyed; @engine_ended_at = at
+      end
+    end
 
     # native's Node: what a program can do with the sound play gave it — as the language's own kill and control
     # (so they are recorded and logged as those are), pause and run, and what state it is in

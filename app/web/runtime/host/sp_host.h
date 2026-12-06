@@ -55,6 +55,11 @@ void sp_set_link_grid(double bpm, double at, double beat);
 void sp_set_link_playing(int playing, double now, double since);
 void sp_cue(const char *address, const char *nums, double now);
 void sp_gamepad(const char *address, const char *vals, double now);
+// A report from the engine about one of its nodes: /n_go, /n_end, /n_on, /n_off or /n_move. The engine sends them
+// to a client that has sent /notify. `id` is the node's id in the engine, and `at` is the time the engine wrote
+// the report, on the session's clock. The runtime records the report on the node it made with that id.
+enum { SP_NODE_GO = 0, SP_NODE_END = 1, SP_NODE_ON = 2, SP_NODE_OFF = 3, SP_NODE_MOVE = 4 };
+void sp_node_event(int kind, int id, double at);
 double sp_set_time_warp(double seconds);
 double sp_sched_ahead(void);
 void sp_hold(double seconds);

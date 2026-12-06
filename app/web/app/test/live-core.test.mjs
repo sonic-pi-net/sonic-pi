@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { decode } from "../../web/osc.js";
-import { LiveCore, retime } from "../../web/live-core.js";
+import { LiveCore, retime, nodeReport } from "../../web/live-core.js";
 import { createRecordReader } from "../../web/gui-stream.js";
 import { flacInfo } from "../../scripts/lib/flac-info.mjs";
 
@@ -319,4 +319,53 @@ test("a thread on the session's timeline that syncs on another tempo's cue sleep
   const beeps = synths(sent).filter((x) => x.def === "sonic-pi-beep").map((x) => +(x.time - t - core.schedAhead).toFixed(3));
   core.stop();
   assert.deepEqual(beeps, [2, 2.25], "a note at the cue (two seconds in: four beats at 120) and one a quarter of a second after it");
+});
+
+// ── The engine's reports about its nodes ─────────────────────────────────────────────────────────────────────────
+// One OSC message: its address, the type tags of its integer arguments, and the integers.
+function oscInts(address, ...ints) {
+  const pad = (text) => { const n = (text.length + 4) & ~3; const b = new Uint8Array(n); for (let i = 0; i < text.length; i++) b[i] = text.charCodeAt(i); return b; };
+  const head = pad(address), tags = pad("," + "i".repeat(ints.length));
+  const out = new Uint8Array(head.length + tags.length + 4 * ints.length);
+  out.set(head); out.set(tags, head.length);
+  const v = new DataView(out.buffer);
+  ints.forEach((x, i) => v.setInt32(head.length + tags.length + 4 * i, x));
+  return out;
+}
+
+test("a node's report is read from the engine's OSC: the kind of report and the node's id", () => {
+  // /n_go and the rest: the node's id, its group, the nodes before and after it, and whether it is a group
+  assert.deepEqual(nodeReport(oscInts("/n_go", 10007, 10002, -1, -1, 0)), [0, 10007]);
+  assert.deepEqual(nodeReport(oscInts("/n_end", 10007, 10002, -1, -1, 0)), [1, 10007]);
+  assert.deepEqual(nodeReport(oscInts("/n_on", 12, 1, -1, -1, 0)), [2, 12]);
+  assert.deepEqual(nodeReport(oscInts("/n_off", 12, 1, -1, -1, 0)), [3, 12]);
+  assert.deepEqual(nodeReport(oscInts("/n_move", 70000, 10002, -1, 10008, 1, -1, -1)), [4, 70000], "a group's report has two more integers");
+  assert.deepEqual(nodeReport(oscInts("/n_end", -24, 1, -1, -1, 0)), [1, -24], "an id the engine chose is negative");
+  assert.equal(nodeReport(oscInts("/n_info", 10007, 10002, -1, -1, 0)), null, "an answer to /n_query is not a report");
+  assert.equal(nodeReport(oscInts("/n_endless", 1)), null);
+  assert.equal(nodeReport(oscInts("/done", 1)), null);
+  assert.equal(nodeReport(oscInts("/n_end")), null, "no id");
+  assert.equal(nodeReport(oscInts("/n_end", 10007).subarray(0, 14)), null, "cut short");
+  assert.equal(nodeReport(new Uint8Array(0)), null);
+});
+
+test("a node's report passed to the runtime is recorded on the node, at the engine's time", { skip, timeout: 10000 }, async () => {
+  const runtime = await RUNTIME;
+  const holds = (what, ruby) => assert.equal(runtime.module.ccall("sp_eval", "string", ["string"], [ruby]), "", what);
+  const loader = slowLoader(new Set(["sonic-pi-beep", "sonic-pi-mixer", "sonic-pi-basic_mixer", "sonic-pi-fx_scope_out"]));
+  const { core, sent } = await session(loader);
+  core.engineLost();
+  await core.run("play 60, release: 0.2\n");
+  await new Promise((r) => setImmediate(r));
+  const beeps = sent.flatMap((b) => b.msgs.filter((m) => m[0] === "/s_new" && m[1] === "sonic-pi-beep"));
+  assert.equal(beeps.length, 1, "the note went to the engine");
+  const id = beeps[0][2];
+  holds("the runtime looks for the node it made", `$n = SonicPi::Live.engine_node(${id}); raise "none" unless $n && $n.engine_state == :pending`);
+  core.nodeEvent(...nodeReport(oscInts("/n_go", id, 10002, -1, -1, 0)), 1000.5);
+  holds("started", `raise [$n.engine_state, $n.engine_started_at].inspect unless $n.engine_state == :running && $n.engine_started_at == 1000.5`);
+  const before = sent.length;
+  core.nodeEvent(...nodeReport(oscInts("/n_end", id, 10002, -1, -1, 0)), 1000.75);
+  holds("ended", `raise [$n.engine_state, $n.engine_ended_at].inspect unless $n.engine_state == :destroyed && $n.engine_ended_at == 1000.75`);
+  assert.equal(sent.length, before, "a report sends nothing to the engine");
+  core.stop();
 });

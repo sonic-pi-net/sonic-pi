@@ -123,6 +123,10 @@ module SonicPi
       def silence(fade, since, now) = @sched.silence(fade.to_f, since.to_f, now.to_f)
       # the engine was made again: nothing made in the old one is in it (Scheduler#engine_lost)
       def engine_lost = @sched.engine_lost
+      # a report from the engine about one of its nodes, at the time the engine wrote it (Scheduler#node_event)
+      def node_event(kind, id, at) = @sched.node_event(kind, id, at)
+      # the node the runtime made with this id in the engine, until the engine reports its end
+      def engine_node(id) = @sched.engine_node(id)
       def stop_job(id) = @sched.stop_job(id)
       def stop_group(group, fade, now) = @sched.stop_group(group, fade, now)
       def group_under(group, parent) = @sched.group_under(group, parent)

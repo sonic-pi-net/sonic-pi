@@ -1446,6 +1446,36 @@ fn the_page_is_told_a_sound_has_ended_and_gone_while_the_program_only_waits() {
     assert!(table.iter().any(|r| r[KIND] == 2.0 && r[STATE] == 2.0), "with the loop still there, waiting on its sync: {table:?}");
 }
 
+/// The engine reports each node's start and end to a client that has sent /notify, and the instance sends /notify
+/// to every engine it starts. It passes each report to the runtime with the time the engine wrote it, and the runtime
+/// records it on the node. The program here reads the reports back from the node `play` gave it. The engine starts
+/// the node in the block the note is due in, and ends it in the block its envelope ends in: 0.2 s later, which is
+/// also the end the runtime works out. A block of the engine's is 64 frames, 1.3 ms.
+#[test]
+fn the_engines_reports_about_a_node_reach_the_runtime_with_the_engines_times() {
+    let instance = offline();
+    render_until_loaded(&instance);
+    let heard = listening(&instance);
+    instance.run("n = play 60, attack: 0, sustain: 0, release: 0.2\nsleep 1\n\
+                  puts \"node #{n.engine_state} #{(n.engine_started_at - (n.ends_at - 0.2)).round(4)} #{(n.engine_ended_at - n.ends_at).round(4)}\"\n");
+    render(&instance, seconds(1.5));
+    deaf(&instance);
+    use sonic_pi_plugin::instance::SAYS_RECORD;
+    let lines: Vec<String> = heard.0.lock().unwrap().iter()
+        .filter(|(kind, _)| *kind == SAYS_RECORD)
+        .flat_map(|(_, b)| osc_strings(b))
+        .filter(|text| text.starts_with("\"node "))
+        .collect();
+    assert_eq!(lines.len(), 1, "the program's line about its node: {lines:?}; errors: {:?}", errors(&heard));
+    let words: Vec<&str> = lines[0].trim_matches('"').split(' ').collect();
+    assert_eq!(words[1], "destroyed", "the engine reported the node's end: {lines:?}");
+    let (started, ended): (f64, f64) = (words[2].parse().unwrap(), words[3].parse().unwrap());
+    // in the block the note was due in: at most a block before its time
+    assert!(started > -0.003 && started <= 0.0005, "the node started {started} s from the note's time: {lines:?}");
+    // in the block the envelope ended in, or the one after
+    assert!(ended > -0.003 && ended < 0.006, "the node ended {ended} s from the end the runtime worked out: {lines:?}");
+}
+
 #[test]
 fn a_note_off_from_the_host_is_a_cue_too_and_what_is_not_a_note_is_refused() {
     let instance = offline();

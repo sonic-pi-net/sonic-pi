@@ -530,6 +530,15 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       setTimeout(() => resolve({ freeMB: 0, unanswered: true }), 5000);
     }));
     check("the engine's real-time pool is the 64 MB it is booted with", pool.freeMB > 56 && pool.freeMB <= 64, JSON.stringify(pool));
+    // The engine reports each node's start and end, and the runtime records each report with the engine's time
+    // (web/live-worker.js handleEgress, web/sonic_pi.js). The program reads the report back from the node play gave
+    // it. The engine ends the note when its envelope ends, which is the end the runtime works out for it.
+    await setCode('n = play 60, attack: 0, sustain: 0, release: 0.2\nsleep 1\nputs "node #{n.engine_state} #{((n.engine_ended_at - n.ends_at) * 1000).round}"');
+    await page.click("#btn-run");
+    await page.waitForFunction(() => /node \w+ -?\d+/.test(document.getElementById("log").shadowRoot.textContent), null, { timeout: 10000 }).catch(timedOut);
+    const nodeEnd = /node (\w+) (-?\d+)/.exec(await logText());
+    check("the engine's report of a node's end reaches the runtime, with the engine's time",
+      nodeEnd?.[1] === "destroyed" && Math.abs(Number(nodeEnd[2])) < 30, nodeEnd ? `${nodeEnd[1]}, ${nodeEnd[2]} ms from the end the runtime worked out` : "the program printed no line about its node");
     await setCode("live_loop :kick do\n  sample :bd_haus\n  puts :redefined\n  sleep 0.5\nend");
     await page.click("#btn-run");
     await page.waitForFunction(() => /redefined/.test(document.getElementById("log").shadowRoot.textContent), null, { timeout: 10000 }).catch(timedOut);

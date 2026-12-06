@@ -1147,6 +1147,17 @@ SP_EXPORT void sp_silence(double fade, double since, double now) {
   if (mrb->exc) report_exception(mrb, "silencing");
 }
 
+// A report from the engine about one of its nodes (sp_host.h, SP_NODE_*), at the time the engine wrote it. The
+// runtime records it (Scheduler#node_event) and sends nothing, so the outbox is left as it is.
+SP_EXPORT void sp_node_event(int kind, int id, double at) {
+  if (!current) return;
+  mrb_state *mrb = current->mrb;
+  int ai = mrb_gc_arena_save(mrb);
+  mrb_funcall(mrb, live_module(mrb), "node_event", 3, mrb_int_value(mrb, kind), mrb_int_value(mrb, id), mrb_float_value(mrb, at));
+  mrb_gc_arena_restore(mrb, ai);
+  if (mrb->exc) report_exception(mrb, "a report from the engine about a node");
+}
+
 // The engine was made again (a recovery rebuilt it): nothing the runtime made in the old one is in it.
 SP_EXPORT void sp_engine_lost(void) {
   if (!current) return;

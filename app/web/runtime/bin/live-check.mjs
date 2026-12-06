@@ -647,6 +647,43 @@ for (const spec of specs) {
     if (dupes) t.problems.push(`${dupes} sounds sent twice: scsynth refuses those as duplicate node IDs`);
   });
 
+  // The engine reports each node's start, end, pause, resume and move (/n_go, /n_end, /n_off, /n_on, /n_move) to a
+  // host that has sent /notify, and the host passes each report in with the time the engine wrote it
+  // (sp_node_event). The runtime records it on the node it made with that id. Nothing else changes: no message
+  // goes to the engine, and the end the runtime worked out for the node stays as it was.
+  scenario("a node's reports from the engine are recorded on the node the runtime made, and nothing is sent", (t) => {
+    const GO = 0, END = 1, ON = 2, OFF = 3, MOVE = 4;   // sp_host.h, SP_NODE_*
+    const report = (kind, id, at) => m.ccall("sp_node_event", null, ["number", "number", "number"], [kind, id, at]);
+    // Ruby run in the runtime: a problem when it raises
+    const holds = (what, ruby) => { const error = m.ccall("sp_eval", "string", ["string"], [ruby]); if (error) t.problems.push(`${what}: ${error}`); };
+    t.run(CARD("play 60, release: 0.3"), t.now, 1);
+    t.tickUntil(t.now + 0.1);
+    const made = t.osc().filter((x) => x.msg[0] === "/s_new" && x.msg[1] === "sonic-pi-beep");
+    if (made.length !== 1) { t.problems.push(`one beep should have been sent: ${made.length}`); return; }
+    const id = made[0].msg[2], sent = t.osc().length;
+    holds("the runtime made this node", `$node = SonicPi::Live.engine_node(${id}); raise "no node for ${id}" unless $node; $worked_out = $node.ends_at`);
+    holds("before any report", `raise $node.engine_state.inspect unless $node.engine_state == :pending && $node.engine_started_at.nil?`);
+    report(GO, id, 1000.25);
+    holds("after /n_go", `raise [$node.engine_state, $node.engine_started_at].inspect unless $node.engine_state == :running && $node.engine_started_at == 1000.25`);
+    report(OFF, id, 1000.5);
+    holds("after /n_off", `raise $node.engine_state.inspect unless $node.engine_state == :paused`);
+    report(ON, id, 1000.75);
+    report(MOVE, id, 1000.75);
+    holds("after /n_on and /n_move", `raise [$node.engine_state, $node.engine_started_at].inspect unless $node.engine_state == :running && $node.engine_started_at == 1000.25`);
+    report(END, id, 1001.5);
+    holds("after /n_end", `raise [$node.engine_state, $node.engine_ended_at].inspect unless $node.engine_state == :destroyed && $node.engine_ended_at == 1001.5`);
+    holds("the end the runtime worked out", `raise [$node.ends_at, $worked_out].inspect unless $node.ends_at == $worked_out`);
+    holds("a node whose end was reported is no longer looked for", `raise "still there" if SonicPi::Live.engine_node(${id})`);
+    // reports of nodes the runtime did not make: the studio's, a host's, one long gone
+    for (const other of [1001, 999, id + 5000, -1]) report(END, other, 1002);
+    report(99, id, 1002);   // no such report
+    t.tickUntil(t.now + 0.2);
+    if (t.osc().length !== sent) t.problems.push(`${t.osc().length - sent} messages went to the engine after the reports`);
+    const errors = records.filter((r) => r.kind === "error").map((r) => r.message ?? JSON.stringify(r));
+    if (errors.length) t.problems.push(`the runtime reported errors: ${errors.slice(0, 2).join("; ")}`);
+  });
+
+
   // link called exactly on a bar line must return at once. This loop sleeps one bar and calls link, so it should play
   // every bar. Before the fix link recomputed the beat from the thread's time, and rounding could put it just past
   // the line, so it waited another bar. It showed at tempos that are not round numbers, and more often with the

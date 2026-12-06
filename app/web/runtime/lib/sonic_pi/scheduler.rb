@@ -318,6 +318,8 @@ module SonicPi
       @epoch = nil          # RT: the group every run since the last Stop is in (job_place)
       @fx_gone = []         # RT: fx freed a moment ago, still shown
       @sounds = []          # RT: [uid, thread, frame, node, line, start] sounds shown
+      @engine_nodes = {}    # RT: node id → the node made with it, until the engine reports its end (node_event)
+      @engine_reports = false   # RT: whether a report about a node has ever been passed in
     end
 
     # ── Running ───────────────────────────────────────────────────────────
@@ -601,7 +603,36 @@ module SonicPi
       @busses.clear
       @bus_used.clear
       @next_bus = BUS_FIRST
+      @engine_nodes.clear   # the new engine has none of them, so it reports no end for them
       nil
+    end
+
+    # ── The engine's reports about its nodes ──────────────────────────────
+    #
+    # RT. The engine reports to a client that has sent /notify when each node starts (/n_go), ends (/n_end), is switched
+    # off and on (/n_off, /n_on) and moves (/n_move). The host passes each report in with the node's id in the
+    # engine and the time the engine wrote it: the start of the block it happened in, on the session's clock. A
+    # report is recorded on the node the runtime made with that id (SynthNode#engine_state). A report about any
+    # other node is dropped: the studio's nodes, the groups, a node the host made, a node already reported ended.
+    NODE_REPORTS = [:go, :end, :on, :off, :move].freeze   # sp_host.h's SP_NODE_*, in that order
+    def node_event(kind, engine_id, at)
+      @engine_reports = true
+      report = kind.is_a?(Integer) && kind >= 0 ? NODE_REPORTS[kind] : nil
+      node = report && @engine_nodes[engine_id - NODE_BASE] or return nil
+      node.engine_reported(report, at)
+      @engine_nodes.delete(node.id) if report == :end
+      nil
+    end
+    def engine_node(engine_id) = @engine_nodes[engine_id - NODE_BASE]
+    # A node the runtime has made in the engine. A node made again with the same id (a live_audio that moved)
+    # takes the place of the one before it. A host that passes no reports in never reports an end, so until a
+    # first report has come no more than ENGINE_NODES_UNREPORTED are kept, and the oldest goes first.
+    ENGINE_NODES_UNREPORTED = 1024
+    def engine_node_made(node)
+      return unless @live && node.id
+      @engine_nodes.delete(node.id)   # made again: it goes to the end, as the newest
+      @engine_nodes[node.id] = node
+      @engine_nodes.shift if !@engine_reports && @engine_nodes.size > ENGINE_NODES_UNREPORTED
     end
 
     # RT: one job stops where it stands; the others carry on.
@@ -1343,6 +1374,7 @@ module SonicPi
     # is in of its own, wait for it to end.
     def track(p, node)
       node.job = p.path[0] if @live
+      engine_node_made(node)
       @sounds << [(@uid += 1), p, p.fx, node, line_of(p), live_time(p)] if @live && !node.frame
       prune_nodes(p.nodes, p.wall) if p.nodes.size > 64
       p.nodes << node
@@ -1481,6 +1513,7 @@ module SonicPi
       group = next_node_id
       node = SynthNode.new(old_node.name, old_node.args, old_node.info, next_node_id, old_node.ref)
       node.frame = own
+      engine_node_made(node)
       own.first_node ||= old_node.id
       # the new node now, silent, so a sound the loop makes before the fade finds its place
       Native.g_new(IMMEDIATE, NODE_BASE + group, 1, target)

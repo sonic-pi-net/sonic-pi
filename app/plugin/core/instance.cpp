@@ -26,6 +26,7 @@ extern "C" const char* sp_log_format(void);                          // filelog.
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <string>
 #include <thread>
@@ -102,7 +103,9 @@ double ntpNow()
 class Engine
 {
 public:
-    using Heard = std::function<void(const uint8_t*, uint32_t)>;
+    // A message from the engine or from the front: its bytes, and the engine's time when it wrote the message
+    // (ClockworkClientMessage::ntp, NTP 32.32). The time is 0 for an answer the front made.
+    using Heard = std::function<void(const uint8_t*, uint32_t, uint64_t)>;
 
     ~Engine() { close(); }
 
@@ -325,14 +328,15 @@ private:
         {
             // copied out under the lock (the bytes are the front's until its next poll), and handed on after:
             // what hears them may send, and the loader sends holding its own lock
-            std::vector<std::vector<uint8_t>> batch;
+            std::vector<std::pair<std::vector<uint8_t>, uint64_t>> batch;
             {
                 std::lock_guard<std::mutex> lk(m_sendMutex);
                 if (!m_front) return;
                 const uint32_t n = supersonic_commands_poll(m_front, got, 64);
-                for (uint32_t k = 0; k < n; k++) batch.emplace_back(got[k].bytes, got[k].bytes + got[k].length);
+                for (uint32_t k = 0; k < n; k++)
+                    batch.emplace_back(std::vector<uint8_t>(got[k].bytes, got[k].bytes + got[k].length), got[k].ntp);
             }
-            for (const auto& b : batch) m_heard(b.data(), uint32_t(b.size()));
+            for (const auto& [bytes, ntp] : batch) m_heard(bytes.data(), uint32_t(bytes.size()), ntp);
             if (batch.size() < 64) break;
         }
     }
@@ -704,7 +708,7 @@ struct SpInstance final : AssetLoader
         // was given, and in none when it was given none.
         const uint64_t group = cfg.group != 0 ? cfg.group : isOffline ? 0 : HOST_GROUP;
         if (!engine.attach(cfg.sample_rate, cfg.max_frames ? cfg.max_frames : 4096, clockBase, isOffline, group,
-                           [this](const uint8_t* d, uint32_t n) { heard(d, n); }, why))
+                           [this](const uint8_t* d, uint32_t n, uint64_t ntp) { heard(d, n, ntp); }, why))
             return false;
         // An engine that joins a group whose clock is running starts from the others' time, not from its own origin.
         if (const double time = engine.time(0); time != 0.0)
@@ -720,6 +724,9 @@ struct SpInstance final : AssetLoader
         engine.send(osc::Message("/clockwork/midi/notify/subscribe"));
         // And what a game controller does (heard: PAD_IN, PAD_DEVICES). An engine with none refuses the request.
         if (!isOffline) engine.send(osc::Message("/clockwork/gamepad/notify/subscribe"));
+        // And each node's start, end, pause, resume and move (/n_go, /n_end, /n_off, /n_on, /n_move), which scsynth
+        // reports only to a client that has sent /notify (heard: nodeReport).
+        engine.send(osc::Message("/notify").addInt(1));
 
         // Every built-in synthdef, as the desktop app starts with them: /d_loadDir through the front, which says
         // /done once they are all in. A sound that wants one before then waits for it.
@@ -855,6 +862,7 @@ struct SpInstance final : AssetLoader
                 engine.send(osc::Message("/clockwork/clock/notify/subscribe"));
                 engine.send(osc::Message("/clockwork/midi/notify/subscribe"));
                 if (!isOffline) engine.send(osc::Message("/clockwork/gamepad/notify/subscribe"));
+                engine.send(osc::Message("/notify").addInt(1));   // the new engine has no client asking for its reports
                 {
                     std::lock_guard<std::mutex> lk(loadMutex);
                     ++rebuilds;
@@ -1083,13 +1091,30 @@ struct SpInstance final : AssetLoader
 
     // ── What the engine and the front say (the engine's thread) ─────────────
 
-    void heard(const uint8_t* data, uint32_t size)
+    // Which of the engine's reports about a node an address is, or none.
+    static std::optional<RuntimeHost::NodeReport> nodeReport(const std::string& address)
+    {
+        using Report = RuntimeHost::NodeReport;
+        if (address.rfind("/n_", 0) != 0) return std::nullopt;
+        if (address == "/n_go") return Report::Go;
+        if (address == "/n_end") return Report::End;
+        if (address == "/n_on") return Report::On;
+        if (address == "/n_off") return Report::Off;
+        if (address == "/n_move") return Report::Move;
+        return std::nullopt;
+    }
+
+    // `ntp` is the engine's time when it wrote the message (NTP 32.32), or 0 for an answer the front made.
+    void heard(const uint8_t* data, uint32_t size, uint64_t ntp)
     {
         osc::Packet p;
         if (!osc::decode(data, size, p)) return;
         for (const auto& m : p.messages)
         {
             if (m.address == "/done" || m.address == "/fail") doneOrFail(m);
+            // a report about a node goes to the runtime with the engine's time, in seconds as the runtime keeps time
+            else if (const auto report = nodeReport(m.address))
+                runtime.nodeEvent(*report, int(m.intArg(0)), double(ntp) / 4294967296.0);
             else if (m.address == "/clockwork/clock/notify/tempo" || m.address == "/clockwork/clock/notify/transport")
                 timelineMoved();
             else if (m.address.rfind(MIDI_IN, 0) == 0) midiIn(m);
