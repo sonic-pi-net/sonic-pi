@@ -829,7 +829,7 @@ module SonicPi
       end
 
       def take_last(n=1)
-        self if n >= size
+        return self if n >= size
         self[(size-n)..size-1]
       end
 
