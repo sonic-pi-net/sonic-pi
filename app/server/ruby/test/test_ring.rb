@@ -181,6 +181,14 @@ module SonicPi
       assert_equal(ring(), ring().take(1))
     end
 
+    def test_take_last
+      assert_equal(ring(3), ring(1, 2, 3).take_last(1))
+      assert_equal(ring(2, 3), ring(1, 2, 3).take_last(2))
+      assert_equal(ring(1, 2, 3), ring(1, 2, 3).take_last(3))
+      assert_equal(ring(1, 2, 3), ring(1, 2, 3).take_last(5))
+      assert_equal(ring(3), ring(1, 2, 3).take_last)
+    end
+
     def test_reverse
       assert_equal(ring(1, 2, 3), ring(3, 2, 1).reverse)
     end

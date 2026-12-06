@@ -112,7 +112,10 @@ module SonicPi
       self * n
     end
 
-    def take_last(n = 1) = self[(size - n)..size - 1]
+    def take_last(n = 1)
+      return self if n >= size
+      self[(size - n)..size - 1]
+    end
     def butlast = drop_last(1)
 
     def take(n)
