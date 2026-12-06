@@ -96,14 +96,41 @@ module SonicPi
     # Process.kill(0, pid) goes on answering yes there for a process that has
     # ended, for as long as any other process holds a handle to it, and a
     # process started after it does (seen on Windows 11, 3 December 2026).
+    # Elsewhere Process.kill(0, pid) answers yes for a process that has exited
+    # until something waits for it, so its state is read too.
     def running?(pid)
       return `tasklist /FI "PID eq #{pid}" /FO CSV /NH`.include?(%("#{pid}")) if Daemon::Util.os == :windows
       Process.kill(0, pid)
-      true
+      !exited?(pid)
     rescue Errno::ESRCH
       false
     rescue Errno::EPERM
       true
+    end
+
+    # Whether the process has exited and nothing has waited for it yet: state Z.
+    # Linux gives the state in /proc/<pid>/stat, after the command's closing
+    # bracket. Elsewhere ps gives it. No state at all means its entry went
+    # between Process.kill and here.
+    def exited?(pid)
+      stat = "/proc/#{pid}/stat"
+      state = File.exist?(stat) ? File.read(stat).rpartition(")").last.split.first : `ps -o stat= -p #{pid}`.strip[0]
+      state.nil? || state == "Z"
+    rescue SystemCallError
+      true   # its entry went as it was read
+    end
+
+    # A process that has exited is not running, whether or not anything has
+    # waited for it. An orphan is waited for by the process that adopts it. In a
+    # container whose first process is not an init (docker run ... sleep infinity,
+    # which is how CI builds the Debian package) nothing waits for it: it stays in
+    # the process table, and Process.kill(0, pid) goes on answering yes.
+    def test_a_process_that_has_exited_and_not_been_waited_for_is_not_running
+      skip "Windows has no fork" if Daemon::Util.os == :windows
+      pid = fork { exit!(0) }
+      assert wait_until(5) { !running?(pid) }, "the process has exited, and running? still answers yes for it"
+    ensure
+      Process.wait(pid) rescue nil
     end
 
     def test_a_process_kept_open_runs_until_kill_closes_its_stdin_and_then_stops_by_itself
@@ -194,7 +221,7 @@ module SonicPi
 
       kill_outright(launcher)
 
-      assert wait_until(20) { !running?(kept) }, "its launcher is gone, so its stdin ended and it stopped"
+      assert wait_until(20) { !running?(kept) }, "its launcher is gone, so its stdin ended and it stopped: #{read(kept_log).inspect}"
       assert running?(later), "the process started after it is still running, so it did not hold that stdin open"
     end
 
@@ -217,7 +244,7 @@ module SonicPi
 
       kill_outright(launcher)
 
-      assert wait_until(30) { !running?(engine) }, "the engine was still running after the process that started it was killed"
+      assert wait_until(30) { !running?(engine) }, "the engine was still running after the process that started it was killed: #{read(engine_log)}"
       assert running?(later)
     end
 
