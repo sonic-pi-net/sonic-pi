@@ -15,6 +15,8 @@
 # --test     cargo's tests (offline renders), then test/host.mm against the
 #            VST3 and test/host_au.mm against the Audio Unit: off-screen
 #            windows, rendered audio kept and measured
+#            and scripts/notice-check.sh: the notice the editor shows when its
+#            page can't be shown
 # --install  copies the bundles to ~/Library/Audio/Plug-Ins/VST3 and
 #            ~/Library/Audio/Plug-Ins/Components
 #
@@ -189,8 +191,10 @@ if [ "$TEST" = 1 ]; then
     rm -rf "$LICENCE_DIR" && mkdir -p "$LICENCE_DIR"
     cp "$HERE/test/test-licence.txt" "$LICENCE_DIR/licence.txt"
     export SONIC_PI_LICENCE_FILE="$LICENCE_DIR/licence.txt"
-    c++ -std=c++17 -fobjc-arc -O1 -I"$VST3" "$HERE/test/host.mm" -framework AppKit -framework WebKit -framework Carbon -framework AudioToolbox -o "$HERE/target/host"
+    "$HERE/scripts/test-host.sh"
     SONIC_PI_PLUGIN_LOG="$HERE/target/host.log" SONIC_PI_PLUGIN_PROBE=1 "$HERE/target/host" "$BUNDLE" "$AU"
+    # the notice the editor shows when its page can't be shown, checked on a copy of the bundle without its page
+    "$HERE/scripts/notice-check.sh" "$BUNDLE"
     c++ -std=c++17 -fobjc-arc -O1 "$HERE/test/host_au.mm" -framework AppKit -framework WebKit -framework AudioToolbox -framework CoreMIDI -o "$HERE/target/host_au"
     SONIC_PI_PLUGIN_LOG="$HERE/target/host_au.log" SONIC_PI_PLUGIN_PROBE=1 "$HERE/target/host_au" "$AU"
 fi

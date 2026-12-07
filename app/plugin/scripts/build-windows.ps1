@@ -5,11 +5,20 @@
 # one bundle (VST3's own layout for that: Contents\x86_64-win and Contents\arm64-win, one Contents\Resources),
 # the web GUI it shows, and Sonic Pi's synthdefs, samples and random tables.
 #
-#   scripts\build-windows.ps1 [-Arch x64,arm64] [-Test] [-Sign <thumbprint> | -AzureSign] [-Zip] [-Installer] [-Install]
+#   scripts\build-windows.ps1 [-Arch x64,arm64] [-Test] [-NoticeCheck] [-Sign <thumbprint> | -AzureSign] [-Zip] [-Installer] [-Install]
 #
 # -Arch       the architectures to build (both by default, as a release is)
 # -Test       runs the library's unit tests and the offline tests (test/offline.rs) for each architecture built that
 #             this machine can run: x64 Windows can't run arm64 code, and Arm64 Windows can run x64 code
+# -NoticeCheck  checks the notice the editor shows in place of its page when the page can't be shown (core\lib.rs
+#             notice, core\win.cpp), for each architecture built that this machine can run. It builds the test host
+#             (test\host_win.cpp) and opens the bundle's editor in it twice: with no WebView2 to be found, and from a
+#             copy of the bundle without its page folder. Each time it checks what the host's window holds: the
+#             notice, filling the window, with the reason and the button that shows the log, and no web view. A user
+#             only sees the notice when something is wrong with their machine or their copy of the plugin, so
+#             nothing else would tell us if it stopped working. The checks read the windows, the notice's text and
+#             the plugin's log. None measures time or sound, so a slow machine gives the same result. Each run
+#             opens one window for a few seconds.
 # -Sign       signs each binary with this code-signing certificate (its SHA-1 thumbprint, from the user's or the
 #             machine's certificate store) and a timestamp, so it loads where Smart App Control is on; and the
 #             installer and its uninstaller, with -Installer
@@ -59,6 +68,7 @@
 param(
     [ValidateSet('x64', 'arm64')] [string[]] $Arch = @('x64', 'arm64'),
     [switch] $Test,
+    [switch] $NoticeCheck,
     [string] $Sign,
     [switch] $AzureSign,
     [switch] $Zip,
@@ -458,6 +468,49 @@ if ($AzureSign) {
 
 $size = { param($dir) '{0:N0} MB' -f ((Get-ChildItem $dir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB) }
 Write-Host "built $Bundle ($($Arch -join ', ')): page $(& $size $p), samples $(& $size (Join-Path $Resources 'samples'))"
+
+if ($NoticeCheck) {
+    foreach ($a in $Arch) {
+        if (-not ($a -eq $HostArch -or $HostArch -eq 'arm64')) {
+            Write-Host "the editor's notice was not checked for $($a): this PowerShell is an $HostArch one, so the script runs no $a code"
+            continue
+        }
+        Step "the editor's notice, in the test host for $a"
+        $hostExe = Join-Path $Here "target\host_win-$a.exe"
+        # Under target, not the temporary folder: the notice names the bundle's folder as Windows gives it to the
+        # plugin, and a runner's temporary folder can be spelt in its short form (RUNNER~1), which wouldn't match.
+        $work = Join-Path $Here "target\notice-check-$a"
+        if (Test-Path $work) { Remove-Item -Recurse -Force $work }
+        New-Item -ItemType Directory -Force $work | Out-Null
+        # With-VsEnv puts the environment back afterwards, the variables set for the test host with it
+        With-VsEnv $Targets[$a].Vs {
+            try {
+                Run 'cl host_win.cpp' { cl /nologo /std:c++17 /EHsc /O2 /W3 "/I$Vst3" "/Fe$hostExe" "/Fo$(Join-Path $work 'host_win.obj')" (Join-Path $Here 'test\host_win.cpp') ole32.lib user32.lib | Out-Host }
+                # No WebView2 to be found: an empty folder where the plugin is told to look for it
+                $noWebView2 = Join-Path $work 'no-webview2'
+                New-Item -ItemType Directory -Force $noWebView2 | Out-Null
+                $env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER = $noWebView2
+                $env:SONIC_PI_PLUGIN_LOG = Join-Path $work 'no-webview2.log'
+                Run "the notice with no WebView2 ($a)" { & $hostExe $Bundle 5 nopage "Microsoft Edge WebView2 isn't installed." | Out-Host }
+                Remove-Item env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER
+                # No page: a copy of the bundle without its page folder
+                $copy = Join-Path $work "$Name.vst3"
+                Copy-Item -Recurse $Bundle $copy
+                Remove-Item -Recurse -Force (Join-Path $copy 'Contents\Resources\page')
+                $env:SONIC_PI_PLUGIN_LOG = Join-Path $work 'no-page.log'
+                Run "the notice with no page ($a)" { & $hostExe $copy 5 nopage "The interface's files are missing from $copy." | Out-Host }
+            } finally {
+                # The x64 host on Arm64 Windows leaves the copy's binary locked for a moment after it exits.
+                foreach ($try in 1..20) {
+                    Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
+                    if (-not (Test-Path $work)) { break }
+                    Start-Sleep -Milliseconds 250
+                }
+                if (Test-Path $work) { Write-Host "left behind, still in use: $work" }
+            }
+        }
+    }
+}
 
 if ($Zip) {
     $zipPath = Join-Path $Here "dist\Sonic-Pi-Plugin-$Version-windows.zip"

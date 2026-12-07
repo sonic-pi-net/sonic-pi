@@ -127,11 +127,17 @@ jobs:
           if-no-files-found: error
 
       # The library's unit tests, and the offline tests, which count time in rendered frames, so their results don't
-      # depend on the runner's speed. The live tests (test/sound.rs) and the test host render in real time, so we run
-      # them on a developer's machine with scripts/build.sh --test.
+      # depend on the runner's speed. The live tests (test/sound.rs) and the test host's checks of sound and keys
+      # render in real time, so we run them on a developer's machine with scripts/build.sh --test.
       - name: Offline tests
         working-directory: app/plugin
         run: source scripts/engine-module.sh && cargo test --release --lib --test offline
+
+      # The one part of the test host that runs here (scripts/notice-check.sh says what it checks): it reads the
+      # editor's view and the plugin's log, and measures no time or sound.
+      - name: Check the notice the editor shows when its page is missing
+        working-directory: app/plugin
+        run: scripts/notice-check.sh "dist/Sonic Pi.vst3"
 
       # pluginval on the VST3 and auval on the Audio Unit (scripts/ci-validate-mac.sh says what each checks).
       - name: pluginval and auval
@@ -290,11 +296,13 @@ jobs:
 
       # -Test runs the library's unit tests and the offline tests inside the build script, in the same environment
       # as the build, for each architecture this runner can run. The offline tests count time in rendered frames, so
-      # their results don't depend on the runner's speed. The live tests (test/sound.rs) and the test host
-      # (test/host_win.cpp) render in real time, so we run them on a developer's machine.
-      - name: Build the plugin, and its offline tests
+      # their results don't depend on the runner's speed. The live tests (test/sound.rs) and the test host's other
+      # checks (test/host_win.cpp) render in real time, so we run them on a developer's machine. -NoticeCheck is the
+      # one part of the test host that runs here: the notice the editor shows when WebView2 or its page is missing.
+      # It reads the editor's window and the plugin's log, and measures no time or sound.
+      - name: Build the plugin, run its offline tests, and check the editor's notice
         working-directory: app/plugin
-        run: ./scripts/build-windows.ps1 -Arch ${{ matrix.arch }} -Test
+        run: ./scripts/build-windows.ps1 -Arch ${{ matrix.arch }} -Test -NoticeCheck
 
       # Write this build's SBOMs, as the macOS job does: one set for each architecture this runner built.
       - name: Write the SBOMs
