@@ -53,6 +53,7 @@
       "purl": "pkg:github/aubio/aubio@0.4.9",
       "externalReferences": [{ "type": "vcs", "url": "https://github.com/aubio/aubio" }],
       "properties": [
+        { "name": "clockwork:notice_file", "value": "../external/aubio-0.4.9/src/aubio.h" },
         { "name": "clockwork:path", "value": "../external/aubio-0.4.9" },
         { "name": "clockwork:modified", "value": "no" },
         { "name": "clockwork:upstream_commit", "value": "90bd27a23123fcc524c31787c9c8fc0ae4c79378" },
@@ -69,6 +70,7 @@
       "author": "mruby developers",
       "description": "The Ruby interpreter that runs Sonic Pi programs: mruby's master branch at c363c04 (version.h gives 4.0.0 with no release suffix). The build (app/web/runtime/build_config.rb) takes the stdlib, stdlib-ext, math and metaprog gemboxes, mruby-rational, mruby-bigint and mruby-bin-config from mruby's tree, and adds Sonic Pi's sonic-pi-core gem (app/web/runtime/mrbgems). mruby's LEGAL file lists three files under other licences: memsearch_swar in src/string.c (BSD-2-Clause, compiled in), src/fmt_fp.c and mrbgems/mruby-dir/src/Win/dirent.c (neither file exists at this commit). Two more parts come from other projects: mruby-bigint is based on fgmp (public domain), and mruby-regexp's property tables are generated from the Unicode 17.0.0 character database. The plugin contains mruby inside the host module (app/web/build/runtime/module): Emscripten compiles mruby and the runtime's C to WebAssembly, wasm2c translates that to C, and the plugin compiles the C. The generated C checks every memory access against the module's memory (app/web/runtime/host/sp_module.c, sp_module_config.h).",
       "licenses": [{ "expression": "MIT AND BSD-2-Clause" }],
+      "copyright": "Copyright (c) 2010- mruby developers",
       "purl": "pkg:github/mruby/mruby@c363c04b4317c4cef82d6a2e3067f2d18e228a6c",
       "externalReferences": [{ "type": "vcs", "url": "https://github.com/mruby/mruby" }],
       "pedigree": {
@@ -79,6 +81,7 @@
         ]
       },
       "properties": [
+        { "name": "clockwork:licence_file", "value": "../web/runtime/mruby/LICENSE, ../web/runtime/mruby/LEGAL" },
         { "name": "clockwork:path", "value": "../web/runtime/mruby" },
         { "name": "clockwork:build-path", "value": "../web/build/runtime/module" },
         { "name": "clockwork:submodule", "value": "yes" },
@@ -117,6 +120,7 @@
       "author": "WebAssembly Community Group participants",
       "description": "The WebAssembly Binary Toolkit. Its wasm2c tool translates two modules into C when they are built: the host module (mruby and the runtime's C; app/web/scripts/build-runtime.sh --module builds the tool from this submodule) and the engine module (Clockwork and the scsynth guest; Clockwork's CMake fetches the same WABT release and builds the tool, clockwork/external/fetch-wabt.cmake). The plugin compiles that C, and one copy of the wasm2c runtime that both modules call for memory, tables, traps and exceptions: Clockwork's clockwork_sandboxed library compiles wasm2c/wasm-rt-impl.c, wasm-rt-mem-impl.c and wasm-rt-exceptions-impl.c from the engine module's folder (target/engine-module/sandbox/wasm-rt). None of WABT's C++ is compiled into the plugin.",
       "licenses": [{ "expression": "Apache-2.0" }],
+      "copyright": "Copyright 2018 WebAssembly Community Group participants",
       "purl": "pkg:github/WebAssembly/wabt@1.0.42",
       "externalReferences": [{ "type": "vcs", "url": "https://github.com/WebAssembly/wabt" }],
       "pedigree": {
@@ -141,6 +145,7 @@
           "author": "Evan Nemerson",
           "description": "WABT's third_party/simde submodule: headers that implement WebAssembly's SIMD instructions with each processor's native SIMD instructions. The engine module's generated C includes simde/wasm/simd128.h, from the engine module's folder.",
           "licenses": [{ "expression": "MIT" }],
+          "copyright": "Copyright (c) 2017 Evan Nemerson <evan@nemerson.com>",
           "purl": "pkg:github/simd-everywhere/simde@v0.8.2",
           "externalReferences": [{ "type": "vcs", "url": "https://github.com/simd-everywhere/simde" }],
           "properties": [
@@ -159,6 +164,7 @@
       "author": "The Emscripten Authors",
       "description": "Emscripten compiles the host module (sp_module.wasm, which wasm2c translates to the C the plugin compiles) and the share link codec (sp_share.wasm), and links its system libraries into each (app/web/scripts/build-runtime.sh). The entries nested below are the third-party code among them. The rest is Emscripten's code. The audio module is built with another version of Emscripten, which Clockwork's list records.",
       "licenses": [{ "expression": "MIT OR NCSA" }],
+      "copyright": "Copyright (c) 2010-2014 Emscripten authors, see AUTHORS file.",
       "purl": "pkg:github/emscripten-core/emscripten@4.0.14",
       "externalReferences": [{ "type": "vcs", "url": "https://github.com/emscripten-core/emscripten" }],
       "properties": [
@@ -183,6 +189,7 @@
             "notes": "Emscripten's changes are listed in system/lib/libc/README.md of its repository and kept in https://github.com/emscripten-core/musl."
           },
           "properties": [
+            { "name": "clockwork:licence_file", "value": "../external/supersonic/clockwork/docs/licences/musl-COPYRIGHT" },
             { "name": "clockwork:toolchain", "value": "emscripten" },
             { "name": "clockwork:modified", "value": "yes" },
             { "name": "clockwork:upstream_commit", "value": "0784374d561435f7c787a555aeab8ede699ed298" },
@@ -204,6 +211,7 @@
             "notes": "Emscripten's changes are in its fork, https://github.com/emscripten-core/llvm-project."
           },
           "properties": [
+            { "name": "clockwork:licence_file", "value": "../external/supersonic/clockwork/docs/licences/llvm-libcxx-LICENSE.TXT" },
             { "name": "clockwork:toolchain", "value": "emscripten" },
             { "name": "clockwork:modified", "value": "yes" },
             { "name": "clockwork:upstream_commit", "value": "87f0227cb60147a26a1eeb4fb06e3b505e9c7261" },
@@ -219,6 +227,7 @@
           "author": "Doug Lea",
           "description": "The memory allocator, Emscripten's default. Emscripten carries a changed copy in system/lib/dlmalloc.c.",
           "licenses": [{ "expression": "CC0-1.0" }],
+          "copyright": "Written by Doug Lea and released to the public domain, as explained at http://creativecommons.org/publicdomain/zero/1.0/",
           "externalReferences": [{ "type": "website", "url": "https://gee.cs.oswego.edu/dl/html/malloc.html" }],
           "properties": [
             { "name": "clockwork:toolchain", "value": "emscripten" },
@@ -238,6 +247,7 @@
       "author": "Steinberg Media Technologies GmbH",
       "description": "The VST 3 interface headers the plugin's shell is compiled against (vst3/shell.cpp), cloned at this tag by scripts/build.sh and scripts/build-windows.ps1.",
       "licenses": [{ "expression": "MIT" }],
+      "copyright": "Copyright (c) 2026, Steinberg Media Technologies GmbH",
       "purl": "pkg:github/steinbergmedia/vst3_pluginterfaces@v3.8.1_build_84",
       "externalReferences": [{ "type": "vcs", "url": "https://github.com/steinbergmedia/vst3_pluginterfaces" }],
       "properties": [
@@ -283,6 +293,7 @@
       "purl": "pkg:github/nayuki/QR-Code-generator@v1.8.0",
       "externalReferences": [{ "type": "vcs", "url": "https://github.com/nayuki/QR-Code-generator" }],
       "properties": [
+        { "name": "clockwork:notice_file", "value": "../sharelink/qrcodegen/qrcodegen.hpp" },
         { "name": "clockwork:path", "value": "../sharelink/qrcodegen" },
         { "name": "clockwork:modified", "value": "no" },
         { "name": "clockwork:upstream_commit", "value": "720f62bddb7226106071d4728c292cb1df519ceb" },
@@ -305,6 +316,7 @@
         "notes": "Emscripten's port compiles the zlib 1.3.1 release with Emscripten's zconf.h in place of zlib's."
       },
       "properties": [
+        { "name": "clockwork:licence_file", "value": "../licence-page/licences/zlib-LICENSE" },
         { "name": "clockwork:fetch", "value": "zlib" },
         { "name": "clockwork:modified", "value": "yes" },
         { "name": "clockwork:upstream_commit", "value": "51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf" },
@@ -325,6 +337,7 @@
         "notes": "The four full WOFF2 files are our conversions of v3.003's TTFs (app/gui/fonts holds the same TTFs). The conversion leaves out the DSIG table and writes loca again. glyf holds the same glyphs, head differs only in checkSumAdjustment and one bit of flags, and the other 13 tables are byte for byte the same. Each -core file is a subset of about 590 glyphs with name IDs 0 to 6 only, so it does not hold the licence text that the full files hold in name ID 13."
       },
       "properties": [
+        { "name": "clockwork:licence_file", "value": "../web/web/fonts/Hack-License.md" },
         { "name": "clockwork:path", "value": "../web/web/fonts" },
         { "name": "clockwork:modified", "value": "yes" },
         { "name": "clockwork:upstream_commit", "value": "b47d21f808fbf4784565feccde2213ef2af924b3" },

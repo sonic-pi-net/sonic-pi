@@ -1,0 +1,76 @@
+# The License page (LICENSE.md): its lists of third-party components and their licence texts are generated
+# (app/licence-page/generate.mjs) from the component lists and lockfiles of the engine and the plugin, and from
+# app/licence-page/components.json. This fails when LICENSE.md is not what the generator writes, which happens when a
+# dependency is added, removed or updated and the page is not regenerated.
+name: License page
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "LICENSE.md"
+      - "app/licence-page/**"
+      - "app/external/supersonic"
+      - "app/external/aubio-0.4.9/COPYING"
+      - "app/plugin/Cargo.lock"
+      - "app/plugin/docs/components.cdx.json"
+      - "app/plugin/external/**"
+      - "app/web/package-lock.json"
+      - "app/web/runtime/mruby"
+      - "app/web/runtime/wabt"
+      - "app/web/web/fonts/Hack-License.md"
+      - "app/sharelink/**"
+      - "app/api/vendor/**"
+      - "app/server/ruby/vendor/**"
+      - ".github/workflows/licence-page.yml"
+  pull_request:
+    paths:
+      - "LICENSE.md"
+      - "app/licence-page/**"
+      - "app/external/supersonic"
+      - "app/external/aubio-0.4.9/COPYING"
+      - "app/plugin/Cargo.lock"
+      - "app/plugin/docs/components.cdx.json"
+      - "app/plugin/external/**"
+      - "app/web/package-lock.json"
+      - "app/web/runtime/mruby"
+      - "app/web/runtime/wabt"
+      - "app/web/web/fonts/Hack-License.md"
+      - "app/sharelink/**"
+      - "app/api/vendor/**"
+      - "app/server/ruby/vendor/**"
+      - ".github/workflows/licence-page.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  up-to-date:
+    name: LICENSE.md matches its generator
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # The submodules hold the engine's component lists and Clockwork's scripts/sbom.mjs, which the generator runs.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          submodules: recursive
+      # cargo reads each crate's licence files from its package, which cargo fetches.
+      - name: Rust stable
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      # An npm package's licence files are read from its installed folder. No package's install script is needed.
+      - name: Install the npm packages of the web app, SuperSonic and Clockwork
+        run: |
+          npm ci --ignore-scripts --prefix app/web
+          npm ci --ignore-scripts --prefix app/external/supersonic
+          npm ci --ignore-scripts --prefix app/external/supersonic/clockwork
+      - name: Test the generator
+        run: node --test app/licence-page/test/generate.test.mjs
+      - name: Check that LICENSE.md is what the generator writes
+        run: node app/licence-page/generate.mjs --check

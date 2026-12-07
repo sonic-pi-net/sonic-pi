@@ -1,0 +1,548 @@
+[
+  {
+    "part": "gui",
+    "name": "Qt",
+    "version": "6",
+    "licence": "LGPL-3.0-only",
+    "copyright": [
+      "Copyright (C) The Qt Company Ltd. and other contributors."
+    ],
+    "texts": [
+      {
+        "id": "LGPL-3.0",
+        "file": "app/server/ruby/vendor/gettext-3.4.3/doc/text/lgpl-3.0.txt"
+      }
+    ]
+  },
+  {
+    "part": "gui",
+    "name": "QScintilla",
+    "version": "2.14.1",
+    "licence": "GPL-3.0",
+    "copyright": [
+      "Copyright (c) 2023 Riverbank Computing Limited <info@riverbankcomputing.com>"
+    ],
+    "standard": [
+      "GPL-3.0"
+    ]
+  },
+  {
+    "part": "gui",
+    "name": "Scintilla",
+    "version": "in QScintilla",
+    "licence": "Scintilla License",
+    "texts": [
+      {
+        "id": "Scintilla",
+        "file": "app/gui/QScintilla_src-2.14.1/scintilla/include/License.txt"
+      }
+    ]
+  },
+  {
+    "part": "gui",
+    "name": "KISS FFT",
+    "version": "131.1.0",
+    "licence": "BSD-3-Clause",
+    "texts": [
+      {
+        "id": "BSD-3-Clause",
+        "file": "app/api/vendor/kissfft-131.1.0/LICENSES/BSD-3-Clause"
+      }
+    ],
+    "notices": [
+      "app/api/vendor/kissfft-131.1.0/COPYING"
+    ]
+  },
+  {
+    "part": "gui",
+    "name": "ghc_filesystem",
+    "licence": "MIT",
+    "texts": [
+      {
+        "id": "MIT",
+        "file": "app/api/vendor/ghc_filesystem/LICENSE"
+      }
+    ]
+  },
+  {
+    "part": "gui",
+    "name": "kissnet",
+    "version": "34b751b",
+    "licence": "MIT",
+    "texts": [
+      {
+        "id": "MIT",
+        "file": "app/api/vendor/kissnet-master-34b751b/LICENSE"
+      }
+    ]
+  },
+  {
+    "part": "gui",
+    "name": "oscpkt",
+    "licence": "Zlib",
+    "texts": [
+      {
+        "id": "Zlib",
+        "file": "app/api/include/api/osc/osc_pkt.hh",
+        "from": "Copyright (C) 2010  Julien Pommier",
+        "to": "*/"
+      }
+    ]
+  },
+  {
+    "part": "gui",
+    "name": "PlatformFolders",
+    "version": "4.2.0",
+    "licence": "MIT",
+    "copies": [
+      "desktop:Windows"
+    ],
+    "texts": [
+      {
+        "id": "MIT",
+        "file": "app/api/vendor/PlatformFolders-4.2.0/LICENSE"
+      }
+    ]
+  },
+  {
+    "part": "gui",
+    "name": "reproc",
+    "version": "14.2.5",
+    "licence": "MIT",
+    "texts": [
+      {
+        "id": "MIT",
+        "file": "app/api/vendor/reproc-14.2.5/LICENSE"
+      }
+    ]
+  },
+  {
+    "part": "gui",
+    "name": "TLSF",
+    "version": "2.4.6",
+    "licence": "LGPL-2.1 (of GPL-2.0-or-later with a linking exception, or LGPL-2.1)",
+    "copyright": [
+      "Copyright (C) 2008, 2007, 2006, 2005, 2004",
+      "Written by Miguel Masmano Tello <mimastel@doctor.upv.es>"
+    ],
+    "texts": [
+      {
+        "id": "LGPL-2.1",
+        "file": "app/api/vendor/TLSF-2.4.6/LGPL-2.1.txt"
+      }
+    ],
+    "notices": [
+      "app/api/vendor/TLSF-2.4.6/COPYING"
+    ]
+  },
+  {
+    "part": "gui",
+    "name": "Spout2",
+    "licence": "BSD-2-Clause",
+    "copies": [
+      "desktop:Windows"
+    ],
+    "texts": [
+      {
+        "id": "BSD-2-Clause",
+        "file": "app/external/Spout2/LICENSE"
+      }
+    ]
+  },
+  {
+    "part": "gui",
+    "name": "Syphon",
+    "licence": "BSD-3-Clause",
+    "copies": [
+      "desktop:macOS"
+    ],
+    "texts": [
+      {
+        "id": "BSD-3-Clause",
+        "file": "app/external/Syphon-Framework/License.txt"
+      }
+    ]
+  },
+  {
+    "part": "ruby",
+    "name": "Ruby",
+    "version": "4.0",
+    "licence": "Ruby (of Ruby OR BSD-2-Clause)",
+    "copyright": [
+      "Ruby is copyrighted free software by Yukihiro Matsumoto"
+    ],
+    "texts": [
+      {
+        "id": "Ruby",
+        "file": "app/server/ruby/vendor/locale-2.1.2/COPYING"
+      }
+    ]
+  },
+  {
+    "part": "ruby",
+    "name": "OpenSSL",
+    "version": "3.5.2",
+    "licence": "Apache-2.0",
+    "copyright": [
+      "Copyright (c) 1998-2025 The OpenSSL Project Authors",
+      "Copyright (c) 1995-1998 Eric A. Young, Tim J. Hudson"
+    ],
+    "texts": [
+      {
+        "id": "Apache-2.0",
+        "file": "app/licence-page/licences/openssl-LICENSE.txt"
+      }
+    ]
+  },
+  {
+    "part": "ruby",
+    "name": "libyaml",
+    "version": "0.2.5",
+    "licence": "MIT",
+    "texts": [
+      {
+        "id": "MIT",
+        "file": "app/licence-page/licences/libyaml-License"
+      }
+    ]
+  },
+  {
+    "part": "ruby",
+    "name": "Blankslate",
+    "licence": "MIT",
+    "texts": [
+      {
+        "id": "MIT",
+        "file": "app/server/ruby/vendor/blankslate/MIT-LICENSE"
+      }
+    ]
+  },
+  {
+    "part": "ruby",
+    "name": "Concurrent Ruby",
+    "version": "1.3.5",
+    "licence": "MIT",
+    "texts": [
+      {
+        "id": "MIT",
+        "file": "app/server/ruby/vendor/concurrent-ruby-1.3.5/LICENSE.txt"
+      }
+    ]
+  },
+  {
+    "part": "ruby",
+    "name": "gettext",
+    "version": "3.4.3",
+    "licence": "Ruby (of Ruby OR LGPL-3.0-or-later)",
+    "copyright": [
+      "Copyright (C) 2001-2009 Masao Mutoh <mutoh at highwhay.ne.jp>",
+      "Copyright (C) 2001,2002 Masahiro Sakai <s01397ms at sfc.keio.ac.jp>",
+      "Copyright (C) 2001,2002 Yasushi Shoji <yashi at atmark-techno.com>"
+    ],
+    "texts": [
+      {
+        "id": "Ruby",
+        "file": "app/server/ruby/vendor/gettext-3.4.3/doc/text/ruby-license.txt"
+      }
+    ]
+  },
+  {
+    "part": "ruby",
+    "name": "i18n",
+    "version": "1.14.7",
+    "licence": "MIT",
+    "texts": [
+      {
+        "id": "MIT",
+        "file": "app/server/ruby/vendor/i18n-1.14.7/MIT-LICENSE"
+      }
+    ]
+  },
+  {
+    "part": "ruby",
+    "name": "Kramdown",
+    "version": "2.1.0",
+    "licence": "MIT",
+    "texts": [
+      {
+        "id": "MIT",
+        "file": "app/server/ruby/vendor/kramdown-2.1.0/COPYING"
+      }
+    ]
+  },
+  {
+    "part": "ruby",
+    "name": "Locale",
+    "version": "2.1.2",
+    "licence": "Ruby (of Ruby OR LGPL-3.0-or-later)",
+    "copyright": [
+      "Copyright (C) 2006 Brian Pontarelli, Antonio Terceiro",
+      "Copyright (C) 2008,2009 Masao Mutoh <mutomasa at gmail.com>",
+      "Copyright (C) 2008,2009 Masao Mutoh <mutoh at highwhay.ne.jp>"
+    ],
+    "texts": [
+      {
+        "id": "Ruby",
+        "file": "app/server/ruby/vendor/locale-2.1.2/COPYING"
+      }
+    ]
+  },
+  {
+    "part": "ruby",
+    "name": "Memoist",
+    "version": "0.16.2",
+    "licence": "MIT",
+    "texts": [
+      {
+        "id": "MIT",
+        "file": "app/server/ruby/vendor/memoist-0.16.2/LICENSE.md"
+      }
+    ]
+  },
+  {
+    "part": "ruby",
+    "name": "Metaclass",
+    "version": "0.0.4",
+    "licence": "MIT",
+    "texts": [
+      {
+        "id": "MIT",
+        "file": "app/server/ruby/vendor/metaclass-0.0.4/COPYING.txt"
+      }
+    ]
+  },
+  {
+    "part": "ruby",
+    "name": "MiniTest",
+    "version": "5.18.1",
+    "licence": "MIT",
+    "texts": [
+      {
+        "id": "MIT",
+        "file": "app/server/ruby/vendor/minitest-5.18.1/README.rdoc",
+        "after": "== LICENSE:"
+      }
+    ]
+  },
+  {
+    "part": "ruby",
+    "name": "Mocha",
+    "version": "1.1.0",
+    "licence": "MIT (of Ruby OR MIT)",
+    "texts": [
+      {
+        "id": "MIT",
+        "file": "app/server/ruby/vendor/mocha-1.1.0/MIT-LICENSE.md"
+      }
+    ]
+  },
+  {
+    "part": "ruby",
+    "name": "Multi JSON",
+    "licence": "MIT",
+    "texts": [
+      {
+        "id": "MIT",
+        "file": "app/server/ruby/vendor/multi_json/LICENSE.md"
+      }
+    ]
+  },
+  {
+    "part": "ruby",
+    "name": "Rouge",
+    "licence": "MIT AND BSD-2-Clause",
+    "copyright": [
+      "Copyright (c) 2012 Jay Adkisson.",
+      "Copyright (c) 2006-2012 by the respective authors (see AUTHORS file)."
+    ],
+    "texts": [
+      {
+        "id": "Rouge",
+        "file": "app/server/ruby/vendor/rouge/LICENSE"
+      }
+    ]
+  },
+  {
+    "part": "ruby",
+    "name": "Ruby Beautify",
+    "licence": "MIT",
+    "texts": [
+      {
+        "id": "MIT",
+        "file": "app/server/ruby/vendor/ruby-beautify/LICENSE"
+      }
+    ]
+  },
+  {
+    "part": "ruby",
+    "name": "Rugged",
+    "version": "1.9.0",
+    "licence": "MIT",
+    "texts": [
+      {
+        "id": "MIT",
+        "file": "app/server/ruby/vendor/rugged-1.9.0/LICENSE"
+      }
+    ]
+  },
+  {
+    "part": "ruby",
+    "name": "Text",
+    "version": "1.3.1",
+    "licence": "MIT",
+    "texts": [
+      {
+        "id": "MIT",
+        "file": "app/server/ruby/vendor/text-1.3.1/COPYING.txt"
+      }
+    ]
+  },
+  {
+    "part": "ruby",
+    "name": "Titleize",
+    "version": "1.4.1",
+    "licence": "MIT",
+    "texts": [
+      {
+        "id": "MIT",
+        "file": "app/server/ruby/vendor/titleize-1.4.1/README.md",
+        "after": "### License"
+      }
+    ]
+  },
+  {
+    "part": "ruby",
+    "name": "libgit2",
+    "version": "1.9.0",
+    "licence": "GPL-2.0 with a linking exception",
+    "copyright": [
+      "libgit2 is Copyright (C) the libgit2 contributors, unless otherwise stated. See the AUTHORS file for details."
+    ],
+    "texts": [
+      {
+        "id": "libgit2",
+        "file": "app/server/ruby/vendor/rugged-1.9.0/vendor/libgit2/COPYING"
+      }
+    ]
+  },
+  {
+    "part": "ruby",
+    "name": "Tomlrb",
+    "version": "2.0.0",
+    "licence": "MIT",
+    "texts": [
+      {
+        "id": "MIT",
+        "file": "app/server/ruby/vendor/tomlrb-2.0.0/LICENSE.txt"
+      }
+    ]
+  },
+  {
+    "part": "ruby",
+    "name": "TZ Info",
+    "version": "2.0.6",
+    "licence": "MIT",
+    "texts": [
+      {
+        "id": "MIT",
+        "file": "app/server/ruby/vendor/tzinfo-2.0.6/LICENSE"
+      }
+    ]
+  },
+  {
+    "part": "ruby",
+    "name": "WaveFile",
+    "version": "0.8.1",
+    "licence": "MIT",
+    "texts": [
+      {
+        "id": "MIT",
+        "file": "app/server/ruby/vendor/wavefile-0.8.1/LICENSE"
+      }
+    ]
+  },
+  {
+    "part": "onset",
+    "name": "libsndfile",
+    "version": "1.2.2#1",
+    "licence": "LGPL-2.1-or-later",
+    "copyright": [
+      "Copyright (C) 1999-2016 Erik de Castro Lopo"
+    ],
+    "texts": [
+      {
+        "id": "LGPL-2.1",
+        "file": "app/licence-page/licences/libsndfile-copyright"
+      }
+    ]
+  },
+  {
+    "part": "onset",
+    "name": "FLAC",
+    "version": "1.5.0",
+    "licence": "BSD-3-Clause",
+    "texts": [
+      {
+        "id": "BSD-3-Clause",
+        "file": "app/licence-page/licences/libflac-copyright"
+      }
+    ]
+  },
+  {
+    "part": "onset",
+    "name": "Ogg",
+    "version": "1.3.6#1",
+    "licence": "BSD-3-Clause",
+    "texts": [
+      {
+        "id": "BSD-3-Clause",
+        "file": "app/licence-page/licences/libogg-copyright"
+      }
+    ]
+  },
+  {
+    "part": "onset",
+    "name": "Vorbis",
+    "version": "1.3.7#4",
+    "licence": "BSD-3-Clause",
+    "texts": [
+      {
+        "id": "BSD-3-Clause",
+        "file": "app/licence-page/licences/libvorbis-copyright"
+      }
+    ]
+  },
+  {
+    "part": "onset",
+    "name": "Opus",
+    "version": "1.5.2#1",
+    "licence": "BSD-3-Clause",
+    "texts": [
+      {
+        "id": "BSD-3-Clause",
+        "file": "app/licence-page/licences/opus-copyright"
+      }
+    ]
+  },
+  {
+    "part": "onset",
+    "name": "aubio",
+    "also": true
+  },
+  {
+    "part": "web",
+    "name": "mruby-compiler2",
+    "licence": "MIT",
+    "copies": [
+      "web",
+      "plugin:macOS",
+      "plugin:Windows"
+    ],
+    "texts": [
+      {
+        "id": "MIT",
+        "file": "app/web/runtime/mruby/mrbgems/mruby-compiler/LICENSE"
+      }
+    ]
+  }
+]
