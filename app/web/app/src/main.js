@@ -47,6 +47,7 @@ import { saveFile, filePicker } from "./file-dialogs.js";
 import { createInfo } from "./info.js";
 import { announce, Announcement, setSpeakTransport } from "./announce.js";
 import { origin, deepActive, shadowPane, eachShadowRoot } from "./shadow.js";
+import { userScrolling } from "./user-scroll.js";
 import { createLoadingStop } from "./loading-stop.js";
 import { icon } from "./icons.js";
 import { explainError, makeKnown } from "./friendly.js";
@@ -989,10 +990,10 @@ const WINDOW = 150;          // lines in the document at once: a tall pane shows
 // The window is drawn in the box's shadow root (shadow.js: lines arriving as a program plays are out of sight of a
 // page-wide watcher's), and the box itself scrolls. It says when it has nothing to show (data-empty); an empty
 // pane stays blank.
-const panes = new Map();     // box → { rows, first, pending, following, shown, inner, userAt }
+const panes = new Map();     // box → { rows, first, pending, following, shown, inner, byPlayer }
 const paneOf = (box) => {
   let pane = panes.get(box);
-  if (!pane) panes.set(box, (pane = { rows: [], first: 0, pending: [], following: true, shown: [], inner: shadowPane(box), userAt: -Infinity }));
+  if (!pane) panes.set(box, (pane = { rows: [], first: 0, pending: [], following: true, shown: [], inner: shadowPane(box), byPlayer: userScrolling(box) }));
   return pane;
 };
 let painting = false;
@@ -1018,11 +1019,11 @@ function drawPane(box, pane) {
   if (at) pane.inner.insertBefore(make(want.slice(0, at)), pane.inner.firstChild);
   if (at + stay.length < want.length) pane.inner.appendChild(make(want.slice(at + stay.length)));
   pane.shown = want;
-  // Skip this within USER_SCROLL_MS of a wheel, touch, key or pointer scroll: setting scrollTop stops any scroll
-  // animation the browser is running (wheel scrolling on Linux and Windows), and its first frames are still within
-  // 40 px of the end, where pane.following stays true. Without the skip, the next line stopped the scroll at its first
-  // frame, and a filling pane could not be scrolled back with the wheel.
-  if (pane.following && performance.now() - pane.userAt >= USER_SCROLL_MS) box.scrollTop = box.scrollHeight;
+  // Skip this just after a wheel, touch, key or pointer scroll (pane.byPlayer, user-scroll.js): setting scrollTop
+  // stops any scroll animation the browser is running (wheel scrolling on Linux and Windows), and its first frames
+  // are still within 40 px of the end, where pane.following stays true. Without the skip, the next line stopped the
+  // scroll at its first frame, and a filling pane could not be scrolled back with the wheel.
+  if (pane.following && !pane.byPlayer()) box.scrollTop = box.scrollHeight;
 }
 
 function paintPanes() {
@@ -1049,24 +1050,17 @@ function append(box, entry) {
 
 // Scrolled off the end: the pane stops following and shows where it was left, and older lines are brought in as
 // it reaches the top of the window. Scrolled back to the end: it follows again.
-// Only the player's own scrolling lets go of the end — a wheel, a touch, a key, the scrollbar dragged. The browser
-// scrolls a box by itself too (Chromium's scroll anchoring as the window is redrawn, a box squeezed by the panes
-// around it or shown again), and taking that for the player reading back would freeze the pane at its first lines
-// while the lines go on arriving underneath.
-const USER_SCROLL_MS = 1000;
+// Only scrolling by the player lets go of the end: a wheel, a touch, a key, the scrollbar dragged (pane.byPlayer,
+// user-scroll.js). A scroll event from the browser moving the box does not, and the pane is put back at its end.
 // Where a line is in its pane, in the pane's own pixels (as its scrollTop is: the pane is zoomed to the log's size, and
 // a line's place on the screen is not): a cue's row lays out as its cells (style.css), so by the first that has a box.
 const lineTop = (node) => ((node.getClientRects().length ? node : [...node.children].find((c) => c.getClientRects().length)) ?? node).offsetTop;
 for (const box of [logBox, cueBox]) {
-  paneOf(box);   // its shadow root, from the start
-  const byUser = () => { paneOf(box).userAt = performance.now(); };
-  for (const ev of ["wheel", "touchmove", "pointerdown"]) box.addEventListener(ev, byUser, { passive: true });
-  box.addEventListener("keydown", (e) => { if (/^(Arrow(Up|Down)|Page(Up|Down)|Home|End| )$/.test(e.key)) byUser(); });
+  paneOf(box);   // its shadow root, and the watch for the player's scrolling, from the start
   box.addEventListener("scroll", () => {
     const pane = paneOf(box);
     const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
-    const user = performance.now() - pane.userAt < USER_SCROLL_MS;
-    if (!atBottom && pane.following && !user) { box.scrollTop = box.scrollHeight; return; }   // not the player: back to the end
+    if (!atBottom && pane.following && !pane.byPlayer()) { box.scrollTop = box.scrollHeight; return; }   // not the player: back to the end
     if (atBottom !== pane.following) {
       pane.following = atBottom;
       if (atBottom) { drawPane(box, pane); return; }

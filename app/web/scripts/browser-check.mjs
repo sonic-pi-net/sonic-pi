@@ -991,6 +991,46 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // oscText): "+0.045s", or "-0.010s" when it came after its time, the sign written once
     const marks = await page.evaluate(() => { const to = document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-source"); const text = [...to.querySelectorAll(".logs-line")].map((l) => l.textContent).join("\n"); return { marked: (text.match(/[+-]\d+\.\d{3}s \//g) ?? []).length, doubled: text.includes("+-") }; });
     check("each timed bundle to SuperSonic is marked with how far ahead it arrived, its sign written once", marks.marked > 0 && !marks.doubled, JSON.stringify(marks));
+    // Each OSC log follows its newest line, and still does after another pane was shown in the Debug pane's place and
+    // the Debug pane shown again. The kick and the bass are still playing, so lines keep arriving. WebKit keeps a
+    // hidden log's scroll position and puts it back when the pane is shown, short of the end by the height of the
+    // log's horizontal scrollbar, with a scroll event: logs.js must not take that event for the reader scrolling back.
+    // Both logs are at their end before that too: the metrics above them load after the pane opens and take room, and
+    // a log made shorter stays on its newest line, with no new line needed to move it there.
+    const oscTails = () => page.evaluate(() => [...document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelectorAll(".logs-body")].map((b) => ({
+      lines: b.querySelectorAll(".logs-line").length, top: Math.round(b.scrollTop), client: b.clientHeight, height: b.scrollHeight, atEnd: b.scrollTop + b.clientHeight >= b.scrollHeight - 4 })));
+    await page.waitForFunction(() => { const b = document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body"); return b.scrollHeight > b.clientHeight + 40; }, null, { timeout: 10000 }).catch(timedOut);
+    const tailsBefore = await oscTails();
+    await openPane("logs");
+    await twoFrames(page);
+    await openPane("debug");
+    await page.waitForFunction((n) => document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body").querySelectorAll(".logs-line").length > n, tailsBefore[0]?.lines ?? 0, { timeout: 10000 }).catch(timedOut);
+    await twoFrames(page);
+    const tailsAfter = await oscTails();
+    check("the Debug pane's OSC logs still follow their newest line after another pane was shown and the Debug pane shown again",
+      tailsBefore.length === 2 && tailsBefore[0].height > tailsBefore[0].client + 40 && tailsBefore.every((t) => t.atEnd)
+        && tailsAfter.length === 2 && tailsAfter[0].lines > tailsBefore[0].lines && tailsAfter.every((t) => t.atEnd), JSON.stringify({ tailsBefore, tailsAfter }));
+    // And the player still scrolls a log back: a wheel over To SuperSonic lets go of its end, the log stays off its
+    // end while lines go on arriving (past the second in which a scroll counts as the player's, user-scroll.js), and
+    // follows again once scrolled back to its end. Within that second of a wheel the log is not moved to a new line
+    // (logs.js flush), so the last look is at a line drawn after it.
+    const toLog = await page.evaluate(() => { const r = document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    const toLines = (n) => page.waitForFunction((n) => document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body").querySelectorAll(".logs-line").length > n, n, { timeout: 10000 }).catch(timedOut);
+    await page.mouse.move(toLog.x, toLog.y);
+    await page.mouse.wheel(0, -300);
+    await page.waitForFunction(() => { const b = document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body"); return b.scrollTop + b.clientHeight < b.scrollHeight - 4; }, null, { timeout: 5000 }).catch(timedOut);
+    const tailBack = (await oscTails())[0];
+    await page.waitForTimeout(1200);
+    await toLines((await oscTails())[0].lines);
+    await twoFrames(page);
+    const tailHeld = (await oscTails())[0];
+    for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 100000); await page.waitForTimeout(150); }   // back down to the end
+    await page.waitForTimeout(1200);
+    await toLines((await oscTails())[0].lines);
+    await twoFrames(page);
+    const tailDown = (await oscTails())[0];
+    check("the To SuperSonic log scrolled back with the wheel stays off its end as lines arrive, and follows again once scrolled to its end",
+      !tailBack.atEnd && tailHeld.lines > tailBack.lines && !tailHeld.atEnd && tailDown.lines > tailHeld.lines && tailDown.atEnd, JSON.stringify({ tailBack, tailHeld, tailDown }));
     await openPane("insight");
     await page.waitForFunction(() => window.sonicPi.processTree().length > 0, null, { timeout: 30000 }).catch(timedOut);
     await settled(page);

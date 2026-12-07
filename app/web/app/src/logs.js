@@ -12,6 +12,8 @@
 // so what happened before it was opened is there to read when it is: while
 // hidden its lines wait in memory, the last MAX_LINES of them (a rolling
 // window, never the whole session), and nothing is drawn until it is shown.
+import { userScrolling } from "./user-scroll.js";
+
 const MAX_LINES = 5000;
 const TRIM_AT = MAX_LINES + 500;   // waiting lines are trimmed in batches, not one shift per line
 
@@ -66,10 +68,20 @@ export function createLogs(root, names, { shown = true } = {}) {
         getSelection().selectAllChildren(body);
       }
     });
-    const source = { pane, body, pending: [], lines: 0, following: true };
+    const source = { pane, body, pending: [], lines: 0, following: true, byPlayer: userScrolling(body) };
+    // The log follows its newest line until the player scrolls it back, and follows again once scrolled to its end.
+    // A scroll that is not the player's (user-scroll.js: the browser putting a hidden log's position back as it is
+    // shown again, a log made shorter by the panes around it) does not let go of the end: the log is put back there.
     body.addEventListener("scroll", () => {
-      if (body.clientHeight) source.following = body.scrollTop + body.clientHeight >= body.scrollHeight - 4;
-    });
+      if (!body.clientHeight) return;   // hidden
+      const atEnd = body.scrollTop + body.clientHeight >= body.scrollHeight - 4;
+      if (!atEnd && source.following && !source.byPlayer()) { body.scrollTop = body.scrollHeight; return; }
+      source.following = atEnd;
+    }, { passive: true });
+    // A following log made shorter (the panes round it resized, the Debug pane's metrics loading above it) stays on
+    // its newest line: the browser leaves the scroll position as it was, with no scroll event, and the log may get no
+    // new line to move it.
+    new ResizeObserver(() => { if (source.following && !source.byPlayer()) body.scrollTop = body.scrollHeight; }).observe(body);
     pane.appendChild(body);
     root.appendChild(pane);
     sources.set(name, source);
@@ -127,7 +139,9 @@ export function createLogs(root, names, { shown = true } = {}) {
       s.pending = [];
       s.body.appendChild(lines);
       for (; s.lines > MAX_LINES; s.lines--) s.body.firstChild.remove();
-      if (s.following) s.body.scrollTop = s.body.scrollHeight;
+      // not just after the player's wheel, touch, key or press in the log: setting scrollTop stops a scroll the
+      // browser is animating, whose first frames are still at the end (main.js drawPane)
+      if (s.following && !s.byPlayer()) s.body.scrollTop = s.body.scrollHeight;
     }
   }
 
