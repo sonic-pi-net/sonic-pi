@@ -128,7 +128,11 @@ if (-not (Test-Path $VsWhere)) { Die 'no vswhere: install Visual Studio with the
 $VsPath = & $VsWhere -latest -prerelease -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1
 if (-not $VsPath) { Die 'no Visual Studio with the C++ tools' }
 $VcVars = Join-Path $VsPath 'VC\Auxiliary\Build\vcvarsall.bat'
-$HostArch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64') { 'arm64' } else { 'x64' }
+# The machine's architecture, not this PowerShell's, from the machine's own PROCESSOR_ARCHITECTURE (the registry's).
+# On Arm64 Windows an x64 PowerShell (Git Bash starts one) is told it is on an x64 machine: its own
+# PROCESSOR_ARCHITECTURE is AMD64, and .NET's OSArchitecture is X64 there too. Going by those, the script took the
+# machine for x64 and ran no arm64 test.
+$HostArch = if ([Environment]::GetEnvironmentVariable('PROCESSOR_ARCHITECTURE', 'Machine') -eq 'ARM64') { 'arm64' } else { 'x64' }
 
 $Version = (Select-String -Path (Join-Path $Here 'Cargo.toml') -Pattern '^version = "(.*)"$' | Select-Object -First 1).Matches[0].Groups[1].Value
 if (-not $Version) { Die "no version in $Here\Cargo.toml" }
@@ -472,7 +476,7 @@ Write-Host "built $Bundle ($($Arch -join ', ')): page $(& $size $p), samples $(&
 if ($NoticeCheck) {
     foreach ($a in $Arch) {
         if (-not ($a -eq $HostArch -or $HostArch -eq 'arm64')) {
-            Write-Host "the editor's notice was not checked for $($a): this PowerShell is an $HostArch one, so the script runs no $a code"
+            Write-Host "the editor's notice was not checked for $($a): this machine is $HostArch, which can't run $a code"
             continue
         }
         Step "the editor's notice, in the test host for $a"
