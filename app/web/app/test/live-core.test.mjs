@@ -233,6 +233,37 @@ test("a run whose first synth's synthdef failed to load starts, and sends that s
   core.stop();
 });
 
+// deps.send returns false when the engine's ring had no room for a bundle and the bundle was dropped (live-worker.js:
+// OscChannel#send refused it with REASON_RING_FULL). LiveCore counts those. takeDropped() gives the page the count,
+// a second of the engine's clock apart at most: the drops since the count it last gave, and the drops since the core
+// was made. The page shows one error for each count (sonic_pi.js WorkerSession).
+test("takeDropped() gives how many bundles send() returned false for, since its last count and since the start, a second apart at most", { skip, timeout: 10000 }, async () => {
+  const loader = slowLoader(new Set(["sonic-pi-beep", "sonic-pi-mixer", "sonic-pi-basic_mixer", "sonic-pi-fx_scope_out"]));
+  let room = true, refused = 0;
+  const { core, advance } = await session(loader, null, { send: () => { if (!room) refused++; return room; } });
+  const eighths = (n) => { for (let i = 0; i < n; i++) { advance(0.125); core.tick(); } };
+  await core.run("live_loop :keep do\n  play 60\n  sleep 0.125\nend");
+  eighths(4);
+  assert.equal(core.takeDropped(), null, "every bundle so far was sent");
+
+  room = false;
+  eighths(4);
+  const first = refused;
+  assert.ok(first > 0, "send() has returned false for some bundles");
+  assert.deepEqual(core.takeDropped(), [first, first]);
+
+  eighths(4);
+  assert.ok(refused > first, "and for more, half a second later");
+  assert.equal(core.takeDropped(), null, "half a second after the last count: nothing is given");
+  eighths(4);
+  assert.deepEqual(core.takeDropped(), [refused - first, refused], "a second after it: the drops since, and the drops in all");
+
+  room = true;
+  eighths(16);
+  assert.equal(core.takeDropped(), null, "no bundle dropped since the last count");
+  core.stop();
+});
+
 test("a Run after the clock has moved on with nothing playing starts now, not held back by the move", { skip, timeout: 10000 }, async () => {
   // A phone, 2026-09-28: the audio away for six seconds, the engine rebuilt on the tap, and its clock six seconds on.
   // The rebuilt engine's first word (its controllers) is a cue, which ticks the idle core on the clock from before;

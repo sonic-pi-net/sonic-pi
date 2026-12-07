@@ -792,9 +792,12 @@ export class WorkerSession {
       : (own[0] ?? bad[0]).problem);
   }
 
-  #batch({ records, table, heap, perf, started, host, running, t0 }) {
+  #batch({ records, table, heap, perf, started, host, running, t0, dropped }) {
     this.#t0 ??= t0 ?? null;
     if (perf) addPerf(this.perf, perf);
+    // bundles the engine's ring had no room for (LiveCore#takeDropped): [since the last count, since the session
+    // began]. The plugin shows the same error (instance.cpp logSendsDropped).
+    if (dropped) this.#on.error?.({ class: "LoadError", message: `${dropped[0]} ${dropped[0] === 1 ? "message" : "messages"} to SuperSonic dropped: its ring buffer was full (${dropped[1]} since start)` });
     if (host) for (const [address, number, name] of host) this.#on.host?.(address, number, name);
     if (records) {
       const view = new DataView(records.buffer, records.byteOffset, records.byteLength);

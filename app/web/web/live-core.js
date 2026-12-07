@@ -78,7 +78,8 @@ export class LiveCore {
    * @param runtime loadRuntime's
    * @param deps
    *   now(): the engine's clock, in NTP seconds
-   *   send(bundle): a sound's OSC bundle (a Uint8Array of its own) for the engine
+   *   send(bundle): a sound's OSC bundle for the engine, in a Uint8Array with a buffer nothing else uses. Returns
+   *     false when the engine's ring had no room for the bundle and it was dropped (takeDropped counts those)
    *   loader: what bundles need loaded, the Bridge's way (synthDef, synthDefReady,
    *     loadBuffer, bufferReady, bufferLoaded, freeBuffer)
    *   record(bytes): one record's OSC message, for the page (a view: copy it to keep it)
@@ -405,8 +406,24 @@ export class LiveCore {
     // with_fx block's groups, a loop moving) has no time to be late for
     const v = new DataView(bundle.buffer, bundle.byteOffset, bundle.byteLength), secs = v.getUint32(8);
     if (secs) countHeadroom(this.perf, secs + v.getUint32(12) / 4294967296, this.#deps.now());
-    this.#deps.send(bundle);
+    if (this.#deps.send(bundle) === false) this.#dropped++;
     if (starts) this.#deps.started?.();
+  }
+
+  // The bundles deps.send returned false for, the count takeDropped() last gave, and the engine's clock then.
+  #dropped = 0; #droppedGiven = 0; #droppedGivenAt = -Infinity;
+
+  /**
+   * The bundles the engine's ring had no room for, for the page to show as one error: [the drops since the count
+   * this last gave, the drops since the core was made]. null when no bundle has been dropped since that count, or
+   * when it was given less than a second of the engine's clock ago.
+   */
+  takeDropped(now = this.#deps.now()) {
+    if (this.#dropped === this.#droppedGiven || now - this.#droppedGivenAt < 1) return null;
+    const count = [this.#dropped - this.#droppedGiven, this.#dropped];
+    this.#droppedGiven = this.#dropped;
+    this.#droppedGivenAt = now;
+    return count;
   }
 
   #host([address, number, name]) {

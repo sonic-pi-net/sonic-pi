@@ -164,6 +164,8 @@ function flush() {
   }
   if (host.length) { msg.host = host; host = []; }
   if (started) { msg.started = started; started = 0; }
+  const dropped = core.takeDropped();
+  if (dropped) msg.dropped = dropped;
   postMessage(msg, transfer);
 }
 // after the tick that asked, once it has counted itself
@@ -263,9 +265,18 @@ function padDevices(bytes) {
 
 const loader = new RemoteLoader();
 let core = null, channel = null;
+// OscChannel#lastRefusal after a send the ring had no room for (Clockwork's REASON_RING_FULL, js/lib/clockwork_sys.js)
+const RING_FULL = "ring full";
 const deps = {
   now,
-  send: (bundle) => { if (!channel.send(bundle)) postMessage({ type: "error", error: "the engine did not take a bundle (its ring is full?)" }); },
+  // false when the engine's ring had no room for the bundle: the core counts those, and flush() gives the page the
+  // count (LiveCore#takeDropped). A bundle refused for another reason is reported as it happens.
+  send: (bundle) => {
+    if (channel.send(bundle)) return true;
+    if (channel.lastRefusal === RING_FULL) return false;
+    postMessage({ type: "error", error: `the engine did not take a bundle: ${channel.lastRefusal}` });
+    return true;
+  },
   loader,
   record: (bytes) => { records.push(bytes.slice()); recordBytes += bytes.length; },
   host: (address, number, name) => host.push([address, number, name]),

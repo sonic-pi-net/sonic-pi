@@ -403,6 +403,13 @@ struct SpInstance final : AssetLoader
     std::atomic<uint64_t> midiDropped{ 0 };
     std::atomic<bool> loggedMidiDropped{ false };
 
+    // The messages to the engine that SuperSonic refused because the engine's queue was full: heard() counts them
+    // and logSendsDropped() shows the count. Both run on the Engine's reply thread (Engine::replies), or on the
+    // render thread when offline. sendsDroppedShown is the count the last error gave, and sendsDroppedShownAt is the
+    // audio time of that error (now()), or less than 0 before the first.
+    uint32_t sendsDropped = 0, sendsDroppedShown = 0;
+    double sendsDroppedShownAt = -1.0;
+
     // What an editor that opens later is told of what came before it (sp_instance_earlier): the Log pane's lines and
     // cues, the System log's, and the starts of the threads still running, so that their lines keep their names. Each
     // carries its place in what this instance has said (instance.h), as does everything said live that could be kept,
@@ -574,6 +581,21 @@ struct SpInstance final : AssetLoader
                 : "MIDI out isn't working: the host hasn't connected the plugin's MIDI output.");
     }
 
+    // Shows the player how many messages to the engine were dropped because the engine's queue was full (heard()
+    // counts them): one error a second of audio at most, giving the drops since the last error and the drops since
+    // the instance started. Engine::afterReplies calls it.
+    void logSendsDropped()
+    {
+        if (sendsDropped == sendsDroppedShown) return;
+        const double time = now();
+        if (sendsDroppedShownAt >= 0.0 && time - sendsDroppedShownAt < 1.0) return;
+        const uint32_t dropped = sendsDropped - sendsDroppedShown;
+        error(std::to_string(dropped) + (dropped == 1 ? " message" : " messages")
+              + " to SuperSonic dropped: its ring buffer was full (" + std::to_string(sendsDropped) + " since start)");
+        sendsDroppedShown = sendsDropped;
+        sendsDroppedShownAt = time;
+    }
+
     // A program's MIDI, out through the engine, as the web's page sends it (main.js midiSend): the record's message
     // as "/clockwork/midi/out/<kind> <port> <channel> <values…>", for the engine to hold to the moment it should
     // sound ("/clockwork/schedule <time> <the message>"). The engine gives a send for the host's port back to the
@@ -702,6 +724,7 @@ struct SpInstance final : AssetLoader
             if (!isOffline && engineDown.load(std::memory_order_acquire) && !restartPosted.exchange(true)) stopForRestart();
             sayClock(false);
             if (transportGiven.load(std::memory_order_relaxed) && !hostSaid.load()) timelineMoved();
+            logSendsDropped();
             logMidiDropped();
         });
         // A live instance is in the group every instance in this process is in. An offline one is in the group it
@@ -1125,6 +1148,15 @@ struct SpInstance final : AssetLoader
                 timelineMoved();
             else if (m.address.rfind(MIDI_IN, 0) == 0) midiIn(m);
             else if (m.address.rfind(PAD_IN, 0) == 0 || m.address == PAD_DEVICES) padIn(m);
+            else if (m.address == "/clockwork/error" && m.strArg(1) == "ring full")
+            {
+                // /clockwork/error <address> "ring full" <generation>: SuperSonic had no room in the engine's queue
+                // for a message this instance sent, and dropped it (Commands::sendOn; the reason is Clockwork's
+                // CLOCKWORK_REFUSED_FULL). A program that floods the engine has thousands refused, so they are
+                // counted here and logSendsDropped() shows the count.
+                sendsDropped++;
+                if (m.strArg(0) == "/supersonic/piano/wavetable") pianoAnswered(Answer::Refused, m.strArg(1));
+            }
             else if (m.address == "/clockwork/error" || m.address == "/clockwork/debug")
             {
                 std::string text;

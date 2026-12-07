@@ -802,6 +802,34 @@ fn a_synth_with_no_synthdef_file_shows_one_error() {
     );
 }
 
+/// The engine takes its messages from a queue of 2 MiB, which it empties as it renders each block
+/// (clockwork/src/sandbox/sandbox_client.cpp). When a program sends more than the queue holds between two blocks,
+/// SuperSonic refuses each message there is no room for and answers it with /clockwork/error <address> "ring full".
+/// The player is shown one error for the messages refused in the same second, giving how many, and the log has no
+/// line for each.
+#[test]
+fn messages_refused_because_the_engine_queue_is_full_show_one_error_giving_how_many() {
+    let instance = offline();
+    render_until_loaded(&instance);
+    let heard = listening(&instance);
+    // 60000 /n_set bundles for one note, all sent before the next block is rendered
+    instance.run("s = synth :sine, note: 60, sustain: 20\n60000.times { control s, note: 61 }\n");
+    render(&instance, seconds(0.5));
+    deaf(&instance);
+    let shown: Vec<String> = errors(&heard).into_iter().filter(|e| e.contains("dropped")).collect();
+    assert_eq!(shown.len(), 1, "one error for the messages refused in the same second: {shown:?}");
+    let dropped: u32 = shown[0].split(' ').next().and_then(|n| n.parse().ok()).unwrap_or(0);
+    assert!(dropped > 1, "the error starts with how many were dropped: {shown:?}");
+    assert_eq!(shown[0], format!("{dropped} messages to SuperSonic dropped: its ring buffer was full ({dropped} since start)"));
+    // keep() stores the engine's lines as SAYS_LOG
+    let each: Vec<String> = heard.0.lock().unwrap().iter()
+        .filter(|(kind, _)| *kind == sonic_pi_plugin::instance::SAYS_LOG)
+        .map(|(_, line)| String::from_utf8_lossy(line).into_owned())
+        .filter(|line| line.contains("ring full"))
+        .collect();
+    assert!(each.is_empty(), "no line for each refused message: {} lines, the first {:?}", each.len(), each.first());
+}
+
 /// Loaded, but with external synths off (the Preferences' Enable external synths, or use_external_synths), it is
 /// silent, and the error says what to turn on.
 #[test]
