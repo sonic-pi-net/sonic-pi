@@ -10,6 +10,7 @@
 // it says so and points at the link or the file, rather than show a code too dense to scan.
 import { icon } from "./icons.js";
 import { qrCode } from "./share.js";
+import { saveFile } from "./file-dialogs.js";
 
 const SCAN_MIN = 3;  // CSS px a module needs to be read off a screen by a phone's camera: finer, the panel says to make it larger
 
@@ -19,7 +20,7 @@ const SCAN_MIN = 3;  // CSS px a module needs to be read off a screen by a phone
  * a QR code), save() (saves it as a file: its name, or null when put off), fileKind (".txt", ".sonicpi"), about (what
  * it is and what its file opens in), fields ({ name, nameMax, set(name,
  * description) }, and a set's description and descriptionMax: given in the panel above the actions; the name is its
- * file's) }.
+ * file's) }. save(name, blob) saves a QR code's image (file-dialogs.js's saveFile unless given).
  */
 // the link's two ways side by side, then its QR code, then its file
 const ACTS = [
@@ -29,7 +30,7 @@ const ACTS = [
   ["file", "download", "Save file", (s) => `Save it as a ${s.fileKind} file`],
 ];
 
-export function createShareMenu({ button, menu, scopes, clipboard, ready = null }) {
+export function createShareMenu({ button, menu, scopes, clipboard, ready = null, save = saveFile }) {
   // what the links need (share.js loadShareCodec), fetched as a pointer or the focus reaches the button: in long
   // before a tap lands, and the menu opens once it is (its link is written as it opens)
   for (const type of ["pointerover", "pointerdown", "focus"]) button.addEventListener(type, () => { ready?.()?.catch?.(() => {}); }, { passive: true });
@@ -226,16 +227,11 @@ export function createShareMenu({ button, menu, scopes, clipboard, ready = null 
       const bigger = el("button", fine ? "sm-save primary" : "sm-save", large ? "Smaller" : "Larger");
       bigger.setAttribute("aria-pressed", String(large));
       bigger.addEventListener("click", () => { large = !large; draw(); menu.querySelector(".sm-qr-buttons .sm-save")?.focus(); });
-      const save = el("button", "sm-save", "Save the image");
-      save.addEventListener("click", () => drawQR(qr, 8).toBlob((blob) => {   // for printing: 8 pixels a module, whatever the screen
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = `sonic-pi-${s.title.replace(/[^\w-]+/g, "-")}.png`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      }));
+      const image = el("button", "sm-save", "Save the image");
+      // for printing: 8 pixels a module, whatever the screen
+      image.addEventListener("click", () => drawQR(qr, 8).toBlob((blob) => save(`sonic-pi-${s.title.replace(/[^\w-]+/g, "-")}.png`, blob)));
       const buttons = el("div", "sm-qr-buttons");
-      buttons.append(bigger, save);
+      buttons.append(bigger, image);
       detailOf.append(buttons);
       // larger: the height the screen leaves once the rest of the panel has its own, and the panel as wide as that
       let size = view.clientWidth;

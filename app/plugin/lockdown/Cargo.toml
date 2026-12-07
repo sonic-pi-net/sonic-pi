@@ -12,20 +12,21 @@ publish = false
 
 [dependencies]
 raw-window-handle = "0.6"
+# the answers to the page when it saves or opens a file (src/files.rs)
+serde_json = "1"
 wry = "0.57"
 
 [target.'cfg(target_os = "macos")'.dependencies]
+# the main queue, where a file the page saves or opens waits for its dialog (src/files.rs), and MainThreadBound
+dispatch2 = "0.3"
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSObject", "NSSet", "NSString"] }
 objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "WKPreferences", "WKWebViewConfiguration"] }
 
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell"] }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 windows-core = "0.62"
-
-[dev-dependencies]
-serde_json = "1"
 
 # For the test's parent window and run loop. The window is never shown, so the test doesn't take the screen or focus.
 [target.'cfg(target_os = "macos")'.dev-dependencies]
@@ -45,4 +46,10 @@ harness = false
 name = "dropped"
 path = "tests/dropped.rs"
 # Its own main(), as outbound has: WebView2 must be created and run on the main thread.
+harness = false
+
+[[test]]
+name = "files"
+path = "tests/files.rs"
+# Its own main(), as outbound has: WebKit and WebView2 must be created and run on the main thread.
 harness = false

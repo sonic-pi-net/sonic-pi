@@ -101,9 +101,13 @@ fn main() {
         );
         println!("cargo:rustc-link-lib=framework=AppKit");
         println!("cargo:rustc-link-lib=framework=AudioToolbox");
+        // UTType, for the kinds of file the page's Open dialog shows (core/mac.mm)
+        println!("cargo:rustc-link-lib=framework=UniformTypeIdentifiers");
     } else {
         compile(cc::Build::new().cpp(true).std("c++17").file("core/win.cpp"), "sp_win");
         println!("cargo:rustc-link-lib=dylib=user32");
+        // CoCreateInstance and CoTaskMemFree, for the Save dialog (core/win.cpp)
+        println!("cargo:rustc-link-lib=dylib=ole32");
     }
 
     let flags = front();

@@ -11,6 +11,7 @@
 // customised from its row. A sheet over the page, as the Info card is.
 import { DEFS, DEF, GROUPS, PRESETS, MODES, parseIni, serializeIni } from "./shortcuts.js";
 import { icon } from "./icons.js";
+import { saveFile, filePicker } from "./file-dialogs.js";
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -28,8 +29,9 @@ const button = (cls, text, title) => {
 /**
  * keys: createShortcuts(); unavailable: { id: why } for commands the web
  * build lacks; standalone: installed as an app, where the browser keeps no keys.
+ * save(name, blob) saves the exported shortcuts (file-dialogs.js's saveFile unless given).
  */
-export function createShortcutEditor({ keys, unavailable = {}, standalone = false, toast = () => {} }) {
+export function createShortcutEditor({ keys, unavailable = {}, standalone = false, toast = () => {}, save = saveFile }) {
   const state = { query: "", byKey: null, listening: false, show: "all", recording: null, clash: null, hint: null, confirmReset: false };
   const fmt = (chord) => keys.format(chord);
   const name = (id) => DEF.get(id).desc;
@@ -467,24 +469,17 @@ export function createShortcutEditor({ keys, unavailable = {}, standalone = fals
     if (state.listening) say("Press the keys to find what is on them");
   });
   byKeyChip.addEventListener("click", () => { state.byKey = null; render(); byKeyBtn.focus(); });
-  importBtn.addEventListener("click", () => file.click());
-  file.addEventListener("change", async () => {
-    const f = file.files[0];
-    if (!f) return;
+  // the file is picked in the browser's Open dialog, or in the plugin's (file-dialogs.js)
+  importBtn.addEventListener("click", filePicker(file, async (f) => {
     const { base, keys: imported } = parseIni(await f.text());
-    file.value = "";
     keys.setCustom({ base: base ?? "mac", keys: imported });   // native's import: a file naming no base is on Mac
     keys.setMode("custom");
     const n = Object.keys(imported).length;
     toast(`imported ${f.name}: ${presetName(base ?? "mac")} with ${n} change${n === 1 ? "" : "s"}`);
-  });
+  }, (why) => toast(`the file could not be read: ${why}`)));
   exportBtn.addEventListener("click", () => {
     const custom = keys.mode === "custom" ? keys.custom : { base: keys.mode, keys: {} };
-    const a = el("a");
-    a.href = URL.createObjectURL(new Blob([serializeIni(custom)], { type: "text/plain" }));
-    a.download = "sonic-pi-shortcuts.ini";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    save("sonic-pi-shortcuts.ini", new Blob([serializeIni(custom)], { type: "text/plain" }));
   });
 
   // up and down move between the keys, as native's tree does

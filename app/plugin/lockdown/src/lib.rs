@@ -16,6 +16,8 @@
 //! - On Windows, all of WebView2's traffic goes to a proxy that refuses connections, WebRTC may connect only through
 //!   that proxy, and a request filter answers every request not in ALLOWED with a 403. WebView2 lists only fake
 //!   microphones and cameras, and reads only fake audio from a microphone (win.rs).
+//! - The files the page saves and opens go through the plugin, which shows the system's Save and Open dialogs
+//!   (files.rs). Every download is refused.
 //!
 //! Only add to ALLOWED with a comment giving the reason. The unit test below checks the exact list, so a new entry
 //! needs a test change too. tests/outbound.rs creates a real web view and checks that none of 21 ways of connecting
@@ -42,6 +44,9 @@ use win as platform;
 mod dropped;
 #[cfg(windows)]
 pub use dropped::{FILES_MESSAGE, files_from_page};
+// The files the page saves and opens, through the system's dialogs, which the plugin shows (files.rs).
+mod files;
+pub use files::{Dialog, NAME_HEADER, Picked};
 
 /// The plugin's own URL scheme, which the page's files are served under. On macOS wry serves it. On Windows wry would
 /// turn it into an https:// address with a domain name, so win.rs registers it with WebView2 itself and serves it.
@@ -49,6 +54,13 @@ pub const SCHEME: &str = "sonic-pi";
 
 /// The URL of the page's own files.
 pub const PAGE: &str = "sonic-pi://app/";
+
+/// Where the page sends a file it saves, in a POST, with the file's name and size in the query (files.rs). Under
+/// /__plugin/, with the plugin's other addresses, which are none of the page's files.
+pub const SAVE: &str = "sonic-pi://app/__plugin/save";
+
+/// Where the page asks for a file to open, in a POST, with the kinds of file it takes in the query (files.rs).
+pub const OPEN: &str = "sonic-pi://app/__plugin/open";
 
 /// The prefix of blob URLs the page creates: blob: followed by the page's origin.
 const BLOB: &str = "blob:sonic-pi://app/";
@@ -81,7 +93,9 @@ pub const CSP: &str = "default-src sonic-pi: blob: data: 'unsafe-inline' 'wasm-u
 /// Creates the page's web view as a child of `parent`, with every defence in place, and loads `url`, which must be one
 /// of the page's own. `serve` answers requests for the page's files. `log` gets each navigation and request the
 /// defences refuse, and on Windows a line as each step of starting WebView2 starts and ends, with the time it took.
-/// `webview2_folder` is WebView2's data folder on Windows; WebKit on macOS keeps its own.
+/// `webview2_folder` is WebView2's data folder on Windows; WebKit on macOS keeps its own. `ask` is asked to show the
+/// system's Save or Open dialog for each file the page saves or opens (files.rs), one at a time, and picks the Picked
+/// it is given when the dialog closes.
 ///
 /// Give the builder no URL, HTML or custom protocol of its own: create() adds the page's. New windows need no handler:
 /// wry denies every new-window request when none is set, on both platforms. Err: no web view is created.
@@ -92,11 +106,12 @@ pub fn create(
     serve: impl Fn(Request<Vec<u8>>) -> Response<Cow<'static, [u8]>> + Send + Sync + 'static,
     log: impl Fn(&str) + Clone + 'static,
     webview2_folder: Option<&Path>,
+    ask: impl FnMut(Dialog<'_>, Picked) + 'static,
 ) -> Result<WebView, String> {
     if !allowed(url) {
         return Err(format!("{url} is not one of the page's own"));
     }
-    let refused = log.clone();
+    let (refused, refused_download) = (log.clone(), log.clone());
     let builder = builder
         .with_navigation_handler(move |url| {
             let ours = allowed(&url);
@@ -105,8 +120,13 @@ pub fn create(
             }
             ours
         })
-        .with_permission_handler(permission);
-    platform::create(builder, parent, url, serve, log, webview2_folder)
+        .with_permission_handler(permission)
+        // the page saves its files through the plugin (files.rs), never as downloads
+        .with_download_started_handler(move |url, _| {
+            refused_download(&format!("refused a download of {}", shown(&url)));
+            false
+        });
+    platform::create(builder, parent, url, serve, files::Files::new(ask, log.clone()), log, webview2_folder)
 }
 
 /// The answer to the page's request for a permission. It may read the clipboard, for the editor's paste: WebView2 asks

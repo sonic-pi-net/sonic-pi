@@ -70,6 +70,12 @@ unsafe extern "C" {
     fn sp_monitor_full_screen(monitor: *mut c_void, on: c_int) -> c_int;
     fn sp_monitor_is_full_screen(monitor: *mut c_void) -> c_int;
     fn sp_own_path() -> *const c_char;
+    // The system's Save dialog, suggesting `name`, and its Open dialog, for files whose extension is one of `kinds`
+    // (one to a line; none: any file), over the window the page of `monitor`'s editor is in (mac.mm, win.cpp).
+    // `chosen` is called once, with `context`, when the dialog closes: with the path picked, in UTF-8 on Windows, or
+    // with null when it was cancelled.
+    fn sp_save_dialog(monitor: *mut c_void, name: *const c_char, chosen: unsafe extern "C" fn(*mut c_void, *const c_char), context: *mut c_void);
+    fn sp_open_dialog(monitor: *mut c_void, kinds: *const c_char, chosen: unsafe extern "C" fn(*mut c_void, *const c_char), context: *mut c_void);
     fn sp_home_folder() -> *const c_char;
     fn sp_instance_run(instance: *mut RawInstance, code: *const c_char, group: c_int);
     fn sp_instance_stop(instance: *mut RawInstance, midi_all_notes_off: c_int);
@@ -330,6 +336,40 @@ fn webview2_folder_in(os: &str, local: Option<&Path>) -> Option<PathBuf> {
 /// A line for the plugin's file log (filelog.rs): editor `id`'s, or the plugin's own for 0.
 fn log(id: u32, line: &str) {
     if id == 0 { filelog::instance_line(0, line) } else { filelog::editor_line(id, line) }
+}
+
+/// Shows the system's Save or Open dialog for the page (lockdown::create's `ask`), over the window the page of
+/// `mailbox`'s editor is in, and picks `picked` when the dialog closes: the path picked, or None when it was cancelled.
+/// With no editor nothing is shown, and `picked` is dropped, which the lockdown takes as a dialog cancelled.
+fn show_dialog(mailbox: &Mailbox, dialog: lockdown::Dialog<'_>, picked: lockdown::Picked) {
+    unsafe extern "C" fn chosen(context: *mut c_void, path: *const c_char) {
+        fence((), || {
+            // SAFETY: `context` is the Picked show_dialog boxed, given back here once.
+            let picked = unsafe { Box::from_raw(context.cast::<lockdown::Picked>()) };
+            // SAFETY: `path` is null or the dialog's C string, alive for the call.
+            let path = (!path.is_null()).then(|| unsafe { CStr::from_ptr(path) });
+            #[cfg(target_os = "macos")]
+            let path = path.map(|path| PathBuf::from(<OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(path.to_bytes())));
+            #[cfg(windows)]
+            let path = path.map(|path| PathBuf::from(path.to_string_lossy().into_owned()));
+            picked.pick(path);
+        })
+    }
+    let editor = mailbox.editor.load(Ordering::Acquire);
+    let text = match dialog {
+        lockdown::Dialog::Save { name } => name.replace('\0', ""),
+        lockdown::Dialog::Open { kinds } => kinds.join("\n"),
+    };
+    let (false, Ok(text)) = (editor.is_null(), CString::new(text)) else { return };
+    let context = Box::into_raw(Box::new(picked)).cast::<c_void>();
+    // SAFETY: on the editor's thread, where the lockdown asks, while the editor lives; the dialog calls `chosen` once.
+    unsafe {
+        let monitor = (*editor).monitor;
+        match dialog {
+            lockdown::Dialog::Save { .. } => sp_save_dialog(monitor, text.as_ptr(), chosen, context),
+            lockdown::Dialog::Open { .. } => sp_open_dialog(monitor, text.as_ptr(), chosen, context),
+        }
+    }
 }
 
 /// No panic may unwind into the host.
@@ -729,7 +769,13 @@ fn attach(parent: *mut c_void, width: u32, height: u32, instance: *mut RawInstan
         })
     };
     let url = format!("{}code.html", lockdown::PAGE);
-    let webview = lockdown::create(builder, &HostView(host), &url, page_files, move |line| log(id, line), webview2_folder().as_deref())?;
+    // the system's Save and Open dialogs, for the files the page saves and opens
+    let for_dialogs = mailbox.clone();
+    let ask = move |dialog: lockdown::Dialog<'_>, picked: lockdown::Picked| {
+        let mailbox = &for_dialogs;
+        fence((), move || show_dialog(mailbox, dialog, picked))
+    };
+    let webview = lockdown::create(builder, &HostView(host), &url, page_files, move |line| log(id, line), webview2_folder().as_deref(), ask)?;
     // Windows: the files the page hands over when they are dropped on it, with the paths WebView2 has for them, kept
     // as macOS keeps a drop's for the page to ask for by name (page_message droppedPaths). The page hands them over
     // just before it asks. Without this the editor still opens: files dropped on it go in as they would in a browser.

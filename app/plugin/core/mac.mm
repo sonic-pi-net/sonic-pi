@@ -14,6 +14,7 @@
 // as its own (Reaper's Space its transport, Escape closing the window). So the
 // plugin claims only keys it uses, as VST3 asks.
 #import <AppKit/AppKit.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <WebKit/WebKit.h>
 #import <objc/runtime.h>
 #include <dispatch/dispatch.h>
@@ -48,6 +49,7 @@ struct Monitor {
     NSWindow* full = nil;               // the page's window while it is full screen
     id activeToken = nil, inactiveToken = nil;            // the application coming forward and going back
     WKWebView* web = nil;              // ... and the page, away from the host's view
+    __weak NSSavePanel* dialog = nil;  // the page's Save or Open dialog, while it is a sheet on the page's window (showDialog)
     bool saidOffered = false, saidMonitored = false;
 };
 
@@ -305,7 +307,73 @@ Class fullScreenWindowClass()
     return made;
 }
 
+NSString* stringOf(const char* utf8)
+{
+    return [NSString stringWithUTF8String:utf8 ? utf8 : ""] ?: @"";
+}
+
 } // namespace
+
+// Shows `panel`, the system's Save or Open dialog for the page (show_dialog in lib.rs), and calls `chosen` once when it
+// closes, with `context`: with the path picked, or with null when it was cancelled. The dialog is a sheet on the window
+// the page is in, the host's or the plugin's full screen one, so it comes down from that window's top as a Mac
+// app's does, and the host's other windows go on working. Where the page has no window, or its window has a sheet
+// already, the dialog is a window of its own instead and stays until it is closed.
+static void showDialog(Monitor* monitor, NSSavePanel* panel, void (*chosen)(void*, const char*), void* context)
+{
+    __block bool closed = false;
+    void (^close)(NSModalResponse) = ^(NSModalResponse response) {
+        if (closed) return;
+        closed = true;
+        NSURL* url = response == NSModalResponseOK ? panel.URL : nil;
+        chosen(context, url.isFileURL ? url.fileSystemRepresentation : nullptr);
+    };
+    // Nothing AppKit raises is let out of the plugin: its caller is Rust, which an Objective-C exception aborts, and
+    // the host with it.
+    @try {
+        NSView* host = !monitor ? nil : monitor->full ? monitor->full.contentView : monitor->host;   // where the page is
+        NSWindow* window = host.window;
+        if (!window || window.attachedSheet) {
+            close([panel runModal]);
+            return;
+        }
+        monitor->dialog = panel;
+        [panel beginSheetModalForWindow:window completionHandler:close];
+    } @catch (NSException* e) {
+        sp_host_note([NSString stringWithFormat:@"the page's Save or Open dialog: %@", e.reason].UTF8String);
+        close(NSModalResponseCancel);
+    }
+}
+
+// The system's Save dialog, suggesting `name`, for a file the page saves. `opaque` is the editor's monitor.
+extern "C" void sp_save_dialog(void* opaque, const char* name, void (*chosen)(void*, const char*), void* context)
+{
+    @autoreleasepool {
+        NSSavePanel* panel = [NSSavePanel savePanel];
+        panel.nameFieldStringValue = stringOf(name);
+        panel.canCreateDirectories = YES;
+        showDialog(static_cast<Monitor*>(opaque), panel, chosen, context);
+    }
+}
+
+// The system's Open dialog, for one file the page opens. `kinds` are the extensions of the files that can be picked,
+// one to a line; with none, any file can be. `opaque` is the editor's monitor.
+extern "C" void sp_open_dialog(void* opaque, const char* kinds, void (*chosen)(void*, const char*), void* context)
+{
+    @autoreleasepool {
+        NSOpenPanel* panel = [NSOpenPanel openPanel];
+        panel.canChooseFiles = YES;
+        panel.canChooseDirectories = NO;
+        panel.allowsMultipleSelection = NO;
+        NSMutableArray<UTType*>* types = [NSMutableArray array];
+        for (NSString* kind in [stringOf(kinds) componentsSeparatedByString:@"\n"]) {
+            UTType* type = kind.length ? [UTType typeWithFilenameExtension:kind] : nil;
+            if (type) [types addObject:type];
+        }
+        if (types.count) panel.allowedContentTypes = types;
+        showDialog(static_cast<Monitor*>(opaque), panel, chosen, context);
+    }
+}
 
 // Full screen on or off, as the page asks. Non-zero: it is on.
 extern "C" int sp_monitor_full_screen(void* opaque, int on)
@@ -389,9 +457,12 @@ extern "C" void sp_monitor_remove(void* opaque)
     auto* monitor = static_cast<Monitor*>(opaque);
     if (!monitor) return;
     @try {
+        // a Save or Open dialog still open is closed as one cancelled: its page is going, and is answered first
+        NSSavePanel* dialog = monitor->dialog;
+        if (dialog.sheetParent) [dialog.sheetParent endSheet:dialog returnCode:NSModalResponseCancel];
         setFullScreen(monitor, false, false);   // the page goes back to the host's view, which is where it is taken from
     } @catch (NSException* e) {
-        sp_host_note([NSString stringWithFormat:@"full screen off, as the editor closes: %@", e.reason].UTF8String);
+        sp_host_note([NSString stringWithFormat:@"as the editor closes: %@", e.reason].UTF8String);
     }
     [NSEvent removeMonitor:monitor->token];
     delete monitor;

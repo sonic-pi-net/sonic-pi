@@ -23,6 +23,7 @@
 use std::borrow::Cow;
 use std::path::Path;
 
+use dispatch2::MainThreadBound;
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, msg_send, sel};
 use objc2_foundation::{NSObjectProtocol, NSSet, NSString};
@@ -31,19 +32,33 @@ use raw_window_handle::HasWindowHandle;
 use wry::http::{Request, Response};
 use wry::{WebView, WebViewBuilder, WebViewBuilderExtMacos};
 
-/// Creates the web view from locked_configuration(), with `serve` answering the plugin's scheme (through wry), and
-/// loads `url`.
+use crate::files::Files;
+
+/// Creates the web view from locked_configuration(), with `serve` answering the plugin's scheme (through wry) and
+/// `files` the files the page saves and opens (crate::files), and loads `url`.
 pub(crate) fn create(
     builder: WebViewBuilder<'_>,
     parent: &impl HasWindowHandle,
     url: &str,
     serve: impl Fn(Request<Vec<u8>>) -> Response<Cow<'static, [u8]>> + Send + Sync + 'static,
+    files: Files,
     _log: impl Fn(&str) + Clone + 'static,
     _webview2_folder: Option<&Path>,
 ) -> Result<WebView, String> {
+    let mtm = MainThreadMarker::new().ok_or("the web view must be created on the main thread")?;
+    // wry's handler may be sent between threads, and `files` may not: WebKit calls the handler on the main thread
+    let files = MainThreadBound::new(files, mtm);
     let webview = builder
         .with_webview_configuration(locked_configuration()?)
-        .with_custom_protocol(crate::SCHEME.to_owned(), move |_, request| serve(request))
+        .with_asynchronous_custom_protocol(crate::SCHEME.to_owned(), move |_, request, responder| {
+            let uri = request.uri().to_string();
+            match MainThreadMarker::new() {
+                Some(mtm) if crate::files::handles(request.method().as_str(), &uri) => {
+                    files.get(mtm).later(uri, request.into_body(), move |answer| responder.respond(answer));
+                }
+                _ => responder.respond(serve(request)),
+            }
+        })
         .build_as_child(parent)
         .map_err(|e| e.to_string())?;
     webview.load_url(url).map_err(|e| format!("the page could not be loaded: {e}"))?;

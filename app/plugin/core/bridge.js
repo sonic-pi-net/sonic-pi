@@ -66,6 +66,32 @@
       resolve(Array.isArray(paths) ? paths.map((p) => (typeof p === "string" ? p : "")) : []);
     },
     /**
+     * Saves `blob` as a file, suggesting `name` for it: the plugin asks where with the system's Save dialog and writes
+     * it there (lockdown's files.rs). Resolves to {saved: true, name}, with the name of the file it was saved as,
+     * {saved: false} when the dialog was cancelled, or {saved: false, error} when it couldn't be saved. The page's
+     * file-dialogs.js saves every file this way in the plugin. The bytes go as an ArrayBuffer, with their count: WebKit
+     * gives the plugin no bytes at all for a Blob, and the plugin saves a file only when every byte has arrived.
+     */
+    async save(name, blob) {
+      const bytes = await blob.arrayBuffer();
+      const r = await fetch(`/__plugin/save?name=${encodeURIComponent(name)}&size=${bytes.byteLength}`, { method: "POST", body: bytes });
+      return r.ok ? await r.json() : { saved: false, error: `the plugin answered ${r.status}` };
+    },
+    /**
+     * Asks for a file to open: the plugin shows the system's Open dialog and reads the file picked (lockdown's
+     * files.rs). `kinds` are the extensions of the files that can be picked (["txt", "rb"]); with none, any file can
+     * be. Resolves to the File, or to null when the dialog was cancelled. Rejects with an Error saying why when the
+     * file couldn't be read. The page's file-dialogs.js opens every file this way in the plugin.
+     */
+    async open(kinds = []) {
+      const r = await fetch(`/__plugin/open?kinds=${encodeURIComponent(kinds.join(","))}`, { method: "POST" });
+      if (r.status === 204) return null;
+      const name = r.headers.get("X-File-Name");
+      if (r.ok && name !== null) return new File([await r.arrayBuffer()], decodeURIComponent(name));
+      const said = await r.json().catch(() => null);
+      throw new Error(said?.error ?? `the plugin answered ${r.status}`);
+    },
+    /**
      * fn(kind, bytes) for each thing the instance says; what came before anyone listened is replayed to the first,
      * once this has returned, so fn may stop listening with what this returns.
      */

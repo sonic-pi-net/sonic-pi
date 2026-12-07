@@ -102,7 +102,7 @@ say({ t: 'ready' });
             let logged = logged.clone();
             move |line: &str| logged.borrow_mut().push(line.to_owned())
         };
-        let webview = match lockdown::create(builder, &parent, &url, serve, log, Some(&folder.join("WebView2"))) {
+        let webview = match lockdown::create(builder, &parent, &url, serve, log, Some(&folder.join("WebView2")), |_: lockdown::Dialog<'_>, picked: lockdown::Picked| drop(picked)) {
             Ok(webview) => webview,
             Err(why) => {
                 check("create the web view and add the lockdown", false, &why);
@@ -219,75 +219,6 @@ say({ t: 'ready' });
     }
 }
 
-/// The web view's parent window, which is never shown, and pump(), which handles the thread's messages for a while
-/// (as tests/outbound.rs has them).
 #[cfg(windows)]
-mod window {
-    use std::num::NonZeroIsize;
-    use std::time::{Duration, Instant};
-
-    use raw_window_handle::{HandleError, HasWindowHandle, RawWindowHandle, Win32WindowHandle, WindowHandle};
-    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
-    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-    use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DefWindowProcW, DispatchMessageW, MSG, PM_REMOVE, PeekMessageW, RegisterClassW, TranslateMessage, WINDOW_EX_STYLE,
-        WNDCLASSW, WS_OVERLAPPEDWINDOW,
-    };
-    use windows::core::w;
-
-    pub struct Parent(HWND);
-
-    unsafe extern "system" fn answer(window: HWND, message: u32, w: WPARAM, l: LPARAM) -> LRESULT {
-        unsafe { DefWindowProcW(window, message, w, l) }
-    }
-
-    impl Parent {
-        pub fn new() -> Parent {
-            // SAFETY: Win32 calls on this thread; the class name is a static string.
-            unsafe {
-                let instance = GetModuleHandleW(None).expect("this module");
-                let class = WNDCLASSW { lpfnWndProc: Some(answer), hInstance: instance.into(), lpszClassName: w!("SonicPiDroppedTest"), ..Default::default() };
-                RegisterClassW(&class);
-                let window = CreateWindowExW(
-                    WINDOW_EX_STYLE(0),
-                    w!("SonicPiDroppedTest"),
-                    w!("dropped files test"),
-                    WS_OVERLAPPEDWINDOW,
-                    0,
-                    0,
-                    800,
-                    600,
-                    None,
-                    None,
-                    Some(instance.into()),
-                    None,
-                )
-                .expect("a window, never shown");
-                Parent(window)
-            }
-        }
-    }
-
-    impl HasWindowHandle for Parent {
-        fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
-            let raw = RawWindowHandle::Win32(Win32WindowHandle::new(NonZeroIsize::new(self.0.0 as isize).ok_or(HandleError::Unavailable)?));
-            // SAFETY: the window lives as long as the process.
-            Ok(unsafe { WindowHandle::borrow_raw(raw) })
-        }
-    }
-
-    pub fn pump(seconds: f64) {
-        let until = Instant::now() + Duration::from_secs_f64(seconds);
-        while Instant::now() < until {
-            let mut message = MSG::default();
-            // SAFETY: this thread's messages, on this thread.
-            unsafe {
-                while PeekMessageW(&mut message, None, 0, 0, PM_REMOVE).as_bool() {
-                    let _ = TranslateMessage(&message);
-                    DispatchMessageW(&message);
-                }
-            }
-            std::thread::sleep(Duration::from_millis(5));
-        }
-    }
-}
+#[path = "common/window.rs"]
+mod window;

@@ -13,6 +13,7 @@
 // Off until asked for (start(): Preferences' Flight recorder, main.js): off, it watches nothing and keeps nothing — no
 // timer, no frame counter, no observer — so a page that is not being recorded pays nothing for it.
 import { perfTake } from "./perf.js";
+import { saveFile } from "./file-dialogs.js";
 
 const SAMPLE_MS = 100;
 const KEEP_SAMPLES = 3000;      // five minutes
@@ -28,7 +29,8 @@ const ENGINE_KEYS = [
 ];
 
 /**
- * @param hooks { session() → the LiveSession or null, programs() → [{job, buffer, code}], versions() → {}, extra() → {} }
+ * @param hooks { session() → the LiveSession or null, programs() → [{job, buffer, code}], versions() → {}, extra() → {},
+ *   save(name, blob), which saves the report (file-dialogs.js's saveFile if there is none) }
  */
 export function createFlightRecorder(hooks) {
   const samples = [];
@@ -259,12 +261,7 @@ export function createFlightRecorder(hooks) {
 
   function save() {
     const blob = new Blob([JSON.stringify(report())], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `sonic-pi-flight-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    return (hooks.save ?? saveFile)(`sonic-pi-flight-${new Date().toISOString().replace(/[:.]/g, "-")}.json`, blob);
   }
 
   return {

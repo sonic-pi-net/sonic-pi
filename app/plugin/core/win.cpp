@@ -20,7 +20,10 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <objbase.h>
+#include <shobjidl.h>
 
+#include <algorithm>
 #include <mutex>
 #include <string>
 
@@ -219,6 +222,15 @@ void closePostWindow()
     UnregisterClassW(kFullClass, ownModule());   // every editor's full screen window went with its monitor
 }
 
+std::wstring wide(const char* utf8)
+{
+    if (!utf8 || !*utf8) return {};
+    const int n = MultiByteToWideChar(CP_UTF8, 0, utf8, -1, nullptr, 0);
+    std::wstring out(n > 0 ? n - 1 : 0, L'\0');
+    if (n > 1) MultiByteToWideChar(CP_UTF8, 0, utf8, -1, out.data(), n);
+    return out;
+}
+
 std::string utf8(const std::wstring& wide)
 {
     if (wide.empty()) return {};
@@ -229,6 +241,74 @@ std::string utf8(const std::wstring& wide)
 }
 
 } // namespace
+
+// Shows `dialog`, the system's Save or Open dialog for the page (show_dialog in lib.rs), and calls `chosen` once when
+// it closes, with `context`: with the path picked, in UTF-8, or with null when it was cancelled. The dialog belongs to
+// the window in front, the host's or the plugin's full screen one, or else to the top window the page is in, and stays
+// until it is closed. lockdown asks for it only once WebView2's event for the page's request has returned: WebView2
+// doesn't support a dialog inside one of its events (lockdown/src/files.rs). Releases `dialog`.
+static void showDialog(Monitor* monitor, IFileDialog* dialog, void (*chosen)(void*, const char*), void* context)
+{
+    FILEOPENDIALOGOPTIONS options = 0;
+    dialog->GetOptions(&options);
+    dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR);
+    HWND owner = GetActiveWindow();
+    if (!owner && monitor) owner = GetAncestor(monitor->full ? monitor->full : monitor->host, GA_ROOT);
+    IShellItem* item = nullptr;
+    PWSTR path = nullptr;
+    const bool picked = SUCCEEDED(dialog->Show(owner)) && SUCCEEDED(dialog->GetResult(&item)) && SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path));
+    const std::string at = picked ? utf8(path) : std::string();
+    CoTaskMemFree(path);
+    if (item) item->Release();
+    dialog->Release();
+    chosen(context, picked ? at.c_str() : nullptr);
+}
+
+// The system's Save dialog, suggesting `name`, for a file the page saves. `opaque` is the editor's monitor.
+extern "C" void sp_save_dialog(void* opaque, const char* name, void (*chosen)(void*, const char*), void* context)
+{
+    IFileSaveDialog* dialog = nullptr;
+    if (FAILED(CoCreateInstance(__uuidof(FileSaveDialog), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) {
+        sp_host_note("the Save dialog could not be made");
+        chosen(context, nullptr);
+        return;
+    }
+    // asks before it writes over a file that is there
+    FILEOPENDIALOGOPTIONS options = 0;
+    dialog->GetOptions(&options);
+    dialog->SetOptions(options | FOS_OVERWRITEPROMPT);
+    const std::wstring suggested = wide(name);
+    dialog->SetFileName(suggested.c_str());
+    // the name's extension, added to a name typed without one
+    const auto dot = suggested.find_last_of(L'.');
+    if (dot != std::wstring::npos && dot + 1 < suggested.size()) dialog->SetDefaultExtension(suggested.c_str() + dot + 1);
+    showDialog(static_cast<Monitor*>(opaque), dialog, chosen, context);
+}
+
+// The system's Open dialog, for one file the page opens. `kinds` are the extensions of the files that can be picked,
+// one to a line; with none, any file can be. `opaque` is the editor's monitor.
+extern "C" void sp_open_dialog(void* opaque, const char* kinds, void (*chosen)(void*, const char*), void* context)
+{
+    IFileOpenDialog* dialog = nullptr;
+    if (FAILED(CoCreateInstance(__uuidof(FileOpenDialog), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) {
+        sp_host_note("the Open dialog could not be made");
+        chosen(context, nullptr);
+        return;
+    }
+    // "*.txt;*.rb;*.sonicpi": the files shown, and the name the dialog gives that choice
+    std::wstring shown;
+    const std::wstring lines = wide(kinds);
+    for (size_t from = 0; from <= lines.size();) {
+        const size_t to = std::min(lines.find(L'\n', from), lines.size());
+        if (to > from) shown += (shown.empty() ? L"*." : L";*.") + lines.substr(from, to - from);
+        from = to + 1;
+    }
+    if (!shown.empty()) {
+        const COMDLG_FILTERSPEC filter = { shown.c_str(), shown.c_str() };
+        dialog->SetFileTypes(1, &filter);
+    }
+    showDialog(static_cast<Monitor*>(opaque), dialog, chosen, context);
+}
 
 extern "C" int sp_parent_ready(void* parent)
 {

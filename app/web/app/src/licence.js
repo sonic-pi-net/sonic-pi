@@ -14,6 +14,8 @@
 //   plugin → page   SAYS_LICENCE, JSON                { licensed: true, name, id } or { licensed: false, why, from?, until?, copied? }
 //                                                     copied: whose licence the plugin found on the clipboard, if it found one
 
+import { filePicker } from "./file-dialogs.js";
+
 /** The plugin's message kind for how it stands (app/plugin/core/instance.rs SAYS_LICENCE). */
 export const SAYS_LICENCE = 15;
 
@@ -103,10 +105,10 @@ export function createLicenceGate({ plugin, document, onStanding = () => {}, log
     picker.setAttribute("type", "file");
     picker.setAttribute("accept", ".txt,.eml,text/plain,message/rfc822");
     picker.hidden = true;
-    picker.addEventListener("change", () => take(picker.files?.[0]));
     const choose = el("button", "licence-choose", "or choose a licence file");
     choose.setAttribute("type", "button");
-    choose.addEventListener("click", () => picker.click());
+    // picked in the plugin's own Open dialog (file-dialogs.js)
+    choose.addEventListener("click", filePicker(picker, take));
     // a licence the plugin found copied (the plugin reads the clipboard, where the system lets it without asking:
     // the page never does): offered by its owner's name, and taken by the plugin itself at a press
     copied = el("button", "licence-copied");

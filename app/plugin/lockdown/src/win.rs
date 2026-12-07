@@ -30,7 +30,7 @@ use raw_window_handle::HasWindowHandle;
 use webview2_com::Microsoft::Web::WebView2::Win32::{
     COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL, COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL, CreateCoreWebView2EnvironmentWithOptions,
     ICoreWebView2_22, ICoreWebView2CustomSchemeRegistration, ICoreWebView2Environment, ICoreWebView2EnvironmentOptions,
-    ICoreWebView2WebResourceResponse,
+    ICoreWebView2WebResourceRequest, ICoreWebView2WebResourceResponse,
 };
 use webview2_com::{
     CoreWebView2CustomSchemeRegistration, CoreWebView2EnvironmentOptions, CreateCoreWebView2EnvironmentCompletedHandler,
@@ -41,6 +41,8 @@ use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows_core::{HSTRING, Interface, PCWSTR, PWSTR, w};
 use wry::http::{Request, Response};
 use wry::{WebView, WebViewBuilder, WebViewBuilderExtWindows, WebViewExtWindows};
+
+use crate::files::Files;
 
 /// Arguments for WebView2's browser process. Setting any replaces wry's defaults, so they're repeated first.
 const ARGS: &str = concat!(
@@ -66,6 +68,7 @@ pub(crate) fn create(
     parent: &impl HasWindowHandle,
     url: &str,
     serve: impl Fn(Request<Vec<u8>>) -> Response<Cow<'static, [u8]>> + Send + Sync + 'static,
+    files: Files,
     log: impl Fn(&str) + Clone + 'static,
     webview2_folder: Option<&Path>,
 ) -> Result<WebView, String> {
@@ -78,7 +81,7 @@ pub(crate) fn create(
     log(&format!("WebView2 {version} started in {} ms; creating the web view", started.elapsed().as_millis()));
     let webview = builder.with_environment(environment.clone()).build_as_child(parent).map_err(|e| e.to_string())?;
     log(&format!("the web view was ready after {} ms", started.elapsed().as_millis()));
-    handle_requests(&webview, environment, serve, log)?;
+    handle_requests(&webview, environment, serve, files, log)?;
     webview.load_url(url).map_err(|e| format!("the page could not be loaded: {e}"))?;
     Ok(webview)
 }
@@ -127,13 +130,14 @@ fn browser_version(environment: &ICoreWebView2Environment) -> Result<String, Str
     }
 }
 
-/// Adds a handler for every request from the page or its workers: requests for the page's files go to `serve`, and
-/// every other request whose URL isn't in ALLOWED gets a 403 and is passed to `log`. WebView2 handles blob: and data:
-/// URLs itself.
+/// Adds a handler for every request from the page or its workers: a file the page saves or opens goes to `files`, requests
+/// for the page's files go to `serve`, and every other request whose URL isn't in ALLOWED gets a 403 and is passed to
+/// `log`. WebView2 handles blob: and data: URLs itself.
 fn handle_requests(
     webview: &WebView,
     environment: ICoreWebView2Environment,
     serve: impl Fn(Request<Vec<u8>>) -> Response<Cow<'static, [u8]>> + Send + Sync + 'static,
+    files: Files,
     log: impl Fn(&str) + 'static,
 ) -> Result<(), String> {
     let core = webview.webview();
@@ -160,8 +164,22 @@ fn handle_requests(
                         request.Method(&mut method)?;
                         take_pwstr(method)
                     };
-                    // serve() in the plugin's lib.rs reads the path and the query, and the page only sends GETs, so
-                    // the request goes without its headers and body
+                    if crate::files::handles(&method, &uri) {
+                        // answered once the event has returned, after the Save or Open dialog (crate::files)
+                        let deferral = args.GetDeferral()?;
+                        let (args, environment) = (args.clone(), environment.clone());
+                        // (the unsafe block this is in covers the closure) SAFETY: on the web view's thread, where
+                        // later() runs, with the event's arguments, which WebView2 keeps until the deferral is completed.
+                        files.later(uri, body_of(&request), move |answer| {
+                            if let Ok(response) = respond(&environment, &answer) {
+                                let _ = args.SetResponse(&response);
+                            }
+                            let _ = deferral.Complete();
+                        });
+                        return Ok(());
+                    }
+                    // serve() in the plugin's lib.rs reads the path and the query, and the page's other requests
+                    // are GETs, so the request goes without its headers and body
                     match Request::builder().method(method.as_str()).uri(uri.as_str()).body(Vec::new()) {
                         Ok(request) => respond(&environment, &serve(request))?,
                         Err(_) => refuse(&environment, 400, w!("Bad Request"))?,
@@ -180,6 +198,24 @@ fn handle_requests(
         .map_err(failed("the filter on every request could not be added"))?;
     }
     Ok(())
+}
+
+/// The body of a request from the page, read to its end: the bytes of a file the page saves. Empty if it has none.
+///
+/// # Safety
+/// On the web view's thread, during the request's event.
+unsafe fn body_of(request: &ICoreWebView2WebResourceRequest) -> Vec<u8> {
+    let mut body = Vec::new();
+    // SAFETY (each): as the caller says; `buffer` has room for what Read is asked for.
+    let Ok(content) = (unsafe { request.Content() }) else { return body };
+    let mut buffer = vec![0u8; 1 << 16];
+    loop {
+        let mut read = 0u32;
+        if unsafe { content.Read(buffer.as_mut_ptr().cast(), buffer.len() as u32, Some(&mut read)) }.is_err() || read == 0 {
+            return body;
+        }
+        body.extend_from_slice(&buffer[..read as usize]);
+    }
 }
 
 /// WebView2's response for `response`: its status, headers and body.

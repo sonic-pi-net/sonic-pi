@@ -43,6 +43,7 @@ import { createPageBar } from "./ui/pagebar.js";
 import { installTooltips } from "./tooltip.js";
 import { encodeCode, encodeDigits, decodeCode, loadShareCodec } from "./share.js";
 import { createShareMenu } from "./share-menu.js";
+import { saveFile, filePicker } from "./file-dialogs.js";
 import { createInfo } from "./info.js";
 import { announce, Announcement, setSpeakTransport } from "./announce.js";
 import { origin, deepActive, shadowPane, eachShadowRoot } from "./shadow.js";
@@ -1382,6 +1383,7 @@ const flight = createFlightRecorder({
   versions: () => ({ language: `Sonic Pi ${RELEASE.stable}`, target: TARGET_VERSION, runtime: versions.runtime, supersonic: SUPERSONIC_VERSION }),
   // what happened to the audio (audio-trail.js); what a run is still waiting to load, and the Host log's last lines (the
   // loads asked and answered): a Run that made no sound on a phone (2026-09-28) was one held by its gate
+  save: (name, blob) => saveNamed(name, blob),
   extra: () => ({ audioTrail: audioTrail.lines, pendingLoads: session?.bridge?.pending?.() ?? null, hostLog: logs.recent("Host", 80), ...(beforeRestart ? { beforeRestart } : {}) }),
 });
 // off unless Preferences says otherwise: while it records, the page samples its clocks ten times a second
@@ -2076,11 +2078,8 @@ $("install-close").addEventListener("click", () => showDialog("install-overlay",
 
 // Load, as native's, and its Load Set too: a buffer's code into a free buffer, a set (.sonicpi) as a set of its own
 // on top (arrive, below). Nothing that is there is written over.
-$("btn-load").addEventListener("click", () => $("load-file").click());
-$("load-file").addEventListener("change", async () => {
-  const file = $("load-file").files[0];
-  if (!file) return;
-  $("load-file").value = "";
+// The file is picked in the browser's Open dialog, or in the plugin's (file-dialogs.js).
+$("btn-load").addEventListener("click", filePicker($("load-file"), async (file) => {
   const base = file.name.replace(/\.(rb|txt|sonicpi)$/i, "");
   let text;
   try { text = await file.text(); } catch (e) {
@@ -2089,7 +2088,10 @@ $("load-file").addEventListener("change", async () => {
     return;
   }
   arrive(text, base, file.name, base);
-});
+}, (why) => {
+  toast(`the file could not be read: ${why}`, true, 8000);
+  logs.add("Host", `a file picked to load could not be read: ${why}`);
+}));
 // A file dropped beside the code isn't opened by the browser in the app's place: the code takes files dropped on it
 // (editor.js), as native's editor does, and the rest of the page none
 for (const type of ["dragover", "drop"]) {
@@ -2184,7 +2186,7 @@ function arrive(text, name, from, bufferName = "") {
 // Share or save (share-menu.js): the buffer showing or the whole set, as a link, a QR code or a file
 const linkTo = (code) => new URL(`${infoApi?.code.file ?? "code.html"}#code=${code}`, location.href).href;
 const shareMenu = createShareMenu({
-  button: $("btn-share"), menu: $("link-menu"), clipboard, ready: loadShareCodec,
+  button: $("btn-share"), menu: $("link-menu"), clipboard, ready: loadShareCodec, save: (name, blob) => saveNamed(name, blob),
   scopes: {
     buffer: {
       icon: "file-code", fileKind: ".txt",
@@ -2802,7 +2804,7 @@ function drainCapture(final = false) {
   for (let i = 0, o = 0; i < n; i++) { pcm[o++] = q(cap.left[i]); if (ch === 2) pcm[o++] = q(cap.right[i]); }
   r.chunks.push(pcm); r.frames += n; r.sampleRate = cap.sampleRate; r.channels = ch;
 }
-function stopRecording() {
+async function stopRecording() {
   if (!recording) return;
   clearInterval(recording.tick);
   const r = recording;
@@ -2815,10 +2817,10 @@ function stopRecording() {
   const blob = wavBlob(r);
   const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19);
   const name = `sonic-pi-${stamp}.wav`;
-  const a = el("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
-  toast(`Saved ${name}: ${(r.frames / r.sampleRate).toFixed(1)} s`);
-  logs.add("Host", `recording saved: ${name}, ${r.frames} frames at ${r.sampleRate} Hz`);
+  const saved = await saveNamed(name, blob);
+  if (!saved) return;
+  toast(`Saved ${saved}: ${(r.frames / r.sampleRate).toFixed(1)} s`);
+  logs.add("Host", `recording saved: ${saved}, ${r.frames} frames at ${r.sampleRate} Hz`);
 }
 // the chunks as one 16-bit PCM WAV, stereo as native records
 function wavBlob({ chunks, frames, sampleRate, channels }) {
@@ -3210,54 +3212,32 @@ function cycleTheme() {
   buildPrefs();
 }
 
-// native's Save As: the buffer to a file, picked where the browser lets a page pick one
-async function saveBuffer({ quiet = false } = {}) {
-  const name = `${fileName(workspace.bufferName(workspace.active))}.txt`, text = editor.getCode();   // .txt, as native's Save As adds: opens on anything
-  if (window.showSaveFilePicker) {
-    try {
-      const handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: "Sonic Pi code", accept: { "text/plain": [".txt", ".rb"] } }] });
-      const out = await handle.createWritable();
-      await out.write(text);
-      await out.close();
-      if (!quiet) toast(`saved ${handle.name}`);
-      return handle.name;
-    } catch (e) {
-      if (e.name === "AbortError") return null;
-    }
+// A file saved where the person picks (file-dialogs.js): the name it was saved as, or null when it wasn't. One that
+// couldn't be saved is said in a toast and the Host log, with why.
+async function saveNamed(name, blob, types = null) {
+  try { return await saveFile(name, blob, types); } catch (e) {
+    toast(`${name} could not be saved: ${e?.message ?? e}`, true, 8000);
+    logs.add("Host", `${name} could not be saved: ${describe(e)}`);
+    return null;
   }
-  const a = el("a");
-  a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  if (!quiet) toast(`saved ${name}`);
-  return name;
+}
+
+// native's Save As: the buffer to a file, where the person picks
+async function saveBuffer({ quiet = false } = {}) {
+  const name = `${fileName(workspace.bufferName(workspace.active))}.txt`;   // .txt, as native's Save As adds: opens on anything
+  const saved = await saveNamed(name, new Blob([editor.getCode()], { type: "text/plain" }), [{ description: "Sonic Pi code", accept: { "text/plain": [".txt", ".rb"] } }]);
+  if (saved && !quiet) toast(`saved ${saved}`);
+  return saved;
 }
 
 // a name as a file's: what no system allows in one taken out
 const fileName = (name) => name.replace(/[\/\\:*?"<>|\u0000-\u001f]+/g, "-").replace(/^[.\s]+|[.\s]+$/g, "") || "sonic-pi";
 // native's Save Set As: the set showing as a .sonicpi file, which native Sonic Pi opens too
 async function saveSet({ quiet = false } = {}) {
-  const name = `${fileName(workspace.set().name)}.sonicpi`, text = workspace.fileText();
-  if (window.showSaveFilePicker) {
-    try {
-      const handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: "Sonic Pi set", accept: { "application/octet-stream": [".sonicpi"] } }] });
-      const out = await handle.createWritable();
-      await out.write(text);
-      await out.close();
-      if (!quiet) toast(`saved ${handle.name}`);
-      return handle.name;
-    } catch (e) {
-      if (e.name === "AbortError") return null;
-    }
-  }
-  const a = el("a");
-  a.href = URL.createObjectURL(new Blob([text], { type: "application/octet-stream" }));
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  if (!quiet) toast(`saved ${name}`);
-  return name;
+  const name = `${fileName(workspace.set().name)}.sonicpi`;
+  const saved = await saveNamed(name, new Blob([workspace.fileText()], { type: "application/octet-stream" }), [{ description: "Sonic Pi set", accept: { "application/octet-stream": [".sonicpi"] } }]);
+  if (saved && !quiet) toast(`saved ${saved}`);
+  return saved;
 }
 
 // what each of native's commands does here; the editing ones (group Code) are editor.command's
@@ -3373,7 +3353,7 @@ document.addEventListener("keydown", (e) => {
   else COMMANDS[id]?.();
 }, true);
 
-const shortcutEditor = createShortcutEditor({ keys, unavailable: UNAVAILABLE, standalone, toast });
+const shortcutEditor = createShortcutEditor({ keys, unavailable: UNAVAILABLE, standalone, toast, save: (name, blob) => saveNamed(name, blob) });
 
 // native's tooltips name each action's key, in the keymap in force
 function paintKeyTitles() {
