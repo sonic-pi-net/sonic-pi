@@ -58,6 +58,9 @@ export function workerSettled(worker) {
  */
 export const inPlugin = typeof globalThis.__sonicPiPlugin === "object" && globalThis.__sonicPiPlugin !== null;
 
+/** Seconds a Stop fades over (Scheduler#silence), as in the desktop app. A host's Stop fades its armed buffers over the same time. */
+export const STOP_FADE = 1;
+
 // The engine's wasm (SuperSonic's scsynth, 1.6 MB): fetched by the page as soon as sound is wanted, beside the runtime,
 // and handed to the engine as its bytes (bootEngine's wasmBytes) rather than asked for once SuperSonic's own code has
 // arrived and started. Where SuperSonic would look for it itself: the core package's wasm/ (the CDN), else the dist's

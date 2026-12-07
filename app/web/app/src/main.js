@@ -6,7 +6,7 @@
 // The web build has no OSC in or out. MIDI comes in through Web MIDI and
 // shows as cues. Time is one global timeline every thread shares.
 import { showcase, VIEWS as SHOWCASE_VIEWS, dressAsPlugin } from "./showcase.js";   // first: a showcase's storage and audio context are in place before any other module looks (showcase.js)
-import { SUPERSONIC_BASE, SUPERSONIC_VERSION, supersonicVersion, PROCESS_FIELDS, engineWasm, workerSettled, inPlugin } from "./runtime.js";
+import { SUPERSONIC_BASE, SUPERSONIC_VERSION, supersonicVersion, PROCESS_FIELDS, engineWasm, workerSettled, inPlugin, STOP_FADE } from "./runtime.js";
 // the engine's side (sonic_pi.js, and with it SuperSonic): loaded with the runtime (startRuntime), so a page only read
 // never fetches it; `sp` is the module once it has arrived, for what runs only with an engine (oscSchedule)
 let sp = null;
@@ -857,7 +857,7 @@ function saveArmed() {
   const prefix = runPrefix(true);
   // the buffer showing as it reads now, any other as it was left
   const codeOf = (i) => (i === editor.active ? editor.getCode() : workspace.text(i));
-  const list = hostRuns.marked().map((i) => ({ buffer: i, group: BUFFER_GROUP + i, parent: BUFFERS_GROUP, fade: JAM_FADE, code: prefix + codeOf(i) }));
+  const list = hostRuns.marked().map((i) => ({ buffer: i, group: BUFFER_GROUP + i, parent: BUFFERS_GROUP, fade: STOP_FADE, code: prefix + codeOf(i) }));
   armedRuns = new Map(list.map((a) => [a.buffer, { code: a.code.slice(prefix.length), prefix: prefix.length }]));
   const text = JSON.stringify(list);
   if (text === armedSaved) return;

@@ -19,10 +19,9 @@
 import { SuperSonic } from "./engine/supersonic.js";   // SUPERSONIC_BASE (runtime.js)
 import { decode } from "./osc.js";
 import { createRecordReader } from "./gui-stream.js";
-import { SUPERSONIC_BASE, supersonicInfo, PROCESS_FIELDS, liveRuns, programNeeds, workerSettled, TABLES, inPlugin } from "./runtime.js";
+import { SUPERSONIC_BASE, supersonicInfo, PROCESS_FIELDS, liveRuns, programNeeds, workerSettled, TABLES, inPlugin, STOP_FADE } from "./runtime.js";
 import { LiveCore, freshPerf, addPerf, countHeadroom, nodeReport } from "./live-core.js";
 
-const STOP_FADE = 1;           // seconds a Stop fades over (Scheduler#silence)
 const TRACE_GROUP = 999;       // a trace's synths (Bridge#playTrace), by hand, clear of the runtime's own: the spec page's Stop frees them
 
 export { loadRuntime, programNeeds, PROCESS_FIELDS, SAMPLES_DIR, SUPERSONIC_VERSION, supersonicVersion } from "./runtime.js";
