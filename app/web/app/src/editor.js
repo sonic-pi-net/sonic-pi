@@ -241,7 +241,8 @@ const errorGutter = new (class extends GutterMarker { elementClass = "cm-sp-erro
 
 // ── Live: the lines a sound came from ────────────────────────────────────
 // Each lit behind its code, a dot by its number, or both, as native's code flash and gutter flash (./flash.js): a flash
-// on a line already lit holds it on from then. The wash is painted over the code's text (codeHighlights, below).
+// on a line already lit holds it on from then, and one with other settings lights it again with them (lit-lines.js).
+// The wash is painted over the code's text (codeHighlights, below).
 
 export const addFlash = StateEffect.define();   // { line, id, wash, dot }
 export const dropFlash = StateEffect.define();  // { line, id }: the line goes out, unless a later flash lit it again

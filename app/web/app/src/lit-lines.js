@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (c) 2026 Sam Aaron
 // Tracks which editor lines are lit by code-line flashes and calls apply() with the lines to light and the lines to
-// put out (editor.js flashLine). A flash on a line that is already lit only extends how long the line stays lit, so
-// overlapping flashes on a line are one long flash and cost one update to light the line and one to put it out.
+// put out (editor.js flashLine). A flash on a line that is already lit with the same options only extends how long
+// the line stays lit, so overlapping flashes on a line are one long flash and cost one update to light the line and
+// one to put it out. A flash with other options (the player changed a Flash setting) lights the line again with them.
 // All the lines lit or put out in the same task go to apply() in one call, which the editor turns into one
 // transaction.
 
@@ -14,7 +15,7 @@
  * @param apply  apply(adds, drops): adds are { line, id, ...options } to light, drops are { line, id } to put out
  */
 export function createLitLines({ hold, now = () => performance.now(), after, soon = (fn) => queueMicrotask(fn), apply }) {
-  const lit = new Map();   // line -> { id, until }
+  const lit = new Map();   // line -> { id, until, options: the options as JSON }
   let ids = 0;
   let adds = [], drops = [], flushing = false;
   const flush = () => {
@@ -36,16 +37,17 @@ export function createLitLines({ hold, now = () => performance.now(), after, soo
     batch();
   };
   return {
-    /** Lights `line`, or extends its hold if it is already lit. apply() receives `options` (the editor's wash and dot)
-     *  with the line when it lights it. */
+    /** Lights `line`, or extends its hold if it is already lit with the same `options`. apply() receives `options`
+     *  (the editor's wash and dot) with the line when it lights it. A line lit with other options is lit again under
+     *  a new id, which replaces the earlier one: check() for the earlier id then does nothing. */
     flash(line, options = {}) {
-      const entry = lit.get(line);
-      if (entry) {
+      const entry = lit.get(line), same = JSON.stringify(options);
+      if (entry && entry.options === same) {
         entry.until = now() + hold;
         return;
       }
       const id = ++ids;
-      lit.set(line, { id, until: now() + hold });
+      lit.set(line, { id, until: now() + hold, options: same });
       adds.push({ line, id, ...options });
       batch();
       after(hold, () => check(line, id));

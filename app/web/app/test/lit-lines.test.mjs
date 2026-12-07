@@ -110,3 +110,42 @@ test("apply() gets an id with each line it lights and the same id when it puts t
   assert.equal(ends[0][0], "add");
   assert.deepEqual(ends[1], ["drop", 1, ends[0][2]]);
 });
+
+// The editor passes the Flash code and Flash gutter settings as a flash's options (main.js flashLine). A loop that
+// flashes a line every 20 ms keeps the line lit for as long as it plays, so a setting changed in that time has to
+// reach a line that is already lit.
+test("flash() with other options on a lit line calls apply() to light the line again with those options", () => {
+  let time = 0;
+  const applied = [], soon = [], timers = [];
+  const lit = createLitLines({
+    hold: 150,
+    now: () => time,
+    after: (ms, fn) => timers.push({ at: time + ms, fn }),
+    soon: (fn) => soon.push(fn),
+    apply: (adds, drops) => applied.push({ adds, drops }),
+  });
+  const flush = () => { while (soon.length) soon.shift()(); };
+  const advance = (ms) => {
+    time += ms;
+    for (const t of timers.splice(0).sort((a, b) => a.at - b.at)) (t.at <= time ? t.fn() : timers.push(t));
+    flush();
+  };
+  lit.flash(1, { wash: true, dot: false });
+  flush();
+  advance(20);
+  lit.flash(1, { wash: true, dot: false });
+  flush();
+  assert.equal(applied.length, 1, "the same options: the line is only held lit");
+  advance(20);
+  lit.flash(1, { wash: false, dot: true });
+  flush();
+  assert.equal(applied.length, 2, "other options: apply() is called again");
+  assert.deepEqual(applied[1].adds.map(({ line, wash, dot }) => ({ line, wash, dot })), [{ line: 1, wash: false, dot: true }]);
+  assert.notEqual(applied[1].adds[0].id, applied[0].adds[0].id, "the line is lit under a new id");
+  // The first flash's timer comes due 150 ms after it. The line was lit again 40 ms in, so it stays lit until 190 ms.
+  advance(120);
+  assert.equal(applied.length, 2, "160 ms after the first flash the line is still lit");
+  advance(40);
+  assert.deepEqual(applied[2]?.drops.map((d) => d.line), [1], "the line goes out 150 ms after the latest flash");
+  assert.equal(applied[2].drops[0].id, applied[1].adds[0].id);
+});

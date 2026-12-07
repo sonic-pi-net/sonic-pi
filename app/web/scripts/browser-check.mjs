@@ -855,13 +855,39 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     const setBrightness = (v) => brightness.evaluate((i, v) => { i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); }, v);
     const hasFlashPrefs = (await prefSwitch("Flash code on sound trigger").count()) === 1 && (await prefSwitch("Flash gutter on sound trigger").count()) === 1 && (await brightness.count()) === 1;
     let codeOff = null, dots = null, wash = null;
+    const dotted = (want) => page.waitForFunction((want) => {
+      const d = [...document.querySelector("#editor-mount").shadowRoot.querySelectorAll(".cm-gutterElement.sp-flash-dot")].map((g) => g.textContent.trim()).sort().join();
+      return d === want ? d : false;
+    }, want, { timeout: 5000, polling: "raf" }).then((h) => h.jsonValue(), () => null);
+    // A loop that goes round every 20 ms flashes its header and its end (lines 1 and 5) again before either has gone
+    // out, so both stay lit for as long as it plays. Flash code switched off and Flash gutter switched on while it
+    // plays must change those two lines: lit-lines.js lights a line again when a flash has other settings than the
+    // ones the line is lit with.
+    let relit = null;
+    if (hasFlashPrefs) {
+      await setCode("live_loop :fill do\n  cue :fill, tick\n  puts look\n  sleep 0.02\nend");
+      await page.click("#btn-run");
+      await page.waitForFunction(() => (CSS.highlights?.get("sp-flash")?.size ?? 0) > 0, null, { timeout: 10000 }).catch(timedOut);
+      await prefSwitch("Flash code on sound trigger").click();
+      await prefSwitch("Flash gutter on sound trigger").click();
+      const relitDots = await dotted("1,5");
+      relit = { dots: relitDots, washed: (await flashWatch(page, "editor", 400)).ever };
+      await page.click("#btn-stop");
+      await prefSwitch("Flash code on sound trigger").click();   // back as they were
+      await prefSwitch("Flash gutter on sound trigger").click();
+      await page.evaluate(() => { for (const id of ["log-clear", "cue-clear"]) document.getElementById(id).click(); });
+      await setCode(paneCodeWas);
+    }
+    check("a Flash setting changed while a fast loop plays reaches the lines it keeps lit", hasFlashPrefs && relit.dots === "1,5" && relit.washed.length === 0, JSON.stringify(relit));
     if (hasFlashPrefs) {
       await prefSwitch("Flash code on sound trigger").click();
       await prefSwitch("Flash gutter on sound trigger").click();
       await setBrightness(100);
       wash = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--flashWash").trim());
       await page.click("#btn-run");
-      dots = await page.waitForFunction(() => [...document.querySelector("#editor-mount").shadowRoot.querySelectorAll(".cm-gutterElement.sp-flash-dot")].map((g) => g.textContent.trim()).sort().join() || false, null, { timeout: 5000, polling: "raf" }).then((h) => h.jsonValue(), () => null);
+      // Lines 1, 2 and 5 flash together as the loop goes round. A flash the loop stopped above had already queued can
+      // still dot lines 1 and 5 before this run's first sound, so the gutter is read once all three are dotted.
+      dots = await dotted("1,2,5");
       codeOff = await flashWatch(page, "editor", 1500);
       await page.click("#btn-stop");
       await prefSwitch("Flash code on sound trigger").click();   // back as they were
