@@ -309,8 +309,11 @@ if ($Emcc) {
     $missing = @($ShareFiles | Where-Object { -not (Test-Path (Join-Path $ShareDir $_) -PathType Leaf) })
     if ($missing) { Die "build-runtime.sh --share left no $($missing -join ' or ') in $ShareDir" }
 }
-# Copy the host module from SP_MODULE_DIR to $ModuleDir, where the plugin's build.rs reads it.
-if ($env:SP_MODULE_DIR -and ((Resolve-Path $env:SP_MODULE_DIR).Path -ne (Resolve-Path $ModuleDir -ErrorAction SilentlyContinue).Path)) {
+# Copy the host module from SP_MODULE_DIR to $ModuleDir, where the plugin's build.rs reads it, unless SP_MODULE_DIR
+# is that folder, with or without a \ at its end: copying would remove it first. $ModuleDir isn't there yet in a
+# fresh checkout.
+$SameFolder = { param($a, $b) (Resolve-Path $a).Path.TrimEnd('\', '/') -eq (Resolve-Path $b).Path.TrimEnd('\', '/') }
+if ($env:SP_MODULE_DIR -and -not ((Test-Path $ModuleDir) -and (& $SameFolder $env:SP_MODULE_DIR $ModuleDir))) {
     Step "the host module, from $($env:SP_MODULE_DIR)"
     if (Test-Path $ModuleDir) { Remove-Item -Recurse -Force $ModuleDir }
     New-Item -ItemType Directory -Force $ModuleDir | Out-Null
