@@ -110,7 +110,7 @@ All three use icons from [Tabler Icons](https://tabler.io/icons), released under
 
 Sonic Pi includes the components below.
 
-### Audio engine · in all three
+### Audio engine
 
 - [SuperSonic](https://github.com/samaaron/supersonic) - [AGPL-3.0-or-later](COPYING), (c) Sam Aaron. It runs scsynth from [SuperCollider](https://supercollider.github.io) ([GPL-2.0-or-later](https://www.gnu.org/licenses/old-licenses/gpl-2.0.html), used under GPL-3.0, (c) James McCartney and contributors).
 - [Clockwork](https://github.com/samaaron/clockwork) - [AGPL-3.0-or-later](COPYING), (c) Sam Aaron.
