@@ -19,7 +19,7 @@ module SonicPi
       if idx.size == 1
         i = idx[0]
         if i.is_a?(Range)
-          res = @vec[i.min, i.max]            # Sonic Pi's own reading: a start and a length
+          res = @vec[i]
           res ? self.class.new(res) : nil
         else
           @vec[map_index(i)]

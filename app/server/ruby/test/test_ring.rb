@@ -189,6 +189,18 @@ module SonicPi
       assert_equal(ring(3), ring(1, 2, 3).take_last)
     end
 
+    def test_index_with_range
+      r = ring(1, 2, 3, 4, 5)
+      assert_equal(ring(1, 2, 3), r[0..2])
+      assert_equal(ring(3, 4), r[2..3])
+      assert_equal(ring(2, 3), r[1...3])
+      assert_equal(ring(2, 3, 4, 5), r[1..-1])
+      assert_equal(ring(3, 4, 5), r[-3..-1])
+      assert_equal(ring(2, 3, 4, 5), r[1..])
+      assert_equal(ring(1, 2), r[..1])
+      assert_equal(ring(), r[3..1])
+    end
+
     def test_reverse
       assert_equal(ring(1, 2, 3), ring(3, 2, 1).reverse)
     end

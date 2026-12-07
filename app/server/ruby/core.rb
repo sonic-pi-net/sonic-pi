@@ -572,7 +572,7 @@ module SonicPi
           i = idx[0]
           case i
           when Range
-            res = @vec[i.min, i.max]
+            res = @vec[i]
             self.class.new(res) if res
           else
             @vec[map_index(i)]
