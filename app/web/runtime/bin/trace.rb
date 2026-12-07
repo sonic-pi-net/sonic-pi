@@ -4,12 +4,12 @@
 #
 #   mruby runtime/bin/trace.rb specs/random/rrand.rb
 #   ADAPTER="mruby runtime/bin/trace.rb" ruby scripts/check.rb specs/random
-LIB = File.join(File.dirname(__FILE__), "../lib/sonic_pi")
-SERVER_LIB = File.join(File.dirname(__FILE__), "../../../server/ruby/lib/sonicpi")   # the rules, where Sonic Pi keeps them
-DATA = File.join(File.dirname(__FILE__), "../data")
-[[LIB, "errors"], [LIB, "defaults"], [SERVER_LIB, "validation"], [LIB, "float_format"], [LIB, "ring"], [LIB, "rand"], [LIB, "rand_verbs"], [LIB, "note"], [DATA, "synths"], [DATA, "theory"],
- [DATA, "samples"], [LIB, "theory"], [LIB, "samples"], [LIB, "audio_meta"], [LIB, "cue_history"], [LIB, "scheduler"], [LIB, "lang"], [LIB, "lang_more"], [LIB, "adapter"]].each do |dir, f|
-  path = File.join(dir, "#{f}.rb")
+WEB = File.join(File.dirname(__FILE__), "../..")
+# the runtime's Ruby, as the build compiles it (runtime/load-order.txt), then the reader of a sample file's header,
+# which a built runtime leaves to its host
+order = File.open(File.join(WEB, "runtime/load-order.txt"), "rb") { |io| io.read }.split("\n").reject { |l| l.empty? || l.start_with?("#") }
+(order + ["runtime/lib/sonic_pi/audio_meta.rb"]).each do |f|
+  path = File.join(WEB, f)
   eval(File.open(path, "rb") { |io| io.read }, nil, path, 1)
 end
 SonicPi::Rand.tables.load_dir(File.join(File.dirname(__FILE__), "../../../../etc/buffers"))

@@ -1,0 +1,27 @@
+# The runtime's Ruby, in load order, each path from app/web. scripts/build-runtime.sh compiles these into one
+# bytecode blob, and runtime/bin/trace.rb loads them to run the runtime from source.
+runtime/lib/sonic_pi/errors.rb
+runtime/lib/sonic_pi/defaults.rb
+# the rules are Sonic Pi's own file, compiled in as it is: the server reads it, the runtime is built from it. And so
+# is the naming of a game controller's cues, which the server reads the same way
+../server/ruby/lib/sonicpi/validation.rb
+../server/ruby/lib/sonicpi/gamepad_cues.rb
+runtime/lib/sonic_pi/float_format.rb
+runtime/lib/sonic_pi/ring.rb
+runtime/lib/sonic_pi/rand.rb
+runtime/lib/sonic_pi/rand_verbs.rb
+runtime/lib/sonic_pi/note.rb
+runtime/lib/sonic_pi/time_state.rb
+runtime/lib/sonic_pi/preparser.rb
+runtime/data/synths.rb
+runtime/data/theory.rb
+runtime/data/lang.rb
+runtime/data/samples.rb
+runtime/lib/sonic_pi/theory.rb
+runtime/lib/sonic_pi/samples.rb
+runtime/lib/sonic_pi/cue_history.rb
+runtime/lib/sonic_pi/scheduler.rb
+runtime/lib/sonic_pi/lang.rb
+runtime/lib/sonic_pi/lang_more.rb
+runtime/lib/sonic_pi/synth_meta.rb
+runtime/lib/sonic_pi/adapter.rb

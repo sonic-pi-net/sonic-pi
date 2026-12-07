@@ -132,12 +132,10 @@ if [ -n "$NEED_MRUBY" ]; then
   echo "$FROM" > "$MRUBY_BUILD_DIR/host/built-from"
   if [ "$NEED_MRUBY" != "host" ]; then echo "$FROM" > "$MRUBY_BUILD_DIR/emscripten/built-from"; fi
 fi
-# The runtime's Ruby, in load order, as one bytecode blob.
+# The runtime's Ruby, in load order (runtime/load-order.txt, which runtime/bin/trace.rb loads too), as one bytecode
+# blob.
 LIB="$ROOT/runtime/lib/sonic_pi"
-# the rules are Sonic Pi's own file, compiled in as it is: the server reads it, the runtime is built from it. And so
-# is the naming of a game controller's cues (gamepad_cues.rb), which the server reads the same way
-SERVER_LIB="$(cd "$ROOT/../../app/server/ruby/lib/sonicpi" && pwd)"
-cat "$LIB/errors.rb" "$LIB/defaults.rb" "$SERVER_LIB/validation.rb" "$SERVER_LIB/gamepad_cues.rb" "$LIB/float_format.rb" "$LIB/ring.rb" "$LIB/rand.rb" "$LIB/rand_verbs.rb" "$LIB/note.rb" "$LIB/time_state.rb" "$LIB/preparser.rb" "$ROOT/runtime/data/synths.rb" "$ROOT/runtime/data/theory.rb" "$ROOT/runtime/data/lang.rb" "$ROOT/runtime/data/samples.rb" "$LIB/theory.rb" "$LIB/samples.rb" "$LIB/cue_history.rb" "$LIB/scheduler.rb" "$LIB/lang.rb" "$LIB/lang_more.rb" "$LIB/synth_meta.rb" "$LIB/adapter.rb" > "$OUT/runtime.rb"
+grep -v -e '^#' -e '^$' "$ROOT/runtime/load-order.txt" | while IFS= read -r f; do cat "$ROOT/$f" || exit 1; done > "$OUT/runtime.rb"
 "$MRUBY_BUILD_DIR/host/bin/mrbc" -B sp_runtime_irep -o "$OUT/runtime_irep.c" "$OUT/runtime.rb"
 # A native host's runtime (runtime/host/runtime_host.h, in a plugin or an app): the same, with what a program can do
 # where there are files (native.rb). The web's, and sp-trace's, carry none of it.

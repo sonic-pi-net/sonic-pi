@@ -301,3 +301,7 @@ jobs:
       # mustn't change (oracle/harness/oracle.rb, Lang#in_thread).
       - name: Thread order, with the parent made slow
         run: ORACLE_SLOW_PARENT=0.3 ruby scripts/check.rb specs/in_thread/live_loop_duplicate.rb specs/bpm/in_thread/live_loop_duplicate.rb
+      # runtime/bin/trace.rb runs the runtime from its source, without a build: these show it still loads what the
+      # build compiles and runs a program to its trace
+      - name: Run the play and sample specs through runtime/bin/trace.rb under Ruby
+        run: ADAPTER="ruby runtime/bin/trace.rb" ruby scripts/check.rb specs/play specs/sample
