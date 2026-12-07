@@ -784,6 +784,24 @@ fn a_synthdef_not_loaded_does_not_sound() {
     assert_eq!(peak(&out), 0.0, "nothing loaded, nothing sounds");
 }
 
+/// No whoosh.scsyndef is in the plugin's synthdefs folder and none has been loaded with load_synthdef, so
+/// loadSynthDef finds no file. The player is shown one error naming the synth and the path that was looked at.
+#[test]
+fn a_synth_with_no_synthdef_file_shows_one_error() {
+    let instance = offline();
+    render_until_loaded(&instance);
+    let heard = listening(&instance);
+    instance.run("use_external_synths true\n3.times do\n  synth :whoosh, note: 69\n  sleep 0.25\nend\n");
+    render(&instance, seconds(1.5));
+    deaf(&instance);
+    let shown = errors(&heard);
+    assert_eq!(shown.len(), 1, "one error for the three notes: {shown:?}");
+    assert!(
+        shown[0].starts_with("The synth whoosh could not be loaded: nothing found at ") && shown[0].ends_with("whoosh.scsyndef"),
+        "{shown:?}"
+    );
+}
+
 /// Loaded, but with external synths off (the Preferences' Enable external synths, or use_external_synths), it is
 /// silent, and the error says what to turn on.
 #[test]

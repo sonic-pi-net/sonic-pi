@@ -941,6 +941,8 @@ struct SpInstance final : AssetLoader
         if (!files::isFile(path))
         {
             synthdefs[name] = Load::Failed;
+            // RuntimeHost::pump() still sends the synth, and scsynth replies "SynthDef not found" to each /s_new
+            error("The synth " + name + " could not be loaded: nothing found at " + path);
             return;
         }
         synthdefs[name] = Load::Pending;
