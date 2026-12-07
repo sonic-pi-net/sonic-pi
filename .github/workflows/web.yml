@@ -13,12 +13,17 @@ on:
   push:
     branches: ["**"]
     tags-ignore: ["plugin-v*"]
-    paths: ["app/web/**", "app/sharelink/**", "app/server/ruby/lib/**", "etc/**", ".github/workflows/web.yml"]
+    paths: ["app/web/**", "app/sharelink/**", "app/server/ruby/lib/**", "app/external/supersonic", "etc/**", ".github/workflows/web.yml"]
   pull_request:
-    paths: ["app/web/**", "app/sharelink/**", "app/server/ruby/lib/**", "etc/**", ".github/workflows/web.yml"]
+    paths: ["app/web/**", "app/sharelink/**", "app/server/ruby/lib/**", "app/external/supersonic", "etc/**", ".github/workflows/web.yml"]
 
 env:
   EMSDK_VERSION: "4.0.14"   # what the wasm is built with
+  # What SuperSonic's own web build is made with (app/external/supersonic/.github/workflows/deploy.yml), for the
+  # engine job. The Plugin workflow builds SuperSonic's client with the same three (plugin.yml env).
+  SUPERSONIC_EMSDK_VERSION: "4.0.21"
+  RUST_NIGHTLY: nightly-2026-07-02
+  WASM_BINDGEN_VERSION: "0.2.127"
 
 defaults:
   run:
@@ -164,14 +169,80 @@ jobs:
       - name: Check each opt's validation matches the server's
         run: ruby scripts/check-validations.rb
 
+  # ── SuperSonic's web build, from the submodule ────────────────────────────────────────────────────────────────
+  # The browser tests run the app on the engine this commit pins (app/external/supersonic), as the plugin is built
+  # from it: the runtime and the engine are changed together, and a runtime that reads a message the engine has just
+  # learned to send is tested with that engine. The released engine on npm is older than the submodule between
+  # SuperSonic's releases (7 Dec 2026: the runtime waited for /supersonic/node/refused, which 0.103.1 never sends).
+  # The build is kept between runs under the submodule's commit and the tools' versions.
+  engine:
+    name: SuperSonic's web build, from the submodule
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - id: pin
+        working-directory: .
+        run: echo "supersonic=$(git rev-parse HEAD:app/external/supersonic)" >> "$GITHUB_OUTPUT"
+      - name: Reuse an earlier build of this commit of SuperSonic
+        id: dist
+        uses: actions/cache@v4
+        with:
+          path: app/external/supersonic/dist
+          key: supersonic-dist-${{ steps.pin.outputs.supersonic }}-${{ env.SUPERSONIC_EMSDK_VERSION }}-${{ env.RUST_NIGHTLY }}-${{ env.WASM_BINDGEN_VERSION }}
+      - uses: actions/setup-node@v4
+        if: steps.dist.outputs.cache-hit != 'true'
+        with:
+          node-version: "22"
+      - name: Rust ${{ env.RUST_NIGHTLY }}, with the wasm targets
+        if: steps.dist.outputs.cache-hit != 'true'
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_NIGHTLY }}
+          targets: wasm32-unknown-unknown,wasm32-unknown-emscripten
+          components: rust-src
+      - name: wasm-bindgen ${{ env.WASM_BINDGEN_VERSION }}
+        if: steps.dist.outputs.cache-hit != 'true'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@${{ env.WASM_BINDGEN_VERSION }}
+      - name: Emscripten ${{ env.SUPERSONIC_EMSDK_VERSION }}
+        if: steps.dist.outputs.cache-hit != 'true'
+        uses: emscripten-core/setup-emsdk@v16
+        with:
+          version: ${{ env.SUPERSONIC_EMSDK_VERSION }}
+          actions-cache-folder: emsdk-cache
+      - name: Build SuperSonic for the web
+        if: steps.dist.outputs.cache-hit != 'true'
+        working-directory: app/external/supersonic
+        run: |
+          npm install
+          ./scripts/build-web.sh --release
+      - name: Check the build has the client and the engine
+        working-directory: app/external/supersonic
+        run: test -s dist/supersonic.js && test -s dist/wasm/clockwork-scsynth.wasm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: supersonic-dist
+          path: app/external/supersonic/dist
+          retention-days: 7
+
   # ── the web app and website in real browsers ─────────────────────────────────────────────────────────────────
   app:
     name: Browser tests (Chromium, WebKit)
+    needs: engine
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+      - name: Download SuperSonic's web build
+        uses: actions/download-artifact@v4
+        with:
+          name: supersonic-dist
+          path: app/external/supersonic/dist
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.2"
@@ -215,9 +286,13 @@ jobs:
       - name: Start the local server
         # plain http is enough: browsers treat localhost as secure, so the audio worklet runs, and serve.mjs sends
         # the cross-origin isolation headers itself (--https is only for testing from a phone on the LAN)
+        # SUPERSONIC=local: the engine job's build of the submodule (app/external/supersonic/dist). The server stops
+        # with an error when that build is missing; without the setting it would serve the release on npm instead.
         run: |
-          node scripts/serve.mjs > serve.log 2>&1 &
+          SUPERSONIC=local node scripts/serve.mjs > serve.log 2>&1 &
           until curl -s http://localhost:8460/web/ -o /dev/null; do sleep 1; done
+          curl -s http://localhost:8460/web/engine/version.json
+          curl -s http://localhost:8460/web/engine/version.json | grep -q '"source":"local"'
       - name: Run the browser checks in Chromium and WebKit
         run: node scripts/browser-check.mjs http://localhost:8460/web/
       - if: failure()
