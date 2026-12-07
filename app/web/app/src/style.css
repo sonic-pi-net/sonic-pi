@@ -1397,11 +1397,13 @@ body[data-drawer="debug"] #debug-pane { display: flex; flex-direction: column; g
 /* SuperSonic's metrics (its <clockwork-metrics>, ssm- classes), in the app's own look rather than the element's
    themes: panels as the app's surfaces, titles as its kickers, numbers in the code face, bars in the accent */
 .debug-idle { margin: 12px 4px; color: var(--mutedForeground); font: var(--t-ui) var(--prose-font); }
-clockwork-metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+/* a panel is wide enough for its longest row ("clock -99999 µs | 999 anchors"), and no row wraps: a row that
+   wrapped when its number grew made its panel a line taller and moved every panel below it */
+clockwork-metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
 clockwork-metrics[hidden] { display: none; }
 .ssm-panel { padding: 8px 10px 10px; border: 1px solid var(--WindowBorder); border-radius: var(--r-m); background: var(--surface1); font: var(--t-small) var(--prose-font); color: var(--Foreground); }
 .ssm-title { margin: 0 0 6px; color: var(--HighlightedBackground); font: 700 var(--t-label) var(--prose-font); letter-spacing: 0.1em; text-transform: uppercase; }
-.ssm-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.ssm-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; white-space: nowrap; }
 .ssm-label { color: var(--softForeground); }
 .ssm-value { font-family: var(--code-font, ui-monospace, monospace); font-variant-numeric: tabular-nums; color: var(--WindowForeground); }
 /* a count of trouble (lates, drops, errors): the accent once it is not 0, so what went wrong stands out and a quiet
