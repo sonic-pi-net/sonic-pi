@@ -308,10 +308,12 @@ int wmain(int argc, wchar_t** argv)
         HWND notice = childOfClass(window, L"SonicPiPluginNotice");
         check("the editor shows a notice in place of the page", notice && IsWindowVisible(notice));
         check("and no web view", !childOfClass(window, L"WRY_WEBVIEW"));
-        RECT host = {}, shown = {};
-        GetClientRect(window, &host);
+        // Measured against the size the host gave the editor, not this window's: Windows makes no window larger than
+        // the screen, and a CI runner's screen (1024x768) is smaller than the editor.
+        RECT shown = {};
         if (notice) GetClientRect(notice, &shown);
-        check("the notice fills the host's view", notice && shown.right == host.right && shown.bottom == host.bottom, rectText(shown) + " in " + rectText(host));
+        check("the notice fills the host's view", notice && shown.right == size.getWidth() && shown.bottom == size.getHeight(),
+              rectText(shown) + " for " + std::to_string(size.getWidth()) + "x" + std::to_string(size.getHeight()));
         const std::wstring want = std::wstring(L"Sorry - Sonic Pi is having issues loading its interface.\n") + argv[4];
         HWND label = notice ? FindWindowExW(notice, nullptr, L"Static", nullptr) : nullptr;
         check("it says sorry, then why", label && windowText(label) == want, narrow(windowText(label)));
@@ -320,7 +322,7 @@ int wmain(int argc, wchar_t** argv)
         check("the log has why", _wgetenv(L"SONIC_PI_PLUGIN_LOG") && !lastLine("attach failed: ").empty(),
               _wgetenv(L"SONIC_PI_PLUGIN_LOG") ? lastLine("attach failed: ") : "set SONIC_PI_PLUGIN_LOG");
         // the host makes its view larger, and tells the editor: the notice fills it still
-        ViewRect larger(0, 0, host.right + 120, host.bottom + 80);
+        ViewRect larger(0, 0, size.getWidth() + 120, size.getHeight() + 80);
         RECT outer = { 0, 0, larger.getWidth(), larger.getHeight() };
         AdjustWindowRect(&outer, WS_OVERLAPPEDWINDOW, FALSE);
         SetWindowPos(window, nullptr, 0, 0, outer.right - outer.left, outer.bottom - outer.top, SWP_NOMOVE | SWP_NOZORDER);
