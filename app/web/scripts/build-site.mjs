@@ -236,7 +236,7 @@ const helpers = {
   version: RELEASE,
   // the plugin's price, as every page says it: written here and nowhere else. "price-before" is the price a sale is
   // off (struck through beside it); with no sale on, price is the plugin's price and price-before is not used
-  price: "$59",
+  price: "$99",
   "price-before": "$99",
   // the plugin's checkout, Polar's (the seller of record): every Buy button goes straight to it, and a buyer comes
   // back to plugin-thanks.html. Written here and nowhere else
