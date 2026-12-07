@@ -184,14 +184,17 @@ const addressOf = (bytes) => { let n = 0; while (n < bytes.length && bytes[n] !=
 function handleEgress(port, messages) {
   // Split first, and send the page's on their way BEFORE running any of ours. Apart from MIDI in, a game
   // controller and the reports about nodes, nothing the engine sends is for the runtime, so the rest are the
-  // page's: a refusal to log, the ports, and the sends that make MIDI leave a port. Handling a cue means a tick,
+  // page's: a refusal to log, the ports, and the sends that make MIDI leave a port. The reports about nodes are
+  // both the runtime's and the page's. Handling a cue means a tick,
   // and a tick can be long; the page should not wait behind it for something that was never ours.
   let keep = null, mine = null, pads = null, nodes = null, node;
   for (const m of messages) {
     const address = m.oscData ? addressOf(m.oscData) : "";
     if (address.startsWith(MIDI_IN)) (mine ??= []).push(m.oscData);
-    // a report about a node is the runtime's alone: with its time, the engine's when it wrote the report
-    else if (m.oscData && (node = nodeReport(m.oscData))) (nodes ??= []).push(node[0], node[1], m.timestamp);
+    // A report about a node is the runtime's, with the engine's time when it wrote the report, and the page's too:
+    // its From SuperSonic log shows every message the engine sends, as the plugin's does. The page sends none of
+    // these back here (sonic_pi.js WorkerSession).
+    else if (m.oscData && (node = nodeReport(m.oscData))) { (nodes ??= []).push(node[0], node[1], m.timestamp); (keep ??= []).push(m); }
     else if (address.startsWith(PAD_IN)) (pads ??= []).push(m.oscData);
     else {
       // a cue here, and the page's list of controllers. In its turn among what the controllers did: one that is

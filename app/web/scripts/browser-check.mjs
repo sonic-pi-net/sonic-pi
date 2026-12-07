@@ -987,6 +987,28 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await page.waitForFunction(() => { const [to, from] = document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelectorAll(".logs-source"); return to?.textContent.includes("/s_new") && from?.querySelector(".logs-line"); }, null, { timeout: 8000 }).catch(timedOut);
     const osc = await page.evaluate(() => [...document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelectorAll(".logs-source")].map((s) => ({ title: s.querySelector(".logs-title").textContent, lines: s.querySelectorAll(".logs-line").length, s_new: /\+\d+\.\d+s \/s_new "sonic-pi-/.test(s.textContent) })));
     check("the Debug pane logs the OSC to SuperSonic (the runtime's bundles, when each is due) and from it", osc.length === 2 && osc[0].s_new && osc[1].lines > 0, JSON.stringify(osc));
+    // The engine's reports about each node are in the From SuperSonic log, as they are in the plugin's: /n_go as a
+    // node starts and /n_end as it ends, each once. Where the runtime's worker reads the engine's messages (shared
+    // memory), it gives each report to the runtime and passes it on to the page, and the page sends none back to the
+    // worker: the runtime would hear that report twice. Elsewhere the page reads them and sends each to the worker.
+    await page.evaluate(() => {
+      const real = Worker.prototype.postMessage;
+      window.__nodePosts = 0;
+      Worker.prototype.postMessage = function (m, ...rest) { if (m?.type === "node") window.__nodePosts++; return real.call(this, m, ...rest); };
+      window.__nodePostsOff = () => { Worker.prototype.postMessage = real; };
+    });
+    await page.click("#btn-run");
+    const fromLines = () => page.evaluate(() => [...document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelectorAll(".logs-source")[1].querySelectorAll(".logs-line")].map((l) => l.textContent));
+    await page.waitForFunction(() => [...document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelectorAll(".logs-source")[1].querySelectorAll(".logs-line")].filter((l) => l.textContent.includes("/n_end ")).length >= 2, null, { timeout: 8000 }).catch(timedOut);
+    await page.waitForTimeout(300);
+    const reports = await fromLines();
+    const idsOf = (address) => reports.map((l) => l.match(new RegExp(`${address} (\\d+)`))?.[1]).filter(Boolean);
+    const [went, ended] = [idsOf("/n_go"), idsOf("/n_end")];
+    const nodePosts = await page.evaluate(() => { window.__nodePostsOff(); return { posts: window.__nodePosts, shared: globalThis.crossOriginIsolated }; });
+    check("the From SuperSonic log has the engine's /n_go and /n_end for each node, each once",
+      went.length >= 2 && ended.length >= 2 && new Set(went).size === went.length && new Set(ended).size === ended.length && ended.every((id) => went.includes(id)), JSON.stringify({ went, ended }));
+    check("a node's report reaches the runtime's worker by one way: read there with shared memory, sent on by the page without",
+      nodePosts.shared ? nodePosts.posts === 0 : nodePosts.posts >= went.length + ended.length, JSON.stringify(nodePosts));
     // each timed bundle marked with how far ahead of the engine's now it arrived, on the engine's clock (logs.js
     // oscText): "+0.045s", or "-0.010s" when it came after its time, the sign written once
     const marks = await page.evaluate(() => { const to = document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-source"); const text = [...to.querySelectorAll(".logs-line")].map((l) => l.textContent).join("\n"); return { marked: (text.match(/[+-]\d+\.\d{3}s \//g) ?? []).length, doubled: text.includes("+-") }; });

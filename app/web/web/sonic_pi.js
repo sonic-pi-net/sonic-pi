@@ -729,10 +729,11 @@ export class WorkerSession {
     this.#call("live", { channel: channel.transferable, clock: this.#anchor() }, channel.transferList)
       .catch((e) => console.error(`the runtime's worker did not take the engine: ${e.message}`));
     engine.on?.("in", (msg) => { if (msg?.[0] === "/fail") { this.failures++; on.fail?.(msg); } });
-    // A report about a node that arrives here goes on to the runtime in the worker, with the engine's time when it
-    // wrote the report. With shared memory the worker reads the engine's messages itself and keeps these
-    // (live-worker.js handleEgress), so none arrives here.
-    engine.on?.("in:osc", (m) => { const node = m?.oscData && nodeReport(m.oscData); if (node) this.#worker.postMessage({ type: "node", kind: node[0], id: node[1], at: m.timestamp }); });
+    // A report about a node goes to the runtime in the worker once, with the engine's time when it wrote the report.
+    // With shared memory the worker reads the engine's messages itself: it gives each report to the runtime and
+    // passes it on to this page for the From SuperSonic log (live-worker.js handleEgress), so none is sent back.
+    // Without shared memory this page reads the engine's messages, and sends each report to the worker.
+    if (engine.mode !== "sab") engine.on?.("in:osc", (m) => { const node = m?.oscData && nodeReport(m.oscData); if (node) this.#worker.postMessage({ type: "node", kind: node[0], id: node[1], at: m.timestamp }); });
   }
 
   #anchor() { return { ntp: this.#engine.clock.now(), wall: performance.timeOrigin + performance.now() }; }
