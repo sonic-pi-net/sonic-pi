@@ -385,14 +385,20 @@ module SonicPi
       recorded
     end
 
+    # In native Sonic Pi, Node#kill sends nothing when the node is destroyed, and kill logs "not killing sound N
+    # (already killed)". Following the engine's reports, kill does the same for a node whose SynthNode#destroyed? is
+    # true: scsynth has no node to free and would reply /fail. Without the reports the end is the one the runtime
+    # works out, which is wrong for some synths, so the /n_free is sent.
     def kill(node, logged = true)
       return nil if node.nil?
-      if node.is_a?(SynthNode)
+      blank = node.is_a?(BlankNode)
+      over = @sched.follow_node_reports && node.is_a?(SynthNode) && node.destroyed?
+      if node.is_a?(SynthNode) && !over
         @sched.record_kill(__p, node)
         node.killed!
       end
       if logged && !__local(:synth_silent)
-        __log(node.is_a?(BlankNode) ? "not killing sound  (already killed)" : "killing sound #{node.id}")
+        __log(blank || over ? "not killing sound #{node.id unless blank} (already killed)" : "killing sound #{node.id}")
       end
       nil
     end

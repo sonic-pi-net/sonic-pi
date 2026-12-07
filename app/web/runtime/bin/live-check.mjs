@@ -825,6 +825,40 @@ for (const spec of specs) {
       if (notes.length !== 8) t.problems.push(`/n_set was sent for notes ${JSON.stringify(notes)}, not all eight`);
     });
 
+    // In native Sonic Pi, Node#kill sends nothing when the node is destroyed, and kill logs "not killing sound N
+    // (already killed)". With sp_follow_node_reports on, kill does the same once SynthNode#destroyed? is true: the
+    // thread's time has reached Scheduler#sound_end for the node.
+    const KILL_LATE = "n = play 60, release: 0.1\nsleep 1\nkill n\n";
+    const logLines = () => records.filter((r) => r.kind === "log").map((r) => r.text);
+    scenario("following the engine, kill sends no /n_free for a node once its sound_end has passed", (t) => {
+      if (!follow(t)) return;
+      const start = t.now;
+      t.run(KILL_LATE, start, 1);
+      t.tickUntil(start + 0.1);
+      const beep = made(t, "sonic-pi-beep");
+      if (!beep) { t.problems.push("no beep was sent"); return; }
+      t.tickUntil(start + 0.35);
+      report(END, beep.msg[2], start + 0.35);
+      t.tickUntil(start + 1.5);
+      const freed = frees(t).filter((x) => x.msg.includes(beep.msg[2]));
+      if (freed.length) t.problems.push(`${freed.length} /n_free sent for the node`);
+      if (!logLines().some((line) => /^not killing sound \d+ \(already killed\)$/.test(line))) t.problems.push(`the log has ${JSON.stringify(logLines())}`);
+    });
+
+    scenario("without sp_follow_node_reports, kill sends /n_free after an /n_end report", (t) => {
+      const start = t.now;
+      t.run(KILL_LATE, start, 1);
+      t.tickUntil(start + 0.1);
+      const beep = made(t, "sonic-pi-beep");
+      if (!beep) { t.problems.push("no beep was sent"); return; }
+      t.tickUntil(start + 0.35);
+      report(END, beep.msg[2], start + 0.35);
+      t.tickUntil(start + 1.5);
+      const freed = frees(t).filter((x) => x.msg.includes(beep.msg[2]));
+      if (freed.length !== 1) t.problems.push(`${freed.length} /n_free sent for the node, not 1`);
+      if (!logLines().some((line) => /^killing sound \d+$/.test(line))) t.problems.push(`the log has ${JSON.stringify(logLines())}`);
+    });
+
     scenario("following the engine, a killed sound is over at its kill, with no report", (t) => {
       if (!follow(t)) return;
       const start = t.now;

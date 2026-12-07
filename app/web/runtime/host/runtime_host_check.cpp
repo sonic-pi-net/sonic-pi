@@ -654,6 +654,42 @@ int main(int argc, char** argv)
                 check("a runtime starts for the check of a control after a node's end", false, why);
             }
         }
+        // In native Sonic Pi, Node#kill sends nothing when the node is destroyed, and kill logs "not killing sound N
+        // (already killed)". With Deps::engineReportsNodes set, kill does the same once the thread's time has
+        // reached Scheduler#sound_end for the node, which is 0.45 s after the run starts here. The kill is at 0.7 s.
+        {
+            auto host = std::make_unique<Host>();
+            host->reports = true;
+            host->steppedFrom = kSteppedFrom;
+            std::string why;
+            if (host->start(etc, &why)) {
+                host->runtime.run("n = play 60, release: 0.1\nsleep 0.7\nkill n\n", 0, nullptr);
+                int block = 1;
+                const auto advanceTo = [&](double secs) { for (; block * kBlockSeconds < secs; ++block) host->runtime.advanceTo(kSteppedFrom + block * kBlockSeconds); };
+                advanceTo(0.3);
+                int64_t id = 0;
+                double beepAt = 0.0;
+                {
+                    std::lock_guard<std::mutex> lk(host->mutex);
+                    for (const auto& [at, m] : host->timed)
+                        if (m.address == "/s_new" && m.strArg(0) == "sonic-pi-beep") { id = m.intArg(1); beepAt = at; }
+                }
+                host->runtime.nodeEvent(RuntimeHost::NodeReport::End, int(id), beepAt + 0.1);
+                advanceTo(1.0);
+                host->runtime.stop();
+                size_t freed = 0;
+                bool logged = false;
+                {
+                    std::lock_guard<std::mutex> lk(host->mutex);
+                    for (const auto& m : host->sent) freed += m.address == "/n_free" && m.intArg(0) == id;
+                    for (const auto& line : host->said) logged = logged || line.rfind("not killing sound ", 0) == 0;
+                }
+                check("following the engine: kill sends no /n_free for a node once its sound_end has passed, and logs that it is not killing it",
+                      id != 0 && freed == 0 && logged, "node " + std::to_string(id) + ", " + std::to_string(freed) + " /n_free, logged: " + (logged ? "yes" : "no"));
+            } else {
+                check("a runtime starts for the check of a kill after a node's end", false, why);
+            }
+        }
         // nodeEvent(NodeReport::Refused, id, at) ends the sound with that id NODE_END_DELAY (0.25 s) after `at`, and
         // the runtime then frees the with_fx round it.
         {

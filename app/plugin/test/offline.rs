@@ -1672,6 +1672,26 @@ fn no_n_set_is_sent_for_a_node_once_its_sound_end_has_passed() {
     assert_eq!(failed.len(), 1, "scsynth's failed /n_set lines: {failed:?}");
 }
 
+/// In native Sonic Pi, Node#kill sends nothing when the node is destroyed. The runtime sends no /n_free once the
+/// thread's time has reached Scheduler#sound_end for the node. The note here ends 0.05 s after it starts and the
+/// kill is 0.65 s after it starts, so scsynth logs no failed /n_free.
+#[test]
+fn no_n_free_is_sent_for_a_node_once_its_sound_end_has_passed() {
+    let instance = offline();
+    render_until_loaded(&instance);
+    let heard = listening(&instance);
+    instance.run("n = play 60, attack: 0, sustain: 0, release: 0.05\nsleep 0.65\nkill n\n");
+    render(&instance, seconds(1.5));
+    deaf(&instance);
+    // keep() stores scsynth's lines as SAYS_LOG
+    let failed: Vec<String> = heard.0.lock().unwrap().iter()
+        .filter(|(kind, _)| *kind == sonic_pi_plugin::instance::SAYS_LOG)
+        .map(|(_, line)| String::from_utf8_lossy(line).into_owned())
+        .filter(|line| line.starts_with("/fail"))
+        .collect();
+    assert!(failed.is_empty(), "scsynth's failed messages: {failed:?}");
+}
+
 #[test]
 fn a_note_off_from_the_host_is_a_cue_too_and_what_is_not_a_note_is_refused() {
     let instance = offline();

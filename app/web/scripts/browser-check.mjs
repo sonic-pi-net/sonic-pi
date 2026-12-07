@@ -1126,15 +1126,15 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await page.click("#btn-run");
     await page.waitForFunction((b) => window.sonicPi.session.failures > b, refusedBefore, { timeout: 5000 }).catch(timedOut);
     check("a message scsynth refuses is counted", (await page.evaluate(() => window.sonicPi.session.failures)) > refusedBefore);
-    // A control one second after the same note started is not sent (Scheduler#record_control, like Node#ctl in
-    // native Sonic Pi for a destroyed node), so scsynth has nothing to refuse and the count of failures stays
-    // the same.
+    // A control or a kill one second after the same note started is not sent (Scheduler#record_control and kill,
+    // like Node#ctl and Node#kill in native Sonic Pi for a destroyed node), so scsynth has nothing to refuse and
+    // the count of failures stays the same.
     const refusedAfterEarly = await page.evaluate(() => window.sonicPi.session.failures);
-    await setCode('n = play 60, release: 0.05\nsleep 1\ncontrol n, note: 72\nsleep 0.5\nputs "controlled a node that has ended"');
+    await setCode('n = play 60, release: 0.05\nsleep 1\ncontrol n, note: 72\nkill n\nsleep 0.5\nputs "controlled a node that has ended"');
     await page.click("#btn-run");
     await page.waitForFunction(() => /controlled a node that has ended/.test(document.getElementById("log").shadowRoot.textContent), null, { timeout: 10000 }).catch(timedOut);
     const refusedAfterLate = await page.evaluate(() => window.sonicPi.session.failures);
-    check("a control after a node's sound_end is not sent: scsynth refuses nothing", refusedAfterLate === refusedAfterEarly, `${refusedAfterLate - refusedAfterEarly} more failures`);
+    check("a control or a kill after a node's sound_end is not sent: scsynth refuses nothing", refusedAfterLate === refusedAfterEarly, `${refusedAfterLate - refusedAfterEarly} more failures`);
     // There is no synthdef named no_such_synth, so its load fails. The page still sends the /s_new, scsynth fails
     // it and sends /supersonic/node/refused with the node's id, and the page passes that to the runtime
     // (web/live-worker.js handleEgress, web/sonic_pi.js). The program prints the node's engine_state.
