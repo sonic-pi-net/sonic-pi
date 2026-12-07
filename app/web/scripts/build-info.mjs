@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { marked } from "marked";
 import { execFileSync } from "node:child_process";
 import { patreonSupporters } from "./lib/supporters.mjs";
+import { withAgplText } from "./lib/agpl-text.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const NATIVE = path.resolve(process.env.NATIVE_DIR || path.join(ROOT, "../.."));
@@ -64,7 +65,13 @@ for (const [key, file, from = NATIVE, pick] of PAGES) {
   if (pick) { text = pick(text); if (text == null) { console.warn(`no ${key} in ${file}: the page is left out`); continue; } }
   let html = file.endsWith(".md") ? marked.parse(text, { gfm: true, breaks: false }) : text;
   html = localImages(html);
-  if (key === "license") checkPublished();   // a check for whoever builds, in the build's output: not the page's to say
+  if (key === "license") {
+    checkPublished();   // a check for whoever builds, in the build's output: not the page's to say
+    // the AGPL's text goes with the page (lib/agpl-text.mjs): a License page without it is not built at all
+    const copying = path.join(from, "COPYING");
+    if (!fs.existsSync(copying)) { console.error(`no COPYING at ${from}: the license page is left out`); process.exitCode = 1; continue; }
+    html = withAgplText(html, fs.readFileSync(copying, "utf8"));
+  }
   // a path in the repository (LICENSE.md's app/gui/…) is not on the site: it is the repository's page on GitHub
   html = html.replace(/<a href="(?![a-z]+:|#|\/)([^"]+)"/g, '<a href="https://github.com/sonic-pi-net/sonic-pi/blob/dev/$1"');
   // every link out opens outside; a mailto stays as it is
