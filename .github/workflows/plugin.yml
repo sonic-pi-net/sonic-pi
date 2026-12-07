@@ -30,6 +30,50 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Looks every component of the plugin up in the advisory databases before anything is built. It takes a few
+  # minutes, and the release jobs wait for it, so a release with an open advisory stops here: before the builds, and
+  # before the release is put forward for approval. (7 Dec 2026: two advisories against serde_json, published that
+  # morning, stopped 1.2.0 in the release job's own scan, after the builds, the approval and the signing.)
+  #
+  # There is no build yet, so there are no documents of one. The License page's generator (app/licence-page) writes
+  # the SBOM documents of every target from the lockfiles and the component lists alone, and --documents keeps them.
+  # Clockwork's scan --unbuilt looks them up as it does a build's, and asks for no record of a build's check against
+  # a clockwork:compiles_only rule: the release jobs scan their own build's documents without --unbuilt, which does.
+  #
+  # It runs on every push too, where nothing waits for it: an advisory published since the night's scan
+  # (security.yml, plugin-advisories) shows on the next push, and not first at a release.
+  advisories:
+    name: advisories, before anything is built
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          submodules: recursive
+      # cargo reads each crate's version from the lockfiles, and fetches the crates to do it.
+      - name: Rust stable
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Install the npm packages of the web app, SuperSonic and Clockwork
+        run: |
+          npm ci --ignore-scripts --prefix app/web
+          npm ci --ignore-scripts --prefix app/external/supersonic
+          npm ci --ignore-scripts --prefix app/external/supersonic/clockwork
+      # Without --check: whether LICENSE.md is up to date is the License page workflow's to say, not this job's.
+      - name: Write every target's SBOMs from the lockfiles and the component lists
+        run: node app/licence-page/generate.mjs --documents "$RUNNER_TEMP/sboms"
+      - name: Look the plugin's components up in the advisory databases
+        run: node app/external/supersonic/clockwork/scripts/sbom.mjs --root app/plugin scan --unbuilt "$RUNNER_TEMP"/sboms/*-plugin.cdx.json
+      # The scan must fail on a document that has a known advisory. A scan that looked nothing up would pass.
+      - name: Check that the scan fails on Clockwork's canary document
+        run: |
+          if node app/external/supersonic/clockwork/scripts/sbom.mjs --root app/plugin scan --unbuilt app/external/supersonic/clockwork/test/fixtures/sbom-canary.cdx.json; then
+            echo "the scan passed a document that has a known advisory" >&2
+            exit 1
+          fi
+
   # The web view lockdown (app/plugin/lockdown): its test creates a real web view, WebKit on macOS and WebView2 on
   # Windows, and checks that its page can't reach listeners on the runner's loopback address once the lockdown is on.
   # It doesn't build the engine or the page, so it's quick. It runs in the plugin's workspace with the plugin's
@@ -113,9 +157,9 @@ jobs:
 
       # Write this build's SBOMs (scripts/sbom.mjs): a CycloneDX document each for the plugin, SuperSonic and
       # Clockwork. The step fails if the build compiled a file that no component in the three lists covers
-      # (docs/components.cdx.json, and SuperSonic's and Clockwork's). It needs no network. The plugin-advisories job
-      # in security.yml looks the components up in the advisory databases each night, and the release jobs below
-      # look them up before a release.
+      # (docs/components.cdx.json, and SuperSonic's and Clockwork's). It needs no network. The components are looked
+      # up in the advisory databases by the advisories job above on every push, by the plugin-advisories job in
+      # security.yml each night, and by the release jobs below on the release build.
       - name: Write the SBOMs
         working-directory: app/plugin
         run: node scripts/sbom.mjs
@@ -352,7 +396,7 @@ jobs:
   release-windows:
     name: release · Windows
     if: startsWith(github.ref, 'refs/tags/plugin-v')
-    needs: [lockdown, windows, module, engine-module]
+    needs: [advisories, lockdown, windows, module, engine-module]
     runs-on: windows-11-arm
     timeout-minutes: 150
     environment: release
@@ -478,7 +522,7 @@ jobs:
   release-mac:
     name: release · macOS
     if: startsWith(github.ref, 'refs/tags/plugin-v')
-    needs: [lockdown, mac, engine-module]
+    needs: [advisories, lockdown, mac, engine-module]
     runs-on: macos-latest
     timeout-minutes: 150
     environment: release
