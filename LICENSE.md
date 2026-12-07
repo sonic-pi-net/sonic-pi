@@ -322,7 +322,7 @@ Sonic Pi includes the components below.
 - **raw-window-handle** 0.6.2 · [MIT](#t-mit) (of MIT OR Apache-2.0 OR Zlib)<br>Copyright (c) 2019 Osspial<br>Copyright (c) 2020 Osspial
 - **serde** 1.0.229 · [MIT](#t-mit) (of MIT OR Apache-2.0)<br>Authors: Erick Tryzelaar, David Tolnay
 - **serde\_core** 1.0.229 · [MIT](#t-mit) (of MIT OR Apache-2.0)<br>Authors: Erick Tryzelaar, David Tolnay
-- **serde\_json** 1.0.154 · [MIT](#t-mit) (of MIT OR Apache-2.0)
+- **serde\_json** 1.0.157 · [MIT](#t-mit) (of MIT OR Apache-2.0)
 - **SIMDe** v0.8.2 · [MIT](#t-mit)<br>Copyright (c) 2017 Evan Nemerson &lt;evan&#64;nemerson.com&gt;
 - **stable\_deref\_trait** 1.2.1 · [MIT](#t-mit) (of MIT OR Apache-2.0) · plugin on macOS<br>Copyright (c) 2017 Robert Grosse
 - **thiserror** 2.0.21 · [MIT](#t-mit) (of MIT OR Apache-2.0)<br>Authors: David Tolnay
