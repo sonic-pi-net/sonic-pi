@@ -2282,6 +2282,9 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           // what is sold is a v5 licence: the page says so, with the licence and without it
           v5: { licence: /\bv5\b/.test(document.querySelector(".thanks-licence h3").textContent),
                 inbox: /\bv5\b/.test(document.querySelector("h3.thanks-inbox").textContent) && /Plugin v5 licence/.test(document.querySelector("p.thanks-inbox").textContent) },
+          // the Plugin Lounge's button, and the sentence about the email it is shown in place of (thanks.js)
+          lounge: { button: getComputedStyle(document.querySelector(".thanks-lounge-join")).display !== "none", href: document.querySelector(".thanks-lounge-join a").href,
+                    sentence: getComputedStyle(document.querySelector(".thanks-lounge-inbox")).display !== "none" },
           support: [...document.querySelectorAll('.thanks a[href="mailto:support@sonic-pi.net"]')].filter((a) => a.offsetParent).length }));
 
         let looked;
@@ -2300,7 +2303,21 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         await thanks.click(".thanks-copy");
         await until(thanks, () => window.__copied, "a copy");
         check("its Copy button copies the licence as it was given", (await thanks.evaluate(() => window.__copied)) === LICENCE.licence);
+        check("a licence the shop sent with no invite to the Plugin Lounge: no button, and the sentence saying the invitation is in the email stays",
+          !shown.lounge.button && shown.lounge.sentence, JSON.stringify(shown.lounge));
         await thanks.close();
+
+        // the buyer's invite to the Plugin Lounge, when the shop sends one with the licence (door.rb's "lounge"): a
+        // button to it, in place of the sentence saying it is in the email. Anything but an https link gets no button
+        for (const [what, lounge, button] of [["an invite", "https://forum.example/invites/abc123", true], ["a link that is not https", "javascript:void(0)", false]]) {
+          const { p } = await thanksPage([{ status: 200, body: { ...LICENCE, lounge } }]);
+          await p.goto(BASE + `plugin-thanks.html?checkout_id=${CHECKOUT}`);
+          await until(p, () => !document.querySelector(".thanks-ready").hidden, "the licence");
+          const got = (await read(p)).lounge;
+          check(`the thank-you page given ${what} to the Plugin Lounge ${button ? "shows a button to it, in place of the sentence about the email" : "shows no button, and keeps the sentence about the email"}`,
+            button ? got.button && got.href === lounge && !got.sentence : !got.button && got.sentence, JSON.stringify(got));
+          await p.close();
+        }
 
         // a licence the shop has at once (Polar's notice came before the buyer, as it mostly does) is still shown being
         // made for a few seconds (thanks.js MAKING_MS: three), then shown. The answer is held until the page's clock is

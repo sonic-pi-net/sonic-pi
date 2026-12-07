@@ -3,7 +3,7 @@
 // The thank-you page's own licence (site/pages/plugin-thanks.html). Polar sends a buyer back to the page with its
 // checkout's id in the address (?checkout_id=), and the shop answers for that checkout (the sonic-pi-shop
 // repository's licences/door.rb, GET /plugin/licence?checkout=): 200 and the licence, its download links and the
-// address it was emailed to; 202 not yet, for Polar's notice of the sale can come after the buyer does, so it is
+// address it was emailed to, and the buyer's invite to the Plugin Lounge when the sale has one; 202 not yet, for Polar's notice of the sale can come after the buyer does, so it is
 // asked again. Any other answer, and the page reads as it does with no script: the licence is in the letter. No
 // answer in a minute, and the page says so, with where to write. A licence is shown being made for a few seconds
 // however soon the shop has it, which is mostly at once: the making is part of the page, not a wait for the shop.
@@ -29,6 +29,13 @@ export function mountThanksLicence(host, { search = location.search, ask = (url)
     for (const os of ["mac", "windows"]) {
       const a = host.querySelector(`[data-os="${os}"]`);
       if (shown[os]) a.href = shown[os]; else a.hidden = true;
+    }
+    // the lounge's button, in place of "Your invitation is in the licence email": only for an https link
+    const join = page.querySelector(".thanks-lounge-join");
+    if (join && typeof shown.lounge === "string" && shown.lounge.startsWith("https://")) {
+      join.querySelector("a").href = shown.lounge;
+      join.hidden = false;
+      for (const e of page.querySelectorAll(".thanks-lounge-inbox")) e.hidden = true;
     }
     making.hidden = true;
     ready.hidden = false;
