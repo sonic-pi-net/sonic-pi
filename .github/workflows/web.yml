@@ -295,6 +295,8 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y cmake libsndfile1-dev
           scripts/build-oracle.sh
+      - name: Check every spec has its copy at twice the tempo
+        run: ruby scripts/gen-bpm-specs.rb --check
       - run: ruby scripts/check.rb
       # The same two specs with a slow machine's thread order forced: the parent pauses after starting each thread
       # (ORACLE_SLOW_PARENT). The oracle starts a new thread only once its parent sleeps, syncs or ends, so the trace
