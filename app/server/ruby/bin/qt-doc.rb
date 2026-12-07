@@ -28,6 +28,7 @@ require_relative "../lib/sonicpi/note"
 require_relative "../lib/sonicpi/chord"
 require_relative "../lib/sonicpi/scale"
 require_relative "../lib/sonicpi/doc_blocks"
+require_relative "../lib/sonicpi/agpl_text"
 
 
 include SonicPi::Util
@@ -914,6 +915,13 @@ info_sources.each do |src|
     html = SonicPi::MarkdownConverter.convert(input)
   else
     html = SonicPi::MarkdownConverter.massage!(input)
+  end
+
+  # the AGPL's text goes with the License page (lib/sonicpi/agpl_text.rb): no License page is built without it
+  if bn == "LICENSE"
+    copying = File.absolute_path("#{SonicPi::Paths.root_path}/COPYING")
+    abort "qt-doc.rb: no COPYING at #{copying}: the License page needs the AGPL's text" unless File.exist?(copying)
+    html = SonicPi::AgplText.add(html, IO.read(copying, :encoding => 'utf-8'))
   end
 
   output_path = "#{outputdir}/#{bn}.html"
