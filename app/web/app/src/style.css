@@ -715,6 +715,10 @@ body.kbd-open #info-card { bottom: var(--kbd-h, 250px); }   /* a site page's car
 .info-page li { margin: 2px 0; }
 .info-page code { font: var(--t-small) var(--code-font); color: var(--HighlightedBackground); }
 .info-page pre { padding: 10px 12px; border-radius: var(--r-m); background: var(--raisedSurface); font: var(--t-small)/1.5 var(--code-font); white-space: pre-wrap; }
+.info-page pre code { color: inherit; }   /* a licence's text, not a name in a sentence: the page's own colour, as the AGPL's <pre> has */
+.info-page details { margin: 0 0 12px; }   /* a folded licence text keeps a paragraph's room before the next heading */
+.info-page summary { cursor: pointer; }
+.info-page details pre { margin: 8px 0 0; }
 .info-page img { max-width: 100%; }
 .info-page table { border-collapse: collapse; }
 .info-page td { vertical-align: top; padding: 6px 10px 6px 0; }
