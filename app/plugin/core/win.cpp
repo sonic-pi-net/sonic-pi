@@ -21,6 +21,7 @@
 #endif
 #include <windows.h>
 #include <objbase.h>
+#include <shellapi.h>
 #include <shobjidl.h>
 
 #include <algorithm>
@@ -231,6 +232,78 @@ std::wstring wide(const char* utf8)
     return out;
 }
 
+// The notice in place of the page when the page can't be shown (lib.rs notice): why, and a button that shows the
+// log in File Explorer. Its class is registered while a notice is open, as the full screen window's is while an
+// editor is.
+constexpr wchar_t kNoticeClass[] = L"SonicPiPluginNotice";
+constexpr int kShowLog = 1;
+
+struct Notice {
+    HWND window = nullptr;
+    HWND label = nullptr;
+    HWND button = nullptr;   // none when there is no log to show
+    HFONT font = nullptr;
+    std::wstring file;
+};
+
+int scaled(int pixels, HWND window)
+{
+    return MulDiv(pixels, int(GetDpiForWindow(window)), 96);
+}
+
+// The label and the button, centred in the notice: the label at most 440 pixels wide (at 96 dpi), as tall as its
+// words need.
+void layOut(Notice* n)
+{
+    RECT area = {};
+    GetClientRect(n->window, &area);
+    const int width = std::max(0, std::min(int(area.right) - scaled(48, n->window), scaled(440, n->window)));
+    const int gap = scaled(16, n->window);
+    std::wstring text(GetWindowTextLengthW(n->label) + 1, L'\0');
+    text.resize(GetWindowTextW(n->label, text.data(), int(text.size())));
+    std::wstring caption;
+    if (n->button) {
+        caption.resize(GetWindowTextLengthW(n->button) + 1);
+        caption.resize(GetWindowTextW(n->button, caption.data(), int(caption.size())));
+    }
+    HDC dc = GetDC(n->window);
+    HGDIOBJ was = SelectObject(dc, n->font);
+    RECT words = { 0, 0, width, 0 };
+    DrawTextW(dc, text.c_str(), int(text.size()), &words, DT_CALCRECT | DT_WORDBREAK | DT_CENTER | DT_NOPREFIX);
+    SIZE label = {};
+    GetTextExtentPoint32W(dc, caption.c_str(), int(caption.size()), &label);
+    SelectObject(dc, was);
+    ReleaseDC(n->window, dc);
+    const int buttonWidth = label.cx + scaled(32, n->window), buttonHeight = label.cy + scaled(14, n->window);
+    const int height = words.bottom + (n->button ? gap + buttonHeight : 0);
+    const int top = (area.bottom - height) / 2;
+    MoveWindow(n->label, (area.right - width) / 2, top, width, words.bottom, TRUE);
+    if (n->button) MoveWindow(n->button, (area.right - buttonWidth) / 2, top + words.bottom + gap, buttonWidth, buttonHeight, TRUE);
+}
+
+LRESULT CALLBACK noticeProc(HWND window, UINT message, WPARAM w, LPARAM l)
+{
+    auto* n = reinterpret_cast<Notice*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+    switch (message) {
+    case WM_SIZE:
+        if (n) layOut(n);
+        return 0;
+    case WM_COMMAND:
+        if (n && LOWORD(w) == kShowLog && HIWORD(w) == BN_CLICKED) {
+            const std::wstring select = L"/select,\"" + n->file + L"\"";
+            ShellExecuteW(nullptr, L"open", L"explorer.exe", select.c_str(), nullptr, SW_SHOWNORMAL);
+        }
+        return 0;
+    case WM_CTLCOLORSTATIC: {
+        HDC dc = reinterpret_cast<HDC>(w);
+        SetTextColor(dc, GetSysColor(COLOR_WINDOWTEXT));
+        SetBkColor(dc, GetSysColor(COLOR_WINDOW));
+        return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_WINDOW));
+    }
+    }
+    return DefWindowProcW(window, message, w, l);
+}
+
 std::string utf8(const std::wstring& wide)
 {
     if (wide.empty()) return {};
@@ -241,6 +314,61 @@ std::string utf8(const std::wstring& wide)
 }
 
 } // namespace
+
+// The notice, in `parent` and filling `width` by `height` of its pixels: `text`, centred, and if `file` isn't null a
+// button labelled `button` that shows `file` in File Explorer. In the system's message font at the parent's dpi. The
+// caller holds it until sp_notice_close.
+extern "C" void* sp_notice_show(void* parent, unsigned width, unsigned height, const char* text, const char* button, const char* file)
+{
+    WNDCLASSEXW wc = {};
+    wc.cbSize = sizeof wc;
+    wc.lpfnWndProc = noticeProc;
+    wc.hInstance = ownModule();
+    wc.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));   // IDC_ARROW
+    wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+    wc.lpszClassName = kNoticeClass;
+    RegisterClassExW(&wc);   // fails harmlessly when it is registered already
+    auto* n = new Notice;
+    n->window = CreateWindowExW(0, kNoticeClass, L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, int(width), int(height),
+                                static_cast<HWND>(parent), nullptr, wc.hInstance, nullptr);
+    if (!n->window) {
+        delete n;
+        return nullptr;
+    }
+    NONCLIENTMETRICSW metrics = {};
+    metrics.cbSize = sizeof metrics;
+    if (SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof metrics, &metrics, 0, GetDpiForWindow(n->window)))
+        n->font = CreateFontIndirectW(&metrics.lfMessageFont);
+    n->label = CreateWindowExW(0, L"STATIC", wide(text).c_str(), WS_CHILD | WS_VISIBLE | SS_CENTER | SS_NOPREFIX, 0, 0, 0, 0,
+                               n->window, nullptr, wc.hInstance, nullptr);
+    SendMessageW(n->label, WM_SETFONT, reinterpret_cast<WPARAM>(n->font), FALSE);
+    if (file) {
+        n->file = wide(file);
+        n->button = CreateWindowExW(0, L"BUTTON", wide(button).c_str(), WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, 0, 0, 0, 0,
+                                    n->window, reinterpret_cast<HMENU>(INT_PTR(kShowLog)), wc.hInstance, nullptr);
+        SendMessageW(n->button, WM_SETFONT, reinterpret_cast<WPARAM>(n->font), FALSE);
+    }
+    SetWindowLongPtrW(n->window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(n));
+    layOut(n);
+    return n;
+}
+
+extern "C" void sp_notice_resize(void* opaque, unsigned width, unsigned height)
+{
+    auto* n = static_cast<Notice*>(opaque);
+    SetWindowPos(n->window, nullptr, 0, 0, int(width), int(height), SWP_NOZORDER | SWP_NOMOVE | SWP_NOACTIVATE);
+}
+
+// The notice goes, and its class with the last one, as closePostWindow() does with the editor's classes. A host that
+// destroyed its window first took the notice's with it, and DestroyWindow fails harmlessly.
+extern "C" void sp_notice_close(void* opaque)
+{
+    auto* n = static_cast<Notice*>(opaque);
+    if (IsWindow(n->window)) DestroyWindow(n->window);
+    if (n->font) DeleteObject(n->font);
+    delete n;
+    UnregisterClassW(kNoticeClass, ownModule());   // fails harmlessly while another notice is open
+}
 
 // Shows `dialog`, the system's Save or Open dialog for the page (show_dialog in lib.rs), and calls `chosen` once when
 // it closes, with `context`: with the path picked, in UTF-8, or with null when it was cancelled. The dialog belongs to

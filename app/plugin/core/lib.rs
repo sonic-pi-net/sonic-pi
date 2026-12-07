@@ -70,6 +70,11 @@ unsafe extern "C" {
     fn sp_monitor_full_screen(monitor: *mut c_void, on: c_int) -> c_int;
     fn sp_monitor_is_full_screen(monitor: *mut c_void) -> c_int;
     fn sp_own_path() -> *const c_char;
+    // The notice in place of the page when the page can't be shown (mac.mm, win.cpp): `text`, and if `file` isn't
+    // null, a button labelled `button` that shows `file` in the system's file browser. Null if it couldn't be made.
+    fn sp_notice_show(parent: *mut c_void, width: c_uint, height: c_uint, text: *const c_char, button: *const c_char, file: *const c_char) -> *mut c_void;
+    fn sp_notice_resize(notice: *mut c_void, width: c_uint, height: c_uint);
+    fn sp_notice_close(notice: *mut c_void);
     // The system's Save dialog, suggesting `name`, and its Open dialog, for files whose extension is one of `kinds`
     // (one to a line; none: any file), over the window the page of `monitor`'s editor is in (mac.mm, win.cpp).
     // `chosen` is called once, with `context`, when the dialog closes: with the path picked, in UTF-8 on Windows, or
@@ -205,6 +210,14 @@ fn store_json(host: *mut c_void) -> String {
 const SAYS_HELLO: u32 = 0;
 
 static NEXT_ID: AtomicU32 = AtomicU32::new(1);
+
+/// What a shell holds for its editor (sp_view_attach): the page, or, when the page can't be shown, a notice in its
+/// place saying why, with a button that shows the log. Either way the host gets a view and the shell's calls work,
+/// so the host never shows an empty window.
+enum View {
+    Page(*mut Editor),
+    Notice(*mut c_void),
+}
 
 /// One open editor. Lives on the host's main thread.
 struct Editor {
@@ -401,10 +414,33 @@ pub(crate) fn home_folder() -> Option<PathBuf> {
     (!home.is_empty()).then(|| PathBuf::from(home))
 }
 
-/// `<bundle>/Contents/Resources/page`, found from this binary's own path.
-fn page_root() -> Option<PathBuf> {
-    let own = unsafe { CStr::from_ptr(sp_own_path()) }.to_str().ok()?;
-    Some(Path::new(own).parent()?.parent()?.join("Resources/page"))
+/// The page's folder, `<bundle>/Contents/Resources/page`, found from this binary's own path.
+fn page_root() -> Result<PathBuf, String> {
+    let own = unsafe { CStr::from_ptr(sp_own_path()) }.to_str().map_err(|_| "cannot find the plugin's own folder")?;
+    page_in(Path::new(own))
+}
+
+/// The page's folder in the bundle whose binary is at `own`, if the page is there: a bundle copied in part, or whose
+/// page an antivirus took away, would otherwise show the host an empty window.
+fn page_in(own: &Path) -> Result<PathBuf, String> {
+    let contents = own.parent().and_then(Path::parent).ok_or("cannot find the plugin's own folder")?;
+    let root = contents.join("Resources").join("page");
+    if root.join("code.html").is_file() {
+        Ok(root)
+    } else {
+        Err(format!("the interface's files are missing from {}", contents.parent().unwrap_or(contents).display()))
+    }
+}
+
+/// The first line of the notice in place of the page, when the page can't be shown.
+const SORRY: &str = "Sorry - Sonic Pi is having issues loading its interface.";
+
+/// The notice's text: SORRY, then why the page can't be shown, as attach() said it.
+fn notice_text(why: &str) -> String {
+    let mut chars = why.chars();
+    let Some(first) = chars.next() else { return SORRY.to_owned() };
+    let stop = if why.ends_with(['.', '!', '?']) { "" } else { "." };
+    format!("{SORRY}\n{}{}{stop}", first.to_uppercase(), chars.as_str())
 }
 
 fn mime(path: &Path) -> &'static str {
@@ -677,7 +713,7 @@ fn page_message(id: u32, instance: *mut RawInstance, host: *mut c_void, mailbox:
 
 fn attach(parent: *mut c_void, width: u32, height: u32, instance: *mut RawInstance, plugin: *mut c_void) -> Result<*mut Editor, String> {
     let host = NonNull::new(parent).ok_or("the host gave no view")?;
-    let root = page_root().ok_or("cannot find the plugin's own folder")?;
+    let root = page_root()?;
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
     let mailbox = Arc::new(Mailbox { pending: Mutex::new(Pending::default()), editor: AtomicPtr::new(ptr::null_mut()) });
 
@@ -822,21 +858,55 @@ pub extern "C" fn sp_view_attach(
     instance: *mut RawInstance,
     plugin: *mut c_void,
 ) -> *mut c_void {
-    fence(ptr::null_mut(), || match attach(parent, width, height, instance, plugin) {
-        Ok(editor) => editor.cast(),
-        Err(message) => {
-            log(0, &format!("attach failed: {message}"));
-            ptr::null_mut()
-        }
+    fence(ptr::null_mut(), || {
+        let view = match attach(parent, width, height, instance, plugin) {
+            Ok(editor) => View::Page(editor),
+            Err(why) => {
+                log(0, &format!("attach failed: {why}"));
+                match notice(parent, width, height, &why) {
+                    Some(notice) => View::Notice(notice),
+                    None => return ptr::null_mut(),
+                }
+            }
+        };
+        Box::into_raw(Box::new(view)).cast()
     })
+}
+
+/// Puts the notice in `parent` in place of the page, which can't be shown for `why`, filling `width` by `height`.
+/// Its button shows the log, which has `why` and the rest of what we need to see what went wrong.
+fn notice(parent: *mut c_void, width: u32, height: u32, why: &str) -> Option<*mut c_void> {
+    if parent.is_null() {
+        return None;
+    }
+    let text = CString::new(notice_text(why)).ok()?;
+    let file = filelog::path().and_then(|p| CString::new(p.to_string_lossy().into_owned()).ok());
+    // SAFETY: the host's view, on its main thread; the strings are copied before the call returns.
+    let notice = unsafe { sp_notice_show(parent, width, height, text.as_ptr(), c"Show the log".as_ptr(), file.as_ref().map_or(ptr::null(), |f| f.as_ptr())) };
+    if notice.is_null() {
+        log(0, "the notice could not be shown either");
+        return None;
+    }
+    Some(notice)
+}
+
+impl View {
+    /// The page, if this view has one.
+    fn page(&self) -> Option<&Editor> {
+        match self {
+            // SAFETY: attach made the editor, and sp_view_detach frees it with its view, so it lives as long.
+            View::Page(editor) => Some(unsafe { &**editor }),
+            View::Notice(_) => None,
+        }
+    }
 }
 
 /// The plugin took a state from the host (a project, a preset) with this editor open: the page starts again on it.
 #[unsafe(no_mangle)]
 pub extern "C" fn sp_view_store_replaced(view: *mut c_void) {
     fence((), || {
-        // SAFETY: an editor attach made and detach has not yet freed, on the main thread.
-        let editor = unsafe { &*view.cast::<Editor>() };
+        // SAFETY: a view sp_view_attach made and sp_view_detach has not yet freed, on the main thread.
+        let Some(editor) = unsafe { &*view.cast::<View>() }.page() else { return };
         let script = format!("window.__sonicPiPlugin&&__sonicPiPlugin.replaceStore({})", store_json(editor.plugin));
         if let Err(error) = editor.webview.evaluate_script(&script) {
             log(editor.id, &format!("the page could not take the new state: {error}"));
@@ -847,7 +917,11 @@ pub extern "C" fn sp_view_store_replaced(view: *mut c_void) {
 #[unsafe(no_mangle)]
 pub extern "C" fn sp_view_resize(view: *mut c_void, width: c_uint, height: c_uint) {
     fence((), || {
-        let editor = unsafe { &*view.cast::<Editor>() };
+        // SAFETY: a view sp_view_attach made and sp_view_detach has not yet freed, on the main thread.
+        let editor = match unsafe { &*view.cast::<View>() } {
+            View::Page(editor) => unsafe { &**editor },
+            View::Notice(notice) => return unsafe { sp_notice_resize(*notice, width, height) },
+        };
         // full screen, the page is not in the host's view: it takes that view's size when it comes back (mac.mm, win.cpp)
         if unsafe { sp_monitor_is_full_screen(editor.monitor) } != 0 {
             return;
@@ -861,7 +935,14 @@ pub extern "C" fn sp_view_resize(view: *mut c_void, width: c_uint, height: c_uin
 #[unsafe(no_mangle)]
 pub extern "C" fn sp_view_detach(view: *mut c_void) {
     fence((), || {
-        let editor = unsafe { Box::from_raw(view.cast::<Editor>()) };
+        // SAFETY: a view sp_view_attach made, freed here once, on the main thread.
+        let editor = match *unsafe { Box::from_raw(view.cast::<View>()) } {
+            View::Page(editor) => unsafe { Box::from_raw(editor) },
+            View::Notice(notice) => {
+                unsafe { sp_notice_close(notice) };
+                return log(0, "the notice was closed");
+            }
+        };
         // Stop the instance calling `heard` for this editor (sp_instance_listen returns once any call under way has
         // finished) and release the mailbox reference that the listener held.
         if !editor.instance.is_null() {
@@ -886,7 +967,9 @@ pub extern "C" fn sp_host_key(view: *mut c_void, down: c_int, _key: c_int, _code
             return 0;
         }
         // Delivering a key can close the editor, so nothing of it is used afterwards.
-        let monitor = unsafe { &*view.cast::<Editor>() }.monitor;
+        // SAFETY: a view sp_view_attach made and sp_view_detach has not yet freed, on the main thread.
+        let Some(editor) = unsafe { &*view.cast::<View>() }.page() else { return 0 };
+        let monitor = editor.monitor;
         unsafe { sp_monitor_take_key(monitor, down) }
     })
 }
@@ -1016,7 +1099,7 @@ pub extern "C" fn bundleExit() -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{KEY_STOP_WINDOW, MESSAGES_PATH, PENDING_LIMIT, Pending, frames, instance, not_taken, page_stop_repeats_key_stop, paths_named, webview2_folder_in, zoom_after};
+    use super::{KEY_STOP_WINDOW, MESSAGES_PATH, PENDING_LIMIT, Pending, frames, instance, not_taken, notice_text, page_in, page_stop_repeats_key_stop, paths_named, webview2_folder_in, zoom_after};
     use std::path::{Path, PathBuf};
     use std::time::{Duration, Instant};
 
@@ -1080,6 +1163,35 @@ mod tests {
         assert!(page_stop_repeats_key_stop(Some(key_stop), key_stop + Duration::from_millis(20)));
         assert!(!page_stop_repeats_key_stop(Some(key_stop), key_stop + KEY_STOP_WINDOW));
         assert!(!page_stop_repeats_key_stop(None, key_stop));
+    }
+
+    /// The notice says why in a sentence of its own, as attach() said it.
+    #[test]
+    fn the_notice_says_sorry_then_why() {
+        assert_eq!(
+            notice_text("Microsoft Edge WebView2 isn't installed"),
+            "Sorry - Sonic Pi is having issues loading its interface.\nMicrosoft Edge WebView2 isn't installed."
+        );
+        assert_eq!(notice_text("the host gave no view"), "Sorry - Sonic Pi is having issues loading its interface.\nThe host gave no view.");
+        assert_eq!(notice_text("it stopped."), "Sorry - Sonic Pi is having issues loading its interface.\nIt stopped.");
+        assert_eq!(notice_text(""), "Sorry - Sonic Pi is having issues loading its interface.");
+    }
+
+    /// A bundle without its page (a copy cut short, a file an antivirus took away) can't show it, and says where it
+    /// looked, on each system's layout of a bundle.
+    #[test]
+    fn a_bundle_without_its_page_says_where_it_looked() {
+        let bundle = std::env::temp_dir().join(format!("sonic-pi-page-{}", std::process::id())).join("Sonic Pi.vst3");
+        let contents = bundle.join("Contents");
+        let page = contents.join("Resources").join("page");
+        for own in [contents.join("MacOS").join("Sonic Pi"), contents.join("x86_64-win").join("Sonic Pi.vst3")] {
+            std::fs::create_dir_all(&page).unwrap();
+            let _ = std::fs::remove_file(page.join("code.html"));
+            assert_eq!(page_in(&own), Err(format!("the interface's files are missing from {}", bundle.display())), "{}", own.display());
+            std::fs::write(page.join("code.html"), "").unwrap();
+            assert_eq!(page_in(&own), Ok(page.clone()), "{}", own.display());
+        }
+        std::fs::remove_dir_all(bundle.parent().unwrap()).unwrap();
     }
 
     /// What the page sends can hold the user's code: a run's, or anything in a message that isn't JSON. The log says

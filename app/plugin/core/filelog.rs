@@ -39,6 +39,7 @@ static FILE: OnceLock<Mutex<Option<File>>> = OnceLock::new();
 static EDITORS: OnceLock<Mutex<HashMap<u32, u32>>> = OnceLock::new();
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static FORMAT: OnceLock<CString> = OnceLock::new();
+static PATH: OnceLock<PathBuf> = OnceLock::new();
 
 /// Called by each shell when a host loads the plugin. From then on this process's lines go to the user's log
 /// folder, in a file whose name includes `format` ("VST3" or "AU"; null for none).
@@ -210,9 +211,17 @@ pub(crate) fn written() -> Vec<String> {
     WRITTEN.with(|w| w.take())
 }
 
+/// The file this process's lines go to, once a line has opened it: for the editor's notice (lib.rs notice), whose
+/// button shows it.
+pub fn path() -> Option<PathBuf> {
+    PATH.get().cloned()
+}
+
 fn open() -> Option<File> {
     if let Some(path) = std::env::var_os("SONIC_PI_PLUGIN_LOG") {
-        return OpenOptions::new().create(true).append(true).open(path).ok();
+        let file = OpenOptions::new().create(true).append(true).open(&path).ok()?;
+        let _ = PATH.set(path.into());
+        return Some(file);
     }
     if !ENABLED.load(Ordering::Acquire) {
         return None;
@@ -227,7 +236,9 @@ fn open() -> Option<File> {
         .unwrap_or_else(|| "a host".to_owned());
     let pid = std::process::id();
     let format = format_name();
-    let mut f = OpenOptions::new().create(true).append(true).open(dir.join(session_name(secs, &host, pid, &format))).ok()?;
+    let path = dir.join(session_name(secs, &host, pid, &format));
+    let mut f = OpenOptions::new().create(true).append(true).open(&path).ok()?;
+    let _ = PATH.set(path);
     let _ = writeln!(f, "{}", first_line(&format, &host, pid, secs));
     Some(f)
 }

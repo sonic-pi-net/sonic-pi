@@ -8,13 +8,18 @@
 // names that log, and the caller reads it: in WebView2 the page loaded, is a secure context, is cross-origin
 // isolated, and shows the editor.
 //
-//   host_win.exe "<bundle>.vst3" [seconds] [noeditor|fullscreen]
+//   host_win.exe "<bundle>.vst3" [seconds] [noeditor|fullscreen|nopage "<why>"]
 //
 // fullscreen: the checks of the plugin's own full screen (core/win.cpp), as host.mm has them for the Mac's. It
 // needs the probe and its log (both variables above), which is all it knows of the page: there is no running a
 // script in WebView2 from here, so the page's button is clicked, and Escape pressed, by messages posted to
 // WebView2's window, and what came of it read from the windows and from the probe's lines. `seconds` is then how
 // long to wait for the page. Its exit code is the number of checks that failed.
+//
+// nopage: the checks of the notice the editor shows in place of the page when the page can't be shown (core/lib.rs
+// notice, core/win.cpp), for which the caller has seen to it that the page can't be: WEBVIEW2_BROWSER_EXECUTABLE_FOLDER
+// naming an empty folder, say, or a bundle without its page. `why` is the notice's second line, as it should read.
+// It needs SONIC_PI_PLUGIN_LOG, for the log the notice's button shows.
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -111,6 +116,23 @@ bool trueIn(const std::string& line, const char* name)
     return line.find(std::string("\"") + name + "\":true") != std::string::npos;
 }
 
+std::wstring windowText(HWND window)
+{
+    if (!window) return {};
+    std::wstring text(GetWindowTextLengthW(window) + 1, L'\0');
+    text.resize(GetWindowTextW(window, text.data(), int(text.size())));
+    return text;
+}
+
+std::string narrow(const std::wstring& wide)
+{
+    if (wide.empty()) return {};
+    const int n = WideCharToMultiByte(CP_UTF8, 0, wide.data(), int(wide.size()), nullptr, 0, nullptr, nullptr);
+    std::string out(n, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, wide.data(), int(wide.size()), out.data(), n, nullptr, nullptr);
+    return out;
+}
+
 HWND childOfClass(HWND parent, const wchar_t* name)
 {
     struct Find { const wchar_t* name; HWND found; } find = { name, nullptr };
@@ -180,6 +202,7 @@ int wmain(int argc, wchar_t** argv)
     const double seconds = argc > 2 ? _wtof(argv[2]) : 10.0;
     const bool editor = !(argc > 3 && std::wcscmp(argv[3], L"noeditor") == 0);
     const bool fullScreen = argc > 3 && std::wcscmp(argv[3], L"fullscreen") == 0;
+    const bool noPage = argc > 4 && std::wcscmp(argv[3], L"nopage") == 0;
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if (FAILED(OleInitialize(nullptr))) return fail("OleInitialize");
 
@@ -278,7 +301,41 @@ int wmain(int argc, wchar_t** argv)
     };
 
     bool attached = editor;
-    if (!fullScreen) {
+    if (noPage) {
+        // The page can't be shown, as the caller saw to: the editor shows a notice in its place that says why, with a
+        // button that shows the log, and the host's view is never left empty.
+        pump(seconds);
+        HWND notice = childOfClass(window, L"SonicPiPluginNotice");
+        check("the editor shows a notice in place of the page", notice && IsWindowVisible(notice));
+        check("and no web view", !childOfClass(window, L"WRY_WEBVIEW"));
+        RECT host = {}, shown = {};
+        GetClientRect(window, &host);
+        if (notice) GetClientRect(notice, &shown);
+        check("the notice fills the host's view", notice && shown.right == host.right && shown.bottom == host.bottom, rectText(shown) + " in " + rectText(host));
+        const std::wstring want = std::wstring(L"Sorry - Sonic Pi is having issues loading its interface.\n") + argv[4];
+        HWND label = notice ? FindWindowExW(notice, nullptr, L"Static", nullptr) : nullptr;
+        check("it says sorry, then why", label && windowText(label) == want, narrow(windowText(label)));
+        HWND button = notice ? FindWindowExW(notice, nullptr, L"Button", nullptr) : nullptr;
+        check("with a button that shows the log", button && IsWindowVisible(button) && windowText(button) == L"Show the log", narrow(windowText(button)));
+        check("the log has why", _wgetenv(L"SONIC_PI_PLUGIN_LOG") && !lastLine("attach failed: ").empty(),
+              _wgetenv(L"SONIC_PI_PLUGIN_LOG") ? lastLine("attach failed: ") : "set SONIC_PI_PLUGIN_LOG");
+        // the host makes its view larger, and tells the editor: the notice fills it still
+        ViewRect larger(0, 0, host.right + 120, host.bottom + 80);
+        RECT outer = { 0, 0, larger.getWidth(), larger.getHeight() };
+        AdjustWindowRect(&outer, WS_OVERLAPPEDWINDOW, FALSE);
+        SetWindowPos(window, nullptr, 0, 0, outer.right - outer.left, outer.bottom - outer.top, SWP_NOMOVE | SWP_NOZORDER);
+        view->onSize(&larger);
+        pump(0.5);
+        if (notice) GetClientRect(notice, &shown);
+        check("and fills it at the host's new size", notice && shown.right == larger.getWidth() && shown.bottom == larger.getHeight(),
+              rectText(shown) + " for " + std::to_string(larger.getWidth()) + "x" + std::to_string(larger.getHeight()));
+        view->removed();
+        attached = false;
+        pump(0.5);
+        check("closing the editor takes the notice away", notice && !IsWindow(notice) && !childOfClass(window, L"SonicPiPluginNotice"));
+        check("and the plugin says nothing else went wrong", lastLine("panic").empty() && lastLine("could not").empty(), lastLine("panic") + lastLine("could not"));
+        std::printf("%d failed\n", failures);
+    } else if (!fullScreen) {
         pump(seconds);
     } else if (!_wgetenv(L"SONIC_PI_PLUGIN_PROBE") || !_wgetenv(L"SONIC_PI_PLUGIN_LOG")) {
         check("the full screen checks have the probe and its log", false, "set SONIC_PI_PLUGIN_PROBE=1 and SONIC_PI_PLUGIN_LOG");

@@ -9,9 +9,12 @@
 // kept as the host's own (Space its transport, Escape closing the editor); or
 // never offered, the host's own commands in its menus.
 //
-//   SONIC_PI_PLUGIN_LOG=<file> SONIC_PI_PLUGIN_PROBE=1 host <Sonic Pi.vst3> [keys]
+//   SONIC_PI_PLUGIN_LOG=<file> SONIC_PI_PLUGIN_PROBE=1 host <Sonic Pi.vst3> [keys | nopage "<why>"]
 //
 // keys: only the first editor and the checks of its keys.
+// nopage: only the checks of the notice the editor shows in place of the page when the page can't be shown
+// (core/lib.rs notice, core/mac.mm), for which the caller has seen to it that the page can't be: a bundle without its
+// page, say. `why` is the notice's second line, as it should read.
 #import <AppKit/AppKit.h>
 #import <AudioToolbox/AudioToolbox.h>
 #import <AudioUnit/AUCocoaUIView.h>
@@ -571,6 +574,23 @@ static bool press (Plugin& p, NSString* chord)
     return true;
 }
 
+// The notice in place of the page (core/mac.mm), whose class is SonicPiNotice_ and the binary's own suffix.
+static NSView* noticeIn (NSView* view)
+{
+    for (NSView* child in view.subviews)
+        if ([NSStringFromClass (child.class) hasPrefix:@"SonicPiNotice_"]) return child;
+    return nil;
+}
+
+// The first view of `kind` in `view`, itself or below.
+static id firstOf (NSView* view, Class kind)
+{
+    if ([view isKindOfClass:kind]) return view;
+    for (NSView* child in view.subviews)
+        if (id found = firstOf (child, kind)) return found;
+    return nil;
+}
+
 static WKWebView* webViewIn (NSView* view)
 {
     if ([view isKindOfClass:WKWebView.class]) return (WKWebView*) view;
@@ -857,10 +877,11 @@ static NSArray<NSString*>* webViewClasses ()
 int main (int argc, char** argv)
 {
     const bool onlyKeys = argc == 3 && std::strcmp (argv[2], "keys") == 0;
+    const bool noPage = argc == 4 && std::strcmp (argv[2], "nopage") == 0;
     // the same plugin as an Audio Unit, for the check that both formats open their editors in one host
     const char* audioUnit = argc == 3 && !onlyKeys ? argv[2] : nullptr;
-    if ((argc != 2 && argc != 3) || !getenv ("SONIC_PI_PLUGIN_LOG") || !getenv ("SONIC_PI_PLUGIN_PROBE")) {
-        fprintf (stderr, "usage: SONIC_PI_PLUGIN_LOG=<file> SONIC_PI_PLUGIN_PROBE=1 host <Sonic Pi.vst3> [keys]\n");
+    if ((argc != 2 && argc != 3 && !noPage) || !getenv ("SONIC_PI_PLUGIN_LOG") || !getenv ("SONIC_PI_PLUGIN_PROBE")) {
+        fprintf (stderr, "usage: SONIC_PI_PLUGIN_LOG=<file> SONIC_PI_PLUGIN_PROBE=1 host <Sonic Pi.vst3> [keys | nopage \"<why>\"]\n");
         return 2;
     }
     gLog = @(getenv ("SONIC_PI_PLUGIN_LOG"));
@@ -879,6 +900,53 @@ int main (int argc, char** argv)
     if (!entry || !getFactory) return 1;
     entry (nullptr);
     gFactory = getFactory ();
+
+    if (noPage) {
+        // ── The page can't be shown, as the caller saw to: a notice in its place says why, with a button that shows
+        // the log, and the host's view is never left empty ──
+        Plugin a;
+        check ("the plugin starts when the host sets up processing", start (a));
+        a.view = a.controller->createView (ViewType::kEditor);
+        @autoreleasepool {
+            a.window = makeWindow (0);
+            check ("the editor is attached to the host's view",
+                   a.view && a.view->attached ((__bridge void*) a.window.contentView, kPlatformTypeNSView) == kResultOk);
+        }
+        pump (1.0);
+        NSView* host = a.window.contentView;
+        NSView* notice = noticeIn (host);
+        check ("the editor shows a notice in place of the page", notice && !notice.hidden);
+        check ("and no web view", webViewIn (host) == nil);
+        check ("the notice fills the host's view", notice && NSEqualSizes (notice.frame.size, host.bounds.size),
+               [NSString stringWithFormat:@"%@ in %@", NSStringFromSize (notice.frame.size), NSStringFromSize (host.bounds.size)]);
+        NSString* want = [@"Sorry - Sonic Pi is having issues loading its interface.\n" stringByAppendingString:@(argv[3])];
+        NSTextField* label = notice ? firstOf (notice, NSTextField.class) : nil;
+        check ("it says sorry, then why", [label.stringValue isEqualToString:want], label.stringValue ?: @"no label");
+        NSButton* button = notice ? firstOf (notice, NSButton.class) : nil;
+        check ("with a button that shows the log",
+               [button.title isEqualToString:@"Show the log"] && button.target == notice && button.action == NSSelectorFromString (@"showLog:"),
+               button.title ?: @"no button");
+        check ("the log has why", lines (-1, @"attach failed: ").count > 0, lines (-1, @"attach failed: ").lastObject ?: @"no line");
+        // the host makes its view larger, and tells the editor: the notice fills it still
+        const NSSize larger = NSMakeSize (kWidth + 120, kHeight + 80);
+        [a.window setContentSize:larger];
+        ViewRect rect (0, 0, int32 (larger.width), int32 (larger.height));
+        a.view->onSize (&rect);
+        pump (0.3);
+        check ("and fills it at the host's new size", notice && NSEqualSizes (notice.frame.size, larger), NSStringFromSize (notice.frame.size));
+        a.view->removed ();
+        pump (0.3);
+        check ("closing the editor takes the notice away", notice && notice.superview == nil && noticeIn (host) == nil);
+        check ("and the plugin says nothing else went wrong", lines (-1, @"panic").count == 0 && lines (-1, @"could not").count == 0,
+               lines (-1, @"panic").firstObject ?: lines (-1, @"could not").firstObject);
+        a.view->release ();
+        a.view = nullptr;
+        [a.window close];
+        a.window = nil;
+        finish (a);
+        printf ("%d of %d checks failed\n", gFailures, gChecks);
+        return gFailures ? 1 : 0;
+    }
 
     // ── One plugin, its editor, and its sound ──
     Plugin a;

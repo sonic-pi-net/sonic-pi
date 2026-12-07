@@ -36,7 +36,7 @@ use webview2_com::{
     CoreWebView2CustomSchemeRegistration, CoreWebView2EnvironmentOptions, CreateCoreWebView2EnvironmentCompletedHandler,
     WebResourceRequestedEventHandler, take_pwstr, wait_with_pump,
 };
-use windows::Win32::Foundation::{E_POINTER, E_UNEXPECTED};
+use windows::Win32::Foundation::{E_POINTER, E_UNEXPECTED, ERROR_FILE_NOT_FOUND};
 use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows_core::{HSTRING, Interface, PCWSTR, PWSTR, w};
 use wry::http::{Request, Response};
@@ -72,16 +72,17 @@ pub(crate) fn create(
     log: impl Fn(&str) + Clone + 'static,
     webview2_folder: Option<&Path>,
 ) -> Result<WebView, String> {
-    // Each step waits for WebView2's browser, which on a GitHub runner takes several seconds to start. The log gets
-    // a line as each one starts and ends, so if one never ends, the log shows which.
+    // Two waits for WebView2, neither with a time limit: for its environment, then for the web view, which waits for
+    // WebView2's browser to start. The log gets a line before and after each, so if one never ends, the log shows
+    // which.
     let started = Instant::now();
-    log("starting WebView2's browser");
+    log("creating WebView2's environment");
     let environment = environment(webview2_folder)?;
     let version = browser_version(&environment)?;
-    log(&format!("WebView2 {version} started in {} ms; creating the web view", started.elapsed().as_millis()));
+    log(&format!("WebView2 {version}: the environment was ready after {} ms; creating the web view", started.elapsed().as_millis()));
     let webview = builder.with_environment(environment.clone()).build_as_child(parent).map_err(|e| e.to_string())?;
     log(&format!("the web view was ready after {} ms", started.elapsed().as_millis()));
-    handle_requests(&webview, environment, serve, files, log)?;
+    handle_requests(&webview, environment, &version, serve, files, log)?;
     webview.load_url(url).map_err(|e| format!("the page could not be loaded: {e}"))?;
     Ok(webview)
 }
@@ -113,11 +114,22 @@ fn environment(folder: Option<&Path>) -> Result<ICoreWebView2Environment, String
                 sender.send(environment).map_err(|_| windows_core::Error::from(E_UNEXPECTED))
             })),
         )
-        .map_err(failed("WebView2's environment could not be created"))?;
+        .map_err(environment_failed)?;
     }
     wait_with_pump(receiver)
         .map_err(|e| format!("WebView2's environment could not be created: {e:?}"))?
-        .map_err(failed("WebView2's environment could not be created"))
+        .map_err(environment_failed)
+}
+
+/// Why WebView2's environment couldn't be created, in the words the editor shows (lib.rs notice_text) and the log
+/// has. WebView2 answers HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND) when it finds no WebView2 Runtime, as its
+/// documentation for CreateCoreWebView2EnvironmentWithOptions says, and that is said as what it is.
+fn environment_failed(e: windows_core::Error) -> String {
+    if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() {
+        "Microsoft Edge WebView2 isn't installed".to_owned()
+    } else {
+        failed("WebView2's environment could not be created")(e)
+    }
 }
 
 /// `environment`'s WebView2 version, for the log.
@@ -136,13 +148,14 @@ fn browser_version(environment: &ICoreWebView2Environment) -> Result<String, Str
 fn handle_requests(
     webview: &WebView,
     environment: ICoreWebView2Environment,
+    version: &str,
     serve: impl Fn(Request<Vec<u8>>) -> Response<Cow<'static, [u8]>> + Send + Sync + 'static,
     files: Files,
     log: impl Fn(&str) + 'static,
 ) -> Result<(), String> {
     let core = webview.webview();
     // Only ICoreWebView2_22's filter also covers requests from workers, so refuse to use an older WebView2.
-    let filtered = core.cast::<ICoreWebView2_22>().map_err(|_| "this WebView2 is too old to filter its workers' requests".to_owned())?;
+    let filtered = core.cast::<ICoreWebView2_22>().map_err(|_| too_old(version))?;
     // SAFETY (each): WebView2 calls, on the thread that created the web view, with live objects.
     unsafe {
         filtered
@@ -247,6 +260,12 @@ unsafe fn refuse(environment: &ICoreWebView2Environment, status: i32, reason: PC
     unsafe { environment.CreateWebResourceResponse(None, status, reason, w!("")) }
 }
 
+/// Why the editor can't use the WebView2 of `version`: it has no ICoreWebView2_22, whose request filter is the one
+/// that covers the page's workers.
+fn too_old(version: &str) -> String {
+    format!("Microsoft Edge WebView2 {version} is too old")
+}
+
 /// The error message for a failed WebView2 call: `what` and the error.
 fn failed(what: &'static str) -> impl Fn(windows_core::Error) -> String {
     move |e| format!("{what}: {e}")
@@ -255,6 +274,17 @@ fn failed(what: &'static str) -> impl Fn(windows_core::Error) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The two ways the editor most often can't use WebView2 are said as what they are, in the words the editor
+    /// shows; any other failure is given as WebView2 gave it.
+    #[test]
+    fn a_missing_or_old_webview2_is_said_as_it_is() {
+        let missing = windows_core::Error::from(ERROR_FILE_NOT_FOUND.to_hresult());
+        assert_eq!(environment_failed(missing), "Microsoft Edge WebView2 isn't installed");
+        let other = environment_failed(windows_core::Error::from(E_UNEXPECTED));
+        assert!(other.starts_with("WebView2's environment could not be created: "), "{other}");
+        assert_eq!(too_old("121.0.2277.128"), "Microsoft Edge WebView2 121.0.2277.128 is too old");
+    }
 
     #[test]
     fn args_keep_the_microphone_fake() {

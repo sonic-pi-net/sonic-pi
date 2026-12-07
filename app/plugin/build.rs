@@ -106,6 +106,8 @@ fn main() {
     } else {
         compile(cc::Build::new().cpp(true).std("c++17").file("core/win.cpp"), "sp_win");
         println!("cargo:rustc-link-lib=dylib=user32");
+        // ShellExecuteW, for the notice's button (core/win.cpp)
+        println!("cargo:rustc-link-lib=dylib=shell32");
         // CoCreateInstance and CoTaskMemFree, for the Save dialog (core/win.cpp)
         println!("cargo:rustc-link-lib=dylib=ole32");
     }

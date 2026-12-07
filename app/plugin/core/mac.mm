@@ -307,12 +307,81 @@ Class fullScreenWindowClass()
     return made;
 }
 
+// The notice in place of the page when the page can't be shown (lib.rs notice): why, and a button that shows the
+// log in the Finder. Its class is made as the program runs, as the full screen window's is, with the button's action.
+const char kLogFileKey = 0;
+
+void noticeShowLog(id self, SEL, id)
+{
+    NSString* file = objc_getAssociatedObject(self, &kLogFileKey);
+    if (file) [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[ [NSURL fileURLWithPath:file] ]];
+}
+
+Class noticeClass()
+{
+    static Class made = [] {
+        char name[64];
+        std::snprintf(name, sizeof name, "SonicPiNotice_%p", static_cast<const void*>(&kLogFileKey));
+        Class c = objc_allocateClassPair([NSView class], name, 0);
+        class_addMethod(c, @selector(showLog:), reinterpret_cast<IMP>(noticeShowLog), "v@:@");
+        objc_registerClassPair(c);
+        return c;
+    }();
+    return made;
+}
+
 NSString* stringOf(const char* utf8)
 {
     return [NSString stringWithUTF8String:utf8 ? utf8 : ""] ?: @"";
 }
 
 } // namespace
+
+// The notice, in `parent` and filling `width` by `height` of it: `text`, centred, and if `file` isn't null a button
+// labelled `button` that shows `file` in the Finder. It has a background of its own, as the page has, for the host's
+// view may be any colour. The caller holds it until sp_notice_close.
+extern "C" void* sp_notice_show(void* parent, unsigned width, unsigned height, const char* text, const char* button, const char* file)
+{
+    @autoreleasepool {
+        NSView* host = (__bridge NSView*) parent;
+        NSView* notice = [[noticeClass() alloc] initWithFrame:NSMakeRect(0, 0, width, height)];
+        notice.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        notice.wantsLayer = YES;
+        notice.layer.backgroundColor = NSColor.windowBackgroundColor.CGColor;
+        NSTextField* label = [NSTextField wrappingLabelWithString:stringOf(text)];
+        label.alignment = NSTextAlignmentCenter;
+        label.preferredMaxLayoutWidth = 440;
+        NSMutableArray<NSView*>* views = [NSMutableArray arrayWithObject:label];
+        if (file) {
+            objc_setAssociatedObject(notice, &kLogFileKey, stringOf(file), OBJC_ASSOCIATION_COPY_NONATOMIC);
+            [views addObject:[NSButton buttonWithTitle:stringOf(button) target:notice action:@selector(showLog:)]];
+        }
+        NSStackView* stack = [NSStackView stackViewWithViews:views];
+        stack.orientation = NSUserInterfaceLayoutOrientationVertical;
+        stack.alignment = NSLayoutAttributeCenterX;
+        stack.spacing = 16;
+        stack.translatesAutoresizingMaskIntoConstraints = NO;
+        [notice addSubview:stack];
+        [NSLayoutConstraint activateConstraints:@[
+            [stack.centerXAnchor constraintEqualToAnchor:notice.centerXAnchor],
+            [stack.centerYAnchor constraintEqualToAnchor:notice.centerYAnchor],
+            [label.widthAnchor constraintLessThanOrEqualToConstant:440],
+        ]];
+        [host addSubview:notice];
+        return (__bridge_retained void*) notice;
+    }
+}
+
+extern "C" void sp_notice_resize(void* opaque, unsigned width, unsigned height)
+{
+    [(__bridge NSView*) opaque setFrameSize:NSMakeSize(width, height)];
+}
+
+extern "C" void sp_notice_close(void* opaque)
+{
+    NSView* notice = (__bridge_transfer NSView*) opaque;
+    [notice removeFromSuperview];
+}
 
 // Shows `panel`, the system's Save or Open dialog for the page (show_dialog in lib.rs), and calls `chosen` once when it
 // closes, with `context`: with the path picked, or with null when it was cancelled. The dialog is a sheet on the window
