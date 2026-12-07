@@ -1,6 +1,8 @@
 //PitchShiftPA is based on formant preserving pitch-synchronous overlap-add re-synthesis, as developed by Keith Lent
 //based on real-time implementation by Juan Pampin, combined with non-real-time implementation by Joseph Anderson
 //This synthdef is based on the pseudo-UGen by Marcin Pączkowski, using GrainBuf and a circular buffer at https://github.com/dyfer/PitchShiftPA
+//Published there under GPL v3, so re-published under the same terms, see:
+//  https://www.gnu.org/licenses/gpl-3.0.en.html
 
 (
 SynthDef('sonic-pi-fx_autotuner', {|
