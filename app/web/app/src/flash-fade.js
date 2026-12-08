@@ -17,7 +17,9 @@
 import { EditorView, ViewPlugin } from "@codemirror/view";
 
 export const FADE_STEPS = 16;
-const DOT_LEFT = 0.4, DOT_SIZE = 0.4;   // the dot's left edge, in from the line numbers' own, and its size: in their ems
+// The dot's size, in the line numbers' ems, at most: it sits in the middle of the gap before the number, and where
+// that is narrower (a narrow window's, style.css: 0.45em, not 1.2em) it is smaller, to keep clear of the number.
+const DOT_SIZE = 0.4;
 // a dot's colour by what lit its line (scheduler.rb record_flash): a block's as its do and end are coloured, a sound's
 // and a control's the accent, a message's (MIDI, OSC) as numbers are
 const DOT_COLOURS = { block: "--KeywordForeground", midi: "--NumberForeground", osc: "--NumberForeground" };
@@ -122,8 +124,9 @@ export function flashFade({ codeRange, lit, still, fadeMs }) {
       const c = this.canvas, g = c.getContext("2d");
       if (!this.dots.size || !numbers) { g.clearRect(0, 0, c.width, c.height); return; }
       const box = view.dom.getBoundingClientRect(), room = view.scrollDOM.getBoundingClientRect(), nb = numbers.getBoundingClientRect();
-      const em = parseFloat(getComputedStyle(numbers.querySelector(".cm-gutterElement") ?? numbers).fontSize) || 14;
-      const dpr = window.devicePixelRatio || 1, w = Math.ceil((DOT_LEFT + DOT_SIZE) * em) + 2, h = Math.ceil(room.height);
+      const cell = getComputedStyle(numbers.querySelector(".cm-gutterElement") ?? numbers);
+      const em = parseFloat(cell.fontSize) || 14, gap = parseFloat(cell.paddingLeft) || DOT_SIZE * em;
+      const dpr = window.devicePixelRatio || 1, w = Math.ceil(gap) + 2, h = Math.ceil(room.height);
       if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
         c.width = Math.round(w * dpr);
         c.height = Math.round(h * dpr);
@@ -136,7 +139,7 @@ export function flashFade({ codeRange, lit, still, fadeMs }) {
       g.clearRect(0, 0, w, h);
       const style = getComputedStyle(view.dom), colours = {};
       const colourOf = (name) => (colours[name] ??= style.getPropertyValue(name).trim() || "#e8318a");
-      const doc = view.state.doc, r = (DOT_SIZE * em) / 2, x = DOT_LEFT * em + r, top = view.documentTop - room.top;
+      const doc = view.state.doc, r = Math.min(DOT_SIZE * em, Math.max(3, gap - 3)) / 2, x = gap / 2, top = view.documentTop - room.top;
       for (const [n, step] of this.dots) {
         if (n < 1 || n > doc.lines) continue;
         const block = view.lineBlockAt(doc.line(n).from), y = top + block.top + block.height / 2;
