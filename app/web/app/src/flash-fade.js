@@ -70,7 +70,9 @@ export function flashFade({ codeRange, lit, still, fadeMs }) {
       if (held || at == null) return FADE_STEPS;
       return Math.max(1, Math.ceil(FADE_STEPS * fade(Math.min(1, (now - at) / fadeMs()))));
     }
-    /** After each of the editor's updates: every lit line's wash made again, at its step, and the dots drawn. */
+    /** After each of the editor's updates: every lit line's wash made again, at its step, and the dots left for the
+     *  next frame to draw (step). Not drawn here: this runs after every update while anything is lit, and drawing reads
+     *  the layout. The browser shows nothing before that frame, so the wash and the dot appear together. */
     paint() {
       const view = this.view, now = performance.now(), held = still();
       if (able) for (let k = 1; k <= FADE_STEPS; k++) if (washes[k].size) washes[k].clear();
