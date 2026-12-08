@@ -1612,11 +1612,21 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // the Debug pane shown again. The kick and the bass are still playing, so lines keep arriving. WebKit keeps a
     // hidden log's scroll position and puts it back when the pane is shown, short of the end by the height of the
     // log's horizontal scrollbar, with a scroll event: logs.js must not take that event for the reader scrolling back.
-    // Both logs are at their end before that too: the metrics above them load after the pane opens and take room, and
-    // a log made shorter stays on its newest line, with no new line needed to move it there.
     const oscTails = () => page.evaluate(() => [...document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelectorAll(".logs-body")].map((b) => ({
       lines: b.querySelectorAll(".logs-line").length, top: Math.round(b.scrollTop), client: b.clientHeight, height: b.scrollHeight, atEnd: b.scrollTop + b.clientHeight >= b.scrollHeight - 4 })));
     await page.waitForFunction(() => { const b = document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body"); return b.scrollHeight > b.clientHeight + 40; }, null, { timeout: 10000 }).catch(timedOut);
+    // The metrics above the logs load after the pane opens and take room from them, at no fixed time: the
+    // checks start once that is over and both logs are at their end.
+    await page.waitForFunction(() => [...document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelectorAll(".logs-body")].every((b) => b.scrollTop + b.clientHeight >= b.scrollHeight - 4), null, { timeout: 10000 }).catch(timedOut);
+    // A log made shorter stays on its newest line, with no new line needed to move it there (From SuperSonic gets
+    // few): the logs' box is made shorter here, and two frames later both logs are at their end.
+    const tailsTall = await oscTails();
+    await page.evaluate(() => { const box = document.querySelector("#debug-pane .debug-logs"); box.style.minHeight = "0"; box.style.maxHeight = "90px"; });
+    await twoFrames(page);
+    const tailsShort = await oscTails();
+    await page.evaluate(() => { const box = document.querySelector("#debug-pane .debug-logs"); box.style.minHeight = ""; box.style.maxHeight = ""; });
+    await twoFrames(page);
+    check("an OSC log made shorter stays on its newest line", tailsTall.length === 2 && tailsShort.length === 2 && tailsShort.every((t, i) => t.client < tailsTall[i].client - 20 && t.height > t.client && t.atEnd), JSON.stringify({ tailsTall, tailsShort }));
     const tailsBefore = await oscTails();
     await openPane("logs");
     await twoFrames(page);
