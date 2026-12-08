@@ -94,14 +94,29 @@ const roundRect = (ctx, x, y, w, h, r) => {
   ctx.closePath();
 };
 
+// How long a scope must be silent before sayHeard sets its data-sound to "off". A loop's trace settles in the gap after each of its
+// notes; without the wait, data-sound changed with every note, and each change is a mutation every page-wide watcher
+// (an ad blocker's) hears while a program plays.
+export const SILENT_HOLD_MS = 2000;
+const silencing = new WeakMap();   // canvas → the timer that sets data-sound to "off" after SILENT_HOLD_MS of silence
+
 /**
  * Says on a scope's canvas whether it has sound to show (data-sound, "on" or "off"): a scope with none fades out
  * a moment after the sound has gone, and is back as soon as there is some (style.css). Its own sound, not whether
- * anything runs: a loop that only sends MIDI, or only sleeps, has none. Said only as it changes.
+ * anything runs: a loop that only sends MIDI, or only sleeps, has none. Set only as it changes: "on" at once, "off"
+ * once it has been silent for SILENT_HOLD_MS, by a timer, so it is set even when the scope is no longer drawn.
  */
 export function sayHeard(canvas, state = null) {
-  const sound = !state || state.settled || !state.samples ? "off" : "on";   // no state yet: a scope starts silent
-  if (canvas.dataset.sound !== sound) canvas.dataset.sound = sound;
+  const heard = !!state && !state.settled && !!state.samples;
+  if (heard) {
+    clearTimeout(silencing.get(canvas));
+    silencing.delete(canvas);
+    if (canvas.dataset.sound !== "on") canvas.dataset.sound = "on";
+    return;
+  }
+  if (canvas.dataset.sound === undefined) { canvas.dataset.sound = "off"; return; }   // a scope starts silent
+  if (canvas.dataset.sound === "off" || silencing.has(canvas)) return;
+  silencing.set(canvas, setTimeout(() => { silencing.delete(canvas); canvas.dataset.sound = "off"; }, SILENT_HOLD_MS));
 }
 
 /** Paints a scope's state into its canvas, as native paints: the panel, the midline, the trace as a filled body under a line. */

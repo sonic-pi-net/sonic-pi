@@ -2581,7 +2581,7 @@ function attachNavScope(engine) {
     let loud = false;
     for (let i = 0; i < buf.length; i += 7) if (Math.abs(buf[i]) > 1e-4) { loud = true; break; }   // odd: both channels
     quiet = loud ? 0 : quiet + 1;
-    if (quiet > 30 && navScope.state.settled) navScope.loop.rest();   // once it has said it has no sound (loopscope.js sayHeard): it fades out
+    if (quiet > 30 && navScope.state.settled) navScope.loop.rest();   // silent: sayHeard's timer sets data-sound to "off" (loopscope.js) and it fades out
   });
   navScope.wake = () => { quiet = 0; navScope.loop.wake(); };   // a sound: half a second more before it rests again
 }

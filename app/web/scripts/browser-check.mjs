@@ -1138,9 +1138,11 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await setCode("live_loop :kick do\n  sample :bd_haus\n  sleep 0.5\nend\nlive_loop :hat do\n  sample :drum_cymbal_closed\n  sleep 0.25\nend");
     await page.click("#btn-run");
     // Wait for start-up to finish before stillness() below: both loops listed in the status bar, body.sounding set,
-    // and both loop scopes painted once (data-painted).
+    // both loop scopes painted once (data-painted), and the main scope marked as having sound (loopscope.js sayHeard:
+    // data-sound set once as the sound starts, and kept while the loops play).
     await page.waitForFunction(() => { const t = document.getElementById("status-jobs").title; return /:kick/.test(t) && /:hat/.test(t) && document.body.classList.contains("sounding")
-      && document.querySelector("#editor-mount").shadowRoot.querySelectorAll(".sp-loop-scope[data-painted]").length >= 2; }, null, { timeout: 90000 }).catch(timedOut);
+      && document.querySelector("#editor-mount").shadowRoot.querySelectorAll(".sp-loop-scope[data-painted]").length >= 2
+      && document.getElementById("scope-canvas")?.dataset.sound === "on"; }, null, { timeout: 90000 }).catch(timedOut);
     const jobs = await page.locator("#status-jobs").getAttribute("title");
     check("Run plays both live loops", /:kick/.test(jobs) && /:hat/.test(jobs), jobs);
     // every refusal from scsynth from here on, in its own words, for the check that there are none (all session long)
