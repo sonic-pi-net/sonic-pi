@@ -47,6 +47,9 @@ serde_json = "1"
 # ports and the clock, so the engine's subsystems for those are off in the CMake options.
 clockwork-audio-decode = { path = "../external/supersonic/clockwork/rust/clockwork-audio-decode" }
 clockwork-gamepad = { path = "../external/supersonic/clockwork/rust/clockwork-gamepad" }
+# A MIDI send as its bytes: what the engine reads a client's send with when it copies it to a MIDI outlet
+# (Clockwork's src/embed/MidiOutlet.h).
+clockwork-midi-wire = { path = "../external/supersonic/clockwork/rust/clockwork-midi-wire" }
 clockwork-sys = { path = "../external/supersonic/clockwork/rust/clockwork-sys" }
 
 [build-dependencies]

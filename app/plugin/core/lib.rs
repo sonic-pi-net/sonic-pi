@@ -27,9 +27,10 @@ use wry::WebViewExtWindows;
 
 // The engine. rustc links a crate's archives only when the crate is named here: clockwork_sys holds the C++
 // (Clockwork's sandboxed library and the engine module), and the C++ calls the other two crates, which decode
-// sound files and read game controllers natively.
+// sound files and read game controllers natively, and the crate that turns a MIDI send into its bytes.
 use clockwork_audio_decode as _;
 use clockwork_gamepad as _;
+use clockwork_midi_wire as _;
 use clockwork_sys as _;
 
 mod filelog;

@@ -197,10 +197,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "clockwork-midi-wire"
+version = "0.1.0"
+dependencies = [
+ "clockwork-fence",
+ "clockwork-osc",
+ "clockwork-schedule",
+]
+
+[[package]]
 name = "clockwork-osc"
 version = "0.1.0"
 dependencies = [
  "clockwork-fence",
+]
+
+[[package]]
+name = "clockwork-schedule"
+version = "0.1.0"
+dependencies = [
+ "clockwork-fence",
+ "clockwork-osc",
 ]
 
 [[package]]
@@ -1884,6 +1901,7 @@ dependencies = [
  "cc",
  "clockwork-audio-decode",
  "clockwork-gamepad",
+ "clockwork-midi-wire",
  "clockwork-sys",
  "raw-window-handle",
  "serde_json",
