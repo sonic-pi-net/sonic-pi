@@ -1,13 +1,23 @@
 # Run by hand (Actions, "WebKit reload probe", Run workflow): the browser check's showcase reload loop in Linux
-# WebKit, again and again, with and without the showcase's render on pagehide (app/web/scripts/webkit-reload-probe.mjs).
-# For finding why WebKit's page process crashed in that loop in the Web workflow. It prints the web content processes'
-# memory and the machine's available memory after every load, the output of WebKit's processes (DEBUG=pw:browser),
-# and the kernel's log lines about any process it killed for want of memory.
+# WebKit, again and again, to find why WebKit's page process crashed in it in the Web workflow. A crashed process
+# leaves a core file, and gdb prints its stacks (app/web/scripts/core-stacks.sh).
+#   browser: playwright   Playwright's WebKit (WPE), with and without the showcase's render on pagehide
+#                         (app/web/scripts/webkit-reload-probe.mjs). It prints the web content processes' memory and the
+#                         machine's available memory after every load, and the output of WebKit's processes
+#                         (DEBUG=pw:browser). Playwright's WebKit has no debug symbols: its stacks have no names.
+#   browser: ubuntu       Ubuntu's WebKitGTK, driven over WebDriver (app/web/scripts/webdriver-reload-probe.mjs), with
+#                         the page built with that render put back. gdb fetches its debug symbols from Ubuntu's
+#                         debuginfod server, so its stacks name WebKit's functions.
 name: WebKit reload probe
 
 on:
   workflow_dispatch:
     inputs:
+      browser:
+        description: Which WebKit
+        type: choice
+        options: [playwright, ubuntu]
+        default: playwright
       runs:
         description: Runs of each case
         default: "10"
@@ -15,11 +25,15 @@ on:
         description: Loads in each run
         default: "45"
       cases:
-        description: Cases, release and/or plain (webkit-reload-probe.mjs)
+        description: Cases, release and/or plain (webkit-reload-probe.mjs; Playwright's WebKit only)
         default: "release,plain"
 
 env:
   EMSDK_VERSION: "4.0.14"   # as web.yml: the Emscripten version the wasm is built with
+  # The commit whose showcase.js rendered a silent showcase to its end on pagehide (release()), reverted in
+  # 3f3519946: the page is built with it for Ubuntu's WebKitGTK, since WebDriver has no way to run a script before
+  # the page's script
+  RELEASE_COMMIT: fdfbdbb4e68ae9e9efedfe5893e5e56d30f0c2f1
 
 defaults:
   run:
@@ -30,6 +44,7 @@ permissions:
 
 jobs:
   probe:
+    if: inputs.browser == 'playwright'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -57,6 +72,8 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ hashFiles('app/web/package-lock.json') }}
       - run: npx playwright install --with-deps webkit
+        # a runner whose package mirror fails takes an hour here; fail it in minutes instead
+        timeout-minutes: 20
       - name: Build the tutorial from this repository's docs
         working-directory: app/server/ruby
         run: |
@@ -75,7 +92,8 @@ jobs:
           until curl -s http://localhost:8460/web/ -o /dev/null; do sleep 1; done
           curl -s http://localhost:8460/web/engine/version.json
       - name: Keep a core file of any process that crashes
-        # in $RUNNER_TEMP/cores, named after the program and its pid, in place of the system's crash reporter
+        # in $RUNNER_TEMP/cores, named after the crashed thread and its process's pid, in place of the system's crash
+        # reporter
         run: |
           mkdir -p "$RUNNER_TEMP/cores" && chmod 777 "$RUNNER_TEMP/cores"
           echo "$RUNNER_TEMP/cores/core.%e.%p" | sudo tee /proc/sys/kernel/core_pattern
@@ -90,20 +108,91 @@ jobs:
           ulimit -c unlimited
           node scripts/webkit-reload-probe.mjs http://localhost:8460/web/ "$RUNS" "$LOADS" "$CASES"
       - name: The crashed processes' stacks
-        # Each core file is named after the crashed thread (Linux keeps the last 15 characters of a thread's
-        # name: "ffline renderer" is WebKit's "offline renderer"). The program it came from is the path the core file
-        # records (file's execfn). gdb then prints the signal, the crashed thread's stack and every thread's stack.
+        if: always()
+        run: bash scripts/core-stacks.sh "$RUNNER_TEMP/cores" 5
+      - name: The machine's memory, and the kernel's log lines about processes it killed for want of memory
         if: always()
         run: |
-          shopt -s nullglob
-          cores=("$RUNNER_TEMP"/cores/core.*)
-          echo "${#cores[@]} core files"
-          for core in "${cores[@]}"; do
-            exe=$(file "$core" | sed -n "s/.*execfn: '\([^']*\)'.*/\1/p")
-            echo "=== $core (program: ${exe:-not recorded})"
-            gdb -batch -nx -ex "set pagination off" -ex "bt 60" -ex "info threads" -ex "thread apply all bt 25" \
-              ${exe:+"$exe"} -c "$core" 2>&1 | head -n 800
-          done
+          free -m
+          sudo dmesg -T | grep -i -E 'out of memory|oom|killed process|segfault|trap' | tail -n 50 || true
+
+  ubuntu:
+    if: inputs.browser == 'ubuntu'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.2"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/web/package-lock.json
+      - name: Emscripten ${{ env.EMSDK_VERSION }}
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+          echo "$RUNNER_TEMP/emsdk/upstream/emscripten" >> "$GITHUB_PATH"
+      - run: npm ci
+      - name: Ubuntu's WebKitGTK, its WebDriver and gdb
+        # The packages are looked up first and their files listed, so a name or path that differs on this Ubuntu
+        # shows here. MINIBROWSER is the browser program passed to WebKitWebDriver.
+        timeout-minutes: 20
+        run: |
+          sudo apt-get update > /dev/null
+          apt-cache search --names-only 'webkit' | grep -i -E 'driver|webkit2gtk-4|webkitgtk-6' || true
+          sudo apt-get install -y webkit2gtk-driver gdb
+          dpkg -l | grep -i -E 'webkit2?gtk' | awk '{print $2, $3}'
+          dpkg -L webkit2gtk-driver $(dpkg -l | awk '/libwebkit2gtk-4/ {print $2}') | grep -E 'WebKitWebDriver$|MiniBrowser$|WebKitWebProcess$' || true
+          echo "MINIBROWSER=$(dpkg -L $(dpkg -l | awk '/libwebkit2gtk-4|webkit2gtk-driver/ {print $2}') | grep -m 1 'MiniBrowser$')" >> "$GITHUB_ENV"
+      - name: Build the tutorial from this repository's docs
+        working-directory: app/server/ruby
+        run: |
+          ruby bin/qt-doc.rb
+          ruby bin/web-tutorial.rb
+      - name: Build the runtime, the site and the app, with the showcase rendering to its end on pagehide put back
+        run: |
+          git fetch --no-tags --depth 1 origin "$RELEASE_COMMIT"
+          git show "$RELEASE_COMMIT:app/web/app/src/showcase.js" > app/src/showcase.js
+          grep -c 'release()' app/src/showcase.js
+          scripts/build-runtime.sh --wasm
+          node scripts/build-site.mjs
+          node scripts/build-app.mjs
+      - name: Start the local server
+        run: |
+          SUPERSONIC=cdn node scripts/serve.mjs > serve.log 2>&1 &
+          until curl -s http://localhost:8460/web/ -o /dev/null; do sleep 1; done
+          curl -s http://localhost:8460/web/engine/version.json
+      - name: Keep a core file of any process that crashes
+        run: |
+          mkdir -p "$RUNNER_TEMP/cores" && chmod 777 "$RUNNER_TEMP/cores"
+          echo "$RUNNER_TEMP/cores/core.%e.%p" | sudo tee /proc/sys/kernel/core_pattern
+      - name: Reload the plugin page in WebKitGTK
+        # WebKitWebDriver and the browser it starts run on a virtual display (xvfb-run), in the shell that allows
+        # core files
+        env:
+          RUNS: ${{ inputs.runs }}
+          LOADS: ${{ inputs.loads }}
+        run: |
+          ulimit -c unlimited
+          echo "browser: ${MINIBROWSER:-WebKitWebDriver's default}"
+          xvfb-run -a WebKitWebDriver --port=4444 > webdriver.log 2>&1 &
+          for i in $(seq 1 30); do curl -s http://127.0.0.1:4444/status > /dev/null && break; sleep 1; done
+          curl -s http://127.0.0.1:4444/status; echo
+          node scripts/webdriver-reload-probe.mjs http://127.0.0.1:4444 http://localhost:8460/web/ "$RUNNER_TEMP/cores" "$RUNS" "$LOADS" "$MINIBROWSER"
+      - name: WebKitWebDriver's output
+        if: always()
+        run: tail -n 100 webdriver.log || true
+      - name: The crashed processes' stacks, with Ubuntu's debug symbols
+        if: always()
+        env:
+          DEBUGINFOD_URLS: https://debuginfod.ubuntu.com
+        run: bash scripts/core-stacks.sh "$RUNNER_TEMP/cores" 3
       - name: The machine's memory, and the kernel's log lines about processes it killed for want of memory
         if: always()
         run: |
