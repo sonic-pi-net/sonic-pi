@@ -385,6 +385,13 @@ void RuntimeHost::timeMoved(double now)
     if (now >= m_wakeAt.load(std::memory_order_relaxed) && !m_wakeSaid.exchange(true)) m_wake.release();
 }
 
+double RuntimeHost::overdue() const
+{
+    if (m_deps.stepped || !m_deps.now) return 0.0;
+    const double at = m_wakeAt.load(std::memory_order_relaxed);
+    return at < NEVER ? std::max(0.0, m_deps.now() - at) : 0.0;
+}
+
 // Returns false if sp_fault() is null: the host module has not trapped. Otherwise abandons the runtime with
 // sp_abandon(), clears m_queue and the run state, boots a new runtime on this thread, calls Deps::state(false) and
 // Deps::stopped(why, again), and returns true.
@@ -480,6 +487,12 @@ void RuntimeHost::threadMain(std::promise<std::string>* booted)
             replaceStopped();
         }
         if (!cmds.empty()) continue;
+        // Call wakeFor() before every wait, to clear m_wakeSaid. timeMoved() loads m_wakeAt and then sets
+        // m_wakeSaid, on the render thread. If arm() stores a later wake time between those two steps, m_wakeSaid
+        // ends up true for a wake time that has not been reached, and timeMoved() never releases m_wake for it.
+        // timeMoved() releases m_wake every time it sets m_wakeSaid, and each release brings this thread back to
+        // this line, so m_wakeSaid is always cleared again before the thread blocks.
+        wakeFor();
         while (!m_wake.try_acquire())
         {
             if (m_tableHeld && tableSpacingEnded()) break;

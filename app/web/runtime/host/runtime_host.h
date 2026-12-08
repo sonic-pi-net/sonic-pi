@@ -213,6 +213,10 @@ public:
     // lock and allocates nothing, and wakes the runtime's thread only when its next wake time has come.
     void timeMoved(double now);
 
+    // Live mode: returns Deps::now() - m_wakeAt in seconds when that is positive, which is how long the runtime
+    // thread has been due to wake. Returns 0 if the wake time has not been reached or none is set. Any thread.
+    double overdue() const;
+
     std::vector<double> processTable();
     // The runs with something of theirs live (web/runtime.js liveRuns).
     static std::vector<int> liveRuns(const std::vector<double>& table);

@@ -731,6 +731,49 @@ int main(int argc, char** argv)
                 check("a runtime starts for the check of a refused node", false, why);
             }
         }
+        // Regression test for a lost wake in live mode. timeMoved() loads m_wakeAt and then sets m_wakeSaid. If
+        // arm() stores a later wake time between those two steps, m_wakeSaid stays true for a wake time that has
+        // not been reached, and timeMoved() never wakes the thread for it. The test reproduces that state without
+        // a race: it calls timeMoved() with a time ahead of Deps::now(), waits 300 ms for the runtime thread to
+        // wake, find nothing due and block again, then moves Deps::now() past the wake time and calls timeMoved()
+        // again. The loop must play its next note. It also checks overdue() before and after the clock moves.
+        {
+            Host live;
+            live.live = true;
+            live.clock = kSteppedFrom;
+            std::string why;
+            if (!live.start(etc, &why)) check("a live runtime starts", false, why);
+            else
+            {
+                const auto notes = [&] {
+                    std::lock_guard<std::mutex> lk(live.mutex);
+                    return std::count_if(live.sent.begin(), live.sent.end(),
+                                         [](const osc::Message& m) { return m.address == "/s_new" && opt(m, "note") == 60; });
+                };
+                const auto heard = [&](long n) {
+                    const auto giveUp = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+                    while (notes() < n && std::chrono::steady_clock::now() < giveUp) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                    return notes() >= n;
+                };
+                live.runtime.run("live_loop :wake do\n  play 60\n  sleep 1\nend\n", 0, nullptr);
+                const bool first = heard(1);
+                live.runtime.timeMoved(kSteppedFrom + 5.0);
+                std::this_thread::sleep_for(std::chrono::milliseconds(300));
+                const long before = notes();
+                const double early = live.runtime.overdue();
+                live.clock = kSteppedFrom + 5.0;
+                const double late = live.runtime.overdue();
+                live.runtime.timeMoved(kSteppedFrom + 5.0);
+                const bool woke = heard(before + 1);
+                live.runtime.stop();
+                // The loop sleeps 1 beat (1 s), so its wake time is start + 1 s. With the clock at start + 5 s,
+                // overdue() must return 4 s.
+                check("live: overdue() is 0 before the wake time, and the clock minus the wake time after it",
+                      early == 0.0 && std::abs(late - 4.0) < 1e-6, std::to_string(early) + " then " + std::to_string(late));
+                check("live: timeMoved() wakes the runtime after an earlier timeMoved() call with a time ahead of the clock",
+                      first && woke, first ? "no /s_new within 10 s of timeMoved()" : "the first /s_new was never sent");
+            }
+        }
         // The rate limit on Deps::ticked in live mode (RuntimeHost::tableMoved). Deps::ticked builds the whole process
         // table, so a loop that ticks every 10 ms must not make the host build it 100 times a second. The check sets
         // Deps::steady itself, so the result does not depend on the machine's speed:
