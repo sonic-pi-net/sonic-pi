@@ -9,6 +9,8 @@
 #                         (app/web/scripts/webkitgtk-reload.c; Ubuntu ships no WebDriver for it), with the page built
 #                         with that render put back. gdb fetches its debug symbols from Ubuntu's debuginfod server, so
 #                         its stacks name WebKit's functions.
+#   browser: minimal      Playwright's WebKit on a page with nothing of Sonic Pi in it, made of the showcase's parts,
+#                         each switched on or off (app/web/scripts/webkit-crash-minimal.mjs): which parts the crash needs.
 name: WebKit reload probe
 
 on:
@@ -17,7 +19,7 @@ on:
       browser:
         description: Which WebKit
         type: choice
-        options: [playwright, ubuntu]
+        options: [playwright, ubuntu, minimal]
         default: playwright
       runs:
         description: Runs of each case
@@ -28,6 +30,9 @@ on:
       cases:
         description: Cases, release and/or plain (webkit-reload-probe.mjs; Playwright's WebKit only)
         default: "release,plain"
+      configs:
+        description: Configurations of the minimal page (webkit-crash-minimal.mjs), or all
+        default: "all"
 
 env:
   EMSDK_VERSION: "4.0.14"   # as web.yml: the Emscripten version the wasm is built with
@@ -196,3 +201,39 @@ jobs:
         run: |
           free -m
           sudo dmesg -T | grep -i -E 'out of memory|oom|killed process|segfault|trap' | tail -n 50 || true
+
+  minimal:
+    if: inputs.browser == 'minimal'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/web/package-lock.json
+      - run: npm ci
+      - name: Cache Playwright's browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('app/web/package-lock.json') }}
+      - run: npx playwright install --with-deps webkit
+        timeout-minutes: 20
+      - name: Keep a core file of any process that crashes
+        run: |
+          mkdir -p "$RUNNER_TEMP/cores" && chmod 777 "$RUNNER_TEMP/cores"
+          echo "$RUNNER_TEMP/cores/core.%e.%p" | sudo tee /proc/sys/kernel/core_pattern
+          sudo apt-get install -y gdb > /dev/null
+      - name: Reload each configuration of the minimal page in WebKit
+        env:
+          RUNS: ${{ inputs.runs }}
+          LOADS: ${{ inputs.loads }}
+          CONFIGS: ${{ inputs.configs }}
+        run: |
+          ulimit -c unlimited
+          node scripts/webkit-crash-minimal.mjs "$RUNS" "$LOADS" "$CONFIGS"
+      - name: The crashed processes' stacks
+        if: always()
+        run: bash scripts/core-stacks.sh "$RUNNER_TEMP/cores" 2
