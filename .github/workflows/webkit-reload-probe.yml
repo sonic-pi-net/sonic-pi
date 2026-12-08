@@ -90,18 +90,19 @@ jobs:
           ulimit -c unlimited
           node scripts/webkit-reload-probe.mjs http://localhost:8460/web/ "$RUNS" "$LOADS" "$CASES"
       - name: The crashed processes' stacks
-        # Each core file: the program it came from, found by its name among Playwright's WebKit files, then every
-        # thread's stack from gdb. The crashing thread is the one gdb names first.
+        # Each core file is named after the crashed thread (Linux keeps the last 15 characters of a thread's
+        # name: "ffline renderer" is WebKit's "offline renderer"). The program it came from is the path the core file
+        # records (file's execfn). gdb then prints the signal, the crashed thread's stack and every thread's stack.
         if: always()
         run: |
           shopt -s nullglob
           cores=("$RUNNER_TEMP"/cores/core.*)
           echo "${#cores[@]} core files"
           for core in "${cores[@]}"; do
-            name=$(basename "$core" | cut -d. -f2)
-            exe=$(find ~/.cache/ms-playwright -type f -name "${name}*" -perm -u+x | head -n 1)
-            echo "=== $core ($name: ${exe:-program not found})"
-            gdb -batch -nx -ex "set pagination off" -ex "info signal" -ex "bt 60" -ex "thread apply all bt 25" ${exe:+"$exe"} "$core" 2>&1 | head -n 600
+            exe=$(file "$core" | sed -n "s/.*execfn: '\([^']*\)'.*/\1/p")
+            echo "=== $core (program: ${exe:-not recorded})"
+            gdb -batch -nx -ex "set pagination off" -ex "bt 60" -ex "info threads" -ex "thread apply all bt 25" \
+              ${exe:+"$exe"} -c "$core" 2>&1 | head -n 800
           done
       - name: The machine's memory, and the kernel's log lines about processes it killed for want of memory
         if: always()
