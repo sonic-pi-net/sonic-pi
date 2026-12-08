@@ -27,7 +27,7 @@ import { LoopScopeState, drawLoopScope, SCROLL_WINDOW, SWEEP_WINDOW, SWEEP_SEARC
 import { css, colour, blend, cssColour } from "../theme.js";
 import { createEventStrip } from "./strip.js";
 import { loopName } from "../loop-name.js";
-import { FLASH_HOLD_MS, codeSpan } from "../flash.js";
+import { FLASH_EASING, FLASH_HOLD_MS, codeSpan } from "../flash.js";
 import { carry, carryNothing } from "../drop-preview.js";
 import { TRANSPORT, TRANSPORT_STOP, SIZE_LABELS, sizeOf } from "./card-html.js";
 
@@ -508,8 +508,7 @@ export function createCard(o) {
     const wash = washes[line - 1], lit = getComputedStyle(body).getPropertyValue("--flashWash");
     for (const a of wash.getAnimations()) a.cancel();   // lit again: from its brightest
     const fadeMs = hooks.flashFade?.() ?? 0;
-    // CSS's curve for the sine ease in and out: the editor's fade, (1 + cos πt) / 2, to within a hundredth
-    if (fadeMs > 0) wash.animate([{ ...at, backgroundColor: lit }, { ...at, backgroundColor: "transparent" }], { duration: fadeMs, easing: "cubic-bezier(0.37, 0, 0.63, 1)" });
+    if (fadeMs > 0) wash.animate([{ ...at, backgroundColor: lit }, { ...at, backgroundColor: "transparent" }], { duration: fadeMs, easing: FLASH_EASING });   // the editor's curve
     else wash.animate([{ ...at, backgroundColor: lit }, { ...at, backgroundColor: lit }], { duration: FLASH_HOLD_MS });
   }
 

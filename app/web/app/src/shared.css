@@ -80,32 +80,27 @@ button, a, [role="button"], .hg-button, label, summary { touch-action: manipulat
 
 /* the list, its filter and its fold: ui/submenu.css */
 
-/* One type scale, the app's, for the app and the site: a display size for the one headline, then the docs pane's
-   h1 and h2, body, small, label and code. Nothing on the site sets a size outside these. */
-/* The type scale: ten sizes, each with a job, and no others anywhere (the editor's own size is the player's).
-     display 40  the hero's headline            heading 22  a dialog's or a doc page's heading
-     title   30  a section's or a poster's title    lead   19  a strapline, a dialog's subheading
-     body    16  prose                          ui      15  chips, tabs, list rows, buttons, fields, the wordmark
-     small   13  secondary text, code in a pane, a log line    tiny 12  dense panes: prefs, tables, hints
-     label   11  kickers and column heads       micro    9  a key's label on a piano, a dial's value */
+/* The type scale, the app's and the site's: seven sizes, each with a job, and no others anywhere (the editor's own
+   size is the player's). The site's pages give each its job in one place (site.css, the site's type).
+     display 56  a page's headline                  lead   19  what a page says; a dialog's subheading
+     title   30  a section's or a poster's title    ui     15  chips, tabs, list rows, buttons, fields, cards
+     heading 22  a dialog's or a doc page's heading small  13  secondary text, code in a pane, a log line
+     label   11  kickers and column heads */
 /* The second colour: each theme's own (its numbers' in code, the blue under the pointer; blue in Sonic Pi's), apart
    from the accent. The accent is Sonic Pi's voice: where you are, what to press, a link, the brand. The second is the
    detail: the small labels over things, the highlighted words, the figures and facts, the marks beside them. Only the
    palette's own colour, never a mix of it: --secondTint is a wash of it behind a figure. */
 :root, .site-body { --second: var(--NumberForeground); --secondTint: color-mix(in srgb, var(--NumberForeground) 14%, transparent); }
-:root, .site-body { --t-display: 40px; --t-title: 30px; --t-heading: 22px; --t-lead: 19px; --t-ui: 15px; --t-small: 13px; --t-label: 11px; --t-code: var(--t-small);
+:root, .site-body { --t-display: 56px; --t-title: 30px; --t-heading: 22px; --t-lead: 19px; --t-ui: 15px; --t-small: 13px; --t-label: 11px; --t-code: var(--t-small);
   /* corners, three and no more: s for the small and dense (keys, tags, marks, a dial, a dense chip), m for every
      other thing with a corner (buttons, chips, tabs, rows, cards, panels, popups, dialogs), pill for round ends
      (a toggle, a switch, the find bar, a bar or an underline); a circle is 50% */
   --r-s: 4px; --r-m: 8px; --r-pill: 999px;
   --pop-bg: var(--Background); --pop-border: 2px solid var(--Button); --pop-shadow: none; }   /* a popup as native's and as every chip: the editor's own ground inside the controls' outline, no shadow to float it */
 /* a thing floating over the page (a menu, a tooltip, a dropdown list): --pop-* above, one surface */
-/* the one voice for a title, wherever it stands (a section's, a poster's, the hero's): heavy, tight, close-set */
-.site-body .ic-main header .sec-title, .site-body .course-cover h3, .site-body #intro .hero-title { font-weight: 800; letter-spacing: -0.015em; line-height: 1.1; color: var(--WindowForeground); }   /* in the text's own colour: the accent marks where you are and what you can press, the hover colour what is under the pointer, and a title is neither */
-
 /* A kicker: the small uppercase label over a title, a group's name in a list, a table's column heads, a pane's
    name — one voice, in the accent unless a site says otherwise (--kicker-color). */
-.kicker, .tut-step-k, #theme-menu .tm-title, .course-kicker, .way-kicker, .conn-table th, .docs-group, .info-k, .info-versions dt, .pane-head, #drawer-head, .logs-title, .insight-table th, .pg-subhead, .sc-group, #prefs-pane h3 {
+.kicker, .tut-step-k, #theme-menu .tm-title, .course-kicker, .conn-table th, .docs-group, .info-k, .info-versions dt, .pane-head, #drawer-head, .logs-title, .insight-table th, .pg-subhead, .sc-group, #prefs-pane h3 {
   font: 700 var(--t-label) / 1.4 var(--prose-font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--kicker-color, var(--HighlightedBackground));
 }
 /* every scrolling thing: native's bar (theme/app.qss) — 10px, no arrows, the track clear, the handle the theme's grey
@@ -123,10 +118,11 @@ button, a, [role="button"], .hg-button, label, summary { touch-action: manipulat
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
-/* Headings, the docs pane's: the accent, a rule under an h1 (--heading-color: a place's own) */
-.sp-doc h1, .ic-main h1, .ic-main .sec-title { background: none; color: var(--heading-color, var(--HighlightedBackground)); border-bottom: 2px solid var(--heading-color, var(--HighlightedBackground)); padding: 0 0 6px; margin: 16px 0 14px; font: 700 var(--t-heading) var(--prose-font); }
-/* a heading inside a section — a video's title, a panel's (the site's h3.sub) — in the one voice the docs have too */
-:is(.sp-doc, .ic-main) h2:not(.qs-card-title, .sec-title, .qs-level), .ic-main h3.sub {   /* a card's title is its bar's (ui/card.css), a section's or a level's its own (site.css) */
+/* Headings, the docs pane's: the accent, a rule under an h1 (--heading-color: a place's own). The site's pages have
+   their own (site.css, the site's type) */
+.sp-doc h1 { background: none; color: var(--heading-color, var(--HighlightedBackground)); border-bottom: 2px solid var(--heading-color, var(--HighlightedBackground)); padding: 0 0 6px; margin: 16px 0 14px; font: 700 var(--t-heading) var(--prose-font); }
+/* a heading inside a doc: a video's title, a panel's */
+.sp-doc h2:not(.qs-card-title) {   /* a card's title is its bar's (ui/card.css) */
  background: none; color: var(--heading-color, var(--HighlightedBackground)); padding: 0; margin: 22px 0 10px; font: 700 var(--t-lead) var(--prose-font); }
 
 /* a search's matches in the text: the app's find colours, the current one the accent */

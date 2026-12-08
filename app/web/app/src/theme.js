@@ -282,6 +282,11 @@ function apply() {
   roles.keyWhiteLabel = legible(blend(ground, ink, 0.55), far, [roles.keyWhite], 4.5);
   const onBlack = contrastRatio(white, roles.keyBlack) >= contrastRatio(black, roles.keyBlack) ? white : black;
   roles.keyBlackLabel = legible(blend(ground, ink, darkGround ? 0.8 : 0.1), onBlack, [roles.keyBlack], 4.5);
+  // A title's colour (the site's headings, site.css): the window's text stepped towards the scheme's far end until it
+  // reads at 10:1 on the page and its bands, darker than the words under it. A light scheme's text is a mid grey
+  // (#5e5e5e, 6.4:1 on white), and a title in it at the display size read as a grey mass (8 December 2026); a dark
+  // scheme's is there already (#ededed on black, 17:1).
+  roles.titleForeground = legible(colour("WindowForeground"), far, [ground, roles.surface1], 10);
   const sel = colour("SelectionBackground");
   root.setProperty("--selectionWash", `rgba(${sel.r}, ${sel.g}, ${sel.b}, 0.4)`);
   derived = roles;

@@ -107,7 +107,7 @@ export function createBufferTabs({ root, workspace, title, onPick, store, transp
       const i = Number(light.dataset.idx), on = transport.has(i);
       light.setAttribute("aria-pressed", String(on));
       light.setAttribute("aria-label", `Sync buffer ${i}'s start and stop to the DAW`);   // on or off is the button's pressed state
-      light.title = "Sync this buffer's start and stop to the DAW";
+      light.title = "Start and stop this buffer with the DAW";
     }
   }
   workspace.subscribe(paint);

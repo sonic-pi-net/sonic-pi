@@ -32,6 +32,7 @@ import { css, typeSize } from "./theme.js";
 import { animateWhileShown } from "./ui/shown.js";
 import { perfAdd } from "./perf.js";
 import { loopName } from "./loop-name.js";
+import { icon } from "./icons.js";
 
 export const KIND = { run: 0, main: 1, liveLoop: 2, named: 3, thread: 4, session: 5, fx: 6, synth: 7, sample: 8, group: 9 };   // group: a container the runs hang from (Scheduler#stop_group)
 const SOUND_LINGER = 1.0;
@@ -157,10 +158,16 @@ export function createProcessTree(root, hooks) {
   const stats = document.createElement("div");
   stats.className = "ptree-stats";
   const labelToggle = document.createElement("button");
-  labelToggle.className = "sp-mini-btn ptree-labels";
-  labelToggle.textContent = "Labels";
-  labelToggle.addEventListener("click", () => { labels = !labels; labelToggle.classList.toggle("on", labels); });
-  labelToggle.classList.add("on");
+  labelToggle.className = "sp-mini-btn ptree-labels on";
+  labelToggle.type = "button";
+  labelToggle.innerHTML = icon("tag");
+  labelToggle.title = "Show labels";   // also its name for a screen reader (tooltip.js moves it to aria-label)
+  labelToggle.setAttribute("aria-pressed", "true");
+  labelToggle.addEventListener("click", () => {
+    labels = !labels;
+    labelToggle.classList.toggle("on", labels);
+    labelToggle.setAttribute("aria-pressed", String(labels));
+  });
   const head = document.createElement("div");
   head.className = "ptree-head";
   head.append(stats, labelToggle);

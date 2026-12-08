@@ -621,7 +621,7 @@ void MetricsPanel::buildNodeColumn(QSplitter* topRow)
     m_treeLabels->setCheckable(true);
     m_treeLabels->setChecked(true);
     m_treeLabels->setFocusPolicy(Qt::StrongFocus);
-    m_treeLabels->setToolTip(tr("Name the fx under them"));
+    m_treeLabels->setToolTip(tr("Show labels"));
     m_treeLabels->setAccessibleName(tr("Node tree labels"));
     auto* head = new QHBoxLayout;
     head->setContentsMargins(0, 0, 0, 0);
@@ -635,9 +635,9 @@ void MetricsPanel::buildNodeColumn(QSplitter* topRow)
     connect(m_treeLabels, &QToolButton::toggled, m_nodeGraph, &NodeTreeGraph::setLabelsShown);
     // The switch says when there are too many to label, so it never looks dead.
     connect(m_nodeGraph, &NodeTreeGraph::labelsHiddenChanged, this, [this](bool hidden) {
-        const QString why = hidden ? tr("Too many to label at once: the labels come back when there are fewer")
+        const QString why = hidden ? tr("Too many to label")
                                    : QString();
-        m_treeLabels->setToolTip(hidden ? why : tr("Name the fx under them"));
+        m_treeLabels->setToolTip(hidden ? why : tr("Show labels"));
         m_treeLabels->setAccessibleDescription(why);
     });
     topRow->addWidget(card);

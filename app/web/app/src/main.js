@@ -2000,7 +2000,7 @@ function hostLeadsTempo() {
   bpmField.readOnly = true;
   bpmField.tabIndex = -1;
   bpmField.setAttribute("aria-label", "The host's tempo");
-  bpmField.title = "The tempo of the host this plugin is in. Change it in the host.";
+  bpmField.title = "The DAW's tempo. Change it in the DAW.";
   delete bpmField.dataset.tipTitle;
   const head = document.querySelector("#link-section .pane-head span");
   if (head) head.textContent = "Tempo & global time warp";
@@ -3008,14 +3008,14 @@ function buildThemeMenu() {
     grid.appendChild(b);
   }
   themeMenu.appendChild(grid);
-  themeMenu.appendChild(slider("Rotate hue", { min: 0, max: 359, value: st.hue, format: (v) => `${v}°`, tip: "Drag or scroll to rotate the hue of every colour in the interface.", onInput: (v) => theme.set({ hue: v }) }));
-  themeMenu.appendChild(slider("Spread hue", { min: 0, max: 100, value: st.spread, format: (v) => `${v}%`, tip: "Drag or scroll to spread the interface's colours away from the main colour. 0 is the theme as designed, 100 spaces every colour evenly around the wheel.", onInput: (v) => theme.set({ spread: v }) }));
+  themeMenu.appendChild(slider("Rotate hue", { min: 0, max: 359, value: st.hue, format: (v) => `${v}°`, tip: "Drag or scroll to rotate the hue of every colour.", onInput: (v) => theme.set({ hue: v }) }));
+  themeMenu.appendChild(slider("Spread hue", { min: 0, max: 100, value: st.spread, format: (v) => `${v}%`, tip: "Drag or scroll to spread the colours apart.", onInput: (v) => theme.set({ spread: v }) }));
   const foot = el("div", "tm-foot"), switches = el("div", "tm-switches");
   switches.append(toggle("Monochrome", st.monochrome, (on) => theme.set({ monochrome: on }), "Show the whole interface in greyscale.", "pref-monochrome"),
-    toggle("Invert colours", st.invert, (on) => theme.set({ invert: on }), "Invert every interface colour (photo-negative).", "pref-invert"));
+    toggle("Invert colours", st.invert, (on) => theme.set({ invert: on }), "Invert every colour.", "pref-invert"));
   const reset = el("button", "sp-mini-btn tm-reset", "Reset theme");
   reset.type = "button";
-  reset.title = "Return hue rotation, hue spread, monochrome and invert to their defaults. The chosen scheme is kept.";
+  reset.title = "Reset hue, spread, monochrome and invert.";
   reset.addEventListener("click", () => { theme.resetMods(); buildThemeMenu(); themeMenu.querySelector(".tm-reset")?.focus(); status("Theme reset"); });
   foot.append(switches, reset);
   themeMenu.appendChild(foot);
@@ -3056,7 +3056,7 @@ editor.onFontSize(() => showCodeSize());
 // The switch for it, in the MIDI preferences of both the web and the plugin
 function midiNotesOffSwitch() {
   return toggle("Send All Notes Off on Stop", midiNotesOffOnStop(), (on) => { store.set("sp-midi-notes-off-on-stop", on); if (inPlugin) sendStopKeys(); },
-    "When you press Stop, send All Notes Off (MIDI CC 123) on all 16 channels of every MIDI output. Stop cancels note offs that haven't been sent yet, so without this, notes can keep playing.", "pref-midi-notes-off");
+    "When enabled, Stop sends All Notes Off to every MIDI output, so no notes are left hanging.", "pref-midi-notes-off");
 }
 
 function midiPrefs(box) {
@@ -3075,7 +3075,7 @@ function midiPrefs(box) {
   box.appendChild(midiSwitch);
   if (navigator.requestMIDIAccess) box.appendChild(midiNotesOffSwitch());
   if (!navigator.requestMIDIAccess) box.appendChild(el("div", "device-list", noMidi));
-  else if (midiOn && !midi) box.appendChild(el("div", "device-list", "The ports are listed once the engine has started: press Run"));
+  else if (midiOn && !midi) box.appendChild(el("div", "device-list", "Press Run to list the ports"));
   else if (midiOn) {
     const { ins, outs } = midiPorts();
     box.appendChild(el("div", "device-list", `In: ${ins.length ? ins.map(([n]) => n).join(", ") : "none"}`));
@@ -3108,46 +3108,46 @@ function buildPrefs() {
   modeRow.title = "Select scope type";
   modeRow.append(el("span", "", "View"), segmented(SCOPE_MODES, scope.mode, (m) => { scope.mode = m; paintScopeMode(); saveScope(); }));
   box.appendChild(modeRow);
-  box.appendChild(slider("Line width", { min: 1, max: 6, step: 0.5, value: scope.lineWidth, tip: "Scope thickness (the pen width of the scope line)", onInput: (v) => { scope.lineWidth = v; saveScope(); } }));
+  box.appendChild(slider("Line width", { min: 1, max: 6, step: 0.5, value: scope.lineWidth, tip: "Width of the scope's lines", onInput: (v) => { scope.lineWidth = v; saveScope(); } }));
   box.appendChild(slider("Glow", { min: 0, max: 24, value: scope.glow, tip: "How much the scope's lines glow", onInput: (v) => { scope.glow = v; saveScope(); } }));
-  box.appendChild(slider("Trail", { min: 0, max: 95, value: Math.round(scope.trail * 100), format: (v) => `${v}%`, tip: "How long the scope's lines linger as they fade", onInput: (v) => { scope.trail = v / 100; saveScope(); } }));
+  box.appendChild(slider("Trail", { min: 0, max: 95, value: Math.round(scope.trail * 100), format: (v) => `${v}%`, tip: "How long the scope's lines take to fade", onInput: (v) => { scope.trail = v / 100; saveScope(); } }));
 
   h("Editor");
   const codeSize = slider("Code size", { min: 8, max: 40, value: editor.fontSize(), format: (v) => `${v}px`, tip: sizeTitle("The size of the code in every buffer.", "TextZoomOut", "TextZoomIn"), onInput: (v) => editor.setFontSize(v),
-    reset: { label: "Reset code size", tip: "Put the code back to its usual size.", onReset: () => editor.resetFontSize() } });
+    reset: { label: "Reset code size", tip: "Reset the code size.", onReset: () => editor.resetFontSize() } });
   showCodeSize = () => codeSize.setValue(editor.fontSize());
   box.appendChild(codeSize);
   // right is bigger, its end the code's own size (native's Preferences > Logging)
-  box.appendChild(slider("Log text size", { min: -LOG_SMALLER.max, max: 0, value: -editor.logSmaller(), format: (v) => (v ? `${-v}px smaller` : "Same as the code"), tip: "How much smaller than the code the log and the cue log are.", onInput: (v) => editor.setLogSmaller(-v) }));
+  box.appendChild(slider("Log text size", { min: -LOG_SMALLER.max, max: 0, value: -editor.logSmaller(), format: (v) => (v ? `${-v}px smaller` : "Same as the code"), tip: "How much smaller the log text is than the code.", onInput: (v) => editor.setLogSmaller(-v) }));
   box.appendChild(toggle("Virtual keyboard", codeKeyboard.virtual, (on) => { codeKeyboard.setVirtual(on); buildPrefs(); }, "Use Sonic Pi's live coding keyboard in place of the system keyboard", "pref-keyboard"));
-  box.appendChild(slider("Keyboard delay", { min: 0, max: 500, step: 50, value: codeKeyboard.delay, format: (v) => `${v} ms`, tip: "Length of time needed to hold before a touch summons the keyboard", onInput: (v) => codeKeyboard.setDelay(v) }));
+  box.appendChild(slider("Keyboard delay", { min: 0, max: 500, step: 50, value: codeKeyboard.delay, format: (v) => `${v} ms`, tip: "How long to hold a touch before the keyboard appears", onInput: (v) => codeKeyboard.setDelay(v) }));
   box.appendChild(toggle("Auto-indent on run", editorPrefs.autoIndent, (on) => { editorPrefs.autoIndent = on; store.set("sp-auto-indent-on-run", on); }, keys.title("Align the code every time you run it. When off, use Align Code", "Align"), "pref-auto-indent"));
   box.appendChild(toggle("Run on the next beat", runOnBeat.on, (on) => { runOnBeat.on = on; store.set("sp-run-on-beat", on); saveArmedSoon(); }, "Run code quantised to the next beat.", "pref-run-beat"));
   box.appendChild(toggle("Show code context", !document.body.classList.contains("no-caret-pos"), (on) => { document.body.classList.toggle("no-caret-pos", !on); store.set("sp-caret-pos-shown", on); }, "When enabled, Sonic Pi's editor will show a pane which will display context-specific information for the code such as the current line and position of the cursor.", "pref-context"));
   box.appendChild(toggle("Show metronome controls", !document.body.classList.contains("no-metro"), (on) => { document.body.classList.toggle("no-metro", !on); store.set("sp-metro-shown", on); }, "Toggle visibility of the metronome controls.", "pref-metro"));
-  box.appendChild(toggle("Show live loop scopes", loopScopePrefs.show, (on) => { loopScopePrefs.show = on; store.set("sp-loop-scopes", on); paintLoopScopes(); }, "When enabled, each running live loop shows a small oscilloscope of its own audio next to its line in the editor.", "pref-loop-scopes"));
-  box.appendChild(toggle("Scrolling live loop scopes", loopScopePrefs.scroll, (on) => { loopScopePrefs.scroll = on; store.set("sp-loop-scope-scroll", on); }, "When enabled, live loop scopes scroll their recent audio like a strip chart. When disabled, they hold a steady waveform like the main scope.", "pref-loop-scroll"));
-  box.appendChild(toggle("Flash code on sound trigger", flashPrefs.code, (on) => { flashPrefs.code = on; store.set("sp-flash-code", on); }, "When enabled, the editor briefly washes the code responsible for each sound as it is triggered.", "pref-flash-code"));
-  box.appendChild(toggle("Flash gutter on sound trigger", flashPrefs.gutter, (on) => { flashPrefs.gutter = on; store.set("sp-flash-gutter", on); $("editor-mount").classList.toggle("flash-dots", on); }, "When enabled, the editor briefly shows a dot in the gutter next to the line responsible for each sound as it is triggered.", "pref-flash-gutter"));
-  box.appendChild(slider("Flash brightness", { min: 5, max: 100, value: flashPrefs.brightness, format: (v) => `${v}%`, tip: "Drag or scroll to change how strongly the code flash washes the line.", onInput: (v) => { flashPrefs.brightness = v; store.set("sp-flash-brightness", v); theme.setFlashBrightness(v); } }));
-  box.appendChild(slider("Flash fade", { min: FLASH_FADE.least, max: FLASH_FADE.most, step: FLASH_FADE.step, value: flashPrefs.fade, format: (v) => `${v} ms`, tip: "Drag or scroll to change how long the code flash and the gutter dot take to fade after each sound.", onInput: (v) => { flashPrefs.fade = v; store.set("sp-flash-fade", v); editor.setFlashFade(v); } }));
+  box.appendChild(toggle("Show live loop scopes", loopScopePrefs.show, (on) => { loopScopePrefs.show = on; store.set("sp-loop-scopes", on); paintLoopScopes(); }, "When enabled, each live loop shows a small scope next to its code.", "pref-loop-scopes"));
+  box.appendChild(toggle("Scrolling live loop scopes", loopScopePrefs.scroll, (on) => { loopScopePrefs.scroll = on; store.set("sp-loop-scope-scroll", on); }, "When enabled, live loop scopes scroll like a strip chart.", "pref-loop-scroll"));
+  box.appendChild(toggle("Flash code on sound trigger", flashPrefs.code, (on) => { flashPrefs.code = on; store.set("sp-flash-code", on); }, "When enabled, the code that triggers a sound flashes.", "pref-flash-code"));
+  box.appendChild(toggle("Flash gutter on sound trigger", flashPrefs.gutter, (on) => { flashPrefs.gutter = on; store.set("sp-flash-gutter", on); $("editor-mount").classList.toggle("flash-dots", on); }, "When enabled, a dot flashes next to the line that triggers a sound.", "pref-flash-gutter"));
+  box.appendChild(slider("Flash brightness", { min: 5, max: 100, value: flashPrefs.brightness, format: (v) => `${v}%`, tip: "Drag or scroll to change how bright the code flash is.", onInput: (v) => { flashPrefs.brightness = v; store.set("sp-flash-brightness", v); theme.setFlashBrightness(v); } }));
+  box.appendChild(slider("Flash fade", { min: FLASH_FADE.least, max: FLASH_FADE.most, step: FLASH_FADE.step, value: flashPrefs.fade, format: (v) => `${v} ms`, tip: "Drag or scroll to change how long the code flash takes to fade.", onInput: (v) => { flashPrefs.fade = v; store.set("sp-flash-fade", v); editor.setFlashFade(v); } }));
 
   // native's Studio > Synths and FX
   h("Synths and FX");
   box.appendChild(toggle("Safe mode", safeMode.on, (on) => { safeMode.on = on; store.set("sp-safe-mode", on); saveArmedSoon(); }, "Checks synth arguments before triggering. If disabled, certain synth opt values may create unexpectedly loud or uncomfortable sounds.", "pref-safe"));
   box.appendChild(toggle("Warn about unknown opts", unknownOpts.warn, (on) => { unknownOpts.warn = on; store.set("sp-warn-unknown-opts", on); saveArmedSoon(); },
-    "Warn about an opt a synth, FX or sample doesn't have, which is usually a typo. When off, a misspelt opt silently does nothing", "pref-warn"));
+    "When enabled, Sonic Pi warns you about opts a synth, FX or sample doesn't have (usually a typo).", "pref-warn"));
   box.appendChild(toggle("Enable external synths/FX", externalSynths.on, (on) => { externalSynths.on = on; store.set("sp-external-synths", on); saveArmedSoon(); },
     "When enabled, Sonic Pi will allow synths and FX loaded via load_synthdefs to be triggered.\n\nWhen disabled, Sonic Pi will complain when you attempt to use a synth or FX which isn't recognised.", "pref-external"));
 
   h("Audio");
   box.appendChild(toggle("Low latency", lowLatency.on, (on) => { lowLatency.on = on; store.set("sp-low-latency", on); },
-    "Use the smallest audio buffer, so sound follows Run as fast as possible. Turn off if the sound crackles or drops out (from the next load)", "pref-latency"));
+    "Use the smallest audio buffer for the lowest latency. Turn this off if the sound crackles. Applies after a reload.", "pref-latency"));
 
   // native's View > Accessibility
   h("Accessibility");
-  box.appendChild(toggle("Speak run and stop", a11yPrefs.speakTransport, (on) => { a11yPrefs.speakTransport = on; store.set("sp-speak-transport", on); setSpeakTransport(on); }, "When enabled, a screen reader announces \"Run started\" and \"Stopped\". Disable this if you'd rather hear the very start of your audio without it being ducked by the announcement.", "pref-speak"));
-  box.appendChild(toggle("Reduce animations", motionPrefs.reduce, (on) => setReduceMotion(on, true), "When enabled, Sonic Pi keeps its interface still: code doesn't flash as it runs and plays, and panes and popups appear in place instead of sliding or gliding. It is on while your operating system's reduce-animations accessibility setting is active, unless you set it here.", "pref-motion"));
+  box.appendChild(toggle("Speak run and stop", a11yPrefs.speakTransport, (on) => { a11yPrefs.speakTransport = on; store.set("sp-speak-transport", on); setSpeakTransport(on); }, "When enabled, a screen reader says \"Run started\" and \"Stopped\".", "pref-speak"));
+  box.appendChild(toggle("Reduce animations", motionPrefs.reduce, (on) => setReduceMotion(on, true), "When enabled, nothing in Sonic Pi's interface moves or flashes. It follows your system's reduce motion setting unless you change it here.", "pref-motion"));
 
   h("Shortcuts");
   shortcutPrefs(box);
@@ -3176,16 +3176,16 @@ function buildPrefs() {
   }
   for (const note of pads.notes) box.appendChild(el("div", "device-list", note));
   for (const [name] of pads.pads) {
-    if (pads.padSwitches) box.appendChild(toggle(name, !gamepadPrefs.off.has(name), (on) => setGamepadOn(name, on), "Cues from this controller: off mutes it alone.", "pref-gamepad"));
+    if (pads.padSwitches) box.appendChild(toggle(name, !gamepadPrefs.off.has(name), (on) => setGamepadOn(name, on), "Untick to ignore this device", "pref-gamepad"));
     else box.appendChild(el("div", "device-list", name));
   }
 
   h("Flight recorder");
   box.appendChild(toggle("Record performance", flight.recording, (on) => { store.set("sp-flight", on); if (on) flight.start(); else flight.stop(); buildPrefs(); },
-    "For chasing a glitch or a stutter: while on, the page samples every clock ten times a second, for a report to share. Off, it costs nothing"));
+    "When enabled, Sonic Pi records its timing ten times a second, for a flight report."));
   const flightRow = el("div", "pref-row");
   const markBtn = el("button", "sp-mini-btn", "Mark this moment");
-  markBtn.title = keys.title("Mark a significant moment of time in the flight recorder", "FlightMark");
+  markBtn.title = keys.title("Mark this moment in the flight recorder", "FlightMark");
   markBtn.addEventListener("click", () => { if (flightOff()) return; flight.mark("heard", "the player heard something"); toast("marked"); });
   const saveBtn = el("button", "sp-mini-btn", "Save report");
   saveBtn.title = keys.title("Save a flight report to share when something goes wrong", "FlightSave");
@@ -3435,7 +3435,7 @@ const shortcutEditor = createShortcutEditor({ keys, unavailable: UNAVAILABLE, st
 function paintKeyTitles() {
   for (const [id, text, command] of [
     ["btn-run", "Run the code in the current buffer", "Run"], ["btn-stop", "Stop all running code", "Stop"],
-    ["btn-load", "Load a file: a buffer's code into a free buffer, or a set (.sonicpi) as a set of its own", "Load"],
+    ["btn-load", "Load code or a set from a file", "Load"],
     ["btn-size-down", "Decrease Text Size", "TextZoomOut"], ["btn-size-up", "Increase Text Size", "TextZoomIn"],
     ["btn-scope", "Toggle visibility of audio oscilloscope", "Scope"], ["btn-info", "Toggle information about Sonic Pi", "Info"],
     ["btn-help", "Toggle the visibility of the help pane", "Help"], ["btn-prefs", "Toggle the visibility of the preferences pane", "Prefs"], ["btn-zen", "Toggle fullscreen mode", "FullScreen"],

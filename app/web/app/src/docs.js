@@ -144,7 +144,7 @@ function dial(opt, onChange, { off = null } = {}) {   // off(): switched off (sw
 
   const root = el("div", "dial");
   root.tabIndex = 0;
-  root.title = follows ? `${optTip(opt)}\nTracks ${follows} until it is turned itself (double-click to track it again)` : optTip(opt);
+  root.title = follows ? `${optTip(opt)}\nFollows ${follows} until you change it. Double-click to follow again.` : optTip(opt);
   root.dataset.tipLink = `#opt-${opt.name}`;   // its tip goes on to the opt's detail below (tooltip.js)
   root.dataset.tipTitle = opt.name;   // and leads with its name, large: the panel's label is a small one
   // a slider to a screen reader: the opt's name, its range and its value
@@ -250,7 +250,7 @@ function switchedDial(opt, onChange) {
   sw.type = "button";
   sw.setAttribute("role", "switch");
   sw.setAttribute("aria-label", `${opt.name} on`);
-  sw.title = `${opt.name}: on or off (off is the synth's own default)`;
+  sw.title = `${opt.name}: on or off. Default: off`;
   sw.appendChild(el("span", "track")).setAttribute("aria-hidden", "true");
   const root = el("div", "dial-switched");
   root.append(knob.root, sw);
@@ -502,7 +502,7 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, basic = tr
   viewSwitch.setAttribute("role", "switch");
   // the two faces named side by side, the one showing lit (style.css): a switch that said "Basic" on and off left
   // the other face to be guessed, and its title to say (which a touch screen never shows)
-  viewSwitch.title = "Basic: the dials to start with. All: every opt the synth has";
+  viewSwitch.title = "Show the basic opts or all of them";
   viewSwitch.setAttribute("aria-label", "Basic");
   for (const name of ["Basic", "All"]) { const half = el("span", "", name); half.setAttribute("aria-hidden", "true"); viewSwitch.append(half); }
   pendingBar.push(viewSwitch);   // into the card's bar, after its name (the card is made once the program is)
@@ -716,7 +716,7 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, basic = tr
     });
     const fxSwitch = button("switch pg-fx-on on", null, () => { fxOn = !fxOn; paintInput(); update(); if (demo.job != null) { demo.onStop?.(); setTimeout(() => demo.onRun?.(), 320); } });
     fxSwitch.setAttribute("role", "switch");
-    fxSwitch.title = `${p.title} on the sound. Off: the sound as it was, to hear what the FX does`;
+    fxSwitch.title = `Turn ${p.title} on or off to hear what it does`;
     fxSwitch.append(el("span", "track"), el("span", "", "FX"));
     fxSwitch.firstChild.setAttribute("aria-hidden", "true");
     var paintInput = () => {

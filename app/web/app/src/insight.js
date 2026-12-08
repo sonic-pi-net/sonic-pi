@@ -13,7 +13,6 @@ import { loopName } from "./loop-name.js";
 import { createPianoRoll } from "./piano-roll.js";
 import { perfAdd } from "./perf.js";
 import { icon } from "./icons.js";
-import { askTwice } from "./ui/ask-twice.js";
 
 const PALETTE = ["HighlightedBackground", "NumberForeground", "KeywordForeground", "DoubleQuotedStringForeground", "Scope_2", "HoverButton", "LogBackground_2", "SymbolForeground"];
 const MAX_EVENTS = 600;
@@ -214,7 +213,7 @@ export function createInsight(root, hooks) {
   pause.innerHTML = `${icon("player-pause")}<span class="seg-label">Pause</span>`;
   pause.setAttribute("aria-label", "Pause");
   pause.setAttribute("aria-pressed", "false");
-  pause.title = "Hold every view where it is, to look around it";
+  pause.title = "Pause timeline";
   pause.addEventListener("click", () => {
     paused = !paused;
     frozenNow = paused ? hooks.now() : null;
@@ -223,20 +222,20 @@ export function createInsight(root, hooks) {
     pause.setAttribute("aria-pressed", String(paused));
   });
   pauseSeg.appendChild(pause);
-  // Clear drops the record every view has drawn, which cannot be brought back: at the far end, after the legend,
-  // away from the controls that are only ways of looking, quieter than they are, and it asks twice (ui/ask-twice.js)
+  // Clear drops the record every view has drawn, on one press, like the log's and the cues' Clear: at the far end,
+  // after the legend, away from the controls that are only ways of looking, and quieter than they are
   const clearSeg = el("div", "insight-clear-seg");
   const clear = el("button", "sp-mini-btn insight-clear");   // a button that does something, not one of the switch's views
   clear.type = "button";
-  clear.innerHTML = `${icon("trash")}<span class="ask-label">Clear</span>`;
-  clear.title = "Clear what every view has drawn so far: it cannot be brought back";
+  clear.innerHTML = icon("eraser");
+  clear.title = "Clear timeline";   // its name too, for a screen reader
   // The table is drawn only while it can be seen (ui/shown.js): what changes meanwhile is drawn when it next shows,
   // so a closed pane adds nothing to the document, and its rows (the threads of the last few seconds) are not
   // remade for nobody at every status.
   let shown = null, tableStale = false;
   const refreshTable = () => { if (shown?.shown) renderTable(); else tableStale = true; };
   const clearAll = () => { threads.clear(); lanes.clear(); cues = []; beatAnchor = null; roll.clear(); refreshTable(); };
-  askTwice(clear, { label: "Clear", armedLabel: "Clear for good", act: clearAll, settle: 3000 });
+  clear.addEventListener("click", clearAll);
   clearSeg.appendChild(clear);
   const legend = el("span", "insight-legend");
   legend.innerHTML = '<i class="lg-note"></i>note <i class="lg-sample"></i>sample <i class="lg-sleep"></i>sleep <i class="lg-wait"></i>sync <i class="lg-cue"></i>cue';

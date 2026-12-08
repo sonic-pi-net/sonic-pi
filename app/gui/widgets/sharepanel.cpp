@@ -393,10 +393,10 @@ SharePanel::SharePanel(Scope buffer, Scope set, SonicPiTheme* theme, QWidget* wi
     m_qrNote->setAlignment(Qt::AlignCenter);
     m_larger = new QPushButton(tr("Larger"));
     m_larger->setObjectName("shareLarger");
-    m_larger->setToolTip(tr("Show the code larger, for a phone to read off the screen"));
+    m_larger->setToolTip(tr("Show the code larger"));
     m_saveImage = new QPushButton(tr("Save the image"));
     m_saveImage->setObjectName("shareSaveImage");
-    m_saveImage->setToolTip(tr("Save the code as an image, for printing"));
+    m_saveImage->setToolTip(tr("Save the code as an image"));
     connect(m_larger, &QPushButton::clicked, this, [this] { m_large = !m_large; drawQr(); });
     connect(m_saveImage, &QPushButton::clicked, this, &SharePanel::saveImage);
     QHBoxLayout* codeButtons = new QHBoxLayout();
@@ -435,9 +435,9 @@ SharePanel::SharePanel(Scope buffer, Scope set, SonicPiTheme* theme, QWidget* wi
     QHBoxLayout* how = new QHBoxLayout(foot);
     how->setContentsMargins(6, 8, 6, 6);
     how->setSpacing(4);
-    m_copyAct = new Action(Glyph::Copy, tr("Copy link"), tr("Copy its link to the clipboard, ready to paste"), theme);
-    m_qrAct = new Action(Glyph::Qrcode, tr("QR code"), tr("Show a QR code, for a phone to scan or to save as an image"), theme);
-    m_linkAct = new Action(Glyph::Link, tr("Show link"), tr("Show the link, to copy by hand"), theme);
+    m_copyAct = new Action(Glyph::Copy, tr("Copy link"), tr("Copy the link"), theme);
+    m_qrAct = new Action(Glyph::Qrcode, tr("QR code"), tr("Show a QR code"), theme);
+    m_linkAct = new Action(Glyph::Link, tr("Show link"), tr("Show the link"), theme);
     m_fileAct = new Action(Glyph::Download, tr("Save file"), QString(), theme);
     m_copyAct->setObjectName("shareCopy");
     m_qrAct->setObjectName("shareQr");
@@ -585,12 +585,12 @@ void SharePanel::render()
     m_descriptionBox->setVisible(s.described);
     m_name->setText(s.name);
     m_name->setReadOnly(!s.nameEditable);
-    m_name->setToolTip(s.nameEditable ? tr("Its name, and its file's") : tr("A saved set is called what its file is: Save Set As gives it another name"));
+    m_name->setToolTip(s.nameEditable ? tr("The set's name") : tr("Use Save Set As to rename a saved set"));
     {
         const QSignalBlocker quiet(m_description);
         m_description->setPlainText(s.description);
     }
-    m_fileAct->setToolTip(tr("Save it as a %1 file").arg(s.fileKind));
+    m_fileAct->setToolTip(tr("Save as a %1 file").arg(s.fileKind));
     m_fileAct->setAccessibleDescription(m_fileAct->toolTip());
     m_large = false;
     showPage(About);

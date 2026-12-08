@@ -1353,7 +1353,7 @@ QGroupBox* SettingsWidget::createIoPrefsTab() {
     midi_enable_check->setToolTip(tr("Enable or disable automatic conversion of incoming MIDI messages to cue events"));
     midi_stop_all_notes_off_check = new QCheckBox(tr("Send All Notes Off on Stop"));
     setCheckIcon(midi_stop_all_notes_off_check, kMidiNotesOffSvg);
-    midi_stop_all_notes_off_check->setToolTip(tr("When you press Stop, send All Notes Off (MIDI CC 123) on all 16 channels of every MIDI output. Stop cancels note offs that haven't been sent yet, so without this, notes can keep playing."));
+    midi_stop_all_notes_off_check->setToolTip(tr("When enabled, Stop sends All Notes Off to every MIDI output, so no notes are left hanging."));
 
     midi_default_channel_combo = new QComboBox();
     midi_default_channel_combo->addItem("* (" + tr("all") + ")");
@@ -1472,11 +1472,11 @@ QGroupBox* SettingsWidget::createEditorPrefsTab() {
 
     speak_transport = new QCheckBox(tr("Speak run and stop"));
     setCheckIcon(speak_transport, kSpeakTransportSvg);
-    speak_transport->setToolTip(tr("When enabled, a screen reader announces \"Run started\" and \"Stopped\". Disable this if you'd rather hear the very start of your audio without it being ducked by the announcement."));
+    speak_transport->setToolTip(tr("When enabled, a screen reader says \"Run started\" and \"Stopped\"."));
 
     reduce_motion = new QCheckBox(tr("Reduce animations"));
     setCheckIcon(reduce_motion, kReduceMotionSvg);
-    reduce_motion->setToolTip(tr("When enabled, Sonic Pi keeps its interface still: code doesn't flash as it runs and plays, and panes and popups appear in place instead of sliding or gliding. Panes and popups also appear in place while your operating system's reduce-animations accessibility setting is active."));
+    reduce_motion->setToolTip(tr("When enabled, nothing in Sonic Pi's interface moves or flashes. Panes and popups also stay still while your system's reduce motion setting is on."));
 
     show_log = new QCheckBox(tr("Show log"));
     setCheckIcon(show_log, kShowLogSvg);
@@ -1605,14 +1605,14 @@ QGroupBox* SettingsWidget::createEditorPrefsTab() {
     code_size_row = new SizeRow(tr("Code size"), SonicPiScintilla::kMinZoom, SonicPiScintilla::kMaxZoom, &TextSizes::codeSizeText, false, this);
     code_size_row->slider()->setObjectName("codeSizeSlider");
     code_size_row->slider()->setToolTip(tr("The size of the code in every buffer."));
-    code_size_row->addReset(SonicPiScintilla::kDefaultZoom, tr("Reset code size"))->setToolTip(tr("Put the code back to its usual size."));
+    code_size_row->addReset(SonicPiScintilla::kDefaultZoom, tr("Reset code size"))->setToolTip(tr("Reset the code size."));
     log_size_row = new SizeRow(tr("Log text size"), 0, SonicPiLog::kMaxSmaller, &TextSizes::logSizeText, true, this);
     log_size_row->slider()->setObjectName("logSizeSlider");
-    log_size_row->slider()->setToolTip(tr("How much smaller than the code the log and the cue log are."));
+    log_size_row->slider()->setToolTip(tr("How much smaller the log text is than the code."));
     help_size_row = new SizeRow(tr("Help text size"), kFontZoomMin, kFontZoomMax, &TextSizes::helpSizeText, false, this);
     help_size_row->slider()->setObjectName("helpSizeSlider");
     help_size_row->slider()->setToolTip(tr("The size of the text in the help."));
-    help_size_row->addReset(TutorialPane::kDefaultZoom, tr("Reset help text size"))->setToolTip(tr("Put the help's text back to its usual size."));
+    help_size_row->addReset(TutorialPane::kDefaultZoom, tr("Reset help text size"))->setToolTip(tr("Reset the help text size."));
     SizeRow::lineUp({ code_size_row, log_size_row, help_size_row });
     QVBoxLayout *text_size_box_layout = new QVBoxLayout;
     text_size_box_layout->addWidget(code_size_row);
@@ -1687,7 +1687,7 @@ QGroupBox* SettingsWidget::createVisualizationPrefsTab() {
     // Global colour inversion (photo-negative) over the whole interface.
     invertCheck = new QCheckBox(tr("Invert colours"));
     setCheckIcon(invertCheck, kInvertColoursSvg);
-    invertCheck->setToolTip(tr("Invert every interface colour (photo-negative)."));
+    invertCheck->setToolTip(tr("Invert every colour."));
 
     // Theme picker: a grid of checkable cards, one per theme, each painted in its
     // theme's colours with a toolbar-icon preview above the theme name.
@@ -1795,7 +1795,7 @@ QGroupBox* SettingsWidget::createVisualizationPrefsTab() {
     m_hueDial->setFixedSize(ScaleWidthForDPI(108), ScaleHeightForDPI(108));
     m_hueDial->setAccessibleName(tr("Rotate hue"));
     m_hueDial->setProperty("tipTitle", tr("Rotate Hue"));
-    m_hueDial->setToolTip(tr("Drag or scroll to rotate the hue of every colour in the interface. "
+    m_hueDial->setToolTip(tr("Drag or scroll to rotate the hue of every colour. "
                              "Double-click the value to type an exact one."));
     m_hueTimer = new QTimer(this);
     m_hueTimer->setSingleShot(true);
@@ -1811,9 +1811,8 @@ QGroupBox* SettingsWidget::createVisualizationPrefsTab() {
     m_spreadDial->setFixedSize(ScaleWidthForDPI(108), ScaleHeightForDPI(108));
     m_spreadDial->setAccessibleName(tr("Spread hue"));
     m_spreadDial->setProperty("tipTitle", tr("Spread Hue"));
-    m_spreadDial->setToolTip(tr("Drag or scroll to spread the interface's colours away from the "
-                                "main colour. 0 is the theme as designed, 100 spaces every colour "
-                                "evenly around the wheel. Double-click the value to type an exact one."));
+    m_spreadDial->setToolTip(tr("Drag or scroll to spread the colours apart. "
+                                "Double-click the value to type an exact one."));
     connect(m_spreadDial, &QDial::valueChanged, this, &SettingsWidget::hueSpreadChanged);
     connect(m_spreadDial, &QAbstractSlider::sliderReleased, this, [this]() { emit themeChanged(); });
 
@@ -1821,7 +1820,7 @@ QGroupBox* SettingsWidget::createVisualizationPrefsTab() {
     const QString kSpreadCaption = tr("Spread Hue");
     m_hueCaption = new QLabel(kHueCaption);
     m_hueCaption->setAlignment(Qt::AlignHCenter);
-    m_hueCaption->setToolTip(tr("Drag the dial to rotate the hue of every colour in the interface."));
+    m_hueCaption->setToolTip(tr("Drag the dial to rotate the hue of every colour."));
     m_spreadCaption = new QLabel(kSpreadCaption);
     m_spreadCaption->setAlignment(Qt::AlignHCenter);
     m_spreadCaption->setToolTip(m_spreadDial->toolTip());
@@ -1856,9 +1855,7 @@ QGroupBox* SettingsWidget::createVisualizationPrefsTab() {
 
     // Returns all four mods to their defaults; the scheme itself is kept.
     m_resetModsButton = new QPushButton(tr("Reset Theme"));
-    m_resetModsButton->setToolTip(tr("Return hue rotation, hue spread, monochrome "
-                                     "and invert to their defaults. The chosen "
-                                     "scheme is kept."));
+    m_resetModsButton->setToolTip(tr("Reset hue, spread, monochrome and invert."));
     connect(m_resetModsButton, &QPushButton::clicked, this, &SettingsWidget::resetThemeMods);
 
     QVBoxLayout* toggleCol = new QVBoxLayout;
@@ -1929,18 +1926,18 @@ QGroupBox* SettingsWidget::createVisualizationPrefsTab() {
 
     flash_code = new QCheckBox(tr("Flash code on sound trigger"));
     setCheckIcon(flash_code, kFlashCodeSvg);
-    flash_code->setToolTip(tr("When enabled, the editor briefly washes the code responsible for each sound as it is triggered."));
+    flash_code->setToolTip(tr("When enabled, the code that triggers a sound flashes."));
 
     flash_gutter = new QCheckBox(tr("Flash gutter on sound trigger"));
     setCheckIcon(flash_gutter, kFlashGutterSvg);
-    flash_gutter->setToolTip(tr("When enabled, the editor briefly shows a dot in the gutter next to the line responsible for each sound as it is triggered."));
+    flash_gutter->setToolTip(tr("When enabled, a dot flashes next to the line that triggers a sound."));
 
     show_loop_scopes = new QCheckBox(tr("Show live loop scopes"));
     setCheckIcon(show_loop_scopes, kLoopScopesSvg);
-    show_loop_scopes->setToolTip(tr("When enabled, each running live loop shows a small oscilloscope and spectrum of its own audio next to its line in the editor."));
+    show_loop_scopes->setToolTip(tr("When enabled, each live loop shows a small scope next to its code."));
     loop_scope_scroll = new QCheckBox(tr("Scrolling live loop scopes"));
     setCheckIcon(loop_scope_scroll, kLoopScrollSvg);
-    loop_scope_scroll->setToolTip(tr("When enabled, live loop scopes scroll their recent audio like a strip chart. When disabled, they hold a steady waveform like the main scope."));
+    loop_scope_scroll->setToolTip(tr("When enabled, live loop scopes scroll like a strip chart."));
 
     // Brightness as an amp-style ArcDial (same feel as the volume + hue
     // dials), with the percentage shown in the hub.
@@ -1952,7 +1949,7 @@ QGroupBox* SettingsWidget::createVisualizationPrefsTab() {
     flash_brightness_slider->setFixedSize(ScaleWidthForDPI(108), ScaleHeightForDPI(108));
     flash_brightness_slider->setAccessibleName(tr("Flash brightness"));
     flash_brightness_slider->setProperty("tipTitle", tr("Flash Brightness"));
-    flash_brightness_slider->setToolTip(tr("Drag or scroll to change how strongly the code flash washes the line."));
+    flash_brightness_slider->setToolTip(tr("Drag or scroll to change how bright the code flash is."));
 
     QLabel *flash_brightness_label = new QLabel(tr("Flash Brightness"));
     flash_brightness_label->setAlignment(Qt::AlignHCenter);

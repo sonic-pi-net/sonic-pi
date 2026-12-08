@@ -427,7 +427,7 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
 @media (hover: hover) { .sv-save:hover { filter: brightness(1.08); } }
 .sv-delete { margin-right: auto; border: 1px solid transparent; background: none; color: var(--danger); }
 /* asked a second time (ui/ask-twice.js): filled in the danger colour */
-.sv-delete.armed, .insight-clear.armed { border-color: var(--danger); border-style: solid; background: var(--danger); color: var(--accentContrastText); }
+.sv-delete.armed { border-color: var(--danger); background: var(--danger); color: var(--accentContrastText); }
 #sets-menu :is(button, .sv-input):focus-visible { outline: 2px solid var(--set-colour); outline-offset: 1px; }
 .buffer-tab-sep { padding: 0 2px; color: var(--WindowBorder); font: 300 var(--t-small) var(--code-font); pointer-events: none; user-select: none; }
 .buffer-tab { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; flex: 1 1 34px; min-width: 0; padding: 7px 4px; border: none; background: none; color: var(--faintText); font: var(--t-ui)/1 var(--code-font); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: font-size 0.25s ease 0.1s, padding 0.25s ease 0.1s; }
@@ -1487,12 +1487,15 @@ body[data-drawer="logs"] #logs-pane { display: flex; }
 .insight-legend, .insight-clear-seg { order: 1; }
 .insight-clear-seg { margin-left: 4px; }
 .insight[data-view="roll"] .insight-clear-seg { margin-left: auto; }   /* no legend there to carry it to the end */
-:is(.insight-pause, .insight-clear) { display: inline-flex; align-items: center; gap: 6px; }
-:is(.insight-pause, .insight-clear) .tb-icon { width: 14px; height: 14px; flex: none; }
-/* Clear throws the record away: quieter than the ways of looking, and the danger colour once it is pointed at */
-.insight-clear { border-style: dashed; color: var(--mutedForeground); }
-.insight-clear:not(.armed):focus-visible { border-color: var(--danger); color: var(--danger); }
-@media (hover: hover) { .insight-clear:not(.armed):hover { border-color: var(--danger); color: var(--danger); } }
+:is(.insight-pause, .insight-clear, .ptree-labels) { display: inline-flex; align-items: center; gap: 6px; }
+.insight-pause .tb-icon { width: 14px; height: 14px; flex: none; }
+:is(.insight-clear, .ptree-labels) .tb-icon { width: 16px; height: 16px; flex: none; }   /* an icon with no word beside it is drawn 16px, the height of a line of the bar's text */
+/* Clear: an eraser icon with no outline, muted, in the danger colour on hover and keyboard focus. It keeps the
+   .sp-mini-btn padding and a transparent outline, so the keyboard's outline doesn't change its size. These selectors
+   carry its row's class as well to beat the .sp-mini-btn hover, focus and press rules in shared.css, which come later in app.css */
+.insight-clear-seg .sp-mini-btn.insight-clear { border-color: transparent; background: none; color: var(--mutedForeground); }
+.insight-clear-seg .sp-mini-btn.insight-clear:focus-visible { border-color: var(--danger); color: var(--danger); }   /* the keyboard's: outlined */
+@media (hover: hover) { .insight-clear-seg .sp-mini-btn.insight-clear:hover { color: var(--danger); } }
 .seg > button.insight-pause { min-width: 0; }
 .insight-processes { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .ptree-head { display: flex; align-items: center; gap: 12px; padding: 4px 12px; flex-wrap: wrap; }
@@ -1500,7 +1503,13 @@ body[data-drawer="logs"] #logs-pane { display: flex; }
 .ptree-stat i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
 .ptree-waiting { color: var(--HoverButton); }
 .ptree-n { display: inline-block; min-width: 3ch; font-variant-numeric: tabular-nums; }   /* room for 999: a count's digits move nothing after it */
-.ptree-labels.on { border-color: var(--HighlightedBackground); color: var(--HighlightedBackground); }
+/* The tree's Labels switch: a tag icon with no outline, in the accent colour while labels are shown and muted while
+   they are hidden. These selectors carry three classes to beat the .sp-mini-btn hover, focus and press rules in
+   shared.css, which come later in app.css */
+.ptree-head .sp-mini-btn.ptree-labels { border-color: transparent; background: none; color: var(--mutedForeground); }
+.ptree-head .sp-mini-btn.ptree-labels.on { color: var(--HighlightedBackground); }
+.ptree-head .sp-mini-btn.ptree-labels:focus-visible { border-color: var(--HoverButton); }
+@media (hover: hover) { .ptree-head .sp-mini-btn.ptree-labels:hover { color: var(--HoverButton); } }
 .ptree-canvas { position: relative; flex: 1; min-height: 0; }
 .ptree-canvas canvas { position: absolute; inset: 0; }
 /* a readout following the pointer over a canvas (the thread tree's, the piano roll's): the floating surface, in the code font */
@@ -1547,9 +1556,6 @@ body[data-drawer="logs"] #logs-pane { display: flex; }
 .sp-wait i { width: 7px; height: 7px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px currentColor; animation: sp-wait-breathe 1.6s ease-in-out infinite; }
 @keyframes sp-wait-breathe { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .sp-wait i { animation: none; } }
-/* the lines a sound came from, lit behind their code as native's code flash (editor.js flashField, flash.js): painted
-   over the text, never put into it (flash-fade.js); and a dot by each one's number as native's gutter flash: a disc in
-   the gap before the number, drawn on a canvas over the numbers (flash-fade.js, .sp-flash-dots) */
 /* ── A drag onto the code, shown where it will land (drop-preview.js) ──
    The card it will be, in the gap it will fill: a fine line round it in the accent, its name on the top edge, its
    code in the colours it will have, a little quiet until it is let go. It hugs its code, and its code stands on the
@@ -1567,24 +1573,17 @@ body[data-drawer="logs"] #logs-pane { display: flex; }
 .cm-line.sp-landed { animation: sp-landed 1s cubic-bezier(0.22, 1, 0.36, 1); }
 @keyframes sp-landed { from { background-color: color-mix(in srgb, var(--HighlightedBackground) 28%, transparent); } to { background-color: transparent; } }
 body.reduce-motion .cm-line.sp-landed, :host([data-page~="reduce-motion"]) .cm-line.sp-landed { animation: none; }
-::highlight(sp-flash) { background-color: var(--flashWash); }
-/* fading after the line's sound, its dot as bright (flash-fade.js): each step a sixteenth less */
-::highlight(sp-flash-15) { background-color: color-mix(in srgb, var(--flashWash) 93.75%, transparent); }
-::highlight(sp-flash-14) { background-color: color-mix(in srgb, var(--flashWash) 87.5%, transparent); }
-::highlight(sp-flash-13) { background-color: color-mix(in srgb, var(--flashWash) 81.25%, transparent); }
-::highlight(sp-flash-12) { background-color: color-mix(in srgb, var(--flashWash) 75%, transparent); }
-::highlight(sp-flash-11) { background-color: color-mix(in srgb, var(--flashWash) 68.75%, transparent); }
-::highlight(sp-flash-10) { background-color: color-mix(in srgb, var(--flashWash) 62.5%, transparent); }
-::highlight(sp-flash-9) { background-color: color-mix(in srgb, var(--flashWash) 56.25%, transparent); }
-::highlight(sp-flash-8) { background-color: color-mix(in srgb, var(--flashWash) 50%, transparent); }
-::highlight(sp-flash-7) { background-color: color-mix(in srgb, var(--flashWash) 43.75%, transparent); }
-::highlight(sp-flash-6) { background-color: color-mix(in srgb, var(--flashWash) 37.5%, transparent); }
-::highlight(sp-flash-5) { background-color: color-mix(in srgb, var(--flashWash) 31.25%, transparent); }
-::highlight(sp-flash-4) { background-color: color-mix(in srgb, var(--flashWash) 25%, transparent); }
-::highlight(sp-flash-3) { background-color: color-mix(in srgb, var(--flashWash) 18.75%, transparent); }
-::highlight(sp-flash-2) { background-color: color-mix(in srgb, var(--flashWash) 12.5%, transparent); }
-::highlight(sp-flash-1) { background-color: color-mix(in srgb, var(--flashWash) 6.25%, transparent); }
-.sp-flash-dots { position: absolute; z-index: 300; pointer-events: none; }   /* the gutter's flash dots, drawn over the line numbers (flash-fade.js) */
+/* the lines a sound came from, as native's code flash and gutter flash (editor.js flashField, flash.js), each fading
+   after its sound as the browser fades its opacity (flash-fade.js), out at rest: a wash behind the line's code, in a
+   layer behind the text; and a disc in the gap before its number (--sp-number-gap, editor.js's theme), from a gutter
+   of no width before the numbers, 0.4em across or what the gap leaves, in the colour of what lit the line: a block's
+   as its do and end are coloured, a message's (MIDI, OSC) as numbers are, a sound's and a control's the accent */
+.sp-flash-wash { background-color: var(--flashWash); opacity: 0; }
+.cm-gutters .cm-gutter.sp-flash-dots { width: 0; overflow: visible; }
+.sp-flash-dots .cm-gutterElement { position: relative; }
+.sp-flash-dot-mark { --dot: min(0.4em, max(3px, var(--sp-number-gap) - 3px)); position: absolute; z-index: 1; top: 50%; left: calc(var(--sp-number-gap) / 2); width: var(--dot); height: var(--dot); margin: calc(var(--dot) / -2) 0 0 calc(var(--dot) / -2); border-radius: 50%; background-color: var(--HighlightedBackground); opacity: 0; pointer-events: none; }
+.sp-flash-dot-mark[data-by="block"] { background-color: var(--KeywordForeground); }
+.sp-flash-dot-mark:is([data-by="midi"], [data-by="osc"]) { background-color: var(--NumberForeground); }
 /* indentation guides, as native's QScintilla draws them inside blocks */
 .cm-editor { --sp-guide: color-mix(in srgb, var(--IndentationGuidesForeground) 45%, transparent); }
 
@@ -1691,7 +1690,9 @@ body.reduce-motion .cm-editor.sp-run-flash .cm-lineNumbers .cm-gutterElement, :h
 /* the error's line as native marks it, in the error's colour (main.js showError sets --err-mark: a syntax error blue,
    one while running pink): the line number a block with an arrow into the line, the line tinted, and on it a zigzag
    under a word or a ^ beneath a single character or a point */
-.cm-sp-error-line { background-color: color-mix(in srgb, var(--err-mark, var(--HighlightedBackground)) 13%, var(--Background)) !important; }
+/* its tint beneath what is laid behind the code, as the caret line's is (editor.js's theme), and in its place there */
+.cm-sp-error-line { position: relative; }
+.cm-sp-error-line::before { content: "" !important; position: absolute; inset: 0; z-index: -10; pointer-events: none; background-color: color-mix(in srgb, var(--err-mark, var(--HighlightedBackground)) 13%, var(--Background)) !important; }
 /* the block's right edge an arrow into the line, inside the gutter's own padding (the code starts at its edge) */
 .cm-gutterElement.cm-sp-error-gutter { background: var(--err-mark, var(--HighlightedBackground)); color: var(--Background) !important; font-weight: 700; clip-path: polygon(0 0, calc(100% - 0.4em) 0, 100% 50%, calc(100% - 0.4em) 100%, 0 100%); }
 .cm-sp-error-span { text-decoration-line: underline; text-decoration-style: wavy; text-decoration-color: var(--err-mark, var(--HighlightedBackground)); text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
@@ -2330,9 +2331,10 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   #buffer-tabs.jam-grid .buffer-tab { font-size: var(--t-title); }
   #buffer-tabs.jam-on .buffer-tab::before { width: 100%; }
   /* the margin: the desktop's room around the line numbers (editor.js's theme) is a tenth of a phone's width */
-  :host(#editor-mount) .cm-lineNumbers .cm-gutterElement { padding: 0 0.4em 0 0.45em; }
+  :host(#editor-mount) .cm-gutters { --sp-number-gap: 0.45em; }
+  :host(#editor-mount) .cm-lineNumbers .cm-gutterElement { padding-right: 0.4em; }
   /* with Flash gutter on, room before the number for its dot at its full size (flash-fade.js) */
-  :host(#editor-mount.flash-dots) .cm-lineNumbers .cm-gutterElement { padding-left: 1em; }
+  :host(#editor-mount.flash-dots) .cm-gutters { --sp-number-gap: 1em; }
   /* where the error card would squeeze the code (the code keyboard up, a drawer open, the panels folded away), the
      one-line strip under the editor stands in for it */
   body:is(.kbd-open, .panel-open) #error-strip:not([hidden]) { display: flex; }

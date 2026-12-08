@@ -243,8 +243,8 @@ const errorGutter = new (class extends GutterMarker { elementClass = "cm-sp-erro
 // ── Live: the lines a sound came from ────────────────────────────────────
 // Each lit behind its code, a dot by its number, or both, as native's code flash and gutter flash (./flash.js): a flash
 // on a line already lit holds it on from then, and one with other settings lights it again with them (lit-lines.js).
-// A lit line's wash and dot fade after each of its sounds, stepped without this field (flash-fade.js): it hears only
-// of a line lighting and going out. The gutter marks a line with a dot (sp-flash-dot); flash-fade.js draws it.
+// A lit line's wash and dot fade after each of its sounds, without this field (flash-fade.js): it hears only of a
+// line lighting and going out. The line numbers mark a line with a dot (sp-flash-dot); flash-fade.js draws it.
 
 export const addFlash = StateEffect.define();   // { line, id, wash, dot }
 export const dropFlash = StateEffect.define();  // { line, id }: the line goes out, unless a later flash lit it again
@@ -286,11 +286,11 @@ const kickField = StateField.define({
 });
 
 // ── Painted over the code's text, never put into it ──────────────────────
-// The flashes and the kick are CSS highlights (style.css ::highlight(sp-flash…), ::highlight(sp-kick)): ranges of the
-// text CodeMirror has drawn, so the code's elements stay as they are while they come and go. A mark would wrap the
-// text in new elements, and iOS Safari takes a tap that sees an element appear in editable text for a hover and sends
-// it no click: with a program playing, a phone's buttons all but stopped answering. Repainted after every update while
-// anything is lit, as a redraw replaces the text the ranges were in.
+// The kick is a CSS highlight (style.css ::highlight(sp-kick)): ranges of the text CodeMirror has drawn, so the code's
+// elements stay as they are while it comes and goes. A mark would wrap the text in new elements, and iOS Safari takes
+// a tap that sees an element appear in editable text for a hover and sends it no click: with a program playing, a
+// phone's buttons all but stopped answering. Repainted after every update while it lasts, as a redraw replaces the
+// text the ranges were in. (The flashes' washes are elements in a layer behind the text, outside it: flash-fade.js.)
 // The ranges are StaticRanges. A live Range is kept up to date by the browser on every change to the page, and the
 // thousands a playing program's flashes made between collections (a new set at every update) had every change to
 // the page pay for all of them: WebKit was at 5 fps after two minutes of a piece flashing 60 lines a second, its
@@ -636,7 +636,7 @@ function findPanel(view) {
   const count = make("span", "sp-find-count");
   const aa = make("button", "sp-find-aa", "Aa");
   aa.type = "button";
-  aa.title = "Match case exactly (otherwise a lowercase search matches any case)";
+  aa.title = "Match case";
   aa.setAttribute("aria-pressed", String(forceCase));
   const prev = make("button", "sp-find-nav"), next = make("button", "sp-find-nav"), close = make("button", "sp-find-close");
   prev.innerHTML = icon("chevron-up"); next.innerHTML = icon("chevron-down"); close.innerHTML = icon("x");   // native's: up for the previous match, down for the next
@@ -694,11 +694,15 @@ const editorTheme = EditorView.theme({
   ".cm-content": { caretColor: v("CaretForeground"), paddingBottom: "40vh", paddingTop: "8px" },
   ".cm-cursor, .cm-dropCursor": { borderLeft: `3px solid ${v("CaretForeground")}` },
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground": { backgroundColor: v("selectionWash") },
-  ".cm-activeLine": { backgroundColor: v("CaretLineBackground") },
-  // the caret line's wash paints over the selection layer: while there is a selection it goes, so the selection shows on that line too
-  "&.sp-has-selection .cm-activeLine": { backgroundColor: "transparent" },
-  ".cm-gutters": { backgroundColor: v("MarginBackground"), color: v("gutterText"), border: "none" },   // native's MarginForeground, legible (theme.js)
-  ".cm-lineNumbers .cm-gutterElement": { padding: "0 0.9em 0 1.2em", fontStyle: "italic" },
+  // The caret line's colour, beneath what CodeMirror lays behind the code (the selection, a flash's wash: its layers,
+  // flash-fade.js): a line's own background is painted over them, and this one is opaque. While there is a selection
+  // it goes, leaving the selection alone on that line.
+  ".cm-activeLine": { position: "relative" },
+  ".cm-activeLine::before": { content: '""', position: "absolute", inset: "0", zIndex: "-10", backgroundColor: v("CaretLineBackground"), pointerEvents: "none" },
+  "&.sp-has-selection .cm-activeLine::before": { content: "none" },
+  // --sp-number-gap: the room before a line's number, where its flash's dot is (flash-fade.js, style.css)
+  ".cm-gutters": { backgroundColor: v("MarginBackground"), color: v("gutterText"), border: "none", "--sp-number-gap": "1.2em" },   // native's MarginForeground, legible (theme.js)
+  ".cm-lineNumbers .cm-gutterElement": { padding: "0 0.9em 0 var(--sp-number-gap)", fontStyle: "italic" },
   ".cm-activeLineGutter": { backgroundColor: v("CaretLineBackground"), color: v("WindowForeground") },
   "&.cm-focused .cm-matchingBracket": { color: v("MatchedBraceForeground"), backgroundColor: v("MatchedBraceBackground") },
   ".cm-searchMatch": { backgroundColor: v("accentTintStrong"), outline: `1px solid ${v("FindMatchBackground")}` },
@@ -728,7 +732,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
   // Line flashes (flashLine). litLines merges overlapping flashes on a line into one and gathers the lines lit and
   // put out in the same task, so they go to the editor in one transaction (lit-lines.js). Its waits share one timer.
   const flashWaits = createDueQueue();
-  const reduceQuery = matchMedia("(prefers-reduced-motion: reduce)");   // asked once: read each frame (flash-fade.js)
+  const reduceQuery = matchMedia("(prefers-reduced-motion: reduce)");   // asked once: read at each flash (flash-fade.js)
   const still = () => document.body.classList.contains("reduce-motion") || reduceQuery.matches;
   const litLines = createLitLines({
     hold: () => (still() ? FLASH_HOLD_MS : fadeMs),
@@ -751,11 +755,11 @@ export function createEditor(mount, { api, hooks, workspace }) {
 
   // each lit line's wash and dot, fading after its sound (flash-fade.js)
   let fadeMs = FLASH_FADE.ms;   // Flash fade: a hit's fade, from as it sounds to gone
-  const fades = flashFade({ codeRange, lit: (state) => state.field(flashField).lines, still, fadeMs: () => fadeMs });
+  const fades = flashFade({ lit: (state) => state.field(flashField).lines, still, fadeMs: () => fadeMs });
   // lines -> what lit each ("sound", "control", "midi", "osc", "block": its dot's colour)
   const flash = (lines, options) => {
     for (const n of lines.keys()) litLines.flash(n, options);
-    view.plugin(fades.plugin)?.hit(lines, performance.now());
+    fades.hit(lines, performance.now());
   };
 
   // native's "Line: 20,  Position: 11": the caret's line, and its column from 1
@@ -813,10 +817,12 @@ export function createEditor(mount, { api, hooks, workspace }) {
     // What is dragged onto the code, a card or files, is shown where it will land and goes in there when it is let
     // go: a set among the files opens as a set, a Sonic Pi link (#code=) opens as the link does (./drop-preview.js)
     dropPreview(hooks),
+    fades.washes,   // listed before the selection, so laid over it (CodeMirror's layers stack as they are listed)
     drawSelection(),
     loopScopeField,
     loopScopePlugin(hooks),
     waitField,
+    fades.dots,   // in the gap before the line numbers (flash-fade.js)
     lineNumbers(),
     highlightActiveLine(),
     highlightActiveLineGutter(),
@@ -832,7 +838,6 @@ export function createEditor(mount, { api, hooks, workspace }) {
     flashField,
     kickField,
     kickHighlight(),
-    fades.extension,
     completionExtensions(api, { ...hooks, registerNudge: (f) => { nudgeSlider = f; } }),
     EditorView.updateListener.of((u) => {
       if (u.docChanged) litLines.clear();   // flashField has removed its lit lines for this edit (above), so empty litLines to match
@@ -1153,11 +1158,6 @@ export function createEditor(mount, { api, hooks, workspace }) {
       runs.push({ id: ++runIds, key: keyOf(), doc: view.state.doc, changes: ChangeSet.empty(view.state.doc.length) });
       if (runs.length > RUNS_KEPT) runs.shift();
       return runIds;
-    },
-    /** The steps the lit lines' washes are painted at and their dots drawn at, FADE_STEPS as they sound (flash-fade.js). */
-    flashSteps() {
-      const p = view.plugin(fades.plugin);
-      return { wash: Object.fromEntries([...(p?.washed ?? [])].map(([n, w]) => [n, w.step])), dot: Object.fromEntries(p?.dots ?? []) };
     },
     /** Flash fade (main.js flashPrefs): how long a line's flash takes to fade after each sound, in ms. */
     setFlashFade(ms) { fadeMs = Math.max(FLASH_FADE.least, Number(ms) || FLASH_FADE.ms); },

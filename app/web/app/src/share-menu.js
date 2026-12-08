@@ -24,10 +24,10 @@ const SCAN_MIN = 3;  // CSS px a module needs to be read off a screen by a phone
  */
 // the link's two ways side by side, then its QR code, then its file
 const ACTS = [
-  ["copy", "copy", "Copy link", "Copy its link to the clipboard, ready to paste"],
-  ["show", "link", "Show link", "Show the link, to copy by hand"],
-  ["qr", "qrcode", "QR code", "Show a QR code, for a phone to scan or to save as an image"],
-  ["file", "download", "Save file", (s) => `Save it as a ${s.fileKind} file`],
+  ["copy", "copy", "Copy link", "Copy the link"],
+  ["show", "link", "Show link", "Show the link"],
+  ["qr", "qrcode", "QR code", "Show a QR code"],
+  ["file", "download", "Save file", (s) => `Save as a ${s.fileKind} file`],
 ];
 
 export function createShareMenu({ button, menu, scopes, clipboard, ready = null, save = saveFile }) {

@@ -270,7 +270,7 @@ export function createQuickstart(root, data, hooks) {
     words.append(el("span", "qs-start-say", n === 0 ? "Start deck" : n < len ? "Carry on" : "Play through again"),
       el("span", "qs-start-sub", n === 0 ? `${len} cards` : n < len ? `${n} of ${len} cards dealt` : `all ${len} cards dealt`));
     start.append(words);
-    start.title = n === 0 ? `Deal the first card: ${d.cards[0]?.title ?? ""}` : n < len ? `To the newest card: ${d.cards[n - 1].title}` : `Back to the first card: ${d.cards[0].title}`;
+    start.title = n === 0 ? `First card: ${d.cards[0]?.title ?? ""}` : n < len ? `Latest card: ${d.cards[n - 1].title}` : `First card: ${d.cards[0].title}`;
     start.addEventListener("click", () => {
       if (n === 0) return deal();
       const was = page;
@@ -313,7 +313,7 @@ export function createQuickstart(root, data, hooks) {
     b.type = "button";
     b.innerHTML = `<span class="qs-next-disc">${icon("chevron-right", "")}</span>`;
     b.append(el("span", "qs-next-label", "Next card"), el("span", "qs-next-title", d.cards[n].title), el("span", "qs-next-count", `${n + 1} of ${d.cards.length}`));
-    b.title = `Show the next card: ${d.cards[n].title}`;
+    b.title = `Next card: ${d.cards[n].title}`;
     b.addEventListener("click", deal);
     return b;
   }
@@ -324,7 +324,7 @@ export function createQuickstart(root, data, hooks) {
     b.type = "button";
     b.innerHTML = `<span class="qs-next-disc">${icon("chevron-right", "")}</span>`;
     b.append(el("span", "qs-next-label", "Next deck"), el("span", "qs-next-title", nd.title), el("span", "qs-next-count", `${nd.cards.length} cards`));
-    b.title = `On to the next deck: ${nd.title}`;
+    b.title = `Next deck: ${nd.title}`;
     b.addEventListener("click", nextDeck);
     return b;
   }

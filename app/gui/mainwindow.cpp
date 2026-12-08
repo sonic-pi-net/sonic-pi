@@ -1414,7 +1414,7 @@ void MainWindow::setupWindowStructure()
                     apply();
             });
     southTabs->setTabToolTip(southTabs->addTab(quickstartPane, tr("Cards")),
-                             tr("Quickstart cards: small runnable snippets to get going."));
+                             tr("Short pieces of code to get you started."));
     southTabs->setTabToolTip(southTabs->addTab(docsPane, "Docs"),
                              tr("Tutorial, examples and reference documentation."));
     southTabs->setAttribute(Qt::WA_StyledBackground, true);
@@ -2316,7 +2316,7 @@ void MainWindow::createDebugAndLogTabs()
     southTabs->setTabToolTip(southTabs->addTab(debugLogPanel, tr("Logs")),
                              tr("A live view of Sonic Pi's log files."));
     southTabs->setTabToolTip(southTabs->addTab(metricsPanel, tr("Debug")),
-                             tr("Live metrics, node tree and message logs for the SuperSonic audio engine."));
+                             tr("SuperSonic's metrics, node tree and logs."));
 
     // Tracks need plugin hosting: a build without it has no panel, so no
     // plugin scan and no rig to restore.
@@ -6580,7 +6580,7 @@ void MainWindow::createToolBar()
     // Save and Share, and links, as the web's
     shareAct = new QAction(theme->getSaveAsIcon(), tr("Save and Share..."), this);
     shareAct->setIconText(tr("Save and Share..."));
-    shareAct->setToolTip(tr("Save or share this buffer or the whole set: a link to copy or show, a QR code, or a file"));
+    shareAct->setToolTip(tr("Save or share your code"));
     connect(shareAct, &QAction::triggered, this, &MainWindow::share);
     openLinkAct = new QAction(tr("Open Link..."), this);
     connect(openLinkAct, &QAction::triggered, this, &MainWindow::askForLink);

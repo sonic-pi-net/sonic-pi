@@ -1,43 +1,87 @@
-/* The live cards on the site's pages (site.js), inside the site's shadow root on
-   top of the site's own card styles (css/landing.css: .qs-card and its parts,
-   the deeppink bar, the pale body, the scope as the play control). Only what
-   a live card adds is here: the code box that can be typed in, Reset beside
-   Copy, the link into the app, the levels' tabs, a card's error line, and the
-   videos' facades. The site's type throughout (Open Sans, Menlo); its colours
-   the app's theme tokens, as scripts/lib/theme-css.mjs makes the site's own. */
-/* the site's type is the app's, and its pages sit beside a sub-navigation of their sections (.ic-side, in the docs
-   pane's list) — the same two columns as the docs pane */
-.site-body { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }   /* the pages too: iOS inflates text it judges hard to read, block by block */
-.site-body { --qs-code-size: var(--t-code); }
-.site-body, .site-body h1, .site-body h2, .site-body h3, .site-body h4, .site-body .button, .qs-level { font-family: var(--prose-font); }
-.site-body { font-size: var(--t-ui); line-height: 1.55; }
+/* The site's pages (site/pages, site/partials; build-site.mjs), in the app's scale, faces and theme (shared.css,
+   style.css). What the pages choose for themselves is set once, in the first part here: where their words stand, how
+   wide they run, and their type. The rules after it say only what a part adds: its room, its shape, its colour. */
+
+/* ── Where the words stand, and how wide they run ──────────────────────────────────────────────────────────────────
+     --align        a page's words (text-align), a row of its buttons (justify-content), a column of them (align-items):
+                    start, on the left, or center
+     --align-inset  a block narrower than its column (a strapline's measure, a list, a card, a form), as its
+                    margin-inline: 0 auto on the left, auto centred
+     --measure      the width a page's own words keep to
+   --align and --align-inset change together. The column itself (landing.css .container) stays centred in the pane, and
+   the insides of a button, a chip, a tile or a table's cell centre themselves whatever these say. */
+.site-body { --align: start; --align-inset: 0 auto; --measure: 720px; }
+/* A section marked .centred stands in the middle instead: an opening that is a title card, a title over a line or two
+   and a row of ways on (the home page's hero, Learn's), with no paragraphs to read */
+.site-body .centred { --align: center; --align-inset: auto; text-align: var(--align); }
+
+/* ── The type ──────────────────────────────────────────────────────────────────────────────────────────────────────
+   Every size of text on the pages is set here and nowhere else: a rule below says a thing's weight, colour and room,
+   never its size; a word hidden but still read (font-size: 0) is here too. Six jobs, a step of
+   the scale each:
+     display  a page's headline: its one h1 (on a phone, a title's size)
+     title    a section's title (.sec-title), a poster's
+     lead     what a page says: a section's straplines, paragraphs and lists, and the headings among them
+     ui       what a card, a button, a field or a table says; a tutorial chapter, at the help pane's size
+     small    captions, notes and small print, a small chip or tag, and the code in a card
+     label    kickers and a table's column heads (shared.css .kicker), a chapter's number
+   Most text is named nowhere. A section's words are its size, a card's, a button's or a field's are theirs, and a
+   heading is the size of what it heads, in bold: a thing is named here only to be something else. Each line is
+   .site-body .ic-main and its list in :where(), so every line weighs the same, and of two that take one thing the
+   later wins: hence the order. */
+.site-body { font-family: var(--prose-font); font-size: var(--t-ui); line-height: 1.55; --qs-code-size: var(--t-code); }
+.site-body .button { font-family: var(--prose-font); }   /* a <button> does not inherit its face */
 .site-body em, .site-body h1, .site-body h2, .site-body h3 { font-style: normal; }   /* the app does not italicise */
-/* two columns as the docs pane has them: the list stands still on the left, the page scrolls on the right */
+:where(.site-body) :where(h1, h2, h3, h4, h5, h6) { font-size: inherit; font-weight: 700; }   /* the size of what it heads, not the browser's steps */
+.site-body .ic-main :where(.wrapper) { font-size: var(--t-lead); }
+.site-body .ic-main :where(.button, .hero-support, .showcase-sound, .flip-bar, .qs-card, .course-card, .course-copy, .dark-box, .again-form, .conn-table, .dl > header p, .dl-rows, .facet-list span, .highlights a, .thanks-licence-foot, .tut-part, .tut-next) { font-size: var(--t-ui); }   /* .course-copy: a still card's words, in the body a live card has its code in (the code's size) */
+.site-body .ic-main :where(figcaption, .credit, .site-footer, .conn-more, .supporter-names, .dl-meta, .dl-hint, .dl-chiptag, .dl-go, .os-stats dd, .os-ways a, .highlights span, .learn-paths a, .tut-chapter, .way-what, .plugin-small, .plugin-top-facts, .plugin-formats, .thanks-licence-box) { font-size: var(--t-small); }
+.site-body .ic-main :where(.conn-note, .tut-num) { font-size: var(--t-label); }
+.site-body .ic-main :where(.sec-title, .course-cover h3) { font-size: var(--t-title); }
+.site-body .ic-main :where(h1, .learn-mark, .patreon-word) { font-size: var(--t-display); }   /* the Patreon word: its name drawn as a picture */
+.site-body .ic-main :where(#learn-why h1) { font-size: var(--t-title); }   /* Learn's headline is its mark (.learn-mark): the words after it a title */
+.site-body .ic-main :where(.tut-lead, .again-email) { font-size: var(--t-lead); }   /* a chapter part's opening line; a field: under 16px, iOS zooms the page into it */
+@container (max-width: 820px) {
+  .site-body .ic-main :where(h1, .learn-mark) { font-size: var(--t-title); }   /* the display size would take a phone's screen */
+  .site-body .ic-main :where(.way-sp) { font-size: var(--t-small); }   /* "Sonic Pi", a line of its own over a way's name */
+}
+@media (max-width: 760px) {
+  .site-body .ic-main :where(.dl-go, .showcase-sound span) { font-size: 0; }   /* the mark alone, its words still there for a screen reader: a download's arrow (the row says the rest), the picture's speaker */
+}
+/* the voice of a title, wherever it stands (a page's headline, a section's, a poster's): bold, tight, its lines
+   balanced, in the text's own colour (the accent marks where you are and what you can press, and a title is neither);
+   a word highlighted in it is the title's own */
+.site-body .ic-main :where(.sec-title, .course-cover h3) { font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; text-wrap: balance; color: var(--titleForeground); }
+.site-body .ic-main :where(.sec-title strong) { font-weight: inherit; color: inherit; }
+
+/* ── The pages ─────────────────────────────────────────────────────────────────────────────────────────────────────
+   two columns as the docs pane has them: the list stands still on the left, the page scrolls on the right */
+.site-body { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }   /* the pages too: iOS inflates text it judges hard to read, block by block */
 .site-body { height: 100%; }
 .ic-page.ic-split { display: grid; grid-template-columns: 320px minmax(0, 1fr); height: 100%; }
 .ic-main { min-width: 0; min-height: 0; overflow: auto; }   /* no scroll-behavior: what scrolls on purpose says how (info.js toSection), and a scroll put back by other code stays instant (CodeMirror, after a focus on Safari 26+) */
-.ic-main header .sec-title { border: none; padding: 0; margin: 0.35em 0 0.3em; font-size: var(--t-title); color: var(--WindowForeground); }   /* the site's section titles in the app's scale */
-.ic-main header .sec-kicker { margin: 0; font-weight: 400; font-size: var(--t-lead); line-height: normal; letter-spacing: -0.015em; color: var(--softForeground); }   /* the words over a section's title (Learn's "Sonic Pi in the") */
+.ic-main header .sec-title { margin: 0.35em 0 0.3em; }
+.ic-main h3.sub { margin: 22px 0 10px; }   /* a heading among a section's words (a video's, a panel's), room above it */
+.ic-main header .sec-kicker { margin: 0; font-weight: 400; line-height: normal; letter-spacing: -0.015em; color: var(--softForeground); }   /* the words over a section's title (Learn's "Sonic Pi in the") */
 /* the site's kickers (shared.css), and its groups' names in the lists, in the second colour: the detail over a title */
 .ic-page { --kicker-color: var(--second); }
-.ic-main #intro header .hero-title { font-size: var(--t-display); color: var(--WindowForeground); }
 /* the card has no nav of the site's (its tabs are the app's), so the hero keeps no room clear for one; the hero is
    the first screen entire, its two columns centred in it, with air around the type */
 .wrapper.style1.first { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; min-height: 100%; box-sizing: border-box; padding: 2em 0 3em !important; }
-#intro.container { max-width: min(100% - 2.5em, 860px); }   /* the hero sits centred in its column, not spread along it */
+#intro.container { max-width: min(100% - 2.5em, 900px); }   /* the hero in the column the sections under it have (landing.css .container.small), its edges theirs */
 .ic-main > .wrapper.style1.first { min-height: 100%; }
 /* every section the same room: one measure of padding, its title and strapline set alike (the hero keeps its own) */
 .ic-main > .wrapper:not(.first) { padding: 64px 0; box-shadow: none; border-top: 1px solid var(--WindowBorder); background: var(--PaneBackground); }
 .ic-main > .wrapper:nth-child(even) { background: var(--surface1); }   /* every other section a shade off the page: the site's rhythm, made regular and subtle */
-.ic-main header p { max-width: 40em; margin: 0.75em auto 0; color: var(--softForeground); }   /* one strapline measure under every title */
+.ic-main header p { max-width: 40em; margin-block: 0.75em 0; margin-inline: var(--align-inset); color: var(--softForeground); }   /* one strapline measure under every title */
 #connectivity .row { align-items: center; }
 /* the course's two cards (site/pages/learn.html): the page's card, with a picture where the code would be */
 /* Learn's tutorial teaser: a live loop to play now beside the chapters, each a way straight in */
 .tut-teaser { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.4em; align-items: start; margin: 1.6em 0 1.8em; text-align: left; }
 .tut-chapters { display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; }
-.tut-chapter { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border: 1px solid var(--WindowBorder); border-radius: var(--r-pill); background: var(--surface1); color: var(--Foreground); font: 600 var(--t-small) var(--prose-font); text-decoration: none; transition: border-color 0.15s, background-color 0.15s; }
+.tut-chapter { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border: 1px solid var(--WindowBorder); border-radius: var(--r-pill); background: var(--surface1); color: var(--Foreground); font-weight: 600; line-height: normal; text-decoration: none; transition: border-color 0.15s, background-color 0.15s; }
 .tut-chapter:hover, .tut-chapter:focus-visible { border-color: var(--HighlightedBackground); background: var(--accentTint); outline: none; }
-.tut-num { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 4px; box-sizing: border-box; border-radius: var(--r-pill); background: var(--secondTint); color: var(--second); font: 700 var(--t-label) var(--code-font); }   /* a chapter's number: a figure, in the second colour */
+.tut-num { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 4px; box-sizing: border-box; border-radius: var(--r-pill); background: var(--secondTint); color: var(--second); font-weight: 700; font-family: var(--code-font); line-height: normal; }   /* a chapter's number: a figure, in the second colour */
 @container (max-width: 820px) { .tut-teaser { grid-template-columns: minmax(0, 1fr); } }
 .course-cards { margin-top: 2em; align-items: stretch; }
 .course-card { margin: 0; text-align: left; }   /* the site's section margin would leave the first card short */
@@ -57,29 +101,33 @@
 .course-media .yt-play { top: 40%; }   /* over the picture, clear of the title at its foot */
 .course-cover { position: absolute; left: 0; right: 0; bottom: 0; padding: 64px 20px 16px; background: linear-gradient(to top, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.55) 45%, rgba(0, 0, 0, 0) 100%); pointer-events: none; text-align: left; }
 .course-cover .course-kicker { display: block; margin: 0 0 10px; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7); }   /* a kicker (shared.css), over the picture */
-.course-cover h3 { margin: 0; font-size: var(--t-title); color: #fff; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7); text-align: left; }   /* the title voice (shared.css), over the picture */
+.course-cover h3 { margin: 0; color: #fff; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7); text-align: left; }   /* a title (the type, above), over the picture */
 .course-copy { flex: 1; max-height: none; overflow: visible; padding: 14px 20px 10px; }
 .site-body .course-copy p, .site-body .course-card .qs-blurb { margin: 0; padding: 0; }   /* landing.css pads every p: these line up with the poster's title */
-.course-copy p { font-size: var(--t-ui); line-height: 1.5; color: var(--softForeground); text-shadow: none; }
+.course-copy p { line-height: 1.5; color: var(--softForeground); text-shadow: none; }
 .course-card .qs-card-foot { flex-wrap: wrap; justify-content: space-between; gap: 10px 14px; padding: 10px 20px 14px; }   /* on a phone the line and the button take a row each */
-.course-card .qs-card-foot .button { flex: none; margin: 0; padding: 0.6em 1.2em; font-size: var(--t-ui); }   /* two filled calls: watch, then buy */
+.course-card .qs-card-foot .button { flex: none; margin: 0; padding: 0.6em 1.2em; }   /* two filled calls: watch, then buy */
 .ic-main [id] { scroll-margin-top: 40px; }   /* a jump from the list lands with room above the section's title, as the page's top has */
-.funding { max-width: 40em; margin: 0 auto 2.4em; text-align: center; }
-.funding p { margin: 0 0 1em; font-size: var(--t-lead); line-height: 1.55; color: var(--softForeground); }
+.funding { max-width: 40em; margin-block: 0 2.4em; margin-inline: var(--align-inset); text-align: var(--align); }
+.funding p { margin: 0 0 1em; line-height: 1.55; color: var(--softForeground); }
 .funding strong, .funding a { font-weight: 600; text-decoration: none; }
 .funding a { color: var(--HighlightedBackground); }   /* its links in the accent; its highlighted words the second colour, as everywhere (landing.css) */
 .funding a:hover { text-decoration: underline; }
-.funding .funding-sign { font-size: var(--t-ui); color: var(--mutedForeground); }
-.patreon-word { display: inline-flex; align-items: center; justify-content: center; gap: 0.3em; height: 100px; margin: 0 auto 1em; color: var(--Foreground); font: 800 var(--t-display) var(--prose-font); letter-spacing: 0.18em; text-transform: uppercase; }
+.funding .funding-sign { color: var(--mutedForeground); }
+.patreon-word { display: flex; align-items: center; gap: 0.3em; color: var(--Foreground); font-weight: 800; line-height: normal; letter-spacing: 0.18em; text-transform: uppercase; }
+/* the two ways to give, side by side, each a link round its mark (Patreon's word, GitHub's picture) and its button:
+   each mark on a line of its own, as tall as the other, with one gap under it, so the buttons stand level and always
+   under their marks; not underlined, as its button says what it is */
+.site-body a:has(> .sponsor-tier-community) { text-decoration: none; }
+.site-body .sponsor-tier-community { width: fit-content; height: 120px; margin-block: 0 24px; margin-inline: var(--align-inset); }
+img.sponsor-tier-community { display: block; }
 .patreon-word .tb-icon { width: 40px; height: 40px; stroke-width: 2.4; }
-.ic-support p { max-width: 34em; margin: 0 auto; font-size: var(--t-lead); line-height: 1.5; color: var(--softForeground); }
 .ic-support a { font-weight: 600; color: var(--HighlightedBackground); text-decoration: none; }
 .ic-support a:hover { text-decoration: underline; }
 #intro .row { align-items: center; }
-#intro .hero-title { font-size: var(--t-display); margin-top: 0; margin-bottom: 0.5em; }
-#intro .hero-title strong { font-weight: 500; }   /* the site's strong weight (not h1 strong's 400) */
+#intro .hero-title { margin-top: 0; margin-bottom: 0.5em; }
 #intro .hero-title br { display: block; }   /* the two lines as written: "Express yourself", then "with code." */
-#intro .u8 > p.tagline { font-size: var(--t-lead); font-weight: 400; line-height: 1.45; margin-bottom: 1.2em; color: var(--softForeground); max-width: 34em; }
+#intro .u8 > p.tagline { font-weight: 400; line-height: 1.45; margin-bottom: 1.2em; color: var(--softForeground); max-width: 34em; }
 #intro .credit { margin: 0 0 1.4em; }
 .ic-page[hidden] { display: none !important; }   /* whatever layout a page takes, hidden is hidden */
 /* the hero's mark, native's splash treatment: the tile in the accent, the glyphs punched through to the page behind
@@ -88,25 +136,12 @@
 .logo-tile { position: relative; display: block; width: 100%; }
 .logo-tile .logo-punched { position: relative; display: block; width: 100%; height: auto; color: var(--HighlightedBackground); }
 .image.logo .logo-mark { display: block; width: 100%; height: auto; color: var(--Foreground); }
-#intro header .image.logo { width: 150px; height: auto; margin: 0 auto 1em; padding: 0; }   /* the mark heads the hero */
+#intro header .image.logo { width: 150px; height: auto; margin-block: 0 1em; margin-inline: var(--align-inset); padding: 0; }   /* the mark heads the hero */
 #intro .row { grid-template-columns: 1fr; }
 #intro .u8 { grid-column: 1 / -1; width: auto; }
-/* the ways in, About's left column: one button to play, and beneath it the desktop app as a list in the app's own
-   list vocabulary (the docs pane's, the other pages' sub-navigation), a brand icon by each platform */
-.ways { display: flex; flex-direction: column; gap: 8px; margin-top: 0; text-align: left; }
-.browser-list { display: none; }   /* the button to play is in the hero (info.js moves it) */
-.ways .launch { display: block; width: calc(100% - 24px); box-sizing: border-box; margin: 2px 12px 8px; text-align: center; font-size: var(--t-ui); padding: 0.75em 1em; }
-.launch-note { margin: 0 0 10px; font-size: var(--t-small); line-height: 1.4; color: var(--softForeground); text-align: center; }
-.desktop-list { flex: none; padding: 0; }
-.desktop-list .docs-group .short { display: inline; }
-.desktop-list .docs-group .long { display: none; }
-.desktop-list .docs-item { display: flex; align-items: center; gap: 10px; font-size: var(--t-ui); padding: 7px 12px; }
-.desktop-list .docs-item.sub { padding-left: 42px; }   /* a chapter's section, unmarked, its words under the chapter's (12 + the icon's 20 + the gap's 10) */
-.desktop-list .docs-item .tb-icon { margin: 0; width: 20px; height: 20px; color: var(--mutedForeground); vertical-align: middle; }
-.desktop-list .docs-item:hover .tb-icon { color: inherit; }
-#intro .u8 > p.credit { margin: 1.4em auto 0; font-size: var(--t-small); color: var(--mutedForeground); text-align: center; }
-#intro, #intro .u8, #intro header { text-align: center; }
-#intro .u8 > p.tagline { margin-left: auto; margin-right: auto; }
+#intro .u8 > p.credit { margin-block: 1.4em 0; margin-inline: var(--align-inset); color: var(--mutedForeground); text-align: var(--align); }
+#intro, #intro .u8, #intro header { text-align: var(--align); }
+#intro .u8 > p.tagline { margin-inline: var(--align-inset); }
 .ic-main > .wrapper.style1.first { display: block; min-height: 0; padding: 1em 0 3em !important; }   /* the hero starts at the top, close under the page bar; the page flows on */
 /* the picture in See It Running, after the hero: the app itself, playing (site.js mountShowcase). A wide screen's only: at a
    phone's width the app is too small to read (data-wide; it is not loaded there either) */
@@ -115,14 +150,14 @@
 .hero-still { display: none; }   /* a phone's (below) */
 /* what Sonic Pi is, and for whom (its own section, after the hero): four words side by side, each the toolbar's own
    glyph in the accent, the word, and under it whom it is for. Read, not pressed: nothing here looks like a control */
-.facet-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.6em 1.8em; max-width: 760px; margin: 0 auto; padding: 0; list-style: none; text-align: center; }
-.facet-list li { display: flex; flex-direction: column; align-items: center; gap: 0.35em; margin: 0; padding: 0; }
+.facet-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.6em 1.8em; max-width: 760px; margin-block: 0; margin-inline: var(--align-inset); padding: 0; list-style: none; text-align: var(--align); }
+.facet-list li { display: flex; flex-direction: column; align-items: var(--align); gap: 0.35em; margin: 0; padding: 0; }
 .facet-list .sp-glyph { width: 32px; height: 32px; margin-bottom: 0.25em; background: var(--HighlightedBackground); -webkit-mask-image: var(--icon); -webkit-mask-position: center; -webkit-mask-size: contain; -webkit-mask-repeat: no-repeat; mask-image: var(--icon); mask-position: center; mask-size: contain; mask-repeat: no-repeat; }
-.facet-list strong { font: 600 var(--t-lead)/1.2 var(--prose-font); color: var(--WindowForeground); }
-.facet-list span { font: 400 var(--t-ui)/1.4 var(--prose-font); color: var(--softForeground); text-wrap: balance; }
+.facet-list strong { font-weight: 600; line-height: 1.2; color: var(--WindowForeground); }
+.facet-list span { font-weight: 400; line-height: 1.4; color: var(--softForeground); text-wrap: balance; }
 /* the button to play, under the tagline: the page's one big ask, in the middle of the eye */
-#intro .u8 > p { font-size: var(--t-lead); line-height: 1.5; max-width: 34em; margin: 0 auto; text-align: center; color: var(--softForeground); }   /* the tagline's size (#intro .tagline) */
-.hero-launch { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; margin: 2.2em 0 0; }   /* the way in; the ask follows the code (info.js) */
+#intro .u8 > p { line-height: 1.5; max-width: 34em; margin-block: 0; margin-inline: var(--align-inset); text-align: var(--align); color: var(--softForeground); }
+.hero-launch { display: flex; flex-direction: column; justify-content: center; align-items: var(--align); gap: 12px; margin: 2.2em 0 0; }   /* the way in; the ask follows the code (info.js) */
 /* the opening view: the words, and the code — stacked, or side by side once the page is wide enough for both */
 .hero-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5em; }
 /* the hero is the first screen: the mark, the words and the three ways in, centred in what the bars above and the
@@ -130,25 +165,24 @@
    Live.), an invitation to scroll, and its picture starts just below the fold. 278px: the bars and the status line
    (about 125px), the grid's gap (5em), and the title's room (about 70px) */
 .hero-grid > .hero-words { min-height: calc(100dvh - 278px); display: flex; flex-direction: column; justify-content: center; }   /* the hero ends before the code begins: room enough to read as two things */
-.hero-grid #hear { max-width: 760px; width: 100%; margin: 0 auto; }
 .hero-grid #hear header { margin-bottom: 1.2em; }
 .ic-open-source .button { display: inline-flex; align-items: center; gap: 10px; }
 .ic-open-source .button .tb-icon { width: 20px; height: 20px; }
-.hero-after { text-align: center; }
+.hero-after { text-align: var(--align); }
 .hero-after a { text-decoration: none; }
 .hero-after a:hover { text-decoration: underline; }
-.hero-after .hero-launch { flex-direction: row; flex-wrap: wrap; gap: 14px; margin: 1.6em 0 0; }   /* the way to Learn, and the ask beside it */
-.hero-after header p { max-width: 40em; margin: 0.75em auto 0; }
+.hero-after .hero-launch { flex-direction: row; flex-wrap: wrap; justify-content: var(--align); gap: 14px; margin: 1.6em 0 0; }   /* the way to Learn, and the ask beside it */
+.hero-after header p { max-width: 40em; margin-block: 0.75em 0; margin-inline: var(--align-inset); }
 .hero-after .hero-launch .button { margin: 0; }
 .hero-after .credit { margin-top: 1.4em; }
 /* beside Launch: the ask, outlined, with Tabler's heart */
-.hero-support { display: inline-flex; align-items: center; gap: 7px; padding: 0.55em 1em; border: 2px solid var(--Button); border-radius: var(--r-m); color: var(--WindowForeground); font: 600 var(--t-ui) var(--prose-font); text-decoration: none; }
+.hero-support { display: inline-flex; align-items: center; gap: 7px; padding: 0.55em 1em; border: 2px solid var(--Button); border-radius: var(--r-m); color: var(--WindowForeground); font-weight: 600; line-height: normal; text-decoration: none; }
 .hero-support .tb-icon { width: 18px; height: 18px; color: var(--HighlightedBackground); }
 .hero-support:hover, .hero-support:focus-visible { border-color: var(--HoverButton); color: var(--HoverButton); outline: none; }
 #intro .hero-launch { margin-top: 1.4em; }   /* the ways in, close under the tagline */
 /* the three ways to have Sonic Pi, alike: the same button, the same size, side by side; each its name, and a few words
    on where it runs under it */
-.hero-ways { flex-direction: row; flex-wrap: wrap; align-items: stretch; gap: 12px; }
+.hero-ways { flex-direction: row; flex-wrap: wrap; justify-content: var(--align); align-items: stretch; gap: 12px; }
 /* justify-content: flex-start, not center, so the three product names line up even if one button has fewer lines */
 #intro .hero-ways .button { display: flex; flex-direction: column; justify-content: flex-start; align-items: center; gap: 0.2em; flex: 0 1 14em; margin: 0; padding: 0.75em 1em; line-height: 1.2; text-align: center; }
 /* the app and the plugin, either side of Web: the site's unfilled button (shared.css: the button's grey edge, the
@@ -184,26 +218,17 @@
 #intro .hero-ways .launch .way-what { color: inherit; }   /* the filled button's note keeps the button's text colour: grey does not read on the accent */
 .hero-ways .way-os + .way-os::before { content: ""; display: inline-block; height: 0.8em; margin: 0 0.4em -0.05em; border-left: 1px solid currentColor; opacity: 0.6; }   /* a thin divider between the platform names */
 .hero-ways .way-name { font-weight: 700; }
-.hero-ways .way-what { font-size: var(--t-small); font-weight: 400; }
-/* the supporters' strip at a page's foot: a title, the line, the button */
-.ic-support h2 { margin: 0 0 0.4em; font-size: var(--t-title); font-weight: 700; color: var(--WindowForeground); }
+.hero-ways .way-what { font-weight: 400; }
+/* the supporters' strip at a page's foot: a section's title and line, then the button, close under them */
+.ic-support header { margin: 0; }
 .ic-support .button { display: inline-block; margin-top: 1.2em; }
-.hero-launch .button.medium { font-size: var(--t-ui); padding: 0.75em 2em; }
+.hero-launch .button.medium { padding: 0.75em 2em; }
 /* the live example under the hero: a quickstart card, as the Examples tab has them, one card wide */
-#hear { text-align: center; }
-.hero-example { max-width: 760px; margin: 0 auto; text-align: left; }
+#hear { text-align: var(--align); }
+.hero-example { max-width: 760px; margin-block: 0; margin-inline: var(--align-inset); text-align: left; }
 .hero-example .qs-grid { grid-template-columns: minmax(0, 1fr); }
 .hero-example .qs-card { margin: 0; }
-#intro .qs-card-title, #hear .qs-card-title { margin: 0; padding: 0.6em 0; font-size: var(--t-ui); font-weight: 700; color: var(--accentContrastText); text-align: left; max-width: none; }
-/* the list items' icons: ui/submenu.css */
-.way-web { border-color: var(--HighlightedBackground); }
-a.way-web:hover, a.way-web:focus-visible { border-color: var(--HoverButton); }
-a.way-web:hover .button { background: var(--HoverButton); border-color: var(--HoverButton); }
-.way-kicker { }   /* a kicker (shared.css) */
-.way-title { font-size: var(--t-lead); font-weight: 600; color: var(--WindowForeground); }
-.way-note { color: var(--softForeground); }
-.way-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
-.way .button.medium { font-size: var(--t-ui); padding: 0.6em 1.1em; }
+#intro .qs-card-title, #hear .qs-card-title { margin: 0; padding: 0.6em 0; font-weight: 700; color: var(--accentContrastText); text-align: left; max-width: none; }
 /* the buttons: shared.css, the app's and the site's one language, loaded after this */
 
 
@@ -211,7 +236,7 @@ a.way-web:hover .button { background: var(--HoverButton); border-color: var(--Ho
    small buttons of the site's kind (outlined, the shown one filled), one level's grid at a time */
 /* the levels: a heading over each group of cards, the docs list's group label at a heading's size */
 .qs-levels { display: block; }
-.qs-level { margin: 2.2em 0 0.9em; padding: 0; font: 600 var(--t-lead) var(--prose-font); color: var(--second); text-align: left; text-shadow: none; }
+.qs-level { margin: 2.2em 0 0.9em; padding: 0; font-weight: 600; line-height: normal; color: var(--second); text-align: left; text-shadow: none; }
 .qs-level:first-child { margin-top: 0; }
 
 /* Reset sits before Copy in the bar, the same bare white glyph; it is there only once the code differs */
@@ -248,9 +273,8 @@ a.way-web:hover .button { background: var(--HoverButton); border-color: var(--Ho
   .ic-page.ic-split { display: block; height: auto; }
   .ic-main { overflow: visible; height: auto; }
   .ic-main > .wrapper.style1.first { min-height: 0; padding: 1em 0 1.5em !important; }   /* no first-screen height on a phone: the page just flows */
-  #intro { text-align: center; }
+  #intro { text-align: var(--align); }
   #intro header { margin: 0; }
-  .ic-main article > header { padding-left: 18px; padding-right: 18px; }   /* a section's title and strapline keep off the phone's edges */
   .site-body .ic-fold-bar { position: static; z-index: auto; padding: 0; border-bottom: none; }   /* the shell's one strip folds the list (main.js): a page's own fold is the list's anchor only */
   /* the list drops from under the shell's strip wherever the page has scrolled to (--ic-top: main.js placeInfo), and
      no sticky layer stands between it and the page: Safari's blur sees only what shares the layer it samples, so a
@@ -259,34 +283,32 @@ a.way-web:hover .button { background: var(--HoverButton); border-color: var(--Ho
   .site-body .ic-fold-bar:not(.ic-dropdown) > .ic-fold { display: none; }
   /* the support table at a phone's width: the rows wrap, the two value columns narrow, the header its words alone */
   #connectivity .row > .u6 { width: auto; max-width: 100%; margin: 0; }
-  :is(#connectivity, #web-or-app) .conn-table { table-layout: fixed; width: 100%; font-size: var(--t-ui); }
+  :is(#connectivity, #web-or-app) .conn-table { table-layout: fixed; width: 100%; }
   :is(#connectivity, #web-or-app) .conn-table th, :is(#connectivity, #web-or-app) .conn-table td { padding: 0.5em 0.3em; white-space: normal; }
   :is(#connectivity, #web-or-app) .conn-table th:not(:first-child), :is(#connectivity, #web-or-app) .conn-table td:not(:first-child) { width: 6.2em; }   /* room for a note's one word (multichannel) under its tick */
-  :is(#connectivity, #web-or-app) .conn-table th { font-size: var(--t-label); letter-spacing: 0.08em; }
+  :is(#connectivity, #web-or-app) .conn-table th { letter-spacing: 0.08em; }
   :is(#connectivity, #web-or-app) .conn-table th .tb-icon { display: none; }
-  :is(#connectivity, #web-or-app) .conn-table tbody th { font-size: inherit; letter-spacing: normal; }
   :is(#connectivity, #web-or-app) .conn-note { white-space: normal; }
-  #intro .hero-title { font-size: var(--t-title); line-height: 1.15; margin: 0.2em 0 0.45em; }
-  #intro .u8 > p.tagline { font-size: var(--t-ui); line-height: 1.4; margin: 0 auto 0.6em; max-width: 30ch; }
-  #intro header .image.logo { width: 110px; margin: 0 auto 0.8em; }
+  #intro .hero-title { line-height: 1.15; margin: 0.2em 0 0.45em; }
+  #intro .u8 > p.tagline { line-height: 1.4; margin-block: 0 0.6em; margin-inline: var(--align-inset); max-width: 30ch; }
+  #intro header .image.logo { width: 110px; margin-block: 0 0.8em; margin-inline: var(--align-inset); }
   .facet-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4em 1em; }   /* two by two at a phone's width */
   /* at a phone's width still side by side: three small tiles, "Sonic Pi" small over the name, the words on where it
      runs left for the page each leads to */
   .hero-ways { flex-wrap: nowrap; gap: 8px; }
   #intro .hero-ways .button { flex: 1 1 0; min-width: 0; padding: 0.55em 0.4em; }
-  .hero-ways .way-sp { display: block; font-size: var(--t-small); font-weight: 600; }
+  .hero-ways .way-sp { display: block; font-weight: 600; }
   .hero-ways .way-what { display: none; }
   #intro .hero-launch.hero-ways { margin-top: calc(1.2em + 60px); }
   .hero-ways .way-art { width: 84px; height: 48px; }
   .hero-still { display: block; margin: 0; border: 2px solid var(--softForeground); border-radius: var(--r-m); overflow: hidden; }   /* framed as the live picture is (.showcase: its text colour), whatever state a tap leaves the link in */
   .hero-still img { display: block; width: 100%; height: auto; }
   #intro .credit { display: none; }
-  .ways { margin-top: 10px; }
 }
 
 .connectivity-diagram { display: block; width: 100%; height: auto; color: var(--Foreground); }
 /* what each build has, beside the diagram: the app's column and the browser's */
-.conn-table { width: 100%; margin: 0.8em 0 0; border-collapse: collapse; table-layout: fixed; font-size: var(--t-ui); line-height: 1.35; text-align: left; }   /* the list's size, not the prose's; a long row wraps, the columns hold */
+.conn-table { width: 100%; margin: 0.8em 0 0; border-collapse: collapse; table-layout: fixed; line-height: 1.35; text-align: left; }   /* a long row wraps, the columns hold */
 #connectivity .row > .u6 { min-width: 0; }
 .conn-table th, .conn-table td { padding: 0.55em 0.5em; border: none; border-bottom: 1px solid var(--WindowBorder); vertical-align: middle; }
 .conn-table th:not(:first-child), .conn-table td:not(:first-child) { white-space: nowrap; }
@@ -295,18 +317,17 @@ a.way-web:hover .button { background: var(--HoverButton); border-color: var(--Ho
 .conn-table th:not(:first-child), .conn-table td:not(:first-child) { width: 6.5em; text-align: center; }
 .conn-table tbody th { font: inherit; font-weight: inherit; letter-spacing: normal; text-transform: none; color: inherit; white-space: normal; text-align: left; }   /* a feature: its row's header, for a screen reader, set as the cells beside it */
 .conn-table tbody tr:last-child :is(th, td) { border-bottom: none; }
-#web-or-app { max-width: 36em; margin: 1.6em auto 0; }   /* Get Sonic Pi's: which one, before the downloads */
-.conn-more { margin: 1em 0 0; color: var(--softForeground); font-size: var(--t-small); text-align: center; }
+#web-or-app { max-width: 36em; margin-block: 1.6em 0; margin-inline: var(--align-inset); }   /* Get Sonic Pi's: which one, before the downloads */
+.conn-more { margin: 1em 0 0; color: var(--softForeground); text-align: var(--align); }
 .conn-yes .tb-icon, .conn-no .tb-icon { width: 20px; height: 20px; vertical-align: middle; }
 .conn-yes { color: var(--second); }   /* a fact: the second colour */
 .conn-no { color: var(--mutedForeground); }
-.conn-note { display: block; margin-top: -2px; font-size: var(--t-label); line-height: 1.2; color: var(--mutedForeground); white-space: nowrap; }
+.conn-note { display: block; margin-top: -2px; line-height: 1.2; color: var(--mutedForeground); white-space: nowrap; }
 
 /* the Patreon page's supporters (site/pages/support.html): the names plain, in columns, as credits roll */
-/* small and close-set, as a film's credits: as many columns as fit (two on a phone), the block centred under the title */
+/* small and close-set, as a film's credits: as many columns as fit (two on a phone), the block under the title */
 #supporters header { margin-bottom: 1.6em; }
-#supporters header p { font-size: var(--t-ui); line-height: 1.55; }   /* a paragraph, not a strapline: the body's size */
-.supporter-names { columns: 4 9.5em; column-gap: 1.5em; max-width: 54em; margin: 0 auto; padding: 0 18px; list-style: none; text-align: left; font-size: var(--t-small); line-height: 1.35; color: var(--softForeground); }
+.supporter-names { columns: 4 9.5em; column-gap: 1.5em; max-width: 54em; margin-block: 0; margin-inline: var(--align-inset); padding: 0; list-style: none; text-align: left; line-height: 1.35; color: var(--softForeground); }
 .supporter-names li { break-inside: avoid; margin: 0; padding: 0 0 0.5em; }
 
 /* the list beside the pages in their own colour, a hairline its edge: one surface with the page and the nav above it
@@ -320,48 +341,46 @@ a.way-web:hover .button { background: var(--HoverButton); border-color: var(--Ho
 .container.dl { width: auto; max-width: 44em; box-sizing: border-box; text-align: left; }   /* the site's .container is a fixed width: a phone's would overflow */
 .dl > header { display: flex; align-items: center; gap: 16px; margin: 0 0 14px; text-align: left; }
 .dl-platform { flex: none; width: 56px; height: 56px; color: var(--second); fill: none; stroke: currentColor; stroke-width: 1.5; }   /* the platform's own mark, as the list beside names it */
-.dl > header .sec-title { margin: 0; font-size: var(--t-heading); line-height: 1.2; }
-.dl > header p { margin: 4px 0 0; font-size: var(--t-ui); line-height: 1.4; color: var(--mutedForeground); }
+.dl > header .sec-title { margin: 0; }
+.dl > header p { margin: 4px 0 0; line-height: 1.4; color: var(--mutedForeground); }
 .dl-rows { display: flex; flex-direction: column; border: 1px solid var(--WindowBorder); border-radius: var(--r-m); overflow: hidden; }
 .dl-row { display: flex; align-items: center; gap: 14px; padding: 12px 14px; color: var(--Foreground); text-decoration: none; border: none; }
 .dl-row + .dl-row { border-top: 1px solid var(--WindowBorder); }
 .dl-row:hover, .dl-row:focus-visible { background: color-mix(in srgb, var(--HighlightedBackground) 8%, transparent); outline: none; }
-.dl-chiptag { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 4.4em; box-sizing: border-box; height: 2.2em; padding: 0 6px; border: 1.5px solid var(--WindowBorder); border-radius: var(--r-s); font: 600 var(--t-small) var(--code-font); color: var(--softForeground, var(--Foreground)); }
+.dl-chiptag { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 4.4em; box-sizing: border-box; height: 2.2em; padding: 0 6px; border: 1.5px solid var(--WindowBorder); border-radius: var(--r-s); font-weight: 600; font-family: var(--code-font); line-height: normal; color: var(--softForeground, var(--Foreground)); }
 .dl-chiptag .dl-glyph { width: 1.4em; height: 1.4em; color: var(--second); fill: none; stroke: currentColor; stroke-width: 2; }
 .dl-what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.dl-what strong { font: 600 var(--t-ui)/1.3 var(--prose-font); color: var(--Foreground); }
-.dl-meta { font-size: var(--t-small); line-height: 1.35; color: var(--mutedForeground); overflow-wrap: anywhere; }
-.dl-go { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1.5px solid var(--HighlightedBackground); border-radius: var(--r-m); font: 600 var(--t-small) var(--prose-font); color: var(--HighlightedBackground); white-space: nowrap; }
+.dl-what strong { font-weight: 600; line-height: 1.3; color: var(--Foreground); }
+.dl-meta { line-height: 1.35; color: var(--mutedForeground); overflow-wrap: anywhere; }
+.dl-go { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1.5px solid var(--HighlightedBackground); border-radius: var(--r-m); font-weight: 600; line-height: normal; color: var(--HighlightedBackground); white-space: nowrap; }
 .dl-row.main .dl-go { background: var(--HighlightedBackground); color: var(--accentContrastText, #fff); }
 .dl-go .dl-mark { display: block; width: 1.1em; height: 1.1em; }
-.dl-hint { margin: 10px 2px 0; font-size: var(--t-small); line-height: 1.5; color: var(--mutedForeground); }
-.dl-hint code { padding: 1px 6px; border-radius: var(--r-s); background: color-mix(in srgb, var(--Foreground) 8%, transparent); font: var(--t-small) var(--code-font); white-space: nowrap; }
+.dl-hint { margin: 10px 2px 0; line-height: 1.5; color: var(--mutedForeground); }
+.dl-hint code { padding: 1px 6px; border-radius: var(--r-s); background: color-mix(in srgb, var(--Foreground) 8%, transparent); font-weight: 400; font-family: var(--code-font); line-height: normal; white-space: nowrap; }
 @media (max-width: 760px) {
   .wrapper:has(> .dl) { padding: 1.3em 0 1.1em; }
   .container.dl { padding: 0 16px; }
   .dl-chiptag { width: 3.9em; }
   .dl-hint code { white-space: normal; overflow-wrap: anywhere; }
-  .dl > header .sec-title { font-size: var(--t-lead); }
   .dl > header { gap: 12px; }
   .dl-platform { width: 40px; height: 40px; }
-  .dl > header p { font-size: var(--t-small); }
   .dl-row { gap: 10px; padding: 10px 12px; }
   .dl-go { padding: 6px 8px; }
-  .dl-go { font-size: 0; gap: 0; padding: 8px; }   /* a phone: the arrow alone (its words still there for a screen reader), the row says the rest */
+  .dl-go { gap: 0; padding: 8px; }   /* a phone: the arrow alone (the type, above), the row says the rest */
   .dl-go .dl-mark { width: 18px; height: 18px; }
 }
 
 /* Open Source (site/pages/home.html): what it has made, as four figures, then the ways into it */
 .os-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr));   /* as many columns as there are figures, the row filled */ gap: 12px; margin: 1.6em 0 1.4em; padding: 0; }
 .os-stats > div { padding: 14px 10px; border: 1px solid var(--WindowBorder); border-radius: var(--r-m); text-align: center; }
-.os-stats dt { font: 700 var(--t-heading)/1.1 var(--prose-font); color: var(--second); }
+.os-stats dt { font-weight: 700; line-height: 1.1; color: var(--second); }
 .os-stats dt { font-variant-numeric: tabular-nums; }   /* a figure: the second colour, as a number in code is; in a rule of its own, as after a font with a var() in the same rule it is lost when the rule is read back (shadow.js) */
-.os-stats dd { margin: 4px 0 0; font-size: var(--t-small); line-height: 1.35; color: var(--mutedForeground); }
-.os-ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.os-ways a { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1.5px solid var(--HighlightedBackground); border-radius: var(--r-m); color: var(--HighlightedBackground); font: 600 var(--t-small) var(--prose-font); text-decoration: none; }
+.os-stats dd { margin: 4px 0 0; line-height: 1.35; color: var(--mutedForeground); }
+.os-ways { display: flex; flex-wrap: wrap; justify-content: var(--align); gap: 10px; }
+.os-ways a { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1.5px solid var(--HighlightedBackground); border-radius: var(--r-m); color: var(--HighlightedBackground); font-weight: 600; line-height: normal; text-decoration: none; }
 .os-ways a:hover, .os-ways a:focus-visible { filter: brightness(1.1); }   /* and the site's focus ring (shared.css) where the keyboard is */
 .os-ways .tb-icon { width: 1.2em; height: 1.2em; }
-@media (max-width: 760px) { .os-stats { gap: 8px; } .os-stats dt { font-size: var(--t-lead); } }
+@media (max-width: 760px) { .os-stats { gap: 8px; } }
 /* the code behind each part (site/pages/home.html): the download rows' shape, a repo to a row */
 .os-repos { margin: 0 0 1.4em; text-align: left; }
 .os-repos .dl-chiptag .tb-icon { width: 1.4em; height: 1.4em; color: var(--second); }
@@ -369,11 +388,11 @@ a.way-web:hover .button { background: var(--HoverButton); border-color: var(--Ho
 
 /* the Learn page's heading (site/pages/learn.html): Sonic Pi above it, as its mark; one heading to a
    screen reader ("Sonic Pi is Made for Learning") */
-.learn-mark { display: block; margin: 0 0 0.1em; font: 700 clamp(40px, 7vw, 64px)/1.05 var(--prose-font); letter-spacing: -0.01em; color: var(--HighlightedBackground); }
+.learn-mark { display: block; margin: 0 0 0.1em; line-height: 1.05; color: var(--HighlightedBackground); }   /* in a title's voice (the type, above) */
 
 /* Learn's ways in (site/pages/learn.html): the paths spaced out, each its own step, not a sentence of links */
-.learn-paths { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin: 1.6em 0 0.4em; }
-.learn-paths a { display: inline-flex; flex-direction: column; align-items: center; gap: 8px; width: 7.6em; padding: 16px 8px; border: 1px solid var(--WindowBorder); border-radius: var(--r-m); color: var(--Foreground); font: 600 var(--t-small) var(--prose-font); text-decoration: none; }
+.learn-paths { display: flex; flex-wrap: wrap; justify-content: var(--align); gap: 14px; margin: 1.6em 0 0.4em; }
+.learn-paths a { display: inline-flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; width: 7.6em; padding: 16px 8px; border: 1px solid var(--WindowBorder); border-radius: var(--r-m); color: var(--Foreground); font-weight: 600; line-height: normal; text-decoration: none; }
 .learn-paths a:hover, .learn-paths a:focus-visible { border-color: var(--HighlightedBackground); color: var(--HighlightedBackground); outline: none; }
 .learn-paths .tb-icon { width: 26px; height: 26px; color: var(--HighlightedBackground); }
 @media (max-width: 760px) { .learn-paths { gap: 8px; } .learn-paths a { width: 6.4em; padding: 12px 6px; } .learn-paths .tb-icon { width: 22px; height: 22px; } }
@@ -393,20 +412,20 @@ a.way-web:hover .button { background: var(--HoverButton); border-color: var(--Ho
 .tut-page .tut-part header { margin: 0 0 0.9em; text-align: left; }
 /* words set apart: the web's own note (build-site.mjs WEB_NOTES), and a box (> in the tutorial's source) */
 .tut-page .tut-part > :is(p.tut-note, .tut-box) { padding: 0.8em 1.1em; border: 1px solid color-mix(in srgb, var(--HighlightedBackground) 45%, var(--Background)); border-radius: var(--r-s); background: var(--accentTint); }   /* a 1px border in the accent mixed 45% into the page background, over the accent tint */
-.tut-page .tut-part .sec-title { margin: 0; font-size: var(--t-title); text-align: left; }
-.tut-page .tut-part > :is(h2, h3, h4, h5) { margin: 1.3em 0 0.4em; font: 700 var(--t-ui) var(--prose-font); color: var(--Foreground); text-align: left; }
-.tut-page :is(.tut-part, .tut-box) > p:not(.kicker), .tut-page :is(.tut-part, .tut-box) > :is(ul, ol) > li { margin: 0 0 0.9em; font: var(--t-ui)/1.6 var(--prose-font); color: var(--Foreground); text-align: left; }
+.tut-page .tut-part .sec-title { margin: 0; text-align: left; }
+.tut-page .tut-part > :is(h2, h3, h4, h5) { margin: 1.3em 0 0.4em; font-weight: 700; line-height: normal; color: var(--titleForeground); text-align: left; }
+.tut-page :is(.tut-part, .tut-box) > p:not(.kicker), .tut-page :is(.tut-part, .tut-box) > :is(ul, ol) > li { margin: 0 0 0.9em; font-weight: 400; line-height: 1.6; color: var(--Foreground); text-align: left; }
 .tut-page :is(.tut-part, .tut-box) > :is(ul, ol) { margin: 0 0 1em; padding-left: 1.4em; text-align: left; }
 .tut-page :is(.tut-part, .tut-box) > :is(ul, ol) > li { margin-bottom: 0.35em; }
 /* a lead line ({: .lead} in the tutorial's source): a part's opening, at the lead size */
-.tut-page .tut-part > p.tut-lead { font-size: var(--t-lead); line-height: 1.5; color: var(--WindowForeground); }
+.tut-page .tut-part > p.tut-lead { line-height: 1.5; color: var(--WindowForeground); }
 /* a box: its label a kicker over its words */
 .tut-page .tut-part > .tut-box { margin: 1.4em 0; }
 .tut-page .tut-box > .kicker { margin: 0 0 0.3em; }
 .tut-page .tut-box > :is(p, ul, ol):last-child, .tut-page .tut-box > :is(ul, ol):last-child > li:last-child { margin-bottom: 0; }
 /* the code in a sentence, the tutorial's and any page's: the editor's face and colours (build-site.mjs highlights the
    tutorial's), at the sentence's own size, on the code cards' own tint, so a word of code reads as the code under it does */
-.tut-page :is(.tut-part, .tut-box) > p code, .tut-page :is(.tut-part, .tut-box) > :is(ul, ol) > li code, .site-body article > p code, .site-body article > header p code { padding: 0.12em 0.4em; border-radius: var(--r-s); background: var(--accentTint); color: var(--Foreground); font: 500 1em var(--code-font); white-space: nowrap; }
+.tut-page :is(.tut-part, .tut-box) > p code, .tut-page :is(.tut-part, .tut-box) > :is(ul, ol) > li code, .site-body article > p code, .site-body article > header p code { padding: 0.12em 0.4em; border-radius: var(--r-s); background: var(--accentTint); color: var(--Foreground); font-weight: 500; font-family: var(--code-font); line-height: normal; white-space: nowrap; }
 .tut-page .tut-box > :is(p, ul, ol) code { background: var(--accentTintStrong); }   /* on the box's own tint */
 .tut-page .tut-part .qs-card { margin: 1em 0 1.4em; }
 .tut-page .qs-transport { --qs-scope: 52px; }   /* no words beside it, unlike a quickstart card's: Play and Stop in proportion to the code above them */
@@ -425,7 +444,7 @@ a.way-web:hover .button { background: var(--HoverButton); border-color: var(--Ho
    pads and colours every p and h2 in one, and its rules would otherwise win. */
 .site-body #course .course-card { padding-bottom: 0; border: 1px solid var(--WindowBorder); background: var(--PaneBackground); }
 .site-body #course .course-card .qs-card-foot { background: none; border-top: 1px solid var(--WindowBorder); }
-.site-body #course .course-copy p { padding: 0; font-size: var(--t-ui); color: var(--Foreground); }
+.site-body #course .course-copy p { padding: 0; color: var(--Foreground); }
 .site-body #course .course-cover h3 { padding: 0; font-weight: 700; color: #fff; }
 .site-body #course .course-media img { height: 100%; border-radius: 0; }
 
@@ -435,16 +454,16 @@ a.way-web:hover .button { background: var(--HoverButton); border-color: var(--Ho
 .highlights a { display: flex; flex-direction: column; gap: 6px; color: inherit; text-decoration: none; border-radius: var(--r-m); }
 .highlights img { display: block; width: 100%; height: auto; aspect-ratio: 480 / 354; object-fit: cover; border-radius: var(--r-m);
   border: 1px solid var(--WindowBorder); margin-bottom: 4px; }
-.highlights strong { font: 600 var(--t-ui) var(--prose-font); color: var(--Foreground); }
-.highlights span { font: var(--t-small)/1.45 var(--prose-font); color: var(--softForeground); }
+.highlights strong { font-weight: 600; line-height: normal; color: var(--Foreground); }
+.highlights span { font-weight: 400; line-height: 1.45; color: var(--softForeground); }
 .highlights a:hover strong { text-decoration: underline; text-decoration-color: var(--HighlightedBackground); text-underline-offset: 3px; }
 .highlights a:focus-visible { outline: 2px solid var(--HighlightedBackground); outline-offset: 6px; }
-.highlights-more { margin-top: 28px; font: var(--t-ui) var(--prose-font); color: var(--softForeground); }
+.highlights-more { margin-top: 28px; font-weight: 400; line-height: normal; color: var(--softForeground); }
 
 /* several programs in one card (site.js mountWays): the choices in a row, the chosen one's words under it, then the
    card. With a keyboard that plays the card's code as MIDI in (mountMidiKeys), the keys are in the card over its code,
    and the card is as wide as the page's synth, so the keys are the same keys */
-.sp-ways { margin: 1.6em auto 2.4em; text-align: left; outline: none; }
+.sp-ways { margin-block: 1.6em 2.4em; margin-inline: var(--align-inset); text-align: left; outline: none; }
 /* the choices, a row of chips under the card's bar, in the synth card's panel (black, as its dials and keys are on):
    over the keys where there are keys */
 .sp-ways-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
@@ -465,8 +484,8 @@ a.way-web:hover .button { background: var(--HoverButton); border-color: var(--Ho
 .showcase-sound span { padding: 0.5em 1.1em; border-radius: var(--r-pill); background: var(--HighlightedBackground, #ff1493); color: var(--accentContrastText, #fff); font-weight: 600; opacity: 0; transition: opacity 0.15s; }
 .showcase-sound:hover span, .showcase-sound:focus-visible span, .showcase.sounding .showcase-sound span { opacity: 1; }
 @media (hover: none) { .showcase-sound span { opacity: 1; } }   /* nothing to point with: the label is there */
-.showcase-views { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5em; margin: 0.9em 0 0.6em; }
-.showcase-fig figcaption { font-size: var(--t-small); opacity: 0.8; text-wrap: balance; }
+.showcase-views { display: flex; flex-wrap: wrap; justify-content: var(--align); gap: 0.5em; margin: 0.9em 0 0.6em; }
+.showcase-fig figcaption { opacity: 0.8; text-wrap: balance; }
 /* a phone: a row of chips stays one row. The preview's five fit it, at the small chip's size and sharing its width;
    a card's choices that do not fit are reached by swiping the row along. The preview's label is a speaker in its
    corner (crossed while silent), outlined in the accent over a veil of the page's ground so the picture shows
@@ -475,11 +494,11 @@ a.way-web:hover .button { background: var(--HoverButton); border-color: var(--Ho
   .sp-ways-row, .showcase-views { flex-wrap: nowrap; }
   .sp-ways-row { justify-content: safe center; overflow-x: auto; scrollbar-width: none; }
   .sp-ways-row::-webkit-scrollbar { display: none; }
-  .sp-ways-row button { flex: none; padding: 3px 10px; font-size: var(--t-small); }
+  .sp-ways-row button { flex: none; padding: 3px 10px; }
   .showcase-views { gap: 4px; }
-  .showcase-views button { flex: 1 1 auto; min-width: 0; padding: 3px 4px; font-size: var(--t-small); }
+  .showcase-views button { flex: 1 1 auto; min-width: 0; padding: 3px 4px; }
   .showcase-sound { justify-content: flex-end; padding: 0 4px 4px; }
-  .showcase-sound span { position: relative; box-sizing: border-box; width: 28px; height: 28px; padding: 0; font-size: 0; line-height: 0;
+  .showcase-sound span { position: relative; box-sizing: border-box; width: 28px; height: 28px; padding: 0; line-height: 0;
     border: 1.5px solid currentColor; background: color-mix(in srgb, var(--WindowBackground, #000) 55%, transparent); color: var(--HighlightedBackground, #ff1493);
     -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
   .showcase-sound span::before { content: ""; position: absolute; inset: 4.5px; background: currentColor;   /* placed, not laid out: the same middle in every browser */

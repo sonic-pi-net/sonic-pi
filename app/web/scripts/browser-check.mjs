@@ -167,19 +167,15 @@ const codeStillness = (pg, ms = 2500) => pg.evaluate((ms) => new Promise((resolv
 // The lines lit as a program plays (its flash records, main.js onRecord), watched every frame for `ms`: the most lit
 // at once, every line ever lit, and whether each wash lay behind just its line's code (its indent and the room past
 // its end left unlit). And how long each stayed lit, not by the frames, which come late under load: the editor's from
-// when its wash was painted until it had faded out (its washes are the ranges of the sp-flash highlights, one for each
-// step of the fade, flash-fade.js, each change to them heard as it is made); a card's its animation's own
-// length. In the editor, or on the quickstart pane's live_loop card.
+// when its wash was made until it was taken away as its line went out (flash-fade.js: one element a lit line, in the
+// layer behind the code, each coming and going heard as it happens); a card's its animation's own length. In the
+// editor, or on the quickstart pane's live_loop card.
 const flashWatch = (pg, where, ms = 3000) => pg.evaluate(({ where, ms }) => new Promise((resolve) => {
-  // the editor's washes: sp-flash as a line sounds, then sp-flash-15 down to 1 as it fades (flash-fade.js)
-  const flashHighlights = () => [...(CSS.highlights ?? [])].filter(([k]) => /^sp-flash(-\d+)?$/.test(k)).map(([, h]) => h);
   const scope = () => where === "editor" ? document.querySelector("#editor-mount").shadowRoot
     : [...document.querySelectorAll("#quickstart-pane .qs-card:not(.qs-intro)")].find((c) => c.textContent.includes("live_loop"));
   const rowsOf = (s) => [...s.querySelectorAll(where === "editor" ? ".cm-content > .cm-line" : ".qs-card-body .cm-line")];
-  const painted = where === "editor" ? flashHighlights() : [];
-  const washesOf = (s) => where === "editor" ? painted.flatMap((h) => [...h])
+  const washesOf = (s) => where === "editor" ? [...s.querySelectorAll(".sp-flash-washes > .sp-flash-wash")]
     : [...s.querySelectorAll(".qs-line-flash")].filter((w) => w.getAnimations().some((a) => a.playState === "running"));
-  const lineOf = (w) => (w.startContainer ? (w.startContainer.nodeType === 1 ? w.startContainer : w.startContainer.parentElement) : w).closest(".cm-line");   // a range (the editor's, StaticRange) or an element (a card's)
   // a row's code on screen: its first character to its last
   const codeRect = (row) => {
     const text = row.textContent, from = text.search(/\S/), to = text.trimEnd().length;
@@ -194,39 +190,23 @@ const flashWatch = (pg, where, ms = 3000) => pg.evaluate(({ where, ms }) => new 
     }
     return set === 3 ? r.getBoundingClientRect() : null;
   };
-  // whether every wash of the editor's began and ended in a line's own text: WebKit paints nothing for a highlight
-  // that ends in the line's element, as a live_loop's header's did, after its scope (2026-11-20)
-  let together = [], hugs = true, inText = true;
+  let together = [], hugs = true;
   const ever = new Set(), since = new Map(), holds = [];
   const t0 = performance.now();
   const heard = () => {
-    const now = performance.now(), s = scope(), rows = rowsOf(s);
-    const lit = new Set(washesOf(s).map((w) => rows.indexOf(lineOf(w)) + 1).filter((n) => n > 0));
+    const now = performance.now(), lit = new Set(washesOf(scope()).map((w) => Number(w.dataset.line)));
     for (const line of lit) if (!since.has(line)) since.set(line, now);
     for (const [line, t] of since) if (!lit.has(line)) { holds.push(Math.round(now - t)); since.delete(line); }
   };
-  // each change to the highlights heard once its update is done (a repaint clears them and adds the lines lit)
-  let queued = false;
-  for (const h of painted) for (const k of ["add", "delete", "clear"]) {
-    const own = h[k];
-    h[k] = function (...args) { const r = own.apply(this, args); if (!queued) { queued = true; queueMicrotask(() => { queued = false; heard(); }); } return r; };
-  }
-  // where a wash is on screen: an element's or a Range's own box; a StaticRange (the editor's) has none, so a Range
-  // set to its ends is measured in its place
-  const rectOf = (w) => {
-    if (w.getBoundingClientRect) return w.getBoundingClientRect();
-    const r = document.createRange();
-    r.setStart(w.startContainer, w.startOffset);
-    r.setEnd(w.endContainer, w.endOffset);
-    return r.getBoundingClientRect();
-  };
+  const layer = where === "editor" ? scope().querySelector(".sp-flash-washes") : null;
+  const comings = layer && new MutationObserver(heard);
+  comings?.observe(layer, { childList: true });
   const frame = () => {
     const s = scope(), now = performance.now(), lit = new Map();
     if (s) {
       const rows = rowsOf(s);
       for (const w of washesOf(s)) {
-        if (w.startContainer && (w.startContainer.nodeType !== 3 || w.endContainer.nodeType !== 3)) inText = false;
-        const r = rectOf(w), mid = (r.top + r.bottom) / 2;
+        const r = w.getBoundingClientRect(), mid = (r.top + r.bottom) / 2;
         const n = rows.findIndex((row) => { const b = row.getBoundingClientRect(); return mid >= b.top && mid < b.bottom; });
         if (n < 0 || r.width === 0) continue;
         const was = lit.get(n + 1);
@@ -242,8 +222,8 @@ const flashWatch = (pg, where, ms = 3000) => pg.evaluate(({ where, ms }) => new 
     if (lit.size > together.length) together = [...lit.keys()].sort((a, b) => a - b);
     if (now - t0 < ms) requestAnimationFrame(frame);
     else {
-      for (const h of painted) for (const k of ["add", "delete", "clear"]) delete h[k];
-      resolve({ together, ever: [...ever].sort((a, b) => a - b), hugs, inText, holds: [...new Set(holds)].sort((a, b) => a - b) });
+      comings?.disconnect();
+      resolve({ together, ever: [...ever].sort((a, b) => a - b), hugs, holds: [...new Set(holds)].sort((a, b) => a - b) });
     }
   };
   requestAnimationFrame(frame);
@@ -251,7 +231,7 @@ const flashWatch = (pg, where, ms = 3000) => pg.evaluate(({ where, ms }) => new 
 // lit as native's code flash: a loop's header, its sound and its end at once, behind just their code, each lit for
 // `hold` ms after its latest flash, give or take its timer's lateness: a card's held 150 ms, as native's, the editor's
 // fading over Flash fade's 700 (flash.js)
-const litAsNative = (w, end, hold = 150) => [1, 2, end].every((n) => w.together.includes(n)) && w.hugs && w.inText && w.holds.length > 0 && w.holds.every((d) => d >= hold - 10 && d <= hold + 250);
+const litAsNative = (w, end, hold = 150) => [1, 2, end].every((n) => w.together.includes(n)) && w.hugs && w.holds.length > 0 && w.holds.every((d) => d >= hold - 10 && d <= hold + 250);
 // what a Run lights over ms, frame by frame (main.js run): the editor's gutter, its code (editor.js flash), the Run
 // button's glyph (flashRunButton)
 const runLit = (pg, ms = 1500) => pg.evaluate((ms) => new Promise((resolve) => {
@@ -743,21 +723,22 @@ const paneChecks = async (browser) => {
     check(`${where}: every row of tabs is the one switch — a track, its buttons with no borders, the chosen one alone filled — and all of them one size`,
       tabs.every(Boolean) && oneSwitch(tabs) && tabs.every((g) => g.buttons.filter((b) => b.on).length === 1) && sizes.length === 1 && heights.length === 1,
       JSON.stringify({ sizes, heights, tabs: tabs.map((g) => g && { name: g.name, track: g.track, round: g.round, buttons: g.buttons.map((b) => `${b.on ? "*" : ""}${b.filled ? "f" : ""}${b.border}`).join(" ") }) }));
-    // Pause: a toggle beside the Threads views, their height, lit only while it holds; Clear is not a switch at all
+    // Pause: a toggle beside the Threads views, their height, lit only while it holds; Clear is not a switch at all, a
+    // quiet icon (no outline, no fill, no words: its name in its tooltip)
     await openPane(pg, "insight");
     const pauseLook = () => pg.evaluate(() => {
       const root = document.getElementById("insight-pane").shadowRoot, pause = root.querySelector(".insight-pause"), views = root.querySelector(".insight-views"), clearBtn = root.querySelector(".insight-clear");
-      const clear = (c) => c === "rgba(0, 0, 0, 0)" || c === "transparent", ps = getComputedStyle(pause);
+      const clear = (c) => c === "rgba(0, 0, 0, 0)" || c === "transparent", ps = getComputedStyle(pause), cs = getComputedStyle(clearBtn);
       return { h: pause.parentElement.getBoundingClientRect().height, views: views.getBoundingClientRect().height, filled: !clear(ps.backgroundColor) && ps.backgroundColor === getComputedStyle(views.querySelector("button.active")).backgroundColor, pressed: pause.getAttribute("aria-pressed"),
-        clearInTrack: !!clearBtn.closest(".seg"), clearBorder: parseFloat(getComputedStyle(clearBtn).borderTopWidth) };
+        clearInTrack: !!clearBtn.closest(".seg"), clearQuiet: clear(cs.borderTopColor) && clear(cs.backgroundColor) && clearBtn.querySelector("svg.tb-icon")?.getBoundingClientRect().width > 0 && clearBtn.textContent.trim() === "" && clearBtn.title !== "" };
     });
     const off = await pauseLook();
     await pg.evaluate(() => document.getElementById("insight-pane").shadowRoot.querySelector(".insight-pause").click());
     await pg.waitForFunction(() => { const b = document.getElementById("insight-pane").shadowRoot.querySelector(".insight-pause"); return b.getAnimations().length === 0; }, null, { timeout: 3000 }).catch(timedOut);   // its colour has finished changing
     const on = await pauseLook();
     await pg.evaluate(() => document.getElementById("insight-pane").shadowRoot.querySelector(".insight-pause").click());
-    check(`${where}: Pause is a toggle the height of the Threads views beside it, lit only while it holds; Clear is a button, not part of a switch`,
-      Math.abs(off.h - off.views) <= 1 && !off.filled && off.pressed === "false" && on.filled && on.pressed === "true" && !off.clearInTrack && off.clearBorder > 0, JSON.stringify({ off, on }));
+    check(`${where}: Pause is a toggle the height of the Threads views beside it, lit only while it holds; Clear is a quiet word, not part of a switch`,
+      Math.abs(off.h - off.views) <= 1 && !off.filled && off.pressed === "false" && on.filled && on.pressed === "true" && !off.clearInTrack && off.clearQuiet, JSON.stringify({ off, on }));
     if (narrow) {
       // the docs' picker is a field the pane's width, not another tab
       await openPane(pg, "docs");
@@ -849,7 +830,7 @@ const docsChecks = async (browser) => {
   await pg.evaluate(() => document.querySelector("#docs-pane .sample-row .sample-insert").click());
   await twoFrames(pg);
   const put = await pg.evaluate(() => { const v = window.sonicPi.editor.view, lines = v.state.doc.toString().split("\n"), head = v.state.selection.main.head, at = v.coordsAtPos(head), room = v.scrollDOM.getBoundingClientRect();
-    return { lines: lines.slice(3, 7), caretLine: v.state.doc.lineAt(head).number, inView: !!at && at.top >= room.top - 1 && at.bottom <= room.bottom + 1, flashed: [...(CSS.highlights ?? [])].some(([k, h]) => /^sp-flash(-\d+)?$/.test(k) && h.size > 0), pane: document.body.dataset.drawer }; });
+    return { lines: lines.slice(3, 7), caretLine: v.state.doc.lineAt(head).number, inView: !!at && at.top >= room.top - 1 && at.bottom <= room.bottom + 1, flashed: !!v.dom.querySelector(".sp-flash-wash"), pane: document.body.dataset.drawer }; });
   check("a phone, a panel open: a tap in the code moves the place code will be inserted, with no keyboard over the panel, and the place stays marked when the code has not the focus; Insert puts the code on a line of its own under that line, in view and flashing",
     tapped.line === 5 && tapped.mid && !tapped.keyboard && tapped.pane === "docs" && tapped.caret && put.lines.join("|") === `# four|# a line of several words|sample ${name}|# six` && put.caretLine === 6 && put.inView && put.flashed && put.pane === "docs", JSON.stringify({ tapped, put }));
   // and with the panel shut a tap in the code brings the keyboard up as it always did
@@ -1412,10 +1393,11 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     check("a live loop's header, its sound and its end light together in the editor, behind just their code, as native's, and fade out together; a puts never",
       litAsNative(editorLit, 5, 700) && !editorLit.ever.includes(3), JSON.stringify(editorLit));
     await page.click("#btn-stop");
-    // The washes are StaticRanges, which the browser leaves alone. A live Range is kept up to date on every change to
-    // the page, and the thousands a playing program's flashes made between collections had WebKit spend most of each
-    // frame on them (2026-11-15: a piece flashing 60 lines a second was at 5 fps after two minutes, its buttons
-    // answering late). Flashed hard, a change to the page costs what it did before.
+    // Flashed hard, the editor keeps one wash a lit line, each with one fade, the latest flash's (flash-fade.js: each
+    // flash cancels the one before), and a change to the page costs what it did before. The washes were once live Ranges, which the
+    // browser keeps up to date on every change to the page, and the thousands a playing program's flashes made between
+    // collections had WebKit spend most of each frame on them (2026-11-15: a piece flashing 60 lines a second was at
+    // 5 fps after two minutes, its buttons answering late).
     const flashCost = await page.evaluate(() => new Promise((resolve) => {
       const ed = window.sonicPi.editor, scratch = document.body.appendChild(document.createElement("div"));
       scratch.hidden = true;
@@ -1427,13 +1409,17 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       const before = mutate();
       const lines = ed.getCode().split("\n").length;
       for (let i = 0; i < 4000; i++) ed.flashLine(1 + (i % lines));
-      const kinds = [...new Set([...(CSS.highlights ?? [])].filter(([k]) => /^sp-flash(-\d+)?$/.test(k)).flatMap(([, h]) => [...h]).map((r) => r.constructor.name))];
-      const after = mutate();
-      scratch.remove();
-      setTimeout(() => resolve({ before: Math.round(before * 10) / 10, after: Math.round(after * 10) / 10, kinds }), 300);   // the flashes' timers run out before the next check
+      // read once the washes are drawn: CodeMirror lays its layers on the frame after an update
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const washes = [...document.querySelector("#editor-mount").shadowRoot.querySelectorAll(".sp-flash-wash")];
+        const lit = new Set(washes.map((w) => w.dataset.line)).size, fades = washes.map((w) => w.getAnimations().length);
+        const after = mutate();
+        scratch.remove();
+        setTimeout(() => resolve({ before: Math.round(before * 10) / 10, after: Math.round(after * 10) / 10, washes: washes.length, lit, fades: [...new Set(fades)] }), 300);   // the flashes' timers run out before the next check
+      }));
     }));
-    check("flashed 4000 times, the editor holds its washes as StaticRanges and a change to the page costs what it did before",
-      flashCost.kinds.every((k) => k === "StaticRange") && flashCost.after < Math.max(15, 5 * flashCost.before), JSON.stringify(flashCost));
+    check("flashed 4000 times, the editor keeps one wash a lit line, each with one fade, and a change to the page costs what it did before",
+      flashCost.washes > 0 && flashCost.washes === flashCost.lit && String(flashCost.fades) === "1" && flashCost.after < Math.max(15, 5 * flashCost.before), JSON.stringify(flashCost));
     // The log and the cues as a program fills them fast (50 lines a second each, their windows full): each line goes in
     // once as it arrives and no row already shown goes back in, the cues' window runs on one by one to its end, and it
     // follows the end. Scrolled back by the player to its top, all the way at once from the end (a fling, or Home), and
@@ -1513,24 +1499,34 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     let codeOff = null, dots = null, wash = null;
     // a switch set as asked, whatever it was (Flash gutter is on by default, Flash code too), and what it was
     const turn = async (words, on) => { const s = prefSwitch(words), was = (await s.getAttribute("aria-checked")) === "true"; if (was !== on) await s.click(); return was; };
+    // the line numbers dotted: a lit line's class is on its element in every gutter, the dots' own (flash-fade.js) too,
+    // so the numbers' alone
     const dotted = (want) => page.waitForFunction((want) => {
-      const d = [...document.querySelector("#editor-mount").shadowRoot.querySelectorAll(".cm-gutterElement.sp-flash-dot")].map((g) => g.textContent.trim()).sort().join();
+      const d = [...document.querySelector("#editor-mount").shadowRoot.querySelectorAll(".cm-lineNumbers .cm-gutterElement.sp-flash-dot")].map((g) => g.textContent.trim()).sort().join();
       return d === want ? d : false;
     }, want, { timeout: 5000, polling: "raf" }).then((h) => h.jsonValue(), () => null);
     // A loop that goes round every 20 ms flashes its header and its end (lines 1 and 5) again before either has gone
     // out, so both stay lit for as long as it plays. Flash code switched off and Flash gutter switched on while it
     // plays must change those two lines: lit-lines.js lights a line again when a flash has other settings than the
     // ones the line is lit with.
+    // It starts from Flash code on and Flash gutter off, set here whatever they were (the gutter is on by default),
+    // and switches once both lines are lit with a wash and no dot: the dots that then come to lines 1 and 5 can only
+    // be from flashes with the new settings, so they show both lines have been lit again.
     let relit = null;
     if (hasFlashPrefs) {
+      const codeWas = await turn("Flash code on sound trigger", true), gutterWas = await turn("Flash gutter on sound trigger", false);
       await setCode("live_loop :fill do\n  cue :fill, tick\n  puts look\n  sleep 0.02\nend");
       await page.click("#btn-run");
-      await page.waitForFunction(() => [...(CSS.highlights ?? [])].some(([k, h]) => /^sp-flash(-\d+)?$/.test(k) && h.size > 0), null, { timeout: 10000 }).catch(timedOut);
-      const codeWas = await turn("Flash code on sound trigger", false), gutterWas = await turn("Flash gutter on sound trigger", true);
+      await page.waitForFunction(() => {
+        const washed = !!document.querySelector("#editor-mount").shadowRoot.querySelector(".sp-flash-wash");
+        return washed && !document.querySelector("#editor-mount").shadowRoot.querySelector(".cm-lineNumbers .cm-gutterElement.sp-flash-dot");
+      }, null, { timeout: 10000 }).catch(timedOut);
+      await turn("Flash code on sound trigger", false);
+      await turn("Flash gutter on sound trigger", true);
       const relitDots = await dotted("1,5");
       relit = { dots: relitDots, washed: (await flashWatch(page, "editor", 400)).ever };
       await page.click("#btn-stop");
-      await turn("Flash code on sound trigger", codeWas);   // back as they were
+      await turn("Flash code on sound trigger", codeWas);   // back as they were before this check
       await turn("Flash gutter on sound trigger", gutterWas);
       await page.evaluate(() => { for (const id of ["log-clear", "cue-clear"]) document.getElementById(id).click(); });
       await setCode(paneCodeWas);
@@ -1552,9 +1548,11 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     }
     check("the flash settings, as native's: Flash code off lights no line, Flash gutter on dots each line that sounds, Flash Brightness at 100% washes in the accent itself",
       !prefsShut && hasFlashPrefs && codeOff?.ever.length === 0 && dots === "1,2,5" && /,\s*1\)$/.test(wash ?? ""), JSON.stringify({ prefsShut, hasFlashPrefs, codeOff, dots, wash }));
-    // Flash fade (main.js flashPrefs.fade): a line's wash and its dot fade together after its sound, at the same step
-    // on every frame (flash-fade.js: one hit for both, 16 as it sounds), gone after the slider's time. Each frame read
-    // as [ms since the sound, the wash's step as painted, the dot's step as drawn], 0 for none.
+    // Flash fade (main.js flashPrefs.fade): a line's wash and its dot fade together after its sound, the browser fading
+    // each (flash-fade.js): one fade each, of opacity alone, as long as the slider says and from the same moment, so
+    // they are as bright as each other on every frame, from full to nothing; nothing in the editor changes as they
+    // fade (a fade stepped by hand had the code painted again on every frame, 2026-12-08); and both are gone after the
+    // slider's time. Each frame read as [ms since the sound, the wash's opacity, the dot's], in hundredths, -1 for none.
     const fadeSlider = page.locator('#prefs-pane input[aria-label="Flash fade"]');
     let fade = null, dotColours = null, followed = null;
     if ((await fadeSlider.count()) === 1) {
@@ -1563,40 +1561,44 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       const setFade = (v) => fadeSlider.evaluate((i, v) => { i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); }, v);
       await setFade(300);
       fade = await page.evaluate(() => new Promise((resolve) => {
-        const ed = window.sonicPi.editor, frames = [], t0 = performance.now();
-        const washAt = () => { for (const [k, h] of CSS.highlights) if (/^sp-flash(-\d+)?$/.test(k) && h.size) return k === "sp-flash" ? 16 : Number(k.slice(9)); return 0; };
-        const dotAt = () => ed.flashSteps().dot[2] ?? 0;
+        const ed = window.sonicPi.editor, dom = ed.view.dom, frames = [], t0 = performance.now();
+        const at = (kind) => dom.querySelector(`.${kind}[data-line="2"]`);
+        const opacity = (kind) => { const el = at(kind); return el ? Math.round(100 * Number(getComputedStyle(el).opacity)) : -1; };
+        // the editor's changes while both are lit (those that put the line out come after its last frame lit)
+        let fades = null, lastLit = 0;
+        const changes = [];   // [when, how many]
+        const watch = new MutationObserver((records) => changes.push([performance.now(), records.length]));
         const look = () => {
-          const w = washAt(), d = dotAt(), t = Math.round(performance.now() - t0);
-          frames.push([t, w, d]);
-          if ((w || d) && t < 2000) requestAnimationFrame(look); else resolve(frames);
+          const w = opacity("sp-flash-wash"), d = opacity("sp-flash-dot-mark"), now = performance.now();
+          frames.push([Math.round(now - t0), w, d]);
+          if (w >= 0 && d >= 0) {
+            lastLit = now;
+            if (!fades) {   // the first frame with both: their fades, and the editor watched from here
+              fades = ["sp-flash-wash", "sp-flash-dot-mark"].map((kind) => at(kind).getAnimations().map((a) => ({ of: [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((p) => !["offset", "computedOffset", "easing", "composite"].includes(p)).join(), ms: a.effect.getTiming().duration, start: a.startTime })));
+              watch.observe(dom, { subtree: true, childList: true, attributes: true, characterData: true });
+            }
+          }
+          if ((w >= 0 || d >= 0) && now - t0 < 2000) requestAnimationFrame(look);
+          else { watch.disconnect(); resolve({ frames, fades, changed: changes.filter(([t]) => t <= lastLit).reduce((a, [, n]) => a + n, 0) }); }
         };
         ed.flashLine(2, { wash: true, dot: true });
-        // read on each frame drawn, after the fade's own step on it (asked for first, by the flash): the dot is drawn
-        // on the frame, so read straight after the flash it is not yet there, though both show on the same frame
-        requestAnimationFrame(look);
+        // read on each frame after the editor has drawn the flash: its update comes in a task of its own (lit-lines.js),
+        // and asks CodeMirror for the frame that lays the wash
+        queueMicrotask(() => requestAnimationFrame(look));
       }));
-      // each dot in the colour of what lit its line (flash-fade.js DOT_COLOURS), read off the dots' canvas: on each
-      // line's middle, its most opaque pixel, against the theme's colour drawn on a canvas of the check's own
+      // each dot in the colour of what lit its line (style.css .sp-flash-dot-mark), against the theme's colour
       await setFade(2000);
       dotColours = await page.evaluate(() => new Promise((resolve) => {
         const ed = window.sonicPi.editor, view = ed.view;
         ed.flashLines(new Map([[1, "block"], [2, "sound"], [3, "midi"], [4, "control"]]), { wash: true, dot: true });
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          const c = view.dom.querySelector("canvas.sp-flash-dots");
-          if (!c) return resolve(null);
-          const box = c.getBoundingClientRect(), dpr = c.width / box.width, g = c.getContext("2d");
-          const pixelOn = (n) => {
-            const b = view.lineBlockAt(view.state.doc.line(n).from), y = Math.round((view.documentTop + b.top + b.height / 2 - box.top) * dpr);
-            const row = g.getImageData(0, y, c.width, 1).data;
-            let best = 0;
-            for (let i = 0; i < row.length; i += 4) if (row[i + 3] > row[best + 3]) best = i;
-            return [...row.slice(best, best + 3)];
-          };
-          const probe = document.createElement("canvas").getContext("2d", { willReadFrequently: true }), style = getComputedStyle(view.dom);
-          const theme = (name) => { probe.clearRect(0, 0, 1, 1); probe.fillStyle = style.getPropertyValue(name).trim(); probe.fillRect(0, 0, 1, 1); return [...probe.getImageData(0, 0, 1, 1).data.slice(0, 3)]; };
-          resolve({ drawn: [1, 2, 3, 4].map(pixelOn), want: ["--KeywordForeground", "--HighlightedBackground", "--NumberForeground", "--HighlightedBackground"].map(theme) });
-        }));
+        requestAnimationFrame(() => {
+          const drawn = [1, 2, 3, 4].map((n) => { const d = view.dom.querySelector(`.sp-flash-dot-mark[data-line="${n}"]`); return d && getComputedStyle(d).backgroundColor; });
+          const probe = view.dom.appendChild(document.createElement("i"));
+          const theme = (name) => { probe.style.backgroundColor = `var(${name})`; return getComputedStyle(probe).backgroundColor; };
+          const want = ["--KeywordForeground", "--HighlightedBackground", "--NumberForeground", "--HighlightedBackground"].map(theme);
+          probe.remove();
+          resolve({ drawn, want });
+        });
       }));
       await setFade(700);   // back as it was
       // A line's flash follows its line through the edits made since the run (editor.js ranCode, flashLines): a line
@@ -1604,7 +1606,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       // line lights nothing and the rest still light where they are.
       await setCode("live_loop :follow do\n  play 60, release: 0.05\n  sleep 0.25\nend");
       await page.click("#btn-run");
-      await page.waitForFunction(() => [...CSS.highlights].some(([k, h]) => /^sp-flash(-\d+)?$/.test(k) && h.size), null, { timeout: 15000 }).catch(timedOut);
+      await page.waitForFunction(() => !!document.querySelector("#editor-mount").shadowRoot.querySelector(".sp-flash-wash"), null, { timeout: 15000 }).catch(timedOut);
       await page.evaluate(() => window.sonicPi.editor.view.dispatch({ changes: { from: 0, insert: "# a line put in above\n" } }));
       const movedDown = (await flashWatch(page, "editor", 1500)).ever;
       await page.evaluate(() => { const v = window.sonicPi.editor.view, l = v.state.doc.line(3); v.dispatch({ changes: { from: l.from, to: l.to + 1 } }); });
@@ -1614,13 +1616,16 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await setCode(codeWas);
     }
     check("the gutter's dots in the colour of what lit their lines: a block's as its do and end, a sound's and a control's the accent, MIDI's as numbers",
-      !!dotColours && dotColours.drawn.every((rgb, i) => rgb.every((v, k) => Math.abs(v - dotColours.want[i][k]) <= 6)) && new Set(dotColours.want.map(String)).size === 3,
-      JSON.stringify(dotColours));
+      !!dotColours && dotColours.drawn.every((c, i) => c === dotColours.want[i]) && new Set(dotColours.want).size === 3, JSON.stringify(dotColours));
     check("a playing loop's lines light where they are after an edit: moved down by a line put in above, and a line taken out lights nothing",
       !!followed && String(followed.movedDown) === "2,3,5" && String(followed.lineOut) === "2,4", JSON.stringify(followed));
-    const fading = fade?.filter(([, w, d]) => w || d) ?? [], fadedAt = fade?.at(-1)?.[0] ?? 0;
-    check("Flash fade: after a sound its line's wash and dot fade together, at the same step on every frame, and are gone after the time it is set to",
-      fading.length > 3 && fading[0][1] === 16 && fading.every(([, w, d], i) => w === d && (i === 0 || w <= fading[i - 1][1])) && fading.at(-1)[1] <= 3 && fadedAt >= 290 && fadedAt <= 600,
+    const fading = fade?.frames.filter(([, w, d]) => w >= 0 || d >= 0) ?? [], fadedAt = fade?.frames.at(-1)?.[0] ?? 0;
+    const oneFadeEach = fade?.fades?.length === 2 && fade.fades.every((f) => f.length === 1 && f[0].of === "opacity" && f[0].ms === 300) && fade.fades[0][0].start === fade.fades[1][0].start;
+    // as bright as each other while both are there; the dot goes with the line's update and the wash a frame later
+    // (CodeMirror lays its layers on the frame after), so one may outlast the other, at nothing
+    const brightest = ([, w, d]) => Math.max(w, d), together = ([, w, d]) => (w >= 0 && d >= 0 ? w === d : Math.max(w, d) === 0);
+    check("Flash fade: after a sound its line's wash and dot fade together, the browser fading each from the same moment, as bright as each other on every frame and nothing in the editor changing, and are gone after the time it is set to",
+      oneFadeEach && fade.changed === 0 && fading.length > 3 && brightest(fading[0]) >= 95 && fading.every((f, i) => together(f) && (i === 0 || brightest(f) <= brightest(fading[i - 1]))) && brightest(fading.at(-1)) <= 10 && fadedAt >= 290 && fadedAt <= 600,
       JSON.stringify(fade));
     // Run on the next beat (main.js runOnBeat, run-prefix.js), the web's own and a plugin's: off, as it starts, a
     // buffer's run starts at once, wherever that is in the beat; on, it starts on the session's next beat, as `link 1`
@@ -1913,24 +1918,13 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // none ahead: say what the roll had, and when, for a machine where it fails
     const rollSaid = ahead > 0 ? "" : ` (stopped at ${stoppedAt}: the roll had ${rollStopped.notes.length} notes, the latest starting ${Math.max(...rollStopped.notes.map((n) => n.start))})`;
     check("Stop takes the notes that will now never sound off the piano roll", ahead > 0 && rollStopped.notes.every((n) => n.start <= stoppedAt && n.end <= stoppedAt + 1e-6) && rollStopped.hits.every((h) => h.time <= stoppedAt), `${ahead} ahead before, ${rollStopped.notes.filter((n) => n.start > stoppedAt).length} after the stop${rollSaid}`);
-    // Clear drops the record and cannot bring it back, so it asks twice (ui/ask-twice.js): the first press arms it,
-    // left alone it settles back with the record kept, and only a second press clears
+    // Clear drops the record on one press, like the log's and the cues' Clear
     {
       const clearBtn = page.locator(".insight-clear");
-      const rows = () => page.locator(".insight-table tbody .insight-chip").count();   // a thread's row; not the empty table's line
-      const state = () => clearBtn.evaluate((b) => ({ armed: b.classList.contains("armed"), text: b.textContent.trim() }));
-      const before = await rows();
-      await clearBtn.click();
-      const armed = await state(), keptArmed = await rows();
-      // The button disarms itself after 3 s. Poll for that instead of sleeping 3.3 s. (A finished thread may leave
-      // the table in the meantime; the row counts below allow for it.)
-      await until(async () => !(await state()).armed);
-      const settled = await state(), keptSettled = await rows();
-      // the two presses and the count in one task: a record arriving a moment later is the next one's, not the cleared
-      const after = await clearBtn.evaluate((b) => { b.click(); b.click(); return b.getRootNode().querySelectorAll(".insight-table tbody .insight-chip").length; });
-      check("Clear asks twice: armed by a press, settled back if left, the record gone only with a second press",
-        before > 0 && armed.armed && armed.text === "Clear for good" && keptArmed === before && !settled.armed && settled.text === "Clear" && keptSettled > 0 && after === 0,
-        `rows ${before} → armed ${keptArmed} (${armed.text}) → settled ${keptSettled} (${settled.text}) → ${after}`);
+      const before = await page.locator(".insight-table tbody .insight-chip").count();   // a thread's row; not the empty table's line
+      // the press and the count in one task: a record arriving a moment later is the next one's, not the cleared
+      const after = await clearBtn.evaluate((b) => { b.click(); return b.getRootNode().querySelectorAll(".insight-table tbody .insight-chip").length; });
+      check("Clear empties the Threads record on one press", before > 0 && after === 0, `rows ${before} → ${after}`);
     }
     await setCode("n = play 60, release: 2\nsleep 0.25\ncontrol n, note: 72\nset :answer, 42\nputs get(:answer)\nputs spread(3, 8)\nmidi_note_on 60\nputs chord_invert(chord(:c4, :major), 1)");
     await page.click("#btn-run");

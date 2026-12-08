@@ -51,7 +51,7 @@ FindPopup::FindPopup(QWidget* parent)
     m_case->setText(tr("Aa"));
     m_case->setCheckable(true);
     m_case->setChecked(s_forceCase);
-    m_case->setToolTip(tr("Match case exactly (otherwise a lowercase search matches any case)"));
+    m_case->setToolTip(tr("Match case"));
     m_case->setFocusPolicy(Qt::NoFocus);
 
     // The chevrons are the one chevron control (ChevronButton), as every

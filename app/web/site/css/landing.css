@@ -54,7 +54,6 @@ a strong {
 &.site-body {
   margin: 0;
   font-family: "Open Sans", sans-serif;
-  font-size: 13pt;
   line-height: 1.85em;
   color: var(--softForeground);
   font-weight: 300;
@@ -75,36 +74,20 @@ h3,
 h4,
 h5,
 h6 {
-  color: var(--WindowForeground);
+  color: var(--titleForeground);   /* darker than the text under it (theme.js) */
   margin: 0 0 0.75em 0;
 }
 
 h1 {
-  font-weight: 300;
-  font-size: 3.25em;
   letter-spacing: -0.025em;
   line-height: 1.25em;
 }
 
-h1 strong {
-  font-weight: 400;
-}
-
 h2 {
-  font-weight: 400;
-  font-size: 2em;
   letter-spacing: -0.015em;
 }
 
-h3,
-h4 {
-  font-weight: 300;
-  font-style: italic;
-  color: var(--Foreground);
-}
-
 h3 {
-  font-size: 1.5em;
   letter-spacing: -0.015em;
 }
 
@@ -155,17 +138,13 @@ header {
 }
 
 header > p {
-  font-size: var(--t-lead, 1.2em);   /* the scale's lead (shared.css), not a size of its own a pixel off it */
-  margin: 0 auto;
+  margin-block: 0;
+  margin-inline: var(--align-inset);
   max-width: 44em;
 }
 
 footer {
   margin: 3em 0 0 0;
-}
-
-footer > p {
-  font-size: 1.25em;
 }
 
 :focus-visible {
@@ -287,6 +266,7 @@ img {
   position: relative;
   display: inline-block;
   color: var(--accentContrastText) !important;
+  text-align: center;   /* a label that runs to two lines centred in its button, wherever the page sets its words (--align) */
   text-decoration: none;
   font-weight: 600;
   border: 0;
@@ -299,7 +279,6 @@ img {
   transition: background-color 0.2s ease-in-out, box-shadow 0.2s ease-in-out,
     transform 0.1s ease-in-out;
   padding: 0.85em 2em;
-  font-size: 1.05em;
 }
 
 .button:hover {
@@ -310,11 +289,6 @@ img {
 .button:active {
   transform: translateY(1px);
   box-shadow: 0 1px 3px color-mix(in srgb, var(--HighlightedBackground) 30%, transparent);
-}
-
-.button.big {
-  font-size: 1.3em;
-  letter-spacing: -0.025em;
 }
 
 /* ------------------------------------------------------------------ */
@@ -392,13 +366,11 @@ img {
 }
 
 .box.style2 h3 {
-  font-size: 1.2em;
   font-style: normal;
   font-weight: 400;
 }
 
 .box.style2 p {
-  font-size: 0.95em;
   margin-bottom: 0;
 }
 
@@ -407,13 +379,13 @@ img {
   box-shadow: inset 0px 0px 0px 1px rgba(0, 0, 0, 0.15),
     0px 2px 6px 0px rgba(0, 0, 0, 0.1);
   border-radius: var(--r-s);
-  text-align: center;
+  text-align: var(--align);
   flex: 1;
   color: var(--Foreground);
   padding: 2.5em 2em;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: var(--align);
 }
 
 .dark-box .button {
@@ -421,7 +393,6 @@ img {
 }
 
 .dark-box h3 {
-  color: var(--WindowForeground);
   font-style: normal;
 }/* ------------------------------------------------------------------ */
 /* Wrappers                                                           */
@@ -432,7 +403,7 @@ img {
   box-shadow: inset 0px 1px 0px 0px rgba(0, 0, 0, 0.05),
     inset 0px 2px 3px 0px rgba(0, 0, 0, 0.1);
   padding: clamp(4em, 10vh, 6.5em) 0;
-  text-align: center;
+  text-align: var(--align);   /* the site's alignment (shared.css) */
 }
 
 .wrapper.first {
@@ -457,15 +428,6 @@ img {
   background-color: var(--subtleFill);
   color: var(--mutedForeground);
   text-shadow: -1px -1px 0px transparent;
-}
-
-.wrapper.style4 h1,
-.wrapper.style4 h2,
-.wrapper.style4 h3,
-.wrapper.style4 h4,
-.wrapper.style4 h5,
-.wrapper.style4 h6 {
-  color: var(--WindowForeground);
 }
 
 .wrapper.style4 h3 a {
@@ -546,9 +508,6 @@ img {
 }
 
 @container (max-width: 736px) {
-  #nav {
-    font-size: 0.85em;
-  }
   #nav a {
     padding: 0.2em 0.5em;
   }
@@ -559,16 +518,14 @@ img {
 #nav3 {
   text-align: center;
   position: relative;
-  font-size: 1.8em;
   width: 100%;
   cursor: default;
   padding: 1.5em 0 0.75em;
 }
 
 .site-footer {
-  text-align: center;
+  text-align: var(--align);
   color: var(--faintForeground);
-  font-size: 0.85em;
   padding: 0 1em 2.5em;
   margin: 0;
 }
@@ -641,7 +598,6 @@ img {
 }
 
 #intro p {
-  font-size: 1.5em;
   line-height: 1.75em;
 }
 
@@ -656,14 +612,11 @@ img {
 
 @container (max-width: 980px) {
   #intro {
-    text-align: center;
+    text-align: var(--align);
   }
   #intro .image {
     width: 14em;
     height: 14em;
-  }
-  #intro p {
-    font-size: 1.2em;
   }
 }
 
@@ -672,16 +625,11 @@ img {
 /* ------------------------------------------------------------------ */
 
 code {
-  font-size: 0.6em;
   text-align: left;
   font-family: Menlo, "DejaVu LGC Sans Mono", "DejaVu Sans Mono", Consolas,
     Pragmata, "Everson Mono", "Lucida Console", "Andale Mono", "Nimbus Mono L",
     "Liberation Mono", FreeMono, "Osaka Monospaced", Courier, "New Courier",
     monospace;
-}
-
-code span {
-  font-size: 1.2em;
 }
 
 pre {
@@ -843,18 +791,14 @@ iframe {
 
 .course-card h3,
 .wrapper.style4 .course-card h3 {
-  font-weight: 400;
-  font-size: 32px;
   letter-spacing: 0;
   padding: 16px 16px 0;
   margin: 0;
-  color: var(--WindowForeground);
 }
 
 .course-card p,
 .wrapper.style4 .course-card p {
   font-weight: 400;
-  font-size: 16px;
   padding: 16px;
   line-height: 1.5;
   margin: 0;
@@ -928,7 +872,6 @@ iframe {
 
 .vst-feats h3 {
   margin: 1.5em 0 0.5em;
-  font-size: 0.8em;
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -949,7 +892,6 @@ iframe {
 
 .vst-feats li b {
   display: block;
-  font-size: 1.1em;
   color: var(--WindowForeground);
 }
 
@@ -963,19 +905,16 @@ iframe {
 /* The plugin page's own rules. Every size is one of the app's type scale (shared.css: --t-display, --t-title,
    --t-heading, --t-lead, --t-ui, --t-small), every corner one of its three (--r-s, --r-m, --r-pill), every outline
    its 2px line, and the page's words keep to one width (--measure): nothing here sets a number of its own for these. */
-.site-body { --measure: 720px; }
 /* the page's own words between its cards are the size of the words under its titles (the scale's lead), and keep to
    the measure: one size for everything the page says, the scale's text size for what its cards say */
 .site-body article[data-stay] > p:not([class]) {
   max-width: var(--measure);
-  margin-inline: auto;
-  font-size: var(--t-lead);
+  margin-inline: var(--align-inset);
 }
 
 /* the terms page, and the small print under the plugin page's price: plain reading text */
 .terms h3 {
   margin: 1.8em 0 0.4em;
-  font-size: var(--t-ui);
   text-align: left;
 }
 .terms p,
@@ -989,7 +928,8 @@ iframe {
 /* the page a buyer lands on: Sonic Pi's heart, as the plugin thanks with it (app/src/style.css .licence-heart) */
 .thanks-heart {
   width: 132px;
-  margin: 0 auto 28px;
+  margin-block: 0 28px;
+  margin-inline: var(--align-inset);
   color: #ff2d92;
   filter: drop-shadow(0 0 30px rgba(255, 45, 146, 0.6));
   animation: thanks-beat 0.9s ease-out;
@@ -1012,8 +952,8 @@ iframe {
 /* a page to be read at a glance by someone who has just paid: the lead's size throughout, on a reading measure */
 .thanks h3 {
   max-width: var(--measure);
-  margin: 1.8em auto 0.4em;
-  font-size: var(--t-heading);
+  margin-block: 1.8em 0.4em;
+  margin-inline: var(--align-inset);
   text-align: left;
 }
 .thanks h3 {
@@ -1030,8 +970,7 @@ iframe {
 .thanks > p,
 .thanks ol {
   max-width: var(--measure);
-  margin-inline: auto;
-  font-size: var(--t-lead);
+  margin-inline: var(--align-inset);
   text-align: left;
 }
 .thanks ol {
@@ -1040,7 +979,7 @@ iframe {
 }
 .thanks .thanks-back {
   margin-top: 2.4em;
-  text-align: center;
+  text-align: var(--align);
 }
 /* what app/src/thanks.js hides stays hidden, whatever display the page gives it (its headings are flex) */
 .thanks [hidden] {
@@ -1050,13 +989,13 @@ iframe {
    licence panel, here holding the address to send to, with what is happening and Send in its foot */
 .again-form {
   max-width: var(--measure);
-  margin: 1.8em auto 0;
+  margin-block: 1.8em 0;
+  margin-inline: var(--align-inset);
 }
 .again-label {
   display: block;
   padding: 1.1em 1.3em 0.5em;
   color: var(--Foreground);
-  font-size: var(--t-ui);
   text-align: left;
 }
 .again-email {
@@ -1070,7 +1009,6 @@ iframe {
   background: var(--Background);
   color: var(--WindowForeground);
   font: inherit;
-  font-size: var(--t-lead);
 }
 .again-email:focus-visible {
   border-color: var(--HoverButton);
@@ -1097,7 +1035,6 @@ iframe {
   gap: 0.5em;
   margin-left: auto;
   padding: 0.6em 1.2em;
-  font-size: var(--t-ui);
   white-space: nowrap;
 }
 .again .button.again-send:disabled {
@@ -1108,7 +1045,8 @@ iframe {
 .again > .again-sent {
   box-sizing: border-box;
   max-width: var(--measure);
-  margin: 1.8em auto 0;
+  margin-block: 1.8em 0;
+  margin-inline: var(--align-inset);
   padding: 2em 1.6em 1.9em;
   text-align: center;
 }
@@ -1119,13 +1057,10 @@ iframe {
 }
 .again .again-sent h2 {
   margin: 0.3em 0 0.6em;
-  font-size: var(--t-heading);
-  color: var(--WindowForeground);
 }
 .again .again-sent p {
   max-width: 31em;
   margin: 0 auto 0.8em;
-  font-size: var(--t-lead);
   color: var(--Foreground);
 }
 /* the address typed, said back: a long one breaks where it must rather than push the panel wide */
@@ -1136,7 +1071,6 @@ iframe {
 .again .again-sent .button.again-other {
   margin-top: 0.7em;
   padding: 0.6em 1.2em;
-  font-size: var(--t-ui);
 }
 /* a quiet button: unfilled, the grey edge and the text's colour, the hover's colour under the pointer. For a page's
    lesser ways on, so its one filled button is the thing to press (Send on the licence page, Buy on the plugin's) */
@@ -1190,7 +1124,6 @@ iframe {
 }
 .course-card .support-head h3 {
   padding: 0;
-  font-size: var(--t-heading);
   text-align: left;
 }
 /* a card's second paragraph, set off from its first (the card's words have no margins of their own) */
@@ -1203,11 +1136,10 @@ iframe {
 /* the buyer's own licence (app/src/thanks.js): on the page's measure, as its paragraphs are */
 .thanks-licence {
   max-width: var(--measure);
-  margin-inline: auto;
+  margin-inline: var(--align-inset);
 }
 .thanks-licence p {
   margin: 0;
-  font-size: var(--t-lead);
   text-align: left;
 }
 /* one rhythm: a heading close to what it heads, a part's paragraphs close, the parts apart (the h3s' own margin) */
@@ -1233,7 +1165,6 @@ iframe {
   padding: 1.1em 1.3em;
   color: var(--Foreground);
   font-family: Menlo, "DejaVu Sans Mono", Consolas, "Liberation Mono", monospace;
-  font-size: var(--t-small);
   line-height: 1.55;
   text-align: left;
   white-space: pre-wrap;
@@ -1249,7 +1180,6 @@ iframe {
 }
 .thanks-licence-foot p {
   margin-right: auto;
-  font-size: var(--t-ui);
   color: var(--Foreground);
 }
 /* Copy: the licence's own, quieter than the downloads after it: the site's unfilled button (shared.css; as the home
@@ -1263,7 +1193,6 @@ iframe {
   border-color: var(--Button);
   background: none;
   color: var(--WindowForeground) !important;
-  font-size: var(--t-ui);
 }
 .thanks .button.thanks-copy.copied {
   border-color: var(--HighlightedBackground);
@@ -1343,17 +1272,17 @@ iframe {
   .thanks-forming span { animation: none; }
 }
 .plugin-small {
-  font-size: var(--t-small);
   opacity: 0.8;
 }
 
 /* the plugin page's MIDI cards: room between a card and the words after it */
-.hero-example.sp-snips { max-width: none; margin: 1.6em auto 2.4em; }   /* every card on the page is the page's width */
+.hero-example.sp-snips { max-width: none; margin-block: 1.6em 2.4em; margin-inline: var(--align-inset); }   /* every card on the page is the page's width */
 /* SuperSonic's logo, a link to its demo: drawn for a light page (its SUPER is black), so it sits on a white panel */
 .plugin-supersonic {
   display: block;
   max-width: var(--measure);
-  margin: 1.4em auto 1.8em;
+  margin-block: 1.4em 1.8em;
+  margin-inline: var(--align-inset);
   padding: 1em 1.4em;
   border-radius: var(--r-m);
   background: #fff;
@@ -1365,9 +1294,9 @@ iframe {
 }
 /* the plugin page's plain list of facts: a column of its own width, read from the left */
 .plugin-list {
-  font-size: var(--t-lead);   /* the size of the sections' own paragraphs */
   max-width: var(--measure);
-  margin: 0 auto;
+  margin-block: 0;
+  margin-inline: var(--align-inset);
   padding-left: 1.2em;
   text-align: left;
   list-style: disc;
@@ -1394,58 +1323,20 @@ iframe {
 /* the buy section: room around the one thing to press */
 #buy header p {
   max-width: var(--measure);
-  margin: 1em auto 0;
+  margin-block: 1em 0;
+  margin-inline: var(--align-inset);
 }
 #buy .hero-launch {
   margin: 2.6em 0 1.6em;
 }
 #buy .button {
   padding: 0.9em 2.6em;
-  font-size: var(--t-lead);
-}
-/* the sale, where the price is asked: what it is called, the price it was struck through beside the price it is, and
-   when it ends. One block, three lines, the price the largest thing in it. */
-.plugin-sale {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.35em;
-  margin: 1.8em auto 0;
-}
-.plugin-sale .sale-tag {
-  padding: 0.25em 0.9em;
-  border: 2px solid var(--HighlightedBackground, #ff1493);
-  border-radius: var(--r-pill);
-  color: var(--HighlightedBackground, #ff1493);
-  font-size: var(--t-small);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.plugin-sale .sale-price {
-  font-size: var(--t-display);
-  line-height: 1.1;
-}
-.plugin-sale .sale-price s {
-  margin-right: 0.25em;
-  font-size: var(--t-heading);
-  font-weight: 400;
-  opacity: 0.6;
-}
-.plugin-sale .sale-price strong {
-  font-weight: 800;
-}
-.plugin-sale .sale-ends {
-  font-weight: 600;
 }
 /* the sale on the home page, above the plugin's rows (home.html #get-plugin) */
 #get-plugin .plugin-top-offer {
   margin-bottom: 1.5em;
 }
 
-#plugin .plugin-sale + .hero-launch {
-  margin-top: 1.2em;
-}
 #buy .plugin-small {
   margin: 0;
   line-height: 1.8;
@@ -1453,7 +1344,8 @@ iframe {
 /* Sonic Pi's mark over the offer, as the page's sign-off */
 .plugin-logo {
   width: 84px;
-  margin: 0 auto 1.4em;
+  margin-block: 0 1.4em;
+  margin-inline: var(--align-inset);
 }
 .plugin-logo svg {
   display: block;
@@ -1468,7 +1360,6 @@ iframe {
    smaller so its code has the room */
 @media (max-width: 760px) {
   [data-stay] .qs-card { border-color: var(--HighlightedBackground); box-shadow: 0 6px 28px color-mix(in srgb, var(--HighlightedBackground) 28%, transparent); }
-  [data-stay] .qs-card .qs-blurb { font-size: var(--t-small); }
 }
 
 /* the plugin's formats and systems, under its opening lines: a chip for each format, its name and then, past a
@@ -1476,10 +1367,9 @@ iframe {
 .plugin-formats {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: var(--align);
   gap: 0.6em 0.8em;
   margin: 1.6em 0 0;   /* the last thing in the page's opening, under the picture */
-  font-size: var(--t-small);   /* the sale tag's size: labels, not more things to press */
   padding: 0;
   list-style: none;
 }
@@ -1493,8 +1383,7 @@ iframe {
   border-radius: var(--r-pill);
   font-weight: 700;
 }
-/* in the manner of the sale's tag (.plugin-sale .sale-tag): outlined in the accent, capitals spaced out, nothing
-   filled. A line stands between the format's name and the systems' marks */
+/* outlined in the accent, capitals spaced out, nothing filled. A line stands between the format's name and the systems' marks */
 .plugin-formats .fmt {
   padding: 0.25em 0.8em 0.25em 0.95em;
   color: var(--HighlightedBackground, #ff1493);
@@ -1519,25 +1408,16 @@ iframe {
 .plugin-top-offer {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: var(--align);
   align-items: center;
   gap: 1em 2.4em;
   margin: 1.8em 0 0;
 }
-.plugin-top-offer .plugin-sale {
-  display: grid;
-  grid-template-columns: auto auto;
-  align-items: center;
-  justify-items: center;
-  gap: 0.2em 0.9em;
-  margin: 0;
-}
-.plugin-top-offer .plugin-sale .sale-price {
-  font-size: var(--t-title);
-}
-.plugin-top-offer .plugin-sale .sale-ends {
-  grid-column: 1 / -1;
-  font-size: var(--t-small);
+/* under the button: the DAWs it plays in and the formats it comes as, small, a line of facts rather than more to read */
+#plugin .plugin-top-facts {   /* the #id: site.css sets every p in a header (.ic-main header p) */
+  max-width: none;
+  margin: 0.9em 0 0;
+  color: var(--mutedForeground);
 }
 .plugin-top-offer .hero-launch {
   margin: 0;

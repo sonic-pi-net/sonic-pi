@@ -1181,17 +1181,17 @@ QWidget* QuickstartPane::welcomeCard()
     case QuickstartProgress::Start::Start:
         say = tr("Start deck");
         sub = tr("%n cards", nullptr, len);
-        tip = tr("Deal the first card: %1").arg(d.cards.value(0).title);
+        tip = tr("First card: %1").arg(d.cards.value(0).title);
         break;
     case QuickstartProgress::Start::CarryOn:
         say = tr("Carry on");
         sub = tr("%1 of %n cards dealt", nullptr, len).arg(n);
-        tip = tr("To the newest card: %1").arg(d.cards.value(n - 1).title);
+        tip = tr("Latest card: %1").arg(d.cards.value(n - 1).title);
         break;
     case QuickstartProgress::Start::Again:
         say = tr("Play through again");
         sub = tr("all %n cards dealt", nullptr, len);
-        tip = tr("Back to the first card: %1").arg(d.cards.value(0).title);
+        tip = tr("First card: %1").arg(d.cards.value(0).title);
         break;
     }
     StartButton* start = new StartButton(card);
@@ -1231,7 +1231,7 @@ QWidget* QuickstartPane::nextTile()
         label = tr("Next card");
         title = d.cards[n].title;
         count = tr("%1 of %2").arg(n + 1).arg(d.cards.size());
-        tip = tr("Show the next card: %1").arg(title);
+        tip = tr("Next card: %1").arg(title);
     }
     else
     {
@@ -1239,7 +1239,7 @@ QWidget* QuickstartPane::nextTile()
         label = tr("Next deck");
         title = next.title;
         count = tr("%n cards", nullptr, next.cards.size());
-        tip = tr("On to the next deck: %1").arg(title);
+        tip = tr("Next deck: %1").arg(title);
     }
     NextTile* tile = new NextTile(m_row);
     tile->accent = m_theme->color("HighlightedBackground");
