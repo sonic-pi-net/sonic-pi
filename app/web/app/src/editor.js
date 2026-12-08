@@ -1050,14 +1050,17 @@ export function createEditor(mount, { api, hooks, workspace }) {
     setCode(code) {
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: code }, userEvent: "input.replace" });
     },
+    /** Code put in as lines of its own: at the caret when it is at a line's start, else under the caret's line, which
+     *  is never split in two. The caret ends after it, the view goes there, and the new lines flash. */
     insertAtCursor(code) {
       const { state } = view;
-      const pos = state.selection.main.head;
-      const line = state.doc.lineAt(pos);
-      const atLineStart = pos === line.from;
-      const text = (atLineStart ? "" : "\n") + code.replace(/\n?$/, "\n");
-      view.dispatch({ changes: { from: pos, insert: text }, selection: { anchor: pos + text.length }, scrollIntoView: true, userEvent: "input" });
+      const pos = state.selection.main.head, line = state.doc.lineAt(pos), body = code.replace(/\n$/, "");
+      const here = pos === line.from;
+      const change = here ? { from: pos, insert: body + "\n" } : { from: line.to, insert: "\n" + body };
+      const first = here ? line.number : line.number + 1, count = body.split("\n").length;
+      view.dispatch({ changes: change, selection: { anchor: here ? pos + body.length + 1 : line.to + 1 + body.length }, scrollIntoView: true, userEvent: "input" });
       view.focus();
+      for (let n = first; n < first + count; n++) litLines.flash(n, { wash: true, dot: false });
     },
     /** The error's line lit, and where on it (from, to: columns) underlined; the view goes to it. */
     markError(line, from, to) {

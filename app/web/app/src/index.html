@@ -112,7 +112,10 @@
       </div>
     </section>
   </div>
-  <div id="panel-divider" title="Drag to resize"></div>
+  <div id="panel-divider" title="Drag to resize">
+    <!-- the chevron: tap to hide the side column, tap again to bring it back (main.js showSide says which) -->
+    <div id="side-grip" class="divider-grip" role="button" tabindex="0" aria-controls="sidebar" aria-expanded="true"><svg viewBox="0 0 16 16"><polyline points="6,3 11,8 6,13"/></svg></div>
+  </div>
   <aside id="sidebar" aria-label="Scope, log and cues">
     <section id="scope-section" class="pane" aria-label="Scope">
       <div class="pane-head"><span>Scope</span><button id="btn-scope-mode" class="icon-btn" title="Scope view: bars, wave, stereo, Lissajous or a line across the top bar">Bars</button></div>
@@ -124,7 +127,7 @@
     <!-- the sidebar's splitters, as native's: the scope's height, and how the log and the cues share the rest (main.js) -->
     <div id="scope-divider" class="side-divider" role="separator" aria-orientation="horizontal" aria-controls="scope-section" aria-label="Scope height" tabindex="0" title="Drag to resize"></div>
     <!-- a phone (style.css): one of the log and the cues at a time, picked here; a wide screen shows both -->
-    <div id="strip-head"><div class="seg strip-tabs" role="tablist"><button type="button" data-strip="log" class="active" role="tab" aria-selected="true">Log</button><button type="button" data-strip="cues" role="tab" aria-selected="false">Cues</button></div><span class="spacer"></span><button id="strip-clear" class="icon-btn" title="Clear">clear</button></div>
+    <div id="strip-head" class="tabs-head"><div class="seg strip-tabs" role="tablist"><button type="button" data-strip="log" class="active" role="tab" aria-selected="true">Log</button><button type="button" data-strip="cues" role="tab" aria-selected="false">Cues</button></div><span class="spacer"></span><button id="strip-clear" class="icon-btn" title="Clear">clear</button></div>
     <section id="log-section" class="pane">
       <div class="pane-head"><span>Log</span><button class="icon-btn" id="log-clear" aria-label="Clear the log">clear</button></div>
       <div id="log" class="pane-body" role="region" aria-label="Log" data-empty></div>
@@ -175,7 +178,7 @@
         <div id="quickstart-pane" role="region" aria-label="Quickstart cards"></div>
         <div id="insight-pane" role="region" aria-label="Threads"></div>
         <!-- native's Debug pane: the engine's live metrics, read from SuperSonic itself (main.js showDebug) -->
-        <div id="debug-pane" role="region" aria-label="Debug"><p class="debug-idle">Press Run to start the engine: its live metrics show here.</p><clockwork-metrics hidden></clockwork-metrics><div class="debug-logs" role="region" aria-label="OSC to and from SuperSonic"></div></div>
+        <div id="debug-pane" role="region" aria-label="Debug"><div class="tabs-head debug-head"><div class="seg debug-tabs" role="tablist"><button type="button" data-debug="metrics" class="active" role="tab" aria-selected="true">Metrics</button><button type="button" data-debug="messages" role="tab" aria-selected="false">Messages</button></div></div><p class="debug-idle">Press Run to start the engine: its live metrics show here.</p><clockwork-metrics hidden></clockwork-metrics><div class="debug-logs" role="region" aria-label="OSC to and from SuperSonic"></div></div>
       </div>
     </div>
   </div>

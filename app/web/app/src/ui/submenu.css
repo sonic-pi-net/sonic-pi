@@ -57,11 +57,19 @@
    (fold.js; or from a chip the host keeps elsewhere, the site bar's) */
 @container (max-width: 820px) {
   .ic-fold-bar:not(.ic-dropdown) { display: block; position: sticky; top: 0; z-index: 5; padding: 10px 12px; background: var(--raisedSurface); border-bottom: 1px solid var(--WindowBorder); }
-  .ic-fold-bar:not(.ic-dropdown) > .ic-fold { display: inline-flex; }
+  /* the chip here is a field, the strip's width, its chevron at its end: a list to pick a page from, where the tabs
+     above it (a switch, shared.css) choose a view */
+  .ic-fold-bar:not(.ic-dropdown) > .ic-fold { display: flex; width: 100%; justify-content: space-between; padding: 5px 10px; border-width: 1px; border-radius: var(--r-s); background: var(--Background); color: var(--HighlightedBackground); font: 700 var(--t-small)/1.4 var(--code-font); }
   .ic-fold-bar:not(.ic-dropdown) > .ic-side { display: none; position: absolute; top: 100%; left: 0; right: 0; max-height: min(60vh, 100cqh - 110px); overflow: auto; border-right: none; border-bottom: 1px solid var(--WindowBorder); padding: 0 12px 10px; box-shadow: 0 12px 24px -12px rgba(0, 0, 0, 0.5); }
   .ic-fold-bar:not(.ic-dropdown) > .ic-side.open { display: block; }
   /* open over the page, the list is frosted glass: the page shows through it, blurred, as it does behind the app's frosted strips */
   .ic-fold-bar:not(.ic-dropdown) > .ic-side.open { background: color-mix(in srgb, var(--raisedSurface) 62%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); }
+  /* a sheet (fold.js): the list over the screen, solid, fitted to what shows of it (--sheet-top, --sheet-h), the rest
+     of the page dimmed behind it; its button to shut it stays in its corner as the list scrolls */
+  .ic-fold-bar:not(.ic-dropdown) > .ic-side.ic-sheet.open { position: fixed; inset: auto; top: var(--sheet-top, 8px); left: 8px; right: 8px; width: auto; height: var(--sheet-h, 80vh); max-height: none; margin: 0; padding: 0 10px 10px; overflow: auto; overscroll-behavior: contain; border: var(--pop-border); border-radius: var(--r-m); background: var(--Background); color: inherit; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.5); }
+  .ic-side.ic-sheet::backdrop { background: none; }
+  .ic-sheet-close { position: sticky; top: 6px; z-index: 2; float: right; display: grid; place-items: center; width: 32px; height: 32px; margin: 6px -4px 0 6px; padding: 0; border: none; border-radius: var(--r-pill); background: color-mix(in srgb, var(--WindowForeground) 14%, transparent); color: var(--WindowForeground); cursor: pointer; }
+  .ic-sheet-close svg { width: 18px; height: 18px; }
   .docs-item { font-size: var(--t-ui); padding: 6px 12px; }
   .docs-search { font-size: var(--t-ui); }
 }

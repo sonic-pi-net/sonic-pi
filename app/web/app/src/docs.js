@@ -448,7 +448,7 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, basic = tr
   const pendingBar = [];   // the card's bar extras (the Basic switch), made before the card is
   const phone = matchMedia("(max-width: 760px)");
   let showBasic = (() => { if (phone.matches) return true; const v = store.get(DIALS_KEY); return v == null ? basic : v === "basic"; })();
-  const viewSwitch = button("switch pg-view", null, () => {
+  const viewSwitch = button("pg-view", null, () => {
     // the keys stay where they are on screen: the dials the switch brings in open upward, above them
     const keysAt = keysWrap.getBoundingClientRect().top;
     showBasic = !showBasic;
@@ -500,9 +500,11 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, basic = tr
   }
   phone.addEventListener("change", () => { if (!phone.matches && face.classList.contains("fullscreen")) fullScreen(false); else if (phone.matches && !showBasic) fullScreen(true); });
   viewSwitch.setAttribute("role", "switch");
-  viewSwitch.title = "Basic: the dials to start with. Off: every opt the synth has";
-  viewSwitch.append(el("span", "track"), el("span", "", "Basic"));
-  viewSwitch.firstChild.setAttribute("aria-hidden", "true");
+  // the two faces named side by side, the one showing lit (style.css): a switch that said "Basic" on and off left
+  // the other face to be guessed, and its title to say (which a touch screen never shows)
+  viewSwitch.title = "Basic: the dials to start with. All: every opt the synth has";
+  viewSwitch.setAttribute("aria-label", "Basic");
+  for (const name of ["Basic", "All"]) { const half = el("span", "", name); half.setAttribute("aria-hidden", "true"); viewSwitch.append(half); }
   pendingBar.push(viewSwitch);   // into the card's bar, after its name (the card is made once the program is)
   // Basic's line, in two regions of its own: the core three (what, how long, how loud), and the synth's own
   // expressive pair in the secondary colour. The dials move there and back (each remembers its row and place), so
@@ -904,12 +906,12 @@ export function createDocs(root, ref, hooks) {
 
   root.textContent = "";
   root.classList.add("docs");
-  const head = el("div", "docs-head");
+  const head = el("div", "tabs-head docs-head");
   const tabs = el("div", "seg docs-tabs");
   head.append(tabs);
   const body = el("div", "docs-body");
   // native's list column: its filter on top, then the section's pages (ui/submenu.js)
-  const menu = createSubmenu({ label: "Contents", filter: "Filter…", onPick: (key) => open(place.section, key), onFilter: (n) => announce(`${n} topics`, false, Announcement.Navigation) });   // native's count as the filter is typed
+  const menu = createSubmenu({ label: "Contents", filter: "Filter…", sheet: true, onPick: (key) => open(place.section, key), onFilter: (n) => announce(`${n} topics`, false, Announcement.Navigation) });   // native's count as the filter is typed
   const content = el("div", "docs-content");
   body.append(menu.el, content);
   root.append(head, body);
@@ -1000,11 +1002,16 @@ export function createDocs(root, ref, hooks) {
       else note.innerHTML = 'Not in the web runtime yet. <a href="specs.html">The spec browser</a> shows what the runtime does.';
       page.appendChild(note);
     }
-    page.appendChild(el("p", "doc-summary", p.summary));
-    const usage = el("div", "doc-usage");
-    usage.appendChild(renderCode(p.usage));
-    page.appendChild(usage);
-    if (p.introduced) page.appendChild(el("p", "doc-meta", `Introduced in v${String(p.introduced).replace(/^v/, "")}`));   // the data says "v4.0" already
+    // the summary leads, when it came in at the end of its line; then how it is called, unless that is only its name again
+    const summary = el("p", "doc-summary");
+    summary.appendChild(el("span", "", p.summary));
+    if (p.introduced) summary.appendChild(el("span", "doc-meta", `Introduced in v${String(p.introduced).replace(/^v/, "")}`));   // the data says "v4.0" already
+    page.appendChild(summary);
+    if (String(p.usage).trim() !== p.key) {
+      const usage = el("div", "doc-usage");
+      usage.appendChild(renderCode(p.usage));
+      page.appendChild(usage);
+    }
     page.insertAdjacentHTML("beforeend", p.doc_html);
     if (p.examples?.length) {
       page.appendChild(el("h2", "", "Examples"));
@@ -1017,6 +1024,11 @@ export function createDocs(root, ref, hooks) {
     if (!g) return;
     page.appendChild(el("h1", "", g.title));
     const grid = el("div", "sample-grid");
+    // what every name in the group starts with, up to an underscore (":drum_"): said in each row, dimmed, so the
+    // part that tells them apart is what is read
+    let shared = g.samples[0] ?? "";
+    for (const s of g.samples) while (!s.startsWith(shared)) shared = shared.slice(0, -1);
+    shared = g.samples.length > 1 ? shared.slice(0, shared.lastIndexOf("_") + 1) : "";
     for (const s of g.samples) {
       const row = el("div", "sample-row");
       // its button says it is loading until the sample is in (a first play fetches it): a wait worth showing only (style.css)
@@ -1029,8 +1041,15 @@ export function createDocs(root, ref, hooks) {
       const play = button("sp-mini-btn sp-mini-icon", "", preview);
       play.innerHTML = icon("player-play");
       play.title = `sample :${s}`;
-      const code = renderCode(`sample :${s}`);
-      row.append(play, code, button("sp-mini-btn", "Insert", () => hooks.insert(`sample :${s}`)));
+      // the row is the sample's name alone (the page is a list of samples: "sample" on every row told nothing, and
+      // pushed the names out of a narrow pane); Insert puts the whole call in the code
+      const code = renderCode(`:${s}`), name = code.querySelector(".sp-symbol") ?? code;
+      if (shared.length >= 2) { name.textContent = s.slice(shared.length); name.prepend(el("span", "sample-dim", `:${shared}`)); }
+      const insert = button("sp-mini-btn sample-insert", "", () => hooks.insert(`sample :${s}`));
+      insert.innerHTML = icon("plus");
+      insert.setAttribute("aria-label", "Insert");
+      insert.title = `Insert sample :${s} into the code`;
+      row.append(play, code, insert);
       // the whole row plays it, a bigger target than its button: all but Insert, and a selection being made in it
       row.addEventListener("click", (e) => { if (!e.target.closest("button") && !String(getSelection()).trim()) preview(); });
       grid.appendChild(row);
@@ -1080,6 +1099,8 @@ export function createDocs(root, ref, hooks) {
         + `<p>${optDocHTML(o.doc)}</p>`;
       grid.appendChild(card);
     }
+    // in a narrow pane an opt is a line and the start of its words (style.css): a tap opens the rest, and shuts it
+    grid.addEventListener("click", (e) => { if (!e.target.closest("a, button") && !String(getSelection()).trim()) e.target.closest(".opt-card")?.classList.toggle("open"); });
     page.appendChild(grid);
   }
 

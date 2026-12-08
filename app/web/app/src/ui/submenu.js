@@ -25,8 +25,9 @@ const SEARCH = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy
  * @param o.onPick   (key, item, event) => void: an item chosen. An item with an href and no onPick is a plain link.
  * @param o.onFilter (count) => void: the filter typed, this many items left
  * @param o.className extra classes for the column
+ * @param o.sheet    on a narrow page the folded list opens as a sheet over the screen (fold.js)
  */
-export function createSubmenu({ label = "Contents", filter = null, onPick = null, onFilter = null, className = "", adopt = null } = {}) {
+export function createSubmenu({ label = "Contents", filter = null, onPick = null, onFilter = null, className = "", adopt = null, sheet = false } = {}) {
   if (adopt) return adopted(adopt, onPick);
   const side = el("nav", `ic-side ${className}`.trim());
   const list = el("div", "docs-list");
@@ -43,7 +44,7 @@ export function createSubmenu({ label = "Contents", filter = null, onPick = null
     side.appendChild(wrap);
   }
   side.appendChild(list);
-  const bar = fold(side, label);
+  const bar = fold(side, label, { sheet });
 
   let items = [], activeKey = null;
   const nodes = new Map();   // key → the item's element

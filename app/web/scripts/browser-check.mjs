@@ -264,7 +264,7 @@ const runLit = (pg, ms = 1500) => pg.evaluate((ms) => new Promise((resolve) => {
 }), ms);
 // what only one engine can be asked: said with its reason, and counted apart from what passed
 const skip = (name, why) => { results.push({ engine, name, ok: true, skipped: true }); say("skip", name, why); };
-// The editor's foot (the caret readout, the buffers) floats over the code's last lines rather than taking a row of its
+// On a wide page the editor's foot (the caret readout, the buffers) floats over the code's last lines rather than taking a row of its
 // own (style.css #editor-foot): the code is padded by the foot's measured height (main.js --editor-foot-h), so its last
 // line, and the caret on it, scroll clear of the foot, and a tap in the foot's gaps reaches the code. Asked of a long
 // program with the caret at its end; the buffer is put back as it was.
@@ -304,6 +304,597 @@ const HTTPS = { ignoreHTTPSErrors: BASE.startsWith("https:") };
 // six times in Chromium (the DevTools CPU throttle), to see what a slow machine does without loading this one.
 const ENGINES = (process.env.CHECK_ENGINES ?? "chromium,webkit").split(",");
 const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
+// CHECK_ONLY=panes runs the panes' controls checks alone, CHECK_ONLY=docs the docs pane's, CHECK_ONLY=cards the instrument cards', and
+// CHECK_ONLY=layout runs the layout checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide
+// window's), without the rest of the run.
+const ONLY = process.env.CHECK_ONLY ?? "";
+// The app's page in a context of its own, booted, its welcome card already seen.
+const appPage = async (browser, opts) => {
+  const ctx = await browser.newContext({ ...HTTPS, ...opts });
+  await ctx.addInitScript(() => { try { localStorage.setItem("sp-help-seen", "true"); } catch {} });
+  const pg = await ctx.newPage();
+  const errors = [];
+  pg.on("pageerror", (e) => errors.push(e.message));
+  await pg.goto(BASE + "#app");
+  await pg.waitForFunction(() => window.sonicPi?.keys, null, { timeout: 60000 });
+  return { ctx, pg, errors };
+};
+// A narrow page (a phone, or a laptop window zoomed in until it is as narrow) is one column, and loses nothing a wide
+// one has: the toolbar keeps every button, the buffers have a row of their own under the code, the metronome opens
+// from the tempo in that row, and there is a scope for the scope button to switch.
+const NARROW = [
+  ["a zoomed-in laptop window", { viewport: { width: 600, height: 700 } }],
+  ["a phone", devices["iPhone 15"]],
+  ["a small phone", { ...devices["iPhone 15"], viewport: { width: 320, height: 568 } }],
+];
+const TOOLBAR = ["run", "stop", "record", "load", "share", "size-down", "size-up", "scope", "info", "help", "prefs", "zen"];
+// A click on what may not be there or not be shown (a check then says so by what it reads): no half-minute wait for it.
+const tap = (pg, selector) => pg.click(selector, { timeout: 3000 }).then(() => true).catch(() => false);
+// A completion list opened as it is in use: the code typed at the caret, on the first line or (low) the last of
+// thirty. True when a list came up.
+const acOpen = async (pg, code, { low = false } = {}) => {
+  await pg.keyboard.press("Escape");
+  await pg.evaluate((before) => { const ed = window.sonicPi.editor, v = ed.view; ed.setCode(before); v.dispatch({ selection: { anchor: before.length }, scrollIntoView: true }); v.focus(); }, low ? "\n".repeat(30) : "");
+  await pg.keyboard.type(code);
+  const listed = await pg.waitForSelector(".cm-tooltip-autocomplete li[aria-selected]", { timeout: 10000 }).then(() => true).catch(() => false);
+  await pg.waitForSelector(".cm-tooltip-autocomplete .cm-completionInfo", { state: "attached", timeout: 3000 }).catch(() => {});   // the row's docs arrive after its list
+  await twoFrames(pg);
+  return listed;
+};
+// The completion popup as it stands, its motion finished: the box, the list and its rows, the head (the List | Docs
+// switch and the chosen word's summary), the docs, and the room it is in.
+const acLook = (pg) => pg.evaluate(() => {
+  const view = window.sonicPi.editor.view, tip = view.root.querySelector(".cm-tooltip-autocomplete");
+  if (!tip) return null;
+  for (const a of tip.getAnimations({ subtree: true })) a.finish();
+  const rect = (el) => { if (!el || getComputedStyle(el).display === "none") return null; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right, w: r.width, h: r.height } : null; };
+  const probe = document.createElement("i");
+  probe.style.background = "var(--HighlightedBackground)";
+  document.body.append(probe);
+  const accent = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  const ul = tip.querySelector(":scope > ul"), lis = [...ul.children], u = rect(ul);
+  const inList = (li) => { const r = li.getBoundingClientRect(); return r.bottom > u.top + 0.5 && r.top < u.bottom - 0.5; }, whole = (li) => { const r = li.getBoundingClientRect(); return r.top >= u.top - 0.5 && r.bottom <= u.bottom + 0.5; };
+  const info = tip.querySelector(":scope > .cm-completionInfo"), title = tip.querySelector(".sp-ac-title"), paneTitle = info?.querySelector(".sp-cinfo-title");
+  const line = (el) => { if (!el || !rect(el)) return null; const cs = getComputedStyle(el); return { says: el.textContent, italic: cs.fontStyle === "italic", oneLine: el.getBoundingClientRect().height < 1.7 * parseFloat(cs.fontSize), h: el.getBoundingClientRect().height }; };
+  const usage = info?.querySelector(".sp-cinfo-usage pre");
+  return {
+    box: rect(tip), above: tip.classList.contains("cm-tooltip-above"), list: u, rows: lis.length, shown: u ? lis.filter(inList).length : 0, whole: u ? lis.filter(whole).length : 0, rowH: lis[0]?.getBoundingClientRect().height ?? 0,
+    selected: lis.findIndex((li) => li.hasAttribute("aria-selected")), lit: lis.map((li, i) => (getComputedStyle(li).backgroundColor === accent ? i : -1)).filter((i) => i >= 0), labels: lis.slice(0, 8).map((li) => li.querySelector(".cm-completionLabel")?.textContent),
+    head: rect(tip.querySelector(".sp-ac-head")), sw: rect(tip.querySelector(".sp-ac-switch")), views: [...tip.querySelectorAll(".sp-ac-switch button")].map((b) => `${b.textContent}${b.getAttribute("aria-pressed") === "true" ? "*" : ""}`), title: line(title),
+    info: rect(info), paneText: info?.textContent.slice(0, 160) ?? null, paneTitle: line(paneTitle), usage: rect(usage) ? { size: getComputedStyle(usage).fontSize, h: usage.getBoundingClientRect().height } : null, words: rect(info?.querySelector(".sp-cinfo-doc")) ? info.querySelector(".sp-cinfo-doc").textContent.trim().length : 0,
+    buttons: [...(info?.querySelectorAll("button") ?? [])].filter((b) => rect(b)).map((b) => b.textContent),
+    mount: rect(document.getElementById("editor-mount")), dock: rect(document.getElementById("input-dock")), vw: innerWidth, focused: view.hasFocus,
+  };
+});
+const near = (a, b, by = 1) => Math.abs(a - b) <= by;
+const sameBox = (a, b, by = 1) => !!a && !!b && near(a.top, b.top, by) && near(a.left, b.left, by) && near(a.w, b.w, by) && near(a.h, b.h, by);
+const layoutChecks = async (browser) => {
+  for (const [where, opts] of NARROW) {
+    const { ctx, pg, errors } = await appPage(browser, opts);
+    // every button of a wide page's toolbar, whole and inside the row, all one size; a gap between save and code size
+    const bar = await pg.evaluate((ids) => {
+      const tb = document.getElementById("toolbar"), box = tb.getBoundingClientRect();
+      // but a button this browser has no use for, which the page takes away itself (an iPhone has no full screen: main.js)
+      const buttons = ids.filter((id) => !document.getElementById(`btn-${id}`).hidden).map((id) => { const b = document.getElementById(`btn-${id}`), r = b.getBoundingClientRect(); return { id, shown: getComputedStyle(b).display !== "none" && r.width > 0, left: r.left, right: r.right, w: r.width, h: r.height }; });
+      return { left: box.left, right: box.right, scrolls: tb.scrollWidth > tb.clientWidth + 1, buttons };
+    }, TOOLBAR);
+    const by = Object.fromEntries(bar.buttons.map((b) => [b.id, b]));
+    const hidden = bar.buttons.filter((b) => !b.shown).map((b) => b.id), outside = bar.buttons.filter((b) => b.shown && (b.left < bar.left - 0.5 || b.right > bar.right + 0.5)).map((b) => b.id);
+    const sizes = [...new Set(bar.buttons.filter((b) => b.shown).flatMap((b) => [Math.round(b.w), Math.round(b.h)]))];
+    check(`${where}: the toolbar has every button a wide page has, each whole inside the row and one size, with a gap between save and code size`,
+      bar.buttons.length >= TOOLBAR.length - 1 && hidden.length === 0 && outside.length === 0 && !bar.scrolls && sizes.length === 1 && sizes[0] >= 20 && sizes[0] <= 38 && by["size-down"].left - by.share.right >= 5,
+      JSON.stringify({ hidden, outside, scrolls: bar.scrolls, sizes, gap: Math.round(by["size-down"].left - by.share.right) }));
+    // the buffers: a row of their own under the code, never over it, with a panel open (the editor short) as without
+    for (const panel of [false, true]) {
+      if (panel !== await pg.evaluate(() => !!document.body.dataset.drawer)) { await tap(pg, "#btn-help"); await settled(pg); }
+      const foot = await pg.evaluate(async () => {
+        const ed = window.sonicPi.editor, view = ed.view, before = view.state.doc.toString();
+        ed.setCode(Array.from({ length: 150 }, (_, i) => `# line ${i + 1}`).join("\n"));
+        view.dispatch({ selection: { anchor: view.state.doc.length }, scrollIntoView: true });
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const f = document.getElementById("editor-foot").getBoundingClientRect(), m = document.getElementById("editor-mount").getBoundingClientRect(), caret = view.coordsAtPos(view.state.doc.length);
+        const out = { position: getComputedStyle(document.getElementById("editor-foot")).position, footTop: f.top, footH: f.height, codeBottom: m.bottom, caretBottom: caret?.bottom ?? null, pad: parseFloat(getComputedStyle(view.contentDOM).paddingBottom) };
+        ed.setCode(before);
+        return out;
+      });
+      check(`${where}${panel ? ", a panel open" : ""}: the buffers have a row of their own under the code, and the code's last line is whole above it`,
+        foot.position === "static" && foot.footH > 20 && foot.footTop >= foot.codeBottom - 0.5 && foot.caretBottom !== null && foot.caretBottom <= foot.codeBottom + 0.5 && foot.pad <= 12, JSON.stringify(foot));
+    }
+    if (await pg.evaluate(() => !!document.body.dataset.drawer)) { await tap(pg, "#btn-help"); await settled(pg); }
+    // the tempo in the buffers' row; a tap opens the metronome under the code, where a new tempo can be set, and shuts it
+    const metro = () => pg.evaluate(() => {
+      const rect = (el) => { const r = el?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right } : null; };
+      const chip = document.querySelector("#buffer-tabs .tempo-chip");
+      return { chip: rect(chip), says: chip?.textContent ?? null, pressed: chip?.getAttribute("aria-pressed") ?? null, field: document.getElementById("lk-bpm").value, strip: rect(document.getElementById("link-section")), bpm: rect(document.getElementById("lk-bpm")),
+        foot: rect(document.getElementById("editor-foot")), column: rect(document.getElementById("editor-column")), vw: innerWidth };
+    });
+    const shut = await metro();
+    if (shut.chip) await tap(pg, "#buffer-tabs .tempo-chip");
+    const open = await metro();
+    if (open.bpm) { await pg.fill("#lk-bpm", "90"); await pg.keyboard.press("Enter"); }
+    const set = await until(async () => { const m = await metro(); return m.says === "90 bpm" && m; }, 5000) || await metro();
+    if (set.chip) await tap(pg, "#buffer-tabs .tempo-chip");
+    const again = await metro();
+    check(`${where}: the tempo is in the buffers' row, and a tap on it opens the metronome under the code and shuts it again`,
+      !!shut.chip && shut.says === shut.field && shut.pressed === "false" && !shut.strip && shut.chip.right <= shut.vw + 0.5
+        && !!open.strip && !!open.bpm && open.pressed === "true" && open.strip.top >= open.foot.bottom - 1 && open.strip.bottom <= open.column.bottom + 0.5 && open.strip.right <= open.vw + 0.5
+        && set.says === "90 bpm" && !again.strip && again.pressed === "false",
+      JSON.stringify({ shut: { chip: !!shut.chip, says: shut.says, field: shut.field, strip: !!shut.strip }, open: { strip: open.strip, foot: open.foot?.bottom, pressed: open.pressed }, set: set.says, again: { strip: !!again.strip, pressed: again.pressed } }));
+    // a scope for the scope button: in the top bar's spare room when the bar is folded, a strip under the toolbar when
+    // it is not; the button turns it off and on; it is there only while something sounds, its room kept
+    for (const folded of [true, false]) {
+      if (folded !== await pg.evaluate(() => document.getElementById("site-nav").classList.contains("folded"))) { await tap(pg, "#site-nav .sn-close"); await settled(pg); }
+      const scope = () => pg.evaluate(() => {
+        const c = document.querySelector(".sn-scope"), r = c.getBoundingClientRect(), shown = getComputedStyle(c).display !== "none" && r.width > 0 && r.height > 0;
+        const nav = document.getElementById("site-nav").getBoundingClientRect(), mount = document.getElementById("editor-mount").getBoundingClientRect();
+        const buttons = Math.max(...[...document.querySelectorAll("#toolbar > button.tb-icon")].map((b) => b.getBoundingClientRect().bottom));
+        // what else of the bar it lies over
+        const over = [...document.querySelectorAll("#site-nav > :not(.sn-scope)")].filter((e) => { const o = e.getBoundingClientRect(); return o.width > 0 && o.height > 0 && o.left < r.right - 0.5 && r.left < o.right - 0.5 && o.top < r.bottom - 0.5 && r.top < o.bottom - 0.5; }).map((e) => e.className);
+        for (const a of c.getAnimations()) a.finish();
+        return { shown, w: r.width, h: r.height, inBar: r.top >= nav.top - 0.5 && r.bottom <= nav.bottom + 0.5, underToolbar: r.top >= buttons - 0.5 && r.bottom <= mount.top + 0.5, over: shown ? over : [],
+          opacity: getComputedStyle(c).opacity, fade: getComputedStyle(c).transitionDuration, on: document.getElementById("btn-scope").classList.contains("on"), vw: innerWidth };
+      });
+      const quiet = await scope();
+      await pg.evaluate(() => document.body.classList.add("sounding"));   // what the page says of itself while anything sounds (main.js showJobs)
+      const loud = await scope();
+      await pg.evaluate(() => document.body.classList.remove("sounding"));
+      await tap(pg, "#btn-scope");
+      const off = await scope();
+      await tap(pg, "#btn-scope");
+      const back = await scope();
+      const placed = folded ? quiet.inBar && quiet.w >= 40 && quiet.over.length === 0 : quiet.underToolbar && quiet.w >= 0.8 * quiet.vw;
+      check(`${where}, the top bar ${folded ? "folded" : "unfolded"}: the scope is ${folded ? "in the bar's spare room" : "a strip under the toolbar"}, the scope button turns it off and on, and it fades away when nothing sounds, its room kept`,
+        quiet.shown && placed && quiet.on && !off.shown && !off.on && back.shown && back.on
+          && quiet.opacity === "0" && quiet.fade === "3s" && loud.opacity === "1" && loud.fade === "0.25s" && loud.h === quiet.h && loud.w === quiet.w,
+        JSON.stringify({ quiet, loud: { opacity: loud.opacity, fade: loud.fade }, off: { shown: off.shown, on: off.on }, back: { shown: back.shown, on: back.on } }));
+    }
+    // The completion popup where there is little room: a list of five whole rows as wide as its words, and over it
+    // a head with a List | Docs switch and the chosen word's summary. It never covers the code with docs unasked.
+    // Docs shows the chosen word's docs in the list's place, the switch where it was; List brings the list back.
+    // On a touch screen, with the code keyboard up, as it is typed with.
+    const touch = !!opts.hasTouch;
+    if (touch) { await pg.evaluate(() => window.sonicPi.keyboard.open()); await pg.waitForSelector("#input-dock:not([hidden])", { timeout: 10000 }).catch(timedOut); }
+    for (const [what, code, low] of [["a function, the caret on the first line", "use_", false], ["a function, the caret low down", "use_", true], ["a sample", "sample :bd_", false]]) {
+      const listed = await acOpen(pg, code, { low });
+      const list = await acLook(pg);
+      const inRoom = (l) => !!l?.box && l.box.left >= -0.5 && l.box.right <= l.vw + 0.5 && l.box.top >= l.mount.top - 0.5 && l.box.bottom <= l.mount.bottom + 0.5 && (!l.dock || l.box.bottom <= l.dock.top + 0.5);
+      const five = !!list?.list && list.rows >= 6 && list.shown === 5 && list.whole === 5 && near(list.list.h, 5 * list.rowH, 1.5);
+      const headed = !!list?.head && !!list.sw && list.views.join(" ") === "List* Docs" && !!list.title && list.title.says.length > 3 && list.title.italic && list.title.oneLine && /^[^A-Z]/.test(list.title.says);
+      const playable = code.startsWith("sample") ? list?.buttons.some((b) => /Play/.test(b)) : list?.buttons.length === 0;   // a sample's Play stays with the list: each can be heard without leaving it
+      check(`${where}, the completion list for ${what}: five whole rows as wide as its words, a List | Docs switch and the word's summary on one line over it, no docs over the code, inside the editor${touch ? " and off the keyboard" : ""}`,
+        listed && five && headed && inRoom(list) && list.words === 0 && !list.paneTitle && playable && list.box.w <= Math.min(list.vw, 420) && list.above === low,
+        JSON.stringify({ listed, five, headed, inRoom: inRoom(list), playable, list }));
+      await tap(pg, '.cm-tooltip-autocomplete .sp-ac-switch [data-view="docs"]');
+      await twoFrames(pg);
+      const docs = await acLook(pg);
+      await tap(pg, '.cm-tooltip-autocomplete .sp-ac-switch [data-view="list"]');
+      await twoFrames(pg);
+      const back = await acLook(pg);
+      check(`${where}, the completion list for ${what}: Docs shows the word's docs in the list's place, the switch where it was and the editor still typed in; List brings the list back as it was`,
+        !!docs?.sw && !!list?.sw && sameBox(docs.sw, list.sw, 0.5) && docs.views.join(" ") === "List Docs*" && !docs.list && !!docs.info && docs.words > 20 && inRoom(docs) && docs.focused && docs.title?.says === list.title?.says
+          && !!back?.sw && sameBox(back.sw, list.sw, 0.5) && back.views.join(" ") === "List* Docs" && sameBox(back.box, list.box) && sameBox(back.list, list.list) && back.words === 0 && back.focused,
+        JSON.stringify({ list: { sw: list?.sw, box: list?.box }, docs: docs && { sw: docs.sw, box: docs.box, views: docs.views, list: !!docs.list, words: docs.words, inRoom: inRoom(docs), focused: docs.focused, title: docs.title?.says }, back: back && { sw: back.sw, box: back.box, views: back.views, words: back.words } }));
+      await pg.keyboard.press("Escape");
+    }
+    if (touch) await pg.evaluate(() => window.sonicPi.keyboard.close());
+    // the editor's popups stay under the card that asks for a tap to resume the sound, as they do under a dialog
+    await pg.evaluate(() => window.sonicPi.editor.setCode("sleep 0.1"));
+    await tap(pg, "#btn-run");   // the engine boots at the first Run
+    const booted = await pg.waitForFunction(() => window.sonicPi.engine?.audioContext?.state === "running", null, { timeout: 60000 }).then(() => true).catch(() => false);
+    const listed = await acOpen(pg, "sample :bd_");
+    if (booted) await pg.evaluate(() => window.sonicPi.engine.audioContext.suspend());
+    const asked = await pg.waitForSelector("#resume-overlay:not([hidden])", { timeout: 4000 }).then(() => true).catch(() => false);
+    const tipShown = () => pg.evaluate(() => { const t = window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete"); return !!t && getComputedStyle(t).display !== "none"; });
+    const under = await tipShown();
+    if (asked) await tap(pg, "#resume-go");
+    await pg.waitForFunction(() => document.getElementById("resume-overlay").hidden, null, { timeout: 15000 }).catch(timedOut);
+    const after = await tipShown();
+    check(`${where}: the completion list is hidden while the card asks for a tap to resume the sound, and back after it`, booted && listed && asked && !under && after, JSON.stringify({ booted, listed, asked, under, after }));
+    await pg.keyboard.press("Escape");
+    // the Info dialog's pages scroll down only: nothing in them is wider than the dialog, with every licence's text open
+    await tap(pg, "#btn-info");
+    await pg.waitForSelector("#about-overlay:not([hidden]) #info-page", { timeout: 10000 }).catch(timedOut);
+    const wide = [];
+    for (const key of await pg.evaluate(() => [...document.querySelectorAll("#about-overlay [data-info]")].map((b) => b.dataset.info))) {
+      // each page is fetched when first shown: waited for by the page's own section changing
+      const showing = await pg.evaluate((key) => document.querySelector(`#about-overlay [data-info="${key}"]`).classList.contains("active"), key);
+      if (!showing) {
+        await pg.evaluate(() => { document.getElementById("info-page").firstElementChild.dataset.seen = "1"; });
+        await tap(pg, `#about-overlay [data-info="${key}"]`);
+        await pg.waitForFunction(() => { const s = document.getElementById("info-page").firstElementChild; return !!s && !s.dataset.seen && s.querySelectorAll("*").length > 5; }, null, { timeout: 15000 }).catch(timedOut);
+      }
+      const page = await pg.evaluate(() => {
+        const p = document.getElementById("info-page"), box = p.getBoundingClientRect();
+        for (const d of p.querySelectorAll("details")) d.open = true;
+        // wider than the dialog, or its own words running out of it (which the dialog would cut off)
+        const past = [...p.querySelectorAll("*")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && !e.closest("svg") && (r.right > box.right + 1 || (e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === "visible")); });
+        return { elements: p.querySelectorAll("*").length, scrolls: p.scrollWidth > p.clientWidth + 1, overflowX: getComputedStyle(p).overflowX, past: past.slice(0, 3).map((e) => `${e.tagName.toLowerCase()} ${Math.round(e.getBoundingClientRect().right - box.right)}px`) };
+      });
+      // (not the page's scrollWidth: a link's glyph that pulses adds to it in WebKit, from inside, and nothing can be scrolled to there)
+      if (page.elements < 5 || page.past.length || !["hidden", "clip"].includes(page.overflowX)) wide.push({ key, ...page });
+    }
+    check(`${where}: the Info dialog's pages scroll down only, every licence's text open`, wide.length === 0, JSON.stringify(wide));
+    check(`${where}: no uncaught errors on the page`, errors.length === 0, errors.slice(0, 3).join(" | "));
+    await ctx.close();
+  }
+  // A wide page: the metronome stays in the side column with no tempo in the buffers' row, the top bar's scope is not
+  // faded, and the side column hides and comes back from a grip on its divider, as the bottom panel does from its own.
+  {
+    const { ctx, pg, errors } = await appPage(browser, { viewport: { width: 1440, height: 900 } });
+    const look = () => pg.evaluate(() => {
+      const rect = (el) => { const r = el?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom } : null; };
+      return { chip: rect(document.querySelector("#buffer-tabs .tempo-chip")), metro: rect(document.getElementById("link-section")), metroIn: document.getElementById("link-section").parentElement.id, side: rect(document.getElementById("sidebar")),
+        editor: rect(document.getElementById("editor-column")), grip: rect(document.getElementById("side-grip")), divider: rect(document.getElementById("panel-divider")), main: rect(document.getElementById("main")), scopeOpacity: getComputedStyle(document.querySelector(".sn-scope")).opacity,
+        pressed: document.getElementById("side-grip")?.getAttribute("aria-expanded") ?? null };
+    });
+    const onDivider = (l) => !!l.grip && !!l.divider && (l.grip.left + l.grip.right) / 2 >= l.divider.left - 1 && (l.grip.left + l.grip.right) / 2 <= l.divider.right + 1 && l.grip.right <= l.main.right + 1;
+    const first = await look();
+    check("a wide page: the metronome is in the side column, with no tempo in the buffers' row, and the top bar's scope is not faded",
+      !first.chip && !!first.metro && first.metroIn === "sidebar" && first.scopeOpacity === "1", JSON.stringify({ chip: first.chip, metro: !!first.metro, metroIn: first.metroIn, scopeOpacity: first.scopeOpacity }));
+    if (first.grip) await tap(pg, "#side-grip");
+    await settled(pg);
+    const shut = await look();
+    await pg.reload();
+    await pg.waitForFunction(() => window.sonicPi?.keys, null, { timeout: 60000 });
+    const kept = await look();
+    await tap(pg, "#btn-prefs");
+    await settled(pg);
+    const prefs = await pg.evaluate(() => { const r = document.getElementById("prefs-pane").getBoundingClientRect(); return r.width > 200 && r.height > 200; });
+    await tap(pg, "#btn-prefs");
+    await settled(pg);
+    if (kept.grip) { await pg.focus("#side-grip"); await pg.keyboard.press("Enter"); }
+    await settled(pg);
+    const back = await look();
+    check("a wide page: a grip on the side column's divider hides the column, the code taking its room; it stays hidden across a reload, the preferences still open in its place, and the grip (clicked, or Enter on it) brings it back",
+      onDivider(first) && !!first.side && first.pressed === "true" && !shut.side && !!shut.grip && Math.abs(shut.grip.right - shut.main.right) <= 1 && shut.pressed === "false" && shut.editor.right >= shut.main.right - 30 && !kept.side && !!kept.grip && prefs
+        && !!back.side && Math.abs(back.side.left - first.side.left) <= 1 && back.pressed === "true",
+      JSON.stringify({ first: { grip: first.grip, divider: first.divider, side: first.side?.left, pressed: first.pressed }, shut: { grip: shut.grip, divider: shut.divider, side: !!shut.side, editorRight: shut.editor?.right, main: shut.main?.right, pressed: shut.pressed }, kept: { side: !!kept.side }, prefs, back: { side: back.side?.left, pressed: back.pressed } }));
+    // The completion popup with room: the word's docs beside the list as one box, the same box for every row of a
+    // list (its place, its size, the docs' title and usage each one line, the usage one size whatever its length),
+    // no taller than half the editor and its docs no wider than 45% of it, the list whole rows; no switch needed.
+    {
+      const walk = async (code, n) => {
+        const listed = await acOpen(pg, code), looks = [await acLook(pg)];
+        for (let i = 1; i < n; i++) { await pg.keyboard.press("ArrowDown"); await pg.waitForFunction((i) => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete > ul")?.children[i]?.hasAttribute("aria-selected"), i, { timeout: 5000 }).catch(timedOut); await twoFrames(pg); await twoFrames(pg); looks.push(await acLook(pg)); }
+        return { listed, looks };
+      };
+      const fns = await walk("play", 4), samples = await walk("sample :bd_", 6);
+      const all = [...fns.looks, ...samples.looks];
+      const beside = (l) => !!l?.info && !!l.box && (near(l.info.left, l.box.right, 3) || near(l.info.right, l.box.left, 3)) && near(l.info.top, l.box.top, 3) && near(l.info.bottom, l.box.bottom, 3);
+      const bounded = (l) => !!l?.box && l.box.h <= l.mount.h / 2 + 1 && l.info.w <= 0.45 * l.mount.w + 1 && l.info.w <= 481 && l.shown === l.whole && l.box.top >= l.mount.top && l.info.right <= l.vw;
+      const steady = (looks) => looks.every((l) => sameBox(l?.box, looks[0]?.box, 0.5) && sameBox(l?.info, looks[0]?.info, 0.5));
+      const oneLine = (l) => !!l?.paneTitle && l.paneTitle.oneLine && l.paneTitle.italic && /^[^A-Z]/.test(l.paneTitle.says);
+      const usages = [...new Set(fns.looks.map((l) => l?.usage && `${l.usage.size} ${Math.round(l.usage.h)}`))];
+      check("a wide page: the docs stand beside the completion list as one box, the same for every row (place, size, a one-line title and usage of one size), no taller than half the editor, the docs no wider than 45% of it, with no switch",
+        fns.listed && samples.listed && all.every((l) => beside(l) && bounded(l) && oneLine(l) && !l.head) && steady(fns.looks) && steady(samples.looks) && usages.length === 1 && !!fns.looks[0]?.usage && new Set(all.map((l) => l.paneText)).size === all.length,
+        JSON.stringify({ beside: all.map(beside), bounded: all.map(bounded), oneLine: all.map(oneLine), heads: all.filter((l) => l?.head).length, steady: [steady(fns.looks), steady(samples.looks)], usages, box: all[0]?.box, info: all[0]?.info, mount: all[0]?.mount, titles: all.map((l) => l?.paneTitle?.says) }));
+      // The docs' outer bottom corner is a grip. Dragged, the docs' width and the box's height follow it: the box in
+      // whole rows, still one box with the docs beside the list, no taller than half the editor and the docs no wider
+      // than 60% of it, the code keeping the keys. The size is kept for the next popup and the next visit; a double
+      // click on the grip gives the popup back the size it works out for itself.
+      {
+        const cornerOf = (l) => ({ x: l.info.left >= l.box.right - 3 ? l.info.right - 4 : l.info.left + 4, y: l.info.bottom - 4, out: l.info.left >= l.box.right - 3 ? 1 : -1 });
+        const drag = async (l, dx, dy) => { const c = cornerOf(l); await pg.mouse.move(c.x, c.y); await pg.mouse.down(); await pg.mouse.move(c.x + c.out * dx, c.y + dy, { steps: 8 }); await pg.mouse.up(); await twoFrames(pg); await twoFrames(pg); return acLook(pg); };
+        const own = (await walk("play", 1)).looks[0];
+        const cursor = await pg.evaluate(({ x, y }) => { const at = window.sonicPi.editor.view.root.elementFromPoint(x, y); return at ? getComputedStyle(at.closest(".cm-completionInfo") ?? at).cursor : null; }, await (async () => { const c = cornerOf(own); await pg.mouse.move(c.x - 1, c.y - 1); await pg.mouse.move(c.x, c.y); await twoFrames(pg); return c; })());
+        const dragged = await drag(own, 90, -70);
+        const kept = () => pg.evaluate(() => localStorage.getItem("sp-ac-size"));
+        const stored = await kept();
+        const again = (await walk("play", 3)).looks;
+        const huge = await drag(again[2], 3000, 3000);
+        const c = cornerOf(huge); await pg.mouse.dblclick(c.x, c.y); await twoFrames(pg); await twoFrames(pg);
+        const reset = await acLook(pg), forgotten = await kept();
+        const rowsOf = (l) => l.box.h / l.rowH;
+        check("a wide page: the docs' corner drags the completion popup to a size (whole rows, one box, half the editor at most, the docs 60% of it at most), which is kept; a double click there gives it back its own",
+          /resize/.test(cursor ?? "") && !!dragged && near(dragged.info.w, own.info.w + 90, 2) && dragged.box.h < own.box.h - 30 && near(dragged.box.h % dragged.rowH, 0, 3) && beside(dragged) && dragged.focused && dragged.selected === own.selected
+            && !!stored && again.every((l) => sameBox(l.box, dragged.box, 1) && near(l.info.w, dragged.info.w, 1) && beside(l))
+            && beside(huge) && huge.box.h <= huge.mount.h / 2 + 1 && huge.box.h > dragged.box.h && huge.info.w <= 0.6 * huge.mount.w + 1 && huge.info.w > dragged.info.w && huge.info.right <= huge.vw
+            && sameBox(reset.box, own.box, 1) && near(reset.info.w, own.info.w, 1) && forgotten == null,
+          JSON.stringify({ cursor, own: { box: own.box, info: own.info, rowH: own.rowH }, dragged: dragged && { box: dragged.box, info: dragged.info, beside: beside(dragged), focused: dragged.focused }, stored, again: again.map((l) => [l.box.h, l.info.w]), huge: { h: huge.box.h, w: huge.info.w, half: huge.mount.h / 2, most: 0.6 * huge.mount.w }, reset: { box: reset.box, w: reset.info.w }, forgotten }));
+      }
+      // One highlight, the pointer's or the keys', whichever moved last. A row the pointer moves onto is lit, alone,
+      // and its docs follow; an arrow key moves the highlight from there, the pointer ignored until it moves again; a
+      // list that opens under a resting pointer is as if the pointer were not there; Return takes the lit row.
+      const rowAt = (i) => pg.evaluate((i) => { const r = window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete > ul").children[i].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, i);
+      const selectedIs = (i) => pg.waitForFunction((i) => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete > ul")?.children[i]?.hasAttribute("aria-selected"), i, { timeout: 5000 }).then(() => true).catch(() => false);
+      await pg.mouse.move(5, 5);
+      await acOpen(pg, "sample :bd_");
+      const unpointed = await acLook(pg);
+      const at3 = await rowAt(3);
+      await pg.mouse.move(at3.x - 3, at3.y - 2);
+      await pg.mouse.move(at3.x, at3.y);
+      const pointed = await acLook(pg);
+      const followed = await selectedIs(3);
+      await twoFrames(pg);
+      const docsOf3 = await acLook(pg);
+      await pg.keyboard.press("ArrowDown");
+      const keyed = await selectedIs(4);
+      const afterKey = await acLook(pg);
+      await acOpen(pg, "sample :bd_");   // a new list, the pointer where it was: over a row, and still
+      await pg.waitForTimeout(300);      // longer than the wait before a pointed row's docs follow
+      const resting = await acLook(pg);
+      const at2 = await rowAt(2);
+      await pg.mouse.move(at2.x - 3, at2.y - 2);
+      await pg.mouse.move(at2.x, at2.y);
+      await pg.keyboard.press("Enter");
+      const took = await pg.evaluate(() => window.sonicPi.editor.getCode().trim());
+      check("a wide page: a completion row the pointer moves onto is the one lit row and its docs follow; an arrow key moves the highlight on from it; a list opening under a resting pointer keeps its first row; Return takes the lit row",
+        unpointed?.lit.join() === "0" && pointed?.lit.join() === "3" && followed && docsOf3?.lit.join() === "3" && !!docsOf3.paneText && docsOf3.paneText !== unpointed.paneText
+          && keyed && afterKey?.lit.join() === "4" && resting?.selected === 0 && resting.lit.join() === "0" && took === `sample ${resting.labels[2]}`,
+        JSON.stringify({ pointed: pointed && { lit: pointed.lit, selected: pointed.selected }, followed, docsOf3: docsOf3 && { lit: docsOf3.lit, title: docsOf3.paneTitle?.says }, keyed, afterKey: afterKey?.lit, resting: resting && { selected: resting.selected, lit: resting.lit }, took, want: resting && `sample ${resting.labels[2]}` }));
+    }
+    // made narrow and wide again, the metronome goes under the code and back to the side column
+    await pg.setViewportSize({ width: 600, height: 700 });
+    await settled(pg);
+    const narrowed = await look();
+    await pg.setViewportSize({ width: 1440, height: 900 });
+    await settled(pg);
+    const widened = await look();
+    check("a window made narrow and wide again: the metronome leaves the side column for the tempo in the buffers' row, and is back in the column, above the preferences' place",
+      !!narrowed.chip && !narrowed.metro && !!widened.metro && widened.metroIn === "sidebar" && !widened.chip && await pg.evaluate(() => document.getElementById("link-section").nextElementSibling?.id === "prefs-pane"),
+      JSON.stringify({ narrowed: { chip: !!narrowed.chip, metro: !!narrowed.metro }, widened: { metro: !!widened.metro, metroIn: widened.metroIn, chip: !!widened.chip } }));
+    check("a wide page: no uncaught errors on the page", errors.length === 0, errors.slice(0, 3).join(" | "));
+    await ctx.close();
+  }
+};
+// ── The panes' controls, said once ──
+// Three controls that used to share one look, each now its own: a switch chooses one of several views (a track, the
+// chosen one a filled pill — the docs' tabs, Log | Cues, Metrics | Messages, the Threads views, the Info pages, the
+// preferences' choices, and the completion list's List | Docs); a toggle beside a switch is the same height and lit
+// while on (Pause); a picker is a field (the docs' list of pages). And the Debug pane on a narrow page shows its
+// numbers and its messages one at a time, so each has the whole pane.
+const openPane = async (pg, name) => {
+  if ((await pg.evaluate(() => document.body.dataset.drawer)) !== name) await pg.evaluate((n) => document.querySelector(`#drawer-rail [data-drawer="${n}"]`).click(), name);
+  await settled(pg);
+};
+// every row of .seg buttons showing, the page's and its shadow roots': how its track and its buttons are drawn
+const switchesShown = (pg) => pg.evaluate(() => {
+  const found = [], clear = (c) => c === "rgba(0, 0, 0, 0)" || c === "transparent";
+  const walk = (root) => { for (const el of root.querySelectorAll("*")) { if (el.matches(".seg")) found.push(el); if (el.shadowRoot) walk(el.shadowRoot); } };
+  walk(document);
+  return found.filter((seg) => seg.getBoundingClientRect().height > 0 && seg.querySelector("button")).map((seg) => {
+    const cs = getComputedStyle(seg), r = seg.getBoundingClientRect(), buttons = [...seg.querySelectorAll(":scope > button")].filter((b) => b.getBoundingClientRect().width > 0);
+    return { name: seg.className.replace(/\bseg\b/, "").trim() || seg.parentElement.id || seg.parentElement.className, track: !clear(cs.backgroundColor), round: parseFloat(cs.borderTopLeftRadius) >= r.height / 2 - 1 || seg.matches(".choice .seg"), h: Math.round(r.height * 2) / 2,
+      buttons: buttons.map((b) => { const bs = getComputedStyle(b), on = b.classList.contains("active"); return { on, filled: !clear(bs.backgroundColor), border: parseFloat(bs.borderTopWidth), size: bs.fontSize, h: Math.round(b.getBoundingClientRect().height * 2) / 2 }; }) };
+  });
+});
+const oneSwitch = (segs) => segs.length > 0 && segs.every((g) => g.track && g.round && g.buttons.every((b) => b.border === 0 && b.filled === b.on));
+const paneChecks = async (browser) => {
+  for (const [where, opts] of [["a phone", { ...devices["iPhone 15"] }], ["a wide page", { viewport: { width: 1440, height: 900 } }]]) {
+    const { ctx, pg, errors } = await appPage(browser, opts);
+    const narrow = where === "a phone";
+    // the rows of tabs, pane by pane
+    const seen = {};
+    // where each pane's row of tabs sits, from the drawer's rail and the drawer's top: the same place in every pane, so
+    // nothing moves as the panes change
+    const at = {}, tabsAt = (cls) => pg.evaluate((cls) => {
+      const find = (root) => { for (const el of root.querySelectorAll("*")) { if (el.matches(cls) && el.getBoundingClientRect().height > 0) return el; const inner = el.shadowRoot && find(el.shadowRoot); if (inner) return inner; } return null; };
+      const seg = find(document)?.getBoundingClientRect(), rail = document.getElementById("drawer-rail").getBoundingClientRect();
+      return seg ? { top: Math.round((seg.top - rail.top) * 2) / 2, left: Math.round((seg.left - rail.right) * 2) / 2 } : null;
+    }, cls);
+    const TABS = { docs: ".docs-tabs", insight: ".insight-views", debug: ".debug-tabs", output: ".strip-tabs" };
+    for (const pane of ["docs", "insight", "debug", ...(narrow ? ["output"] : [])]) { await openPane(pg, pane); seen[pane] = await switchesShown(pg); at[pane] = await tabsAt(TABS[pane]); }
+    if (narrow) check("a phone: every pane's row of tabs sits in the same place", Object.values(at).every((a) => a && a.top === at.docs.top && a.left === at.docs.left), JSON.stringify(at));
+    await tap(pg, "#btn-info"); await settled(pg);
+    seen.info = (await switchesShown(pg)).filter((g) => /info-tabs/.test(g.name));
+    await pg.keyboard.press("Escape"); await settled(pg);
+    if (!narrow) { await tap(pg, "#btn-prefs"); await settled(pg); seen.prefs = (await switchesShown(pg)).filter((g) => !/tabs|views|pause/.test(g.name)); await tap(pg, "#btn-prefs"); await settled(pg); }
+    const tabs = [seen.docs.find((g) => /docs-tabs/.test(g.name)), seen.insight.find((g) => /insight-views/.test(g.name)), seen.info[0], ...(narrow ? [seen.output.find((g) => /strip-tabs/.test(g.name)), seen.debug.find((g) => /debug-tabs/.test(g.name))] : [seen.prefs?.[0]])];
+    const sizes = [...new Set(tabs.filter(Boolean).flatMap((g) => g.buttons.map((b) => b.size)))], heights = [...new Set(tabs.filter(Boolean).filter((g) => !/prefs|seg-glyphs/.test(g.name)).flatMap((g) => g.buttons.map((b) => b.h)))];
+    check(`${where}: every row of tabs is the one switch — a track, its buttons with no borders, the chosen one alone filled — and all of them one size`,
+      tabs.every(Boolean) && oneSwitch(tabs) && tabs.every((g) => g.buttons.filter((b) => b.on).length === 1) && sizes.length === 1 && heights.length === 1,
+      JSON.stringify({ sizes, heights, tabs: tabs.map((g) => g && { name: g.name, track: g.track, round: g.round, buttons: g.buttons.map((b) => `${b.on ? "*" : ""}${b.filled ? "f" : ""}${b.border}`).join(" ") }) }));
+    // Pause: a toggle beside the Threads views, their height, lit only while it holds; Clear is not a switch at all
+    await openPane(pg, "insight");
+    const pauseLook = () => pg.evaluate(() => {
+      const root = document.getElementById("insight-pane").shadowRoot, pause = root.querySelector(".insight-pause"), views = root.querySelector(".insight-views"), clearBtn = root.querySelector(".insight-clear");
+      const clear = (c) => c === "rgba(0, 0, 0, 0)" || c === "transparent", ps = getComputedStyle(pause);
+      return { h: pause.parentElement.getBoundingClientRect().height, views: views.getBoundingClientRect().height, filled: !clear(ps.backgroundColor) && ps.backgroundColor === getComputedStyle(views.querySelector("button.active")).backgroundColor, pressed: pause.getAttribute("aria-pressed"),
+        clearInTrack: !!clearBtn.closest(".seg"), clearBorder: parseFloat(getComputedStyle(clearBtn).borderTopWidth) };
+    });
+    const off = await pauseLook();
+    await pg.evaluate(() => document.getElementById("insight-pane").shadowRoot.querySelector(".insight-pause").click());
+    await pg.waitForFunction(() => { const b = document.getElementById("insight-pane").shadowRoot.querySelector(".insight-pause"); return b.getAnimations().length === 0; }, null, { timeout: 3000 }).catch(timedOut);   // its colour has finished changing
+    const on = await pauseLook();
+    await pg.evaluate(() => document.getElementById("insight-pane").shadowRoot.querySelector(".insight-pause").click());
+    check(`${where}: Pause is a toggle the height of the Threads views beside it, lit only while it holds; Clear is a button, not part of a switch`,
+      Math.abs(off.h - off.views) <= 1 && !off.filled && off.pressed === "false" && on.filled && on.pressed === "true" && !off.clearInTrack && off.clearBorder > 0, JSON.stringify({ off, on }));
+    if (narrow) {
+      // the docs' picker is a field the pane's width, not another tab
+      await openPane(pg, "docs");
+      const picker = await pg.evaluate(() => {
+        const pane = document.getElementById("docs-pane"), fold = [...pane.querySelectorAll(".ic-fold")].find((f) => f.getBoundingClientRect().width > 0), tab = pane.querySelector(".docs-tabs button");
+        if (!fold) return null;
+        const cs = getComputedStyle(fold), r = fold.getBoundingClientRect(), bar = fold.parentElement.getBoundingClientRect(), icon = fold.querySelector("svg, .tb-icon")?.getBoundingClientRect();
+        return { border: parseFloat(cs.borderTopWidth), radius: parseFloat(cs.borderTopLeftRadius), w: r.width, bar: bar.width, pad: parseFloat(getComputedStyle(fold.parentElement).paddingLeft) * 2, chevronAtEnd: !!icon && r.right - icon.right < 16, tabRadius: parseFloat(getComputedStyle(tab).borderTopLeftRadius) };
+      });
+      check(`${where}: the docs' picker is a field — bordered, square-cornered, the pane's width, its chevron at its end — and not another tab`,
+        !!picker && picker.border >= 1 && picker.radius <= 5 && picker.tabRadius > picker.radius && picker.w >= picker.bar - picker.pad - 2 && picker.chevronAtEnd, JSON.stringify(picker));
+    }
+    // Debug: on a narrow page the numbers and the messages one at a time, each with the pane; both at once on a wide one
+    await openPane(pg, "debug");
+    const debugLook = () => pg.evaluate(() => {
+      const pane = document.getElementById("debug-pane"), shown = (el) => { const r = el?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? { top: r.top, bottom: r.bottom, h: r.height } : null; };
+      const metrics = pane.querySelector("clockwork-metrics"), cards = [...metrics.children].filter((c) => c.getBoundingClientRect().width > 0);
+      return { tabs: shown(pane.querySelector(".debug-tabs")), names: [...pane.querySelectorAll(".debug-tabs button")].map((b) => `${b.textContent}${b.classList.contains("active") ? "*" : ""}`), numbers: shown(metrics) ?? shown(pane.querySelector(".debug-idle")), messages: shown(pane.querySelector(".debug-logs")), pane: shown(pane),
+        columns: new Set(cards.map((c) => Math.round(c.getBoundingClientRect().left))).size, cards: cards.length };
+    });
+    await pg.evaluate(() => window.sonicPi.editor.setCode("sleep 0.1"));
+    await tap(pg, "#btn-run");
+    await pg.waitForFunction(() => !document.querySelector("#debug-pane clockwork-metrics").hidden, null, { timeout: 30000 }).catch(() => {});
+    await settled(pg);
+    const numbers = await debugLook();
+    if (narrow) {
+      await tap(pg, '#debug-pane .debug-tabs [data-debug="messages"]'); await settled(pg);
+      const messages = await debugLook();
+      await tap(pg, '#debug-pane .debug-tabs [data-debug="metrics"]'); await settled(pg);
+      const back = await debugLook();
+      check(`${where}: the Debug pane shows its metrics and its messages one at a time, picked by a Metrics | Messages switch, each with the whole pane; the metrics' cards are two to a row`,
+        !!numbers.tabs && numbers.names.join(" ") === "Metrics* Messages" && !!numbers.numbers && !numbers.messages && numbers.columns === 2 && numbers.cards >= 4
+          && messages.names.join(" ") === "Metrics Messages*" && !messages.numbers && !!messages.messages && messages.messages.h >= messages.pane.h - messages.tabs.h - 40 && !!back.numbers && !back.messages,
+        JSON.stringify({ numbers, messages, back: { numbers: !!back.numbers, messages: !!back.messages } }));
+    } else {
+      check(`${where}: the Debug pane shows its metrics and its messages together, with no switch between them`, !numbers.tabs && !!numbers.numbers && !!numbers.messages, JSON.stringify(numbers));
+    }
+    check(`${where}, the panes' controls: no uncaught errors on the page`, errors.length === 0, errors.slice(0, 3).join(" | "));
+    await ctx.close();
+  }
+};
+// ── The docs pane on a narrow page: each thing said once, in the room there is ──
+// The picker is the page's title (the name is not a heading again under it, though a screen reader still has the
+// heading); a function's summary leads and its usage is left out when it is only the name again; a sample's row is
+// its name, whole; the opts are a line each until tapped. The picker's list opens as a solid sheet over the screen.
+// And Insert: the place the code will go stays marked in the code and a tap there moves it without the keyboard
+// coming up over the pane; what is inserted goes on a line of its own, never splitting one, is scrolled to and flashes.
+const docsChecks = async (browser) => {
+  const { ctx, pg, errors } = await appPage(browser, { ...devices["iPhone 15"] });
+  await openPane(pg, "docs");
+  await pg.waitForFunction(() => window.sonicPi.docs(), null, { timeout: 30000 });
+  const show = async (section, key) => { await pg.evaluate(([section, key]) => window.sonicPi.docs().show(section, key), [section, key]); await settled(pg); };
+  const langLook = () => pg.evaluate(() => {
+    const pane = document.getElementById("docs-pane"), art = pane.querySelector("article.sp-doc"), vis = (el) => { const r = el?.getBoundingClientRect(); return !!r && r.width > 2 && r.height > 2; };
+    const fold = [...pane.querySelectorAll(".ic-fold")].find(vis), h1 = art.querySelector("h1"), summary = art.querySelector(".doc-summary"), meta = art.querySelector(".doc-meta"), usage = art.querySelector(".doc-usage");
+    const first = [...art.children].find(vis), sr = summary.getBoundingClientRect(), mr = meta?.getBoundingClientRect();
+    return { picker: fold?.querySelector("span").textContent, heading: h1?.textContent ?? null, headingShown: vis(h1), first: first?.className, italic: getComputedStyle(summary).fontStyle, metaOnLine: !!mr && mr.top >= sr.top - 2 && mr.top < sr.top + 12 && mr.right <= sr.right + 1, usage: usage ? usage.textContent.trim() : null };
+  });
+  await show("lang", "all_sample_names");
+  const bare = await langLook();
+  await show("lang", "play");
+  const withUsage = await langLook();
+  check("a phone, a function's docs: its name is said once, by the picker (the heading still there for a screen reader); its summary leads, in italics, with Introduced in at the end of its line; a usage that is only the name again is left out, and any other is shown",
+    bare.picker === "all_sample_names" && bare.heading === "all_sample_names" && !bare.headingShown && bare.first === "doc-summary" && bare.italic === "italic" && bare.metaOnLine && bare.usage === null
+      && withUsage.picker === "play" && !!withUsage.usage && withUsage.usage !== "play", JSON.stringify({ bare, withUsage }));
+  // samples: a row is the sample's name, whole, the part every name shares dimmed; Insert a round plus at its end
+  await pg.evaluate(() => [...document.querySelectorAll("#docs-pane .docs-tabs button")].find((b) => /samples/i.test(b.textContent)).click());
+  await pg.waitForSelector("#docs-pane .sample-row", { timeout: 10000 }).catch(timedOut);
+  await settled(pg);
+  const rows = await pg.evaluate(() => {
+    const rows = [...document.querySelectorAll("#docs-pane .sample-row")];
+    const ins = rows[0].querySelector(".sample-insert"), ir = ins?.getBoundingClientRect(), mark = ins?.querySelector("svg")?.getBoundingClientRect();
+    return { n: rows.length, names: rows.slice(0, 4).map((r) => r.querySelector("pre").textContent), cut: rows.filter((r) => { const pre = r.querySelector("pre"); return pre.scrollWidth > pre.clientWidth + 1; }).length, dims: [...new Set(rows.map((r) => r.querySelector(".sample-dim")?.textContent ?? ""))],
+      insert: ins && { label: ins.getAttribute("aria-label"), w: ir.width, h: ir.height, radius: parseFloat(getComputedStyle(ins).borderTopLeftRadius), off: mark ? [Math.abs((mark.left + mark.right) / 2 - (ir.left + ir.right) / 2), Math.abs((mark.top + mark.bottom) / 2 - (ir.top + ir.bottom) / 2)] : null } };
+  });
+  check("a phone, a sample group's docs: each row is the sample's name, none cut off, the part every name shares dimmed; Insert is a round button, its plus at its centre",
+    rows.n > 3 && rows.names.every((n) => /^:\w+$/.test(n)) && rows.cut === 0 && rows.dims.length === 1 && rows.dims[0].length >= 3 && rows.names.every((n) => n.startsWith(rows.dims[0]))
+      && !!rows.insert && rows.insert.label === "Insert" && near(rows.insert.w, rows.insert.h, 0.5) && rows.insert.radius >= rows.insert.w / 2 - 0.5 && !!rows.insert.off && rows.insert.off.every((d) => d <= 0.5), JSON.stringify(rows));
+  // Insert, a panel open on a touch screen: a tap in the code moves the place and brings up no keyboard; the place is
+  // marked whether or not the code has the focus; what is inserted is a line of its own under the caret's
+  await pg.evaluate(() => window.sonicPi.editor.setCode("# one\n# two\n# three\n# four\n# a line of several words\n# six\n"));
+  await settled(pg);
+  const lineBox = await pg.evaluate(() => { const v = window.sonicPi.editor.view, l = v.state.doc.line(5), a = v.coordsAtPos(l.from + 12); return { x: a.left, y: (a.top + a.bottom) / 2 }; });
+  await pg.touchscreen.tap(lineBox.x, lineBox.y);
+  await pg.waitForTimeout(700);   // the code keyboard's own wait before it opens, had it been going to
+  const tapped = await pg.evaluate(() => { const v = window.sonicPi.editor.view, head = v.state.selection.main.head, line = v.state.doc.lineAt(head); v.contentDOM.blur(); const caret = v.dom.querySelector(".cm-cursor-primary"), cs = caret && getComputedStyle(caret);
+    return { line: line.number, mid: head > line.from && head < line.to, keyboard: document.body.classList.contains("kbd-open"), pane: document.body.dataset.drawer, caret: !!caret && cs.display !== "none" && cs.visibility !== "hidden" && caret.getBoundingClientRect().height > 4 }; });
+  const name = rows.names[0];
+  await pg.evaluate(() => document.querySelector("#docs-pane .sample-row .sample-insert").click());
+  await twoFrames(pg);
+  const put = await pg.evaluate(() => { const v = window.sonicPi.editor.view, lines = v.state.doc.toString().split("\n"), head = v.state.selection.main.head, at = v.coordsAtPos(head), room = v.scrollDOM.getBoundingClientRect();
+    return { lines: lines.slice(3, 7), caretLine: v.state.doc.lineAt(head).number, inView: !!at && at.top >= room.top - 1 && at.bottom <= room.bottom + 1, flashed: (CSS.highlights?.get("sp-flash")?.size ?? 0) > 0, pane: document.body.dataset.drawer }; });
+  check("a phone, a panel open: a tap in the code moves the place code will be inserted, with no keyboard over the panel, and the place stays marked when the code has not the focus; Insert puts the code on a line of its own under that line, in view and flashing",
+    tapped.line === 5 && tapped.mid && !tapped.keyboard && tapped.pane === "docs" && tapped.caret && put.lines.join("|") === `# four|# a line of several words|sample ${name}|# six` && put.caretLine === 6 && put.inView && put.flashed && put.pane === "docs", JSON.stringify({ tapped, put }));
+  // and with the panel shut a tap in the code brings the keyboard up as it always did
+  await pg.evaluate(() => document.querySelector('#drawer-rail [data-drawer="docs"]').click());
+  await settled(pg);
+  const again = await pg.evaluate(() => { const v = window.sonicPi.editor.view, a = v.coordsAtPos(v.state.doc.line(2).from + 3); return { x: a.left, y: (a.top + a.bottom) / 2 }; });
+  await pg.touchscreen.tap(again.x, again.y);
+  const up = await pg.waitForFunction(() => document.body.classList.contains("kbd-open"), null, { timeout: 5000 }).then(() => true).catch(() => false);
+  check("a phone, no panel open: a tap in the code brings the code keyboard up", up);
+  await pg.evaluate(() => window.sonicPi.keyboard.close());
+  // opts: a line each until tapped; the synth's name is not said again in its card's head
+  await openPane(pg, "docs");
+  await pg.evaluate(() => [...document.querySelectorAll("#docs-pane .docs-tabs button")].find((b) => /synths/i.test(b.textContent)).click());
+  await pg.waitForSelector("#docs-pane .opt-card", { timeout: 10000 }).catch(timedOut);
+  await settled(pg);
+  const optLook = () => pg.evaluate(() => { const cards = [...document.querySelectorAll("#docs-pane .opt-card")], title = document.querySelector("#docs-pane .qs-card-title")?.getBoundingClientRect();
+    return { n: cards.length, tallest: Math.max(...cards.map((c) => c.getBoundingClientRect().height)), first: cards[0].getBoundingClientRect().height, sameRow: (() => { const n = cards[0].querySelector(".opt-name").getBoundingClientRect(), d = cards[0].querySelector(".opt-default").getBoundingClientRect(); return Math.abs(n.top - d.top) < 8; })(), cardTitle: !!title && title.width > 2 && title.height > 2 }; });
+  const shut = await optLook();
+  await pg.evaluate(() => { const cards = [...document.querySelectorAll("#docs-pane .opt-card")]; cards.reduce((a, b) => (b.querySelector("p").scrollHeight > a.querySelector("p").scrollHeight ? b : a)).dataset.long = "1"; });
+  const longH = () => pg.evaluate(() => document.querySelector("#docs-pane .opt-card[data-long]").getBoundingClientRect().height);
+  const before = await longH();
+  await pg.evaluate(() => document.querySelector("#docs-pane .opt-card[data-long] p").click());
+  await twoFrames(pg);
+  const opened = await longH();
+  await pg.evaluate(() => document.querySelector("#docs-pane .opt-card[data-long] p").click());
+  await twoFrames(pg);
+  const closed = await longH();
+  check("a phone, a synth's docs: each opt is a line (name, default and range) and two lines of its words until tapped, which opens it, and again shuts it; the card's head does not say the synth's name again",
+    shut.n > 3 && shut.tallest <= 84 && shut.sameRow && !shut.cardTitle && opened > before + 10 && near(closed, before, 1), JSON.stringify({ shut, before, opened, closed }));
+  // the picker's list: a solid sheet over the screen, with a way to shut it; a page picked from it shows and shuts it
+  const sheetLook = () => pg.evaluate(() => { const side = [...document.querySelectorAll("#docs-pane .ic-side")].find((s) => s.classList.contains("open")), r = side?.getBoundingClientRect(), bg = side && getComputedStyle(side).backgroundColor, x = side?.querySelector(".ic-sheet-close");
+    const picker = [...document.querySelectorAll("#docs-pane .ic-fold")].find((f) => f.getBoundingClientRect().width > 0);
+    return { open: !!side, box: r && { top: r.top, left: r.left, right: r.right, bottom: r.bottom }, solid: !!bg && !/rgba\(.*, ?0(\.\d+)?\)$/.test(bg) && bg !== "transparent", close: x && { label: x.getAttribute("aria-label"), shown: x.getBoundingClientRect().width >= 28 }, vw: innerWidth, vh: innerHeight, picker: picker?.querySelector("span").textContent }; });
+  const pickerTap = () => pg.evaluate(() => [...document.querySelectorAll("#docs-pane .ic-fold")].find((f) => f.getBoundingClientRect().width > 0).click());
+  const at0 = await sheetLook();
+  await pickerTap(); await settled(pg);
+  const sheet = await sheetLook();
+  const picked = await pg.evaluate(() => { const items = [...document.querySelectorAll("#docs-pane .ic-side.open .docs-item")].filter((i) => i.getBoundingClientRect().height > 0); const it = items[3]; it.click(); return it.textContent.trim(); });
+  await settled(pg);
+  const after = await sheetLook();
+  await pickerTap(); await settled(pg);
+  await pg.evaluate(() => document.querySelector("#docs-pane .ic-side.open .ic-sheet-close")?.click());
+  await settled(pg);
+  const dismissed = await sheetLook();
+  check("a phone, the docs' picker: its list opens as a solid sheet over the screen with a button to shut it; a page picked from it is shown and the sheet goes; the button shuts it and changes nothing",
+    !at0.open && sheet.open && sheet.solid && sheet.box.top <= 12 && sheet.box.left <= 12 && sheet.box.right >= sheet.vw - 12 && sheet.box.bottom >= sheet.vh - 12 && !!sheet.close?.label && sheet.close.shown
+      && !after.open && after.picker === picked && !dismissed.open && dismissed.picker === picked, JSON.stringify({ sheet, picked, after: { open: after.open, picker: after.picker }, dismissed: { open: dismissed.open, picker: dismissed.picker } }));
+  check("a phone, the docs pane: no uncaught errors on the page", errors.length === 0, errors.slice(0, 3).join(" | "));
+  await ctx.close();
+};
+// ── An instrument's card on a narrow page: its controls given the room the card has ──
+// Nothing hangs out of the card or is cut short: every dial's name is whole, its number is under its ring (no ring
+// holds "10000", and a thumb on the ring hides what is in it), an FX's In row runs across the card with its switch
+// inside it, and its own dials and Out share a row that fills the card. The two faces are named, Basic | All, the
+// one showing lit, where a switch said "Basic" whether on or off.
+const cardChecks = async (browser) => {
+  const { ctx, pg, errors } = await appPage(browser, { ...devices["iPhone 15"] });
+  await openPane(pg, "docs");
+  await pg.waitForFunction(() => window.sonicPi.docs(), null, { timeout: 30000 });
+  const faceLook = () => pg.evaluate(() => {
+    const face = document.querySelector(".pg-card.fullscreen .pg-face") ?? document.querySelector("#docs-pane .pg-face"), card = face.getBoundingClientRect(), shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+    const out = (sel) => [...face.querySelectorAll(sel)].filter(shown).filter((e) => { const r = e.getBoundingClientRect(); return r.left < card.left - 1 || r.right > card.right + 1; }).map((e) => e.className.split(" ")[0]);
+    const dials = [...face.querySelectorAll(".dial")].filter(shown), row = (sel) => { const e = [...face.querySelectorAll(sel)].find(shown); const r = e?.getBoundingClientRect(); return r ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right } : null; };
+    const view = face.closest(".qs-card")?.querySelector(".pg-view") ?? document.querySelector(".pg-view");
+    return { basic: face.classList.contains("basic"), w: card.width, outside: out(".dial, .pg-region, .pg-universal, .pg-group, .pg-inputs, .pg-fx-on, .pg-keys, .pg-piano"),
+      cut: dials.filter((d) => { const l = d.querySelector(".dial-label"); return l && l.scrollWidth > l.clientWidth + 1; }).map((d) => d.querySelector(".dial-label").textContent),
+      cutNames: [...face.querySelectorAll(".pg-group-name, .pg-module-name")].filter(shown).filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent),
+      inRing: dials.filter((d) => { const v = d.querySelector(".dial-val")?.getBoundingClientRect(), ring = d.querySelector("svg")?.getBoundingClientRect(); return v && ring && v.height > 0 && v.top < ring.bottom - 1; }).length, dials: dials.length,
+      ring: dials[0] ? dials[0].querySelector("svg").getBoundingClientRect().width : 0,
+      inRow: row(".pg-region-in"), own: row(".pg-region-spare, .pg-region-core"), outRow: row(".pg-universal"), padL: parseFloat(getComputedStyle(face).paddingLeft),
+      view: view && { names: [...view.querySelectorAll("span")].filter(shown).map((sp) => { const cs = getComputedStyle(sp); return `${sp.textContent}${cs.backgroundColor !== "rgba(0, 0, 0, 0)" ? "*" : ""}`; }), checked: view.getAttribute("aria-checked") } };
+  });
+  const whole = (f) => f.outside.length === 0 && f.cut.length === 0 && f.cutNames.length === 0 && f.inRing === 0 && f.dials > 0 && f.ring >= 38;
+  const faces = {};
+  for (const [section, key] of [["synths", "bass_foundation"], ["fx", "echo"], ["fx", "bitcrusher"], ["fx", "autotuner"]]) {
+    await pg.evaluate(([section, key]) => window.sonicPi.docs().show(section, key), [section, key]);
+    await pg.waitForSelector("#docs-pane .pg-face .dial", { timeout: 10000 }).catch(timedOut);
+    await settled(pg);
+    faces[key] = await faceLook();
+  }
+  check("a phone, an instrument's Basic face: nothing hangs out of the card, every dial's name is whole and its number is under its ring, the rings a thumb's size",
+    Object.values(faces).every((f) => f.basic && whole(f)), JSON.stringify(Object.fromEntries(Object.entries(faces).map(([k, f]) => [k, { outside: f.outside, cut: f.cut, cutNames: f.cutNames, inRing: f.inRing, dials: f.dials, ring: f.ring }]))));
+  const rowsFill = (f) => !!f.inRow && !!f.own && !!f.outRow && f.inRow.right - f.inRow.left >= f.w - 2 * f.padL - 2 && near(f.own.top, f.outRow.top, 2) && near(f.own.bottom, f.outRow.bottom, 2) && f.inRow.bottom <= f.own.top + 1
+    && Math.max(f.own.right, f.outRow.right) - Math.min(f.own.left, f.outRow.left) >= f.w - 2 * f.padL - 2;
+  check("a phone, an FX's Basic face: In runs across the card; under it the effect's own dials and Out share a row, one height, that fills the card",
+    ["echo", "bitcrusher", "autotuner"].every((k) => rowsFill(faces[k])), JSON.stringify(Object.fromEntries(["echo", "bitcrusher", "autotuner"].map((k) => [k, { w: faces[k].w, inRow: faces[k].inRow, own: faces[k].own, outRow: faces[k].outRow }]))));
+  // Basic | All: both faces named, the one showing lit; a press changes face, and All on a phone is a screen of its own
+  await pg.evaluate(() => window.sonicPi.docs().show("fx", "echo"));
+  await settled(pg);
+  const basic = await faceLook();
+  await pg.evaluate(() => document.querySelector("#docs-pane .pg-view").click());
+  await pg.waitForSelector(".pg-face.fullscreen", { timeout: 5000 }).catch(timedOut);
+  await settled(pg);
+  await pg.waitForFunction(() => document.querySelector(".pg-view").getAnimations({ subtree: true }).length === 0, null, { timeout: 3000 }).catch(timedOut);
+  const all = await faceLook();
+  check("a phone, a card's faces: Basic | All, the one showing lit, and a press changes face", basic.view?.names.join(" ") === "Basic* All" && basic.view.checked === "true" && !all.basic && all.view?.names.join(" ") === "Basic All*" && all.view.checked === "false", JSON.stringify({ basic: basic.view, all: all.view }));
+  check("a phone, an FX's All face: nothing hangs out of the screen, every group's and dial's name is whole, each number under its ring, and In runs across the top",
+    whole(all) && !!all.inRow && all.inRow.right - all.inRow.left >= all.w - 2 * all.padL - 2, JSON.stringify({ outside: all.outside, cut: all.cut, cutNames: all.cutNames, inRing: all.inRing, dials: all.dials, w: all.w, inRow: all.inRow }));
+  await pg.evaluate(() => document.querySelector(".pg-view").click());
+  await settled(pg);
+  check("a phone, the cards: no uncaught errors on the page", errors.length === 0, errors.slice(0, 3).join(" | "));
+  await ctx.close();
+};
 for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].filter(([n]) => ENGINES.includes(n))) {
   engine = name;
   // Chromium wants telling that a page may make a sound unasked; WebKit has no such switch
@@ -326,6 +917,10 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     browser.newPage = async (...a) => { const p = await newPage(...a); await p.context().addInitScript(mute); return p; };
   }
   try {
+    if (ONLY === "layout") { await layoutChecks(browser); continue; }
+    if (ONLY === "panes") { await paneChecks(browser); continue; }
+    if (ONLY === "docs") { await docsChecks(browser); continue; }
+    if (ONLY === "cards") { await cardChecks(browser); continue; }
     // ── the app ──
     const page = await browser.newPage({ ...HTTPS, viewport: { width: 1400, height: 900 } });
     if (CPU_THROTTLE > 1 && name === "chromium") {
@@ -3022,31 +3617,15 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await ph.waitForFunction(() => window.sonicPi?.keys, null, { timeout: 60000 });
     // a visit as anyone makes it: the flight recorder off, taking no frames and no timer
     check("the flight recorder is off until it is asked for", await ph.evaluate(() => window.sonicPi.flight.recording === false && window.sonicPi.flight.latest() === null));
-    const apart = (a, b) => !(a && b && a.top < b.bottom && b.top < a.bottom && a.left < b.right && b.left < a.right);
     const complete = async () => {
       await ph.click('#input-dock .hg-button[data-skbtn="{tab}"]');
       await ph.waitForSelector(".cm-tooltip-autocomplete li[aria-selected]", { timeout: 10000 });
     };
-    // the detail pane under or over the list, never on the caret line, the list or the keyboard, wherever the caret is
-    for (const [where, before, after] of [["near the top", "", "\n".repeat(14)], ["low down", "\n".repeat(12), "\n"], ["in the middle", "\n".repeat(6), "\n".repeat(8)]]) {
-      await ph.evaluate(([code, anchor]) => { const v = window.sonicPi.editor.view; window.sonicPi.editor.setCode(code); v.dispatch({ selection: { anchor }, scrollIntoView: true }); v.focus(); window.sonicPi.keyboard.open(); }, [`${before}lin${after}`, before.length + 3]);
-      await ph.waitForSelector("#input-dock:not([hidden])");
-      await complete();
-      await ph.waitForSelector(".cm-completionInfo", { timeout: 10000 });
-      await ph.waitForTimeout(300);
-      const r = await ph.evaluate(() => {
-        const rect = (el) => { const b = el?.getBoundingClientRect(); return b ? { top: b.top, bottom: b.bottom, left: b.left, right: b.right } : null; };
-        const v = window.sonicPi.editor.view, c = v.coordsAtPos(v.state.selection.main.head);
-        return { list: rect(window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete > ul")), info: rect(window.sonicPi.editor.view.root.querySelector(".cm-completionInfo")), dock: rect(document.querySelector("#input-dock")),
-                 caret: c && { top: c.top, bottom: c.bottom, left: 0, right: innerWidth }, vw: innerWidth };
-      });
-      check(`on a phone the completion pane keeps off the caret line, the list and the keyboard (caret ${where})`,
-            !!r.info && apart(r.info, r.caret) && apart(r.info, r.list) && r.info.bottom <= r.dock.top && r.info.left >= 0 && r.info.right <= r.vw, JSON.stringify(r));
-      await ph.keyboard.press("Escape");
-    }
+    await ph.evaluate(() => { const v = window.sonicPi.editor.view; window.sonicPi.editor.setCode("lin"); v.dispatch({ selection: { anchor: 3 } }); v.focus(); window.sonicPi.keyboard.open(); });
+    await ph.waitForSelector("#input-dock:not([hidden])");
     // the code keyboard's arrows walk the list (once the list has settled: its source answers again after the first rows show)
     await complete();
-    await ph.waitForSelector(".cm-completionInfo", { timeout: 10000 });
+    await ph.waitForSelector(".cm-tooltip-autocomplete .cm-completionInfo", { state: "attached", timeout: 10000 });   // the row's docs, which arrive after its list (not shown until asked for, at this width)
     await ph.waitForTimeout(300);
     const selected = () => ph.evaluate(() => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete li[aria-selected]")?.textContent);
     const s0 = await selected();
@@ -3078,7 +3657,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     const lit = await ph.locator("#buffer-tabs .buffer-tab.active").getAttribute("data-idx");
     check("on a phone the buffers are pads across the foot, and a tap switches",
           !caretShown && pads === size && activeBuffer === 2 && lit === "2", `caret ${caretShown}, ${pads} pads of ${size}, active ${activeBuffer}, lit ${lit}`);
-    await footFloats(ph, "on a phone");
+    // (the foot is a row of its own under the code on a narrow page, not floating over it: layoutChecks)
     // a tap on the divider's chevron leaves neither it nor the bar lit: a touch screen keeps :hover on what was tapped,
     // so the highlight is only for a pointer that hovers (style.css, @media (hover: hover))
     {
@@ -3128,7 +3707,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       for (let i = 0; i < 10; i++) {
         looks.push(await ph.evaluate(() => {
           const host = document.getElementById("insight-pane"), root = host.shadowRoot, rect = (el) => el.getBoundingClientRect();
-          const tabs = rect(root.querySelector(".insight-views")), pause = rect(root.querySelector(".insight-pause")), head = rect(root.querySelector(".insight-head"));
+          const tabs = rect(root.querySelector(".insight-views")), pause = rect(root.querySelector(".insight-pause-seg")), head = rect(root.querySelector(".insight-head"));   // Pause in its own track, beside the tabs' track: the two tracks one height
           const box = rect(root.querySelector(".ptree-head")), canvas = rect(root.querySelector(".ptree-canvas canvas")), pane = rect(host);
           const counts = [...root.querySelectorAll(".ptree-n")].map((n) => Math.round(rect(n).right));
           // what is drawn: each node, and its label under it as wide as the tree draws it
@@ -3153,6 +3732,10 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     }
     check("no uncaught errors on the phone page", phoneErrors.length === 0, phoneErrors.slice(0, 3).join(" | "));
     await phone.close();
+    await layoutChecks(browser);
+    await paneChecks(browser);
+    await docsChecks(browser);
+    await cardChecks(browser);
   } finally {
     await browser.close();
   }

@@ -49,7 +49,7 @@ export function createQuickstart(root, data, hooks) {
 
   root.textContent = "";
   root.classList.add("qs");
-  const head = el("div", "qs-head");
+  const head = el("div", "tabs-head qs-head");
   const tabs = el("div", "seg qs-decks");
   // the carousel, in a deck: out (to the chips and the deck's intro), the deck's name, and its pages (the pill)
   const bar = el("div", "qs-bar");

@@ -6,8 +6,9 @@
 const el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 
 /** Wraps `side` (given .ic-side) in the strip, in its place if it is in a document, and returns the strip. */
-export function fold(side, label) {
+export function fold(side, label, { sheet = false } = {}) {
   const bar = el("div", "ic-fold-bar"), chip = el("button", "ic-fold");
+  if (sheet) bar.dataset.sheet = "";
   side.classList.add("ic-side");
   if (side.parentNode) side.replaceWith(bar);
   bar.append(chip, side);
@@ -23,7 +24,37 @@ export const adoptFold = (bar) => wire(bar);
 function wire(bar) {
   const chip = bar.querySelector(":scope > .ic-fold"), side = bar.querySelector(":scope > .ic-side");
   const label = chip.querySelector("span").textContent;
-  const set = (on) => { side.classList.toggle("open", on); bar.classList.toggle("open", on); chip.classList.toggle("open", on); chip.setAttribute("aria-expanded", String(on)); bar.dispatchEvent(new CustomEvent("fold", { detail: { open: on } })); };
+  // A fold marked a sheet (data-sheet), on a narrow page: its list opens over the screen, solid, with a button to shut
+  // it, where it would otherwise drop into what is left of its pane. In the top layer (a popover: the strip may be in
+  // a container, which holds a fixed box to itself), fitted to what shows of the screen, so it ends at the on-screen
+  // keyboard's top when that is up for the filter.
+  const narrow = window.matchMedia("(max-width: 760px)"), vv = window.visualViewport;
+  const fit = () => { side.style.setProperty("--sheet-top", `${(vv?.offsetTop ?? 0) + 8}px`); side.style.setProperty("--sheet-h", `${(vv?.height ?? window.innerHeight) - 16}px`); };
+  let closer = null;
+  const sheet = (on) => {
+    if (on && bar.dataset.sheet != null && narrow.matches && side.showPopover) {
+      if (!closer) {
+        closer = el("button", "ic-sheet-close");
+        closer.type = "button";
+        closer.setAttribute("aria-label", "Close");
+        closer.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>';
+        closer.addEventListener("click", (e) => { e.stopPropagation(); set(false); });
+      }
+      side.prepend(closer);
+      side.classList.add("ic-sheet");
+      side.popover = "manual";
+      side.showPopover();
+      fit();
+      vv?.addEventListener("resize", fit); vv?.addEventListener("scroll", fit);
+    } else if (side.classList.contains("ic-sheet")) {
+      vv?.removeEventListener("resize", fit); vv?.removeEventListener("scroll", fit);
+      if (side.matches(":popover-open")) side.hidePopover();
+      side.removeAttribute("popover");
+      side.classList.remove("ic-sheet");
+      closer.remove();
+    }
+  };
+  const set = (on) => { sheet(on); side.classList.toggle("open", on); bar.classList.toggle("open", on); chip.classList.toggle("open", on); chip.setAttribute("aria-expanded", String(on)); bar.dispatchEvent(new CustomEvent("fold", { detail: { open: on } })); };
   bar.foldLabel = label;
   bar.toggleFold = () => { set(!side.classList.contains("open")); watch(); };
   bar.closeFold = () => set(false);

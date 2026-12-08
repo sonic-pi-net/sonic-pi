@@ -8,7 +8,7 @@
 // buffer as it moves.
 import { autocompletion, startCompletion, completionStatus, currentCompletions, selectedCompletion, selectedCompletionIndex, setSelectedCompletion, acceptCompletion, closeCompletion } from "@codemirror/autocomplete";
 import { announce, Announcement } from "../announce.js";
-import { EditorView, ViewPlugin, showTooltip, tooltips, keymap } from "@codemirror/view";
+import { EditorView, ViewPlugin, showTooltip, tooltips, keymap, repositionTooltips } from "@codemirror/view";
 import { StateField, StateEffect, Prec } from "@codemirror/state";
 import { scanLineToCaret, caretAfterClosedValue, fuzzyMatch, tokenEndAtCaret, lineToContext, isCompleteWord } from "./context.js";
 import { synthAt } from "./api.js";
@@ -29,41 +29,42 @@ export function hideSlider(view) {
   return true;
 }
 
-// A phone (style.css's one-column layout): the detail pane cannot sit beside
-// the list, and CodeMirror's fallback tucks it under the selected row, over the
-// rest of the list. Here it goes under the whole list — or over it when there
-// is more room there — the width of the screen, as tall as the room allows.
-// Tooltips are kept to the editor's own box on a phone, so neither the list nor
-// the pane runs under the docked keyboard (keyboard.js) or the panel below.
-const PHONE = () => window.matchMedia("(max-width: 760px)").matches;
-const INFO_MARGIN = 8, INFO_GAP = 4;
+// The popup has two shapes, by the room the editor has (popupShape, below, says which on the editor: data-ac):
+//
+//   roomy   the editor at least ROOMY wide and tall: the chosen word's docs beside the list, as native's one box —
+//           no taller than half the editor, its docs no wider than 45% of it, so code is in view around it
+//   small   a phone, a short editor over an open panel, a window zoomed in: the list alone, five rows, with a head
+//           over it — a List | Docs switch and the chosen word's summary. Docs shows the word's docs in the list's
+//           place; they never cover the code unasked. Kept to the editor's own box, so it runs under neither the
+//           docked keyboard (keyboard.js) nor the panel below.
+const ROOMY = { width: 700, height: 440 };
+const small = (view) => view.dom.dataset.ac === "small";
+const INFO_MARGIN = 8;
+const PANE_MAX = 470;   // the tallest the docs are, where the editor has more than twice that
+// A size the roomy popup has been dragged to by the corner of its docs (popupShape): the docs' width and the list's
+// rows, kept from visit to visit. Within these bounds, whatever the editor's size has become since.
+const SIZE_KEY = "sp-ac-size", GRIP = 16;
+const SIZED = { rows: 3, width: 220, ofWidth: 0.6, ofHeight: 0.5 };
+const keptSize = {
+  get: () => { try { const s = JSON.parse(localStorage.getItem(SIZE_KEY)); return s && s.w > 0 && s.rows > 0 ? { w: s.w, rows: s.rows } : null; } catch { return null; } },
+  set: (s) => { try { if (s) localStorage.setItem(SIZE_KEY, JSON.stringify(s)); else localStorage.removeItem(SIZE_KEY); } catch {} },
+};
 
 function tooltipSpace(view) {
   const doc = view.dom.ownerDocument.documentElement;
-  if (!PHONE()) return { top: 0, left: 0, bottom: doc.clientHeight, right: doc.clientWidth };
+  if (!small(view)) return { top: 0, left: 0, bottom: doc.clientHeight, right: doc.clientWidth };
   const r = view.scrollDOM.getBoundingClientRect();
   return { top: r.top, left: 0, bottom: r.bottom, right: doc.clientWidth };
 }
 
 function positionInfo(view, list, option, info, space, tooltip) {
+  // small: the docs are a part of the box, in the list's place when asked for: laid out by the stylesheet, not placed
+  if (small(view)) { tooltip.style.minWidth = tooltip.style.minHeight = ""; return { style: "", class: "sp-cinfo-inline" }; }
   const listH = list.bottom - list.top, listW = list.right - list.left;
   const scaleY = listH / tooltip.offsetHeight, scaleX = listW / tooltip.offsetWidth;
   const infoW = info.right - info.left, infoH = info.bottom - info.top;
-  if (PHONE()) {
-    // the band the pane keeps clear of: the list and the line being typed on (the list
-    // hangs off that line, so a pane stopping at the list's edge would cover it)
-    const caret = view.coordsAtPos(view.state.selection.main.head);
-    const bandTop = Math.min(list.top, caret?.top ?? list.top), bandBottom = Math.max(list.bottom, caret?.bottom ?? list.bottom);
-    const below = space.bottom - bandBottom, above = bandTop - space.top;
-    const under = below >= Math.min(infoH, 120) || below >= above;
-    const height = Math.max(72, (under ? below : above) - INFO_MARGIN - INFO_GAP);
-    const offset = under ? bandBottom - list.top : list.bottom - bandTop;
-    const left = space.left + INFO_MARGIN - list.left, width = space.right - space.left - 2 * INFO_MARGIN;
-    return {
-      style: `${under ? "top" : "bottom"}: ${(offset + INFO_GAP) / scaleY}px; left: ${left / scaleX}px; width: ${width / scaleX}px; max-width: none; max-height: ${height / scaleY}px`,
-      class: under ? "sp-cinfo-below" : "sp-cinfo-above",
-    };
-  }
+  const paneMax = Math.min(PANE_MAX, view.dom.clientHeight / 2);
+  const widest = view.dom.hasAttribute("data-ac-sized") ? parseFloat(view.dom.style.getPropertyValue("--ac-info-w")) || 400 : 400;
   // CodeMirror's own placement (autocomplete's defaultPositionInfo, which it does not export):
   // beside the list on whichever side has the room, else narrow, under or over the selected row
   let left = false, narrow = false, side = "top", offset, maxWidth;
@@ -71,7 +72,7 @@ function positionInfo(view, list, option, info, space, tooltip) {
   if (spaceRight < Math.min(infoW, spaceLeft)) left = true;
   if (infoW <= (left ? spaceLeft : spaceRight)) {
     offset = -2;   // native's: one box with the list — the pane's top on the list's top border, its height the list's (below), so the two tops are one line
-    maxWidth = Math.min(400, left ? spaceLeft : spaceRight);
+    maxWidth = Math.min(widest, left ? spaceLeft : spaceRight);
   } else {
     narrow = true;
     maxWidth = Math.min(400, space.right - list.left - 30);
@@ -95,7 +96,7 @@ function positionInfo(view, list, option, info, space, tooltip) {
     const box = tooltip.getBoundingClientRect();
     const below = space.bottom - box.bottom, above = box.top - space.top;
     const under = below >= Math.min(natural, 240) || below >= above;
-    const h = Math.min(natural, 470, (under ? below : above) - INFO_MARGIN);
+    const h = Math.min(natural, paneMax, (under ? below : above) - INFO_MARGIN);
     // placed from the box's inside: its sides on the box's sides, its top border lying on the box's bottom one
     return {
       style: `${under ? "top" : "bottom"}: ${(box.height - 2 * bw) / scaleY}px; left: ${-bw / scaleX}px; width: ${box.width / scaleX}px; max-width: none; height: ${h / scaleY}px; max-height: none`,
@@ -103,14 +104,10 @@ function positionInfo(view, list, option, info, space, tooltip) {
     };
   }
   tooltip.style.minWidth = "";
-  // beside the list, as native's one box: the two the same height — the taller of the list and the pane (the pane's
-  // own capped, then scrolling) — the list stretched to it when the pane is the taller
-  if (!narrow) {
-    const h = Math.max(listH, Math.min(natural, 470));
-    tooltip.style.minHeight = `${h / scaleY}px`;
-    return { style: `${side}: ${offset / scaleY}px; max-width: ${maxWidth / scaleX}px; height: ${h / scaleY}px; max-height: none`, class: "cm-completionInfo-" + (left ? "left" : "right") };
-  }
   tooltip.style.minHeight = "";
+  // beside the list, as native's one box: the pane the box's own height, whichever row is chosen (the box has a least
+  // height and the list a greatest, style.css: neither moves as the selection does), its words scrolling within it
+  if (!narrow) return { style: `${side}: ${offset / scaleY}px; max-width: ${maxWidth / scaleX}px; height: ${listH / scaleY}px; max-height: none`, class: "cm-completionInfo-" + (left ? "left" : "right") };
   return {
     style: `${side}: ${offset / scaleY}px; max-width: ${maxWidth / scaleX}px`,
     class: "cm-completionInfo-" + (narrow ? "right-narrow" : left ? "left" : "right"),
@@ -145,6 +142,10 @@ const miniButton = (label, onClick, tip = null) => {
  * prunes its pane from the accessibility tree too): the row itself says the
  * name, kind and summary, and Ctrl+I reads the doc (completionDocText).
  */
+// A row's title, over its docs and in the small popup's head: its summary in lower case (an acronym keeps its
+// capitals: "MIDI note on"); a note's number and name; an opt's own name
+const titleFor = (it) => (it.kind === "note" ? `${it.text}  ·  ${it.summary}` : it.kind === "opt" ? it.text : (it.summary || it.text).replace(/\b[A-Z](?=[a-z]+\b)/g, (c) => c.toLowerCase()));
+
 function detailFor(it, hooks) {
   // A cue has no documentation: its name is already the row, and repeating it in the panel says nothing. What is
   // worth knowing is what it last carried, so that is the panel — and where there is nothing to say, there is no
@@ -159,13 +160,11 @@ function detailFor(it, hooks) {
   }
   const root = el("div", "sp-cinfo");
   // an opt's summary is its doc's first sentence (api.js optSummary), which the doc below says: its title is its name
-  const title = it.kind === "note" ? `${it.text}  ·  ${it.summary}` : it.kind === "opt" ? it.text : (it.summary || it.text);
-  root.appendChild(el("div", "sp-cinfo-title", title));
+  root.appendChild(el("div", "sp-cinfo-title", titleFor(it)));
   const web = hooks.webSupport?.(it.text);   // a function the web build does not have: said before anything else
   if (web) root.appendChild(el("p", "doc-unsupported sp-cinfo-web", `${web.kind === "never" ? "Never on the web" : "Not on the web yet"}: ${web.reason}.`));
   if (it.usage) {
     const card = el("div", "sp-cinfo-usage");
-    card.style.setProperty("--chars", Math.max(...String(it.usage).split("\n").map((l) => l.length), 1));   // its longest line: the code sized to fit it (style.css)
     card.appendChild(renderCode(it.usage));
     root.appendChild(card);
   }
@@ -194,6 +193,7 @@ function detailFor(it, hooks) {
     root.appendChild(piano({ from: 48, to: 71, onKey: (n) => hooks.playNote?.(n, { fx: name }) }));
     actions.appendChild(miniButton("Docs", () => hooks.showDocs?.(it.text, "fx"), "Open the help pane for this entry"));
   } else if (it.kind === "sample") {
+    actions.classList.add("sp-cinfo-listen");   // kept under the small popup's list (style.css): each sample heard without leaving the list
     actions.appendChild(miniButton("▶ Play", () => hooks.playSample?.(it.text.replace(/^:/, "")), "Play this sample"));
   } else if (it.kind === "range") {
     const bar = el("div", "sp-rangebar");
@@ -340,6 +340,228 @@ const notePiano = ViewPlugin.fromClass(class {
     const insert = String(n);
     view.dispatch({ changes: { from: head - word.length, to: head, insert }, selection: { anchor: head - word.length + insert.length }, userEvent: "input.complete" });
     closeCompletion(view);
+  }
+});
+
+// The popup's shape and what follows from it (the two shapes are described at the head of this file).
+//
+// Its shape is said on the editor (data-ac) from the editor's own size, with the greatest number of rows the roomy
+// list shows (--ac-rows: half the editor's height at most, whole rows) and the docs' greatest width (--ac-info-w).
+//
+// The small popup's head: a List | Docs switch and the chosen word's title. Docs puts the word's docs where the list
+// was, as wide as there is room for to the right of where the box already stands and no taller than the room on the
+// side of the line it is on, so the box, and the switch in it, stay where they were; a popup that opens over the line
+// has its head at its foot, against the line. The change is eased (the box's size, the new part sliding in) unless
+// motion is reduced. A list typed into again is the list.
+//
+// One highlight, the pointer's or the keys', whichever moved last (a menu's way, and a command palette's):
+//   - a pointer that moves onto a row lights it at once; the selection, and so the docs, follow after INTENT ms on
+//     that row, so a sweep down the list does not run through every row's docs
+//   - only a pointer that moves counts: a list that opens under a resting one is as it would be with none
+//   - heading for the docs across other rows (inside the triangle from where the pointer was to the pane's near
+//     corners) does not take the highlight with it, unless the pointer then rests on a row for AIM ms
+//   - an arrow key moves the highlight on from where it is, and the pointer is ignored until it moves again
+//   - Return or Tab while a pointed row is still waiting selects it first: the row lit is the row taken
+const INTENT = 90, AIM = 300, LIST_ROWS = 5, DOCS_WIDTH = 360, DOCS_HEIGHT = 300;
+const inTriangle = (p, a, b, c) => {
+  const side = (u, v, w) => (u.x - w.x) * (v.y - w.y) - (v.x - w.x) * (u.y - w.y), d1 = side(p, a, b), d2 = side(p, b, c), d3 = side(p, c, a);
+  return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+};
+const popupShape = ViewPlugin.fromClass(class {
+  constructor(view) {
+    this.view = view;
+    this.head = null; this.docs = false;                                         // the small popup's head, and whether its docs are showing
+    this.pointed = null; this.timer = 0; this.last = null; this.anchor = null;   // the row the pointer lit, its wait, where the pointer was, where it set off from
+    this.size = keptSize.get(); this.drag = null;                                // a size the roomy popup was dragged to, and a drag of its grip under way
+    this.fit = new ResizeObserver(() => this.measure());
+    this.fit.observe(view.dom);
+    this.measure();
+    this.onMove = (e) => { if (this.drag) return; this.hot(e); this.moved(e); };
+    this.onDown = (e) => { if (e.button === 0 && this.grip(e)) { e.preventDefault(); e.stopPropagation(); this.grab(e); } };   // the code keeps the keys
+    this.onTwice = (e) => { if (this.grip(e)) { e.preventDefault(); e.stopPropagation(); this.resize(null); keptSize.set(null); } };
+    this.onDrag = (e) => this.dragged(e);
+    this.onDrop = () => this.drop();
+    view.dom.addEventListener("mousedown", this.onDown, true);
+    view.dom.addEventListener("dblclick", this.onTwice, true);
+    this.onAway = (e) => { if (this.drag) return; if (!e.composedPath().includes(view.dom)) { this.last = { x: e.clientX, y: e.clientY }; this.anchor = null; this.unpoint(); } };
+    this.onKey = (e) => { if (this.pointed && (e.key === "Enter" || e.key === "Tab")) this.follow(); else this.unpoint(); };
+    view.dom.addEventListener("mousemove", this.onMove);
+    view.dom.ownerDocument.addEventListener("mousemove", this.onAway, true);
+    view.dom.addEventListener("keydown", this.onKey, true);   // before the list's own keys: Return takes the row the pointer lit
+  }
+  destroy() {
+    this.fit.disconnect();
+    clearTimeout(this.timer);
+    this.view.dom.removeEventListener("mousemove", this.onMove);
+    this.view.dom.ownerDocument.removeEventListener("mousemove", this.onAway, true);
+    this.view.dom.removeEventListener("keydown", this.onKey, true);
+    this.view.dom.removeEventListener("mousedown", this.onDown, true);
+    this.view.dom.removeEventListener("dblclick", this.onTwice, true);
+    this.drop();
+    this.head?.remove();
+  }
+  update(u) {
+    if (u.geometryChanged) this.measure();   // the code's size changed: the rows are other heights
+    if (u.docChanged && this.docs) this.show(false, false);
+    if (u.docChanged || u.selectionSet || u.transactions.length) this.view.requestMeasure({ read: () => null, write: () => this.sync() });
+  }
+  tip() { return this.view.dom.querySelector(".cm-tooltip-autocomplete"); }
+  measure() {
+    const dom = this.view.dom, w = dom.clientWidth, h = dom.clientHeight;
+    if (!w || !h) return;
+    const shape = w >= ROOMY.width && h >= ROOMY.height ? "roomy" : "small";
+    const row = parseFloat(getComputedStyle(dom).fontSize) * 1.3 + 10;   // a roomy row: the code's line and its padding (style.css)
+    const within = (n, lo, hi) => Math.max(lo, Math.min(n, Math.max(lo, hi))), kept = shape === "roomy" ? this.size : null;
+    const rows = String(kept ? within(kept.rows, SIZED.rows, Math.floor(h * SIZED.ofHeight / row)) : Math.max(3, Math.floor(Math.min(PANE_MAX, h / 2) / row)));
+    const width = `${Math.round(kept ? within(kept.w, SIZED.width, w * SIZED.ofWidth) : w * 0.45)}px`;
+    this.row = row;
+    if (dom.hasAttribute("data-ac-sized") !== !!kept) dom.toggleAttribute("data-ac-sized", !!kept);
+    if (dom.dataset.ac !== shape) { dom.dataset.ac = shape; if (shape === "roomy" && this.docs) this.show(false, false); }
+    if (dom.style.getPropertyValue("--ac-rows") !== rows) dom.style.setProperty("--ac-rows", rows);
+    if (dom.style.getPropertyValue("--ac-info-w") !== width) dom.style.setProperty("--ac-info-w", width);
+  }
+  // The grip: the outer bottom corner of the docs, where they stand beside the list (style.css draws it). It is a
+  // corner of the docs' own box and no element, so the docs CodeMirror makes anew for each row need nothing added.
+  grip(e) {
+    if (this.view.dom.dataset.ac !== "roomy") return null;
+    const pane = this.tip()?.querySelector(":scope > .cm-completionInfo:is(.cm-completionInfo-right, .cm-completionInfo-left)");
+    if (!pane) return null;
+    const r = pane.getBoundingClientRect(), right = pane.classList.contains("cm-completionInfo-right");
+    const near = e.clientY <= r.bottom && e.clientY >= r.bottom - GRIP && (right ? e.clientX <= r.right && e.clientX >= r.right - GRIP : e.clientX >= r.left && e.clientX <= r.left + GRIP);
+    return near ? { pane, out: right ? 1 : -1 } : null;
+  }
+  hot(e) {
+    const at = this.grip(e), was = this.hotPane;
+    if (was && was !== at?.pane) was.classList.remove("sp-ac-grip-hot");
+    if (at) at.pane.classList.add("sp-ac-grip-hot");
+    this.hotPane = at?.pane ?? null;
+  }
+  grab(e) {
+    const at = this.grip(e), tip = this.tip(), doc = this.view.dom.ownerDocument;
+    this.unpoint();
+    this.drag = { x: e.clientX, y: e.clientY, out: at.out, w: at.pane.getBoundingClientRect().width, h: tip.getBoundingClientRect().height };
+    this.view.dom.classList.add("sp-ac-sizing");
+    doc.addEventListener("mousemove", this.onDrag, true);
+    doc.addEventListener("mouseup", this.onDrop, true);
+  }
+  dragged(e) {
+    const d = this.drag;
+    if (!d) return;
+    e.preventDefault();
+    this.resize({ w: Math.round(d.w + d.out * (e.clientX - d.x)), rows: Math.round((d.h + e.clientY - d.y) / this.row) });
+  }
+  drop() {
+    if (!this.drag) return;
+    const doc = this.view.dom.ownerDocument;
+    doc.removeEventListener("mousemove", this.onDrag, true);
+    doc.removeEventListener("mouseup", this.onDrop, true);
+    this.view.dom.classList.remove("sp-ac-sizing");
+    this.drag = null;
+    // what is kept is what the popup took, within its bounds: not how far past them the pointer went
+    if (this.size) keptSize.set(this.size = { w: parseFloat(this.view.dom.style.getPropertyValue("--ac-info-w")), rows: +this.view.dom.style.getPropertyValue("--ac-rows") });
+  }
+  // a size for the roomy popup (null: the one it works out for itself), and the popup laid out again to it
+  resize(size) {
+    this.size = size;
+    this.measure();
+    repositionTooltips(this.view);
+  }
+  // the head, in the popup that is up: made when the popup is, its title the chosen row's
+  sync() {
+    const view = this.view, tip = this.tip();
+    if (!tip || completionStatus(view.state) !== "active") { this.head = null; this.docs = false; return; }
+    if (!this.head || this.head.parentNode !== tip) {
+      this.docs = false;
+      const head = this.head = el("div", "sp-ac-head"), sw = el("div", "sp-ac-switch");
+      sw.setAttribute("role", "group");   // two pressed-or-not buttons (not tabs: CodeMirror finds the chosen row as the popup's first [aria-selected])
+      sw.append(el("i"));   // the thumb that slides under the chosen one
+      for (const [id, label] of [["list", "List"], ["docs", "Docs"]]) {
+        const b = el("button", null, label);
+        b.type = "button"; b.tabIndex = -1; b.dataset.view = id;
+        b.setAttribute("aria-pressed", String(id === "list"));
+        sw.append(b);
+      }
+      head.append(sw, el("span", "sp-ac-title"));
+      head.addEventListener("mousedown", (e) => { e.preventDefault(); e.stopPropagation(); });   // the editor keeps its focus and its caret, and the popup stays
+      head.addEventListener("click", (e) => { const b = e.target.closest?.("button"); this.show(b ? b.dataset.view === "docs" : !this.docs); });   // a segment says which; anywhere else on the head changes it
+      tip.prepend(head);
+    }
+    const chosen = selectedCompletion(view.state), title = this.head.lastChild, says = chosen?.data ? titleFor(chosen.data) : "";
+    if (title.textContent !== says) title.textContent = says;
+    const none = !chosen?.info;   // a plain note has no docs of its own: nothing for Docs to show
+    if (this.head.firstChild.hasAttribute("data-off") !== none) this.head.firstChild.toggleAttribute("data-off", none);
+    if (none && this.docs) this.show(false, false);
+  }
+  // the small popup's docs in the list's place, or the list back
+  show(docs, eased = true) {
+    const view = this.view, tip = this.tip();
+    docs = !!(docs && tip && small(view) && !this.head?.firstChild.hasAttribute("data-off"));
+    if (docs === this.docs) return;
+    this.docs = docs;
+    if (!tip) return;
+    const first = tip.getBoundingClientRect(), list = tip.querySelector(":scope > ul").getBoundingClientRect();
+    if (docs) {
+      const room = view.scrollDOM.getBoundingClientRect(), above = tip.classList.contains("cm-tooltip-above");
+      const side = (above ? first.bottom - room.top : room.bottom - first.top) - INFO_MARGIN - (first.height - list.height);   // what the line's side of the editor has for the docs, the head and the box's edges taken off
+      tip.style.setProperty("--ac-docs-w", `${Math.max(first.width, Math.min(DOCS_WIDTH, view.dom.ownerDocument.documentElement.clientWidth - INFO_MARGIN - first.left))}px`);
+      tip.style.setProperty("--ac-docs-h", `${Math.max(list.height, Math.min(DOCS_HEIGHT, side))}px`);
+    }
+    tip.classList.toggle("sp-ac-docs", docs);
+    for (const b of tip.querySelectorAll(".sp-ac-switch button")) b.setAttribute("aria-pressed", String((b.dataset.view === "docs") === docs));
+    const last = tip.getBoundingClientRect(), over = tip.classList.contains("cm-tooltip-above"), top = parseFloat(tip.style.top);
+    // a popup over its line stays against the line: its top moved by what its height changed (CodeMirror places it
+    // there itself at its next measure, a moment later)
+    if (over && !Number.isNaN(top)) tip.style.top = `${top + first.height - last.height}px`;
+    const page = view.dom.ownerDocument, still = page.body.classList.contains("reduce-motion") || page.defaultView.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!eased || still) return;
+    // the box's height is its contents', so it is eased by what bounds it: a growing box by its greatest height, a
+    // shrinking one by room under its contents that closes up. (Not a popup over its line: CodeMirror moves that one
+    // as its height changes, and the two would pull against each other.)
+    const grows = last.height >= first.height, ease = "cubic-bezier(0.25, 1, 0.35, 1)";
+    if (!over) tip.animate([
+      { width: `${first.width}px`, ...(grows ? { maxHeight: `${first.height}px` } : { paddingBottom: `${first.height - last.height}px` }) },
+      { width: `${last.width}px`, ...(grows ? { maxHeight: `${last.height}px` } : { paddingBottom: "0px" }) },
+    ], { duration: 280, easing: ease });
+    tip.querySelector(docs ? ":scope > .cm-completionInfo" : ":scope > ul")?.animate([{ opacity: 0, transform: `translateX(${docs ? 18 : -18}px)` }, { opacity: 1, transform: "none" }], { duration: 260, easing: ease });
+  }
+  // ── the pointer's highlight ──
+  unpoint() {
+    clearTimeout(this.timer); this.timer = 0;
+    this.pointed?.classList.remove("sp-ac-point");
+    this.pointed?.closest(".cm-tooltip-autocomplete")?.classList.remove("sp-ac-pointing");
+    this.pointed = null;
+  }
+  // the selection follows the pointed row
+  follow() {
+    const li = this.pointed, view = this.view;
+    if (!li) return;
+    const index = Number(li.id.slice(li.id.lastIndexOf("-") + 1));   // CodeMirror's own name for the row: the list's id, then its place among the options
+    if (li.isConnected && completionStatus(view.state) === "active" && index < currentCompletions(view.state).length) view.dispatch({ effects: setSelectedCompletion(index) });
+    this.unpoint();
+  }
+  point(li, wait) {
+    if (li === this.pointed) return;
+    this.unpoint();
+    if (li.hasAttribute("aria-selected")) return;
+    this.pointed = li;
+    li.classList.add("sp-ac-point");
+    li.closest(".cm-tooltip-autocomplete").classList.add("sp-ac-pointing");
+    this.timer = setTimeout(() => this.follow(), wait);
+  }
+  moved(e) {
+    const at = { x: e.clientX, y: e.clientY }, was = this.last;
+    this.last = at;
+    if (was && at.x === was.x && at.y === was.y) return;   // the list came up, or scrolled, under a pointer that is still
+    if (!was) return;                                      // the first place the pointer is known to be: not yet a move
+    const li = e.target.closest?.(".cm-tooltip-autocomplete > ul > li[role=option]");
+    if (!li) { if (e.target.closest?.(".cm-completionInfo")) this.unpoint(); return; }   // in the docs: they stay the row's they are
+    const pane = li.closest(".cm-tooltip-autocomplete").querySelector(":scope > .cm-completionInfo:is(.cm-completionInfo-right, .cm-completionInfo-left)")?.getBoundingClientRect();
+    if (pane && this.anchor && Math.abs(at.x - this.anchor.x) > 4) {
+      const x = pane.left > at.x ? pane.left : pane.right;
+      if (inTriangle(at, this.anchor, { x, y: pane.top - 40 }, { x, y: pane.bottom + 40 })) return this.point(li, AIM);
+    }
+    this.anchor = at;
+    this.point(li, INTENT);
   }
 });
 
@@ -611,5 +833,6 @@ export function completionExtensions(api, hooks = {}) {
     speakSelection,
     hideList,
     notePiano,
+    popupShape,
   ];
 }

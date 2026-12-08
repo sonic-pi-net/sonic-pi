@@ -11,10 +11,29 @@
 /* A tap is a tap: no control waits to see whether it was half of a double-tap, and none zooms the page when tapped twice
    quickly (Safari's double-tap zoom, over Play pressed again and again). Pinching still zooms. */
 button, a, [role="button"], .hg-button, label, summary { touch-action: manipulation; }
-/* the chips' one size: the docs pane's tabs, the bar's, the cards' (the big site buttons and mini buttons size themselves) */
-.seg button, .ic-tab { padding: 4px 12px; font: 600 var(--t-ui) var(--prose-font); white-space: nowrap; }   /* font: its line-height normal too */
+/* Three controls, each its own look:
+     .seg          a switch: one of several views or values chosen (the docs' tabs, Log | Cues, the Threads views, the
+                   Info pages, a preference's choices). A track, the chosen one a filled pill. One button alone in a
+                   track is a toggle (Pause): lit while on.
+     .sp-mini-btn  a button that does something (play, insert, copy, clear)
+     .ic-tab       the top bar's chips
+   so a row of views is never mistaken for a list to pick from or a thing to press. */
+.seg { display: inline-flex; flex-wrap: nowrap; gap: 0; max-width: 100%; padding: 2px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--WindowForeground) 12%, transparent); }
+.seg button {
+  min-width: 44px; padding: 3px 11px; border: none; border-radius: var(--r-pill); background: none; color: var(--mutedForeground);
+  font: 700 var(--t-label)/1.4 var(--prose-font); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+@media (hover: hover) { .seg button:not(.active):hover { color: var(--WindowForeground); } }
+.seg button:focus-visible { outline: 2px solid var(--HoverButton); outline-offset: 1px; }
+.seg button.active { background: var(--HighlightedBackground); color: var(--accentContrastText); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
+@media (hover: hover) { .seg button.active:hover { background: var(--filledHover); } }
+.seg button.active:active { background: var(--PressedButton); }
+@media (prefers-reduced-motion: reduce) { .seg button { transition: none; } }
+/* the chips' one size: the bar's (the big site buttons and mini buttons size themselves) */
+.ic-tab { padding: 4px 12px; font: 600 var(--t-ui) var(--prose-font); white-space: nowrap; }   /* font: its line-height normal too */
 .sp-mini-btn { padding: 3px 10px; font: 600 var(--t-small) var(--prose-font); white-space: nowrap; }   /* the same chip, small: the docs pane's play, insert and copy */
-.seg button, .ic-tab, .sp-mini-btn, .site-body .button {
+.ic-tab, .sp-mini-btn, .site-body .button {
   border: 2px solid var(--Button); border-radius: var(--r-m); background: none; color: var(--WindowForeground);
   font-weight: 600; text-decoration: none; cursor: pointer; box-shadow: none; text-shadow: none;
   transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
@@ -22,30 +41,30 @@ button, a, [role="button"], .hg-button, label, summary { touch-action: manipulat
 /* hovered (only where there is a pointer that hovers: a finger leaves a tapped chip "hovered" on iOS, and the tab
    just chosen would stay in the hover colour instead of the selected one) and focused from the keyboard */
 @media (hover: hover) {
-  .seg button:hover, .ic-tab:hover, .sp-mini-btn:hover { border-color: var(--HoverButton); color: var(--HoverButton); background: none; outline: none; }
+  .ic-tab:hover, .sp-mini-btn:hover { border-color: var(--HoverButton); color: var(--HoverButton); background: none; outline: none; }
 }
-.seg button:focus-visible, .ic-tab:focus-visible, .sp-mini-btn:focus-visible { border-color: var(--HoverButton); color: var(--HoverButton); background: none; outline: none; }
-.seg button:active, .ic-tab:active, .sp-mini-btn:active { border-color: var(--PressedButton); color: var(--PressedButton); }
+.ic-tab:focus-visible, .sp-mini-btn:focus-visible { border-color: var(--HoverButton); color: var(--HoverButton); background: none; outline: none; }
+.ic-tab:active, .sp-mini-btn:active { border-color: var(--PressedButton); color: var(--PressedButton); }
 /* filled: the primary and the selected */
-.seg button.active, .ic-tab.active, .sp-mini-btn.primary, .site-body .button {
+.ic-tab.active, .sp-mini-btn.primary, .site-body .button {
   background: var(--HighlightedBackground); border-color: var(--HighlightedBackground); color: var(--accentContrastText) !important;
 }
 /* a filled one hovered: the hover colour, a step toward the text's colour (lighter on a dark theme, darker on a light
    one). The step is what shows where a theme's hover colour is its accent itself (Mild Dark, Signal): there the plain
    hover colour is the fill it already has, and nothing changed under the pointer. */
 @media (hover: hover) {
-  .seg button.active:hover, .ic-tab.active:hover, .sp-mini-btn.primary:hover, .site-body .button:hover {
+  .ic-tab.active:hover, .sp-mini-btn.primary:hover, .site-body .button:hover {
     background: var(--filledHover); border-color: var(--filledHover); color: var(--accentContrastText) !important; filter: none; transform: none;
   }
 }
-.seg button.active:focus-visible, .ic-tab.active:focus-visible, .sp-mini-btn.primary:focus-visible, .site-body .button:focus-visible {
+.ic-tab.active:focus-visible, .sp-mini-btn.primary:focus-visible, .site-body .button:focus-visible {
   background: var(--filledHover); border-color: var(--filledHover); color: var(--accentContrastText) !important; filter: none; transform: none;
 }
 :root, :host { --filledHover: color-mix(in srgb, var(--HoverButton) 62%, var(--WindowForeground)); }
 /* and a page's button, the thing a page asks its reader to press, has a ring round it too */
 @media (hover: hover) { .site-body .button:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--HoverButton) 45%, transparent); } }
 .site-body .button:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--HoverButton) 45%, transparent); }
-.seg button.active:active, .ic-tab.active:active, .sp-mini-btn.primary:active, .site-body .button:active {
+.ic-tab.active:active, .sp-mini-btn.primary:active, .site-body .button:active {
   background: var(--PressedButton); border-color: var(--PressedButton); box-shadow: none; transform: none;
 }
 

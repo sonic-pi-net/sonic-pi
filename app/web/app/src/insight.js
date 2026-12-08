@@ -172,7 +172,7 @@ export function createInsight(root, hooks) {
 
   root.textContent = "";
   root.classList.add("insight");
-  const head = el("div", "insight-head");
+  const head = el("div", "tabs-head insight-head");
   // Three views of one program: its processes (the thread tree, as it stands),
   // its timeline (what each thread did, as it happened) and its piano roll
   // (the notes it played).
@@ -205,7 +205,7 @@ export function createInsight(root, hooks) {
     windows.appendChild(b);
   }
   // Pause holds every view where it is — the tree's rows, the timeline's clock, the roll — to explore it. A toggle,
-  // the size of the chips beside it: lit while it holds, its name the same either way. A phone shows its icon alone
+  // a track of its own the height of the switch beside it: lit while it holds, its name the same either way. A phone shows its icon alone
   // (style.css), and its name is still said
   let frozenRows = null;
   const pauseSeg = el("div", "seg insight-pause-seg");
@@ -225,8 +225,8 @@ export function createInsight(root, hooks) {
   pauseSeg.appendChild(pause);
   // Clear drops the record every view has drawn, which cannot be brought back: at the far end, after the legend,
   // away from the controls that are only ways of looking, quieter than they are, and it asks twice (ui/ask-twice.js)
-  const clearSeg = el("div", "seg insight-clear-seg");
-  const clear = el("button", "insight-clear");
+  const clearSeg = el("div", "insight-clear-seg");
+  const clear = el("button", "sp-mini-btn insight-clear");   // a button that does something, not one of the switch's views
   clear.type = "button";
   clear.innerHTML = `${icon("trash")}<span class="ask-label">Clear</span>`;
   clear.title = "Clear what every view has drawn so far: it cannot be brought back";

@@ -218,7 +218,7 @@ export function installTooltips(root = document.body) {
     target.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
     if (!target.hasAttribute("tabindex")) target.tabIndex = -1;
     target.focus({ preventScroll: true });
-    target.classList.remove("tip-landed"); void target.offsetWidth; target.classList.add("tip-landed");   // where it went, lit a moment
+    target.classList.remove("tip-landed"); void target.offsetWidth; target.classList.add("tip-landed"); if (target.classList.contains("opt-card")) target.classList.add("open");   // where it went, lit a moment
   });
   // A scroll puts the tip away only when it moves what the tip is for: the page, or a box the control is in. Every
   // other box scrolling is nothing to it — the log and the cues scroll themselves to each new line while a program

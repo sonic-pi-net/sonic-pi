@@ -318,6 +318,7 @@ const resumeCard = {
     $("resume-go").disabled = false;
     if ($("resume-overlay").hidden) {
       $("resume-overlay").hidden = false;
+      document.body.classList.add("audio-paused");   // the editor's popups stay under the card (style.css)
       $("resume-go").focus({ preventScroll: true });
       setEngineStatus("audio paused: tap to resume", true);
       logs.add("Host", `audio paused (${why}): asking for a tap`);
@@ -326,6 +327,7 @@ const resumeCard = {
   hide() {
     if ($("resume-overlay").hidden) return;
     $("resume-overlay").hidden = true;
+    document.body.classList.remove("audio-paused");
     setEngineStatus("ready");
   },
   get shown() { return !$("resume-overlay").hidden; },
@@ -1541,7 +1543,7 @@ const paneHooks = {
   run: (code) => play(code),
   stop: (job) => session?.stopJob(job),   // the docs pane's sample buttons: one job
   stopRun: (job, fade) => session?.stopRun(job, fade),
-  insert: (code) => { editor.insertAtCursor(code); status("Inserted at the cursor"); },
+  insert: (code) => { editor.insertAtCursor(code); status("Inserted under the cursor's line"); },
   copy: clipboard,
   playSample: hooks.playSample,
   play: (code, opts) => play(code, opts),
@@ -1790,7 +1792,20 @@ dragDivider($("panel-divider"), (m) => {
   const box = mainGrid.getBoundingClientRect();
   sizes.editorShare = share((m.clientX - box.left) / Math.max(1, box.width));
   showEditorShare();
-}, () => store.set("sp-sizes", sizes));
+}, () => store.set("sp-sizes", sizes), (target) => { if ($("side-grip").contains(target)) toggleSide(); });
+// The side column (the scope, the log, the cues and the metronome) hides and comes back from the grip on its divider,
+// as the bottom panel does from its own, and stays as it was left. The preferences open in the column's place
+// whether it is hidden or not (style.css body.side-shut).
+const showSide = (on) => {
+  document.body.classList.toggle("side-shut", !on);
+  const grip = $("side-grip"), words = on ? "Hide the scope, log and cues" : "Show the scope, log and cues";
+  grip.setAttribute("aria-expanded", String(on));
+  grip.title = words;
+  grip.setAttribute("aria-label", words);
+};
+const toggleSide = () => { const on = document.body.classList.contains("side-shut"); showSide(on); store.set("sp-side-shown", on); };
+showSide(store.get("sp-side-shown", true));
+$("side-grip").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleSide(); } });
 // dragged down to within 70px of the bottom, the panel hides; dragged back up, it shows
 let belowDivider = Infinity;
 dragDivider($("drawer-divider"), (m) => {
@@ -1915,6 +1930,22 @@ theme.onChange(() => { if (!scope.running) scope.drawSilent(); });
 // engine boots the values wait here, and the session takes them when it is made.
 const linkState = { bpm: 60, warp: 0 };
 const bpmField = $("lk-bpm"), warpField = $("lk-warp"), warpSlider = $("lk-warp-slider");
+// A narrow page has no side column for the metronome to stand in. There it is a strip under the code, opened and shut
+// by the tempo, which is in the buffers' row (buffer-tabs.js's place for it; style.css). A wide page has the metronome
+// in view in the side column, and no tempo in the row.
+const tempoChip = Object.assign(document.createElement("button"), { type: "button", className: "tempo-chip", title: $("link-section").getAttribute("aria-label") });
+tempoChip.textContent = bpmField.value;   // the tempo the page starts with (index.html), until paintBpm says another
+tempoChip.setAttribute("aria-controls", "link-section");
+tempoChip.setAttribute("aria-pressed", "false");
+tempoChip.addEventListener("click", () => tempoChip.setAttribute("aria-pressed", String(document.body.classList.toggle("metro-open"))));
+document.querySelector("#buffer-tabs .tempo-slot").append(tempoChip);
+const placeMetro = () => {
+  const strip = $("link-section"), home = phoneMedia.matches ? $("editor-column") : sidebar;
+  if (strip.parentElement === home) return;
+  if (home === sidebar) sidebar.insertBefore(strip, $("prefs-pane")); else home.append(strip);
+};
+phoneMedia.addEventListener("change", placeMetro);
+placeMetro();
 const cue = (field) => { field.classList.add("lk-cue"); setTimeout(() => field.classList.remove("lk-cue"), 250); };
 // a field shows its value unless something typed there is not yet set: a tap,
 // the wheel or a program changes it while it only has the focus
@@ -1923,7 +1954,11 @@ const paint = (field, text) => {
   field.value = text;
   if (document.activeElement === field) field.select();
 };
-const paintBpm = () => paint(bpmField, `${+linkState.bpm.toFixed(2)} bpm`);
+const paintBpm = () => {
+  const tempo = `${+linkState.bpm.toFixed(2)} bpm`;
+  paint(bpmField, tempo);
+  if (tempoChip.textContent !== tempo) tempoChip.textContent = tempo;   // said only as it changes: a write is a change to the page
+};
 const paintWarp = () => {
   paint(warpField, `${linkState.warp > 0 ? "+" : ""}${linkState.warp} ms`);
   warpSlider.value = String(linkState.warp);
@@ -1945,6 +1980,7 @@ function hostLeadsTempo() {
   const head = document.querySelector("#link-section .pane-head span");
   if (head) head.textContent = "Tempo & global time warp";
   $("link-section").setAttribute("aria-label", "The host's tempo, and the global time warp");
+  tempoChip.title = $("link-section").getAttribute("aria-label");
 }
 // fromProgram: the tempo a program set (set_link_bpm!), which the runtime already has
 function setLinkBpm(bpm, fromProgram = false) {
@@ -2137,7 +2173,9 @@ if (vv) {
 
 // The code keyboard (keyboard.js): on a touch screen, in place of the
 // system keyboard above, unless the player prefers the system one
-const codeKeyboard = createCodeKeyboard({ editor, dock: $("input-dock"), mount: $("editor-mount"), store });
+// A panel open on a narrow page: a touch on the code places the caret, where a panel's Insert will put its code, and
+// the keyboard stays down (it would take the panel's room: closing the panel is how to type)
+const codeKeyboard = createCodeKeyboard({ editor, dock: $("input-dock"), mount: $("editor-mount"), store, stayShut: () => phoneMedia.matches && document.body.classList.contains("panel-open") });
 
 // ── Share: the buffer in the link (share.js) ──────────────────────────────
 
@@ -2388,14 +2426,23 @@ const placeInfo = () => {
 let lastStripH = 0;
 window.addEventListener("resize", () => { if (infoOpen()) placeInfo(); });
 { const ro = new ResizeObserver(() => { if (infoOpen()) placeInfo(); }); ro.observe(siteNav); ro.observe($("site-strip")); }   // the bar grows a row on a phone once its tabs are in
-// The editor's foot floats over the code (style.css #editor-foot): the code is padded by the foot's height, as it
-// stands — a phone's row, focus mode's none — so its last line can always scroll clear of the buffers
+// The editor's foot floats over the code on a wide page (style.css #editor-foot): the code is padded by the foot's
+// height, as it stands (focus mode's none), so its last line can always scroll clear of the buffers. On a narrow page
+// the foot has a row of its own under the code, and the code is padded by nothing.
 {
   const foot = $("editor-foot"), column = $("editor-column");
-  const fit = () => column.style.setProperty("--editor-foot-h", `${foot.offsetHeight}px`);
+  const fit = () => column.style.setProperty("--editor-foot-h", `${getComputedStyle(foot).position === "absolute" ? foot.offsetHeight : 0}px`);
   new ResizeObserver(fit).observe(foot);
   new MutationObserver(fit).observe(document.body, { attributes: true, attributeFilter: ["class"] });   // focus mode and the keyboard hide it
+  phoneMedia.addEventListener("change", fit);
   fit();
+}
+// A narrow page's scope is a strip under the toolbar while the top bar is unfolded (style.css .sn-scope): it is placed
+// from the bar's foot by the toolbar's height, said here as that height changes.
+{
+  const toolbar = $("toolbar");
+  let said = -1;
+  new ResizeObserver(() => { const h = toolbar.offsetHeight; if (h !== said) { said = h; document.documentElement.style.setProperty("--toolbar-h", `${h}px`); } }).observe(toolbar);
 }
 setInterval(() => { if (infoOpen()) placeInfo(); }, 500);                        // and, belt and braces, the pages check where the bar ends
 /** The card at a page (the one on show, if none) or at the page holding an id; history: how the address follows
@@ -2443,6 +2490,13 @@ function openFromInfo(code, job) {
 }
 // On a phone, code arriving with nothing running would sit over an empty strip of log and cues:
 // the editor takes the screen instead, and the divider's chevron brings the strip back.
+// The Debug pane on a narrow page: its metrics or its messages, one at a time behind a switch (style.css), as the log
+// and the cues are
+for (const b of $("debug-pane").querySelectorAll("[data-debug]")) b.addEventListener("click", () => {
+  $("debug-pane").dataset.shows = b.dataset.debug;
+  for (const o of $("debug-pane").querySelectorAll("[data-debug]")) { o.classList.toggle("active", o === b); o.setAttribute("aria-selected", String(o === b)); }
+  if (debugOn && b.dataset.debug === "messages") requestAnimationFrame(() => oscLogs.shown());   // what arrived while they were out of sight
+});
 function editorFillsPhone() { if (phoneMedia.matches) setPanel(""); }
 // The strip on a phone: the log or the cues, one at a time behind the chips; clear clears the one showing
 for (const b of $("strip-head").querySelectorAll("[data-strip]")) b.addEventListener("click", () => {
@@ -2589,7 +2643,7 @@ async function route() {
       opt.scrollIntoView({ block: "start" });
       if (!opt.hasAttribute("tabindex")) opt.tabIndex = -1;
       opt.focus({ preventScroll: true });
-      opt.classList.add("tip-landed");   // where the link went, lit a moment (as the docs page's own tip links light it)
+      opt.classList.add("tip-landed", "open");   // where the link went, lit a moment (as the docs page's own tip links light it)
     });
     return;
   }

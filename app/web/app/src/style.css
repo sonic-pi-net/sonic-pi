@@ -315,6 +315,12 @@ body.sounding #site-nav .sn-stop::before { border-color: color-mix(in srgb, var(
 body[data-drawer]:not([data-drawer=""]) #main { grid-template-rows: minmax(80px, 1fr) 6px min(max(120px, var(--drawer-size)), calc(100% - 86px)); }   /* never past the code's least, whatever the zoom or the window */
 body.zen #main { grid-template-columns: 1fr 0 0; }
 body.zen #sidebar, body.zen #panel-divider { display: none; }
+/* The side column hidden from the grip on its divider (main.js showSide): the code has its room, and the grip stays at
+   the window's edge to bring it back. The preferences open in the column's box, so with them open the column is there. */
+@media (min-width: 761px) {
+  body.side-shut:not(.prefs-open, .zen, .focus-mode) #main { grid-template-columns: minmax(0, 1fr) 6px 0; }
+  body.side-shut:not(.prefs-open) #sidebar { display: none; }
+}
 
 #editor-column { grid-area: editor; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--Background); position: relative; --editor-foot-h: 48px; }   /* the foot floats over the code's last lines (below); its height is measured into --editor-foot-h (main.js) */
 .shadow-pane { display: contents; }   /* a part's insides, in its shadow root, laid out as its host's own children (shadow.js) */
@@ -359,7 +365,7 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
 :root { --set-colour: var(--NumberForeground); }
 /* the danger colour, for what cannot be brought back (ui/ask-twice.js): the error's, as the error pane's */
 :root { --danger: var(--MarkerBackground, var(--HighlightedBackground)); }
-.set-slot { display: contents; }   /* the chip's place in the tab row (buffer-tabs.js): the chip lays out as one of the row's own */
+.set-slot, .tempo-slot { display: contents; }   /* the chip's place in the tab row, and the tempo's (buffer-tabs.js): each lays out as one of the row's own */
 /* the set showing, named, before the tabs once there is more than one set: it opens the list of sets (main.js paintSetChip) */
 .set-chip { margin-right: 10px; }   /* the row's two ends: SET and JAM a pair, one size and weight (below) */
 .set-chip[aria-expanded="true"], .set-chip:focus-visible { border-color: var(--set-colour); color: var(--WindowForeground); outline: none; }
@@ -421,7 +427,7 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
 @media (hover: hover) { .sv-save:hover { filter: brightness(1.08); } }
 .sv-delete { margin-right: auto; border: 1px solid transparent; background: none; color: var(--danger); }
 /* asked a second time (ui/ask-twice.js): filled in the danger colour */
-.sv-delete.armed, .seg button.insight-clear.armed { border-color: var(--danger); border-style: solid; background: var(--danger); color: var(--accentContrastText); }
+.sv-delete.armed, .insight-clear.armed { border-color: var(--danger); border-style: solid; background: var(--danger); color: var(--accentContrastText); }
 #sets-menu :is(button, .sv-input):focus-visible { outline: 2px solid var(--set-colour); outline-offset: 1px; }
 .buffer-tab-sep { padding: 0 2px; color: var(--WindowBorder); font: 300 var(--t-small) var(--code-font); pointer-events: none; user-select: none; }
 .buffer-tab { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; flex: 1 1 34px; min-width: 0; padding: 7px 4px; border: none; background: none; color: var(--faintText); font: var(--t-ui)/1 var(--code-font); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: font-size 0.25s ease 0.1s, padding 0.25s ease 0.1s; }
@@ -439,8 +445,12 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
 /* the jam toggle: a quiet pill, filled and glowing when on */
 /* SET and JAM, the row's two ends: one pill, the same size in every layout and state (a width that holds JAM's grid
    mark too), the same words' weight; what they say apart is only their colour: SET's the sets', JAM's the accent */
-:is(.set-chip, .jam-toggle) { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 64px; height: 26px; margin-block: -3px; padding: 0 8px; border: 1px solid var(--WindowBorder); border-radius: var(--r-pill); background: color-mix(in srgb, var(--Background) 90%, transparent); color: var(--mutedForeground); font: 600 var(--t-label)/1 var(--prose-font); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background 0.18s, color 0.18s, border-color 0.18s; }
+:is(.set-chip, .jam-toggle, .tempo-chip) { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 64px; height: 26px; margin-block: -3px; padding: 0 8px; border: 1px solid var(--WindowBorder); border-radius: var(--r-pill); background: color-mix(in srgb, var(--Background) 90%, transparent); color: var(--mutedForeground); font: 600 var(--t-label)/1 var(--prose-font); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background 0.18s, color 0.18s, border-color 0.18s; }
 .jam-toggle { margin-left: 10px; }
+/* A narrow page's tempo, after JAM (main.js tempoChip): the row's pill, as wide as its words, in the metronome's own
+   colour and the code's font; filled while the metronome it opens is showing. A wide page has the metronome in view. */
+.tempo-chip { display: none; width: auto; margin-left: 4px; padding: 0 7px; color: var(--HighlightedBackground); font-family: var(--code-font); letter-spacing: -0.02em; text-transform: none; }
+.tempo-chip[aria-pressed="true"] { border-color: var(--HighlightedBackground); background: var(--HighlightedBackground); color: var(--accentContrastText); }
 /* A plugin's: a buffer armed for its host's transport (buffer-tabs.js). Over each tab an arm light, as a DAW's track
    has: the capsule a grid of two rows, the lights over the numbers, a column for each tab and each bar between. */
 #buffer-tabs.armable:not(.jam-on) .buffer-tabs-list { display: grid; grid-auto-flow: column; grid-template-rows: 14px auto; grid-auto-columns: minmax(0, 1fr) auto; padding-top: 3px; border-radius: var(--r-m); }
@@ -509,7 +519,7 @@ body.reduce-motion #buffer-tabs.host-playing .buffer-arm[aria-pressed="true"]::b
 }
 
 #panel-divider, #drawer-divider { background: var(--WindowBorder); touch-action: none; user-select: none; }
-#panel-divider { grid-area: divider; cursor: col-resize; }
+#panel-divider { position: relative; z-index: 3; grid-area: divider; cursor: col-resize; }   /* positioned: its grip (#side-grip) is placed on it */
 #drawer-divider { grid-area: hdiv; cursor: row-resize; }
 .dragging { background: var(--HighlightedBackground) !important; }
 @media (hover: hover) { #panel-divider:hover, #drawer-divider:hover { background: var(--HighlightedBackground) !important; } }   /* not on a touch screen, where a tap leaves :hover behind: the bar stayed lit after the chevron was touched */
@@ -539,6 +549,10 @@ body.resizing #main > :not(#drawer-divider):not(#panel-divider), body.resizing #
   transition: background 0.15s, color 0.15s;
 }
 .divider-grip svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s; }
+/* the side column's, on its upright divider: the same grip turned on its side, its chevron pointing the way the column goes */
+#side-grip { right: auto; left: 50%; transform: translate(-50%, -50%); width: 16px; height: 36px; }
+body.side-shut:not(.prefs-open) #side-grip { left: auto; right: 0; transform: translateY(-50%); }
+body.side-shut:not(.prefs-open) #side-grip svg { rotate: 180deg; }
 .divider-grip:focus-visible { background: var(--HighlightedBackground); color: var(--accentContrastText); outline: none; }
 @media (hover: hover) { #drawer-divider:hover .divider-grip, .divider-grip:hover { background: var(--HighlightedBackground); color: var(--accentContrastText); } }
 /* the chevron points the way it acts: down to put the panel away, up to bring it back (main.js: one state) */
@@ -703,10 +717,10 @@ body.kbd-open #info-card { bottom: var(--kbd-h, 250px); }   /* a site page's car
 /* the Info dialog: native's tabs across the top, a page beneath that scrolls */
 .install-card.info-dialog { display: flex; flex-direction: column; width: min(760px, 94vw); height: min(84vh, 760px); max-width: none; padding: 0; overflow: hidden; }   /* one size whichever page is showing (a page scrolls in it), so the tabs never move under the pointer */
 .info-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px 10px 18px; border-bottom: 1px solid var(--WindowBorder); }
-.info-tabs { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+.info-tabs { flex: 0 1 auto; min-width: 0; margin-right: auto; overflow-x: auto; scrollbar-width: none; }   /* the switch its own width, the close at the far end */
 .info-tabs::-webkit-scrollbar { display: none; }
-@media (max-width: 760px) { .info-tabs { gap: 4px; } .info-tabs button { padding: 3px 9px; font-size: var(--t-small); } .info-head { gap: 8px; padding: 12px 10px 8px 12px; } }   /* the four tabs and the close in a phone's width */
-.info-page { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 18px 26px 28px; font: var(--t-ui)/1.55 var(--prose-font); color: var(--Foreground); }
+@media (max-width: 760px) { .info-head { gap: 8px; padding: 12px 10px 8px 12px; } }   /* the four tabs and the close in a phone's width */
+.info-page { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 18px 26px 28px; font: var(--t-ui)/1.55 var(--prose-font); color: var(--Foreground); }
 .info-page h1 { margin: 0 0 12px; font: 700 var(--t-heading) var(--prose-font); color: var(--HighlightedBackground); }
 .info-page h2 { margin: 26px 0 8px; font: 700 var(--t-lead) var(--prose-font); color: var(--HighlightedBackground); }
 .info-page h3 { margin: 18px 0 6px; font: 700 var(--t-ui) var(--prose-font); color: var(--WindowForeground); }
@@ -714,8 +728,12 @@ body.kbd-open #info-card { bottom: var(--kbd-h, 250px); }   /* a site page's car
 .info-page ul, .info-page ol { margin: 0 0 12px; padding-left: 22px; }
 .info-page li { margin: 2px 0; }
 .info-page code { font: var(--t-small) var(--code-font); color: var(--HighlightedBackground); }
-.info-page pre { padding: 10px 12px; border-radius: var(--r-m); background: var(--raisedSurface); font: var(--t-small)/1.5 var(--code-font); white-space: pre-wrap; }
-.info-page pre code { color: inherit; }   /* a licence's text, not a name in a sentence: the page's own colour, as the AGPL's <pre> has */
+/* The page scrolls down only, at any width: a long web address breaks across lines, and a licence's own text wraps
+   inside its box with its words whole, its rules of ===== and its boxed sections' rows of spaces as well (break-spaces) */
+.info-page :is(a, li, p, td, dd) { min-width: 0; overflow-wrap: anywhere; }
+.info-page table { display: block; max-width: 100%; overflow-x: auto; }
+.info-page pre { box-sizing: border-box; max-width: 100%; padding: 10px 12px; border-radius: var(--r-m); background: var(--raisedSurface); font: var(--t-small)/1.5 var(--code-font); white-space: break-spaces; overflow-wrap: anywhere; }
+.info-page pre code { color: inherit; white-space: inherit; }   /* a licence's text, not a name in a sentence: the page's own colour, as the AGPL's <pre> has */
 .info-page details { margin: 0 0 12px; }   /* a folded licence text keeps a paragraph's room before the next heading */
 .info-page summary { cursor: pointer; }
 .info-page details pre { margin: 8px 0 0; }
@@ -829,8 +847,6 @@ body.focus-mode #main { grid-template-columns: 1fr 0 0 !important; grid-template
 .sc-label, .sc-changed, .sc-foot-note { color: var(--mutedForeground); font-size: var(--t-small); }
 .sc-changed { font-style: italic; }
 .sc-spacer { flex: 1; }
-.sc-dialog .seg { gap: 4px; }
-.sc-dialog .seg button { padding: 3px 11px; border-width: 1px; border-radius: var(--r-s); font: 500 var(--t-small) var(--prose-font); }
 .sc-search, .sc-select {
   padding: 4px 10px;
   border: 1px solid var(--WindowBorder);
@@ -1342,9 +1358,7 @@ body.reduce-motion .scheme-btn:hover { transform: none; }
 .about { color: var(--mutedForeground); font-size: var(--t-small); line-height: 1.6; }
 
 /* Tabs and segmented buttons: native's rounded outlines, the chosen one filled */
-.seg { display: inline-flex; flex-wrap: wrap; gap: 6px; }
-/* .seg button: the shared chip (shared.css) */
-#prefs-pane .seg button { font-size: var(--t-small); padding: 2px 9px; border-width: 1px; border-radius: var(--r-s); }   /* the preferences' settings: small; the help panel's tabs are the chip itself (shared.css) */
+/* .seg: the switch (shared.css) */
 
 /* ── Status bar ── */
 body.showcase #statusbar { display: none; }   /* the app framed as a picture (showcase.js) */
@@ -1393,6 +1407,7 @@ body[data-drawer="insight"] #insight-pane { display: flex; }
 /* the metrics at the top, sized by their panels (and scrolling if the pane is short); the OSC logs under them take the rest */
 body[data-drawer="debug"] #debug-pane { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; }
 #debug-pane > clockwork-metrics { flex: 0 1 auto; min-height: 0; max-height: 55%; overflow: auto; }
+#debug-pane .debug-head { display: none; }   /* a narrow page's (below): the metrics and the messages one at a time */
 #debug-pane .debug-logs { display: flex; flex: 1 1 0; min-height: 140px; margin: 0 -12px -10px; border-top: 1px solid var(--WindowBorder); background: var(--LogBackground); }
 /* SuperSonic's metrics (its <clockwork-metrics>, ssm- classes), in the app's own look rather than the element's
    themes: panels as the app's surfaces, titles as its kickers, numbers in the code face, bars in the accent */
@@ -1465,9 +1480,10 @@ body[data-drawer="logs"] #logs-pane { display: flex; }
 :is(.insight-pause, .insight-clear) { display: inline-flex; align-items: center; gap: 6px; }
 :is(.insight-pause, .insight-clear) .tb-icon { width: 14px; height: 14px; flex: none; }
 /* Clear throws the record away: quieter than the ways of looking, and the danger colour once it is pointed at */
-.seg button.insight-clear { border-style: dashed; color: var(--mutedForeground); }
-.seg button.insight-clear:not(.armed):focus-visible { border-color: var(--danger); color: var(--danger); }
-@media (hover: hover) { .seg button.insight-clear:not(.armed):hover { border-color: var(--danger); color: var(--danger); } }
+.insight-clear { border-style: dashed; color: var(--mutedForeground); }
+.insight-clear:not(.armed):focus-visible { border-color: var(--danger); color: var(--danger); }
+@media (hover: hover) { .insight-clear:not(.armed):hover { border-color: var(--danger); color: var(--danger); } }
+.seg > button.insight-pause { min-width: 0; }
 .insight-processes { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .ptree-head { display: flex; align-items: center; gap: 12px; padding: 4px 12px; flex-wrap: wrap; }
 .ptree-stats { display: flex; gap: 14px; flex-wrap: wrap; font: var(--t-small) var(--code-font); color: var(--mutedForeground); flex: 1; }
@@ -1551,10 +1567,28 @@ body.reduce-motion .cm-line.sp-landed, :host([data-page~="reduce-motion"]) .cm-l
 .docs { flex-direction: column; }
 /* The help panel's tabs, one header for every one of them (the cards, the docs, the threads): the same row of chips
    in the same place, whichever tab is up — nothing of a tab's own moves them */
-:is(.docs-head, .qs-head, .insight-head) { display: flex; gap: 10px; align-items: center; margin: 0; padding: 10px 16px 8px; flex-wrap: wrap; border: none; background: none; }
+/* A pane's head: the row its tabs are in. One rule for every pane (the docs, the QuickStart, the threads, a narrow
+   page's log and its Debug), so the tabs sit in the same place in each and nothing moves as the panes change. */
+.tabs-head { display: flex; gap: 10px; align-items: center; margin: 0; padding: 10px 16px 8px; flex-wrap: wrap; border: none; background: none; }
 .docs-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(170px, 300px) 1fr; }
 /* the docs' list column: ui/submenu.css (.ic-side) */
 @container (max-width: 820px) { .docs-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); } }
+/* In a narrow pane each thing is said once, in the room there is:
+   - the picker over the page (ui/submenu.css) is its title: the page's own heading, and an instrument's name in its
+     card's head, are kept for a screen reader and not drawn again under it
+   - an opt is a line (name, default and range) and two lines of its words; a tap opens the rest (docs.js) */
+@container (max-width: 820px) {
+  #docs-pane article.sp-doc > h1, #docs-pane .qs-card.pg-card .qs-card-title { position: absolute; width: 1px; height: 1px; max-width: none; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #docs-pane .qs-card.pg-card .qs-card-head { justify-content: flex-end; }
+  #docs-pane .qs-card.pg-card > .qs-card-head > .pg-view { position: static; transform: none; margin: 0 auto 0 8px; }   /* where the name was, at the head's start */
+  #docs-pane .opt-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  #docs-pane .opt-card { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: baseline; padding: 7px 0; border: none; border-top: 1px solid var(--WindowBorder); border-radius: 0; cursor: pointer; }
+  #docs-pane .opt-card .opt-default { overflow: hidden; font-size: var(--t-label); text-align: right; white-space: nowrap; text-overflow: ellipsis; }
+  #docs-pane .opt-card > p { grid-column: 1 / -1; margin: 3px 0 0; color: var(--mutedForeground); font-size: var(--t-small); line-height: 1.4; }
+  #docs-pane .opt-card:not(.open) > p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  #docs-pane .opt-card.open > p { color: var(--Foreground); }
+  #docs-pane .opt-card.open .opt-default { white-space: normal; }
+}
 /* .docs-search-wrap and .docs-search: shared.css */
 /* .docs-list, .docs-group and .docs-item: shared.css */
 .doc-unsupported { border-left: 3px solid var(--LogBackground_2); background: var(--subtleFill); padding: 6px 12px; font-size: var(--t-ui); }
@@ -1572,8 +1606,10 @@ body.reduce-motion .cm-line.sp-landed, :host([data-page~="reduce-motion"]) .cm-l
 .tut-step:hover, .tut-step:focus-visible { border-color: var(--HighlightedBackground); outline: none; }
 .tut-step-k { --kicker-color: var(--faintText); }
 .sp-doc code { font-size: 1em; }
-.doc-summary { font-size: var(--t-ui); color: var(--softForeground); }   /* under the title, not a second one: the body's size in a softer colour */
-.doc-meta { color: var(--faintText); font-size: var(--t-small); }
+/* a function's summary leads its page, in the accent and italics as the completion list says it; when it came in is a tag at the end of its line */
+.doc-summary { display: flex; align-items: baseline; gap: 12px; margin: 0 0 8px; color: var(--HighlightedBackground); font: italic 700 var(--t-ui)/1.35 var(--prose-font); }
+.doc-summary > :first-child { flex: 1 1 auto; min-width: 0; }
+.doc-meta { flex: none; padding: 1px 7px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--WindowForeground) 12%, transparent); color: var(--mutedForeground); font: 600 var(--t-label)/1.5 var(--prose-font); }
 .doc-usage { background: var(--subtleFill); border-radius: var(--r-s); padding: 2px 4px; margin: 8px 0; }
 .doc-usage pre.sp-code { background: transparent; }
 .table-wrap { overflow-x: auto; }
@@ -1771,9 +1807,9 @@ body.reduce-motion :is(.dial, .choice).pg-in { animation: none; }
 .dial-switched > .dial-switch { position: absolute; top: 0; right: 0; transform: scale(0.8); transform-origin: top right; }
 .pg-choices { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 6px; width: 0; min-width: 100%; }   /* the choices under the dials (docs.js choice), as wide as the dials make the group and no wider: their chips wrap */
 .pg-group:not(:has(.pg-dials)) .pg-choices { width: auto; }
-.choice .seg { flex-wrap: wrap; }
-.choice .seg { gap: 3px; justify-content: center; }
-.choice .seg button { padding: 2px 8px; border-width: 1px; border-radius: var(--r-s); font: 500 var(--t-small) var(--code-font); }
+/* a card's choice: the switch, its values as the code says them, wrapping where there are many (so its corners are a card's, not a pill's) */
+.choice .seg { flex-wrap: wrap; justify-content: center; border-radius: var(--r-m); }
+.choice .seg button { min-width: 0; padding: 2px 8px; border-radius: var(--r-s); font: 600 var(--t-small) var(--code-font); letter-spacing: 0; text-transform: none; }
 .choice .dial-label { text-align: center; }
 /* the chips beside what they set, not under a line of their own: the label leads, they wrap after it */
 .pg-face.pg-fx .choice:not(.choice-toggle) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; }
@@ -1835,8 +1871,17 @@ body.reduce-motion .opt-card.tip-landed { animation: none; border-color: var(--H
 .opt-name code { color: var(--SymbolForeground); font-size: var(--t-ui); }
 .opt-slidable { font: var(--t-label) var(--code-font); color: var(--HighlightedBackground); letter-spacing: 0.1em; text-transform: uppercase; }
 .opt-default { color: var(--faintText); font-size: var(--t-small); }
-.sample-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 4px 16px; }
-.sample-row { display: flex; align-items: center; gap: 6px; border-radius: var(--r-s); cursor: pointer; }   /* the whole row plays its sample (docs.js renderSamples) */
+/* A group's samples: a list to tap through. The whole row plays its sample (docs.js renderSamples); its play glyph
+   is a glyph, not a boxed button; the start every name shares is dimmed; Insert is a round plus at the row's end. */
+.sample-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 16px; }
+.sample-row { display: flex; align-items: center; gap: 4px; min-height: 38px; padding: 0 2px; border-bottom: 1px solid color-mix(in srgb, var(--WindowBorder) 60%, transparent); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.sample-row:active { background: var(--accentTint); }
+.sample-row .sp-mini-icon { flex: none; width: 30px; height: 30px; padding: 0; border: none; background: none; color: var(--HighlightedBackground); }
+.sample-row .sp-mini-icon svg { width: 15px; height: 15px; fill: currentColor; }
+.sample-row .sp-symbol { color: var(--Foreground); font-size: var(--t-ui); }
+.sample-dim { color: var(--mutedForeground); opacity: 0.6; }
+.sp-mini-btn.sample-insert { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: none; border-radius: 50%; background: color-mix(in srgb, var(--WindowForeground) 12%, transparent); color: var(--Foreground); }
+.sample-insert svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
 @media (hover: hover) { .sample-row:hover { background: var(--accentTint); } }
 /* its button while the sample loads (a first play fetches it): the play glyph gives way to a turning arc, as a card's
    transport's (card.css qs-busy), and only for a wait worth showing */
@@ -1846,7 +1891,7 @@ body.reduce-motion .opt-card.tip-landed { animation: none; border-color: var(--H
 @keyframes sp-give-way { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .sp-mini-btn.loading::after { animation: qs-busy-show 0.2s ease-out 0.15s forwards; border-color: color-mix(in srgb, var(--HighlightedBackground) 60%, transparent); } }   /* still: the whole ring, lit */
 body.reduce-motion .sp-mini-btn.loading::after { animation: qs-busy-show 0.2s ease-out 0.15s forwards; border-color: color-mix(in srgb, var(--HighlightedBackground) 60%, transparent); }
-.sample-row pre.sp-code { flex: 1; padding: 2px 6px; background: transparent; }
+.sample-row pre.sp-code { flex: 1 1 0; min-width: 0; margin: 0; padding: 0; overflow: hidden; background: transparent; text-overflow: ellipsis; }
 
 /* Pianos */
 .sp-piano { position: relative; height: 46px; flex-shrink: 0; margin: 6px 0; }
@@ -1871,8 +1916,9 @@ body.reduce-motion .sp-mini-btn.loading::after { animation: qs-busy-show 0.2s ea
  * (under .cm-editor, to outrank CodeMirror's own theme: a 10em list, a 400px pane) */
 /* the popup and its pane float over the code: the panels' surface (a step off the editor's in
    every theme), a firmer edge than a pane's, and a shadow, so they read as temporary */
-body.info-open > .cm-tooltip, body.info-open #main .cm-tooltip, :host([data-page~="info-open"]) .cm-tooltip { display: none; }   /* the editor's popups stay under the site's pages */
-body.dialog-open .cm-tooltip, :host([data-page~="dialog-open"]) .cm-tooltip { display: none; }   /* and under the dialogs (main.js showDialog) */
+/* (important: the completion list's own display, below, is a weightier rule than these, and it stayed up over a dialog) */
+body.info-open > .cm-tooltip, body.info-open #main .cm-tooltip, :host([data-page~="info-open"]) .cm-tooltip { display: none !important; }   /* the editor's popups stay under the site's pages */
+body:is(.dialog-open, .audio-paused) .cm-tooltip, :host(:is([data-page~="dialog-open"], [data-page~="audio-paused"])) .cm-tooltip { display: none !important; }   /* and under the dialogs (main.js showDialog), and the card that asks for a tap to resume the sound (resumeCard) */
 .cm-tooltip { background: var(--pop-bg) !important; color: var(--Foreground); border: var(--pop-border) !important; border-radius: var(--r-m); box-shadow: var(--pop-shadow); }
 /* the completion box frosted, as the site's strip and lists are: the code shows faintly through, blurred */
 .cm-editor .cm-tooltip.cm-tooltip-autocomplete { background: transparent !important; }   /* the frost is its halves' own: a frosted box inside a frosted box blurs nothing */
@@ -1948,14 +1994,20 @@ li[aria-selected] .cm-completionDetail { color: inherit; opacity: 0.8; }
 .sp-cpiano-nav { flex: none; width: 22px; height: 58px; align-self: flex-start; padding: 0; border: none; background: none; color: var(--mutedForeground); font-size: var(--t-ui); cursor: pointer; }
 .sp-cpiano-nav:hover:not(:disabled) { color: var(--Foreground); }
 .sp-cpiano-nav:disabled { opacity: 0.25; cursor: default; }
-li[aria-selected] .cm-completionLabel { color: inherit !important; }
+.cm-tooltip-autocomplete:not(.sp-ac-pointing) li[aria-selected] .cm-completionLabel, li.sp-ac-point .cm-completionLabel { color: inherit !important; }
+/* One highlight (completion/cm.js popupShape): a row the pointer has moved onto is lit as the chosen row is, and the
+   chosen row is not, until the selection follows the pointer there */
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete.sp-ac-pointing > ul > li[aria-selected]:not(.sp-ac-point) { background: none; color: inherit; }
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li.sp-ac-point { background: var(--HighlightedBackground); color: var(--accentContrastText); }
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li { cursor: default; }
 .cm-editor .cm-tooltip.cm-completionInfo { display: flex; flex-direction: column; width: min(560px, 60vw); max-width: none; max-height: 470px; overflow: hidden; padding: 0; white-space: normal; }
 .sp-cinfo { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .sp-cinfo-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 18px 22px 12px; }   /* the words scroll; the actions' row under them stays */
-.sp-cinfo-title { color: var(--HighlightedBackground); font: 700 var(--t-heading)/1.25 var(--prose-font); margin-bottom: 12px; }
+/* the title: the word's summary in italics, always one line, so every row's docs start at the same height */
+.sp-cinfo-title { overflow: hidden; margin-bottom: 12px; color: var(--HighlightedBackground); font: italic 700 var(--t-heading)/1.25 var(--prose-font); white-space: nowrap; text-overflow: ellipsis; }
 .sp-cinfo-usage { background: var(--Background); border: 1px solid var(--WindowBorder); border-radius: var(--r-s); margin: 0 0 14px; }
-.sp-cinfo-usage { container-type: inline-size; }
-.sp-cinfo-usage pre.sp-code { background: transparent; padding: 8px 18px; font-size: clamp(12px, calc((100cqi - 36px) / (var(--chars, 30) * 0.61)), var(--t-ui)); overflow-x: auto; }   /* the usage a size that fits its longest line (a monospace character ≈ 0.6em), down to 12px, then scrolling */
+.sp-cinfo-usage pre.sp-code { background: transparent; padding: 8px 18px; font-size: var(--t-ui); overflow-x: auto; scrollbar-width: none; }   /* the usage one size in every word's docs, a long one scrolling sideways (a size fitted to its length made each word's docs a different size) */
+.sp-cinfo-usage pre.sp-code::-webkit-scrollbar { display: none; }
 /* a docstring's own code blocks (the SynthDef in load_synthdef's): a box the width of the page that scrolls sideways
    on its own, its bar in view, rather than a long line widening the whole doc */
 .sp-doc pre:not(.sp-code) { box-sizing: border-box; max-width: 100%; margin: 8px 0 14px; padding: 10px 14px; overflow-x: auto; white-space: pre; border: 1px solid var(--WindowBorder); border-radius: var(--r-s); background: color-mix(in srgb, var(--Foreground) 4%, transparent); font: var(--t-small)/1.5 var(--code-font); }
@@ -1971,6 +2023,70 @@ li[aria-selected] .cm-completionLabel { color: inherit !important; }
 .sp-cinfo-range { font: var(--t-small) var(--code-font); color: var(--NumberForeground); margin-top: 6px; }
 .sp-rangebar { position: relative; height: 4px; background: var(--WindowBorder); border-radius: var(--r-pill); margin: 8px 0; }
 .sp-rangebar i { position: absolute; top: -4px; width: 3px; height: 12px; margin-left: -1px; background: var(--HighlightedBackground); }
+/* ── The popup's two shapes, by the room the editor has (completion/cm.js popupShape says which: data-ac) ── */
+/* Roomy: the docs beside the list, one box that is the same for every row of a list. The box has a least height (so
+   a short list's docs have room) and the list a greatest, in whole rows (--ac-rows: half the editor's height at
+   most); the docs are no wider than 45% of the editor (--ac-info-w). The docs' layout is fixed: the usage one line,
+   fading out at its end when long; the words fading out at the pane's foot, where they scroll; no scrollbar strips. */
+.cm-editor[data-ac="roomy"] .cm-tooltip.cm-tooltip-autocomplete:has(> ul > li:nth-child(3)) { min-height: min(240px, calc(var(--ac-rows, 8) * (var(--editor-font-size, 18px) * 1.3 + 10px))); }   /* but a list of a row or two: its docs go under it (cm.js positionInfo) */
+.cm-editor[data-ac="roomy"] .cm-tooltip.cm-tooltip-autocomplete > ul { min-width: 0; max-height: calc(var(--ac-rows, 8) * (1.3em + 10px)); scrollbar-width: none; }
+.cm-editor[data-ac="roomy"] .cm-tooltip.cm-tooltip-autocomplete > ul::-webkit-scrollbar, .cm-editor[data-ac="roomy"] .sp-cinfo-scroll::-webkit-scrollbar { display: none; }
+.cm-editor[data-ac="roomy"] .cm-tooltip.cm-tooltip-autocomplete > ul > li { padding-right: 20px; }
+.cm-editor[data-ac="roomy"] .cm-tooltip.cm-completionInfo { width: min(480px, var(--ac-info-w, 480px)); scrollbar-gutter: auto; }
+/* The roomy popup dragged to a size by the corner of its docs (cm.js popupShape: --ac-rows and --ac-info-w are then
+   that size, within its bounds): the box that many rows tall whatever its list holds, the docs that wide. The grip is
+   the docs' outer bottom corner, three strokes across it as a window's has; the pointer over it says it resizes. */
+.cm-editor[data-ac="roomy"][data-ac-sized] .cm-tooltip.cm-tooltip-autocomplete:has(> ul > li:nth-child(3)) { min-height: calc(var(--ac-rows, 8) * (var(--editor-font-size, 18px) * 1.3 + 10px)); }
+.cm-editor[data-ac="roomy"][data-ac-sized] .cm-tooltip.cm-completionInfo { width: var(--ac-info-w); }
+.cm-editor[data-ac="roomy"] .cm-completionInfo:is(.cm-completionInfo-right, .cm-completionInfo-left)::after { content: ""; position: absolute; right: 2px; bottom: 2px; width: 10px; height: 10px; pointer-events: none; opacity: 0.45; color: var(--mutedForeground);
+  background: linear-gradient(135deg, transparent 0 38%, currentColor 38% 46%, transparent 46% 60%, currentColor 60% 68%, transparent 68% 82%, currentColor 82% 90%, transparent 90%); }
+.cm-editor[data-ac="roomy"] .cm-completionInfo.cm-completionInfo-left::after { right: auto; left: 2px; transform: scaleX(-1); }
+.cm-editor[data-ac="roomy"] .cm-completionInfo.sp-ac-grip-hot { cursor: nwse-resize; }
+.cm-editor[data-ac="roomy"] .cm-completionInfo.cm-completionInfo-left.sp-ac-grip-hot { cursor: nesw-resize; }
+.cm-editor[data-ac="roomy"] .cm-completionInfo.sp-ac-grip-hot::after { opacity: 1; color: var(--HighlightedBackground); }
+.cm-editor.sp-ac-sizing, .cm-editor.sp-ac-sizing * { cursor: nwse-resize !important; user-select: none; }
+.cm-editor[data-ac="roomy"] .sp-cinfo-usage pre.sp-code { overflow: hidden; white-space: pre; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent calc(100% - 6px)); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent calc(100% - 6px)); }
+.cm-editor[data-ac="roomy"] .sp-cinfo-scroll { padding-bottom: 26px; scrollbar-width: none; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 30px), transparent calc(100% - 4px)); mask-image: linear-gradient(to bottom, #000 calc(100% - 30px), transparent calc(100% - 4px)); }
+.cm-editor[data-ac="roomy"] .sp-cinfo-actions { padding-top: 0; border-top: none; }
+/* Small: the list alone, five whole rows as wide as its words, and over it a head with a List | Docs switch and the
+   chosen word's title. Docs shows the word's docs in the list's place, the box growing to hold them from where it
+   stands (--ac-docs-w, --ac-docs-h: cm.js show), so the switch does not move; a popup that opens over its line has
+   the head at its foot, against the line. A sample's Play stays under the list, so each can be heard from it. */
+.sp-ac-head { display: none; }
+.cm-editor[data-ac="small"] .cm-tooltip.cm-tooltip-autocomplete { min-width: 236px; height: auto !important; overflow: hidden; }   /* its contents' height: CodeMirror gives the box a height of its own when the contents do not fit, and leaves it there after they change */
+.cm-editor[data-ac="small"] .cm-tooltip.cm-tooltip-autocomplete.cm-tooltip-above { flex-direction: column-reverse; }
+.cm-editor[data-ac="small"] .cm-tooltip.cm-tooltip-autocomplete > ul { flex: none; min-width: 0; max-height: calc(5 * (1.3em + 8px)); scrollbar-width: none; }
+.cm-editor[data-ac="small"] .cm-tooltip.cm-tooltip-autocomplete > ul::-webkit-scrollbar, .cm-editor[data-ac="small"] .sp-cinfo-scroll::-webkit-scrollbar { display: none; }
+.cm-editor[data-ac="small"] .cm-tooltip.cm-tooltip-autocomplete > ul > li { padding: 4px 16px 4px 8px; }
+.cm-editor[data-ac="small"] .sp-ac-head { display: flex; flex: none; align-items: center; gap: 10px; padding: 5px 10px 5px 5px; border-bottom: 1px solid var(--WindowBorder); background: color-mix(in srgb, var(--Background) 86%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.2); backdrop-filter: blur(24px) saturate(1.2); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cm-editor[data-ac="small"] .cm-tooltip-above > .sp-ac-head { border-top: 1px solid var(--WindowBorder); border-bottom: none; }
+.sp-ac-title { flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--HighlightedBackground); font: italic 700 var(--t-small)/1.3 var(--prose-font); white-space: nowrap; text-overflow: ellipsis; }
+/* the switch: a track, its two halves the same width, and a thumb that slides under the chosen one */
+.sp-ac-switch { position: relative; flex: none; display: grid; grid-template-columns: 1fr 1fr; padding: 2px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--Foreground) 12%, transparent); }
+.sp-ac-switch i { position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc(50% - 2px); border-radius: var(--r-pill); background: var(--HighlightedBackground); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); transition: transform 0.26s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.sp-ac-docs .sp-ac-switch i { transform: translateX(100%); }
+.sp-ac-switch button { position: relative; z-index: 1; min-width: 44px; padding: 3px 10px; border: none; background: none; color: var(--mutedForeground); font: 700 var(--t-label)/1.4 var(--prose-font); letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; transition: color 0.2s; }
+.sp-ac-switch button[aria-pressed="true"] { color: var(--accentContrastText); }
+.sp-ac-switch[data-off] { opacity: 0.35; pointer-events: none; }   /* a row with no docs of its own (a plain note) */
+/* the docs: out of sight while the list shows, but for a sample's Play on a line under the list */
+.cm-editor[data-ac="small"] .cm-tooltip.cm-completionInfo.sp-cinfo-inline { position: static; display: none; width: auto; max-width: none; max-height: none; margin: 0; border: none !important; border-radius: 0; box-shadow: none; }
+.cm-editor[data-ac="small"] .cm-tooltip.cm-completionInfo.sp-cinfo-inline:has(.sp-cinfo-listen) { display: flex; border-top: 1px solid var(--WindowBorder) !important; }
+.cm-editor[data-ac="small"] .cm-tooltip-autocomplete:not(.sp-ac-docs) > .sp-cinfo-inline .sp-cinfo-scroll { display: none; }
+.cm-editor[data-ac="small"] .sp-cinfo-inline .sp-cinfo-actions { flex: none; padding: 4px 6px; border: none; }
+.cm-editor[data-ac="small"] .sp-cinfo-inline .sp-cinfo-actions .sp-mini-btn { padding: 1px 8px; border-width: 1.5px; font-size: var(--t-label); }
+/* and in the list's place when Docs is chosen */
+.cm-editor[data-ac="small"] .cm-tooltip.cm-tooltip-autocomplete.sp-ac-docs { width: var(--ac-docs-w, 340px); }
+.cm-editor[data-ac="small"] .cm-tooltip.cm-tooltip-autocomplete.sp-ac-docs > ul { display: none; }
+.cm-editor[data-ac="small"] .cm-tooltip-autocomplete.sp-ac-docs > .cm-tooltip.cm-completionInfo.sp-cinfo-inline { display: flex; max-height: var(--ac-docs-h, 240px); border-top: none !important; }
+.cm-editor[data-ac="small"] .sp-ac-docs .sp-cinfo-scroll { padding: 10px 12px; scrollbar-width: none; }
+.cm-editor[data-ac="small"] .sp-ac-docs .sp-cinfo-title { display: none; }   /* the head says it */
+.cm-editor[data-ac="small"] .sp-ac-docs .sp-cinfo-usage { margin-bottom: 8px; }
+.cm-editor[data-ac="small"] .sp-ac-docs .sp-cinfo-usage pre.sp-code { padding: 5px 10px; }
+.cm-editor[data-ac="small"] .sp-ac-docs .sp-cinfo-doc { font-size: var(--t-small); line-height: 1.45; }
+.cm-editor[data-ac="small"] .sp-ac-docs .sp-cinfo-doc code { font-size: var(--t-small); }
+.cm-editor[data-ac="small"] .sp-ac-docs .sp-cinfo-doc p { margin: 2px 0 6px; }
+.cm-editor[data-ac="small"] .sp-ac-docs .sp-cinfo-actions { justify-content: flex-end; padding: 4px 10px 8px; }
+@media (prefers-reduced-motion: reduce) { .sp-ac-switch i, .sp-ac-switch button { transition: none; } }
 .sp-slider { display: flex; align-items: center; gap: 8px; padding: 4px 10px; font: var(--t-small) var(--code-font); }
 /* the value's slider over its line: two-thirds of a line's height, and clear of the line it edits, so it floats rather
    than filling the room between the lines */
@@ -2080,18 +2196,18 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
 @media (max-width: 760px) {
   :root { --editor-font-base: 14px; --log-font-base: var(--t-label); --drawer-size: 45dvh; }   /* sizes the player chose (inline) still win */
 
-  /* the toolbar on one row, scrolling sideways when it must */
-  #toolbar { flex-wrap: nowrap; overflow-x: auto; gap: 2px; padding: 4px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left)); scrollbar-width: none; }
-  #toolbar::-webkit-scrollbar { display: none; }
-  button.tb-icon { width: 36px; height: 36px; flex-shrink: 0; }
-  button.tb-icon svg { width: 21px; height: 21px; }
-  /* the desktop's toolbar, as far as a phone's width goes: run, stop, record, load and share; info, help and prefs.
-     Code size is pinch and prefs; the scope has its own pane in the drawer */
-  #btn-size-up, #btn-size-down, #btn-scope, .tb-sep { display: none; }
+  /* The toolbar on one row, with every button a wide page's has. Where the row is too narrow for them at full size
+     they all shrink together to fit, so none is lost off its end; the gap between its two groups (run to save; code
+     size and the views) is kept, and a smaller one before the scope. */
+  #toolbar { flex-wrap: nowrap; gap: 0; padding: 4px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left)); }
+  #toolbar > button.tb-icon { flex: 1 1 36px; width: auto; height: auto; min-width: 0; max-width: 38px; aspect-ratio: 1; border-width: 0; }
+  #toolbar > button.tb-icon .tb-glyph { width: 80%; height: 80%; }
+  #toolbar > #btn-scope { margin-left: 6px; }
+  .tb-sep { display: none; }
   /* a tap leaves :hover behind on touch screens: no hover colours there */
   .tb-icon:hover:not(:disabled) .tb-glyph { background: var(--WindowForeground); }
   .tb-icon.on:hover .tb-glyph { background: var(--HighlightedBackground); }
-  .tb-spacer { flex: 1 0 4px; }
+  .tb-spacer { flex: 1 1 5px; min-width: 5px; }
 
   /* The stack: the editor, the divider with its chevron, then one
      panel (the open drawer, or the scope and log); the chevron hides it. */
@@ -2118,12 +2234,10 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
      the screen, and the rail brings this back. */
   #sidebar { display: none; flex-direction: column; }
   body:is([data-drawer="output"], .prefs-open) #sidebar { display: flex; }
-  #scope-section { display: none; }   /* the bar's thin scope has the mix (.sn-scope); the log takes the room */
-  body:not(.info-open, .no-scope) .sn-scope { display: block; }   /* a phone's only scope, whichever kind; off when the scopes are */
+  #scope-section { display: none; }   /* the top bar's thin scope has the mix (.sn-scope, below); the log takes the room */
   #log-section .pane-head, #cue-section .pane-head { display: none; }
-  #strip-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px 6px; }
+  #strip-head { display: flex; }
   #strip-head .spacer { flex: 1; }
-  #strip-head .seg button { font-size: var(--t-small); padding: 3px 12px; }
   #log-section, #cue-section { flex: 1; min-height: 0; }
   body.strip-cues #log-section, body:not(.strip-cues) #cue-section { display: none; }
   .side-divider { display: none; }   /* one pane at a time, the scope in the bar: nothing to share */
@@ -2141,13 +2255,22 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   .cue-t { display: inline; flex: 0 0 5.5ch; text-align: right; color: var(--faintText); }
   .cue-path { border-radius: var(--r-s); padding: 1px 8px; text-indent: 0; flex: 0 1 auto; width: auto; }   /* phone rows are one line: no indent and no fixed width */
   .cue-data { display: none; }
+  /* the metronome: a strip under the buffers' row, opened and shut by the tempo in that row (main.js placeMetro puts
+     it under the code here; tempoChip). The tempo is the row's last pill, there unless the metronome is turned off. */
   #link-section { display: none; }
+  body.metro-open:not(.no-metro, .kbd-open, .focus-mode) #link-section { display: flex; flex: none; border-top: 1px solid var(--WindowBorder); background: var(--PaneBackground); }
+  #link-section .pane-head { display: none; }
+  .link-bar { padding: 5px 12px 6px; }
+  body:not(.no-metro) .tempo-chip { display: inline-flex; }
 
   /* the editor: touch brings its own undo, copy and paste */
   .sp-edit-toolbar { display: none; }
-  /* the buffer: the pads alone under the code, across the width (the caret's line and position are a desktop's);
-     gone while the code keyboard is up, where a row of digits over its keys would read as more keys */
-  #editor-foot { display: flex; justify-content: center; padding: 4px 8px 6px; }
+  /* the buffers: the pads in a row of their own under the code, across the width (the caret's line and position are
+     a desktop's). A row, where a wide page's foot floats over the code: with a panel open the code is a few lines
+     tall, and a foot floating there covered most of them. Gone while the code keyboard is up, where a row of digits
+     over its keys would read as more keys */
+  #editor-foot { position: static; display: flex; justify-content: center; padding: 4px 8px 6px; border-top: 1px solid var(--WindowBorder); background: var(--Background); pointer-events: auto; }
+  :host(#editor-mount) .cm-content { padding-bottom: 6px; }   /* no foot over the code to scroll clear of (main.js says --editor-foot-h is 0 here) */
   #caret-pos { display: none; }
   body.kbd-open #editor-foot { display: none; }
   #buffer-tabs, .buffer-tabs-row { width: 100%; }
@@ -2164,6 +2287,8 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
     .buffer-tabs-row { flex-wrap: wrap; row-gap: 6px; }
     .buffer-tabs-row .set-chip { order: -3; margin-right: auto; }
     .buffer-tabs-row .jam-toggle { order: -2; margin-left: auto; }
+    .buffer-tabs-row .tempo-chip { order: -2; }   /* after JAM, on its line */
+    #buffer-tabs.jam-on .tempo-chip { display: none; }   /* jam's line has the set, the modes and JAM across it: no room here for a fourth */
     .buffer-tabs-row::before { content: ""; order: -1; flex-basis: 100%; height: 0; }   /* the line break under them */
   }
   /* jam's row: the pads the width of the screen, one row, squares; its grid, two rows of them (below), wider */
@@ -2173,6 +2298,7 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   #buffer-tabs.jam-on .set-chip { justify-self: start; }
   #buffer-tabs.jam-on .jam-modes { justify-self: center; }
   #buffer-tabs.jam-on .jam-toggle { justify-self: end; }
+  #buffer-tabs.jam-on .tempo-chip { grid-row: 1; grid-column: 1 / -1; justify-self: end; height: 26px; margin: 0 70px 0 0; }   /* beside JAM, which is 64px wide at the line's end */
   #buffer-tabs.jam-on .jam-mode { height: 100%; }
   #buffer-tabs.jam-on .buffer-tab, #buffer-tabs.jam-on:not(.jam-grid) .buffer-tab { width: auto; padding: 0; aspect-ratio: 1; font-size: var(--t-lead); }
   #buffer-tabs.jam-grid .buffer-tab { font-size: var(--t-title); }
@@ -2184,19 +2310,6 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   body:is(.kbd-open, .panel-open) #error-strip:not([hidden]) { display: flex; }
   body:is(.kbd-open, .panel-open) #error-pane { display: none; }
   #error-pane { margin: 4px 8px 8px; padding: 10px 12px; max-height: 45%; }
-  /* the list short enough (six rows; it scrolls) to leave the detail pane, under it, its room (completion/cm.js positionInfo) */
-  .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul { font-size: var(--editor-font-size, 15px); max-height: 152px; min-width: 13em; }
-  .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li { padding: 4px 10px 4px 6px; gap: 8px; }
-  /* the pane in the little room under it: tighter type */
-  .cm-editor .cm-tooltip.cm-completionInfo { padding: 0; }
-  .sp-cinfo-scroll { padding: 10px 12px 8px; }
-  .cm-completionInfo .sp-cinfo-title { font-size: var(--t-ui); margin-bottom: 8px; }
-  .cm-completionInfo .sp-cinfo-usage { margin-bottom: 8px; }
-  .cm-completionInfo .sp-cinfo-usage pre.sp-code { padding: 5px 10px; font-size: clamp(11px, calc((100cqi - 20px) / (var(--chars, 30) * 0.61)), var(--t-small)); }
-  .cm-completionInfo .sp-cinfo-doc { font-size: var(--t-small); line-height: 1.45; }
-  .cm-completionInfo .sp-cinfo-doc code { font-size: var(--t-small); }
-  .cm-completionInfo .sp-cinfo-doc p { margin: 2px 0 6px; }
-  .cm-completionInfo .sp-cinfo-actions { padding: 6px 12px 8px; }
 
   /* less chrome: Help opens and closes the help pane, its rail picks cards, docs or
      threads, and the chevron hides it; so no pane titles or −/+/×, no pane labels, no status bar */
@@ -2214,11 +2327,11 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   /* the drawer */
   .docs, .docs-head, .docs-body, .docs-content, .qs { min-width: 0; }
   .docs-content { padding: 0 14px 30px; }
-  :is(.docs-head, .qs-head, .insight-head) { padding: 6px 10px 4px; }
+  .tabs-head { padding: 6px 10px 4px; }
   /* a drawer's tabs on one row that scrolls, so its content keeps the room */
-  .seg { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+  .seg { overflow-x: auto; scrollbar-width: none; }
   .seg::-webkit-scrollbar { display: none; }
-  .seg > button { flex-shrink: 0; padding: 3px 10px; font-size: var(--t-ui); }
+  .seg > button { flex-shrink: 0; }
   .qs-desc { display: none; }
   .qs-track { align-content: start; align-items: start; }   /* a card is as tall as its code, never the pane's height */
   .qs-card { min-height: 180px; }
@@ -2231,7 +2344,21 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
      in it, and the tree's rows level with the box drawn beside it (process-tree.js drawFrame) */
   .insight-pause .seg-label { display: none; }
   .seg > button.insight-pause { padding-inline: 8px; }
-  .insight-pause-seg { align-self: stretch; }   /* as tall as the tabs beside it, without its word */
+  .insight-pause-seg { align-self: stretch; }   /* as tall as the switch beside it, without its word */
+  /* a panel open: the place its Insert will put code stays marked in the code, focused or not (a tap there moves it
+     and brings up no keyboard: keyboard.js stayShut) */
+  :host([data-page~="panel-open"]) .cm-editor:not(.cm-focused) .cm-cursor-primary { display: block; }
+  /* Debug: the metrics and the messages one at a time, each with the whole pane; the metrics' cards two to a row */
+  /* the Debug pane: its head as every pane's, then its metrics or its messages, each with the pane's room */
+  body[data-drawer="debug"] #debug-pane { padding: 0; gap: 0; }
+  #debug-pane .debug-head { display: flex; flex: none; }
+  #debug-pane > clockwork-metrics { padding: 6px 10px 10px; }
+  #debug-pane .debug-idle { margin: 12px 14px; }
+  #debug-pane .debug-logs { margin: 0; }
+  #debug-pane > clockwork-metrics { flex: 1 1 0; max-height: none; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
+  #debug-pane:not([data-shows="messages"]) .debug-logs { display: none; }
+  #debug-pane[data-shows="messages"] > :is(clockwork-metrics, .debug-idle) { display: none; }
+  #debug-pane[data-shows="messages"] .debug-logs { border-top: none; }
   .insight[data-view="processes"] .insight-head { flex-wrap: nowrap; }
   .insight[data-view="processes"] .insight-views { min-width: 0; }
   .insight-processes { position: relative; }
@@ -2273,10 +2400,19 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   #site-nav .sn-theme { margin: 0 0 4px; }
   #site-nav.folded { height: calc(24px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); }
   /* One row: the site's tabs, the code icon after them, and the stop at the end while anything sounds.
-     The wordmark, the bar's contents chip (the page keeps its own, the grey strip under the bar), the fold and the
-     bar's scope go. */
+     The wordmark, the bar's contents chip (the page keeps its own, the grey strip under the bar) and the fold go. */
   #site-nav { flex-wrap: nowrap; row-gap: 0; padding-right: max(14px, env(safe-area-inset-right)); }
-  #site-nav .sn-brand, #site-nav .sn-contents, body.info-open #site-nav .sn-contents:not([hidden]), #site-nav .sn-close, body #site-nav > .sn-scope { display: none; }
+  #site-nav .sn-brand, #site-nav .sn-contents, body.info-open #site-nav .sn-contents:not([hidden]), #site-nav .sn-close { display: none; }
+  /* The scope here, whichever kind is chosen, is the bar's thin line (the side column's is not shown at this width),
+     and the toolbar's scope button turns it off and on. With the bar folded it has the bar's spare room. Unfolded,
+     the bar is full, so it is a strip across the page under the toolbar, which makes room for it: placed from the
+     bar's foot by the toolbar's height (main.js --toolbar-h). It is there only while something sounds, fading away
+     after the sound and back with it, its room kept so the code does not move. */
+  body:not(.info-open, .no-scope) #site-nav.folded > .sn-scope { display: block; height: 14px; margin: 0 10px; }
+  body:not(.info-open, .no-scope) #site-nav:not(.folded) > .sn-scope { display: block; position: absolute; z-index: 4; left: 10px; top: calc(100% + var(--toolbar-h, 44px) - 15px); width: calc(100% - 20px); height: 14px; margin: 0; pointer-events: none; }
+  body:not(.info-open, .no-scope) #site-nav:not(.folded) ~ .toolbar-region #toolbar { padding-bottom: 20px; }
+  #site-nav > .sn-scope { opacity: 0; transition: opacity 3s ease-out; }
+  body:is(.sounding, .showcase-sounding) #site-nav > .sn-scope { opacity: 1; transition: opacity 0.25s ease-in; }
   /* in the editor the code icon's place is the fold's (the up chevron): the tabs and the icons fold away as a wide
      screen's do, the fold, turned down, left to bring them back; on the site's pages it is the code icon, and there is no fold */
   body:not(.info-open) #site-nav .sn-code { display: none; }
@@ -2360,10 +2496,17 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 .home-synth .qs-card.pg-card { margin: 0; }
 /* the Basic switch in the card's bar: in the bar's contrast, as its actions are */
 .qs-card-head .pg-view { flex: none; margin: 0 6px 0 0; color: inherit; font-size: var(--t-small); }
-.qs-card-head .pg-view .track { background: color-mix(in srgb, var(--accentContrastText) 30%, transparent); }
-.qs-card-head .pg-view.on .track { background: var(--accentContrastText); }
-.qs-card-head .pg-view.on .track::after { background: var(--HighlightedBackground); }
-.qs-card-head .pg-view .track::after { background: var(--accentContrastText); }
+/* Basic | All: one button, its two faces named side by side and the one showing lit; a press changes face */
+.pg-view { display: inline-grid; grid-template-columns: 1fr 1fr; padding: 2px; border: none; border-radius: var(--r-pill); background: color-mix(in srgb, var(--WindowForeground) 12%, transparent); cursor: pointer; }
+.pg-view > span { padding: 2px 10px; border-radius: var(--r-pill); color: var(--mutedForeground); font: 700 var(--t-label)/1.4 var(--prose-font); letter-spacing: 0.06em; text-align: center; text-transform: uppercase; transition: background-color 0.2s, color 0.2s; }
+.pg-view.on > span:first-child, .pg-view:not(.on) > span:last-child { background: var(--HighlightedBackground); color: var(--accentContrastText); }
+.pg-view:focus-visible { outline: 2px solid var(--HoverButton); outline-offset: 2px; }
+/* in a card's head, which is the accent: the same in the head's own text colour */
+.qs-card-head .pg-view { background: color-mix(in srgb, var(--accentContrastText) 22%, transparent); }
+.qs-card-head .pg-view > span { color: color-mix(in srgb, var(--accentContrastText) 70%, transparent); }
+.qs-card-head .pg-view.on > span:first-child, .qs-card-head .pg-view:not(.on) > span:last-child { background: var(--accentContrastText); color: var(--HighlightedBackground); }
+.qs-card-head .pg-view:focus-visible { outline-color: var(--accentContrastText); }
+@media (prefers-reduced-motion: reduce) { .pg-view > span { transition: none; } }
 @media (max-width: 760px) { .pg-card .qs-blurb { display: none; } }   /* a phone: the page around it says what it is; the room is the controls' */
 .pg-deck-left:empty, .pg-deck-left:not(:has(> :not([hidden]))) { display: none; }   /* an FX with no keys hides its octave buttons: the empty box would still take the row's gap, and shift the rack */
 .pg-deck.rack-in > .pg-universal { flex: 0 0 auto; }   /* its own width while the row is tried (docs.js placeRack), so a row it overruns shows it */
@@ -2456,7 +2599,8 @@ html.pg-fullscreen .sn-stop { visibility: hidden; }   /* the nav's stop shows it
 .pg-region-in { flex: none; flex-direction: column; align-items: stretch; justify-content: center; gap: 0; padding: 20px 10px 8px; }
 .pg-inputs { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; }
 /* the sounds: a module's own kind of picker (a dial's choice segments), not chips from elsewhere on the page */
-.pg-region-in .pg-inputs button { padding: 2px 8px; border-width: 1px; border-radius: var(--r-s); font: 500 var(--t-small) var(--code-font); }
+.pg-region-in .pg-inputs { border-radius: var(--r-m); }   /* it wraps where the card is narrow: a card's corners, not a pill's */
+.pg-region-in .pg-inputs button { min-width: 0; padding: 2px 8px; border-radius: var(--r-s); font-family: var(--code-font); }
 /* the FX's own switch, in the module's top corner beside its name: the unit engaged, or the sound passing through dry */
 .pg-region-in .pg-fx-on { position: absolute; top: 3px; right: 8px; gap: 5px; font: 600 var(--t-label) var(--prose-font);
   letter-spacing: .06em; text-transform: uppercase; color: var(--mutedForeground); }
@@ -2511,3 +2655,45 @@ body.in-plugin #statusbar { padding-right: 22px; }
 /* About, in the plugin: no "Get the app" and no "Keep it free". Its reader is running Sonic Pi and has paid for it:
    they are not offered a download, nor asked for support */
 body.in-plugin #info-about .info-panels { display: none; }
+
+/* ── An instrument's card on a narrow page: its controls given the room the card has ──
+   (last in the sheet: these are the card's layout there, over the wide page's above)
+   - a dial is its ring, a thumb's size, its number under it (no ring holds "10000", and a thumb on the ring hides
+     what is in it) and its name, whole: a dial is as wide as its name
+   - In runs across the card, its inputs small chips that scroll within it, its switch inside the card's edge
+   - an FX's Basic face is rows that fill the card: In, then its own dials and Out side by side at one height, then
+     its keys with their octave buttons at the keys' two ends. (Its parts sit in several wrappers, for the wide
+     page's row: here the wrappers stand aside and the parts are laid out as one row that wraps.)
+   - the All face's groups are rows as wide as their names and dials need, the dials across and wrapping */
+@media (max-width: 760px) {
+  .pg-card .pg-face .dial, .pg-card .pg-face :is(.pg-region, .pg-universal, .pg-dials) > .dial { flex: 0 0 auto; width: auto; min-width: 48px; max-width: none; }
+  .pg-card .pg-face .dial svg { width: 40px; height: 40px; }
+  .pg-card .pg-face .dial-val { position: static; display: block; margin: 1px 0 0; color: var(--Foreground); font: 600 var(--t-label)/1.2 var(--code-font); letter-spacing: 0; white-space: nowrap; }
+  .pg-card .pg-face .dial-label { margin-top: 1px; padding: 0 4px; overflow: visible; letter-spacing: 0.04em; text-overflow: clip; }
+  .pg-card .pg-face :is(.pg-deck-left, .pg-region-in) { box-sizing: border-box; min-width: 0; max-width: 100%; }
+  .pg-card .pg-face .pg-region-in { justify-content: flex-start; padding-top: 20px; overflow: hidden; }
+  .pg-card .pg-face .pg-inputs { flex-wrap: nowrap; justify-content: flex-start; gap: 3px; max-width: 100%; padding: 0; border-radius: 0; background: none; overflow-x: auto; scrollbar-width: none; }
+  .pg-card .pg-face .pg-inputs button { flex: none; min-width: 0; padding: 2px 8px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--WindowForeground) 12%, transparent); box-shadow: none; font: 600 var(--t-label)/1.5 var(--prose-font); letter-spacing: 0; text-transform: none; }
+  .pg-card .pg-face .pg-inputs button.active { background: var(--HighlightedBackground); }
+  .pg-card .pg-face.basic :is(.pg-modules, .pg-basic, .pg-basic > .pg-region) { flex: 1 1 auto; min-width: 0; }
+  .pg-card .pg-face.basic .pg-basic > .pg-region { justify-content: space-around; }
+  .pg-card .pg-face.basic :is(.pg-region:not(.pg-region-in), .pg-universal) { column-gap: 10px; }
+  .pg-card .pg-face.pg-fx.basic { flex-direction: row; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+  .pg-card .pg-face.pg-fx.basic > * { flex: 1 1 100%; order: 3; }
+  .pg-card .pg-face.pg-fx.basic :is(.pg-pad, .pg-modules, .pg-basic, .pg-deck, .pg-deck-left) { display: contents; }
+  .pg-card .pg-face.pg-fx.basic .pg-region-in { order: 0; flex: 1 1 100%; }
+  .pg-card .pg-face.pg-fx.basic .pg-region-spare { order: 1; flex: 3 1 auto; justify-content: space-around; }
+  .pg-card .pg-face.pg-fx.basic .pg-universal { order: 1; flex: 2 1 auto; justify-content: space-around; }
+  .pg-card .pg-face.pg-fx.basic:has(.pg-keys) .pg-region-spare { flex-basis: 30%; }
+  .pg-card .pg-face.pg-fx.basic .pg-keys { order: 2; flex: 1 1 100%; box-sizing: border-box; min-width: 0; max-width: 100%; overflow: hidden; }
+  .pg-card .pg-face.pg-fx.basic :is(.pg-octave-bar, .pg-octaves, .pg-octave):not(.pg-keys *) { order: 2; }
+  .pg-card .pg-face.pg-fx.basic .pg-octaves:not(.pg-keys *) { display: flex; flex: 1 1 100%; justify-content: space-between; margin-bottom: -4px; }
+  .pg-card .pg-face:not(.basic) .pg-groups { display: flex; flex-flow: row wrap; align-items: stretch; gap: 8px; }
+  .pg-card .pg-face:not(.basic) .pg-group { flex: 1 1 auto; width: max-content; min-width: 0; max-width: 100%; padding: 6px 6px 8px; }
+  .pg-card .pg-face:not(.basic) .pg-group .pg-group-name { position: static; display: block; margin: 0 0 4px 3px; white-space: nowrap; }
+  .pg-card .pg-face:not(.basic) .pg-dials { display: flex; flex-flow: row wrap; justify-content: space-around; gap: 6px 4px; }
+  .pg-card .pg-face:not(.basic) .pg-dials > .dial { min-width: 52px; }
+  .pg-card .pg-face:not(.basic) .pg-deck-left:has(> .pg-region-in) { flex-wrap: wrap; }
+  .pg-card .pg-face:not(.basic) .pg-deck-left > .pg-region-in { flex: 1 1 100%; }
+  .pg-card .pg-face:not(.basic) .pg-groups > .pg-region-in { min-width: 100%; }   /* an FX with no keys has In among its groups, each as wide as the rack's plan measured it (rack.js): In has a row to itself whatever that says */
+}

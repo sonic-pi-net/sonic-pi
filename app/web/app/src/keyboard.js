@@ -64,7 +64,7 @@ const important = (el, prop, value) => el.style.setProperty(prop, value, "import
  * @param mount the editor's mount, whose touches open the keyboard
  * @param store the page's preference store (get(key, fallback), set(key, value))
  */
-export function createCodeKeyboard({ editor, dock, mount, store }) {
+export function createCodeKeyboard({ editor, dock, mount, store, stayShut = () => false }) {
   // the editor the keys go to: the buffer's, or a card's while its code is being edited (aim, below)
   let view = editor.view;
   let content = view.contentDOM;
@@ -241,6 +241,10 @@ export function createCodeKeyboard({ editor, dock, mount, store }) {
     if (on) requestAnimationFrame(() => { measure(); view.dispatch({ effects: [], scrollIntoView: true }); });
   }
 
+  // a touch on the code that would open it: not while the host says to stay shut (a panel open on a narrow page,
+  // where the keyboard would take the panel's place: the touch still puts the caret where code will be inserted)
+  const touched = () => { if (!stayShut()) setOpen(true); };
+
   // ── Opening it: the touch trigger ──
   // During the hold, once the delay is reached (so a finger holding to place the
   // caret with the magnifier gets it without having to let go); on release after
@@ -256,7 +260,7 @@ export function createCodeKeyboard({ editor, dock, mount, store }) {
       const started = e.pointerId;
       timer = setTimeout(() => {
         timer = null;
-        if (tapPointer === started && !selecting()) setOpen(true);
+        if (tapPointer === started && !selecting()) touched();
       }, delay);
     }
   });
@@ -270,7 +274,7 @@ export function createCodeKeyboard({ editor, dock, mount, store }) {
     tapPointer = -1;
     clearTimer();
     if (coarse() && held < delay) return;
-    setTimeout(() => { if (!selecting()) setOpen(true); }, 0);
+    setTimeout(() => { if (!selecting()) touched(); }, 0);
   });
   mount.addEventListener("pointercancel", () => { tapPointer = -1; clearTimer(); });
 
@@ -286,7 +290,7 @@ export function createCodeKeyboard({ editor, dock, mount, store }) {
     if (!touchStart || openedThisTouch) return;
     if (++selChanges < 2 || Date.now() - touchStart < 80) return;
     openedThisTouch = true;
-    setOpen(true);
+    touched();
   });
   mount.addEventListener("pointerup", () => { touchStart = 0; }, true);
   mount.addEventListener("pointercancel", () => { touchStart = 0; }, true);
