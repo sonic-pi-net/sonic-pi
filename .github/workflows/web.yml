@@ -297,6 +297,11 @@ jobs:
         run: node scripts/browser-check.mjs http://localhost:8460/web/
       - if: failure()
         run: cat serve.log
+      - name: The machine's memory, and the kernel's log lines about processes it killed for want of memory
+        if: failure()
+        run: |
+          free -m
+          sudo dmesg -T | grep -i -E 'out of memory|oom|killed process' | tail -n 50 || true
 
   # ── the website package, as deployed ─────────────────────────────────────────────────────────────────────────
   #

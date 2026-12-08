@@ -14,6 +14,7 @@
 // Needs Playwright (npm install); PLAYWRIGHT=/path/to/playwright/index.mjs
 // points at another copy.
 import { quiet } from "./lib/quiet.mjs";
+import { webProcessMB, availableMB } from "./lib/process-memory.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -3130,17 +3131,28 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           const text = w?.document.body?.innerText ?? "";
           return { refused: /Out of memory[^\n]*|BootError[^\n]*/.exec(text)?.[0] ?? null, time: (() => { try { return w?.spAudioContext?.currentTime ?? 0; } catch { return 0; } })() };
         }).catch(() => ({ refused: null, time: 0 }));
-        let refusedAt = null, refused = null;
-        for (let i = 1; i <= 45 && refusedAt == null; i++) {
+        // If the page's process crashes, the loop stops and the check fails with the load it crashed at. The memory of
+        // the browser's web content processes after each load (lib/process-memory.mjs) and the machine's available
+        // memory are in the check's report, pass or fail, to tell a process that ran out of memory from one that did not.
+        let refusedAt = null, refused = null, crashedAt = null, load = 0;
+        const held = [];
+        again.on("crash", () => { crashedAt ??= load; });
+        for (load = 1; load <= 45 && refusedAt == null && crashedAt == null; load++) {
           await again.reload({ waitUntil: "load" }).catch(() => {});
-          await again.waitForTimeout(700);
+          await again.waitForTimeout(700).catch(() => {});
+          held.push(webProcessMB(engine));
+          if (crashedAt != null) break;
           const now = await said();
-          if (now.refused) { refusedAt = i; refused = now.refused; }
+          if (now.refused) { refusedAt = load; refused = now.refused; }
         }
-        const started = refusedAt == null && (await again.waitForFunction(() => { try { return document.querySelector(".showcase iframe")?.contentWindow?.spAudioContext?.currentTime > 0.5; } catch { return false; } }, null, { timeout: 15000 }).then(() => true, () => false));
-        check("a page with a showcase, loaded 45 times in quick succession, still starts it: nothing is out of memory", refusedAt == null && started,
-          refusedAt != null ? `"${refused}" at load ${refusedAt}` : started ? "" : "the showcase did not start after the last load");
-        await again.close();
+        const free = availableMB();
+        const memory = `web content processes, MB after each load: ${held.join(" ")}${free == null ? "" : `; available now ${free} MB`}`;
+        const started = refusedAt == null && crashedAt == null && (await again.waitForFunction(() => { try { return document.querySelector(".showcase iframe")?.contentWindow?.spAudioContext?.currentTime > 0.5; } catch { return false; } }, null, { timeout: 15000 }).then(() => true, () => false));
+        check("a page with a showcase, loaded 45 times in quick succession, still starts it: nothing is out of memory, nothing crashes", refusedAt == null && crashedAt == null && started,
+          crashedAt != null ? `the page's process crashed at load ${crashedAt}; ${memory}`
+            : refusedAt != null ? `"${refused}" at load ${refusedAt}; ${memory}`
+            : started ? memory : `the showcase did not start after the last load; ${memory}`);
+        await again.close().catch(() => {});
       }
 
       {
