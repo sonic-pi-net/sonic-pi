@@ -3148,6 +3148,11 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         // for no MIDI devices and says nothing of a browser that has none. It did both for every note ("this browser
         // has no Web MIDI", over and over on a phone, 27 Nov 2026).
         const out = await browser.newPage({ ...HTTPS, viewport: { width: 390, height: 844 } });
+        // The page's errors, its process crashing included, for the check to report when the card does not play.
+        const outErrors = [];
+        out.on("pageerror", (e) => outErrors.push(e.message));
+        out.on("console", (m) => { if (m.type() === "error") outErrors.push(m.text()); });
+        out.on("crash", () => outErrors.push("the page's process crashed"));
         await out.addInitScript(() => {
           window.__asked = 0;
           if (navigator.requestMIDIAccess) navigator.requestMIDIAccess = () => { window.__asked++; return Promise.reject(new DOMException("denied", "SecurityError")); };
@@ -3158,11 +3163,19 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         const card = out.locator('#midi .qs-card:has(.qs-card-title:text-is("MIDI out"))');
         await card.scrollIntoViewIfNeeded();
         await card.locator(".qs-run:not(.qs-stop)").click();
-        const played = await card.evaluate((e) => new Promise((done) => { const from = Date.now(); const look = () => (e.classList.contains("playing") ? done(true) : Date.now() - from > 15000 ? done(false) : setTimeout(look, 100)); look(); }));
-        await out.waitForTimeout(4000);   // a bar or two of its notes
-        const heard = await out.evaluate(() => ({ asked: window.__asked, said: window.__said }));
+        const played = await card.evaluate((e) => new Promise((done) => { const from = Date.now(); const look = () => (e.classList.contains("playing") ? done(true) : Date.now() - from > 15000 ? done(false) : setTimeout(look, 100)); look(); })).catch(() => false);
+        // On failure, report the engine status, the card's error text and any "Out of memory" or BootError on the page.
+        const why = played ? null : await card.evaluate((c) => ({
+          engine: document.getElementById("status-engine")?.textContent ?? null,
+          toast: document.getElementById("toast")?.textContent || null,
+          card: c.querySelector(".qs-state")?.textContent || null,   // the card's error text (ui/card.js setError)
+          errored: c.classList.contains("errored"),
+          refused: /Out of memory[^\n]*|BootError[^\n]*/.exec(document.body.innerText)?.[0] ?? null,
+        })).catch((e) => ({ unreadable: String(e.message).split("\n")[0] }));
+        if (played) await out.waitForTimeout(4000);   // a bar or two of its notes
+        const heard = played ? await out.evaluate(() => ({ asked: window.__asked, said: window.__said })) : null;
         check("the plugin page's card that sends MIDI plays, asks the browser for no MIDI and says nothing of there being none", played && heard.asked === 0 && heard.said === 0,
-          !played ? "the card did not play" : `asked ${heard.asked} times, said ${heard.said} times`);
+          !played ? `the card did not play in 15 s: ${JSON.stringify({ ...why, errors: outErrors.slice(0, 5) })}` : `asked ${heard.asked} times, said ${heard.said} times`);
         await out.close();
       }
 
