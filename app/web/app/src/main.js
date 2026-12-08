@@ -903,9 +903,10 @@ saveArmedSoon();                      // and as the page opens: its settings may
 const editorPrefs = { autoIndent: store.get("sp-auto-indent-on-run", true) };
 // native's flash settings: the code a sound came from washed as it plays, a dot by its number, and how strongly the
 // wash lies (settingswidget.cpp; flash.js)
-const flashPrefs = { code: store.get("sp-flash-code", true), gutter: store.get("sp-flash-gutter", false), brightness: store.get("sp-flash-brightness", FLASH_BRIGHTNESS), fade: store.get("sp-flash-fade", FLASH_FADE.ms) };
+const flashPrefs = { code: store.get("sp-flash-code", true), gutter: store.get("sp-flash-gutter", true), brightness: store.get("sp-flash-brightness", FLASH_BRIGHTNESS), fade: store.get("sp-flash-fade", FLASH_FADE.ms) };
 theme.setFlashBrightness(flashPrefs.brightness);
 editor.setFlashFade(flashPrefs.fade);
+$("editor-mount").classList.toggle("flash-dots", flashPrefs.gutter);   // room for the dots in a narrow window (style.css)
 // native's Accessibility menu: "Speak Run and Stop" (announce.js) and "Reduce Animations"
 const a11yPrefs = { speakTransport: store.get("sp-speak-transport", true) };
 setSpeakTransport(a11yPrefs.speakTransport);
@@ -3127,7 +3128,7 @@ function buildPrefs() {
   box.appendChild(toggle("Show live loop scopes", loopScopePrefs.show, (on) => { loopScopePrefs.show = on; store.set("sp-loop-scopes", on); paintLoopScopes(); }, "When enabled, each running live loop shows a small oscilloscope of its own audio next to its line in the editor.", "pref-loop-scopes"));
   box.appendChild(toggle("Scrolling live loop scopes", loopScopePrefs.scroll, (on) => { loopScopePrefs.scroll = on; store.set("sp-loop-scope-scroll", on); }, "When enabled, live loop scopes scroll their recent audio like a strip chart. When disabled, they hold a steady waveform like the main scope.", "pref-loop-scroll"));
   box.appendChild(toggle("Flash code on sound trigger", flashPrefs.code, (on) => { flashPrefs.code = on; store.set("sp-flash-code", on); }, "When enabled, the editor briefly washes the code responsible for each sound as it is triggered.", "pref-flash-code"));
-  box.appendChild(toggle("Flash gutter on sound trigger", flashPrefs.gutter, (on) => { flashPrefs.gutter = on; store.set("sp-flash-gutter", on); }, "When enabled, the editor briefly shows a dot in the gutter next to the line responsible for each sound as it is triggered.", "pref-flash-gutter"));
+  box.appendChild(toggle("Flash gutter on sound trigger", flashPrefs.gutter, (on) => { flashPrefs.gutter = on; store.set("sp-flash-gutter", on); $("editor-mount").classList.toggle("flash-dots", on); }, "When enabled, the editor briefly shows a dot in the gutter next to the line responsible for each sound as it is triggered.", "pref-flash-gutter"));
   box.appendChild(slider("Flash brightness", { min: 5, max: 100, value: flashPrefs.brightness, format: (v) => `${v}%`, tip: "Drag or scroll to change how strongly the code flash washes the line.", onInput: (v) => { flashPrefs.brightness = v; store.set("sp-flash-brightness", v); theme.setFlashBrightness(v); } }));
   box.appendChild(slider("Flash fade", { min: FLASH_FADE.least, max: FLASH_FADE.most, step: FLASH_FADE.step, value: flashPrefs.fade, format: (v) => `${v} ms`, tip: "Drag or scroll to change how long the code flash and the gutter dot take to fade after each sound.", onInput: (v) => { flashPrefs.fade = v; store.set("sp-flash-fade", v); editor.setFlashFade(v); } }));
 

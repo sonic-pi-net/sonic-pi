@@ -2331,6 +2331,8 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   #buffer-tabs.jam-on .buffer-tab::before { width: 100%; }
   /* the margin: the desktop's room around the line numbers (editor.js's theme) is a tenth of a phone's width */
   :host(#editor-mount) .cm-lineNumbers .cm-gutterElement { padding: 0 0.4em 0 0.45em; }
+  /* with Flash gutter on, room before the number for its dot at its full size (flash-fade.js) */
+  :host(#editor-mount.flash-dots) .cm-lineNumbers .cm-gutterElement { padding-left: 1em; }
   /* where the error card would squeeze the code (the code keyboard up, a drawer open, the panels folded away), the
      one-line strip under the editor stands in for it */
   body:is(.kbd-open, .panel-open) #error-strip:not([hidden]) { display: flex; }

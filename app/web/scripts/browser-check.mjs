@@ -1509,6 +1509,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     const setBrightness = (v) => brightness.evaluate((i, v) => { i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); }, v);
     const hasFlashPrefs = (await prefSwitch("Flash code on sound trigger").count()) === 1 && (await prefSwitch("Flash gutter on sound trigger").count()) === 1 && (await brightness.count()) === 1;
     let codeOff = null, dots = null, wash = null;
+    // a switch set as asked, whatever it was (Flash gutter is on by default, Flash code too), and what it was
+    const turn = async (words, on) => { const s = prefSwitch(words), was = (await s.getAttribute("aria-checked")) === "true"; if (was !== on) await s.click(); return was; };
     const dotted = (want) => page.waitForFunction((want) => {
       const d = [...document.querySelector("#editor-mount").shadowRoot.querySelectorAll(".cm-gutterElement.sp-flash-dot")].map((g) => g.textContent.trim()).sort().join();
       return d === want ? d : false;
@@ -1522,20 +1524,18 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await setCode("live_loop :fill do\n  cue :fill, tick\n  puts look\n  sleep 0.02\nend");
       await page.click("#btn-run");
       await page.waitForFunction(() => [...(CSS.highlights ?? [])].some(([k, h]) => /^sp-flash(-\d+)?$/.test(k) && h.size > 0), null, { timeout: 10000 }).catch(timedOut);
-      await prefSwitch("Flash code on sound trigger").click();
-      await prefSwitch("Flash gutter on sound trigger").click();
+      const codeWas = await turn("Flash code on sound trigger", false), gutterWas = await turn("Flash gutter on sound trigger", true);
       const relitDots = await dotted("1,5");
       relit = { dots: relitDots, washed: (await flashWatch(page, "editor", 400)).ever };
       await page.click("#btn-stop");
-      await prefSwitch("Flash code on sound trigger").click();   // back as they were
-      await prefSwitch("Flash gutter on sound trigger").click();
+      await turn("Flash code on sound trigger", codeWas);   // back as they were
+      await turn("Flash gutter on sound trigger", gutterWas);
       await page.evaluate(() => { for (const id of ["log-clear", "cue-clear"]) document.getElementById(id).click(); });
       await setCode(paneCodeWas);
     }
     check("a Flash setting changed while a fast loop plays reaches the lines it keeps lit", hasFlashPrefs && relit.dots === "1,5" && relit.washed.length === 0, JSON.stringify(relit));
     if (hasFlashPrefs) {
-      await prefSwitch("Flash code on sound trigger").click();
-      await prefSwitch("Flash gutter on sound trigger").click();
+      const codeWas = await turn("Flash code on sound trigger", false), gutterWas = await turn("Flash gutter on sound trigger", true);
       await setBrightness(100);
       wash = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--flashWash").trim());
       await page.click("#btn-run");
@@ -1544,8 +1544,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       dots = await dotted("1,2,5");
       codeOff = await flashWatch(page, "editor", 1500);
       await page.click("#btn-stop");
-      await prefSwitch("Flash code on sound trigger").click();   // back as they were
-      await prefSwitch("Flash gutter on sound trigger").click();
+      await turn("Flash code on sound trigger", codeWas);   // back as they were
+      await turn("Flash gutter on sound trigger", gutterWas);
       await setBrightness(35);
     }
     check("the flash settings, as native's: Flash code off lights no line, Flash gutter on dots each line that sounds, Flash Brightness at 100% washes in the accent itself",
