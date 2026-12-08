@@ -28,7 +28,7 @@ on:
         description: Loads in each run
         default: "45"
       cases:
-        description: Cases, release and/or plain (webkit-reload-probe.mjs; Playwright's WebKit only)
+        description: Cases, any of release, plain and bare (webkit-reload-probe.mjs; Playwright's WebKit only)
         default: "release,plain"
       configs:
         description: Configurations of the minimal page (webkit-crash-minimal.mjs), or all
