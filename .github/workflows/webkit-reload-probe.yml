@@ -14,6 +14,9 @@ on:
       loads:
         description: Loads in each run
         default: "45"
+      cases:
+        description: Cases, release and/or plain (webkit-reload-probe.mjs)
+        default: "release,plain"
 
 env:
   EMSDK_VERSION: "4.0.14"   # as web.yml: the Emscripten version the wasm is built with
@@ -71,14 +74,37 @@ jobs:
           SUPERSONIC=cdn node scripts/serve.mjs > serve.log 2>&1 &
           until curl -s http://localhost:8460/web/ -o /dev/null; do sleep 1; done
           curl -s http://localhost:8460/web/engine/version.json
+      - name: Keep a core file of any process that crashes
+        # in $RUNNER_TEMP/cores, named after the program and its pid, in place of the system's crash reporter
+        run: |
+          mkdir -p "$RUNNER_TEMP/cores" && chmod 777 "$RUNNER_TEMP/cores"
+          echo "$RUNNER_TEMP/cores/core.%e.%p" | sudo tee /proc/sys/kernel/core_pattern
+          sudo apt-get install -y gdb > /dev/null
       - name: Reload the plugin page in WebKit
         env:
           DEBUG: pw:browser
           RUNS: ${{ inputs.runs }}
           LOADS: ${{ inputs.loads }}
-        run: node scripts/webkit-reload-probe.mjs http://localhost:8460/web/ "$RUNS" "$LOADS"
+          CASES: ${{ inputs.cases }}
+        run: |
+          ulimit -c unlimited
+          node scripts/webkit-reload-probe.mjs http://localhost:8460/web/ "$RUNS" "$LOADS" "$CASES"
+      - name: The crashed processes' stacks
+        # Each core file: the program it came from, found by its name among Playwright's WebKit files, then every
+        # thread's stack from gdb. The crashing thread is the one gdb names first.
+        if: always()
+        run: |
+          shopt -s nullglob
+          cores=("$RUNNER_TEMP"/cores/core.*)
+          echo "${#cores[@]} core files"
+          for core in "${cores[@]}"; do
+            name=$(basename "$core" | cut -d. -f2)
+            exe=$(find ~/.cache/ms-playwright -type f -name "${name}*" -perm -u+x | head -n 1)
+            echo "=== $core ($name: ${exe:-program not found})"
+            gdb -batch -nx -ex "set pagination off" -ex "info signal" -ex "bt 60" -ex "thread apply all bt 25" ${exe:+"$exe"} "$core" 2>&1 | head -n 600
+          done
       - name: The machine's memory, and the kernel's log lines about processes it killed for want of memory
         if: always()
         run: |
           free -m
-          sudo dmesg -T | grep -i -E 'out of memory|oom|killed process' | tail -n 50 || true
+          sudo dmesg -T | grep -i -E 'out of memory|oom|killed process|segfault|trap' | tail -n 50 || true
