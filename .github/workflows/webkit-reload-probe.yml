@@ -5,9 +5,10 @@
 #                         (app/web/scripts/webkit-reload-probe.mjs). It prints the web content processes' memory and the
 #                         machine's available memory after every load, and the output of WebKit's processes
 #                         (DEBUG=pw:browser). Playwright's WebKit has no debug symbols: its stacks have no names.
-#   browser: ubuntu       Ubuntu's WebKitGTK, driven over WebDriver (app/web/scripts/webdriver-reload-probe.mjs), with
-#                         the page built with that render put back. gdb fetches its debug symbols from Ubuntu's
-#                         debuginfod server, so its stacks name WebKit's functions.
+#   browser: ubuntu       Ubuntu's WebKitGTK, driven by a small program built here against it
+#                         (app/web/scripts/webkitgtk-reload.c; Ubuntu ships no WebDriver for it), with the page built
+#                         with that render put back. gdb fetches its debug symbols from Ubuntu's debuginfod server, so
+#                         its stacks name WebKit's functions.
 name: WebKit reload probe
 
 on:
@@ -31,8 +32,7 @@ on:
 env:
   EMSDK_VERSION: "4.0.14"   # as web.yml: the Emscripten version the wasm is built with
   # The commit whose showcase.js rendered a silent showcase to its end on pagehide (release()), reverted in
-  # 3f3519946: the page is built with it for Ubuntu's WebKitGTK, since WebDriver has no way to run a script before
-  # the page's script
+  # 3f3519946: the page is built with it for Ubuntu's WebKitGTK, where no init script puts that render back
   RELEASE_COMMIT: fdfbdbb4e68ae9e9efedfe5893e5e56d30f0c2f1
 
 defaults:
@@ -139,17 +139,13 @@ jobs:
           "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
           echo "$RUNNER_TEMP/emsdk/upstream/emscripten" >> "$GITHUB_PATH"
       - run: npm ci
-      - name: Ubuntu's WebKitGTK, its WebDriver and gdb
-        # The packages are looked up first and their files listed, so a name or path that differs on this Ubuntu
-        # shows here. MINIBROWSER is the browser program passed to WebKitWebDriver.
+      - name: Ubuntu's WebKitGTK and gdb, and the program that drives WebKitGTK
         timeout-minutes: 20
         run: |
           sudo apt-get update > /dev/null
-          apt-cache search --names-only 'webkit' | grep -i -E 'driver|webkit2gtk-4|webkitgtk-6' || true
-          sudo apt-get install -y webkit2gtk-driver gdb
-          dpkg -l | grep -i -E 'webkit2?gtk' | awk '{print $2, $3}'
-          dpkg -L webkit2gtk-driver $(dpkg -l | awk '/libwebkit2gtk-4/ {print $2}') | grep -E 'WebKitWebDriver$|MiniBrowser$|WebKitWebProcess$' || true
-          echo "MINIBROWSER=$(dpkg -L $(dpkg -l | awk '/libwebkit2gtk-4|webkit2gtk-driver/ {print $2}') | grep -m 1 'MiniBrowser$')" >> "$GITHUB_ENV"
+          sudo apt-get install -y libwebkit2gtk-4.1-dev gdb
+          dpkg -l | grep -i -E 'webkit2gtk' | awk '{print $2, $3}'
+          cc scripts/webkitgtk-reload.c $(pkg-config --cflags --libs webkit2gtk-4.1) -o "$RUNNER_TEMP/webkitgtk-reload"
       - name: Build the tutorial from this repository's docs
         working-directory: app/server/ruby
         run: |
@@ -173,21 +169,23 @@ jobs:
           mkdir -p "$RUNNER_TEMP/cores" && chmod 777 "$RUNNER_TEMP/cores"
           echo "$RUNNER_TEMP/cores/core.%e.%p" | sudo tee /proc/sys/kernel/core_pattern
       - name: Reload the plugin page in WebKitGTK
-        # WebKitWebDriver and the browser it starts run on a virtual display (xvfb-run), in the shell that allows
-        # core files
+        # Each run is one webkitgtk-reload on a virtual display (xvfb-run), in the shell that allows core files. The web
+        # process runs outside WebKit's sandbox, so its core file is written to the cores folder.
         env:
           RUNS: ${{ inputs.runs }}
           LOADS: ${{ inputs.loads }}
+          WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: "1"
         run: |
           ulimit -c unlimited
-          echo "browser: ${MINIBROWSER:-WebKitWebDriver's default}"
-          xvfb-run -a WebKitWebDriver --port=4444 > webdriver.log 2>&1 &
-          for i in $(seq 1 30); do curl -s http://127.0.0.1:4444/status > /dev/null && break; sleep 1; done
-          curl -s http://127.0.0.1:4444/status; echo
-          node scripts/webdriver-reload-probe.mjs http://127.0.0.1:4444 http://localhost:8460/web/ "$RUNNER_TEMP/cores" "$RUNS" "$LOADS" "$MINIBROWSER"
-      - name: WebKitWebDriver's output
-        if: always()
-        run: tail -n 100 webdriver.log || true
+          crashes=0
+          for n in $(seq 1 "$RUNS"); do
+            echo -n "run $n: "
+            timeout 900 xvfb-run -a "$RUNNER_TEMP/webkitgtk-reload" http://localhost:8460/web/plugin.html "$LOADS" 2> "run-$n.err"
+            status=$?
+            [ $status = 1 ] && crashes=$((crashes + 1))
+            [ $status != 0 ] && [ $status != 1 ] && { echo "exit status $status"; tail -n 20 "run-$n.err"; }
+          done
+          echo "crashes in $RUNS runs of $LOADS loads: $crashes"
       - name: The crashed processes' stacks, with Ubuntu's debug symbols
         if: always()
         env:
