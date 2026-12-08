@@ -108,6 +108,7 @@ export function createRecordReader() {
         const h = object(f[2], true);
         return tail({ kind: h.kind, t: f[0], beat: f[1], thread, name, ...h });
       }
+      case "flash": return tail({ kind, t: f[0], beat: f[1], thread, name, by: f[2] ?? "sound" });   // by: what lit it (scheduler.rb record_flash)
       default: return tail({ kind, t: f[0], beat: f[1], thread, name });
     }
   }

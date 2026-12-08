@@ -355,8 +355,8 @@ module SonicPi
         p = __p
         p.file = ll_file
         p.code_job = ll_job
-        @sched.record_flash(p, ll_line)
-        @sched.record_flash(p, ll_end)
+        @sched.record_flash(p, ll_line, "block")
+        @sched.record_flash(p, ll_end, "block")
         block.arity == 0 ? block.call : block.call(a)
       end
       existing = @sched.named_process(ll_name, __p.wall)
@@ -726,8 +726,8 @@ module SonicPi
         @sched.enter_fx(p, frame, node)
         if flashed
           line = @sched.line_of(p)
-          @sched.record_flash(p, line)
-          @sched.record_flash(p, @sched.end_line_of(block, line))
+          @sched.record_flash(p, line, "block")
+          @sched.record_flash(p, @sched.end_line_of(block, line), "block")
         end
         reps.times { res = block.arity == 0 ? block.call : block.call(node) }
       ensure
@@ -882,7 +882,7 @@ module SonicPi
       __log("synth #{sn.inspect}, #{arg_h_pp(processed)}") unless __local(:synth_silent)
       __add_slide_times!(processed, info)
       node = __trigger_synth(sn, processed, info)
-      @sched.flash_here(__p) unless node.is_a?(BlankNode)
+      @sched.flash_here(__p, "sound") unless node.is_a?(BlankNode)
       node
     end
 
@@ -899,7 +899,7 @@ module SonicPi
         args_h[:note] = n
         nodes << __trigger_synth(sn, args_h.dup, info)
       end
-      @sched.flash_here(__p) unless nodes.all? { |n| n.is_a?(BlankNode) }   # a chord's line, once
+      @sched.flash_here(__p, "sound") unless nodes.all? { |n| n.is_a?(BlankNode) }   # a chord's line, once
       group = ChordGroup.new(nodes, notes, info)
       __set_local(:last_node, group)
       group
@@ -1285,7 +1285,7 @@ module SonicPi
       __add_slide_times!(args_h, synth_info)
       args_h[:buf] = __buffer_file(path)
       node = __trigger_synth(sn, args_h, synth_info, false, true, nil, info)
-      @sched.flash_here(__p) unless node.is_a?(BlankNode)
+      @sched.flash_here(__p, "sound") unless node.is_a?(BlankNode)
       node
     end
 

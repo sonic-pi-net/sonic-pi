@@ -1373,13 +1373,14 @@ module SonicPi
     def amp = @amp || [0.0, 1.0]
     # A line of the program lit as its sound plays, as native's __delayed_flash: the page washes it at the thread's
     # moment, in the editor or on the card whose run it is (main.js onRecord). Live only: a trace keeps none, as the
-    # oracle's does not.
-    def record_flash(p, line)
-      Native.gui(:flash, p.uid, live_time(p), p.code_job, line, p.time.round(6), p.beat.round(6)) if @live && line
+    # oracle's does not. `by` is what lit it, and the page colours its dot by that: "sound" (a synth, a chord, a
+    # sample), "control", "midi", "osc" or "block" (a live_loop going round, a with_fx starting: its header and its end).
+    def record_flash(p, line, by)
+      Native.gui(:flash, p.uid, live_time(p), p.code_job, line, p.time.round(6), p.beat.round(6), by) if @live && line
     end
 
-    # The line the thread is at, lit.
-    def flash_here(p) = record_flash(p, line_of(p))
+    # The line the thread is at, lit by `by`.
+    def flash_here(p, by) = record_flash(p, line_of(p), by)
 
     # The line a block of the program ends on, when that is after `line`, the one it opens on: the end a live_loop and
     # a with_fx light with their header, as native's __block_end_line. Nil for a block on one line.

@@ -8,13 +8,14 @@
 // transaction.
 
 /**
- * @param hold   how long a line stays lit after its latest flash, in ms
+ * @param hold   how long a line stays lit after its latest flash, in ms, or a function that says it as each flash comes
  * @param now    returns the current time in ms
  * @param after  after(ms, fn) runs fn after ms (a due queue: due-queue.js)
  * @param soon   soon(fn) runs fn at the end of the current task (queueMicrotask)
  * @param apply  apply(adds, drops): adds are { line, id, ...options } to light, drops are { line, id } to put out
  */
 export function createLitLines({ hold, now = () => performance.now(), after, soon = (fn) => queueMicrotask(fn), apply }) {
+  const holdMs = typeof hold === "function" ? hold : () => hold;
   const lit = new Map();   // line -> { id, until, options: the options as JSON }
   let ids = 0;
   let adds = [], drops = [], flushing = false;
@@ -42,15 +43,16 @@ export function createLitLines({ hold, now = () => performance.now(), after, soo
      *  a new id, which replaces the earlier one: check() for the earlier id then does nothing. */
     flash(line, options = {}) {
       const entry = lit.get(line), same = JSON.stringify(options);
+      const ms = holdMs();
       if (entry && entry.options === same) {
-        entry.until = now() + hold;
+        entry.until = now() + ms;
         return;
       }
       const id = ++ids;
-      lit.set(line, { id, until: now() + hold, options: same });
+      lit.set(line, { id, until: now() + ms, options: same });
       adds.push({ line, id, ...options });
       batch();
-      after(hold, () => check(line, id));
+      after(ms, () => check(line, id));
     },
     /** Empties the map of lit lines without calling apply(). editor.js calls it on a document change, when flashField
      *  has already removed its lit lines. */

@@ -5,7 +5,7 @@
 // re-indent and its editing commands, which native's shortcuts run in
 // whichever keymap the player picked (./shortcuts.js; main.js presses them
 // through command()).
-import { EditorState, StateField, StateEffect, RangeSet } from "@codemirror/state";
+import { EditorState, StateField, StateEffect, RangeSet, ChangeSet, MapMode } from "@codemirror/state";
 import { icon } from "./icons.js";
 import { EditorView, ViewPlugin, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, Decoration, WidgetType, GutterMarker, gutterLineClass } from "@codemirror/view";
 import {
@@ -18,7 +18,8 @@ import { bracketMatching, indentUnit } from "@codemirror/language";
 import { search, searchKeymap, highlightSelectionMatches, openSearchPanel, closeSearchPanel, findNext, findPrevious, SearchQuery, setSearchQuery, getSearchQuery } from "@codemirror/search";
 import { acceptCompletion, closeCompletion, completionKeymap, completionStatus, startCompletion, selectedCompletion } from "@codemirror/autocomplete";
 import { highlighting } from "./highlight.js";
-import { FLASH_HOLD_MS, codeSpan } from "./flash.js";
+import { FLASH_HOLD_MS, FLASH_FADE, codeSpan } from "./flash.js";
+import { flashFade } from "./flash-fade.js";
 import { createDueQueue } from "./due-queue.js";
 import { createLitLines } from "./lit-lines.js";
 import { completionExtensions, completionDocText, hideSlider, moveCompletion, toggleCompletionDocs, setDocsKey } from "./completion/cm.js";
@@ -242,7 +243,8 @@ const errorGutter = new (class extends GutterMarker { elementClass = "cm-sp-erro
 // ── Live: the lines a sound came from ────────────────────────────────────
 // Each lit behind its code, a dot by its number, or both, as native's code flash and gutter flash (./flash.js): a flash
 // on a line already lit holds it on from then, and one with other settings lights it again with them (lit-lines.js).
-// The wash is painted over the code's text (codeHighlights, below).
+// A lit line's wash and dot fade after each of its sounds, stepped without this field (flash-fade.js): it hears only
+// of a line lighting and going out. The gutter marks a line with a dot (sp-flash-dot); flash-fade.js draws it.
 
 export const addFlash = StateEffect.define();   // { line, id, wash, dot }
 export const dropFlash = StateEffect.define();  // { line, id }: the line goes out, unless a later flash lit it again
@@ -269,7 +271,7 @@ const flashDot = new (class extends GutterMarker { elementClass = "sp-flash-dot"
 
 // ── Run: the code lit behind its letters, as a highlighter pen would ──────
 // Each line's code, from its first character to its last (no indent, no empty line, nothing past the end), lit a
-// moment when Run is pressed (flash, below): painted over the text (codeHighlights), faded by style.css's sp-kick.
+// moment when Run is pressed (flash, below): painted over the text (kickHighlight), faded by style.css's sp-kick.
 const kickCode = StateEffect.define();   // id
 const dropKick = StateEffect.define();   // id
 const kickField = StateField.define({
@@ -284,7 +286,7 @@ const kickField = StateField.define({
 });
 
 // ── Painted over the code's text, never put into it ──────────────────────
-// The flashes and the kick are CSS highlights (style.css ::highlight(sp-flash), ::highlight(sp-kick)): ranges of the
+// The flashes and the kick are CSS highlights (style.css ::highlight(sp-flash…), ::highlight(sp-kick)): ranges of the
 // text CodeMirror has drawn, so the code's elements stay as they are while they come and go. A mark would wrap the
 // text in new elements, and iOS Safari takes a tap that sees an element appear in editable text for a hover and sends
 // it no click: with a program playing, a phone's buttons all but stopped answering. Repainted after every update while
@@ -293,36 +295,31 @@ const kickField = StateField.define({
 // thousands a playing program's flashes made between collections (a new set at every update) had every change to
 // the page pay for all of them: WebKit was at 5 fps after two minutes of a piece flashing 60 lines a second, its
 // buttons answering late (2026-11-15). A StaticRange costs nothing once made, and the next update makes new ones.
-function codeHighlights() {
+function codeRange(view, n) {
+  const doc = view.state.doc, { from, to } = view.viewport;   // the lines drawn
+  if (n < 1 || n > doc.lines) return null;
+  const line = doc.line(n), span = codeSpan(line.text);
+  if (!span || line.to < from || line.from > to) return null;
+  // Each end in the code's own text (the start looking forward, the end back). A live_loop's header has its scope
+  // after its last character, and the end, looked for forward, is then a place in the line's element after the
+  // scope: WebKit paints nothing for a highlight that ends there, and the header never lit in Safari or in the
+  // plugin (2026-11-20).
+  const a = view.domAtPos(line.from + span[0], 1), b = view.domAtPos(line.from + span[1], -1);
+  return new StaticRange({ startContainer: a.node, startOffset: a.offset, endContainer: b.node, endOffset: b.offset });
+}
+// the kick: every line drawn, while it lasts
+function kickHighlight() {
   if (typeof CSS === "undefined" || !CSS.highlights) return [];
-  const flash = new Highlight(), kick = new Highlight();
-  CSS.highlights.set("sp-flash", flash);
+  const kick = new Highlight();
   CSS.highlights.set("sp-kick", kick);
-  const paint = (view, highlight, lineNumbers) => {
-    highlight.clear();
-    const doc = view.state.doc, { from, to } = view.viewport;   // the lines drawn
-    for (const n of lineNumbers) {
-      if (n < 1 || n > doc.lines) continue;
-      const line = doc.line(n), span = codeSpan(line.text);
-      if (!span || line.to < from || line.from > to) continue;
-      // Each end in the code's own text (the start looking forward, the end back). A live_loop's header has its
-      // scope after its last character, and the end, looked for forward, is then a place in the line's element
-      // after the scope: WebKit paints nothing for a highlight that ends there, and the header never lit in Safari
-      // or in the plugin (2026-11-20).
-      const a = view.domAtPos(line.from + span[0], 1), b = view.domAtPos(line.from + span[1], -1);
-      highlight.add(new StaticRange({ startContainer: a.node, startOffset: a.offset, endContainer: b.node, endOffset: b.offset }));
-    }
-  };
   const drawnLines = (view) => {
     const doc = view.state.doc, first = doc.lineAt(view.viewport.from).number, last = doc.lineAt(view.viewport.to).number;
     return Array.from({ length: last - first + 1 }, (_, i) => first + i);
   };
   return EditorView.updateListener.of((u) => {
-    const lit = u.state.field(flashField).lines;
-    if (lit.size || u.startState.field(flashField).lines.size)
-      paint(u.view, flash, [...lit].filter(([, f]) => f.wash).map(([n]) => n));
-    if (u.state.field(kickField) || u.startState.field(kickField))
-      paint(u.view, kick, u.state.field(kickField) ? drawnLines(u.view) : []);
+    if (!u.state.field(kickField) && !u.startState.field(kickField)) return;
+    kick.clear();
+    if (u.state.field(kickField)) for (const n of drawnLines(u.view)) { const r = codeRange(u.view, n); if (r) kick.add(r); }
   });
 }
 
@@ -393,7 +390,13 @@ export function loopScopeCanvas(name, slot) {
 class LoopScopeWidget extends WidgetType {
   constructor(name, slot) { super(); this.name = name; this.slot = slot; }
   eq(other) { return other.name === this.name && other.slot === this.slot; }
-  toDOM() { return loopScopeCanvas(this.name, this.slot); }
+  // in a slot with no height, so it takes no room in its line (style.css .sp-loop-scope-slot)
+  toDOM() {
+    const slot = document.createElement("span");
+    slot.className = "sp-loop-scope-slot";
+    slot.append(loopScopeCanvas(this.name, this.slot));
+    return slot;
+  }
   ignoreEvent() { return true; }
 }
 
@@ -407,7 +410,13 @@ function loopHeaderLine(doc, name) {
 export const loopScopeField = StateField.define({
   create: () => Decoration.none,
   update(deco, tr) {
-    deco = deco.map(tr.changes);
+    // An edit keeps each scope on its own line, at its end: mapped as a widget after its line's last character is, a
+    // Return there would take it to the new line, and anything typed there would go in before it.
+    if (tr.docChanged && deco.size) {
+      const kept = [], doc = tr.state.doc;
+      for (const it = deco.iter(); it.value; it.next()) kept.push(it.value.range(doc.lineAt(tr.changes.mapPos(it.from, -1)).to));
+      deco = Decoration.set(kept, true);
+    }
     for (const e of tr.effects) {
       if (!e.is(setLoopScopes)) continue;
       const ranges = [];
@@ -719,11 +728,35 @@ export function createEditor(mount, { api, hooks, workspace }) {
   // Line flashes (flashLine). litLines merges overlapping flashes on a line into one and gathers the lines lit and
   // put out in the same task, so they go to the editor in one transaction (lit-lines.js). Its waits share one timer.
   const flashWaits = createDueQueue();
+  const reduceQuery = matchMedia("(prefers-reduced-motion: reduce)");   // asked once: read each frame (flash-fade.js)
+  const still = () => document.body.classList.contains("reduce-motion") || reduceQuery.matches;
   const litLines = createLitLines({
-    hold: FLASH_HOLD_MS,
+    hold: () => (still() ? FLASH_HOLD_MS : fadeMs),
     after: (ms, fn) => flashWaits.after(ms, fn),
     apply: (adds, drops) => view.dispatch({ effects: [...adds.map((a) => addFlash.of(a)), ...drops.map((d) => dropFlash.of(d))] }),
   });
+  // The code as each Run ran it, and the edits made to it since: a flash names a line of the code as it ran, which
+  // an edit since (a line put in above it, one taken out) has moved, so each is followed to where that line is now,
+  // and one whose line has gone lights nothing. The last RUNS_KEPT runs of any buffer: an older one's lines as named.
+  const RUNS_KEPT = 8;
+  const runs = [];   // { id, key, doc, changes }, the newest last
+  let runIds = 0;
+  const lineNow = (ran, n) => {
+    if (n < 1 || n > ran.doc.lines) return null;
+    const line = ran.doc.line(n), span = codeSpan(line.text);
+    // its code's first character, which an edit that takes the whole line out takes with it
+    const at = ran.changes.mapPos(line.from + (span ? span[0] : 0), 1, MapMode.TrackDel);
+    return at == null ? null : view.state.doc.lineAt(at).number;
+  };
+
+  // each lit line's wash and dot, fading after its sound (flash-fade.js)
+  let fadeMs = FLASH_FADE.ms;   // Flash fade: a hit's fade, from as it sounds to gone
+  const fades = flashFade({ codeRange, lit: (state) => state.field(flashField).lines, still, fadeMs: () => fadeMs });
+  // lines -> what lit each ("sound", "control", "midi", "osc", "block": its dot's colour)
+  const flash = (lines, options) => {
+    for (const n of lines.keys()) litLines.flash(n, options);
+    view.plugin(fades.plugin)?.hit(lines, performance.now());
+  };
 
   // native's "Line: 20,  Position: 11": the caret's line, and its column from 1
   const reportCaret = (state) => {
@@ -798,10 +831,12 @@ export function createEditor(mount, { api, hooks, workspace }) {
     errorLineField,
     flashField,
     kickField,
-    codeHighlights(),
+    kickHighlight(),
+    fades.extension,
     completionExtensions(api, { ...hooks, registerNudge: (f) => { nudgeSlider = f; } }),
     EditorView.updateListener.of((u) => {
       if (u.docChanged) litLines.clear();   // flashField has removed its lit lines for this edit (above), so empty litLines to match
+      if (u.docChanged) { const key = keyOf(); for (const r of runs) if (r.key === key) r.changes = r.changes.compose(u.changes); }
       if (u.docChanged || u.viewportChanged || u.geometryChanged) toolbarCheck?.();
       if (u.docChanged || u.transactions.some((t) => t.isUserEvent("select.pointer"))) marking = false;   // an edit or a click lets go of the mark
       if (u.selectionSet || u.docChanged) {
@@ -1062,7 +1097,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
       const first = here ? line.number : line.number + 1, count = body.split("\n").length;
       view.dispatch({ changes: change, selection: { anchor: here ? pos + body.length + 1 : line.to + 1 + body.length }, scrollIntoView: true, userEvent: "input" });
       view.focus();
-      for (let n = first; n < first + count; n++) litLines.flash(n, { wash: true, dot: false });
+      flash(new Map(Array.from({ length: count }, (_, i) => [first + i, "sound"])), { wash: true, dot: false });
     },
     /** The error's line lit, and where on it (from, to: columns) underlined; the view goes to it. */
     markError(line, from, to) {
@@ -1100,8 +1135,32 @@ export function createEditor(mount, { api, hooks, workspace }) {
       view.dispatch({ effects: kickCode.of(id) });
       flashTimer = setTimeout(() => { view.dom.classList.remove("sp-run-flash"); view.dispatch({ effects: dropKick.of(id) }); }, 320);
     },
-    /** A line flashes, as native's code flash (./flash.js): its code washed, a dot by its number, or both. */
-    flashLine(line, { wash = true, dot = false } = {}) { litLines.flash(line, { wash, dot }); },
+    /** A line flashes, as native's code flash (./flash.js): its code washed, a dot by its number, or both, fading
+     *  together after the hit (flashField). */
+    flashLine(line, { wash = true, dot = false, by = "sound" } = {}) { flash(new Map([[line, by]]), { wash, dot }); },
+    /** Lines that sounded at one moment (main.js flashLine), line -> what lit it: lit together and fading as one. */
+    flashLines(lines, { wash = true, dot = false } = {}, ran = null) {
+      const run = ran != null ? runs.find((r) => r.id === ran && r.key === keyOf()) : null;
+      if (run && !run.changes.empty) {   // its lines where they are now (lineNow), the first kind kept where two meet
+        const now = new Map();
+        for (const [n, by] of lines) { const m = lineNow(run, n); if (m != null && !now.has(m)) now.set(m, by); }
+        lines = now;
+      }
+      if (lines.size) flash(lines, { wash, dot });
+    },
+    /** A Run of the code as it is now (main.js play): its id, for the flashes of what it runs (flashLines). */
+    ranCode() {
+      runs.push({ id: ++runIds, key: keyOf(), doc: view.state.doc, changes: ChangeSet.empty(view.state.doc.length) });
+      if (runs.length > RUNS_KEPT) runs.shift();
+      return runIds;
+    },
+    /** The steps the lit lines' washes are painted at and their dots drawn at, FADE_STEPS as they sound (flash-fade.js). */
+    flashSteps() {
+      const p = view.plugin(fades.plugin);
+      return { wash: Object.fromEntries([...(p?.washed ?? [])].map(([n, w]) => [n, w.step])), dot: Object.fromEntries(p?.dots ?? []) };
+    },
+    /** Flash fade (main.js flashPrefs): how long a line's flash takes to fade after each sound, in ms. */
+    setFlashFade(ms) { fadeMs = Math.max(FLASH_FADE.least, Number(ms) || FLASH_FADE.ms); },
     /** The live loops with a scope stream, drawn after their header lines: [{ name, slot }] (./loopscope.js). */
     setLoopScopes(list) { view.dispatch({ effects: setLoopScopes.of(list) }); },
     /** The buffer's lines with a thread held on a sync: [{line, key, who}]. */

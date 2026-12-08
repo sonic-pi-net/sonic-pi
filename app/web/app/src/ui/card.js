@@ -63,7 +63,7 @@ const RING = { radius: 0.42, step: 0.12, swing: 0.04, stroke: 0.028, idle: 0.22,
 
 // A row's code as a range of its text: its first character to its last (../flash.js codeSpan). One Range, set to
 // each row asked about: a live Range is kept up to date by the browser on every change to the page, so one made
-// for every flash and left to the collector taxed every change until it went (editor.js codeHighlights).
+// for every flash and left to the collector taxed every change until it went (editor.js codeRange).
 let probe = null;
 function codeRange(row) {
   const span = codeSpan(row.textContent);
@@ -474,11 +474,12 @@ export function createCard(o) {
   }
   if (saved != null && saved !== original) art.classList.add("edited");
 
-  // the lines a sound came from flash, as the editor's do (../flash.js): a wash laid behind each line's code, over the
-  // block or the editor alike, held FLASH_HOLD_MS after its latest flash. Animated (Web Animations), never added, taken
-  // out or restyled as it plays: a playing card changes nothing in the page, where a page-wide watcher (an ad
-  // blocker's) would hear every note (../shadow.js). One a line, laid ready with the code; a line an edit adds gets
-  // its own the first time it flashes.
+  // the lines a sound came from flash, as the editor's do (../flash.js, ../flash-fade.js): a wash laid behind each
+  // line's code, over the block or the editor alike, fading over Flash fade from its latest flash (hooks.flashFade) on
+  // the editor's curve, or held FLASH_HOLD_MS with Reduce animations on (a fade of 0). Animated (Web Animations),
+  // never added, taken out or restyled as it plays: a playing card changes nothing in the page, where a page-wide
+  // watcher (an ad blocker's) would hear every note (../shadow.js). One a line, laid ready with the code; a line an
+  // edit adds gets its own the first time it flashes.
   const washes = [];
   const layWashes = (n) => {
     while (washes.length < n) { const w = el("div", "qs-line-flash"); w.setAttribute("aria-hidden", "true"); body.appendChild(w); washes.push(w); }
@@ -505,8 +506,11 @@ export function createCard(o) {
     };
     layWashes(line);
     const wash = washes[line - 1], lit = getComputedStyle(body).getPropertyValue("--flashWash");
-    for (const a of wash.getAnimations()) a.cancel();   // lit again: held on from now
-    wash.animate([{ ...at, backgroundColor: lit }, { ...at, backgroundColor: lit }], { duration: FLASH_HOLD_MS });
+    for (const a of wash.getAnimations()) a.cancel();   // lit again: from its brightest
+    const fadeMs = hooks.flashFade?.() ?? 0;
+    // CSS's curve for the sine ease in and out: the editor's fade, (1 + cos πt) / 2, to within a hundredth
+    if (fadeMs > 0) wash.animate([{ ...at, backgroundColor: lit }, { ...at, backgroundColor: "transparent" }], { duration: fadeMs, easing: "cubic-bezier(0.37, 0, 0.63, 1)" });
+    else wash.animate([{ ...at, backgroundColor: lit }, { ...at, backgroundColor: lit }], { duration: FLASH_HOLD_MS });
   }
 
   // ── the footer: the blurb, the way out, the error strip; the transport — the scope round Play, and Stop beside it ──

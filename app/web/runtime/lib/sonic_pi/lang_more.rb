@@ -362,7 +362,7 @@ module SonicPi
         __normalise_args!(args_h, defaults)
         @sched.record_control(__p, node, __recorded_args(args_h))
       end
-      @sched.flash_here(__p) unless node.is_a?(SynthNode) && node.destroyed?
+      @sched.flash_here(__p, "control") unless node.is_a?(SynthNode) && node.destroyed?
       __log("control node #{node.id}, #{arg_h_pp(args_h)}") if logged && !__local(:synth_silent)
       node
     end
@@ -562,12 +562,19 @@ module SonicPi
 
     def __midi_send(path, *args)
       @sched.record_midi(__p, path, args)
-      @sched.flash_here(__p)
+      @sched.flash_here(__p, "midi")
     end
 
     def __midi_send_pc(path, port, chan, a0, a1 = nil)
       chan = -1 if chan == "*"
       a1.nil? ? __midi_send(path, port, chan, a0) : __midi_send(path, port, chan, a0, a1)
+    end
+
+    # The off a midi note sends itself at the end of its sustain: the same note, not a new sound, so its line is not
+    # lit again, which would start its flash over after the lines that sounded with it (a midi_note_off the code
+    # sends is lit, as every message it sends is).
+    def __midi_send_off(port, chan, note, vel)
+      @sched.record_midi(__p, "/note_off", [port, chan == "*" ? -1 : chan, note, vel])
     end
 
     def __midi_each(ports, channels)
@@ -811,7 +818,7 @@ module SonicPi
       if truthy?(on)
         __midi_each(ports, channels) do |p, c|
           __midi_send_pc("/note_on", p, c, n, vel)
-          time_warp(sus - 0.01) { __midi_send_pc("/note_off", p, c, n, rel_vel) }
+          time_warp(sus - 0.01) { __midi_send_off(p, c, n, rel_vel) }
         end
         __midi_message "midi #{n}, #{vel}, #{where}"
       else

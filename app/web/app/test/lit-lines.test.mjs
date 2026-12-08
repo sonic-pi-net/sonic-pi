@@ -7,7 +7,7 @@ import { createDueQueue } from "../src/due-queue.js";
 
 // Stub clock and timers: advance(ms) moves `time` forward and runs the timers that come due. `applied` records every
 // apply() call as the line numbers it lit (adds) and put out (drops).
-function rig() {
+function rig(hold = 150) {
   let time = 0, ids = 0;
   const pending = new Map(), applied = [], soon = [];
   const queue = createDueQueue({
@@ -17,7 +17,7 @@ function rig() {
   });
   const flush = () => { while (soon.length) soon.shift()(); };
   const lit = createLitLines({
-    hold: 150,
+    hold,
     now: () => time,
     after: (ms, fn) => queue.after(ms, fn),
     soon: (fn) => soon.push(fn),
@@ -50,6 +50,21 @@ test("flash() on a lit line does not call apply(), and apply() puts the line out
   assert.equal(r.applied.length, 1, "200 ms after the first flash the line is still lit");
   r.advance(60);
   assert.deepEqual(r.applied, [{ adds: [7], drops: [] }, { adds: [], drops: [7] }]);
+});
+
+test("a hold given as a function is asked at each flash(): the editor's Flash fade, changed while lines are lit", () => {
+  let ms = 700;
+  const r = rig(() => ms);
+  r.lit.flash(4);
+  r.flush();
+  r.advance(500);
+  ms = 300;          // Flash fade set shorter: the next flash() holds the line 300 ms from then
+  r.lit.flash(4);
+  r.flush();
+  r.advance(250);
+  assert.equal(r.applied.length, 1, "750 ms after the first flash, 250 after the second, the line is still lit");
+  r.advance(60);
+  assert.deepEqual(r.applied, [{ adds: [4], drops: [] }, { adds: [], drops: [4] }]);
 });
 
 test("flash() on three lines in one task calls apply() once to light them and once to put them out", () => {

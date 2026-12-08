@@ -954,6 +954,12 @@ body.focus-mode #main { grid-template-columns: 1fr 0 0 !important; grid-template
 canvas[data-sound] { transition: opacity 0.25s ease-in; }
 canvas[data-sound="off"] { opacity: 0; transition: opacity 3s ease-out; }
 .sp-loop-scope { display: inline-block; width: 230px; height: calc(var(--editor-font-size, 18px) * 1.25); margin-left: 12px; vertical-align: middle; pointer-events: none; }
+/* In the editor the scope is drawn from a slot with no height (editor.js LoopScopeWidget), where it would sit in the
+   line and as big, so it takes no room in the line: standing out below the text, it made WebKit paint the header's
+   flash lower than its text and then not repaint that strip as the flash faded, leaving a brighter line under the
+   header (2026-12-08). */
+.sp-loop-scope-slot { display: inline-block; position: relative; width: 230px; height: 0; margin-left: 12px; vertical-align: middle; }
+.sp-loop-scope-slot > .sp-loop-scope { position: absolute; left: 0; top: calc(var(--editor-font-size, 18px) * -0.625); margin: 0; }
 
 /* Find: native's FindPopup — an editor-coloured pill with a full-contrast ring,
  * anchored to the editor's top right, under the edit toolbar (editor.js findPanel) */
@@ -1542,8 +1548,8 @@ body[data-drawer="logs"] #logs-pane { display: flex; }
 @keyframes sp-wait-breathe { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .sp-wait i { animation: none; } }
 /* the lines a sound came from, lit behind their code as native's code flash (editor.js flashField, flash.js): painted
-   over the text, never put into it (editor.js codeHighlights); and a dot by each one's number as native's gutter
-   flash: an accent disc in the gap before the number */
+   over the text, never put into it (flash-fade.js); and a dot by each one's number as native's gutter flash: a disc in
+   the gap before the number, drawn on a canvas over the numbers (flash-fade.js, .sp-flash-dots) */
 /* ── A drag onto the code, shown where it will land (drop-preview.js) ──
    The card it will be, in the gap it will fill: a fine line round it in the accent, its name on the top edge, its
    code in the colours it will have, a little quiet until it is let go. It hugs its code, and its code stands on the
@@ -1562,8 +1568,23 @@ body[data-drawer="logs"] #logs-pane { display: flex; }
 @keyframes sp-landed { from { background-color: color-mix(in srgb, var(--HighlightedBackground) 28%, transparent); } to { background-color: transparent; } }
 body.reduce-motion .cm-line.sp-landed, :host([data-page~="reduce-motion"]) .cm-line.sp-landed { animation: none; }
 ::highlight(sp-flash) { background-color: var(--flashWash); }
-.cm-gutterElement.sp-flash-dot { position: relative; }
-.cm-gutterElement.sp-flash-dot::before { content: ""; position: absolute; left: 0.4em; top: 50%; width: 0.4em; height: 0.4em; margin-top: -0.2em; border-radius: 50%; background: var(--HighlightedBackground); }
+/* fading after the line's sound, its dot as bright (flash-fade.js): each step a sixteenth less */
+::highlight(sp-flash-15) { background-color: color-mix(in srgb, var(--flashWash) 93.75%, transparent); }
+::highlight(sp-flash-14) { background-color: color-mix(in srgb, var(--flashWash) 87.5%, transparent); }
+::highlight(sp-flash-13) { background-color: color-mix(in srgb, var(--flashWash) 81.25%, transparent); }
+::highlight(sp-flash-12) { background-color: color-mix(in srgb, var(--flashWash) 75%, transparent); }
+::highlight(sp-flash-11) { background-color: color-mix(in srgb, var(--flashWash) 68.75%, transparent); }
+::highlight(sp-flash-10) { background-color: color-mix(in srgb, var(--flashWash) 62.5%, transparent); }
+::highlight(sp-flash-9) { background-color: color-mix(in srgb, var(--flashWash) 56.25%, transparent); }
+::highlight(sp-flash-8) { background-color: color-mix(in srgb, var(--flashWash) 50%, transparent); }
+::highlight(sp-flash-7) { background-color: color-mix(in srgb, var(--flashWash) 43.75%, transparent); }
+::highlight(sp-flash-6) { background-color: color-mix(in srgb, var(--flashWash) 37.5%, transparent); }
+::highlight(sp-flash-5) { background-color: color-mix(in srgb, var(--flashWash) 31.25%, transparent); }
+::highlight(sp-flash-4) { background-color: color-mix(in srgb, var(--flashWash) 25%, transparent); }
+::highlight(sp-flash-3) { background-color: color-mix(in srgb, var(--flashWash) 18.75%, transparent); }
+::highlight(sp-flash-2) { background-color: color-mix(in srgb, var(--flashWash) 12.5%, transparent); }
+::highlight(sp-flash-1) { background-color: color-mix(in srgb, var(--flashWash) 6.25%, transparent); }
+.sp-flash-dots { position: absolute; z-index: 300; pointer-events: none; }   /* the gutter's flash dots, drawn over the line numbers (flash-fade.js) */
 /* indentation guides, as native's QScintilla draws them inside blocks */
 .cm-editor { --sp-guide: color-mix(in srgb, var(--IndentationGuidesForeground) 45%, transparent); }
 
@@ -1663,7 +1684,7 @@ pre.sp-code {
 .cm-editor .cm-gutters::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 3px; background: var(--HighlightedBackground); opacity: 0; pointer-events: none; }
 .cm-editor.sp-run-flash .cm-gutters::after { animation: sp-edge-kick 280ms cubic-bezier(0.2, 0.7, 0.3, 1); }
 /* the code itself lit, as by a highlighter (editor.js kickField): behind its letters only, painted over the text
-   (editor.js codeHighlights), fading as the code's --sp-kick does */
+   (editor.js kickHighlight), fading as the code's --sp-kick does */
 ::highlight(sp-kick) { background-color: color-mix(in srgb, var(--HighlightedBackground) var(--sp-kick), transparent); }
 .cm-editor.sp-run-flash .cm-content { animation: sp-kick 320ms ease-out; }
 body.reduce-motion .cm-editor.sp-run-flash .cm-lineNumbers .cm-gutterElement, :host([data-page~="reduce-motion"]) .cm-editor.sp-run-flash .cm-lineNumbers .cm-gutterElement { color: var(--HighlightedBackground); }

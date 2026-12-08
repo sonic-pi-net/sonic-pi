@@ -14,7 +14,7 @@ const needEngineModule = () => import("./sonic_pi.js").then((m) => (sp = m));
 import { cardRings } from "./ui/card.js";
 import { createCodeKeyboard } from "./keyboard.js";
 import * as theme from "./theme.js";
-import { FLASH_BRIGHTNESS } from "./flash.js";
+import { FLASH_BRIGHTNESS, FLASH_FADE } from "./flash.js";
 import { createDueQueue } from "./due-queue.js";
 import { LoopScopeState, sayHeard, drawLoopScope, SWEEP_WINDOW, SWEEP_SEARCH } from "./loopscope.js";
 import { Scope } from "./scope.js";
@@ -649,6 +649,9 @@ async function ensureSession() {
 
 /** Runs code as its own job; the job id, or null. */
 let startingBuffer = null; // the buffer of a run whose head is running now
+// job -> the editor's id for the code it ran (editor.js ranCode), for its flashes to follow the edits made since
+const jobRan = new Map();
+let startingRan = null;
 let lastRun = null;        // { buffer, code, prefix } of the last run started
 // Groups (Scheduler#stop_group): a run belongs to one, and a group stops as one, with every group under it. A
 // buffer's runs are its own group under the buffers', there for the session. The cards' runs are all in the one
@@ -685,12 +688,16 @@ const runOnBeat = { on: store.get("sp-run-on-beat", onBeatByDefault({ inPlugin }
 // run is a buffer's, and waits for the beat when that is asked for.
 const runPrefix = (buffer = false, byTransport = false) => prefixFor({ safe: safeMode.on, warnUnknownOpts: unknownOpts.warn, externalSynths: externalSynths.on, onBeat: runOnBeat.on, buffer, byTransport });
 async function play(code, { buffer = null, scopeSlot = null, group = buffer != null ? BUFFER_GROUP + buffer : scopeSlot != null ? CARDS_GROUP : 0 } = {}) {   // a card's run is the one with a scope slot of its own
+  // the code the editor has now, if this is it (a buffer's Run: a card's code is its own), taken before the session
+  // is waited for, as the code was
+  const ran = buffer != null && buffer === editor.active && code === editor.getCode() ? editor.ranCode() : null;
   const asked = stops;
   loadingStop?.expect();   // this run waits for its first sound: what loads under it holds the comet till then
   const s = await ensureSession();
   if (!s || stops !== asked) return null;   // Stop, pressed while it was starting, calls the run off
   try {
     startingBuffer = buffer;
+    startingRan = ran;
     if (buffer != null) declareGroup(s, group, BUFFERS_GROUP);
     // native's cards: the program inside a scope_out of its own, so the card's rings draw its own sound. A program
     // that opens with use_real_time (a live synth's key) keeps it ahead of the wrap: the scope_out made on the
@@ -704,6 +711,7 @@ async function play(code, { buffer = null, scopeSlot = null, group = buffer != n
     lastRun = { buffer, code, prefix: prefix.length };   // a syntax error names no job: the error card reads the code from here
     const job = await s.run(prefix + run, { group });
     if (buffer != null) { jobBuffer.set(job, buffer); paintLoopScopes(); }
+    if (ran != null) { jobRan.set(job, ran); if (jobRan.size > 64) jobRan.delete(jobRan.keys().next().value); }
     programs.set(job, { job, buffer, code, prefix: prefix.length, started: new Date().toISOString() });
     if (programs.size > 20) programs.delete(programs.keys().next().value);
     refreshJobs();
@@ -713,6 +721,7 @@ async function play(code, { buffer = null, scopeSlot = null, group = buffer != n
     return null;
   } finally {
     startingBuffer = null;
+    startingRan = null;
   }
 }
 
@@ -894,8 +903,9 @@ saveArmedSoon();                      // and as the page opens: its settings may
 const editorPrefs = { autoIndent: store.get("sp-auto-indent-on-run", true) };
 // native's flash settings: the code a sound came from washed as it plays, a dot by its number, and how strongly the
 // wash lies (settingswidget.cpp; flash.js)
-const flashPrefs = { code: store.get("sp-flash-code", true), gutter: store.get("sp-flash-gutter", false), brightness: store.get("sp-flash-brightness", FLASH_BRIGHTNESS) };
+const flashPrefs = { code: store.get("sp-flash-code", true), gutter: store.get("sp-flash-gutter", false), brightness: store.get("sp-flash-brightness", FLASH_BRIGHTNESS), fade: store.get("sp-flash-fade", FLASH_FADE.ms) };
 theme.setFlashBrightness(flashPrefs.brightness);
+editor.setFlashFade(flashPrefs.fade);
 // native's Accessibility menu: "Speak Run and Stop" (announce.js) and "Reduce Animations"
 const a11yPrefs = { speakTransport: store.get("sp-speak-transport", true) };
 setSpeakTransport(a11yPrefs.speakTransport);
@@ -1467,15 +1477,28 @@ function onRecord(r, at, stale = false) {
 // on the card whose run it is, at the moment it sounds, not when it was scheduled.
 // A card washes its code or nothing (it has no gutter); the editor its code, a dot by its number, or both.
 // Every flash waits on this one queue, which keeps a single timer pending however many flashes are due (due-queue.js).
+// The lines a thread lit at one virtual time (a loop's header and its end, and the sounds it made then) are one
+// moment, on one timer: they light together, in one call, and fade as one. Each line with what lit it, for its dot's
+// colour: a line lit by more than one thing at once (a block's header with a sound on it) takes the sound's, then
+// MIDI's or OSC's, then the block's.
 const flashes = createDueQueue();
+const flashMoments = new Map();   // "job thread virtual time" -> the moment's lines (line -> what lit it), while it waits
+const FLASH_FIRST = { sound: 3, control: 3, midi: 2, osc: 2, block: 1 };
 function flashLine(r, deck) {
   if (motionPrefs.reduce) return;
-  const delay = Math.max(0, (r.time - session.clockNow()) * 1000);
-  if (deck) return void (flashPrefs.code && flashes.after(delay, () => deck.flash(r.job, r.line)));
-  if (!flashPrefs.code && !flashPrefs.gutter) return;
-  const buffer = jobBuffer.get(r.job) ?? startingBuffer;
-  if (buffer == null || buffer !== editor.active) return;
-  flashes.after(delay, () => { if (editor.active === buffer) editor.flashLine(r.line, { wash: flashPrefs.code, dot: flashPrefs.gutter }); });
+  if (deck ? !flashPrefs.code : !flashPrefs.code && !flashPrefs.gutter) return;
+  const buffer = deck ? null : jobBuffer.get(r.job) ?? startingBuffer;
+  if (!deck && (buffer == null || buffer !== editor.active)) return;
+  const key = `${r.job} ${r.thread} ${r.t}`, waiting = flashMoments.get(key);
+  if (waiting) { if ((FLASH_FIRST[r.by] ?? 0) > (FLASH_FIRST[waiting.get(r.line)] ?? 0)) waiting.set(r.line, r.by); return; }
+  const lines = new Map([[r.line, r.by]]), ran = deck ? null : jobRan.get(r.job) ?? startingRan;
+  flashMoments.set(key, lines);
+  if (flashMoments.size > 4096) flashMoments.delete(flashMoments.keys().next().value);   // as many as the queue keeps
+  flashes.after(Math.max(0, (r.time - session.clockNow()) * 1000), () => {
+    flashMoments.delete(key);
+    if (deck) for (const line of lines.keys()) deck.flash(r.job, line);
+    else if (editor.active === buffer) editor.flashLines(lines, { wash: flashPrefs.code, dot: flashPrefs.gutter }, ran);
+  });
 }
 
 async function loadExample(name) {
@@ -1554,6 +1577,7 @@ const paneHooks = {
   // a synth's definition, which the engine fetches the first time it plays: loaded yet, and load it (the engine
   // started for it, if it has not been)
   loopScopes: () => loopScopePrefs,   // a card's loop scopes (ui/card.js): the preferences' Show and Scroll
+  flashFade: () => (motionPrefs.reduce ? 0 : flashPrefs.fade),   // a card's line flash: as the editor's (ui/card.js flash)
   synthReady: (key) => !!session?.bridge?.synthDefReady(`sonic-pi-${key}`),
   loadSynth: async (key) => (await ensureSession()).bridge?.synthDef(`sonic-pi-${key}`),
 };
@@ -2367,6 +2391,7 @@ function ensureInfo() {
     waiting: (job) => !!readProcesses()?.some((r) => r.job === job && r.state === 2),   // a thread of this run waits on a sync: a cue sent now is heard
     scopeFrame,
     loopScopes: () => loopScopePrefs,   // the site's cards' loop scopes, as the preferences say
+    flashFade: () => (motionPrefs.reduce ? 0 : flashPrefs.fade),   // and their line flashes, as the editor's
     now: () => session?.clockNow() ?? null,
     synthDefaults: (synth) => synthOpts.get(synth.replace(/^sonic-pi-/, "")) ?? null,
     open: openFromInfo,
@@ -3104,6 +3129,7 @@ function buildPrefs() {
   box.appendChild(toggle("Flash code on sound trigger", flashPrefs.code, (on) => { flashPrefs.code = on; store.set("sp-flash-code", on); }, "When enabled, the editor briefly washes the code responsible for each sound as it is triggered.", "pref-flash-code"));
   box.appendChild(toggle("Flash gutter on sound trigger", flashPrefs.gutter, (on) => { flashPrefs.gutter = on; store.set("sp-flash-gutter", on); }, "When enabled, the editor briefly shows a dot in the gutter next to the line responsible for each sound as it is triggered.", "pref-flash-gutter"));
   box.appendChild(slider("Flash brightness", { min: 5, max: 100, value: flashPrefs.brightness, format: (v) => `${v}%`, tip: "Drag or scroll to change how strongly the code flash washes the line.", onInput: (v) => { flashPrefs.brightness = v; store.set("sp-flash-brightness", v); theme.setFlashBrightness(v); } }));
+  box.appendChild(slider("Flash fade", { min: FLASH_FADE.least, max: FLASH_FADE.most, step: FLASH_FADE.step, value: flashPrefs.fade, format: (v) => `${v} ms`, tip: "Drag or scroll to change how long the code flash and the gutter dot take to fade after each sound.", onInput: (v) => { flashPrefs.fade = v; store.set("sp-flash-fade", v); editor.setFlashFade(v); } }));
 
   // native's Studio > Synths and FX
   h("Synths and FX");

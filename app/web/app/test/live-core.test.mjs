@@ -344,6 +344,13 @@ test("a control and a MIDI message flash their lines; a kill, a cue, a puts, a s
   assert.deepEqual(flashLines(records), [1, 3, 9]);
 });
 
+test("a midi note lights its line as it starts, not again at the off it sends itself; a midi_note_off the code sends does", { skip, timeout: 10000 }, async () => {
+  const records = await played("midi 60, sustain: 0.1\nsleep 0.5\nmidi_note_off 62", 1);
+  assert.deepEqual(flashLines(records), [1, 3]);
+  const offs = records.filter((r) => r.kind === "midi" && r.path === "/note_off").map((r) => r.args[2]);
+  assert.deepEqual(offs, [60, 62], "both offs still go out");
+});
+
 test("blocks inside each other light their own ends; a block on one line has no end of its own to light", { skip, timeout: 10000 }, async () => {
   const nested = await played("live_loop :a do\n  with_fx :reverb do\n    play 60\n    sleep 1\n  end\nend", 2.5);
   const rounds = flashesByTime(nested);
