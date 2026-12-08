@@ -144,7 +144,7 @@ const miniButton = (label, onClick, tip = null) => {
  */
 // A row's title, over its docs and in the small popup's head: its summary in lower case (an acronym keeps its
 // capitals: "MIDI note on"); a note's number and name; an opt's own name
-const titleFor = (it) => (it.kind === "note" ? `${it.text}  ·  ${it.summary}` : it.kind === "opt" ? it.text : (it.summary || it.text).replace(/\b[A-Z](?=[a-z]+\b)/g, (c) => c.toLowerCase()));
+const titleFor = (it) => (it.kind === "note" ? `${it.text}  ·  ${it.summary}` : it.kind === "opt" ? it.text : (it.summary || it.text).replace(/\b(?:A\b|[A-Z](?=[a-z]+\b))/g, (c) => c.toLowerCase()));   // "a loop", not "A loop"; an acronym kept
 
 function detailFor(it, hooks) {
   // A cue has no documentation: its name is already the row, and repeating it in the panel says nothing. What is
@@ -469,8 +469,11 @@ const popupShape = ViewPlugin.fromClass(class {
   // the head, in the popup that is up: made when the popup is, its title the chosen row's
   sync() {
     const view = this.view, tip = this.tip();
-    if (!tip || completionStatus(view.state) !== "active") { this.head = null; this.docs = false; return; }
+    if (!tip) { this.head = null; this.docs = false; return; }
+    // between keys the list is being worked out again ("pending") with the popup still up: its head stays as it is
+    if (completionStatus(view.state) !== "active") return;
     if (!this.head || this.head.parentNode !== tip) {
+      for (const old of tip.querySelectorAll(":scope > .sp-ac-head")) old.remove();   // one head, whatever came before
       this.docs = false;
       const head = this.head = el("div", "sp-ac-head"), sw = el("div", "sp-ac-switch");
       sw.setAttribute("role", "group");   // two pressed-or-not buttons (not tabs: CodeMirror finds the chosen row as the popup's first [aria-selected])

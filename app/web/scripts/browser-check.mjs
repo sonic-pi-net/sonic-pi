@@ -478,6 +478,19 @@ const layoutChecks = async (browser) => {
         JSON.stringify({ list: { sw: list?.sw, box: list?.box }, docs: docs && { sw: docs.sw, box: docs.box, views: docs.views, list: !!docs.list, words: docs.words, inRoom: inRoom(docs), focused: docs.focused, title: docs.title?.says }, back: back && { sw: back.sw, box: back.box, views: back.views, words: back.words } }));
       await pg.keyboard.press("Escape");
     }
+    // Typed at a person's pace, key by key, the list goes on being worked out between keys ("pending"), the popup
+    // up all the while: it keeps one head, and its title is the chosen word's, in lower case ("a loop", not "A loop").
+    {
+      await pg.keyboard.press("Escape");
+      await pg.evaluate(() => { const ed = window.sonicPi.editor, v = ed.view; ed.setCode(""); v.focus(); });
+      for (const k of "live_") { await pg.keyboard.type(k); await pg.waitForTimeout(250); }
+      await pg.waitForSelector(".cm-tooltip-autocomplete li[aria-selected]", { timeout: 10000 }).catch(timedOut);
+      await twoFrames(pg);
+      const typed = await pg.evaluate(() => { const tip = window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete"); return { heads: tip?.querySelectorAll(".sp-ac-head").length ?? 0, titles: [...(tip?.querySelectorAll(".sp-ac-title") ?? [])].map((t) => t.textContent), chosen: tip?.querySelector("li[aria-selected] .cm-completionLabel")?.textContent }; });
+      check(`${where}, the completion list typed key by key: one head, its title the chosen word's in lower case`,
+        typed.heads === 1 && typed.chosen === "live_loop" && /^a loop/.test(typed.titles[0] ?? ""), JSON.stringify(typed));
+      await pg.keyboard.press("Escape");
+    }
     if (touch) await pg.evaluate(() => window.sonicPi.keyboard.close());
     // the editor's popups stay under the card that asks for a tap to resume the sound, as they do under a dialog
     await pg.evaluate(() => window.sonicPi.editor.setCode("sleep 0.1"));
