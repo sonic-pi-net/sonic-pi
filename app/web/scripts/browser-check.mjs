@@ -1570,7 +1570,9 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           if ((w || d) && t < 2000) requestAnimationFrame(look); else resolve(frames);
         };
         ed.flashLine(2, { wash: true, dot: true });
-        queueMicrotask(look);   // after the flash's own, which lights it
+        // read on each frame drawn, after the fade's own step on it (asked for first, by the flash): the dot is drawn
+        // on the frame, so read straight after the flash it is not yet there, though both show on the same frame
+        requestAnimationFrame(look);
       }));
       // each dot in the colour of what lit its line (flash-fade.js DOT_COLOURS), read off the dots' canvas: on each
       // line's middle, its most opaque pixel, against the theme's colour drawn on a canvas of the check's own
