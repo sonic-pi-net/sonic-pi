@@ -949,6 +949,10 @@ body.focus-mode #main { grid-template-columns: 1fr 0 0 !important; grid-template
 
 /* Native's inline live loop scope (editor.js, loopscope.js): after the loop's
  * header line, a line tall, drawn from the loop's own scope stream */
+/* A scope with no sound to show fades out a moment after the sound has gone, slowly, and is back as soon as there is
+   some (loopscope.js sayHeard: data-sound): the main scope, the bar's, a card's and each live loop's. */
+canvas[data-sound] { transition: opacity 0.25s ease-in; }
+canvas[data-sound="off"] { opacity: 0; transition: opacity 3s ease-out; }
 .sp-loop-scope { display: inline-block; width: 230px; height: calc(var(--editor-font-size, 18px) * 1.25); margin-left: 12px; vertical-align: middle; pointer-events: none; }
 
 /* Find: native's FindPopup — an editor-coloured pill with a full-contrast ring,
@@ -2411,8 +2415,6 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   body:not(.info-open, .no-scope) #site-nav.folded > .sn-scope { display: block; height: 14px; margin: 0 10px; }
   body:not(.info-open, .no-scope) #site-nav:not(.folded) > .sn-scope { display: block; position: absolute; z-index: 4; left: 10px; top: calc(100% + var(--toolbar-h, 44px) - 15px); width: calc(100% - 20px); height: 14px; margin: 0; pointer-events: none; }
   body:not(.info-open, .no-scope) #site-nav:not(.folded) ~ .toolbar-region #toolbar { padding-bottom: 20px; }
-  #site-nav > .sn-scope { opacity: 0; transition: opacity 3s ease-out; }
-  body:is(.sounding, .showcase-sounding) #site-nav > .sn-scope { opacity: 1; transition: opacity 0.25s ease-in; }
   /* in the editor the code icon's place is the fold's (the up chevron): the tabs and the icons fold away as a wide
      screen's do, the fold, turned down, left to bring them back; on the site's pages it is the code icon, and there is no fold */
   body:not(.info-open) #site-nav .sn-code { display: none; }

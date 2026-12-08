@@ -16,7 +16,7 @@ import { createCodeKeyboard } from "./keyboard.js";
 import * as theme from "./theme.js";
 import { FLASH_BRIGHTNESS } from "./flash.js";
 import { createDueQueue } from "./due-queue.js";
-import { LoopScopeState, drawLoopScope, SWEEP_WINDOW, SWEEP_SEARCH } from "./loopscope.js";
+import { LoopScopeState, sayHeard, drawLoopScope, SWEEP_WINDOW, SWEEP_SEARCH } from "./loopscope.js";
 import { Scope } from "./scope.js";
 import { CompletionAPI, synthAt } from "./completion/api.js";
 import { createEditor, NUM_BUFFERS, STARTER, FORMER_STARTERS, LOG_SMALLER } from "./editor.js";
@@ -2509,6 +2509,7 @@ $("strip-clear").addEventListener("click", () => $(document.body.classList.conta
 // while it shows.
 const NAV_FRAMES = 4096;
 const navScope = { canvas: siteNav.querySelector(".sn-scope"), state: new LoopScopeState(), engine: null };
+sayHeard(navScope.canvas);   // silent until it hears the engine (loopscope.js)
 // The bar's stop wears the card's rings (ui/card.js cardRings), the mix's left channel outside and right inside,
 // read off the engine's device scope while anything sounds.
 const stopRings = (() => {
@@ -2554,7 +2555,7 @@ function attachNavScope(engine) {
     let loud = false;
     for (let i = 0; i < buf.length; i += 7) if (Math.abs(buf[i]) > 1e-4) { loud = true; break; }   // odd: both channels
     quiet = loud ? 0 : quiet + 1;
-    if (quiet > 30) navScope.loop.rest();
+    if (quiet > 30 && navScope.state.settled) navScope.loop.rest();   // once it has said it has no sound (loopscope.js sayHeard): it fades out
   });
   navScope.wake = () => { quiet = 0; navScope.loop.wake(); };   // a sound: half a second more before it rests again
 }

@@ -23,7 +23,7 @@ import { createDueQueue } from "./due-queue.js";
 import { createLitLines } from "./lit-lines.js";
 import { completionExtensions, completionDocText, hideSlider, moveCompletion } from "./completion/cm.js";
 import { announce, Announcement } from "./announce.js";
-import { LoopScopeState, drawLoopScope, SWEEP_WINDOW, SWEEP_SEARCH, SCROLL_WINDOW } from "./loopscope.js";
+import { LoopScopeState, drawLoopScope, sayHeard, SWEEP_WINDOW, SWEEP_SEARCH, SCROLL_WINDOW } from "./loopscope.js";
 import { animateWhileShown } from "./ui/shown.js";
 import { shadowFor } from "./shadow.js";
 import { dropPreview } from "./drop-preview.js";
@@ -387,6 +387,7 @@ export function loopScopeCanvas(name, slot) {
   c.dataset.slot = String(slot);
   c.title = name + "'s scope";
   c.setAttribute("aria-hidden", "true");
+  sayHeard(c);   // silent until it hears its loop: a loop that starts quiet never shows a flat line
   return c;
 }
 class LoopScopeWidget extends WidgetType {

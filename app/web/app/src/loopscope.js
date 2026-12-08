@@ -94,8 +94,19 @@ const roundRect = (ctx, x, y, w, h, r) => {
   ctx.closePath();
 };
 
+/**
+ * Says on a scope's canvas whether it has sound to show (data-sound, "on" or "off"): a scope with none fades out
+ * a moment after the sound has gone, and is back as soon as there is some (style.css). Its own sound, not whether
+ * anything runs: a loop that only sends MIDI, or only sleeps, has none. Said only as it changes.
+ */
+export function sayHeard(canvas, state = null) {
+  const sound = !state || state.settled || !state.samples ? "off" : "on";   // no state yet: a scope starts silent
+  if (canvas.dataset.sound !== sound) canvas.dataset.sound = sound;
+}
+
 /** Paints a scope's state into its canvas, as native paints: the panel, the midline, the trace as a filled body under a line. */
 export function drawLoopScope(canvas, state, { scroll = false } = {}) {
+  sayHeard(canvas, state);
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
   const dpr = window.devicePixelRatio || 1;

@@ -7,6 +7,7 @@
 // a card's scope mirrors it, reading the same.
 import { css } from "./theme.js";
 import { perfAdd } from "./perf.js";
+import { LoopScopeState, sayHeard } from "./loopscope.js";
 
 // The frames a scope draws: about 43 ms at 48 kHz, as the analysers it once read gave
 const WINDOW = 2048;
@@ -21,6 +22,8 @@ export class Scope {
     this.w = 0;
     this.h = 0;
     this.running = false;
+    this.heard = new LoopScopeState();   // whether there is sound to show, as a loop's scope tells it (loopscope.js sayHeard)
+    sayHeard(canvas, this.heard);
     this.resize = this.resize.bind(this);
     this.observer = new ResizeObserver(this.resize);
     this.observer.observe(canvas);
@@ -106,6 +109,8 @@ export class Scope {
   read(engine) {
     const L = (this.L ??= new Float32Array(WINDOW)), R = (this.R ??= new Float32Array(WINDOW));
     const got = engine.getDeviceScope(0, WINDOW);
+    this.heard.feed(got, false);
+    sayHeard(this.canvas, this.heard);
     if (!got) { L.fill(0); R.fill(0); return; }
     const { frames, channels, interleaved } = got, lead = WINDOW - frames;
     L.fill(0, 0, lead);

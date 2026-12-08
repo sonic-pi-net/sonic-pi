@@ -423,7 +423,7 @@ const layoutChecks = async (browser) => {
         && set.says === "90 bpm" && !again.strip && again.pressed === "false",
       JSON.stringify({ shut: { chip: !!shut.chip, says: shut.says, field: shut.field, strip: !!shut.strip }, open: { strip: open.strip, foot: open.foot?.bottom, pressed: open.pressed }, set: set.says, again: { strip: !!again.strip, pressed: again.pressed } }));
     // a scope for the scope button: in the top bar's spare room when the bar is folded, a strip under the toolbar when
-    // it is not; the button turns it off and on; it is there only while something sounds, its room kept
+    // it is not; the button turns it off and on; it is there only while it has sound to show, its room kept
     for (const folded of [true, false]) {
       if (folded !== await pg.evaluate(() => document.getElementById("site-nav").classList.contains("folded"))) { await tap(pg, "#site-nav .sn-close"); await settled(pg); }
       const scope = () => pg.evaluate(() => {
@@ -437,9 +437,9 @@ const layoutChecks = async (browser) => {
           opacity: getComputedStyle(c).opacity, fade: getComputedStyle(c).transitionDuration, on: document.getElementById("btn-scope").classList.contains("on"), vw: innerWidth };
       });
       const quiet = await scope();
-      await pg.evaluate(() => document.body.classList.add("sounding"));   // what the page says of itself while anything sounds (main.js showJobs)
+      await pg.evaluate(() => { document.querySelector(".sn-scope").dataset.sound = "on"; });   // what a scope says of itself while it has sound (loopscope.js sayHeard)
       const loud = await scope();
-      await pg.evaluate(() => document.body.classList.remove("sounding"));
+      await pg.evaluate(() => { document.querySelector(".sn-scope").dataset.sound = "off"; });
       await tap(pg, "#btn-scope");
       const off = await scope();
       await tap(pg, "#btn-scope");
@@ -532,8 +532,9 @@ const layoutChecks = async (browser) => {
     check(`${where}: no uncaught errors on the page`, errors.length === 0, errors.slice(0, 3).join(" | "));
     await ctx.close();
   }
-  // A wide page: the metronome stays in the side column with no tempo in the buffers' row, the top bar's scope is not
-  // faded, and the side column hides and comes back from a grip on its divider, as the bottom panel does from its own.
+  // A wide page: the metronome stays in the side column with no tempo in the buffers' row, the top bar's scope faded
+  // with nothing sounding (as every scope is: loopscope.js sayHeard), and the side column hides and comes back from a
+  // grip on its divider, as the bottom panel does from its own.
   {
     const { ctx, pg, errors } = await appPage(browser, { viewport: { width: 1440, height: 900 } });
     const look = () => pg.evaluate(() => {
@@ -544,8 +545,8 @@ const layoutChecks = async (browser) => {
     });
     const onDivider = (l) => !!l.grip && !!l.divider && (l.grip.left + l.grip.right) / 2 >= l.divider.left - 1 && (l.grip.left + l.grip.right) / 2 <= l.divider.right + 1 && l.grip.right <= l.main.right + 1;
     const first = await look();
-    check("a wide page: the metronome is in the side column, with no tempo in the buffers' row, and the top bar's scope is not faded",
-      !first.chip && !!first.metro && first.metroIn === "sidebar" && first.scopeOpacity === "1", JSON.stringify({ chip: first.chip, metro: !!first.metro, metroIn: first.metroIn, scopeOpacity: first.scopeOpacity }));
+    check("a wide page: the metronome is in the side column, with no tempo in the buffers' row, and the top bar's scope faded with nothing sounding",
+      !first.chip && !!first.metro && first.metroIn === "sidebar" && first.scopeOpacity === "0", JSON.stringify({ chip: first.chip, metro: !!first.metro, metroIn: first.metroIn, scopeOpacity: first.scopeOpacity }));
     if (first.grip) await tap(pg, "#side-grip");
     await settled(pg);
     const shut = await look();
@@ -648,6 +649,29 @@ const layoutChecks = async (browser) => {
     check("a window made narrow and wide again: the metronome leaves the side column for the tempo in the buffers' row, and is back in the column, above the preferences' place",
       !!narrowed.chip && !narrowed.metro && !!widened.metro && widened.metroIn === "sidebar" && !widened.chip && await pg.evaluate(() => document.getElementById("link-section").nextElementSibling?.id === "prefs-pane"),
       JSON.stringify({ narrowed: { chip: !!narrowed.chip, metro: !!narrowed.metro }, widened: { metro: !!widened.metro, metroIn: widened.metroIn, chip: !!widened.chip } }));
+    // The scopes fade out a moment after there is no sound to show, and are back as soon as there is: the main scope
+    // and each live loop's. A loop that runs and makes no sound is no sound.
+    {
+      const scopes = () => pg.evaluate(() => {
+        const look = (c) => { if (!c) return null; for (const a of c.getAnimations()) a.finish(); return { sound: c.dataset.sound ?? null, opacity: +getComputedStyle(c).opacity }; };
+        return { main: look(document.getElementById("scope-canvas")), loop: look(window.sonicPi.editor.view.root.querySelector(".sp-loop-scope")) };
+      });
+      const run = async (code) => { await pg.evaluate((code) => window.sonicPi.editor.setCode(code), code); await tap(pg, "#btn-run"); };
+      const hasLoopScope = () => pg.waitForFunction(() => !!window.sonicPi.editor.view.root.querySelector(".sp-loop-scope"), null, { timeout: 30000 }).catch(timedOut);
+      await run("live_loop :quiet do\n  sleep 1\nend");
+      await hasLoopScope();
+      await pg.waitForTimeout(2500);
+      const silent = await scopes();
+      await run("live_loop :quiet do\n  play 60, release: 3\n  sleep 1\nend");
+      await pg.waitForTimeout(800);
+      const playing = await scopes();
+      await tap(pg, "#btn-stop");
+      await pg.waitForTimeout(5000);
+      const stopped = await scopes();
+      const faded = (l) => !!l && l.sound === "off" && l.opacity === 0, shown = (l) => !!l && l.sound === "on" && l.opacity === 1;
+      check("a wide page: the main scope and a live loop's scope fade out with no sound (a loop that only sleeps is none), are back while there is sound, and fade out again once it stops",
+        faded(silent.main) && faded(silent.loop) && shown(playing.main) && shown(playing.loop) && faded(stopped.main), JSON.stringify({ silent, playing, stopped }));
+    }
     check("a wide page: no uncaught errors on the page", errors.length === 0, errors.slice(0, 3).join(" | "));
     await ctx.close();
   }
