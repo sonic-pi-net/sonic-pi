@@ -48,7 +48,9 @@ export function installTooltips(root = document.body) {
 
   function tipOf(node) {
     const t = node.closest?.("[title], [data-tip]");
-    if (!t || t.closest(".cm-tooltip, .roll-tip, .sp-tip")) return null;
+    // none in CodeMirror's own popups (a hover's docs, the completion list's docs pane), but for the completion list's
+    // own controls: its rows' badges and its List | Docs switch
+    if (!t || t.closest(".cm-tooltip:not(.cm-tooltip-autocomplete), .roll-tip, .sp-tip")) return null;
     if (t.hasAttribute("title")) {
       const title = t.getAttribute("title");
       t.dataset.tip = title;

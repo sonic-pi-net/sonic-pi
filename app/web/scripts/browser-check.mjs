@@ -362,7 +362,7 @@ const acLook = (pg) => pg.evaluate(() => {
   return {
     box: rect(tip), above: tip.classList.contains("cm-tooltip-above"), list: u, rows: lis.length, shown: u ? lis.filter(inList).length : 0, whole: u ? lis.filter(whole).length : 0, rowH: lis[0]?.getBoundingClientRect().height ?? 0,
     selected: lis.findIndex((li) => li.hasAttribute("aria-selected")), lit: lis.map((li, i) => (getComputedStyle(li).backgroundColor === accent ? i : -1)).filter((i) => i >= 0), labels: lis.slice(0, 8).map((li) => li.querySelector(".cm-completionLabel")?.textContent),
-    head: rect(tip.querySelector(".sp-ac-head")), sw: rect(tip.querySelector(".sp-ac-switch")), views: [...tip.querySelectorAll(".sp-ac-switch button")].map((b) => `${b.textContent}${b.getAttribute("aria-pressed") === "true" ? "*" : ""}`), title: line(title),
+    titleBox: rect(title), sw: rect(tip.querySelector(".sp-ac-switch")), views: [...tip.querySelectorAll(".sp-ac-switch button")].map((b) => `${b.textContent}${b.getAttribute("aria-pressed") === "true" ? "*" : ""}`), title: line(title),
     info: rect(info), paneText: info?.textContent.slice(0, 160) ?? null, paneTitle: line(paneTitle), usage: rect(usage) ? { size: getComputedStyle(usage).fontSize, h: usage.getBoundingClientRect().height } : null, words: rect(info?.querySelector(".sp-cinfo-doc")) ? info.querySelector(".sp-cinfo-doc").textContent.trim().length : 0,
     buttons: [...(info?.querySelectorAll("button") ?? [])].filter((b) => rect(b)).map((b) => b.textContent),
     mount: rect(document.getElementById("editor-mount")), dock: rect(document.getElementById("input-dock")), vw: innerWidth, focused: view.hasFocus,
@@ -450,9 +450,10 @@ const layoutChecks = async (browser) => {
           && quiet.opacity === "0" && quiet.fade === "3s" && loud.opacity === "1" && loud.fade === "0.25s" && loud.h === quiet.h && loud.w === quiet.w,
         JSON.stringify({ quiet, loud: { opacity: loud.opacity, fade: loud.fade }, off: { shown: off.shown, on: off.on }, back: { shown: back.shown, on: back.on } }));
     }
-    // The completion popup where there is little room: a list of five whole rows as wide as its words, and over it
-    // a head with a List | Docs switch and the chosen word's summary. It never covers the code with docs unasked.
-    // Docs shows the chosen word's docs in the list's place, the switch where it was; List brings the list back.
+    // The completion popup where there is little room: a list of five whole rows as wide as its words, and under it a
+    // foot with the chosen word's summary and, at its far end, a List | Docs switch. It never covers the code with
+    // docs unasked. Docs shows the chosen word's docs in the list's place, the box the same size and the switch where
+    // it was; List brings the list back, and the trigger key (⌃Space) switches the two as well.
     // On a touch screen, with the code keyboard up, as it is typed with.
     const touch = !!opts.hasTouch;
     if (touch) { await pg.evaluate(() => window.sonicPi.keyboard.open()); await pg.waitForSelector("#input-dock:not([hidden])", { timeout: 10000 }).catch(timedOut); }
@@ -461,34 +462,50 @@ const layoutChecks = async (browser) => {
       const list = await acLook(pg);
       const inRoom = (l) => !!l?.box && l.box.left >= -0.5 && l.box.right <= l.vw + 0.5 && l.box.top >= l.mount.top - 0.5 && l.box.bottom <= l.mount.bottom + 0.5 && (!l.dock || l.box.bottom <= l.dock.top + 0.5);
       const five = !!list?.list && list.rows >= 6 && list.shown === 5 && list.whole === 5 && near(list.list.h, 5 * list.rowH, 1.5);
-      const headed = !!list?.head && !!list.sw && list.views.join(" ") === "List* Docs" && !!list.title && list.title.says.length > 3 && list.title.italic && list.title.oneLine && /^[^A-Z]/.test(list.title.says);
+      const footed = !!list?.titleBox && !!list.sw && !!list.list && list.titleBox.top >= list.list.bottom - 0.5 && list.sw.top >= list.list.bottom - 0.5 && list.titleBox.right <= list.sw.left + 0.5 && near(list.sw.right, list.box.right, 8)
+        && list.views.join(" ") === "List* Docs" && !!list.title && list.title.says.length > 3 && list.title.italic && list.title.oneLine && /^[^A-Z]/.test(list.title.says);
       const playable = code.startsWith("sample") ? list?.buttons.some((b) => /Play/.test(b)) : list?.buttons.length === 0;   // a sample's Play stays with the list: each can be heard without leaving it
-      check(`${where}, the completion list for ${what}: five whole rows as wide as its words, a List | Docs switch and the word's summary on one line over it, no docs over the code, inside the editor${touch ? " and off the keyboard" : ""}`,
-        listed && five && headed && inRoom(list) && list.words === 0 && !list.paneTitle && playable && list.box.w <= Math.min(list.vw, 420) && list.above === low,
-        JSON.stringify({ listed, five, headed, inRoom: inRoom(list), playable, list }));
+      check(`${where}, the completion list for ${what}: five whole rows as wide as its words, under them the word's summary on one line and a List | Docs switch at the far end, no docs over the code, inside the editor${touch ? " and off the keyboard" : ""}`,
+        listed && five && footed && inRoom(list) && list.words === 0 && !list.paneTitle && playable && list.box.w <= Math.min(list.vw, 420) && list.above === low,
+        JSON.stringify({ listed, five, footed, inRoom: inRoom(list), playable, list }));
+      // the switch's tip is the app's own hover popup (tooltip.js), its key as the shortcut chip
+      await pg.hover('.cm-tooltip-autocomplete .sp-ac-switch [data-view="docs"]');
+      const tipped = await pg.waitForFunction(() => { const t = document.querySelector(".sp-tip"); return !!t && !t.hidden && /Space/.test(t.querySelector(".sp-tip-chip")?.textContent ?? "") && t.textContent; }, null, { timeout: 3000 }).then((h) => h.jsonValue()).catch(() => null);
       await tap(pg, '.cm-tooltip-autocomplete .sp-ac-switch [data-view="docs"]');
       await twoFrames(pg);
       const docs = await acLook(pg);
       await tap(pg, '.cm-tooltip-autocomplete .sp-ac-switch [data-view="list"]');
       await twoFrames(pg);
       const back = await acLook(pg);
-      check(`${where}, the completion list for ${what}: Docs shows the word's docs in the list's place, the switch where it was and the editor still typed in; List brings the list back as it was`,
-        !!docs?.sw && !!list?.sw && sameBox(docs.sw, list.sw, 0.5) && docs.views.join(" ") === "List Docs*" && !docs.list && !!docs.info && docs.words > 20 && inRoom(docs) && docs.focused && docs.title?.says === list.title?.says
-          && !!back?.sw && sameBox(back.sw, list.sw, 0.5) && back.views.join(" ") === "List* Docs" && sameBox(back.box, list.box) && sameBox(back.list, list.list) && back.words === 0 && back.focused,
-        JSON.stringify({ list: { sw: list?.sw, box: list?.box }, docs: docs && { sw: docs.sw, box: docs.box, views: docs.views, list: !!docs.list, words: docs.words, inRoom: inRoom(docs), focused: docs.focused, title: docs.title?.says }, back: back && { sw: back.sw, box: back.box, views: back.views, words: back.words } }));
+      const viewNow = () => pg.evaluate(() => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete")?.classList.contains("sp-ac-docs") ?? null);
+      await pg.keyboard.press("Control+Space"); await twoFrames(pg);
+      const keyed = await viewNow();
+      await pg.keyboard.press("Control+Space"); await twoFrames(pg);
+      const unkeyed = await viewNow();
+      check(`${where}, the completion list for ${what}: Docs shows the word's docs in the list's place, the box as tall and where it was, the switch where it was and the editor still typed in; List brings the list back as it was; ⌃Space switches them too, and the switch's hover popup is the app's own, with ⌃Space`,
+        !!docs?.sw && !!list?.sw && sameBox(docs.sw, list.sw, 0.5) && near(docs.box.top, list.box.top, 0.5) && near(docs.box.h, list.box.h, 0.5) && near(docs.box.left, list.box.left, 0.5) && docs.views.join(" ") === "List Docs*" && !docs.list && !!docs.info && docs.words > 20 && inRoom(docs) && docs.focused && docs.title?.says === list.title?.says
+          && !!back?.sw && sameBox(back.sw, list.sw, 0.5) && back.views.join(" ") === "List* Docs" && sameBox(back.box, list.box) && sameBox(back.list, list.list) && back.words === 0 && back.focused && keyed === true && unkeyed === false && !!tipped,
+        JSON.stringify({ list: { sw: list?.sw, box: list?.box }, docs: docs && { sw: docs.sw, box: docs.box, views: docs.views, list: !!docs.list, words: docs.words, inRoom: inRoom(docs), focused: docs.focused, title: docs.title?.says }, back: back && { sw: back.sw, box: back.box, views: back.views, words: back.words }, keyed, unkeyed, tipped }));
       await pg.keyboard.press("Escape");
     }
     // Typed at a person's pace, key by key, the list goes on being worked out between keys ("pending"), the popup
-    // up all the while: it keeps one head, and its title is the chosen word's, in lower case ("a loop", not "A loop").
+    // up all the while: it keeps one foot, and its summary is the chosen word's, in lower case ("a loop", not "A loop").
     {
       await pg.keyboard.press("Escape");
       await pg.evaluate(() => { const ed = window.sonicPi.editor, v = ed.view; ed.setCode(""); v.focus(); });
       for (const k of "live_") { await pg.keyboard.type(k); await pg.waitForTimeout(250); }
       await pg.waitForSelector(".cm-tooltip-autocomplete li[aria-selected]", { timeout: 10000 }).catch(timedOut);
       await twoFrames(pg);
-      const typed = await pg.evaluate(() => { const tip = window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete"); return { heads: tip?.querySelectorAll(".sp-ac-head").length ?? 0, titles: [...(tip?.querySelectorAll(".sp-ac-title") ?? [])].map((t) => t.textContent), chosen: tip?.querySelector("li[aria-selected] .cm-completionLabel")?.textContent }; });
-      check(`${where}, the completion list typed key by key: one head, its title the chosen word's in lower case`,
-        typed.heads === 1 && typed.chosen === "live_loop" && /^a loop/.test(typed.titles[0] ?? ""), JSON.stringify(typed));
+      const typed = await pg.evaluate(() => { const tip = window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete"); return { feet: tip?.querySelectorAll(".sp-ac-foot").length ?? 0, titles: [...(tip?.querySelectorAll(".sp-ac-title") ?? [])].map((t) => t.textContent), chosen: tip?.querySelector("li[aria-selected] .cm-completionLabel")?.textContent }; });
+      // a name in a summary keeps its capitals: only the first word is lower-cased
+      await pg.keyboard.press("Escape");
+      await pg.evaluate(() => { const ed = window.sonicPi.editor, v = ed.view; ed.setCode(""); v.focus(); });
+      await pg.keyboard.type("link");
+      await pg.waitForFunction(() => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete li[aria-selected] .cm-completionLabel")?.textContent === "link", null, { timeout: 10000 }).catch(timedOut);
+      await twoFrames(pg);
+      const named = await pg.evaluate(() => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete .sp-ac-title")?.textContent ?? null);
+      check(`${where}, the completion list typed key by key: one foot, its summary the chosen word's in lower case but for the names in it`,
+        typed.feet === 1 && typed.chosen === "live_loop" && /^a loop/.test(typed.titles[0] ?? "") && /^use Ableton Link/.test(named ?? ""), JSON.stringify({ ...typed, named }));
       await pg.keyboard.press("Escape");
     }
     if (touch) await pg.evaluate(() => window.sonicPi.keyboard.close());

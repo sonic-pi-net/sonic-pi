@@ -144,7 +144,7 @@ const miniButton = (label, onClick, tip = null) => {
  */
 // A row's title, over its docs and in the small popup's head: its summary in lower case (an acronym keeps its
 // capitals: "MIDI note on"); a note's number and name; an opt's own name
-const titleFor = (it) => (it.kind === "note" ? `${it.text}  ·  ${it.summary}` : it.kind === "opt" ? it.text : (it.summary || it.text).replace(/\b(?:A\b|[A-Z](?=[a-z]+\b))/g, (c) => c.toLowerCase()));   // "a loop", not "A loop"; an acronym kept
+const titleFor = (it) => (it.kind === "note" ? `${it.text}  ·  ${it.summary}` : it.kind === "opt" ? it.text : (it.summary || it.text).replace(/^(?:A\b|[A-Z](?=[a-z]+\b))/, (c) => c.toLowerCase()));   // its first word only: "a loop", not "A loop"; "use Ableton Link"; an acronym kept
 
 function detailFor(it, hooks) {
   // A cue has no documentation: its name is already the row, and repeating it in the panel says nothing. What is
@@ -240,6 +240,20 @@ export function completionDocText(completion) {
 
 /** The list's selection moved by `delta` rows, as native's moveSelection: held at the ends (it does not wrap), and
  * nothing changes there, so nothing is said. True when a list is up (the key is taken either way). */
+// The trigger key as the chosen layout binds it ("⌃Space"; "" when it has none, or one the page cannot have), the
+// shortcut in the small popup's switch's tips (tooltip.js: its chip; editor.js titleKeys sets it)
+let docsKey = "";
+export const setDocsKey = (label) => { docsKey = label; };
+// The trigger key again, with the small popup up: its docs in the list's place, or the list back (VS Code's ⌃Space).
+// A screen reader hears which. False with no small popup up, so the key opens one.
+export function toggleCompletionDocs(view) {
+  const shape = view.plugin(popupShape);
+  if (!shape || !small(view) || completionStatus(view.state) !== "active") return false;
+  shape.show(!shape.docs);
+  const c = selectedCompletion(view.state);
+  announce(shape.docs ? (c && completionDocText(c)) || "Docs" : "List", true, Announcement.Navigation);
+  return true;
+}
 export function moveCompletion(view, delta) {
   if (completionStatus(view.state) !== "active") return false;
   const n = currentCompletions(view.state).length, at = selectedCompletionIndex(view.state) ?? 0;
@@ -362,7 +376,7 @@ const notePiano = ViewPlugin.fromClass(class {
 //     corners) does not take the highlight with it, unless the pointer then rests on a row for AIM ms
 //   - an arrow key moves the highlight on from where it is, and the pointer is ignored until it moves again
 //   - Return or Tab while a pointed row is still waiting selects it first: the row lit is the row taken
-const INTENT = 90, AIM = 300, LIST_ROWS = 5, DOCS_WIDTH = 360, DOCS_HEIGHT = 300;
+const INTENT = 90, AIM = 300, LIST_ROWS = 5;
 const inTriangle = (p, a, b, c) => {
   const side = (u, v, w) => (u.x - w.x) * (v.y - w.y) - (v.x - w.x) * (u.y - w.y), d1 = side(p, a, b), d2 = side(p, b, c), d3 = side(p, c, a);
   return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
@@ -370,7 +384,7 @@ const inTriangle = (p, a, b, c) => {
 const popupShape = ViewPlugin.fromClass(class {
   constructor(view) {
     this.view = view;
-    this.head = null; this.docs = false;                                         // the small popup's head, and whether its docs are showing
+    this.foot = null; this.docs = false;                                         // the small popup's foot, and whether its docs are showing
     this.pointed = null; this.timer = 0; this.last = null; this.anchor = null;   // the row the pointer lit, its wait, where the pointer was, where it set off from
     this.size = keptSize.get(); this.drag = null;                                // a size the roomy popup was dragged to, and a drag of its grip under way
     this.fit = new ResizeObserver(() => this.measure());
@@ -398,7 +412,7 @@ const popupShape = ViewPlugin.fromClass(class {
     this.view.dom.removeEventListener("mousedown", this.onDown, true);
     this.view.dom.removeEventListener("dblclick", this.onTwice, true);
     this.drop();
-    this.head?.remove();
+    this.foot?.remove();
   }
   update(u) {
     if (u.geometryChanged) this.measure();   // the code's size changed: the rows are other heights
@@ -466,48 +480,51 @@ const popupShape = ViewPlugin.fromClass(class {
     this.measure();
     repositionTooltips(this.view);
   }
-  // the head, in the popup that is up: made when the popup is, its title the chosen row's
+  // the foot, in the popup that is up: made when the popup is, the chosen word's summary and at its far end the
+  // List | Docs switch
   sync() {
     const view = this.view, tip = this.tip();
-    if (!tip) { this.head = null; this.docs = false; return; }
-    // between keys the list is being worked out again ("pending") with the popup still up: its head stays as it is
+    if (!tip) { this.foot = null; this.docs = false; return; }
+    // between keys the list is being worked out again ("pending") with the popup still up: its foot stays as it is
     if (completionStatus(view.state) !== "active") return;
-    if (!this.head || this.head.parentNode !== tip) {
-      for (const old of tip.querySelectorAll(":scope > .sp-ac-head")) old.remove();   // one head, whatever came before
+    if (!this.foot || this.foot.parentNode !== tip) {
+      for (const old of tip.querySelectorAll(":scope > .sp-ac-foot")) old.remove();   // one foot, whatever came before
       this.docs = false;
-      const head = this.head = el("div", "sp-ac-head"), sw = el("div", "sp-ac-switch");
+      const foot = this.foot = el("div", "sp-ac-foot"), sw = el("div", "sp-ac-switch");
       sw.setAttribute("role", "group");   // two pressed-or-not buttons (not tabs: CodeMirror finds the chosen row as the popup's first [aria-selected])
       sw.append(el("i"));   // the thumb that slides under the chosen one
-      for (const [id, label] of [["list", "List"], ["docs", "Docs"]]) {
+      for (const [id, label, says] of [["list", "List", "Show the list of completions"], ["docs", "Docs", "Show the docs for the chosen word"]]) {
         const b = el("button", null, label);
         b.type = "button"; b.tabIndex = -1; b.dataset.view = id;
+        b.title = docsKey ? `${says} (${docsKey})` : says;
         b.setAttribute("aria-pressed", String(id === "list"));
         sw.append(b);
       }
-      head.append(sw, el("span", "sp-ac-title"));
-      head.addEventListener("mousedown", (e) => { e.preventDefault(); e.stopPropagation(); });   // the editor keeps its focus and its caret, and the popup stays
-      head.addEventListener("click", (e) => { const b = e.target.closest?.("button"); this.show(b ? b.dataset.view === "docs" : !this.docs); });   // a segment says which; anywhere else on the head changes it
-      tip.prepend(head);
+      foot.append(el("span", "sp-ac-title"), sw);
+      foot.addEventListener("mousedown", (e) => { e.preventDefault(); e.stopPropagation(); });   // the editor keeps its focus and its caret, and the popup stays
+      foot.addEventListener("click", (e) => { const b = e.target.closest?.("button"); this.show(b ? b.dataset.view === "docs" : !this.docs); });   // a segment says which; anywhere else on the foot changes it
+      tip.append(foot);   // the stylesheet keeps it last whatever CodeMirror adds after it (order)
     }
-    const chosen = selectedCompletion(view.state), title = this.head.lastChild, says = chosen?.data ? titleFor(chosen.data) : "";
+    const chosen = selectedCompletion(view.state), title = this.foot.firstChild, says = chosen?.data ? titleFor(chosen.data) : "";
     if (title.textContent !== says) title.textContent = says;
     const none = !chosen?.info;   // a plain note has no docs of its own: nothing for Docs to show
-    if (this.head.firstChild.hasAttribute("data-off") !== none) this.head.firstChild.toggleAttribute("data-off", none);
+    if (this.foot.lastChild.hasAttribute("data-off") !== none) this.foot.lastChild.toggleAttribute("data-off", none);
     if (none && this.docs) this.show(false, false);
   }
   // the small popup's docs in the list's place, or the list back
   show(docs, eased = true) {
     const view = this.view, tip = this.tip();
-    docs = !!(docs && tip && small(view) && !this.head?.firstChild.hasAttribute("data-off"));
+    docs = !!(docs && tip && small(view) && !this.foot?.lastChild.hasAttribute("data-off"));
     if (docs === this.docs) return;
     this.docs = docs;
     if (!tip) return;
-    const first = tip.getBoundingClientRect(), list = tip.querySelector(":scope > ul").getBoundingClientRect();
+    const first = tip.getBoundingClientRect(), ul = tip.querySelector(":scope > ul"), list = ul.getBoundingClientRect();
     if (docs) {
-      const room = view.scrollDOM.getBoundingClientRect(), above = tip.classList.contains("cm-tooltip-above");
-      const side = (above ? first.bottom - room.top : room.bottom - first.top) - INFO_MARGIN - (first.height - list.height);   // what the line's side of the editor has for the docs, the head and the box's edges taken off
-      tip.style.setProperty("--ac-docs-w", `${Math.max(first.width, Math.min(DOCS_WIDTH, view.dom.ownerDocument.documentElement.clientWidth - INFO_MARGIN - first.left))}px`);
-      tip.style.setProperty("--ac-docs-h", `${Math.max(list.height, Math.min(DOCS_HEIGHT, side))}px`);
+      // the list's box, so nothing moves: the head, the foot and its switch stay where they are. A list of fewer than
+      // five rows gives the docs five rows' room, no less.
+      const rows = LIST_ROWS * (ul.firstElementChild?.getBoundingClientRect().height ?? 0);
+      tip.style.setProperty("--ac-box-w", `${first.width}px`);
+      tip.style.setProperty("--ac-box-h", `${first.height + Math.max(0, rows - list.height)}px`);
     }
     tip.classList.toggle("sp-ac-docs", docs);
     for (const b of tip.querySelectorAll(".sp-ac-switch button")) b.setAttribute("aria-pressed", String((b.dataset.view === "docs") === docs));

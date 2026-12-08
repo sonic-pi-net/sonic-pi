@@ -21,7 +21,7 @@ import { highlighting } from "./highlight.js";
 import { FLASH_HOLD_MS, codeSpan } from "./flash.js";
 import { createDueQueue } from "./due-queue.js";
 import { createLitLines } from "./lit-lines.js";
-import { completionExtensions, completionDocText, hideSlider, moveCompletion } from "./completion/cm.js";
+import { completionExtensions, completionDocText, hideSlider, moveCompletion, toggleCompletionDocs, setDocsKey } from "./completion/cm.js";
 import { announce, Announcement } from "./announce.js";
 import { LoopScopeState, drawLoopScope, sayHeard, SWEEP_WINDOW, SWEEP_SEARCH, SCROLL_WINDOW } from "./loopscope.js";
 import { animateWhileShown } from "./ui/shown.js";
@@ -954,7 +954,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
       v.dispatch({ selection: { anchor: v.state.selection.main.head } });
       return true;
     },
-    TriggerAutocomplete: startCompletion,
+    TriggerAutocomplete: (v) => toggleCompletionDocs(v) || startCompletion(v),   // again, with the small popup up: its docs, or the list back
     // native's showCompletionDocs: the docs for the completion chosen, or else for the word;
     // a screen reader hears the chosen row's doc (native's announceCompletionDetails)
     // With no list up it is opened at the caret first, as native's does, so the doc read is the one for here.
@@ -1040,6 +1040,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
         b.title = title(b.dataset.text, b.dataset.command);
         b.setAttribute("aria-label", b.title);
       }
+      setDocsKey(title("", "TriggerAutocomplete").trim().replace(/^\((.*)\)$/, "$1"));   // the completion popup's List | Docs key: the trigger's, bare
     },
     get active() { return workspace.active; },
     get size() { return workspace.size; },
