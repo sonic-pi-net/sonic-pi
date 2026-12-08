@@ -2165,3 +2165,331 @@ fn when_the_host_starts_a_running_loop_is_left_alone_and_link_in_another_instanc
         assert!(past.min(4.0 - past) <= 256.0 * 120.0 / 60.0 / RATE, "a sound at the host's beat {at:.4}, not on a bar line");
     }
 }
+
+// ── MIDI outlets (Clockwork's, clockwork_embed.h): channels of the Sonic Pis in a host, out of a track of its own ──
+
+#[cfg(sp_midi_outlets)]
+mod outlets {
+    use super::*;
+    use sonic_pi_plugin::outlet::Outlet;
+
+    /// What a part of the host sent it: each message with its frame, counted from the host's first cycle.
+    type Sent = Vec<(usize, Vec<u8>)>;
+
+    /// One of the plugins a host renders with each of its cycles.
+    #[derive(Clone, Copy)]
+    enum Part<'a> {
+        Pi(&'a Instance),
+        Out(&'a Outlet),
+    }
+    use Part::{Out, Pi};
+
+    /// A stopped host. With each cycle it renders its parts in the order given, each with the cycle's time stamp.
+    struct Set {
+        cycle: usize,
+    }
+
+    impl Set {
+        /// Renders `blocks` cycles and returns what each part sent the host.
+        fn render(&mut self, parts: &[Part], blocks: usize) -> Vec<Sent> {
+            let mut sent = vec![Sent::new(); parts.len()];
+            let (mut left, mut right) = (vec![0.0f32; BLOCK], vec![0.0f32; BLOCK]);
+            let mut events = [Midi::default(); 64];
+            for _ in 0..blocks {
+                let block_time = 100.0 + self.cycle as f64 * BLOCK as f64 / RATE;
+                for (i, part) in parts.iter().enumerate() {
+                    if let Pi(instance) = part {
+                        instance.transport(&Transport { bpm: 120.0, beat_in_bar: -1.0, playing: 0, meter_num: 4, meter_den: 4, block_time, song_beat: f64::NAN });
+                        instance.render(&mut left, &mut right);
+                    }
+                    loop {
+                        let n = match part {
+                            Pi(instance) => instance.midi_out(&mut events),
+                            Out(outlet) => outlet.render(block_time, BLOCK as u32, &mut events),
+                        };
+                        for e in &events[..n] {
+                            assert!((e.frame as usize) < BLOCK, "a frame of the buffer being rendered: {}", e.frame);
+                            sent[i].push((self.cycle * BLOCK + e.frame as usize, e.bytes[..e.length as usize].to_vec()));
+                        }
+                        // an outlet's render is once a cycle; an instance is asked until it has no more
+                        if n < events.len() || matches!(part, Out(_)) {
+                            break;
+                        }
+                    }
+                }
+                self.cycle += 1;
+            }
+            sent
+        }
+
+        fn render_until_loaded(&mut self, parts: &[Part], new: &Instance) {
+            for _ in 0..100_000 {
+                self.render(parts, 1);
+                if new.loading() == 0 {
+                    return;
+                }
+            }
+            panic!("an instance was still loading after 100,000 cycles");
+        }
+    }
+
+    fn bytes(sent: &Sent) -> Vec<Vec<u8>> {
+        sent.iter().map(|(_, b)| b.clone()).collect()
+    }
+    fn frames(sent: &Sent) -> Vec<usize> {
+        sent.iter().map(|(f, _)| *f).collect()
+    }
+
+    /// The channels' bits, as an outlet is given them: bit 0 is channel 1.
+    fn on(channels: &[u8]) -> u16 {
+        channels.iter().fold(0, |mask, c| mask | 1 << (c - 1))
+    }
+
+    /// A Sonic Pi and an outlet that sends `channels` in a group of their own, loaded and on one clock. `outlet_first`: the
+    /// host renders the outlet before the Sonic Pi in each cycle.
+    struct Rig {
+        set: Set,
+        pi: Instance,
+        outlet: Outlet,
+        outlet_first: bool,
+    }
+
+    impl Rig {
+        fn new(channels: &[u8], outlet_first: bool) -> Rig {
+            let group = new_group();
+            let mut set = Set { cycle: 0 };
+            let pi = in_group(group, REAL_ORIGIN);
+            set.render_until_loaded(&[Pi(&pi)], &pi);
+            // made later than the Sonic Pi, as a plugin added to a set is, with a clock start of its own
+            let outlet = Outlet::new(RATE, group, REAL_ORIGIN + 7.0373).expect("an outlet");
+            outlet.set_channels(on(channels));
+            let mut rig = Rig { set, pi, outlet, outlet_first };
+            rig.render(seconds(0.1));
+            rig
+        }
+
+        /// What the Sonic Pi and the outlet each sent the host in `blocks` cycles.
+        fn render(&mut self, blocks: usize) -> (Sent, Sent) {
+            let mut sent = if self.outlet_first {
+                let mut sent = self.set.render(&[Out(&self.outlet), Pi(&self.pi)], blocks);
+                sent.reverse();
+                sent
+            } else {
+                self.set.render(&[Pi(&self.pi), Out(&self.outlet)], blocks)
+            };
+            let from_outlet = sent.pop().unwrap();
+            (sent.pop().unwrap(), from_outlet)
+        }
+    }
+
+    /// A note on the outlet's channel comes out of the outlet as well as out of the Sonic Pi, on the same frame,
+    /// whichever of the two the host renders first. A note on another channel comes out of the Sonic Pi alone.
+    #[test]
+    fn a_note_on_an_outlets_channel_leaves_the_outlet_too_on_the_frame_the_sonic_pi_gives_it() {
+        for outlet_first in [false, true] {
+            let mut rig = Rig::new(&[3], outlet_first);
+            rig.pi.run("4.times do\n  midi_note_on 60, 100, channel: 3\n  midi_note_on 72, 90, channel: 10\n  sleep 0.25\nend\n");
+            let (from_pi, from_outlet) = rig.render(seconds(1.5));
+            let order = if outlet_first { "first" } else { "second" };
+            assert_eq!(bytes(&from_outlet), vec![vec![0x92, 60, 100]; 4], "the outlet rendered {order}: channel 3's notes and no others");
+            let (same, other): (Sent, Sent) = from_pi.into_iter().partition(|(_, b)| b[0] == 0x92);
+            assert_eq!(bytes(&same), vec![vec![0x92, 60, 100]; 4], "the Sonic Pi still sends channel 3's notes");
+            assert_eq!(bytes(&other), vec![vec![0x99, 72, 90]; 4], "and channel 10's");
+            assert_eq!(frames(&from_outlet), frames(&same), "the outlet rendered {order}: the same frames");
+            // the host says 120 beats a minute, so a quarter of a beat is 6,000 frames
+            assert_eq!(gaps(&frames(&from_outlet)), vec![6_000; 3], "a quarter of a beat apart");
+            assert_eq!(rig.outlet.counts(), Default::default(), "none late, none lost");
+        }
+    }
+
+    /// An outlet changes nothing the Sonic Pi sends: with an outlet that is off, on the note's channel, or gone, the
+    /// note goes out of the Sonic Pi. The outlet sends it only while it is on the note's channel.
+    #[test]
+    fn an_outlet_takes_nothing_from_what_the_sonic_pi_sends_and_sends_only_its_channel() {
+        let mut rig = Rig::new(&[], false);
+        rig.pi.run("midi_note_on 60, 100, channel: 3\n");
+        let (from_pi, from_outlet) = rig.render(seconds(0.5));
+        assert_eq!(bytes(&from_pi), [vec![0x92, 60, 100]]);
+        assert!(from_outlet.is_empty(), "an outlet that is off sends nothing: {from_outlet:?}");
+        rig.outlet.set_channels(on(&[3]));
+        assert_eq!(rig.outlet.channels(), 0b100);
+        rig.pi.run("midi_note_on 61, 100, channel: 3\n");
+        let (from_pi, from_outlet) = rig.render(seconds(0.5));
+        assert_eq!(bytes(&from_pi), [vec![0x92, 61, 100]], "with an outlet on its channel");
+        assert_eq!(bytes(&from_outlet), [vec![0x92, 61, 100]]);
+        let Rig { mut set, pi, outlet, .. } = rig;
+        drop(outlet);
+        pi.run("midi_note_on 62, 100, channel: 3\n");
+        let from_pi = set.render(&[Pi(&pi)], seconds(0.5)).remove(0);
+        assert_eq!(bytes(&from_pi), [vec![0x92, 62, 100]], "with the outlet gone");
+    }
+
+    /// An outlet set to several channels sends each of them, with its channel, and no other.
+    #[test]
+    fn an_outlet_set_to_several_channels_sends_each_of_them() {
+        let mut rig = Rig::new(&[3, 10, 16], false);
+        rig.pi.run("[1, 3, 10, 11, 16].each do |c|\n  midi_note_on 60 + c, 100, channel: c\n  sleep 0.1\nend\n");
+        let (from_pi, from_outlet) = rig.render(seconds(1.0));
+        assert_eq!(bytes(&from_outlet), [vec![0x92, 63, 100], vec![0x99, 70, 100], vec![0x9F, 76, 100]]);
+        assert_eq!(from_pi.len(), 5, "the Sonic Pi sends all five: {from_pi:?}");
+        rig.outlet.set_channels(on(&[11]));
+        rig.pi.run("[3, 11].each do |c|\n  midi_note_on 60 + c, 100, channel: c\n  sleep 0.1\nend\n");
+        let (_, from_outlet) = rig.render(seconds(0.5));
+        assert_eq!(bytes(&from_outlet), [vec![0x9A, 71, 100]], "with its channels changed");
+    }
+
+    /// What a watched outlet has been told of since it was last asked.
+    fn seen(outlet: &Outlet) -> Vec<Vec<u8>> {
+        let mut seen = [Midi::default(); 64];
+        let n = outlet.seen(&mut seen);
+        seen[..n].iter().map(|s| s.bytes[..s.length as usize].to_vec()).collect()
+    }
+
+    /// A watched outlet is told every channel message the Sonic Pi sends the host, on its own channels and the
+    /// others, as each one's time comes: by the end of any cycle it has been told of the ones it sent in it. What
+    /// it sends is as it is unwatched, and unwatched it is told nothing.
+    #[test]
+    fn a_watched_outlet_is_told_of_every_channel_as_each_messages_time_comes() {
+        let mut rig = Rig::new(&[3], false);
+        rig.pi.run("midi_note_on 59, 100, channel: 3\n");
+        rig.render(seconds(0.5));
+        assert!(seen(&rig.outlet).is_empty(), "unwatched, it is told nothing");
+        rig.outlet.watch(true);
+        rig.pi.run("4.times do\n  midi_note_on 60, 100, channel: 3\n  midi_note_on 72, 90, channel: 10\n  sleep 0.25\nend\nmidi_clock_tick\n");
+        let (mut sent, mut told) = (Vec::new(), Vec::new());
+        for _ in 0..seconds(1.5) {
+            let (_, from_outlet) = rig.render(1);
+            sent.extend(bytes(&from_outlet));
+            told.extend(seen(&rig.outlet));
+            let of_3 = told.iter().filter(|b| b[0] == 0x92).count();
+            assert_eq!(of_3, sent.len(), "told of what it has sent, and of no more of its channel");
+        }
+        assert_eq!(sent, vec![vec![0x92, 60, 100]; 4], "it sends its channel alone");
+        let pair = [vec![0x92, 60, 100], vec![0x99, 72, 90]];
+        assert_eq!(told, (0..4).flat_map(|_| pair.clone()).collect::<Vec<_>>(), "told of both channels, in the order sent, and of nothing with no channel");
+        // Stop: what it has not been told of yet is forgotten
+        rig.pi.run("sleep 1\nmidi_note_on 61, 100, channel: 10\n");
+        rig.render(seconds(0.25));
+        rig.pi.stop(false);
+        rig.render(seconds(1.5));
+        assert!(seen(&rig.outlet).is_empty(), "nothing of a program stopped before its message's time");
+        rig.outlet.watch(false);
+        rig.pi.run("midi_note_on 62, 100, channel: 10\n");
+        rig.render(seconds(0.5));
+        rig.outlet.watch(true);
+        assert!(seen(&rig.outlet).is_empty(), "and nothing of what was sent while it was not watched");
+    }
+
+    /// With no channel of its own, a watched outlet is still told, and sends nothing.
+    #[test]
+    fn a_watched_outlet_with_no_channels_is_told_and_sends_nothing() {
+        let mut rig = Rig::new(&[], true);
+        rig.outlet.watch(true);
+        rig.pi.run("midi_cc 7, 99, channel: 16\n");
+        let (from_pi, from_outlet) = rig.render(seconds(0.5));
+        assert_eq!(bytes(&from_pi), [vec![0xBF, 7, 99]]);
+        assert!(from_outlet.is_empty());
+        assert_eq!(seen(&rig.outlet), [vec![0xBF, 7, 99]]);
+    }
+
+    /// Of a send on every channel the outlet sends its own channel's, and the Sonic Pi all sixteen, on one frame.
+    #[test]
+    fn of_a_send_on_every_channel_the_outlet_sends_its_own() {
+        let mut rig = Rig::new(&[3], false);
+        rig.pi.run("midi_note_on 60, 100, channel: \"*\"\n");
+        let (from_pi, from_outlet) = rig.render(seconds(0.5));
+        assert_eq!(bytes(&from_outlet), [vec![0x92, 60, 100]]);
+        let want: Vec<Vec<u8>> = (0..16u8).map(|c| vec![0x90 | c, 60, 100]).collect();
+        assert_eq!(bytes(&from_pi), want);
+        assert!(frames(&from_pi).iter().all(|f| *f == from_outlet[0].0), "one frame: {from_pi:?} and {from_outlet:?}");
+    }
+
+    /// Every kind of channel message goes to the outlet as the bytes the Sonic Pi sends itself. A message with no
+    /// channel (MIDI clock) does not, and neither does a send to a port that is not the host's.
+    #[test]
+    fn every_kind_of_channel_message_goes_to_the_outlet_and_what_has_no_channel_does_not() {
+        let mut rig = Rig::new(&[3], false);
+        rig.pi.run(
+            "use_midi_defaults channel: 3\nmidi_note_on 60, 100\nsleep 0.05\nmidi_note_off 60, 64\nsleep 0.05\nmidi_cc 7, 99\nsleep 0.05\n\
+             midi_pitch_bend 0.75\nsleep 0.05\nmidi_pc 5\nsleep 0.05\nmidi_channel_pressure 33\nsleep 0.05\nmidi_poly_pressure 60, 44\nsleep 0.05\n\
+             midi_clock_tick\nsleep 0.05\nmidi_note_on 61, 100, port: \"some_other_port\"\n",
+        );
+        let (from_pi, from_outlet) = rig.render(seconds(1.0));
+        let got = bytes(&from_outlet);
+        assert_eq!(got.len(), 7, "{got:?}");
+        assert_eq!(got[0], [0x92, 60, 100]);
+        assert_eq!(got[1], [0x82, 60, 64]);
+        assert_eq!(got[2], [0xB2, 7, 99]);
+        assert_eq!(got[3][0], 0xE2, "a bend: {got:?}");
+        assert_eq!(got[4], [0xC2, 5]);
+        assert_eq!(got[5], [0xD2, 33]);
+        assert_eq!(got[6], [0xA2, 60, 44]);
+        let mut want = got.clone();
+        want.push(vec![0xF8]);
+        assert_eq!(bytes(&from_pi), want, "the Sonic Pi sends the same seven, then the clock tick, and nothing for a port the host has not got");
+    }
+
+    /// Stop discards what an outlet holds for the Sonic Pi that was stopped, as it discards what the Sonic Pi's own
+    /// engine holds: the note off of a note still playing never comes. With midi_all_notes_off the outlet then sends
+    /// All Notes Off on its channel, and the Sonic Pi sends it on all sixteen.
+    #[test]
+    fn stop_discards_what_the_outlet_holds_and_all_notes_off_follows_when_asked() {
+        for notes_off in [true, false] {
+            let mut rig = Rig::new(&[3], false);
+            rig.pi.run("midi :c4, sustain: 8, velocity: 80, channel: 3\n");
+            let (_, from_outlet) = rig.render(seconds(0.5));
+            assert_eq!(bytes(&from_outlet), [vec![0x92, 60, 80]], "the note on");
+            rig.pi.stop(notes_off);
+            let (from_pi, from_outlet) = rig.render(seconds(9.0));
+            let (want_outlet, want_pi): (Vec<Vec<u8>>, Vec<Vec<u8>>) = if notes_off {
+                (vec![vec![0xB2, 123, 0]], (0..16u8).map(|c| vec![0xB0 | c, 123, 0]).collect())
+            } else {
+                (vec![], vec![])
+            };
+            assert_eq!(bytes(&from_outlet), want_outlet, "midi_all_notes_off {notes_off}: the outlet");
+            assert_eq!(bytes(&from_pi), want_pi, "midi_all_notes_off {notes_off}: the Sonic Pi");
+        }
+    }
+
+    /// Two Sonic Pis in one host both send on the outlet's channel, and both notes come out of it. An outlet in
+    /// another host's group takes neither.
+    #[test]
+    fn the_outlet_takes_its_channel_from_every_sonic_pi_in_its_group_and_from_no_other() {
+        let group = new_group();
+        let mut set = Set { cycle: 0 };
+        let a = in_group(group, REAL_ORIGIN);
+        set.render_until_loaded(&[Pi(&a)], &a);
+        let b = in_group(group, REAL_ORIGIN + 2.1);
+        set.render_until_loaded(&[Pi(&a), Pi(&b)], &b);
+        let outlet = Outlet::new(RATE, group, REAL_ORIGIN + 7.0373).expect("an outlet");
+        outlet.set_channels(on(&[3]));
+        let stranger = Outlet::new(RATE, new_group(), REAL_ORIGIN).expect("an outlet in another group");
+        stranger.set_channels(on(&[3]));
+        let parts = [Pi(&a), Out(&outlet), Pi(&b), Out(&stranger)];
+        set.render(&parts, seconds(0.1));
+        a.run("midi_note_on 60, 100, channel: 3\n");
+        b.run("midi_note_on 64, 100, channel: 3\n");
+        let sent = set.render(&parts, seconds(0.5));
+        let mut got = bytes(&sent[1]);
+        got.sort();
+        assert_eq!(got, [vec![0x92, 60, 100], vec![0x92, 64, 100]], "both Sonic Pis' notes");
+        assert_eq!((bytes(&sent[0]), bytes(&sent[2])), (vec![vec![0x92, 60, 100]], vec![vec![0x92, 64, 100]]), "each Sonic Pi still sends its own");
+        assert!(sent[3].is_empty(), "the other group's outlet: {:?}", sent[3]);
+    }
+
+    /// An outlet holds 1024 messages. A program that sends more than that at once loses the rest: the outlet counts
+    /// them, and the Sonic Pi shows an error that gives how many.
+    #[test]
+    fn messages_beyond_what_an_outlet_holds_are_counted_and_the_sonic_pi_shows_how_many() {
+        let mut rig = Rig::new(&[3], false);
+        let heard = listening(&rig.pi);
+        rig.pi.run("1500.times do\n  midi_note_on 60, 100, channel: 3\nend\n");
+        let (_, from_outlet) = rig.render(seconds(1.0));
+        deaf(&rig.pi);
+        let counts = rig.outlet.counts();
+        assert_eq!(counts.dropped, 1500 - 1024, "the ones past 1024");
+        assert_eq!(from_outlet.len(), 1024, "the rest came out");
+        let line = errors(&heard).into_iter().find(|e| e.contains("MIDI Out"));
+        assert_eq!(line.as_deref(), Some("476 MIDI messages to a Sonic Pi MIDI Out dropped: it holds 1024 at once"), "{:?}", errors(&heard));
+    }
+}

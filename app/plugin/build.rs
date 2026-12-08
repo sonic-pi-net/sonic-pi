@@ -77,6 +77,11 @@ fn main() {
         .define("SONIC_PI_PLUGIN_VERSION", Some(format!("\"{}\"", std::env::var("CARGO_PKG_VERSION").unwrap()).as_str()))
         .file("vst3/shell.cpp")
         .file("core/plugin.cpp");
+    // the shell's second plugin, Sonic Pi MIDI Out, is built where Clockwork has MIDI outlets (clockwork_embed.h)
+    if midi_outlets() {
+        let clockwork = PathBuf::from(std::env::var("CLOCKWORK_SYS_SOURCE").unwrap()).join("clockwork/src");
+        shell.define("SP_MIDI_OUTLETS", None).include(clockwork);
+    }
     compile(&shell, "sp_shell");
 
     if macos() {
@@ -297,12 +302,25 @@ fn runtime(clockwork: &[String]) {
         x.file(oscpack.join(f));
     }
     x.file("core/sound_files.cpp").file("core/instance.cpp");
+    // An instance hands Clockwork's MIDI outlets what it sends, where Clockwork has them.
+    println!("cargo::rustc-check-cfg=cfg(sp_midi_outlets)");
+    if midi_outlets() {
+        println!("cargo:rustc-cfg=sp_midi_outlets");
+        x.define("SP_MIDI_OUTLETS", None);
+    }
     compile(&x, "sp_instance");
 
     // aubio's vector maths, on Apple platforms
     if macos() {
         println!("cargo:rustc-link-lib=framework=Accelerate");
     }
+}
+
+/// Whether the Clockwork being built against has MIDI outlets (clockwork_embed.h).
+fn midi_outlets() -> bool {
+    let header = PathBuf::from(std::env::var("CLOCKWORK_SYS_SOURCE").unwrap()).join("clockwork/src/clockwork_embed.h");
+    println!("cargo:rerun-if-changed={}", header.display());
+    std::fs::read_to_string(&header).is_ok_and(|text| text.contains("clockwork_midi_outlet_join"))
 }
 
 /// Panics unless clockwork-sys built Clockwork's sandboxed library (DEP_CLOCKWORK_SANDBOXED=1). It builds that

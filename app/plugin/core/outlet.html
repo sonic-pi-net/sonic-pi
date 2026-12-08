@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Copyright (c) 2026 Sam Aaron -->
+<!-- The window of Sonic Pi MIDI Out (outlet_view.rs): the channels it sends, each on or off, and a list of the channel
+     messages the Sonic Pis in the host send, on every channel, which can be hidden, and a page of help in their place. Its icons are Tabler's outline icons, drawn as the main page draws them (icons.js): x and the
+     chevrons. The help's button is a question mark in a circle, and the same circle holds the x that closes it. The colours are the dark scheme's from the page's themes
+     (theme/themes.json in the bundle), and the ones here stand until they are read. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sonic Pi MIDI Out</title>
+<style>
+  @font-face { font-family: "Hack"; src: url("/fonts/Hack-Regular.woff2") format("woff2"); }
+  :root { --bg: #000000; --fg: #ededed; --accent: #ff1493; --button: #5e5e5e; }
+  /* the main page's type scale, corner and fonts (shared.css, style.css), by their names: every size here is one */
+  :root { --t-lead: 19px; --t-ui: 15px; --t-small: 13px; --t-label: 11px; --r-s: 4px; }
+  :root { --prose-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --code-font: "Hack", "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    box-sizing: border-box; padding: 18px 22px; background: var(--bg); color: var(--fg);
+    font: var(--t-small)/1.2 var(--prose-font);
+    -webkit-user-select: none; user-select: none; cursor: default; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  header { display: flex; align-items: flex-start; justify-content: space-between; }
+  h1 { margin: 0 0 16px; font: 700 var(--t-lead)/1.2 var(--prose-font); color: var(--accent); }
+  h1 span { color: var(--fg); font-weight: 400; }
+  /* a kicker, as the main page's (shared.css): the small uppercase label over a thing, muted as a pane's is */
+  h2, #toggle { font: 700 var(--t-label)/1.4 var(--prose-font); letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.6; }
+  h2 { margin: 0 0 8px; }
+  #channels { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-bottom: 18px; }
+  #channels button {
+    position: relative; height: 30px; padding: 0; border: 1px solid var(--button); border-radius: var(--r-s);
+    background: transparent; color: var(--fg); font: inherit; font-variant-numeric: tabular-nums;
+  }
+  #channels button:hover { border-color: var(--fg); }
+  button:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+  #channels button[aria-checked="true"] { border-color: var(--accent); background: var(--accent); color: #ffffff; font-weight: 700; }
+  /* a channel's light: lit as a message on it is sent, whether or not the channel is on */
+  #channels button::after {
+    content: ""; position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; border-radius: 50%;
+    background: var(--accent); opacity: 0; transition: opacity 0.25s ease-out;
+  }
+  #channels button[aria-checked="true"]::after { background: #ffffff; }
+  #channels button.lit::after { opacity: 1; transition: none; }
+  /* the list's heading shows and hides it */
+  #toggle {
+    align-self: flex-start; margin: 0 0 8px; padding: 0; border: 0; background: none; color: var(--fg);
+  }
+  #toggle:hover { opacity: 1; }
+  /* its chevron: right while the list is hidden, down while it is shown */
+  #toggle { display: flex; align-items: center; gap: 4px; }
+  #toggle svg { width: 16px; height: 16px; margin-left: -4px; }
+  #toggle[aria-expanded="true"] .closed, #toggle[aria-expanded="false"] .open { display: none; }
+  /* at the title's right, the help's button: a question mark in a circle. While the help is shown it is the same
+     circle, in the accent, around the x that closes it: its outline does not change shape */
+  #help-button {
+    display: inline-flex; align-items: center; justify-content: center; flex: none; width: 22px; height: 22px;
+    padding: 0; border: 1px solid color-mix(in srgb, var(--fg) 55%, transparent); border-radius: 50%;
+    background: none; color: var(--fg); font: 600 var(--t-small)/1 var(--prose-font);
+  }
+  #help-button svg { width: 12px; height: 12px; stroke-width: 2.5; }
+  #help-button:hover, #help-button:focus-visible, #help-button[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); outline: none; }
+  #help-button[aria-expanded="false"] svg, #help-button[aria-expanded="true"] span { display: none; }
+  #main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #main[hidden], #help[hidden] { display: none; }
+  #help {
+    flex: 1; min-height: 0; overflow-y: auto; line-height: 1.4;
+    -webkit-user-select: text; user-select: text; cursor: auto;
+  }
+  #help h2 { margin: 0 0 8px; font: 700 var(--t-ui)/1.4 var(--prose-font); letter-spacing: 0; text-transform: none; opacity: 1; }
+  #help p { margin: 0 0 8px; }
+  #help ol { margin: 0 0 10px; padding-left: 20px; }
+  #help li { margin-bottom: 4px; }
+  #help code { display: block; margin-top: 4px; white-space: nowrap; font: var(--t-small)/1.4 var(--code-font); color: var(--accent); }
+  #list { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #list[hidden] { display: none; }
+  #sent {
+    flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto;
+    font: var(--t-small)/1.5 var(--code-font); font-variant-numeric: tabular-nums;
+  }
+  #sent li { display: grid; grid-template-columns: 5ch 12ch 8ch 1fr; gap: 1ch; white-space: nowrap; }
+  #sent li.other { opacity: 0.45; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sonic Pi <span>MIDI Out</span></h1>
+  <button id="help-button" title="Help" aria-label="Help" aria-expanded="false" aria-controls="help"><span aria-hidden="true">?</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg></button>
+</header>
+<div id="help" hidden>
+  <h2>Welcome to Sonic Pi MIDI Out</h2>
+  <p>This is a helper plugin that can tap into and filter MIDI events sent from any instance of the Sonic Pi Plugin. Use it to create a new stream of MIDI events on a separate track in your DAW.</p>
+  <p>This is useful in DAWs that aggregate all channels together in a single track such as Ableton Live.</p>
+  <p>Note: compatible with the VST3 version of Sonic Pi Plugin only.</p>
+  <p>Usage:</p>
+  <ol>
+    <li>Pick the channels this track should send.</li>
+    <li>On your instrument's track, set MIDI From to this track, then choose "Sonic Pi MIDI Out" in the box below it.</li>
+    <li>In Sonic Pi use the channel opt in your MIDI calls: <code>midi :c4, channel: 3</code></li>
+  </ol>
+</div>
+<div id="main">
+<h2 id="label">Channels</h2>
+<div id="channels" role="group" aria-labelledby="label"></div>
+<button id="toggle" aria-expanded="false" aria-controls="list"><svg class="closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6l-6 6"/></svg><svg class="open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>MIDI Log</button>
+<div id="list" hidden>
+  <ol id="sent" aria-labelledby="toggle"></ol>
+</div>
+</div>
+<script>
+  const grid = document.getElementById("channels");
+  for (let n = 1; n <= 16; n++) {
+    const b = document.createElement("button");
+    b.setAttribute("role", "switch");
+    b.setAttribute("aria-label", "Channel " + n);
+    b.dataset.channel = n;
+    b.textContent = n;
+    grid.appendChild(b);
+  }
+  const buttons = [...grid.children];
+
+  // channels: the ones this outlet sends, bit 0 for channel 1
+  function show(channels) {
+    for (const b of buttons) b.setAttribute("aria-checked", channels & (1 << (b.dataset.channel - 1)) ? "true" : "false");
+  }
+
+  // What a channel message says, from its bytes: its kind, and its two values in words.
+  const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+  const note = (n) => NOTES[n % 12] + (Math.floor(n / 12) - 1) + " " + n;   // 60 is C4, as Sonic Pi has it
+  function words([status, a, b]) {
+    switch (status & 0xF0) {
+      case 0x80: return ["Note off", note(a), "vel " + b];
+      case 0x90: return ["Note on", note(a), "vel " + b];
+      case 0xA0: return ["Poly press", note(a), b];
+      case 0xB0: return ["Control", "cc " + a, b];
+      case 0xC0: return ["Program", a, ""];
+      case 0xD0: return ["Pressure", a, ""];
+      default:   return ["Pitch bend", ((b << 7) | a) - 8192, ""];
+    }
+  }
+
+  // The list keeps the newest at the top, and no more than ROWS.
+  const ROWS = 200, LIT = 90;
+  const sent = document.getElementById("sent");
+  const list = document.getElementById("list"), toggle = document.getElementById("toggle");
+  const dark = new Map();   // a channel's button -> the timer that puts its light out
+  function seen(messages, channels) {
+    if (!messages.length) return;
+    for (const bytes of messages) {
+      const channel = (bytes[0] & 0x0F) + 1, button = buttons[channel - 1];
+      button.classList.add("lit");
+      clearTimeout(dark.get(button));
+      dark.set(button, setTimeout(() => button.classList.remove("lit"), LIT));
+      if (list.hidden) continue;   // the lights alone: a list shown again starts empty of what it missed
+      const row = document.createElement("li");
+      if (!(channels & (1 << (channel - 1)))) row.className = "other";
+      for (const text of ["ch " + channel, ...words(bytes)]) row.appendChild(document.createElement("span")).textContent = text;
+      sent.prepend(row);
+    }
+    while (sent.children.length > ROWS) sent.lastChild.remove();
+  }
+
+  // The plugin has the channels: the host can change them too (its own controls for the parameters, automation, a
+  // project). So the window asks, many times a second while it is shown, and is told with them what the Sonic Pis
+  // have sent since it last asked. One asking at a time: an answer is waited for before the next.
+  let last = -1;
+  async function ask() {
+    try {
+      const now = await (await fetch("/__plugin/outlet")).json();
+      if (now.channels !== last) show(last = now.channels);
+      showList(now.list);
+      seen(now.seen, now.channels);
+    } catch { /* the next asking will do */ }
+    setTimeout(ask, 40);
+  }
+  for (const b of buttons) {
+    b.addEventListener("click", () => {
+      const n = +b.dataset.channel, on = b.getAttribute("aria-checked") !== "true";
+      const now = Math.max(last, 0);
+      show(last = on ? now | (1 << (n - 1)) : now & ~(1 << (n - 1)));
+      window.ipc.postMessage(JSON.stringify({ t: "channel", n, on }));
+    });
+  }
+  // The list is shown or hidden: the plugin keeps which for the project, and asks the host for the window's other
+  // size.
+  function showList(shown) {
+    list.hidden = !shown;
+    toggle.setAttribute("aria-expanded", shown ? "true" : "false");
+  }
+  toggle.addEventListener("click", () => {
+    const shown = list.hidden;
+    showList(shown);
+    window.ipc.postMessage(JSON.stringify({ t: "list", shown }));
+  });
+  // The help takes the place of the channels and the log, and the plugin asks the host for the window's taller
+  // size while it is shown. It is not kept: a window opened again starts without it.
+  const help = document.getElementById("help"), helpButton = document.getElementById("help-button");
+  function showHelp(shown) {
+    if (help.hidden === !shown) return;
+    help.hidden = !shown;
+    document.getElementById("main").hidden = shown;
+    helpButton.setAttribute("aria-expanded", shown ? "true" : "false");
+    helpButton.title = shown ? "Close (Esc)" : "Help";
+    helpButton.setAttribute("aria-label", shown ? "Close help" : "Help");
+    window.ipc.postMessage(JSON.stringify({ t: "help", shown }));
+  }
+  helpButton.addEventListener("click", () => showHelp(help.hidden));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") showHelp(false); });
+  ask();
+
+  // the page's own dark colours, where the bundle's themes can be read
+  fetch("/theme/themes.json").then((r) => r.json()).then((themes) => {
+    const c = themes.schemes.dark.colours, to = document.documentElement.style;
+    if (c.Background) to.setProperty("--bg", c.Background);
+    if (c.Foreground) to.setProperty("--fg", c.Foreground);
+    if (c.MenuSelected) to.setProperty("--accent", c.MenuSelected);
+    if (c.Button) to.setProperty("--button", c.Button);
+  }).catch(() => {});
+</script>
+</body>
+</html>

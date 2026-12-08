@@ -36,6 +36,10 @@ use clockwork_sys as _;
 mod filelog;
 pub mod instance;
 pub mod licence;
+#[cfg(sp_midi_outlets)]
+pub mod outlet;
+#[cfg(sp_midi_outlets)]
+mod outlet_view;
 mod page_files;
 
 /// The page's storage has the armed buffers under instance::ARMED_KEY, as `len` bytes of JSON at `json` (none: null

@@ -85,6 +85,10 @@ void sp_instance_transport(SpInstance* instance, const SpTransport* transport);
  * Out: after a render, copies up to `capacity` of the events a program sent that are due in that render into
  * `events`, in time order, each with its frame in the render, and returns how many it copied. Call again until it
  * returns fewer than `capacity`. Call on the render thread. Neither call allocates or waits. */
+/* The clock group of the live instances in a process (SpInstanceConfig::group), and of what else in the process
+ * keeps their time: any number but 0. */
+enum { SP_HOST_GROUP = 1 };
+
 typedef struct SpMidi
 {
     uint32_t frame;

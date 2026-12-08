@@ -52,7 +52,7 @@ namespace {
 // The host's MIDI: the name of the instance's one port each way, and where a message from it is heard.
 constexpr const char* MIDI_PORT = "daw";
 // The clock group of the live instances in a process (SpInstanceConfig::group, clockwork_embed.h): any number but 0.
-constexpr uint64_t HOST_GROUP = 1;
+constexpr uint64_t HOST_GROUP = SP_HOST_GROUP;
 constexpr const char* MIDI_IN = "/clockwork/midi/in/";
 // A game controller: what it did, and the controllers there are, as the engine says them.
 constexpr const char* PAD_IN = "/clockwork/gamepad/in/";
@@ -239,6 +239,16 @@ public:
         return clockwork_embed_midi_in(m_embed, bytes, length, frame) == CLOCKWORK_OK;
     }
     uint32_t midiOut(ClockworkEmbedMidi* events, uint32_t capacity) { return clockwork_embed_midi_out(m_embed, events, capacity); }
+#ifdef SP_MIDI_OUTLETS
+    // How many copies of this engine's MIDI sends Clockwork's MIDI outlets have lost, each because the outlet held
+    // too many (clockwork_embed.h, "MIDI outlets"). The engine makes the copies: the instance hands an outlet nothing.
+    uint64_t outletsDropped() const
+    {
+        ClockworkEmbedMidiStats stats{};
+        stats.struct_bytes = sizeof stats;
+        return m_embed && clockwork_embed_midi_stats(m_embed, &stats) == CLOCKWORK_OK ? stats.outlet_dropped : 0;
+    }
+#endif
 
     // The audio thread, before the render it is true at: the host's own transport, each part it says, for the
     // render's first frame. The engine's timeline takes them as it takes a Link peer's; what the host does not say
@@ -478,6 +488,9 @@ struct SpInstance final : AssetLoader
     std::atomic<double> warpMs{ 0.0 };       // the global time warp, as last set (sp_instance_time_warp)
     std::atomic<bool> alignBars{ true };     // the instance's beat follows its host's, and not its tempo alone
     std::atomic<bool> hostSaid{ false };     // a host has said its transport, and the runtime has taken it
+#ifdef SP_MIDI_OUTLETS
+    uint64_t outletsDropped = 0;   // the engine's count as logOutletsDropped last showed it
+#endif
     std::atomic<double> ahead{ AHEAD_LEAST };    // the schedule-ahead time the runtime has (setSchedAhead)
     std::atomic<bool> transportGiven{ false };   // sp_instance_transport has been called (the audio thread sets it)
     std::atomic<bool> playingGiven{ false };     // and the host has said whether it plays
@@ -636,7 +649,8 @@ struct SpInstance final : AssetLoader
         sendAt(at, kind.c_str(), values);
     }
 
-    // Schedule "/clockwork/midi/out/<verb> <port> <values…>" in the engine for `time` (NTP seconds).
+    // Schedule "/clockwork/midi/out/<verb> <port> <values…>" in the engine for `time` (NTP seconds). The engine
+    // copies it to the MIDI outlets of this host that send its channel.
     void midiAt(double time, const char* verb, const std::string& port, const std::vector<int32_t>& values)
     {
         osc::Message out(std::string("/clockwork/midi/out/") + verb);
@@ -646,6 +660,20 @@ struct SpInstance final : AssetLoader
         const uint64_t timetag = (uint64_t(secs) << 32) | uint64_t(std::llround((time - secs) * 4294967296.0) & 0xFFFFFFFF);
         engine.send(osc::Message("/clockwork/schedule").add(osc::Value::int64(int64_t(timetag))).add(osc::Value::blob(osc::encode(out))));
     }
+
+#ifdef SP_MIDI_OUTLETS
+    // Shows the player how many of this instance's MIDI messages the MIDI outlets of its host lost because one held
+    // too many: the drops since the last error. Engine::afterReplies calls it.
+    void logOutletsDropped()
+    {
+        const uint64_t dropped = engine.outletsDropped();
+        if (dropped <= outletsDropped) return;
+        const uint64_t more = dropped - outletsDropped;
+        outletsDropped = dropped;
+        error(std::to_string(more) + (more == 1 ? " MIDI message" : " MIDI messages")
+              + " to a Sonic Pi MIDI Out dropped: it holds 1024 at once");
+    }
+#endif
 
     // A message from one of the host's MIDI ports ("/clockwork/midi/in/<kind> <port> <channel> <values…> <when>")
     // is a cue at the address Sonic Pi knows it by, "/midi:<port>:<channel>/<kind>", its values the message's (the
@@ -726,6 +754,9 @@ struct SpInstance final : AssetLoader
             if (transportGiven.load(std::memory_order_relaxed) && !hostSaid.load()) timelineMoved();
             logSendsDropped();
             logMidiDropped();
+#ifdef SP_MIDI_OUTLETS
+            logOutletsDropped();
+#endif
         });
         // A live instance is in the group every instance in this process is in. An offline one is in the group it
         // was given, and in none when it was given none.
