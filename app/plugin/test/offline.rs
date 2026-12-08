@@ -1813,9 +1813,9 @@ fn an_armed_buffer_runs_when_the_host_plays_and_stops_when_it_stops() {
     unsafe { instance.listen(None, std::ptr::null_mut()) };
 }
 
-/// The page's "Run on the next beat" switch has every buffer's run open with `link 1`, an armed buffer's too. A host
-/// that starts on a beat starts the buffer with it, as without the switch. A host that starts between two beats has
-/// the buffer start on its next beat, and every sound after is on its beats.
+/// An armed buffer whose own code opens with `link 1` (the page's "Run on the next beat" switch adds none to a
+/// buffer the host's transport starts: run-prefix.js). A host that starts on a beat starts the buffer with it. A host
+/// that starts between two beats has the buffer start on its next beat, and every sound after is on its beats.
 #[test]
 fn an_armed_buffer_that_opens_with_link_1_starts_on_the_hosts_next_beat() {
     for (start, first_beat) in [(8.0, 8.0), (3.37, 4.0)] {

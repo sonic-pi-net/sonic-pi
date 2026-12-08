@@ -26,6 +26,11 @@ test("a run that is not a buffer's is never held for the beat: a key, a card and
   assert.equal(runPrefix({ ...none, safe: true, onBeat: true }), "use_arg_checks true; ");
 });
 
+test("a buffer the DAW's transport starts is never held for the beat: it starts as the DAW starts", () => {
+  assert.equal(runPrefix({ ...none, onBeat: true, buffer: true, byTransport: true }), "");
+  assert.equal(runPrefix({ ...none, safe: true, onBeat: true, buffer: true, byTransport: true }), "use_arg_checks true; ");
+});
+
 test("the wait comes after the settings, and the prefix stays on one line so every line of the code keeps its number", () => {
   const all = runPrefix({ safe: true, warnUnknownOpts: true, externalSynths: true, onBeat: true, buffer: true });
   assert.equal(all, "use_arg_checks true; __warn_unknown_opts true; use_external_synths true; link 1; ");

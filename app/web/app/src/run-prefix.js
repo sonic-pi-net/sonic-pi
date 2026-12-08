@@ -8,11 +8,12 @@
  *   onBeat: Run on the next beat. A buffer's run waits for the next beat of the session's count, as `link 1` at
  *     the top of its code would: in a DAW the DAW's beat while it plays, and the beat its instances share while it
  *     is stopped. A bar is the code's own to wait for, with `link`.
- *   buffer: whether the run is a buffer's (Run, and a buffer a DAW's transport starts). Only those wait: a key, a
- *     card and a sample's preview sound at once.
+ *   buffer: whether the run is a buffer's. Only those wait: a key, a card and a sample's preview sound at once.
+ *   byTransport: whether it is a buffer a DAW's transport starts. That one never waits: it starts as the DAW does,
+ *     which is on its beat, and the next beat is a whole beat later.
  */
-export function runPrefix({ safe, warnUnknownOpts, externalSynths, onBeat, buffer }) {
-  return `${safe ? "use_arg_checks true; " : ""}${warnUnknownOpts ? "__warn_unknown_opts true; " : ""}${externalSynths ? "use_external_synths true; " : ""}${onBeat && buffer ? "link 1; " : ""}`;
+export function runPrefix({ safe, warnUnknownOpts, externalSynths, onBeat, buffer, byTransport }) {
+  return `${safe ? "use_arg_checks true; " : ""}${warnUnknownOpts ? "__warn_unknown_opts true; " : ""}${externalSynths ? "use_external_synths true; " : ""}${onBeat && buffer && !byTransport ? "link 1; " : ""}`;
 }
 
 /**

@@ -683,7 +683,7 @@ const lowLatency = { on: store.get("sp-low-latency", true) };   // read at the e
 const runOnBeat = { on: store.get("sp-run-on-beat", onBeatByDefault({ inPlugin })) };
 // What every run opens with, for the player's settings: on line 1, so every line keeps its number. `buffer`: the
 // run is a buffer's, and waits for the beat when that is asked for.
-const runPrefix = (buffer = false) => prefixFor({ safe: safeMode.on, warnUnknownOpts: unknownOpts.warn, externalSynths: externalSynths.on, onBeat: runOnBeat.on, buffer });
+const runPrefix = (buffer = false, byTransport = false) => prefixFor({ safe: safeMode.on, warnUnknownOpts: unknownOpts.warn, externalSynths: externalSynths.on, onBeat: runOnBeat.on, buffer, byTransport });
 async function play(code, { buffer = null, scopeSlot = null, group = buffer != null ? BUFFER_GROUP + buffer : scopeSlot != null ? CARDS_GROUP : 0 } = {}) {   // a card's run is the one with a scope slot of its own
   const asked = stops;
   loadingStop?.expect();   // this run waits for its first sound: what loads under it holds the comet till then
@@ -857,7 +857,7 @@ let armedSaved = "";      // what the instance last had, as it was written
 let armedRuns = new Map();   // buffer → { code, prefix } as the instance has it: what a run of its is
 function saveArmed() {
   if (!inPlugin) return;
-  const prefix = runPrefix(true);
+  const prefix = runPrefix(true, true);
   // the buffer showing as it reads now, any other as it was left
   const codeOf = (i) => (i === editor.active ? editor.getCode() : workspace.text(i));
   const list = hostRuns.marked().map((i) => ({ buffer: i, group: BUFFER_GROUP + i, parent: BUFFERS_GROUP, fade: STOP_FADE, code: prefix + codeOf(i) }));
