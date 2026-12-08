@@ -72,6 +72,9 @@ double schedAhead(double rate, uint32_t maxFrames)
 // A pass of the language thread this long is said in the System log (RuntimeHost::Deps::longPass): a quarter of
 // the least schedule-ahead time, under which a pass cannot make a sound late.
 constexpr double LONG_PASS = AHEAD_LEAST / 4;
+// logStalls() logs a render call, a gap between render calls, or a RuntimeHost::overdue() that exceeds both this
+// and two buffer lengths. Two buffers, because a host with 4096-frame buffers normally leaves 93 ms between calls.
+constexpr uint64_t STALL_NS = 100'000'000;
 
 // The engine as the desktop app starts it (v6 EngineHost): the assets area its samples load into, as address space
 // (pages are taken only as samples are written, so the size is how much may be loaded at once, not memory spent),
@@ -584,6 +587,40 @@ struct SpInstance final : AssetLoader
         say(SP_SAYS_ERROR, text);
     }
 
+    // Stall measurements for logStalls(), written by sp_instance_render(): the longest render call and the longest
+    // gap between render calls since logStalls() last read them, and the duration of the last buffer.
+    std::atomic<uint64_t> longestRenderNs{ 0 }, longestGapNs{ 0 }, bufferNs{ 0 };
+    std::optional<std::chrono::steady_clock::time_point> renderEnded;   // render thread only
+    static void keepLongest(std::atomic<uint64_t>& longest, std::chrono::steady_clock::duration took)
+    {
+        const uint64_t ns = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(took).count());
+        if (ns > longest.load(std::memory_order_relaxed)) longest.store(ns, std::memory_order_relaxed);
+    }
+    // Used only by logStalls(): the longest value of each kind since the last log line, and when that line was logged
+    uint64_t stalledRender = 0, stalledGap = 0, stalledRuntime = 0;
+    std::optional<std::chrono::steady_clock::time_point> stallLogged;
+
+    // Logs stalls that can cause a gap in the sound: a long render call, a long gap between render calls, and a
+    // runtime thread that is overdue to wake (RuntimeHost::overdue). At most one line per kind per second, with
+    // the longest value since the previous line. Engine::afterReplies calls it, so it never runs on the render
+    // thread. Does nothing offline, where rendering is not in real time.
+    void logStalls()
+    {
+        if (isOffline) return;
+        stalledRender = std::max(stalledRender, longestRenderNs.exchange(0, std::memory_order_relaxed));
+        stalledGap = std::max(stalledGap, longestGapNs.exchange(0, std::memory_order_relaxed));
+        stalledRuntime = std::max(stalledRuntime, static_cast<uint64_t>(runtime.overdue() * 1e9));
+        const auto now = std::chrono::steady_clock::now();
+        if (stallLogged && now - *stallLogged < std::chrono::seconds(1)) return;
+        const uint64_t least = std::max(STALL_NS, 2 * bufferNs.load(std::memory_order_relaxed));
+        const auto ms = [](uint64_t ns) { return std::to_string((ns + 500'000) / 1'000'000); };
+        if (stalledRender >= least) log("render call took " + ms(stalledRender) + " ms");
+        if (stalledGap >= least) log(ms(stalledGap) + " ms between render calls");
+        if (stalledRuntime >= least) runtimeLine("wake overdue by " + ms(stalledRuntime) + " ms");
+        if (stalledRender >= least || stalledGap >= least || stalledRuntime >= least) stallLogged = now;
+        stalledRender = stalledGap = stalledRuntime = 0;
+    }
+
     // Logs one line the first time the shell drops MIDI because the host has no MIDI output
     // (sp_instance_midi_dropped). Engine::afterReplies calls it, so it never runs on the render thread.
     void logMidiDropped()
@@ -757,6 +794,7 @@ struct SpInstance final : AssetLoader
 #ifdef SP_MIDI_OUTLETS
             logOutletsDropped();
 #endif
+            logStalls();
         });
         // A live instance is in the group every instance in this process is in. An offline one is in the group it
         // was given, and in none when it was given none.
@@ -1485,11 +1523,21 @@ uint32_t sp_instance_render(SpInstance* instance, float* const* out, uint32_t ou
     {
         // Live: the time is this buffer's end once it is rendered, and the runtime's thread is woken if the code
         // it next has to run is due by then.
-        if (instance->engineDown.load(std::memory_order_acquire)) return renderSilence(out, outChannels, frames);
+        // Measure the gap since the previous render call and the duration of this one, for logStalls().
+        const auto began = std::chrono::steady_clock::now();
+        if (instance->renderEnded) SpInstance::keepLongest(instance->longestGapNs, began - *instance->renderEnded);
+        if (instance->engineDown.load(std::memory_order_acquire))
+        {
+            instance->renderEnded = std::chrono::steady_clock::now();
+            return renderSilence(out, outChannels, frames);
+        }
         const uint32_t done = instance->engine.render(out, outChannels, in, inChannels, frames);
         const double end = instance->timeAfter(frames);
         instance->renderedTo.store(end, std::memory_order_relaxed);
         instance->runtime.timeMoved(end);
+        instance->renderEnded = std::chrono::steady_clock::now();
+        SpInstance::keepLongest(instance->longestRenderNs, *instance->renderEnded - began);
+        instance->bufferNs.store(static_cast<uint64_t>(frames * 1e9 / instance->engine.rate()), std::memory_order_relaxed);
         // A trapped engine renders silence in every later call. Set engineDown as the last step of this call: once
         // it is set, restartEngine() can close the engine on the runtime's thread at any moment.
         if (instance->engine.fault()) instance->engineDown.store(true, std::memory_order_release);

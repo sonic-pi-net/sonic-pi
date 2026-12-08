@@ -782,6 +782,29 @@ fn records_are_kept_for_the_page_reader() {
     std::fs::write(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/records.hex"), lines.join("\n")).unwrap();
 }
 
+/// logStalls() logs a gap between render calls of 100 ms or more. The test pauses the host's render thread for
+/// 0.4 s and expects a log line with at least 390 ms. The lower bound shows the line measured this pause and not
+/// a shorter delay on a busy machine.
+#[test]
+fn a_gap_of_400_ms_between_render_calls_is_logged() {
+    let instance = Arc::new(Instance::new(RATE, BLOCK as u32, &resources()).expect("an instance"));
+    let heard = Box::new(Heard(Mutex::new(Vec::new())));
+    // SAFETY: the box outlives the listening, which ends below
+    unsafe { instance.listen(Some(keep), (&*heard as *const Heard).cast_mut().cast()) };
+    let host = Host::start(instance.clone());
+    listen(&host, 0.5);
+    host.paused.store(true, Ordering::Relaxed);
+    thread::sleep(Duration::from_millis(400));
+    host.paused.store(false, Ordering::Relaxed);
+    listen(&host, 1.5);
+    let line = logged(&heard, " ms between render calls");
+    unsafe { instance.listen(None, std::ptr::null_mut()) };
+    let line = line.expect("no log line for the 0.4 s gap between render calls");
+    let ms: f64 = line.split_whitespace().find_map(|word| word.parse().ok()).expect("a number of milliseconds in the line");
+    assert!(ms >= 390.0, "the line gives a gap of at least 390 ms: {line}");
+    drop(host);
+}
+
 /// A pass of the language thread that holds it for longer than the plugin can spare is said in the System log: here
 /// one that works a long sum out before its sound. The sum is long by any machine's measure (a tenth of a second or
 /// more against the 12 ms that is said), so the line does not hang on how fast this one is.
