@@ -65,12 +65,7 @@ export function memoryStorage(seed = {}) {
  * stereo (115 MB) a page loaded some forty times, or a showcase's sound switched as often, ran its process out of
  * memory, and neither it nor the page's own engine could start. So it renders to one channel (nobody hears it: the
  * engine's own two channels, which its scopes show, are untouched) and for a shorter while, within RENDER_MOST.
- * WebKit also never frees an OfflineAudioContext left suspended part-way, or the engine's worklet and wasm memory on
- * it: about 100 MB each time the plugin's page is reloaded, until its process runs out of memory. begin() calls
- * release() on pagehide, which resumes rendering to the end. Clockwork stops the worklet on pagehide, so the rest
- * renders as silence in a few milliseconds and WebKit can free the context.
- * @returns { context, hold(on), release() }  hold(true) pauses rendering, hold(false) carries on from the same
- *   point. release() renders to the end at once, ignores later hold() calls and does not call onEnd.
+ * @returns { context, hold(on) }  hold: rendering stops while it is on, and carries on from where it was
  */
 export const RENDER_MOST = 32 * 1024 * 1024;   // bytes a silent showcase's render may hold
 export function pacedContext({ OfflineAudioContext, now = () => performance.now(), later = setTimeout, rate = 48000, block = 2048, seconds = 150, onEnd = null }) {
@@ -78,14 +73,13 @@ export function pacedContext({ OfflineAudioContext, now = () => performance.now(
   const letOn = context.resume.bind(context);
   const step = block / rate;
   let next = 0, origin = now();   // the context's time the rendering stops at next, and the clock's time at the context's zero
-  let held = false, heldAt = 0, waiting = false, gone = false;
+  let held = false, heldAt = 0, waiting = false;
   const onward = () => { arm(); letOn(); };
   // the block rendered: on to the next when the clock is due, or when let go if held meanwhile
-  const due = () => { if (gone) return; if (held) waiting = true; else onward(); };
+  const due = () => { if (held) waiting = true; else onward(); };
   function arm() {
     next += step;
-    // after release(), resume to the end as soon as this suspend is reached
-    context.suspend(next).then(() => (gone ? letOn() : later(due, Math.max(0, origin + next * 1000 - now()))));
+    context.suspend(next).then(() => later(due, Math.max(0, origin + next * 1000 - now())));
   }
   context.resume = () => Promise.resolve();
   Object.defineProperty(context, "state", { get: () => "running" });
@@ -93,20 +87,15 @@ export function pacedContext({ OfflineAudioContext, now = () => performance.now(
   if (!("getOutputTimestamp" in context)) context.getOutputTimestamp = () => ({ contextTime: context.currentTime, performanceTime: now() });
   for (const k of ["baseLatency", "outputLatency"]) if (!(k in context)) Object.defineProperty(context, k, { value: 0 });
   arm();
-  context.startRendering().then(() => { if (!gone) onEnd?.(); }, () => {});
+  context.startRendering().then(() => onEnd?.(), () => {});
   return {
     context,
     hold(on) {
-      if (gone || on === held) return;
+      if (on === held) return;
       held = on;
       if (on) { heldAt = now(); return; }
       origin += now() - heldAt;   // the time held never happened: the next block is due as far off as it was
       if (waiting) { waiting = false; onward(); }
-    },
-    release() {
-      if (gone) return;
-      gone = true;
-      letOn().catch(() => {});   // rejected while a block is rendering: arm() resumes at the next suspend instead
     },
   };
 }
@@ -128,8 +117,6 @@ export function begin(win) {
     // when all it can hold is rendered the piece starts again: the frame is loaded anew, as the framing page left it
     const paced = pacedContext({ OfflineAudioContext: win.OfflineAudioContext, onEnd: () => win.location.reload() });
     win.spAudioContext = paced.context;
-    // on pagehide, render to the end so WebKit can free the context (see pacedContext)
-    win.addEventListener("pagehide", () => paced.release());
     // not on show (scrolled away, another tab, its page put aside): nothing is rendered, and nothing is used
     let onShow = true;
     const seen = () => paced.hold(!onShow || win.document.visibilityState === "hidden");

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { request, memoryStorage, pacedContext, quietInput, VIEWS, begin, dressAsPlugin, RENDER_MOST } from "../src/showcase.js";
 
 // An offline context as the pacing needs one: it renders up to the next place it was asked to stop, and no further
-// until it is resumed. resume() with no suspend pending renders to the end.
+// until it is resumed.
 class FakeOffline {
   currentTime = 0;
   resumes = 0;
@@ -17,24 +17,7 @@ class FakeOffline {
   resume() { this.resumes++; this.#render(); return Promise.resolve(); }
   startRendering() { this.#render(); return new Promise((resolve) => (this.#ended = resolve)); }
   end() { this.#ended?.(); }
-  #render() {
-    const stop = this.#stops.shift();
-    if (stop) { this.currentTime = stop[0]; stop[1](); return; }
-    this.currentTime = this.options.length / this.options.sampleRate;
-    this.end();
-  }
-}
-
-// A fake that is mid-block: it reaches the pending suspend only when the test calls reach(), and resume() before
-// that does nothing. resume() with no suspend pending renders to the end.
-class BlockUnderWay {
-  currentTime = 0;
-  stops = [];
-  constructor(options) { this.options = options; }
-  suspend(at) { return new Promise((resolve) => this.stops.push([at, resolve])); }
-  resume() { if (!this.stops.length) this.currentTime = this.options.length / this.options.sampleRate; return Promise.resolve(); }
-  startRendering() { return new Promise(() => {}); }
-  reach() { const [at, resolve] = this.stops.shift(); this.currentTime = at; resolve(); }
+  #render() { const stop = this.#stops.shift(); if (stop) { this.currentTime = stop[0]; stop[1](); } }
 }
 
 // A clock in the test's hands, and timers that fire as it is moved on.
@@ -126,50 +109,6 @@ test("it says when it has rendered all it can", async () => {
   context.end();
   await c.advance(1);
   assert.equal(ended, 1);
-});
-
-// release() must finish without waiting on timers: after pagehide the page runs no more tasks. WebKit never frees a
-// suspended OfflineAudioContext (about 100 MB each time the plugin's page is reloaded).
-test("release() renders to the end with no clock time passing, held or not, and does not call onEnd", async () => {
-  for (const held of [false, true]) {
-    const c = clock();
-    let ended = 0;
-    const paced = pacedContext({ OfflineAudioContext: FakeOffline, now: c.now, later: c.later, block: 2400, seconds: 60, onEnd: () => ended++ });
-    await c.advance(1000);
-    paced.hold(held);
-    paced.release();
-    await c.advance(0);
-    assert.equal(paced.context.currentTime, 60, `${held ? "held" : "playing"}: currentTime reached the end`);
-    paced.hold(!held);
-    await c.advance(5000);
-    assert.equal(paced.context.currentTime, 60, "nothing resumed it afterwards");
-    assert.equal(ended, 0, "onEnd was not called");
-  }
-});
-
-test("release() during a block resumes to the end when that block's suspend is reached", async () => {
-  const c = clock();
-  const paced = pacedContext({ OfflineAudioContext: BlockUnderWay, now: c.now, later: c.later, block: 2400, seconds: 60 });
-  paced.release();   // first suspend not yet reached
-  await c.advance(0);
-  paced.context.reach();
-  await c.advance(0);
-  assert.equal(paced.context.currentTime, 60, "resumed to the end with no clock time passing");
-});
-
-test("begin() calls release() on pagehide for a silent showcase, and does not reload the frame", async () => {
-  const heard = {};
-  let reloads = 0;
-  const win = { frameElement: { showcase: { code: "play 60" } }, document: { addEventListener() {}, documentElement: {}, visibilityState: "visible" },
-    addEventListener: (type, fn) => (heard[type] ??= []).push(fn), location: { reload: () => reloads++ }, OfflineAudioContext: BlockUnderWay };
-  begin(win);
-  const ctx = win.spAudioContext;
-  assert.ok(heard.pagehide?.length, "begin() added a pagehide listener");
-  for (const fn of heard.pagehide) fn({ persisted: false });
-  ctx.reach();   // finish the block in progress
-  await new Promise((r) => setTimeout(r, 100));   // wait past the next block's due time
-  assert.equal(ctx.currentTime, ctx.options.length / ctx.options.sampleRate, "currentTime reached the end");
-  assert.equal(reloads, 0, "location.reload() was not called");
 });
 
 test("what a person does to it is stopped before the app hears it, and what a script does is not", () => {
