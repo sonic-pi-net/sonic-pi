@@ -1601,6 +1601,10 @@ static bool countsBars(const SpTransport& t)
 void sp_instance_transport(SpInstance* instance, const SpTransport* transport)
 {
     if (!transport) return;   // a host with no transport says nothing, and the timeline is left as it is
+    // While engineDown is set, restartEngine() may be closing the engine and attaching a new one on the runtime's
+    // thread, so this call, like sp_instance_render, does not touch it. The host gives its transport again with the
+    // next buffer, and that reaches the new engine.
+    if (instance->engineDown.load(std::memory_order_acquire)) return;
     instance->transportGiven.store(true, std::memory_order_relaxed);
     Engine& engine = instance->engine;
     if (transport->bpm > 0.0) engine.tempo(transport->bpm);
