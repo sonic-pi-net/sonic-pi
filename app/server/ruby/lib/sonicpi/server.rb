@@ -100,7 +100,17 @@ module SonicPi
       #be dynamically turned on and off
       @debug_mode = debug_mode
       @osc_events = IncomingEvents.new(:internal_events, -10)
-      @audio = AudioSource.new
+      # When a wait's rendered audio runs out, the replies that came before
+      # the last render are handed over first: an event put through the event
+      # thread comes out after them. Not on that thread itself, where nothing
+      # can be handed over while it waits, nor when it is held up for longer
+      # than IncomingEvents#event waits (5 s): the wait then times out as it
+      # would have.
+      @audio = AudioSource.new(settle: lambda do
+        @osc_events.event("/sonic-pi/settle", nil) unless @osc_events.on_handler_thread?
+      rescue PromiseTimeoutError
+        nil
+      end)
       @scsynth = SCSynthExternal.new(@osc_events, port, register_cue_event_lambda, audio: @audio)
       @version = @scsynth.version.freeze
       @position_codes = {

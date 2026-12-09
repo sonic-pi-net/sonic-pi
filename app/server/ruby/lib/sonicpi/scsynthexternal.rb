@@ -148,6 +148,16 @@ module SonicPi
         when '/n_move'
           id = args[0].to_i
           @events.async_event ['/n_move/', id], args
+        when '/clockwork/render.reply'
+          # Counted here, on this thread, where every reply from the blocks
+          # it rendered has already arrived (AudioSource#rendered). Not put
+          # on the event queue, which no one hears it on: with the event
+          # thread held up, the queue would fill with them, this thread would
+          # stop, and the audio rendered meanwhile would go uncounted.
+          @audio.rendered(args[0])
+        when '/status.reply'
+          @audio.rate = args[7]   # the nominal sample rate: rendered audio is counted at it
+          @events.async_event address, args
         when '/clockwork/error'
           # The engine refused something we sent: [address, reason,
           # generation]. Three reasons say it was between instances —
@@ -223,6 +233,10 @@ module SonicPi
       sourced = Promise.new
       @osc_server.add_method("/clockwork/audio/source") do |args|
         @audio.update(args[0])
+        # Audio rendered on request is counted in seconds, at the rate
+        # scsynth's /status.reply gives. The engine answers from the first
+        # block rendered, so the rate is here before that render's reply.
+        @osc_server.send(@hostname, @send_port, "/status") if args[0].to_s == "requests"
         sourced.deliver!(true) unless sourced.delivered?
       end
 
