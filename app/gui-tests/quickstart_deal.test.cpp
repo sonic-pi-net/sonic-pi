@@ -457,7 +457,7 @@ TEST_CASE("Start, the tile and Decks each say what they do, once", "[quickstart]
     Pane p;
     REQUIRE(p.start());
     CHECK(spoken(p.start()) == "Start deck, 10 cards");
-    CHECK(a11y(p.start())->text(QAccessible::Description) == "Deal the first card: Your First Note");
+    CHECK(a11y(p.start())->text(QAccessible::Description) == "First card: Your First Note");
     // the words are the button's own, drawn on it: nothing inside it to be read a second time
     CHECK(p.start()->findChildren<QWidget*>().isEmpty());
     CHECK(a11y(p.start())->childCount() == 0);
@@ -465,7 +465,7 @@ TEST_CASE("Start, the tile and Decks each say what they do, once", "[quickstart]
     p.click(p.start());
     REQUIRE(p.tile());
     CHECK(spoken(p.tile()) == "Next card: Change Synth, 2 of 10");
-    CHECK(a11y(p.tile())->text(QAccessible::Description) == "Show the next card: Change Synth");
+    CHECK(a11y(p.tile())->text(QAccessible::Description) == "Next card: Change Synth");
     CHECK(p.tile()->findChildren<QWidget*>().isEmpty());
     CHECK(a11y(p.tile())->childCount() == 0);
     REQUIRE(p.leave());
