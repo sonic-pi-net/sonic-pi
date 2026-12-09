@@ -1775,8 +1775,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         && tailsAfter.length === 2 && tailsAfter[0].lines > tailsBefore[0].lines && tailsAfter.every((t) => t.atEnd), JSON.stringify({ tailsBefore, tailsAfter }));
     // And the player still scrolls a log back: a wheel over To SuperSonic lets go of its end, the log stays off its
     // end while lines go on arriving (past the second in which a scroll counts as the player's, user-scroll.js), and
-    // follows again once scrolled back to its end. Within that second of a wheel the log is not moved to a new line
-    // (logs.js flush), so the last look is at a line drawn after it.
+    // follows again once scrolled back to its end. Within that second of a wheel no line is drawn (logs.js flush), so
+    // the last look is at a line drawn after it.
     const toLog = await page.evaluate(() => { const r = document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
     const toLines = (n) => page.waitForFunction((n) => document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body").querySelectorAll(".logs-line").length > n, n, { timeout: 10000 }).catch(timedOut);
     await page.mouse.move(toLog.x, toLog.y);

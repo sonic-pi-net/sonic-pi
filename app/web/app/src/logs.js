@@ -125,6 +125,11 @@ export function createLogs(root, names, { shown = true } = {}) {
     if (!visible) return;   // hidden between the frame's asking and its coming: the lines keep waiting
     for (const s of sources.values()) {
       if (!s.pending.length) continue;
+      // Not while the player scrolls the log (a wheel, touch, key or press in it, user-scroll.js): a line put in then
+      // moves the end from under the scroll the browser is animating to it, which stops short of the new end, and the
+      // log took that for the player letting go of it. A log wheeled back to its end as a busy program's lines came in
+      // stayed where it stopped (2026-12-09). The lines wait until the player has stopped.
+      if (s.byPlayer()) { frame ||= requestAnimationFrame(flush); continue; }
       const lines = document.createDocumentFragment();
       for (const [at, text] of s.pending) {
         text.split("\n").forEach((part, i) => {
@@ -139,9 +144,7 @@ export function createLogs(root, names, { shown = true } = {}) {
       s.pending = [];
       s.body.appendChild(lines);
       for (; s.lines > MAX_LINES; s.lines--) s.body.firstChild.remove();
-      // not just after the player's wheel, touch, key or press in the log: setting scrollTop stops a scroll the
-      // browser is animating, whose first frames are still at the end (main.js drawPane)
-      if (s.following && !s.byPlayer()) s.body.scrollTop = s.body.scrollHeight;
+      if (s.following) s.body.scrollTop = s.body.scrollHeight;
     }
   }
 
