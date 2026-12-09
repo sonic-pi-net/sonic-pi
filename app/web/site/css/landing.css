@@ -1405,7 +1405,7 @@ iframe {
   flex-wrap: wrap;
   justify-content: var(--align);
   gap: 0.6em 0.8em;
-  margin: 1.6em 0 0;   /* the last thing in the page's opening, under the picture */
+  margin: 1em 0 0;   /* the last thing in the page's opening, under the Buy button and the line of DAWs */
   padding: 0;
   list-style: none;
 }
@@ -1452,9 +1452,135 @@ iframe {
 /* under the button: the DAWs it plays in and the formats it comes as, small, a line of facts rather than more to read */
 #plugin .plugin-top-facts {   /* the #id: site.css sets every p in a header (.ic-main header p) */
   max-width: none;
-  margin: 0.9em 0 0;
+  margin: 1em 0 0;
   color: var(--mutedForeground);
 }
 .plugin-top-offer .hero-launch {
   margin: 0;
+}
+
+/* the plugin page's roles and history (plugin.html .plugin-roles, #history) */
+/* what the plugin is on a track: four ways at once, a box each, an icon in the accent over its name and a line */
+.plugin-roles {
+  margin: 2.6em 0 0;
+}
+#plugin .plugin-roles h2 {   /* the #id: site.css sets every heading in a header's article */
+  margin: 0;
+  font-size: var(--t-heading);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.plugin-roles ul {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 1em 0 0;
+  padding: 0;
+  list-style: none;
+}
+.plugin-roles li {
+  margin: 0;
+  padding: 16px 14px 18px;
+  border: 1px solid var(--WindowBorder);
+  border-radius: var(--r-m);
+}
+.plugin-roles .tb-icon {
+  display: block;
+  width: 26px;
+  height: 26px;
+  color: var(--HighlightedBackground);
+}
+.plugin-roles strong {
+  display: block;
+  margin-top: 10px;
+  font-weight: 700;
+  color: var(--Foreground);
+}
+.plugin-roles span {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--t-small);
+  line-height: 1.45;
+  color: var(--softForeground);
+}
+@media (max-width: 760px) {
+  .plugin-roles ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+}
+/* the history: the major releases on a line, a dot at each, the plugin's in the accent colour. Each item draws the
+   line from its own dot to the next item's. Across on a wide page, down on a narrow one. */
+.plugin-timeline {
+  --dot: 14px;
+  --line: color-mix(in srgb, var(--mutedForeground) 35%, transparent);
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 2.4em 0 0;
+  padding: 0;
+  list-style: none;
+}
+.plugin-timeline li {
+  position: relative;
+  margin: 0;
+  padding: calc(var(--dot) + 16px) 14px 0 0;
+}
+.plugin-timeline li::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--dot) / 2 - 1px);
+  left: calc(var(--dot) / 2);
+  right: calc(var(--dot) / -2);
+  height: 2px;
+  background: var(--line);
+}
+.plugin-timeline li:last-child::before { display: none; }
+.plugin-timeline li:nth-last-child(2)::before {   /* the stretch to the plugin */
+  background: linear-gradient(to right, var(--line), var(--HighlightedBackground, #ff1493));
+}
+.plugin-timeline li::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: var(--dot);
+  height: var(--dot);
+  border: 2px solid var(--second);
+  border-radius: 50%;
+  background: var(--Background);
+}
+.plugin-timeline time {
+  display: block;
+  font-size: var(--t-title);
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--second);
+  font-variant-numeric: tabular-nums;
+}
+.plugin-timeline span {
+  display: block;
+  margin-top: 0.4em;
+  line-height: 1.4;
+  color: var(--mutedForeground);
+}
+.plugin-timeline .now::after {
+  border-color: var(--HighlightedBackground, #ff1493);
+  background: var(--HighlightedBackground, #ff1493);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--HighlightedBackground, #ff1493) 22%, transparent);
+}
+.plugin-timeline .now time { color: var(--HighlightedBackground, #ff1493); }
+.plugin-timeline .now span { color: var(--Foreground); font-weight: 600; }
+@media (max-width: 760px) {
+  .plugin-timeline { grid-template-columns: none; }
+  .plugin-timeline li { padding: 0 0 1.4em calc(var(--dot) + 18px); }
+  .plugin-timeline li::after { top: 0.45em; }
+  .plugin-timeline li::before {
+    top: calc(0.45em + var(--dot) / 2);
+    bottom: calc(-0.45em - var(--dot) / 2);
+    left: calc(var(--dot) / 2 - 1px);
+    right: auto;
+    width: 2px;
+    height: auto;
+  }
+  .plugin-timeline li:nth-last-child(2)::before {
+    background: linear-gradient(to bottom, var(--line), var(--HighlightedBackground, #ff1493));
+  }
 }

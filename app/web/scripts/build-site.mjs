@@ -238,6 +238,9 @@ const helpers = {
   // off (struck through beside it); with no sale on, price is the plugin's price and price-before is not used
   price: "$99",
   "price-before": "$99",
+  // how long Sonic Pi has been made, as the plugin's page says it: counted from 2012 when the site is built, so it is
+  // never a year behind
+  "sonic-pi-years": String(new Date().getFullYear() - 2012),
   // the plugin's checkout, Polar's (the seller of record): every Buy button goes straight to it, and a buyer comes
   // back to plugin-thanks.html. Written here and nowhere else
   checkout: "https://buy.polar.sh/polar_cl_EiREKfH1DNWN1bTqGRxTfv7E2FbXm6G77uQan49SnEI",

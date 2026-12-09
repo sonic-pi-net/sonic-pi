@@ -11,7 +11,12 @@
               <a class="button medium plugin-buy" href="{{checkout}}">Buy Sonic Pi Plugin<span class="plugin-price">{{price}}</span></a>
             </div>
           </div>
-          <p class="plugin-top-facts">For Ableton&nbsp;Live, Logic&nbsp;Pro, GarageBand, REAPER and other DAWs. VST3 and AU for macOS, VST3 for Windows.</p>
+          <p class="plugin-top-facts">For Ableton&nbsp;Live, Logic&nbsp;Pro, GarageBand, REAPER and other DAWs.</p>
+          <!-- what it loads in and runs on, at a glance, under the button that buys it and the DAWs it is for: a chip for each format, holding the systems it comes for -->
+          <ul class="plugin-formats" aria-label="Formats and systems">
+            <li title="VST3 for macOS and Windows"><span class="fmt">VST3</span><span class="oses">{{icon brand-apple}}{{icon brand-windows}}<span class="sr-only">for macOS and Windows</span></span></li>
+            <li title="Audio Unit for macOS"><span class="fmt">Audio Unit</span><span class="oses">{{icon brand-apple}}<span class="sr-only">for macOS</span></span></li>
+          </ul>
         </header>
         <!-- the plugin, running: the app itself in a frame, playing a piece with no sound until it is asked for
              (site.js mountShowcase, showcase.js). It is looked at, not used: the buttons here are its controls. -->
@@ -29,11 +34,16 @@
           </div>
           <figcaption>Sonic Pi running Blockgame by <a href="https://djdave.xyz" target="_blank" rel="noopener">DJ_Dave</a>. Try the different views, and click the preview to turn its sound on and off.</figcaption>
         </figure>
-        <!-- what it loads in and runs on, at a glance: a chip for each format, holding the systems it comes for -->
-        <ul class="plugin-formats" aria-label="Formats and systems">
-          <li title="VST3 for macOS and Windows"><span class="fmt">VST3</span><span class="oses">{{icon brand-apple}}{{icon brand-windows}}<span class="sr-only">for macOS and Windows</span></span></li>
-          <li title="Audio Unit for macOS"><span class="fmt">Audio Unit</span><span class="oses">{{icon brand-apple}}<span class="sr-only">for macOS</span></span></li>
-        </ul>
+        <!-- what the plugin is on a track, four ways at once. It loads as an instrument; its FX work on the audio sent into it -->
+        <section class="plugin-roles" aria-labelledby="plugin-roles-title">
+          <h2 id="plugin-roles-title">Instrument, FX and MIDI in one plugin</h2>
+          <ul>
+            <li>{{icon piano}}<strong>Instrument</strong><span>Over 60 synths, and any sample you drag in from your DAW.</span></li>
+            <li>{{icon wave-sine}}<strong>FX</strong><span>40 FX to live code over your track's own audio.</span></li>
+            <li>{{icon login-2}}<strong>MIDI in</strong><span>Play your code from your keyboard and your clips.</span></li>
+            <li>{{icon logout-2}}<strong>MIDI out</strong><span>Send MIDI to any other instrument in your session.</span></li>
+          </ul>
+        </section>
       </article>
     </div>
     <div class="wrapper style2">
@@ -320,7 +330,28 @@ end</code></pre></div></div>
         </ul>
       </article>
     </div>
-    <div class="wrapper style1">
+    <!-- where Sonic Pi came from and who plays it, so the plugin reads as the latest step of a long project. The
+         heading's count of years is worked out when the site is built (build-site.mjs sonic-pi-years) -->
+      <article class="container small" data-stay id="history" data-title="{{sonic-pi-years}} years in the making" data-icon="history">
+        <header>
+          <h2 class="sec-title">{{sonic-pi-years}} years in the making</h2>
+          <p>Sonic Pi started life in 2012 at the University of Cambridge Computer Labs as a project to teach kids to code by making music. The school classroom is a harsh and demanding testing environment: everything had to be simple enough for complete beginners and robust enough for teachers to rely on.</p>
+          <p>However, the real challenge turned out to be making it engaging and meaningful. That's when it started to evolve into the powerful and expressive live coding studio it is today.</p>
+          <p>Artists now perform with it internationally - at festivals, in clubs and in concert halls, from Moogfest to Berlin nightclubs and even the Royal Albert Hall.</p>
+          <p>Now all that expressive power is in your DAW.</p>
+        </header>
+        <!-- the major releases, from CHANGELOG.md, up to the plugin -->
+        <ol class="plugin-timeline">
+          <li><time>2012</time><span>Started at the University of Cambridge</span></li>
+          <li><time>2014</time><span>v2: live coding, FX and samples</span></li>
+          <li><time>2017</time><span>v3: MIDI and OSC in and out</span></li>
+          <li><time>2022</time><span>v4: Ableton Link</span></li>
+          <li><time>2026</time><span>v5: the SuperSonic engine</span></li>
+          <li class="now"><time>Now</time><span>Sonic Pi Plugin</span></li>
+        </ol>
+      </article>
+    </div>
+    <div class="wrapper style2">
       <article class="container small" data-stay id="buy" data-title="Buy" data-icon="shopping-cart">
         <header>
           <div class="plugin-logo" aria-hidden="true">{{logo}}</div>
@@ -334,7 +365,7 @@ end</code></pre></div></div>
         <p class="plugin-small">The price includes tax. There is a 14 day refund.<br><a href="plugin-terms.html">Terms</a> &middot; <a href="plugin-terms.html#privacy">Privacy</a> &middot; <a href="plugin-terms.html#refunds">Refunds</a></p>
       </article>
     </div>
-    <div class="wrapper style2">
+    <div class="wrapper style1">
       <!-- for someone who already has the plugin: their licence again, the forum, and where to write. The Lounge is
            private, so it is named and not linked -->
       <article class="container small" data-stay id="plugin-support" data-title="Support" data-icon="lifebuoy">
