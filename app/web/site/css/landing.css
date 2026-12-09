@@ -1332,6 +1332,42 @@ iframe {
 #buy .button {
   padding: 0.9em 2.6em;
 }
+/* Buy, the one button a page asks money with: bigger words than the site's other buttons, what is bought and its
+   price, a line between them, and lifted off the page, so it is the thing to press */
+.site-body .button.plugin-buy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9em;
+  font-size: var(--t-lead);
+  font-weight: 700;
+  box-shadow: 0 10px 22px -10px color-mix(in srgb, var(--HighlightedBackground) 80%, transparent);
+  transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out,
+    transform 0.15s ease-in-out;
+}
+.site-body .hero-launch .button.plugin-buy:has(.plugin-price) {
+  padding: 0.75em 1.5em;
+}
+.plugin-buy .plugin-price {
+  padding-left: 0.9em;
+  border-left: 1px solid color-mix(in srgb, var(--accentContrastText) 45%, transparent);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+/* hovered, it takes the site's hover colour (shared.css), and its shadow and ring go with it */
+@media (hover: hover) {
+  .site-body .button.plugin-buy:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--HoverButton) 45%, transparent),
+      0 14px 26px -10px color-mix(in srgb, var(--filledHover) 80%, transparent);
+  }
+}
+.site-body .button.plugin-buy:active {
+  transform: none;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-body .button.plugin-buy:hover { transform: none; }
+}
 /* the sale on the home page, above the plugin's rows (home.html #get-plugin) */
 #get-plugin .plugin-top-offer {
   margin-bottom: 1.5em;
