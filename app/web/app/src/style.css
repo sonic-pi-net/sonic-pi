@@ -1573,6 +1573,13 @@ body[data-drawer="logs"] #logs-pane { display: flex; }
 .cm-line.sp-landed { animation: sp-landed 1s cubic-bezier(0.22, 1, 0.36, 1); }
 @keyframes sp-landed { from { background-color: color-mix(in srgb, var(--HighlightedBackground) 28%, transparent); } to { background-color: transparent; } }
 body.reduce-motion .cm-line.sp-landed, :host([data-page~="reduce-motion"]) .cm-line.sp-landed { animation: none; }
+/* Insert, dragged (drop-preview.js dragInsert): the button held, and its code carried beside the pointer until the
+   code under it shows where it will land */
+.sp-carries { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.sp-carries.sp-lifted { outline: 2px solid var(--HighlightedBackground); outline-offset: 2px; }
+body.sp-carrying, body.sp-carrying *, :host([data-page~="sp-carrying"]) * { cursor: grabbing !important; -webkit-user-select: none !important; user-select: none !important; }
+.sp-carried { position: fixed; left: 0; top: 0; z-index: 500; pointer-events: none; box-sizing: border-box; max-width: calc(100vw - 24px); padding: 0.2em 12px; overflow: hidden; border: 2px solid var(--HighlightedBackground); border-radius: var(--r-m); background: var(--pop-bg); box-shadow: var(--pop-shadow); color: var(--Foreground); font: var(--t-ui) / 1.5 var(--code-font); }
+.sp-carried[hidden] { display: none; }
 /* the lines a sound came from, as native's code flash and gutter flash (editor.js flashField, flash.js), each fading
    after its sound as the browser fades its opacity (flash-fade.js), out at rest: a wash behind the line's code, in a
    layer behind the text; and a disc in the gap before its number (--sp-number-gap, editor.js's theme), from a gutter

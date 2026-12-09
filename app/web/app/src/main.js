@@ -20,6 +20,7 @@ import { LoopScopeState, sayHeard, drawLoopScope, SWEEP_WINDOW, SWEEP_SEARCH } f
 import { Scope } from "./scope.js";
 import { CompletionAPI, synthAt } from "./completion/api.js";
 import { createEditor, NUM_BUFFERS, STARTER, FORMER_STARTERS, LOG_SMALLER } from "./editor.js";
+import { dragInsert } from "./drop-preview.js";
 import { createWorkspace, NAME_MAX, DESCRIPTION_MAX } from "./workspace.js";
 import { createBufferTabs } from "./buffer-tabs.js";
 import { createSetsView } from "./sets-view.js";
@@ -1568,6 +1569,7 @@ const paneHooks = {
   stop: (job) => session?.stopJob(job),   // the docs pane's sample buttons: one job
   stopRun: (job, fade) => session?.stopRun(job, fade),
   insert: (code) => { editor.insertAtCursor(code); status("Inserted under the cursor's line"); },
+  dragInsert: (button, what) => dragInsert(button, what, () => editor.view),   // an Insert pressed and moved: its code to where it is let go
   copy: clipboard,
   playSample: hooks.playSample,
   play: (code, opts) => play(code, opts),
@@ -2197,10 +2199,9 @@ if (vv) {
 }
 
 // The code keyboard (keyboard.js): on a touch screen, in place of the
-// system keyboard above, unless the player prefers the system one
-// A panel open on a narrow page: a touch on the code places the caret, where a panel's Insert will put its code, and
-// the keyboard stays down (it would take the panel's room: closing the panel is how to type)
-const codeKeyboard = createCodeKeyboard({ editor, dock: $("input-dock"), mount: $("editor-mount"), store, stayShut: () => phoneMedia.matches && document.body.classList.contains("panel-open") });
+// system keyboard above, unless the player prefers the system one. With a panel open on a narrow page it takes the
+// panel's room, and ⌄ gives it back; a panel's Insert dragged into the code is how to put code somewhere else
+const codeKeyboard = createCodeKeyboard({ editor, dock: $("input-dock"), mount: $("editor-mount"), store });
 
 // ── Share: the buffer in the link (share.js) ──────────────────────────────
 

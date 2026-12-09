@@ -244,7 +244,7 @@ function action(name, label, tip, onClick) {
  * @param o.actions   of "edit", "reset", "copy", "insert", "drag": the bar's buttons — edit toggles the editor (off to
  *                    begin with: the code is a block to read), reset shows once the code is changed
  * @param o.open      (code, job) => void: the bar's "Open in Sonic Pi" action, the code as it is now
- * @param o.hooks     { copy(code), insert(code) } as the actions need
+ * @param o.hooks     { copy(code), insert(code), dragInsert(button, what) } as the actions need
  * @param o.remember  a storage prefix: an edit is kept under it until Reset (null: not kept)
  * @param o.root      the document or shadow root the card lives in (CodeMirror's styles go there)
  * @param o.wide      spans the grid
@@ -342,7 +342,10 @@ export function createCard(o) {
       setTimeout(() => { buttons.copy.classList.remove("done"); buttons.copy.querySelector("svg").innerHTML = paths("copy"); }, 1200);
     });
   }
-  if (actions.includes("insert")) buttons.insert = action("insert", "Insert into the editor", "Add this card to your code at the cursor.", () => hooks.insert?.(code()));
+  if (actions.includes("insert")) {
+    buttons.insert = action("insert", "Insert into the editor", "Add this card to your code at the cursor.", () => hooks.insert?.(code()));
+    hooks.dragInsert?.(buttons.insert, () => ({ title, code: code().replace(/\n?$/, "\n") }));
+  }
   if (actions.includes("drag")) {
     buttons.drag = action("drag", "Drag into the editor", "Drag me into your editor.");
     buttons.drag.draggable = true;

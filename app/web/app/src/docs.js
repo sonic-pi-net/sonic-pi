@@ -344,7 +344,7 @@ function choice(opt, onChange) {
 /**
  * @param root element to fill
  * @param ref { lang, synths, fx, samples, examples, support } reference data; support is runtime-support.json, or null
- * @param hooks { run(code) → Promise<job>, stop(job), insert(code), copy(code), playSample(name) }
+ * @param hooks { run(code) → Promise<job>, stop(job), insert(code), dragInsert(button, what), copy(code), playSample(name) }
  */
 // an icon's button: its glyph, its words for a screen reader, and its tip
 function iconButton(cls, icon, label, onClick) {
@@ -605,7 +605,7 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, basic = tr
     // every hook the card itself reads (ui/card.js): its loop scopes need scopeFrame and loopScopes as much as its
     // buttons need copy and insert — without them a loop's scope is placed on the line and then fed nothing, which
     // draws as a flat line under a synth that is plainly playing
-    hooks: { copy: hooks.copy, insert: hooks.insert, now: hooks.now, synthDefaults: hooks.synthDefaults, scopeFrame: hooks.scopeFrame, loopScopes: hooks.loopScopes },
+    hooks: { copy: hooks.copy, insert: hooks.insert, dragInsert: hooks.dragInsert, now: hooks.now, synthDefaults: hooks.synthDefaults, scopeFrame: hooks.scopeFrame, loopScopes: hooks.loopScopes },
     panel: face, extra: pendingBar,
     // away from the editor (the home page), Open in Sonic Pi in place of Insert: the code into the editor, its sound going on
     // (neither on a page its reader is to stay on, the plugin's sales page: no editor to insert into, and no leaving)
@@ -1049,6 +1049,7 @@ export function createDocs(root, ref, hooks) {
       insert.innerHTML = icon("plus");
       insert.setAttribute("aria-label", "Insert");
       insert.title = `Insert sample :${s} into the code`;
+      hooks.dragInsert?.(insert, () => ({ code: `sample :${s}` }));
       row.append(play, code, insert);
       // the whole row plays it, a bigger target than its button: all but Insert, and a selection being made in it
       row.addEventListener("click", (e) => { if (!e.target.closest("button") && !String(getSelection()).trim()) preview(); });

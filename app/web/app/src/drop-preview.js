@@ -210,6 +210,36 @@ function indentAt(state, landing) {
   return "";
 }
 
+// ── Showing it, and letting go ──────────────────────────────────────────────────────────────────────────────────
+
+const clear = (view) => { if (view.state.field(slotField).slot) view.dispatch({ effects: place.of(null) }); };
+
+/** The slot for `what` ({ card }, or files: { paths, kinds }) with the pointer at height `y`. */
+function show(view, y, what, hooks = {}) {
+  const current = view.state.field(slotField).slot;
+  // what it will put in, and so how tall it stands, is known before where: a card's is its own; a file's line is
+  // as tall wherever it lands, only its indentation differs
+  const known = (indent) => what.card ?? (what.paths ? dragged(what.paths, indent) : draggedKinds(what.kinds, indent, Boolean(hooks.givesPaths?.())));
+  const sized = known("");
+  const landing = landingAt(view, y, slotHeight(view, sized.title, sized.code));
+  const { title, code } = what.card ? sized : known(indentAt(view.state, landing));
+  if (current && current.at === landing.at && current.after === landing.after && current.title === title && current.code === code) return;
+  const from = places(view);
+  view.dispatch({ effects: place.of({ at: landing.at, after: landing.after, title, code, height: slotHeight(view, title, code) }) });
+  glide(view, from);
+}
+
+/** `text` goes in at `landing` on lines of its own, as one change; the slot goes, and what landed is lit a moment. */
+function putIn(view, landing, text) {
+  const lines = text.endsWith("\n") ? text : `${text}\n`;
+  const insert = landing.after ? `\n${lines}` : lines;
+  const from = Math.min(landing.at, view.state.doc.length);
+  const first = from + (landing.after ? 1 : 0), caret = from + insert.length - 1;   // the caret at the end of the last line that landed
+  view.focus();
+  view.dispatch({ changes: { from, insert }, selection: { anchor: caret }, effects: [place.of(null), land.of({ from: first, to: caret })], userEvent: "input.drop", scrollIntoView: true });
+  setTimeout(() => { if (view.dom.isConnected) view.dispatch({ effects: land.of(null) }); }, SETTLE_MS);
+}
+
 // ── The extension ───────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -221,7 +251,6 @@ function indentAt(state, landing) {
  */
 export function dropPreview(hooks = {}) {
   let inside = 0;   // dragenters not yet matched by a dragleave: 0 is outside the editor
-  const clear = (view) => { if (view.state.field(slotField).slot) view.dispatch({ effects: place.of(null) }); };
 
   /** What is being dragged, if it is this module's to show: a card of this page's, or files. */
   const dragging = (event) => {
@@ -233,38 +262,12 @@ export function dropPreview(hooks = {}) {
     return null;
   };
 
-  /** The slot for `what`, where the pointer is. */
-  const show = (view, event, what) => {
-    const current = view.state.field(slotField).slot;
-    // what it will put in, and so how tall it stands, is known before where: a card's is its own; a file's line is
-    // as tall wherever it lands, only its indentation differs
-    const known = (indent) => what.card ?? (what.paths ? dragged(what.paths, indent) : draggedKinds(what.kinds, indent, Boolean(hooks.givesPaths?.())));
-    const sized = known("");
-    const landing = landingAt(view, event.clientY, slotHeight(view, sized.title, sized.code));
-    const { title, code } = what.card ? sized : known(indentAt(view.state, landing));
-    if (current && current.at === landing.at && current.after === landing.after && current.title === title && current.code === code) return;
-    const from = places(view);
-    view.dispatch({ effects: place.of({ at: landing.at, after: landing.after, title, code, height: slotHeight(view, title, code) }) });
-    glide(view, from);
-  };
-
-  /** `text` goes in at `landing` on lines of its own, as one change; the slot goes, and what landed is lit a moment. */
-  const putIn = (view, landing, text) => {
-    const lines = text.endsWith("\n") ? text : `${text}\n`;
-    const insert = landing.after ? `\n${lines}` : lines;
-    const from = Math.min(landing.at, view.state.doc.length);
-    const first = from + (landing.after ? 1 : 0), caret = from + insert.length - 1;   // the caret at the end of the last line that landed
-    view.focus();
-    view.dispatch({ changes: { from, insert }, selection: { anchor: caret }, effects: [place.of(null), land.of({ from: first, to: caret })], userEvent: "input.drop", scrollIntoView: true });
-    setTimeout(() => { if (view.dom.isConnected) view.dispatch({ effects: land.of(null) }); }, SETTLE_MS);
-  };
-
   const over = (event, view) => {
     const what = dragging(event);
     if (!what) return false;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
-    show(view, event, what);
+    show(view, event.clientY, what, hooks);
     return true;
   };
 
@@ -314,4 +317,131 @@ export function dropPreview(hooks = {}) {
       return { destroy() { watchers.delete(ended); } };
     }),
   ];
+}
+
+// ── Insert, dragged ─────────────────────────────────────────────────────────────────────────────────────────────
+// An Insert button puts its code under the caret's line when it is tapped. Pressed and moved, it carries the code
+// to where the pointer lets go, the slot above showing where it will land; let go anywhere but the code and nothing
+// happens. On a touch screen the press is held still a moment first, so a finger that starts a swipe on the button
+// still scrolls the list it is in. The slot is aimed a fingertip above a touch, where the finger does not hide it.
+// The page's own events, not the browser's drag and drop, which a phone starts only after a long press of its own.
+
+const LIFT_MS = 300;     // a touch held still this long picks the code up
+const SLOP = 6;          // pixels a press can wander and still be a tap
+const FINGERTIP = 40;    // pixels above a touch where the slot is aimed
+const EDGE = 32;         // pixels from the code's top or bottom edge where carrying it there scrolls the code
+const SCROLL_MAX = 14;   // pixels a frame the code scrolls at the very edge
+
+/**
+ * A press on `button` that moves carries `what()` ({ title, code }) into the code of `view()`.
+ * A tap is left to the button's own click.
+ */
+export function dragInsert(button, what, view) {
+  button.classList.add("sp-carries");
+  // a touch that starts here has to be able to stop the page scrolling once it has picked the code up, so the
+  // browser is told now that this button's touches may be held (a listener added mid-touch is not waited for)
+  button.addEventListener("touchmove", (e) => { if (button.classList.contains("sp-lifted")) e.preventDefault(); }, { passive: false });
+  button.addEventListener("contextmenu", (e) => { if (button.classList.contains("sp-lifted")) e.preventDefault(); });
+  button.addEventListener("pointerdown", (down) => {
+    if (down.button !== 0 || !down.isPrimary) return;
+    const touch = down.pointerType === "touch";
+    if (!touch) down.preventDefault();   // a mouse dragging from here selects no text on its way
+    const id = down.pointerId, x0 = down.clientX, y0 = down.clientY;
+    let held = null;   // once picked up: { v, card, ghost, x, y, over, armed, frame }
+    const timer = touch ? setTimeout(() => lift(x0, y0), LIFT_MS) : 0;
+
+    function lift(x, y) {
+      const v = view();
+      if (!v?.dom.isConnected) return end();
+      const { title = null, code } = what();
+      const ghost = document.body.appendChild(document.createElement("div"));
+      ghost.className = "sp-carried";
+      ghost.setAttribute("aria-hidden", "true");
+      const line = ghost.appendChild(document.createElement("div"));
+      line.className = "sp-drop-line";
+      line.innerHTML = highlightLinesHTML(code.replace(/\n$/, "").split("\n")[0])[0] ?? "";
+      held = { v, card: { title, code }, ghost, x, y, over: false, armed: false, frame: 0 };
+      if (!touch) try { button.setPointerCapture(id); } catch {}   // a mouse let go outside the window still lets go
+      button.classList.add("sp-lifted");
+      document.body.classList.add("sp-carrying");
+      move(x, y);
+    }
+
+    // the pointer at x, y: the code under its aim shows the slot there, else the code is carried beside it
+    function move(x, y) {
+      const h = held;
+      h.x = x; h.y = y;
+      const aim = touch ? y - FINGERTIP : y;
+      const r = h.v.scrollDOM.getBoundingClientRect();
+      h.over = x >= r.left && x <= r.right && aim >= r.top && aim <= r.bottom;
+      h.ghost.hidden = h.over;
+      // centred on the aim, kept on the screen: an Insert at the screen's edge carries its code beside it, whole
+      const w = h.ghost.offsetWidth, room = document.documentElement.clientWidth;
+      h.ghost.style.transform = `translate(${Math.round(Math.max(8, Math.min(room - w - 8, x - w / 2)))}px, ${Math.round(aim)}px) translateY(-50%)`;
+      if (!h.over) { clear(h.v); return; }
+      // the edges scroll it once the pointer has been well inside: coming in over an edge does not set it going
+      if (aim > r.top + EDGE && aim < r.bottom - EDGE) h.armed = true;
+      show(h.v, aim, { card: h.card });
+      if (h.armed && !h.frame && (aim <= r.top + EDGE || aim >= r.bottom - EDGE)) h.frame = requestAnimationFrame(scroll);
+    }
+
+    function scroll() {
+      const h = held;
+      if (!h) return;
+      h.frame = 0;
+      if (!h.over) return;
+      const aim = touch ? h.y - FINGERTIP : h.y;
+      const r = h.v.scrollDOM.getBoundingClientRect();
+      const into = aim <= r.top + EDGE ? aim - (r.top + EDGE) : aim >= r.bottom - EDGE ? aim - (r.bottom - EDGE) : 0;
+      if (!into) return;
+      const was = h.v.scrollDOM.scrollTop;
+      h.v.scrollDOM.scrollTop += Math.sign(into) * Math.ceil(SCROLL_MAX * Math.min(1, Math.abs(into) / EDGE));
+      if (h.v.scrollDOM.scrollTop === was) return;   // at the top or the end
+      show(h.v, aim, { card: h.card });
+      h.frame = requestAnimationFrame(scroll);
+    }
+
+    const onMove = (e) => {
+      if (e.pointerId !== id) return;
+      if (held) return move(e.clientX, e.clientY);
+      if (Math.hypot(e.clientX - x0, e.clientY - y0) <= SLOP) return;
+      if (touch) return end();   // moved before it was held: a swipe, the page's to scroll
+      lift(e.clientX, e.clientY);
+    };
+    const onUp = (e) => {
+      if (e.pointerId !== id) return;
+      if (held) {
+        const { v, over } = held;
+        if (over) putIn(v, v.state.field(slotField).slot ?? landingAt(v, touch ? held.y - FINGERTIP : held.y, 0), held.card.code);
+        else clear(v);
+        swallowClick();
+      }
+      end();
+    };
+    const onCancel = (e) => { if (e.pointerId === id) { if (held) clear(held.v); end(); } };
+    const onKey = (e) => { if (e.key === "Escape" && held) { e.preventDefault(); e.stopPropagation(); clear(held.v); swallowClick(); end(); } };
+    // the click a press ends with, when the press carried the code (or was let go of): not an Insert as well
+    const swallowClick = () => {
+      const eat = (e) => { if (e.composedPath().includes(button)) { e.preventDefault(); e.stopImmediatePropagation(); } };
+      window.addEventListener("click", eat, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener("click", eat, { capture: true }), 400);
+    };
+    function end() {
+      clearTimeout(timer);
+      window.removeEventListener("pointermove", onMove, true);
+      window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("pointercancel", onCancel, true);
+      window.removeEventListener("keydown", onKey, true);
+      if (!held) return;
+      cancelAnimationFrame(held.frame);
+      held.ghost.remove();
+      held = null;
+      button.classList.remove("sp-lifted");
+      document.body.classList.remove("sp-carrying");
+    }
+    window.addEventListener("pointermove", onMove, true);
+    window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("pointercancel", onCancel, true);
+    window.addEventListener("keydown", onKey, true);
+  });
 }

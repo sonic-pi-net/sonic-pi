@@ -288,7 +288,7 @@ const HTTPS = { ignoreHTTPSErrors: BASE.startsWith("https:") };
 // six times in Chromium (the DevTools CPU throttle), to see what a slow machine does without loading this one.
 const ENGINES = (process.env.CHECK_ENGINES ?? "chromium,webkit").split(",");
 const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
-// CHECK_ONLY=panes runs the panes' controls checks alone, CHECK_ONLY=docs the docs pane's, CHECK_ONLY=cards the instrument cards', and
+// CHECK_ONLY=panes runs the panes' controls checks alone, CHECK_ONLY=docs the docs pane's (Insert dragged too), CHECK_ONLY=cards the instrument cards', and
 // CHECK_ONLY=layout runs the layout checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide
 // window's), without the rest of the run.
 const ONLY = process.env.CHECK_ONLY ?? "";
@@ -784,8 +784,9 @@ const paneChecks = async (browser) => {
 // The picker is the page's title (the name is not a heading again under it, though a screen reader still has the
 // heading); a function's summary leads and its usage is left out when it is only the name again; a sample's row is
 // its name, whole; the opts are a line each until tapped. The picker's list opens as a solid sheet over the screen.
-// And Insert: the place the code will go stays marked in the code and a tap there moves it without the keyboard
-// coming up over the pane; what is inserted goes on a line of its own, never splitting one, is scrolled to and flashes.
+// And Insert: a tap in the code brings the keyboard up in the pane's place, and ⌄ gives the pane back with the place
+// the code will go still marked; what is inserted goes on a line of its own, never splitting one, is scrolled to and
+// flashes. (Insert dragged to somewhere else: insertDragChecks.)
 const docsChecks = async (browser) => {
   const { ctx, pg, errors } = await appPage(browser, { ...devices["iPhone 15"] });
   await openPane(pg, "docs");
@@ -817,22 +818,29 @@ const docsChecks = async (browser) => {
   check("a phone, a sample group's docs: each row is the sample's name, none cut off, the part every name shares dimmed; Insert is a round button, its plus at its centre",
     rows.n > 3 && rows.names.every((n) => /^:\w+$/.test(n)) && rows.cut === 0 && rows.dims.length === 1 && rows.dims[0].length >= 3 && rows.names.every((n) => n.startsWith(rows.dims[0]))
       && !!rows.insert && rows.insert.label === "Insert" && near(rows.insert.w, rows.insert.h, 0.5) && rows.insert.radius >= rows.insert.w / 2 - 0.5 && !!rows.insert.off && rows.insert.off.every((d) => d <= 0.5), JSON.stringify(rows));
-  // Insert, a panel open on a touch screen: a tap in the code moves the place and brings up no keyboard; the place is
-  // marked whether or not the code has the focus; what is inserted is a line of its own under the caret's
+  // Insert, a panel open on a touch screen: a tap in the code brings the code keyboard up in the panel's place, the
+  // caret where the tap was; ⌄ puts it away and the panel is back, the place marked whether or not the code has the
+  // focus; what is inserted is a line of its own under the caret's
   await pg.evaluate(() => window.sonicPi.editor.setCode("# one\n# two\n# three\n# four\n# a line of several words\n# six\n"));
   await settled(pg);
   const lineBox = await pg.evaluate(() => { const v = window.sonicPi.editor.view, l = v.state.doc.line(5), a = v.coordsAtPos(l.from + 12); return { x: a.left, y: (a.top + a.bottom) / 2 }; });
   await pg.touchscreen.tap(lineBox.x, lineBox.y);
-  await pg.waitForTimeout(700);   // the code keyboard's own wait before it opens, had it been going to
+  const typing = await pg.waitForFunction(() => document.body.classList.contains("kbd-open"), null, { timeout: 5000 }).then(() => true).catch(() => false);
+  await settled(pg);
+  const keyed = await pg.evaluate(() => { const v = window.sonicPi.editor.view, head = v.state.selection.main.head, line = v.state.doc.lineAt(head), hide = document.querySelector('#code-keyboard .hg-button[data-skbtn="{hide}"]')?.getBoundingClientRect();
+    return { line: line.number, mid: head > line.from && head < line.to, pane: document.body.dataset.drawer, panel: getComputedStyle(document.getElementById("drawer")).display !== "none", hide: hide && hide.width > 0 ? { x: hide.left + hide.width / 2, y: hide.top + hide.height / 2 } : null }; });
+  if (keyed.hide) await pg.touchscreen.tap(keyed.hide.x, keyed.hide.y);
+  await settled(pg);
   const tapped = await pg.evaluate(() => { const v = window.sonicPi.editor.view, head = v.state.selection.main.head, line = v.state.doc.lineAt(head); v.contentDOM.blur(); const caret = v.dom.querySelector(".cm-cursor-primary"), cs = caret && getComputedStyle(caret);
-    return { line: line.number, mid: head > line.from && head < line.to, keyboard: document.body.classList.contains("kbd-open"), pane: document.body.dataset.drawer, caret: !!caret && cs.display !== "none" && cs.visibility !== "hidden" && caret.getBoundingClientRect().height > 4 }; });
+    return { line: line.number, keyboard: document.body.classList.contains("kbd-open"), pane: document.body.dataset.drawer, panel: getComputedStyle(document.getElementById("drawer")).display !== "none", caret: !!caret && cs.display !== "none" && cs.visibility !== "hidden" && caret.getBoundingClientRect().height > 4 }; });
   const name = rows.names[0];
   await pg.evaluate(() => document.querySelector("#docs-pane .sample-row .sample-insert").click());
   await twoFrames(pg);
   const put = await pg.evaluate(() => { const v = window.sonicPi.editor.view, lines = v.state.doc.toString().split("\n"), head = v.state.selection.main.head, at = v.coordsAtPos(head), room = v.scrollDOM.getBoundingClientRect();
     return { lines: lines.slice(3, 7), caretLine: v.state.doc.lineAt(head).number, inView: !!at && at.top >= room.top - 1 && at.bottom <= room.bottom + 1, flashed: !!v.dom.querySelector(".sp-flash-wash"), pane: document.body.dataset.drawer }; });
-  check("a phone, a panel open: a tap in the code moves the place code will be inserted, with no keyboard over the panel, and the place stays marked when the code has not the focus; Insert puts the code on a line of its own under that line, in view and flashing",
-    tapped.line === 5 && tapped.mid && !tapped.keyboard && tapped.pane === "docs" && tapped.caret && put.lines.join("|") === `# four|# a line of several words|sample ${name}|# six` && put.caretLine === 6 && put.inView && put.flashed && put.pane === "docs", JSON.stringify({ tapped, put }));
+  check("a phone, a panel open: a tap in the code brings the code keyboard up in the panel's place, the caret where it was tapped; ⌄ puts it away and the panel is back, the place still marked when the code has not the focus; Insert puts the code on a line of its own under that line, in view and flashing",
+    typing && keyed.line === 5 && keyed.mid && keyed.pane === "docs" && !keyed.panel && !!keyed.hide && !tapped.keyboard && tapped.panel && tapped.pane === "docs" && tapped.line === 5 && tapped.caret
+      && put.lines.join("|") === `# four|# a line of several words|sample ${name}|# six` && put.caretLine === 6 && put.inView && put.flashed && put.pane === "docs", JSON.stringify({ typing, keyed, tapped, put }));
   // and with the panel shut a tap in the code brings the keyboard up as it always did
   await pg.evaluate(() => document.querySelector('#drawer-rail [data-drawer="docs"]').click());
   await settled(pg);
@@ -879,6 +887,149 @@ const docsChecks = async (browser) => {
     !at0.open && sheet.open && sheet.solid && sheet.box.top <= 12 && sheet.box.left <= 12 && sheet.box.right >= sheet.vw - 12 && sheet.box.bottom >= sheet.vh - 12 && !!sheet.close?.label && sheet.close.shown
       && !after.open && after.picker === picked && !dismissed.open && dismissed.picker === picked, JSON.stringify({ sheet, picked, after: { open: after.open, picker: after.picker }, dismissed: { open: dismissed.open, picker: dismissed.picker } }));
   check("a phone, the docs pane: no uncaught errors on the page", errors.length === 0, errors.slice(0, 3).join(" | "));
+  await ctx.close();
+};
+// ── Insert, dragged into the code (drop-preview.js dragInsert) ──
+// Pressed and moved, an Insert carries its code to where it is let go: over the panel the code goes beside the
+// pointer, over the code a slot shows where it will land, and it lands there, once; let go anywhere else, or Escape,
+// and nothing goes in; a press that does not move is a tap, and inserts under the caret's line. Held at the code's
+// edge it scrolls the code, but not when it has only just come in over that edge. With a mouse in both engines; with
+// a finger in Chromium alone (Playwright moves a touch only through Chromium's DevTools): there the press is held
+// still before the code is picked up, the slot is aimed above the finger, and a swipe that starts on Insert scrolls
+// the list it is in.
+const insertDragChecks = async (browser) => {
+  const CODE = "# one\n# two\n# three\n# four\n# five\n# six\n";
+  const { ctx, pg, errors } = await appPage(browser, { ...devices["iPhone 15"] });
+  await openPane(pg, "docs");
+  await pg.waitForFunction(() => window.sonicPi.docs(), null, { timeout: 30000 });
+  await pg.evaluate(() => [...document.querySelectorAll("#docs-pane .docs-tabs button")].find((b) => /samples/i.test(b.textContent)).click());
+  await pg.waitForSelector("#docs-pane .sample-row", { timeout: 10000 }).catch(timedOut);
+  // the code as it starts each case, the caret in the middle of line 4 and the code not focused
+  const setCode = (code) => pg.evaluate((code) => { const ed = window.sonicPi.editor, v = ed.view; ed.setCode(code); v.dispatch({ selection: { anchor: v.state.doc.line(4).from + 2 } }); v.contentDOM.blur(); v.scrollDOM.scrollTop = 0; }, code);
+  const lines = () => pg.evaluate(() => window.sonicPi.editor.view.state.doc.toString().split("\n"));
+  await setCode(CODE);
+  await settled(pg);
+  const ins = await pg.evaluate(() => { const b = document.querySelector("#docs-pane .sample-row .sample-insert"), r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, code: `sample ${b.closest(".sample-row").querySelector("pre").textContent}` }; });
+  // the page between lines 2 and 3 of the code; the code's box; and the line a finger 40 px under that gap is on
+  const gap = await pg.evaluate(() => { const v = window.sonicPi.editor.view, a = v.coordsAtPos(v.state.doc.line(2).from), b = v.coordsAtPos(v.state.doc.line(3).from), r = v.scrollDOM.getBoundingClientRect(), y = (a.bottom + b.top) / 2;
+    return { x: a.left + 60, y, top: r.top, bottom: r.bottom, fingerLine: v.state.doc.lineAt(v.posAtCoords({ x: a.left + 60, y: y + 40 })).number }; });
+  // the slot (the line it stands under and what it says: not its box, which glides from gap to gap), the code carried
+  // beside the pointer, and the button held
+  const look = () => pg.evaluate(() => {
+    const v = window.sonicPi.editor.view, s = v.dom.querySelector(".sp-drop-slot"), g = document.querySelector(".sp-carried");
+    return { slot: s ? { under: s.previousElementSibling?.textContent ?? null, says: s.textContent } : null, carried: g && !g.hidden ? g.textContent : null, lifted: !!document.querySelector(".sp-lifted"), left: !!g };
+  });
+  // the code as it should be after a drop: the line the slot stood under, then what was carried, and that once in all
+  const landedUnder = (after, under, code) => !!under && after[after.indexOf(under) + 1] === code && after.filter((l) => l === code).length === 1;
+
+  // ── a mouse ──
+  await pg.mouse.move(ins.x, ins.y);
+  await pg.mouse.down();
+  await pg.mouse.move(ins.x - 30, ins.y - 20, { steps: 3 });
+  await twoFrames(pg);
+  const overPanel = await look();
+  await pg.mouse.move(gap.x, gap.y, { steps: 10 });
+  await twoFrames(pg);
+  const overCode = await look();
+  await pg.mouse.up();
+  await twoFrames(pg);
+  const dropped = await lines(), afterDrop = await look();
+  check("a phone, Insert dragged with a mouse: over the panel its code goes beside the pointer, over the code a slot shows where it will land, and let go it lands there, once, the panel still open",
+    overPanel.lifted && overPanel.carried === ins.code && !overPanel.slot && !!overCode.slot && overCode.slot.says === ins.code && overCode.carried === null
+      && landedUnder(dropped, overCode.slot.under, ins.code) && !afterDrop.lifted && !afterDrop.slot && !afterDrop.left && (await pg.evaluate(() => document.body.dataset.drawer)) === "docs",
+    JSON.stringify({ overPanel, overCode, dropped, afterDrop }));
+  // let go over the panel, and Escape over the code: nothing, and the click that ends the drag is no Insert either
+  await setCode(CODE); await twoFrames(pg);
+  await pg.mouse.move(ins.x, ins.y); await pg.mouse.down();
+  await pg.mouse.move(ins.x - 60, ins.y - 30, { steps: 4 }); await pg.mouse.up(); await twoFrames(pg);
+  const besidePanel = await lines();
+  await pg.mouse.move(ins.x, ins.y); await pg.mouse.down();
+  await pg.mouse.move(gap.x, gap.y, { steps: 10 }); await twoFrames(pg);
+  const beforeEscape = await look();
+  await pg.keyboard.press("Escape"); await twoFrames(pg);
+  const escaped = await look();
+  await pg.mouse.up(); await twoFrames(pg);
+  const afterEscape = await lines();
+  check("a phone, Insert dragged with a mouse and let go over the panel, or Escape pressed over the code: nothing goes in, the slot goes and the panel stays open",
+    besidePanel.join("\n") === CODE && !!beforeEscape.slot && !escaped.slot && !escaped.lifted && !escaped.left && afterEscape.join("\n") === CODE && (await pg.evaluate(() => document.body.dataset.drawer)) === "docs",
+    JSON.stringify({ besidePanel, beforeEscape, escaped, afterEscape }));
+  // a click: under the caret's line, once
+  await pg.mouse.click(ins.x, ins.y); await twoFrames(pg);
+  const clicked = await lines();
+  check("a phone, Insert clicked: the code goes under the caret's line, once", clicked[4] === ins.code && clicked.filter((l) => l === ins.code).length === 1, JSON.stringify(clicked));
+  // the code's edges: coming in over the bottom edge does not scroll it; brought back to the edge from inside, it does
+  await setCode(Array.from({ length: 60 }, (_, i) => `# ${i + 1}`).join("\n") + "\n"); await settled(pg);
+  const scrolled = () => pg.evaluate(() => window.sonicPi.editor.view.scrollDOM.scrollTop);
+  await pg.mouse.move(ins.x, ins.y); await pg.mouse.down();
+  await pg.mouse.move(gap.x, gap.bottom - 8, { steps: 6 });
+  for (let i = 0; i < 6; i++) await twoFrames(pg);
+  const cameIn = await scrolled();
+  await pg.mouse.move(gap.x, (gap.top + gap.bottom) / 2, { steps: 4 });
+  await pg.mouse.move(gap.x, gap.bottom - 8, { steps: 4 });
+  const edged = await pg.waitForFunction(() => window.sonicPi.editor.view.scrollDOM.scrollTop > 40, null, { timeout: 5000 }).then(() => true).catch(() => false);
+  await pg.keyboard.press("Escape"); await pg.mouse.up(); await twoFrames(pg);
+  check("a phone, Insert dragged with a mouse to the code's bottom edge: coming in over it the code stays still; brought back to it from inside, the code scrolls",
+    cameIn === 0 && edged, JSON.stringify({ cameIn, edged, now: await scrolled() }));
+
+  // ── a finger (Chromium) ──
+  if (engine === "chromium") {
+    await setCode(CODE); await settled(pg);
+    const cdp = await ctx.newCDPSession(pg);
+    const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    const listScroll = () => pg.evaluate(() => { let el = document.querySelector("#docs-pane .sample-row"); while (el && !(el.scrollHeight > el.clientHeight + 2 && /(auto|scroll)/.test(getComputedStyle(el).overflowY))) el = el.parentElement; return el?.scrollTop ?? null; });
+    // From here this page runs on Playwright's fake clock, so the hold before a touch picks the code up (300 ms) is
+    // exactly that on any machine. No waitForFunction or settled from here: they wait on frames, which it holds too.
+    const t0 = Date.now();
+    await pg.clock.install({ time: t0 });
+    await pg.clock.pauseAt(t0 + 1000);
+    const frames = () => pg.clock.runFor(50);
+    // held still: not picked up at 250 ms, picked up by 350; carried over the panel, then over the code; let go
+    const listBefore = await listScroll();
+    await touch("touchStart", ins.x, ins.y);
+    await pg.clock.runFor(250);
+    const early = await look();
+    await pg.clock.runFor(100);
+    const held = await look();
+    await touch("touchMove", ins.x - 30, ins.y - 40); await frames();
+    const fingerOverPanel = await look();
+    const fingerY = gap.y + 40;
+    for (let i = 1; i <= 6; i++) await touch("touchMove", ins.x + ((gap.x - ins.x) * i) / 6, ins.y - 40 + ((fingerY - ins.y + 40) * i) / 6);
+    await frames();
+    const fingerOverCode = await look();
+    await touch("touchEnd"); await frames();
+    const fingerDropped = await lines(), listAfter = await listScroll();
+    const keyboard = await pg.evaluate(() => document.body.classList.contains("kbd-open"));
+    const slotUnder = fingerOverCode.slot ? CODE.split("\n").indexOf(fingerOverCode.slot.under) + 1 : 0;   // the number of the line the slot stands under
+    check("a phone, Insert held still a moment with a finger, then carried: over the panel its code goes beside the finger, over the code the slot shows above the finger (two lines and more over the line the finger is on), and let go it lands there, once; the list does not scroll under it and no keyboard comes up",
+      !early.lifted && held.lifted && fingerOverPanel.carried === ins.code && !!fingerOverCode.slot && fingerOverCode.carried === null && slotUnder >= 1 && slotUnder <= gap.fingerLine - 2
+        && landedUnder(fingerDropped, fingerOverCode.slot.under, ins.code) && listAfter === listBefore && !keyboard,
+      JSON.stringify({ early: early.lifted, held: held.lifted, fingerOverPanel, fingerOverCode, slotUnder, fingerLine: gap.fingerLine, fingerDropped, listBefore, listAfter, keyboard }));
+    // held and let go where it was: nothing, and the tap that ends it is no Insert
+    await setCode(CODE); await frames();
+    await touch("touchStart", ins.x, ins.y); await pg.clock.runFor(350);
+    await touch("touchEnd"); await frames();
+    const heldOnly = await lines();
+    // a tap: under the caret's line, once
+    await setCode(CODE); await frames();
+    await touch("touchStart", ins.x, ins.y); await touch("touchEnd"); await frames();
+    const fingerTapped = await lines();
+    check("a phone, Insert held and let go where it was puts nothing in; tapped, it puts the code under the caret's line, once",
+      heldOnly.join("\n") === CODE && fingerTapped[4] === ins.code && fingerTapped.filter((l) => l === ins.code).length === 1, JSON.stringify({ heldOnly, fingerTapped }));
+    // a swipe that starts on Insert, before the hold is up: the list scrolls, and nothing is picked up or put in
+    await setCode(CODE); await frames();
+    const swipeFrom = await listScroll();
+    await touch("touchStart", ins.x, ins.y);
+    for (let i = 1; i <= 8; i++) await touch("touchMove", ins.x, ins.y - i * 20);
+    const swiping = await look();
+    await touch("touchEnd");
+    await pg.clock.runFor(400);
+    let swipeTo = swipeFrom;
+    for (let i = 0; i < 30 && swipeTo <= swipeFrom; i++) { await new Promise((r) => setTimeout(r, 100)); swipeTo = await listScroll(); }   // the scroll is the compositor's: real time
+    const swiped = await lines();
+    check("a phone, a swipe that starts on Insert scrolls the list, and picks nothing up or puts anything in",
+      !swiping.lifted && !swiping.left && swipeTo > swipeFrom && swiped.join("\n") === CODE, JSON.stringify({ swiping, swipeFrom, swipeTo, swiped }));
+  }
+  check("a phone, Insert dragged: no uncaught errors on the page", errors.length === 0, errors.slice(0, 3).join(" | "));
   await ctx.close();
 };
 // ── An instrument's card on a narrow page: its controls given the room the card has ──
@@ -958,7 +1109,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
   try {
     if (ONLY === "layout") { await layoutChecks(browser); continue; }
     if (ONLY === "panes") { await paneChecks(browser); continue; }
-    if (ONLY === "docs") { await docsChecks(browser); continue; }
+    if (ONLY === "docs") { await docsChecks(browser); await insertDragChecks(browser); continue; }
     if (ONLY === "cards") { await cardChecks(browser); continue; }
     // ── the app ──
     const page = await browser.newPage({ ...HTTPS, viewport: { width: 1400, height: 900 } });
@@ -3896,6 +4047,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await layoutChecks(browser);
     await paneChecks(browser);
     await docsChecks(browser);
+    await insertDragChecks(browser);
     await cardChecks(browser);
   } finally {
     await browser.close();
