@@ -2489,7 +2489,7 @@ mod outlets {
         let counts = rig.outlet.counts();
         assert_eq!(counts.dropped, 1500 - 1024, "the ones past 1024");
         assert_eq!(from_outlet.len(), 1024, "the rest came out");
-        let line = errors(&heard).into_iter().find(|e| e.contains("MIDI Out"));
-        assert_eq!(line.as_deref(), Some("476 MIDI messages to a Sonic Pi MIDI Out dropped: it holds 1024 at once"), "{:?}", errors(&heard));
+        let line = errors(&heard).into_iter().find(|e| e.contains("Sonic Pi Tap"));
+        assert_eq!(line.as_deref(), Some("476 MIDI messages to a Sonic Pi Tap dropped: it holds 1024 at once"), "{:?}", errors(&heard));
     }
 }

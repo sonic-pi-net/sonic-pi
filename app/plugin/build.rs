@@ -77,7 +77,7 @@ fn main() {
         .define("SONIC_PI_PLUGIN_VERSION", Some(format!("\"{}\"", std::env::var("CARGO_PKG_VERSION").unwrap()).as_str()))
         .file("vst3/shell.cpp")
         .file("core/plugin.cpp");
-    // the shell's second plugin, Sonic Pi MIDI Out, is built where Clockwork has MIDI outlets (clockwork_embed.h)
+    // the shell's second plugin, Sonic Pi Tap, is built where Clockwork has MIDI outlets (clockwork_embed.h)
     if midi_outlets() {
         let clockwork = PathBuf::from(std::env::var("CLOCKWORK_SYS_SOURCE").unwrap()).join("clockwork/src");
         shell.define("SP_MIDI_OUTLETS", None).include(clockwork);

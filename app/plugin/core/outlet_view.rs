@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (c) 2026 Sam Aaron
-//! The window of Sonic Pi MIDI Out: one small page (outlet.html) in a web view made as the editor's is, with every
+//! The window of Sonic Pi Tap: one small page (outlet.html) in a web view made as the editor's is, with every
 //! defence of the lockdown. The page shows the channels the outlet sends and turns each on or off, and lists what the
 //! Sonic Pis send. The channels are the plugin's parameters (vst3/shell.cpp), which the host can change too, so the page
 //! asks for them and keeps none.
@@ -152,7 +152,7 @@ fn attach(parent: *mut c_void, width: u32, height: u32, host: OutletHost) -> Res
     let webview = lockdown::create(builder, &HostView(parent), &url, files, move |line| log(id, line), webview2_folder().as_deref(), no_dialogs)?;
     // SAFETY: the shell's outlet, good until detach.
     unsafe { (host.watch)(host.ctx, 1) };
-    log(id, &format!("the MIDI Out window attached {width}x{height}"));
+    log(id, &format!("the Tap window attached {width}x{height}"));
     Ok(Box::into_raw(Box::new(OutletView { id, webview, host })))
 }
 
@@ -162,7 +162,7 @@ pub extern "C" fn sp_outlet_view_attach(parent: *mut c_void, width: c_uint, heig
     fence(ptr::null_mut(), || match attach(parent, width, height, host) {
         Ok(view) => view.cast(),
         Err(why) => {
-            log(0, &format!("the MIDI Out window could not be shown: {why}"));
+            log(0, &format!("the Tap window could not be shown: {why}"));
             ptr::null_mut()
         }
     })
@@ -189,7 +189,7 @@ pub extern "C" fn sp_outlet_view_detach(view: *mut c_void) {
         let view = unsafe { Box::from_raw(view.cast::<OutletView>()) };
         // SAFETY: the shell's outlet, good until this returns.
         unsafe { (view.host.watch)(view.host.ctx, 0) };
-        log(view.id, "the MIDI Out window detached");
+        log(view.id, "the Tap window detached");
     })
 }
 

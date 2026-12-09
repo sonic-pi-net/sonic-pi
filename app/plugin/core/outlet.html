@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Copyright (c) 2026 Sam Aaron -->
-<!-- The window of Sonic Pi MIDI Out (outlet_view.rs): the channels it sends, each on or off, and a list of the channel
+<!-- The window of Sonic Pi Tap (outlet_view.rs): the channels it sends, each on or off, and a list of the channel
      messages the Sonic Pis in the host send, on every channel, which can be hidden, and a page of help in their place. Its icons are Tabler's outline icons, drawn as the main page draws them (icons.js): x and the
      chevrons. The help's button is a question mark in a circle, and the same circle holds the x that closes it. The colours are the dark scheme's from the page's themes
      (theme/themes.json in the bundle), and the ones here stand until they are read. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Sonic Pi MIDI Out</title>
+<title>Sonic Pi Tap</title>
 <style>
   @font-face { font-family: "Hack"; src: url("/fonts/Hack-Regular.woff2") format("woff2"); }
   :root { --bg: #000000; --fg: #ededed; --accent: #ff1493; --button: #5e5e5e; }
@@ -85,18 +85,18 @@
 </head>
 <body>
 <header>
-  <h1>Sonic Pi <span>MIDI Out</span></h1>
+  <h1>Sonic Pi <span>Tap</span></h1>
   <button id="help-button" title="Help" aria-label="Help" aria-expanded="false" aria-controls="help"><span aria-hidden="true">?</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg></button>
 </header>
 <div id="help" hidden>
-  <h2>Welcome to Sonic Pi MIDI Out</h2>
+  <h2>Welcome to Sonic Pi Tap</h2>
   <p>This is a helper plugin that can tap into and filter MIDI events sent from any instance of the Sonic Pi Plugin. Use it to create a new stream of MIDI events on a separate track in your DAW.</p>
   <p>This is useful in DAWs that aggregate all channels together in a single track such as Ableton Live.</p>
   <p>Note: compatible with the VST3 version of Sonic Pi Plugin only.</p>
   <p>Usage:</p>
   <ol>
     <li>Pick the channels this track should send.</li>
-    <li>On your instrument's track, set MIDI From to this track, then choose "Sonic Pi MIDI Out" in the box below it.</li>
+    <li>On your instrument's track, set MIDI From to this track, then choose "Sonic Pi Tap" in the box below it.</li>
     <li>In Sonic Pi use the channel opt in your MIDI calls: <code>midi :c4, channel: 3</code></li>
   </ol>
 </div>

@@ -192,7 +192,7 @@ if [ "$TEST" = 1 ]; then
     cp "$HERE/test/test-licence.txt" "$LICENCE_DIR/licence.txt"
     export SONIC_PI_LICENCE_FILE="$LICENCE_DIR/licence.txt"
     "$HERE/scripts/test-host.sh"
-    # the bundle's second plugin, Sonic Pi MIDI Out, where the engine built against has what it needs (build.rs,
+    # the bundle's second plugin, Sonic Pi Tap, where the engine built against has what it needs (build.rs,
     # midi_outlets): no window
     if grep -q "clockwork_clock_member_join" "${CLOCKWORK_SYS_SOURCE:-$HERE/../external/supersonic}/clockwork/src/clockwork_embed.h"; then
         c++ -std=c++17 -O1 -I"$VST3" "$HERE/test/outlet_host.cpp" -o "$HERE/target/outlet_host"

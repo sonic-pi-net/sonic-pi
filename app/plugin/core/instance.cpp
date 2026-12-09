@@ -708,7 +708,7 @@ struct SpInstance final : AssetLoader
         const uint64_t more = dropped - outletsDropped;
         outletsDropped = dropped;
         error(std::to_string(more) + (more == 1 ? " MIDI message" : " MIDI messages")
-              + " to a Sonic Pi MIDI Out dropped: it holds 1024 at once");
+              + " to a Sonic Pi Tap dropped: it holds 1024 at once");
     }
 #endif
 

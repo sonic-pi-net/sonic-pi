@@ -173,7 +173,7 @@ SpPlugin* pluginOf (SonicPiProcessor* processor);
 void retainProcessor (SonicPiProcessor* processor);
 void releaseProcessor (SonicPiProcessor* processor);
 
-// A view a host shows that holds one of the plugin's pages: what the editor and the window of Sonic Pi MIDI Out
+// A view a host shows that holds one of the plugin's pages: what the editor and the window of Sonic Pi Tap
 // share. Its size is kept in points, as macOS has it, so a project's size is the same on either. A Windows host
 // sizes a view in its window's pixels, which are the points times the window's scale: the host's, when it says it
 // (IPlugViewContentScaleSupport), and until then the system's.
@@ -660,7 +660,7 @@ OutletShows shownBy (OutletProcessor* processor);
 void setWindowResizer (OutletProcessor* processor, std::function<void (OutletShows)> resizer);
 void helpClosed (OutletProcessor* processor);
 
-// The window of Sonic Pi MIDI Out: its channels, as buttons, and a list of what the Sonic Pis send, which the person
+// The window of Sonic Pi Tap: its channels, as buttons, and a list of what the Sonic Pis send, which the person
 // can hide, and a page of help (core/outlet_view.rs, outlet.html). It has a height for each of the three, and the
 // host is asked for another when what it shows changes.
 class OutletView : public PageView
@@ -713,7 +713,7 @@ private:
     void* mView = nullptr;
 };
 
-// "Sonic Pi MIDI Out": one of Clockwork's MIDI outlets (clockwork_embed.h) as a VST3 of its own, in the same bundle as Sonic Pi so that a
+// "Sonic Pi Tap": one of Clockwork's MIDI outlets (clockwork_embed.h) as a VST3 of its own, in the same bundle as Sonic Pi so that a
 // host loads both into one process. It makes no sound. Its sixteen parameters are the MIDI channels, each on or off:
 // the ones it sends of what the Sonic Pis in the host send. It is an instrument with a MIDI input, which it does not
 // read, because that is what Ableton Live asks of a plugin before it lists the plugin's MIDI output for other tracks.
@@ -1058,7 +1058,7 @@ public:
     }
 
 #ifdef SP_MIDI_OUTLETS
-    int32 PLUGIN_API countClasses () override { return 2; }   // Sonic Pi, and Sonic Pi MIDI Out
+    int32 PLUGIN_API countClasses () override { return 2; }   // Sonic Pi, and Sonic Pi Tap
 #else
     int32 PLUGIN_API countClasses () override { return 1; }
 #endif
@@ -1073,7 +1073,7 @@ public:
 #ifdef SP_MIDI_OUTLETS
         if (index == 1) {
             std::memcpy (info->cid, kOutletUID, sizeof (TUID));
-            std::strncpy (info->name, "Sonic Pi MIDI Out", PClassInfo::kNameSize - 1);
+            std::strncpy (info->name, "Sonic Pi Tap", PClassInfo::kNameSize - 1);
         }
 #endif
         info->cardinality = PClassInfo::kManyInstances;

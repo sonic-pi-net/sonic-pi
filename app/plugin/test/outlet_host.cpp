@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (c) 2026 Sam Aaron
 //
-// Loads the plugin's VST3 binary as a host would and checks its second plugin, Sonic Pi MIDI Out (vst3/shell.cpp):
+// Loads the plugin's VST3 binary as a host would and checks its second plugin, Sonic Pi Tap (vst3/shell.cpp):
 // that the factory lists it, its buses, its Channel parameter, the state a project keeps, and that it renders
 // silence. It opens no window and makes no Sonic Pi: what an outlet does with a Sonic Pi's MIDI is the offline
 // tests' (test/offline.rs, outlets).
@@ -161,7 +161,7 @@ int main (int argc, char** argv)
     PClassInfo first {}, info {};
     check (factory->countClasses () == 2, "the factory lists two plugins");
     check (factory->getClassInfo (0, &first) == kResultOk && std::string (first.name) == "Sonic Pi", "the first is Sonic Pi");
-    check (factory->getClassInfo (1, &info) == kResultOk && std::string (info.name) == "Sonic Pi MIDI Out", "the second is Sonic Pi MIDI Out");
+    check (factory->getClassInfo (1, &info) == kResultOk && std::string (info.name) == "Sonic Pi Tap", "the second is Sonic Pi Tap");
     check (std::memcmp (first.cid, info.cid, sizeof (TUID)) != 0, "with an id of its own");
     check (factory->getClassInfo (2, &info) != kResultOk, "and there is no third");
     factory->getClassInfo (1, &info);
