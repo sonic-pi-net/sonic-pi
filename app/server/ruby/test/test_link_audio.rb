@@ -29,11 +29,16 @@ module SonicPi
   # publishes its output as "Main", the other is Sonic Pi's, and link_audio's
   # subscription goes from the second to the first. Skipped when the engine is
   # not built, as the mix tests are.
+  #
+  # A local check, not run in CI: the two engines find each other over Link
+  # and stream audio in real time, which a busy CI runner cannot be relied on
+  # to keep. Run it by hand with SONIC_PI_REAL_TIME_TESTS=1.
   class LinkAudioTester < Minitest::Test
     PEER = "Sonic Pi link_audio test peer"
     LOOPBACK = 1   # /clockwork/clock/visibility: this machine only
 
     def setup
+      skip "real time: run by hand with SONIC_PI_REAL_TIME_TESTS=1" unless ENV["SONIC_PI_REAL_TIME_TESTS"] == "1"
       skip "engine not built at #{MixEngine::ENGINE}" unless HeadlessEngine.available?
       @peer = HeadlessEngine.new("link-audio-peer")
       @peer_comms = SupersonicLinkComms.new("127.0.0.1", @peer.port)

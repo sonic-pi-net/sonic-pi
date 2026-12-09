@@ -23,7 +23,9 @@ module SonicPi
   # file loads it afresh. A load with no answer counts as failed.
   #
   # A real Studio against a headless engine. Skipped when the engine is not
-  # built, as the mix tests are.
+  # built, as the mix tests are. The engine renders on request
+  # (HeadlessEngine::Renderer), so each wait counts rendered audio and comes
+  # out the same on any machine.
   class SampleLoadFailuresTester < Minitest::Test
     AUDIO = File.join(Paths.samples_path, "bd_haus.flac")
 
@@ -34,7 +36,7 @@ module SonicPi
     def setup
       skip "engine not built at #{MixEngine::ENGINE}" unless HeadlessEngine.available?
       @dir = Dir.mktmpdir("sonic-pi-sample-load")
-      @engine = HeadlessEngine.new("sample-load-test")
+      @engine = HeadlessEngine.new("sample-load-test", renders: :on_request)
       @studio = @engine.studio
       @server = @studio.server
     end
@@ -89,10 +91,12 @@ module SonicPi
     end
 
     # What a run does with a sample before it plays: load it and read it. The
-    # bound is well past the server's 5 s wait for an answer.
+    # server waits 5 s of rendered audio for an answer; the bound, in wall-clock
+    # time, is the renderer's guard against a hung engine, so it never cuts
+    # that wait short however slowly the machine renders.
     def realise(path)
       buf, _ = @studio.load_sample(path)
-      Timeout.timeout(15, StillWaiting) { buf.num_chans }
+      Timeout.timeout(HeadlessEngine::Renderer::HUNG_SECONDS, StillWaiting) { buf.num_chans }
     end
 
     # The next /b_allocRead never reaches the engine, so nothing answers it.

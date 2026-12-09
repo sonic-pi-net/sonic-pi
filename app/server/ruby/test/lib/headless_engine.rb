@@ -50,6 +50,7 @@ module SonicPi
 
     def initialize(name, renders: :by_itself)
       flags = RENDER_FLAGS.fetch(renders)
+      @renders = renders
       @port = EnginePorts.claim
       @log = File.join(Dir.tmpdir, "sonic-pi-#{name}-#{@port}.log")
       EngineConnection.secret = SECRET
@@ -67,6 +68,8 @@ module SonicPi
     end
 
     def stop
+      @renderer&.stop
+      @renderer = nil
       return unless @pid
       Process.kill("TERM", @pid) rescue nil
       begin
@@ -96,12 +99,70 @@ module SonicPi
     end
 
     # Returns a Studio connected to this engine, after its first build has
-    # finished. Needs renders: :by_itself, since the build waits for rendered
-    # blocks.
+    # finished. The build waits for rendered blocks, so an engine that renders
+    # on request is rendered for from here on (render_audio).
     def studio(msg_queue = Queue.new)
       s = new_studio(msg_queue)
+      render_audio if @renders == :on_request
       self.class.build(s).wait_idle
       s
+    end
+
+    # From now until stop, renders this engine's audio on request, one block
+    # after another (Renderer). For an engine started with renders:
+    # :on_request, after the studio has connected: the renders go on its
+    # connection.
+    def render_audio
+      @renderer ||= Renderer.new(@port)
+    end
+
+    # Renders the audio of an engine that renders on request, 128 frames at a
+    # time, until stopped. Each /clockwork/render goes on the studio's own
+    # connection (the engine accepts one client), and the next only once the
+    # engine has answered. So a command Spider sends is applied by the next
+    # block at the latest, and every reply from a block reaches Spider before
+    # that block's render reply (Clockwork's docs/SURFACE.md, "Rendering on
+    # request"). Spider counts its reply timeouts in this audio
+    # (AudioSource#rendered), so a wait comes out the same on every machine,
+    # however fast or slow it renders.
+    #
+    # An engine that stops answering would leave a test waiting for audio
+    # that never comes: after HUNG_SECONDS without a reply, the renderer
+    # raises the error in the thread that made it, the test's own.
+    class Renderer
+      FRAMES = 128
+      HUNG_SECONDS = 60   # a guard against a hung engine only: a render takes well under a millisecond
+      POLL_SECONDS = 0.1  # how soon stop is heard while a reply is awaited
+
+      def initialize(port)
+        @client = EngineConnection.client("127.0.0.1", port)
+        @replies = Queue.new
+        @client.add_listener("/clockwork/render.reply") { |args| @replies << args[0] }
+        @owner = Thread.current
+        @stopping = false
+        @thread = Thread.new do
+          render until @stopping
+        rescue StandardError => e
+          @owner.raise(e) unless @stopping
+        end
+      end
+
+      def stop
+        @stopping = true
+        @thread.join
+      end
+
+      private
+
+      def render
+        @client.send(nil, nil, "/clockwork/render", FRAMES)
+        waited = 0
+        until (frames = @replies.pop(timeout: POLL_SECONDS))
+          return if @stopping
+          raise "no /clockwork/render.reply in #{HUNG_SECONDS} s" if (waited += POLL_SECONDS) >= HUNG_SECONDS
+        end
+        raise "the engine rendered #{frames} of #{FRAMES} frames" unless frames == FRAMES
+      end
     end
 
     # Stands in for the system state Studio.new takes. Studio only calls

@@ -20,10 +20,14 @@ module SonicPi
   # has several causes, and the error alone can't tell them apart. Before it gives up, Server#wait_for_reply checks
   # which one it was and logs it in one line. Each case here makes one of them happen to a real headless engine.
   # Skipped when the engine is not built, as the mix tests are.
+  #
+  # The engine renders on request (HeadlessEngine::Renderer), and Spider counts each wait in the audio rendered, so
+  # every case comes out the same on any machine, however loaded. On a timer the 1 s check of a late reply ran out
+  # on a busy CI runner before the reply had got through.
   class MissingReplyTester < Minitest::Test
     def setup
       skip "engine not built at #{MixEngine::ENGINE}" unless HeadlessEngine.available?
-      @engine = HeadlessEngine.new("missing-reply-test")
+      @engine = HeadlessEngine.new("missing-reply-test", renders: :on_request)
       @studio = @engine.studio(Queue.new)
       @server = @studio.server
     end

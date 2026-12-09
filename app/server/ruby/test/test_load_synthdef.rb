@@ -34,14 +34,16 @@ module SonicPi
 
   # A real Studio against a headless engine: a synthdef of the player's own
   # is in the engine once loaded, and still there after a rebuild. Skipped
-  # when the engine is not built, as the mix tests are.
+  # when the engine is not built, as the mix tests are. The engine renders on
+  # request (HeadlessEngine::Renderer), so each wait counts rendered audio and
+  # comes out the same on any machine.
   class LoadSynthdefTester < Minitest::Test
     include OwnSynthdefs
 
     def setup
       skip "engine not built at #{MixEngine::ENGINE}" unless HeadlessEngine.available?
       @dir = Dir.mktmpdir("sonic-pi-load-synthdef")
-      @engine = HeadlessEngine.new("load-synthdef-test")
+      @engine = HeadlessEngine.new("load-synthdef-test", renders: :on_request)
       @messages = Queue.new
       @studio = @engine.studio(@messages)
       @server = @studio.server

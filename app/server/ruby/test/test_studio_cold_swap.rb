@@ -26,10 +26,15 @@ module SonicPi
   #
   # A real Studio against a headless engine. Skipped when the engine is not
   # built, as the mix tests are.
+  #
+  # The engine renders on request (HeadlessEngine::Renderer), and Spider
+  # counts each wait in the audio rendered, so the tests come out the same on
+  # any machine. On a timer, a busy CI runner starved the engine's timer and
+  # its watchdog restarted it in the middle of a test.
   class StudioColdSwapTester < Minitest::Test
     def setup
       skip "engine not built at #{MixEngine::ENGINE}" unless HeadlessEngine.available?
-      @engine = HeadlessEngine.new("cold-swap-test")
+      @engine = HeadlessEngine.new("cold-swap-test", renders: :on_request)
       @studio = @engine.studio
       @server = @studio.server
     end
