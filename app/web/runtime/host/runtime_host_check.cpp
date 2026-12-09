@@ -388,6 +388,31 @@ int main(int argc, char** argv)
         check("none of these runs raised an error", all.empty(), all);
     }
 
+    // The scheduler keeps the sounds the Threads view shows until a moment after they end (scheduler.rb
+    // forget_ended), and after every tick table_changes_at walks all it keeps. This host never reads the process
+    // table (Deps::ticked only counts), like the host fuzzer before 9 Dec 2026: the scheduler kept every sound
+    // played, so each tick walked more of them than the last and a live loop at 714 bpm took 81 s for 120 s of music.
+    // The program reads the scheduler's list from inside, as nothing else shows its length.
+    {
+        const auto quick = stepped(etc,
+            "live_loop :quick do\n"
+            "  play 60, release: 0.01\n"
+            "  sleep 0.05\n"
+            "end\n"
+            "in_thread do\n"
+            "  sleep 20\n"
+            "  puts \"kept #{@sched.instance_variable_get(:@sounds).size}\"\n"
+            "end\n", 20.5);
+        long kept = -1;   // -1: the program never said
+        for (const auto& s : quick->said)
+            if (s.rfind("\"kept ", 0) == 0) kept = std::strtol(s.c_str() + 6, nullptr, 10);   // puts text comes inspected, in quotes
+        std::string errors;
+        for (const auto& e : quick->errors) errors += e;
+        // 21 when this was written: the sounds that ended in the last SOUND_LINGER (1 s)
+        check("a runtime whose table is never read keeps only its sounds of the last second, not all 400 played",
+              kept >= 0 && kept <= 25, "kept " + std::to_string(kept) + (errors.empty() ? "" : ", " + errors));
+    }
+
     // A program has the language and nothing of the machine: no files, directories, processes, sockets or
     // environment, as in the browser. mruby has gems for each, and a native build that takes them in hands them to
     // every program a stranger wrote (a DAW project's armed buffers run when the host plays).

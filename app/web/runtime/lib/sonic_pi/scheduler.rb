@@ -876,7 +876,13 @@ module SonicPi
       e > wall
     end
 
-    def process_table(now)
+    # RT: drops what the table no longer shows: a thread LINGER after it
+    # ended, a sound SOUND_LINGER after (and the oldest past MAX_SOUNDS), an
+    # fx LINGER after it was freed. Asked by process_table and by
+    # table_changes_at, which a native host asks after every tick, so the
+    # lists stay short in a host that never reads the table, where each tick
+    # walked every sound played (fuzz_host, 2026-12-09).
+    def forget_ended(now)
       alive = {}
       ended = {}
       @procs.each_value do |p|
@@ -914,6 +920,10 @@ module SonicPi
         end
       end
       @procs.delete_if { |uid, _| !keep[uid] }
+    end
+
+    def process_table(now)
+      forget_ended(now)
       rows = []
       # The groups first, as the containers the runs hang from: live (0) while anything of theirs is, else over (3).
       live_groups = {}
@@ -967,6 +977,7 @@ module SonicPi
     # asks for no tick, and its last sounds end all the same. -1.0: nothing
     # more until something runs.
     def table_changes_at(now)
+      forget_ended(now)
       at = nil
       due = ->(t) { at = t if t > now && (at.nil? || t < at) }
       left = ->(t, linger) { due.call(t + linger + TABLE_LEFT) }   # gone once it is over `linger` past

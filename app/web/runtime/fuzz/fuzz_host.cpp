@@ -14,13 +14,17 @@
 //   - bufferLoaded() and synthdefLoaded() for loads that finish late or fail, stopAll() then silence() as
 //     sp_instance_stop() does, and processTable().
 //
+// After every tick the harness reads the process table, as instance.cpp's Deps::ticked does.
+//
 // The programs are a fixed list; fuzz_program.c fuzzes program text. They play notes and samples, nest fx, sync on
 // MIDI cues, and call load_synthdefs, sample and run_file on a test folder that has an unreadable subfolder and a
 // symlink to its parent.
 //
 // Runs under ASan and UBSan. Fails if a command doesn't return (libFuzzer -timeout), or if a packet passed to
 // Deps::send doesn't decode as OSC. RuntimeHost runs in stepped mode. Each Advance command moves time forward by at
-// most 65 s, and an input plays at most kLongest (120 s) in all, which keeps each input under a minute under ASan.
+// most 65 s, and an input plays at most kLongest (30 s) in all. An input costs about as much as the runtime's wakes,
+// and a live loop at a DAW's fastest tempo (1000 bpm) sleeping 0.25 beats wakes every 15 ms: 120 s of that was about
+// 74 s under ASan on an M-series Mac, past the minute -timeout allows, and 30 s of it is 14 s.
 //
 //   scripts/build-fuzz.sh && build/fuzz/fuzz_host <a scratch corpus> build/fuzz/seeds-host runtime/fuzz/corpus-host
 //
@@ -167,7 +171,7 @@ struct Host final : AssetLoader
 
 constexpr double kFrom = 1000.0;   // stepped mode's start time, NTP seconds
 constexpr double kStopFade = 1.0;  // instance.cpp STOP_FADE
-constexpr double kLongest = 120.0; // seconds of music one input may play
+constexpr double kLongest = 30.0;  // seconds of music one input may play
 
 void play(const uint8_t* data, size_t size)
 {
@@ -179,6 +183,7 @@ void play(const uint8_t* data, size_t size)
     deps.stepped = true;
     deps.now = [] { return kFrom; };
     deps.loader = &host;
+    deps.ticked = [&host] { (void)host.runtime.processTable(); };   // instance.cpp sends it on to the page
     deps.send = [](const std::vector<uint8_t>& bytes) {
         osc::Packet p;
         if (!osc::decode(bytes.data(), bytes.size(), p)) broken("a packet for the engine that is not OSC");
