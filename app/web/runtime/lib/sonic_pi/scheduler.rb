@@ -881,7 +881,9 @@ module SonicPi
     # fx LINGER after it was freed. Asked by process_table and by
     # table_changes_at, which a native host asks after every tick, so the
     # lists stay short in a host that never reads the table, where each tick
-    # walked every sound played (fuzz_host, 2026-12-09).
+    # walked every sound played (fuzz_host, 2026-12-09). Returns, by job, the
+    # runs with a thread still going (alive) and the latest end of the rest
+    # (ended), as they were before anything was dropped: the table's run rows.
     def forget_ended(now)
       alive = {}
       ended = {}
@@ -920,10 +922,11 @@ module SonicPi
         end
       end
       @procs.delete_if { |uid, _| !keep[uid] }
+      [alive, ended]
     end
 
     def process_table(now)
-      forget_ended(now)
+      alive, ended = forget_ended(now)
       rows = []
       # The groups first, as the containers the runs hang from: live (0) while anything of theirs is, else over (3).
       live_groups = {}
