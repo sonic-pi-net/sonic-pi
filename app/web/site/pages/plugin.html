@@ -283,12 +283,41 @@ end</code></pre></div></div>
           <h2 class="sec-title">Deterministic randomisation</h2>
           <p>Random numbers in Sonic Pi are repeatable. A random melody plays the same every time you run it and every time you bounce it. Change the seed to get a different one.</p>
         </header>
-        <div class="hero-example sp-snips"><div class="qs-grid"><pre class="sp-card" data-title="The same random melody every time" data-key="plugin-random"><code>use_random_seed 42   # try another number
+        <!-- three ways of using a seed in one card, with a dial that sets the chosen one's seed (site.js mountSeedDial) -->
+        <div class="sp-ways seed-dial" data-title="The same random music every time" data-key="plugin-random" data-label="What the seed makes">
+          <pre class="sp-card" data-title="Drum break"><code>use_bpm 137
 
-8.times do
-  play scale(:e3, :minor_pentatonic).choose, release: 0.2
-  sleep 0.25
-end</code></pre></div></div>
+live_loop :break do
+  use_random_seed 94   # every number is another break
+  8.times do
+    sample :loop_amen, onset: rand_i(8), release: 0.01
+    sleep 0.5
+  end
+end</code></pre>
+          <p class="sp-ways-about">The amen break cut into eight and shuffled.</p>
+          <pre class="sp-card" data-title="Acid riff"><code>with_fx :echo, phase: 0.375, mix: 0.3 do
+  live_loop :acid do
+    use_random_seed 303   # every number is another riff
+    16.times do
+      synth :tb303, note: (scale :e1, :minor_pentatonic, num_octaves: 3).choose,
+        cutoff: rrand(60, 125), res: 0.9, release: 0.125
+      sleep 0.125
+    end
+  end
+end</code></pre>
+          <p class="sp-ways-about">A random riff. Turn the seed for another one.</p>
+          <pre class="sp-card" data-title="A A B A"><code>with_fx :echo, phase: 0.375, mix: 0.4 do
+  live_loop :tune do
+    use_random_seed 7 + (ring 0, 0, 33, 0).tick   # bars A A B A
+    use_synth :pluck
+    16.times do
+      play scale(:e3, :minor_pentatonic, num_octaves: 2).choose if one_in(2)
+      sleep 0.125
+    end
+  end
+end</code></pre>
+          <p class="sp-ways-about">A seed for each bar: bars with the same seed are the same bar.</p>
+        </div>
       </article>
     </div>
     <div class="wrapper style2">

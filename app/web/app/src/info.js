@@ -12,7 +12,7 @@
 // address becomes the page's own. The app, its engine and whatever plays carry on; Back and Forward go between
 // pages as they would between documents. Every other link is the card's: an anchor scrolls, #docs/… opens the docs
 // pane, code.html is the editor, and anything off-site opens in a new tab so the music carries on.
-import { mountExamples, mountSnippets, mountMidiKeys, mountWays, mountShowcase } from "./site.js";
+import { mountExamples, mountSnippets, mountMidiKeys, mountWays, mountSeedDial, mountShowcase } from "./site.js";
 import { mountThanksLicence } from "./thanks.js";
 import { mountAgain } from "./again.js";
 import { createSubmenu } from "./ui/submenu.js";
@@ -213,7 +213,9 @@ export function createInfo(card, hooks) {
     // a buyer asking for their licence email again (the plugin's "Your licence" page)
     for (const m of page.querySelectorAll(".again-form")) mountAgain(m);
     // several programs in one card, one chosen at a time (the plugin page's)
-    for (const m of page.querySelectorAll(".sp-ways:not(.midi-keys)")) p.mounts.push(mountWays(m, hooks, host, document).deck);
+    for (const m of page.querySelectorAll(".sp-ways:not(.midi-keys, .seed-dial)")) p.mounts.push(mountWays(m, hooks, host, document).deck);
+    // and with a dial that sets the chosen program's random seed (the plugin page's)
+    for (const m of page.querySelectorAll(".seed-dial")) p.mounts.push(mountSeedDial(m, hooks, host, document));
 
     // the examples: the hero's one, and the Examples page's, by level
     // a live synth (the home page's, under Code. Music. Live.): the docs pane's instrument, in place of its static words

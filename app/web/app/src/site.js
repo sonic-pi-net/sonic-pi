@@ -8,6 +8,7 @@ import { heldPress } from "./ui/held-press.js";
 import { createCard } from "./ui/card.js";
 import { createDeck } from "./ui/deck.js";
 import { piano, fitKeys, QWERTY_KEYS } from "./ui/piano.js";
+import { dial } from "./docs.js";
 
 const STORE = "sp-site-card:";   // a card's edit, kept until Reset
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -85,10 +86,11 @@ export function mountSnippets(pres, hooks, host, root) {
  * (<pre class="sp-card" data-title>, or the cards the build made of them) are the programs, each followed by a
  * <p class="sp-ways-about"> of words shown under the row while it is the one chosen. Chosen while the card plays, a
  * program plays in the other's place.
- * @param panel  an element for the card, between its bar and its code (a keyboard)
+ * @param panel   an element for the card, between its bar and its code (a keyboard)
+ * @param chosen  chosen(way, card): a program put in the card, the first as the card is made; way is { title, code, about }
  * @returns { deck, card, playing() }
  */
-export function mountWays(host, hooks, scroller, root = document, panel = null) {
+export function mountWays(host, hooks, scroller, root = document, panel = null, chosen = null) {
   const ways = [...host.querySelectorAll(".sp-card")].map((block) => ({
     title: block.dataset.title ?? block.querySelector(".qs-card-title")?.textContent ?? "",
     code: codeOf(block).replace(/^\n/, "").replace(/\n$/, ""),
@@ -119,6 +121,7 @@ export function mountWays(host, hooks, scroller, root = document, panel = null) 
       const was = playing();
       if (was) card.onStop?.();
       card.setCode(w.code);
+      chosen?.(w, card);
       if (was) card.onRun?.();
     });
     row.appendChild(b);
@@ -127,7 +130,41 @@ export function mountWays(host, hooks, scroller, root = document, panel = null) 
   face.prepend(row);
   host.replaceChildren(card.el);
   host.classList.add("live");
+  chosen?.(ways[0], card);
   return { deck: withReveal(deck), card, playing };
+}
+
+/**
+ * A dial that sets a program's random seed (the plugin page's): turned, the number after the card's first
+ * use_random_seed is the dial's, and a card that plays runs the new code, its live loops taking it at their next time
+ * round. The host's programs are ways of using a seed (mountWays): each has the dial at the seed in its code, which a
+ * double-click goes back to. A program with no use_random_seed has no dial.
+ */
+const SEED = /(use_random_seed\s+)(\d+)/, SEED_MOST = 999;
+const SEED_RUN_MS = 150;   // a turn is many values: the code runs again once the dial has rested this long
+export function mountSeedDial(host, hooks, scroller, root = document) {
+  const room = el("div", "seed-dial-room");
+  let runTimer = 0, knob = null, card = null;
+  const seedOf = (code) => { const m = SEED.exec(code); return m ? Math.min(SEED_MOST, Number(m[2])) : null; };
+  const playing = () => card.el.classList.contains("playing");
+  // the dial turns from the number the code has: the visitor may have typed another, or reset the card
+  const sync = () => { const seed = knob ? seedOf(card.code()) : null; if (seed != null) knob.set(seed, false); };
+  for (const type of ["pointerdown", "keydown", "wheel"]) room.addEventListener(type, sync, { capture: true, passive: true });
+  const turned = () => {
+    card.setCode(card.code().replace(SEED, (all, word) => word + knob.text()));
+    clearTimeout(runTimer);
+    if (playing()) runTimer = setTimeout(() => { if (playing()) card.onRun?.(); }, SEED_RUN_MS);
+  };
+  const fit = (way, itsCard) => {
+    card = itsCard;
+    clearTimeout(runTimer);
+    const own = seedOf(way.code);
+    knob = own == null ? null : dial({ name: "seed", min: 0, max: SEED_MOST, default: own, doc: "The random seed. Every number plays something different, and the same number always plays the same." }, turned, { detail: false });
+    room.hidden = !knob;
+    room.replaceChildren(...(knob ? [knob.root] : []));
+    sync();   // the card's code as the visitor left it
+  };
+  return mountWays(host, hooks, scroller, root, room, fit).deck;
 }
 
 /**

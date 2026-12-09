@@ -4066,6 +4066,43 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         await out.close();
       }
 
+      {
+        // The plugin page's seed card (site.js mountSeedDial): a dial that sets the number after the chosen program's
+        // use_random_seed. Turned, the code has the dial's number; a double-click puts the program's seed back; another
+        // program chosen, the dial is at that program's seed; turned while the card plays, the code runs again (the
+        // app's log has another run) and the card plays on.
+        const sd = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+        sd.setDefaultTimeout(HANG);
+        await sd.goto(BASE + "plugin.html#randomisation");
+        const seedCard = sd.locator("#randomisation .seed-dial.live");
+        const seeded = { there: await seedCard.waitFor().then(() => true, () => false) };
+        if (seeded.there) {
+          await seedCard.scrollIntoViewIfNeeded();
+          const seen = () => seedCard.evaluate((c) => ({ dial: Number(c.querySelector(".dial")?.getAttribute("aria-valuenow")), code: Number(/use_random_seed\s+(\d+)/.exec(c.querySelector(".qs-card").textContent)?.[1]), lit: c.querySelector(".sp-way.active")?.textContent, playing: c.querySelector(".qs-card").classList.contains("playing") }));
+          const runs = () => sd.evaluate(() => new Set([...(document.getElementById("log").shadowRoot?.textContent ?? "").matchAll(/\{run: (\d+)/g)].map((m) => m[1])).size);
+          seeded.opened = await seen();
+          await seedCard.locator(".dial").focus();
+          await sd.keyboard.press("Shift+ArrowUp");   // the dial's fine step: one seed on
+          seeded.turned = await seen();
+          await seedCard.locator(".dial").dblclick();
+          seeded.reset = await seen();
+          await seedCard.locator(".sp-way").nth(1).click();
+          seeded.second = await seen();
+          await seedCard.locator(".qs-run:not(.qs-stop)").click();
+          await sd.waitForFunction(() => document.querySelector("#randomisation .qs-card.playing") && /\{run: \d+/.test(document.getElementById("log").shadowRoot?.textContent ?? ""), null, { timeout: HANG }).catch(timedOut);
+          const runsBefore = await runs();
+          await seedCard.locator(".dial").focus();
+          await sd.keyboard.press("Shift+ArrowUp");
+          seeded.ranAgain = await sd.waitForFunction((n) => new Set([...(document.getElementById("log").shadowRoot?.textContent ?? "").matchAll(/\{run: (\d+)/g)].map((m) => m[1])).size > n, runsBefore, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
+          seeded.playing = await seen();
+        }
+        const { opened: so, turned: st, reset: sr, second: s2, playing: sp } = seeded;
+        check("the plugin page's seed dial sets the number after use_random_seed: turned, put back by a double-click, at each program's seed as it is chosen, and a turn while the card plays runs the code again",
+          seeded.there && so.dial === so.code && st.dial === so.dial + 1 && st.code === st.dial && sr.dial === so.dial && sr.code === so.code &&
+          s2.lit !== so.lit && s2.dial === s2.code && seeded.ranAgain && sp.playing && sp.dial === s2.dial + 1 && sp.code === sp.dial, JSON.stringify(seeded));
+        await sd.close();
+      }
+
       const site = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
       site.setDefaultTimeout(HANG);
       const siteErrors = [];

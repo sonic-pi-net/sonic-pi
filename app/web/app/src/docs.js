@@ -130,7 +130,9 @@ const panelLabel = (name) => {
 /** TutDial::valueText: whole numbers on an integer step, else two places, trimmed. */
 export const dialText = (value, step) => (step >= 1 ? String(Math.round(value)) : String(Number(value.toFixed(2))));
 
-function dial(opt, onChange, { off = null } = {}) {   // off(): switched off (switchedDial): it says so, and is changed only when on
+// off(): switched off (switchedDial): it shows "off", and is changed only when on. detail: the page has the opt's detail
+// further down, which its tip goes on to; false where there is none (site.js mountSeedDial)
+export function dial(opt, onChange, { off = null, detail = true } = {}) {
   let lo = opt.min, hi = opt.max;
   const step = Math.min(1, gridFor(lo, hi));
   if (opt.min_excl) lo += step;
@@ -145,7 +147,7 @@ function dial(opt, onChange, { off = null } = {}) {   // off(): switched off (sw
   const root = el("div", "dial");
   root.tabIndex = 0;
   root.title = follows ? `${optTip(opt)}\nFollows ${follows} until you change it. Double-click to follow again.` : optTip(opt);
-  root.dataset.tipLink = `#opt-${opt.name}`;   // its tip goes on to the opt's detail below (tooltip.js)
+  if (detail) root.dataset.tipLink = `#opt-${opt.name}`;   // its tip goes on to the opt's detail below (tooltip.js)
   root.dataset.tipTitle = opt.name;   // and leads with its name, large: the panel's label is a small one
   // a slider to a screen reader: the opt's name, its range and its value
   root.setAttribute("role", "slider");
