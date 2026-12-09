@@ -24,6 +24,22 @@ import { settings } from "./theme.js";
 const HOVER_DELAY = 500, FOCUS_DELAY = 650, WARM_WINDOW = 300, GAP = 4, MARGIN = 6, CARET_W = 14, CARET_H = 7, RADIUS = 8;
 const CHORD = /^(?:[⌃⌥⇧⌘↩⌫⌦⎋⇥↑↓←→⇞⇟↖↘]+\S*|(?:Ctrl|Alt|Shift|Meta|Cmd|Win)(?:\+\S+)+|F\d{1,2}|Esc|Enter|Space|Tab)$/;
 
+// The text a control shows, used as its tooltip's heading. It skips parts that are hidden, only for a screen reader,
+// a value or an input. Parts laid out as separate blocks get a space between them: without it, the page bar's
+// "Sonic Pi Plugin" above "Introduction" came out as "Sonic Pi PluginIntroduction".
+function shownWords(node) {
+  let words = "";
+  for (const c of node.childNodes) {
+    if (c.nodeType === Node.TEXT_NODE) words += c.textContent;
+    else if (c.nodeType === Node.ELEMENT_NODE && !c.matches(".sr-only, [aria-hidden=true], .pref-val, input")) {
+      const display = getComputedStyle(c).display;
+      if (display === "none") continue;
+      words += display === "inline" || display === "contents" ? shownWords(c) : ` ${shownWords(c)} `;
+    }
+  }
+  return words;
+}
+
 export function installTooltips(root = document.body) {
   const tip = document.createElement("div");
   tip.className = "sp-tip";
@@ -76,11 +92,7 @@ export function installTooltips(root = document.body) {
     let name = t.dataset.tipTitle;
     if (name == null) {
       const named = t.matches("button, [role=switch], [role=tab], [role=radio]") ? t : t.matches(".pref-row") ? t.firstElementChild : null;
-      if (named) {
-        const copy = named.cloneNode(true);
-        for (const hidden of copy.querySelectorAll(".sr-only, [aria-hidden=true], .pref-val, input")) hidden.remove();
-        name = copy.textContent.replace(/\s+/g, " ").trim().replace(/:$/, "");
-      }
+      if (named) name = shownWords(named).replace(/\s+/g, " ").trim().replace(/:$/, "");
     }
     if (!name || !/[\p{L}\p{N}]/u.test(name) || name.localeCompare(bodyText, undefined, { sensitivity: "accent" }) === 0) return "";
     return name;
