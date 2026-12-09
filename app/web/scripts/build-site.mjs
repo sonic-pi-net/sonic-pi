@@ -356,7 +356,7 @@ function pageBar(entries) {
     Array.from({ length: g.n }, () => `<button class="pb-tick" type="button" tabindex="-1" aria-hidden="true"><i style="width: ${k++ === 0 ? 100 : 0}%;"></i></button>`).join("")}</span>`).join("");
   return `<div class="pb pb-eased"><div class="pb-row">`
     + `<button class="pb-nav pb-prev" type="button" aria-label="Previous" disabled>${appIcon("chevron-left", "")}</button>`
-    + `<button class="pb-now" type="button" title="Contents" aria-haspopup="true" aria-expanded="false"><span class="pb-words"><span class="pb-eyebrow"${eyebrow ? "" : " hidden"}>${esc(eyebrow)}</span><span class="pb-main">${esc(first?.title ?? "")}</span></span>${appIcon("chevron-down", "pb-jump")}</button>`
+    + `<button class="pb-now" type="button" aria-haspopup="true" aria-expanded="false"><span class="pb-words"><span class="pb-eyebrow"${eyebrow ? "" : " hidden"}>${esc(eyebrow)}</span><span class="pb-main">${esc(first?.title ?? "")}</span></span>${appIcon("chevron-down", "pb-jump")}</button>`
     + `<button class="pb-nav pb-next" type="button" aria-label="Next">${appIcon("chevron-right", "")}</button>`
     + `<span class="pb-said" aria-live="polite"></span></div><div class="pb-extra"></div><div class="pb-line"${nonEmpty.length ? "" : " hidden"}>${line}</div></div>`;
 }
