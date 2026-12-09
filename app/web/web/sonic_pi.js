@@ -500,12 +500,13 @@ const clampBpm = (bpm) => Math.min(999, Math.max(20, bpm));   // native's BPMScr
 /**
  * The language for live runs, in a worker of its own when the browser can
  * (live-worker.js: the page's main thread then never delays a sound), else
- * on the page (loadRuntime). Either way: {version, samples}, and a worker or
+ * on the page (loadRuntime; onPage asks for that: a silent showcase's, which has
+ * no engine for a worker to send to). Either way: {version, samples}, and a worker or
  * the runtime's module for createLiveSession.
  */
-export async function loadLiveRuntime(base = "./", { worker: started = null, settled = null } = {}) {
+export async function loadLiveRuntime(base = "./", { worker: started = null, settled = null, onPage = false } = {}) {
   if (inPlugin) return { worker: null, version: "in the plugin", samples: [] };   // the plugin's runtime, not the page's
-  if (started || typeof Worker === "function") {
+  if (!onPage && (started || typeof Worker === "function")) {
     let worker = started;
     try {
       // the page's worker, started at the first sign of sound, before this module had arrived (main.js), with
@@ -571,7 +572,7 @@ export class LiveSession {
       started: () => { this.bridge.sent++; on.sent?.(this.bridge.sent); },
       state: (running) => on.state?.(running),
       ticked: () => this.#report(),
-      engineReportsNodes: true,   // passed in below, from the engine's messages
+      engineReportsNodes: engine.reportsNodes !== false,   // passed in below, from the engine's messages; a stand-in with no engine behind it has none (showcase.js silentEngine)
     });
     this.bridge.numberBuffer = (file) => this.#core.bufferFor(file);
     engine.on?.("in", (msg) => { if (msg?.[0] === "/fail") { this.failures++; on.fail?.(msg); } });

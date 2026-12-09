@@ -3585,14 +3585,14 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           const w = document.querySelector("#see-it-running .showcase iframe")?.contentWindow;
           let code = null;
           for (const el of w?.document.getElementById("main")?.querySelectorAll("*") ?? []) { const cm = el.shadowRoot?.querySelector(".cm-content"); if (cm?.offsetParent) { code = cm.textContent.slice(0, 20); break; } }
-          return { code, offline: !!w && w.spAudioContext instanceof w.OfflineAudioContext, still: !!document.querySelector("#see-it-running .hero-still")?.offsetParent, statements: document.querySelectorAll("#for-whom .facet-list li").length };
+          return { code, silent: !!w && !w.spAudioContext, still: !!document.querySelector("#see-it-running .hero-still")?.offsetParent, statements: document.querySelectorAll("#for-whom .facet-list li").length };
         });
-        check("the home page shows the app in a frame on a wide screen, once scrolled to, playing Tilburg 2 with no press and no sound", shown.code === "# Coded by Sam Aaron" && shown.offline && !shown.still && shown.statements === 4, JSON.stringify(shown));
+        check("the home page shows the app in a frame on a wide screen, once scrolled to, playing Tilburg 2 with no press and no sound", shown.code === "# Coded by Sam Aaron" && shown.silent && !shown.still && shown.statements === 4, JSON.stringify(shown));
         // a view chosen, then Sound on: the piece starts again out loud in the view chosen, not the one it opened on (the
         // picture, its own data-view the view it opens on, was counted among its view buttons and pressed with Sound on)
         await wide.click('#see-it-running .showcase-views [data-view="processes"]');
         await wide.click("#see-it-running .showcase-sound");
-        const kept = await wide.waitForFunction(() => { try { const w = document.querySelector("#see-it-running .showcase iframe")?.contentWindow, pane = w?.document.getElementById("insight-pane"), r = pane?.shadowRoot ?? pane; return w && !(w.spAudioContext instanceof w.OfflineAudioContext) && w.document.getElementById("statusbar")?.textContent.trim().startsWith("running") ? r?.querySelector("[data-view].active")?.dataset.view ?? false : false; } catch { return false; } }, null, { timeout: HANG }).then((h) => h.jsonValue(), (e) => { timedOut(e); return null; });
+        const kept = await wide.waitForFunction(() => { try { const w = document.querySelector("#see-it-running .showcase iframe")?.contentWindow, pane = w?.document.getElementById("insight-pane"), r = pane?.shadowRoot ?? pane; return w && w.spAudioContext && w.document.getElementById("statusbar")?.textContent.trim().startsWith("running") ? r?.querySelector("[data-view].active")?.dataset.view ?? false : false; } catch { return false; } }, null, { timeout: HANG }).then((h) => h.jsonValue(), (e) => { timedOut(e); return null; });
         const host = await wide.evaluate(() => { const h = document.querySelector("#see-it-running .showcase"); return { pressed: h.getAttribute("aria-pressed"), active: h.classList.contains("active") }; });
         check("a view chosen, Sound on starts the piece out loud in that view; the picture is not one of its own view buttons", kept === "processes" && host.pressed == null && !host.active, JSON.stringify({ view: kept, ...host }));
         await wide.click("#see-it-running .showcase-sound").catch(() => {});
@@ -3893,7 +3893,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           let code = null;
           for (const el of w.document.getElementById("main")?.querySelectorAll("*") ?? []) { const cm = el.shadowRoot?.querySelector(".cm-content"); if (cm?.offsetParent) { code = cm.textContent.slice(0, 18); break; } }
           return { running: w.document.getElementById("statusbar").textContent.trim().startsWith("running"), loops: Number((root?.textContent.match(/Live loops\s*(\d+)/) ?? [])[1] ?? 0), code, pane: w.document.body.dataset.drawer, view: root?.querySelector("[data-view].active")?.dataset.view ?? null,
-            offline: w.spAudioContext instanceof w.OfflineAudioContext, own: w.spAudioContext === w.frameElement.showcase.audio, time: w.spAudioContext?.currentTime ?? 0 };
+            silent: !w.spAudioContext, own: !!w.spAudioContext && w.spAudioContext === w.frameElement.showcase.audio };
         });
         const playing = (extra = "true") => show.waitForFunction((cond) => { const w = document.querySelector(".showcase iframe")?.contentWindow, bar = w?.document.getElementById("statusbar"); return !!bar && bar.textContent.trim().startsWith("running") && new Function("w", `return ${cond}`)(w); }, extra, { timeout: HANG }).catch(timedOut);
         // The tree is drawn only while it can be seen (ui/shown.js), and it is at the frame's foot, which can be under the
@@ -3901,9 +3901,9 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         await playing("(() => { document.querySelector('.showcase').scrollIntoView({ block: 'center', behavior: 'instant' }); const p = w.document.getElementById('insight-pane'); return Number((((p && p.shadowRoot) || p || {}).textContent || '').match(/Live loops\\s*(\\d+)/)?.[1] ?? 0) >= 8; })()");   // running, and its loops in the tree
         const opened = await state();
         const page0 = await show.evaluate(() => ({ sounding: document.body.classList.contains("sounding"), context: !!window.spAudioContext, kept: Object.keys(localStorage).some((k) => (localStorage.getItem(k) ?? "").includes("Coded by DJ_Dave")) }));
-        check("the plugin page opens on the app in a frame, playing Blockgame with no press and no sound", !!opened && opened.running && opened.loops >= 8 && opened.code === "# Coded by DJ_Dave" && opened.offline && opened.pane === "insight" && opened.view === "processes", JSON.stringify(opened));
+        check("the plugin page opens on the app in a frame, playing Blockgame with no press and no sound", !!opened && opened.running && opened.loops >= 8 && opened.code === "# Coded by DJ_Dave" && opened.silent && opened.pane === "insight" && opened.view === "processes", JSON.stringify(opened));
         check("the page around a showcase is untouched by it: not sounding, no audio context of its own, nothing of the piece in the visitor's storage", !page0.sounding && !page0.context && !page0.kept, JSON.stringify(page0));
-        // (its time moving at the pace of the clock is checked on a page of its own, on Playwright's clock: below)
+        // (that it makes no audio context, and keeps the page's time, is checked on a page of its own: below)
         // the page's buttons say what its panel shows
         const shown = [];
         for (const [name, pane, view] of [["timeline", "insight", "timeline"], ["roll", "insight", "roll"], ["metrics", "debug", null], ["logs", "logs", null], ["processes", "insight", "processes"]]) {
@@ -3934,58 +3934,55 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         await playing("w.spAudioContext === w.frameElement.showcase.audio && w.spAudioContext.state === 'running'");
         const loud = await state();
         const label = await show.textContent(".showcase-sound span");
-        check("its sound button starts the piece again out loud, on an audio context the page made in the press", !!loud && loud.running && loud.own && !loud.offline && loud.code === "# Coded by DJ_Dave" && label === "Sound off", JSON.stringify({ ...loud, label }));
+        check("its sound button starts the piece again out loud, on an audio context the page made in the press", !!loud && loud.running && loud.own && !loud.silent && loud.code === "# Coded by DJ_Dave" && label === "Sound off", JSON.stringify({ ...loud, label }));
         // the page's own sound starts: the showcase goes silent
         await show.evaluate(() => document.body.classList.add("sounding"));
-        await playing("w.spAudioContext instanceof w.OfflineAudioContext");
+        await playing("!w.spAudioContext");
         const gaveWay = await state();
         await show.evaluate(() => document.body.classList.remove("sounding"));
-        check("out loud, a showcase gives way to the page's own sound: it starts again silently", !!gaveWay && gaveWay.offline && gaveWay.running && (await show.textContent(".showcase-sound span")) === "Sound on", JSON.stringify(gaveWay));
+        check("out loud, a showcase gives way to the page's own sound: it starts again silently", !!gaveWay && gaveWay.silent && gaveWay.running && (await show.textContent(".showcase-sound span")) === "Sound on", JSON.stringify(gaveWay));
         check("the showcase raised no errors", showErrors.length === 0, showErrors.join(" | "));
         await show.close();
 
-        // A silent showcase's time moves at the pace of the clock. Its context (showcase.js pacedContext) renders a block
-        // (2048 frames at 48 kHz) at a time and is let on to the next by a timer due when the clock reaches it, taken
-        // from the frame's own setTimeout and performance.now as the frame opens. So the page is on Playwright's clock
-        // from before it opens (its frame too: the clock is the context's), and the clock is stepped: 2048 ms, 48 blocks,
-        // in steps of 128 ms (three blocks, a whole number of ms). After each step, the context is waited for until it is
-        // at least the step's blocks on (less the one it may have been part way through when first read), with the
-        // timers already due run between looks (runFor(0): the clock does not move). It renders up to a block ahead of
-        // the clock, and the clock is not moved after the last step, so 48 blocks of the clock is 47 to 50 of the piece:
-        // a context let run as fast as the machine goes is hundreds on, and one held too long never gets there.
-        // Its report says where it got to: "did not start" (the frame's context never rendered its first block), or the
-        // step it was left waiting at, with the frames it was at.
+        // A silent showcase has no engine and no audio context (showcase.js silentEngine): only its runtime runs, on the
+        // page's clock. Checked on a page of its own, on Playwright's clock from before it opens (its frame too: the
+        // clock is the context's). Every AudioContext and OfflineAudioContext made in any frame is counted from before
+        // the frame's own script runs. Once the piece is running the clock is stepped 2048 ms: the session's clock must
+        // have moved by exactly what the frame's performance.now did, and the piece must have made more sounds.
         {
-          const BLOCK = 2048, STEPS = 16, PER = 3;   // showcase.js pacedContext's block; 16 steps of three blocks (128 ms)
-          const paced = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
-          paced.setDefaultTimeout(HANG);
-          await onClock(paced);
-          // the frame's context's frames rendered, kept in view (a showcase not on show is held), or -1 before it renders
-          const framesAt = () => paced.evaluate(() => {
+          const quiet = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+          quiet.setDefaultTimeout(HANG);
+          await quiet.addInitScript(() => {
+            window.spContextsMade = 0;
+            for (const name of ["AudioContext", "webkitAudioContext", "OfflineAudioContext"]) {
+              const Real = window[name];
+              if (typeof Real !== "function") continue;
+              window[name] = function (...args) { window.spContextsMade++; return new Real(...args); };
+              window[name].prototype = Real.prototype;
+            }
+          });
+          await onClock(quiet);
+          const at = () => quiet.evaluate(() => {
             document.querySelector(".showcase")?.scrollIntoView({ block: "center", behavior: "instant" });
-            try { const w = document.querySelector(".showcase iframe")?.contentWindow, c = w?.spAudioContext; return c instanceof w.OfflineAudioContext ? Math.round(c.currentTime * 48000) : -1; } catch { return -1; }
-          }).catch(() => -1);
-          const begun = await openStepped(paced, "plugin.html", () => { try { const w = document.querySelector(".showcase iframe")?.contentWindow, c = w?.spAudioContext; return c instanceof w.OfflineAudioContext && c.currentTime > 0; } catch { return false; } });
-          const from = begun ? await framesAt() : -1;
-          let at = from, stuck = null;
-          for (let s = 1; begun && s <= STEPS && stuck == null; s++) {
-            await paced.clock.runFor(PER * BLOCK / 48);
-            const want = from + (s * PER - 1) * BLOCK;
-            if (!(await until(async () => (at = await framesAt()) >= want || void (await paced.clock.runFor(0))))) stuck = s;
-          }
-          const blocks = (at - from) / BLOCK;
-          check("a silent showcase's time moves at the pace of the clock", begun && stuck == null && blocks >= STEPS * PER - 1 && blocks <= STEPS * PER + 2,
-            !begun ? "did not start" : stuck != null ? `left waiting at step ${stuck} of ${STEPS}: ${at - from} frames on, wanted ${(stuck * PER - 1) * BLOCK}` : `${blocks.toFixed(2)} blocks of the piece in ${STEPS * PER} of the clock`);
-          await paced.close();
+            try { const w = document.querySelector(".showcase iframe")?.contentWindow, s = w?.sonicPi?.session; return s ? { clock: s.clockNow(), perf: w.performance.now(), sent: s.bridge.sent, made: w.spContextsMade + window.spContextsMade, context: !!w.spAudioContext } : null; } catch { return null; }
+          }).catch(() => null);
+          const begun = await openStepped(quiet, "plugin.html", () => { try { return document.querySelector(".showcase iframe")?.contentWindow?.sonicPi?.session?.bridge.sent > 0; } catch { return false; } });
+          const from = begun ? await at() : null;
+          if (from) await quiet.clock.runFor(2048);
+          const moved = from && await stepUntil(quiet, `(() => { try { return document.querySelector(".showcase iframe").contentWindow.sonicPi.session.bridge.sent > ${from.sent}; } catch { return false; } })()`);
+          const to = moved ? await at() : null;
+          const kept = to ? Math.abs((to.clock - from.clock) * 1000 - (to.perf - from.perf)) : null;
+          check("a silent showcase makes no audio context, and its piece plays on at the page's clock", !!to && to.made === 0 && !to.context && to.perf - from.perf >= 2048 && kept < 0.01 && to.sent > from.sent,
+            !begun ? "did not start" : !to ? "no more sounds after 2048 ms of the clock" : JSON.stringify({ contextsMade: to.made, context: to.context, clockMs: to.perf - from.perf, sessionClockOutByMs: kept, sounds: to.sent - from.sent }));
+          await quiet.close();
         }
 
         // A page with a showcase, loaded again and again in quick succession, goes on starting it: five loads, each as
         // soon as the one before has its showcase running (or has refused to start it), as many as a visitor might.
-        // A silent showcase holds all it renders, taken as its frame opens (showcase.js begin), and WebKit keeps that
-        // when the page goes, about 130 MB a load (9 Dec 2026), out of memory at the 42nd. That is WebKit's: freeing
-        // it on pagehide crashed Linux WebKit's offline renderer (3f3519946), and no visitor reloads a page forty
-        // times, so the loads are not counted up to where a process runs out. The loads used to come 700 ms apart,
-        // mid-boot on a slow machine and after it on a fast one; each is now a whole start.
+        // Until 9 Dec 2026 a silent showcase rendered its engine into an offline audio context, and WebKit kept about
+        // 130 MB of that for every load, out of memory at the 42nd. It now makes no audio context at all. The memory
+        // of the browser's web content processes after each load is still in the report. The loads used to come
+        // 700 ms apart, mid-boot on a slow machine and after it on a fast one; each is now a whole start.
         const again = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
         again.setDefaultTimeout(HANG);
         again.on("dialog", (d) => d.accept().catch(() => {}));
@@ -3993,8 +3990,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         const said = () => again.evaluate(() => {
           const w = document.querySelector(".showcase iframe")?.contentWindow;
           const text = w?.document.body?.innerText ?? "";
-          return { refused: /Out of memory[^\n]*|BootError[^\n]*/.exec(text)?.[0] ?? null, time: (() => { try { return w?.spAudioContext?.currentTime ?? 0; } catch { return 0; } })() };
-        }).catch(() => ({ refused: null, time: 0 }));
+          return { refused: /Out of memory[^\n]*|BootError[^\n]*/.exec(text)?.[0] ?? null };
+        }).catch(() => ({ refused: null }));
         // If the page's process crashes, the loop stops and the check fails with the load it crashed at. The memory of
         // the browser's web content processes after each load (lib/process-memory.mjs) and the machine's available
         // memory are in the check's report, pass or fail, to tell a process that ran out of memory from one that did not.
@@ -4018,7 +4015,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         const free = availableMB();
         const memory = `web content processes, MB after each load: ${held.join(" ")}${free == null ? "" : `; available now ${free} MB`}`;
         const fine = refusedAt == null && crashedAt == null && cameNot == null && hungAt == null;
-        const started = fine && (await again.waitForFunction(() => { try { return document.querySelector(".showcase iframe")?.contentWindow?.spAudioContext?.currentTime > 0.5; } catch { return false; } }, null, { timeout: HANG }).then(() => true, () => false));
+        const started = fine && (await again.waitForFunction(() => { try { return document.querySelector(".showcase iframe")?.contentWindow?.sonicPi?.session?.bridge.sent > 0; } catch { return false; } }, null, { timeout: HANG }).then(() => true, () => false));
         check("a page with a showcase, loaded 5 times in quick succession, still starts it: nothing is out of memory, nothing crashes", fine && started,
           crashedAt != null ? `the page's process crashed at load ${crashedAt}; ${memory}`
             : refusedAt != null ? `"${refused}" at load ${refusedAt}; ${memory}`

@@ -3,41 +3,7 @@
 // frame on the plugin page, is in scripts/browser-check.mjs.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { request, memoryStorage, pacedContext, quietInput, VIEWS, begin, dressAsPlugin, RENDER_MOST } from "../src/showcase.js";
-
-// An offline context as the pacing needs one: it renders up to the next place it was asked to stop, and no further
-// until it is resumed.
-class FakeOffline {
-  currentTime = 0;
-  resumes = 0;
-  #stops = [];
-  #ended = null;
-  constructor(options) { this.options = options; }
-  suspend(at) { return new Promise((resolve) => this.#stops.push([at, resolve])); }
-  resume() { this.resumes++; this.#render(); return Promise.resolve(); }
-  startRendering() { this.#render(); return new Promise((resolve) => (this.#ended = resolve)); }
-  end() { this.#ended?.(); }
-  #render() { const stop = this.#stops.shift(); if (stop) { this.currentTime = stop[0]; stop[1](); } }
-}
-
-// A clock in the test's hands, and timers that fire as it is moved on.
-function clock() {
-  let now = 0;
-  const waiting = [];
-  const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
-  return {
-    now: () => now,
-    later: (fn, ms) => waiting.push({ at: now + Math.max(0, ms), fn }),
-    /** The clock moved on by `ms`, a millisecond at a time, each due timer run as it comes due. */
-    async advance(ms) {
-      await settle();
-      for (const end = now + ms; now < end;) {
-        now += 1;
-        for (let due; (due = waiting.findIndex((w) => w.at <= now)) >= 0;) { waiting.splice(due, 1)[0].fn(); await settle(); }
-      }
-    },
-  };
-}
+import { request, memoryStorage, silentEngine, quietInput, VIEWS, begin, dressAsPlugin } from "../src/showcase.js";
 
 test("a page not framed for a showcase is not one", () => {
   assert.equal(request({ frameElement: null }), null, "the app opened as itself");
@@ -66,49 +32,35 @@ test("the storage keeps what it is given, as text, and nothing of it leaves", ()
   assert.equal(memoryStorage().length, 0, "another one starts empty: they share nothing");
 });
 
-test("the silent context renders at the pace of the clock", async () => {
-  const c = clock();
-  const { context } = pacedContext({ OfflineAudioContext: FakeOffline, now: c.now, later: c.later, rate: 48000, block: 2400, seconds: 60 });
-  assert.deepEqual(context.options, { numberOfChannels: 1, length: 48000 * 60, sampleRate: 48000 });
-  assert.equal(context.state, "running", "the app sees a context that is running");
-  await c.advance(1000);
-  assert.ok(Math.abs(context.currentTime - 1) <= 0.1, `a second of the clock, a second rendered: ${context.currentTime}`);
-  await c.advance(4000);
-  assert.ok(Math.abs(context.currentTime - 5) <= 0.1, `five seconds: ${context.currentTime}`);
+test("the stand-in engine's clock is the page's clock in NTP seconds", () => {
+  let ms = Date.UTC(2026, 11, 9);
+  const engine = silentEngine({ now: () => ms });
+  assert.equal(engine.clock.now(), ms / 1000 + 2208988800);
+  ms += 1500;
+  assert.equal(engine.clock.now(), (ms - 1500) / 1000 + 2208988800 + 1.5);
 });
 
-test("the app's own resume does not hurry it", async () => {
-  const c = clock();
-  const { context } = pacedContext({ OfflineAudioContext: FakeOffline, now: c.now, later: c.later, block: 2400 });
-  await c.advance(500);
-  const at = context.currentTime;
-  for (let i = 0; i < 50; i++) await context.resume();   // the app resumes a context it thinks is waiting for a gesture
-  assert.equal(context.currentTime, at, "it rendered no further for being asked");
-  await c.advance(500);
-  assert.ok(Math.abs(context.currentTime - 1) <= 0.1, `and kept its pace afterwards: ${context.currentTime}`);
+test("the stand-in engine loads at once, takes whatever is sent, and reports no nodes", async () => {
+  const engine = silentEngine({ now: () => 0 });
+  assert.deepEqual(await engine.loadSynthDef("sonic-pi-beep"), { name: "sonic-pi-beep" });
+  for (const call of ["loadSample", "allocSample", "sync", "purge", "request"]) assert.equal(await engine[call](1, "x"), undefined, call);
+  assert.equal(engine.send("/s_new", "sonic-pi-beep"), undefined);
+  assert.equal(engine.sendOSC(new Uint8Array(8)), undefined);
+  assert.equal(engine.clock.setBpm(120), undefined);
+  assert.deepEqual(engine.getMetrics(), {});
+  assert.equal(engine.reportsNodes, false);
+  assert.equal(engine.audioContext, null);
 });
 
-test("held, it renders nothing; let go, it carries on from where it was", async () => {
-  const c = clock();
-  const paced = pacedContext({ OfflineAudioContext: FakeOffline, now: c.now, later: c.later, block: 2400 });
-  await c.advance(1000);
-  paced.hold(true);
-  await c.advance(200);   // the block under way when it was held finishes
-  const at = paced.context.currentTime;
-  await c.advance(10000);
-  assert.equal(paced.context.currentTime, at, "ten seconds held: nothing rendered");
-  paced.hold(false);
-  await c.advance(1000);
-  assert.ok(Math.abs(paced.context.currentTime - (at + 1)) <= 0.1, `a second on from where it was, not eleven: ${paced.context.currentTime - at}`);
-});
-
-test("it says when it has rendered all it can", async () => {
-  const c = clock();
-  let ended = 0;
-  const { context } = pacedContext({ OfflineAudioContext: FakeOffline, now: c.now, later: c.later, onEnd: () => ended++ });
-  context.end();
-  await c.advance(1);
-  assert.equal(ended, 1);
+test("a silent showcase makes no audio context; a loud one takes the framing page's", () => {
+  const made = (audio) => { const win = { frameElement: { showcase: { code: "play 60", audio } }, document: { addEventListener() {}, documentElement: {} }, addEventListener() {} }; const got = begin(win); return { win, got }; };
+  const silent = made(null);
+  assert.equal(silent.got.loud, false);
+  assert.equal(silent.win.spAudioContext, undefined);
+  const context = { state: "running" };
+  const loud = made(context);
+  assert.equal(loud.got.loud, true);
+  assert.equal(loud.win.spAudioContext, context);
 });
 
 test("what a person does to it is stopped before the app hears it, and what a script does is not", () => {
@@ -134,7 +86,7 @@ test("every view names a pane of the app", () => {
 });
 
 test("a showcase asked to look like the plugin says which format, and otherwise is the web app it is", () => {
-  const win = (showcase) => ({ frameElement: { showcase }, document: { addEventListener() {}, documentElement: {} }, addEventListener() {}, OfflineAudioContext: class { constructor() { this.currentTime = 0; } suspend() { return new Promise(() => {}); } resume() { return Promise.resolve(); } startRendering() { return new Promise(() => {}); } } });
+  const win = (showcase) => ({ frameElement: { showcase }, document: { addEventListener() {}, documentElement: {} }, addEventListener() {} });
   assert.equal(begin(win({ code: "play 60", plugin: "VST" })).plugin, "VST");
   assert.equal(begin(win({ code: "play 60" })).plugin, "");
   assert.equal(begin(win({ code: "play 60", plugin: "Nonsense" })).plugin, "", "only a format the plugin comes in");
@@ -155,8 +107,7 @@ test("dressed as the plugin, the bar has the plugin's name and only the plugin's
 });
 
 test("a change the framing page keeps under a key it handed over reaches the showcase; other keys do not", () => {
-  const win = { frameElement: { showcase: { code: "play 60", storage: { "sp-theme": "{}" }, follows: ["sp-later"] } }, document: { addEventListener() {}, documentElement: {} }, addEventListener() {},
-    OfflineAudioContext: class { constructor() { this.currentTime = 0; } suspend() { return new Promise(() => {}); } resume() { return Promise.resolve(); } startRendering() { return new Promise(() => {}); } } };
+  const win = { frameElement: { showcase: { code: "play 60", storage: { "sp-theme": "{}" }, follows: ["sp-later"] } }, document: { addEventListener() {}, documentElement: {} }, addEventListener() {} };
   const made = begin(win);
   const told = [];
   made.kept((key, text) => told.push([key, text]));
@@ -167,14 +118,4 @@ test("a change the framing page keeps under a key it handed over reaches the sho
   assert.deepEqual(told, [["sp-theme", '{"scheme":"light"}'], ["sp-later", "x"]], "and a key it said it may keep under later");
   assert.equal(win.localStorage.getItem("sp-theme"), '{"scheme":"light"}', "and it is what the showcase finds kept");
   assert.equal(win.localStorage.getItem("sp-buffers"), null);
-});
-
-test("a silent showcase's render holds little: what it holds is taken at once, and WebKit keeps it when the page goes", () => {
-  let asked = null;
-  class Offline { constructor(o) { asked = o; this.currentTime = 0; } suspend() { return new Promise(() => {}); } resume() { return Promise.resolve(); } startRendering() { return new Promise(() => {}); } }
-  pacedContext({ OfflineAudioContext: Offline, now: () => 0, later: () => {} });
-  const bytes = asked.numberOfChannels * asked.length * 4;   // 32-bit floats, a channel each
-  assert.ok(bytes <= RENDER_MOST, `${(bytes / 1048576).toFixed(1)} MB held, at most ${RENDER_MOST / 1048576} MB`);
-  assert.ok(asked.length / asked.sampleRate >= 120, "and still plays a good two minutes before it starts again");
-  assert.equal(asked.sampleRate, 48000, "at the rate the engine's sounds are made for");
 });

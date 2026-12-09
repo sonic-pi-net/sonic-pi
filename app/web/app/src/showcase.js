@@ -23,10 +23,15 @@
 // part of the picture.
 //
 // As a showcase the app keeps nothing (its storage is this page's own and goes with it), takes nothing a person does
-// to it (it is looked at; the framing page owns every control), and needs no gesture to start. A browser lets no
-// audio context start without one, so the silent piece plays on an offline context instead, rendered a block at a
-// time at the pace of the clock: the engine, the runtime and every view are the app's own, running as they do with
-// sound. Rendering stops while the frame is not on show.
+// to it (it is looked at; the framing page owns every control), and needs no gesture to start.
+//
+// A browser won't start an audio context without a gesture. So a silent showcase has no engine and no audio context:
+// only the runtime runs, against silentEngine below, which keeps time from the page's clock and drops every sound.
+// The code flashes, the processes, the timeline, the log and the cues all come from the runtime, so they move as
+// they do with sound. The scope is flat. At Sound on the framing page loads the frame again with an audio context it
+// started in the press, and the app boots its real engine on that.
+// (Until 9 Dec 2026 the silent piece ran the real engine on an OfflineAudioContext paced by page timers. In Safari
+// that stalled, let the engine's time fall behind the runtime's, and kept memory WebKit never gave back.)
 //
 // This module is the first thing main.js imports, so the storage and the audio context are in place before any other
 // module of the app looks for them.
@@ -55,48 +60,24 @@ export function memoryStorage(seed = {}) {
   };
 }
 
+const NTP_UNIX = 2208988800;   // seconds from 1900 (NTP's zero, the engine clock's) to 1970
 /**
- * An audio context nothing is heard from, whose time moves as the clock's does. It is an offline context that stops
- * after every block (suspend) and is let on to the next when the clock has reached it. The app is shown a context
- * that is running: its own resume (it resumes a context it takes to be waiting for a gesture) would otherwise let
- * the rendering run on as fast as the machine goes.
- * An offline context holds all it renders, so it has an end (`seconds`): onEnd is told when it gets there. What it
- * holds is taken when it is made, all of it, and WebKit does not give it back when the page goes: at five minutes of
- * stereo (115 MB) a page loaded some forty times, or a showcase's sound switched as often, ran its process out of
- * memory, and neither it nor the page's own engine could start. So it renders to one channel (nobody hears it: the
- * engine's own two channels, which its scopes show, are untouched) and for a shorter while, within RENDER_MOST.
- * @returns { context, hold(on) }  hold: rendering stops while it is on, and carries on from where it was
+ * What a silent showcase's runtime has in place of the engine. It answers the calls a session and its bridge make
+ * (web/sonic_pi.js LiveSession, Bridge): the clock reads the page's clock in NTP seconds, as the engine's does; a
+ * synthdef or a sample "loads" at once; whatever is sent is dropped. It reports no nodes (reportsNodes: false), so
+ * the runtime ends each sound when its envelope says (live-core.js engineReportsNodes).
+ * @param {{ now?: () => number }} [deps] now: milliseconds since 1970
  */
-export const RENDER_MOST = 32 * 1024 * 1024;   // bytes a silent showcase's render may hold
-export function pacedContext({ OfflineAudioContext, now = () => performance.now(), later = setTimeout, rate = 48000, block = 2048, seconds = 150, onEnd = null }) {
-  const context = new OfflineAudioContext({ numberOfChannels: 1, length: rate * seconds, sampleRate: rate });
-  const letOn = context.resume.bind(context);
-  const step = block / rate;
-  let next = 0, origin = now();   // the context's time the rendering stops at next, and the clock's time at the context's zero
-  let held = false, heldAt = 0, waiting = false;
-  const onward = () => { arm(); letOn(); };
-  // the block rendered: on to the next when the clock is due, or when let go if held meanwhile
-  const due = () => { if (held) waiting = true; else onward(); };
-  function arm() {
-    next += step;
-    context.suspend(next).then(() => later(due, Math.max(0, origin + next * 1000 - now())));
-  }
-  context.resume = () => Promise.resolve();
-  Object.defineProperty(context, "state", { get: () => "running" });
-  // what a real context has and an offline one may not: the app reads them for its clock and its latency
-  if (!("getOutputTimestamp" in context)) context.getOutputTimestamp = () => ({ contextTime: context.currentTime, performanceTime: now() });
-  for (const k of ["baseLatency", "outputLatency"]) if (!(k in context)) Object.defineProperty(context, k, { value: 0 });
-  arm();
-  context.startRendering().then(() => onEnd?.(), () => {});
+export function silentEngine({ now = () => performance.timeOrigin + performance.now() } = {}) {
+  const done = () => Promise.resolve();
   return {
-    context,
-    hold(on) {
-      if (on === held) return;
-      held = on;
-      if (on) { heldAt = now(); return; }
-      origin += now() - heldAt;   // the time held never happened: the next block is due as far off as it was
-      if (waiting) { waiting = false; onward(); }
-    },
+    reportsNodes: false,
+    audioContext: null,
+    clock: { now: () => now() / 1000 + NTP_UNIX, setBpm() {} },
+    send() {}, sendOSC() {},
+    sync: done, purge: done, request: done, loadSample: done, allocSample: done,
+    loadSynthDef: (name) => Promise.resolve({ name }),
+    getMetrics: () => ({}),
   };
 }
 
@@ -113,16 +94,6 @@ export function begin(win) {
   Object.defineProperty(win, "localStorage", { configurable: true, value: memoryStorage(asked.storage) });
   const loud = asked.audio && asked.audio.state !== "closed" ? asked.audio : null;   // the framing page's, started in its press (the app resumes it again as it boots)
   if (loud) win.spAudioContext = loud;
-  else {
-    // when all it can hold is rendered the piece starts again: the frame is loaded anew, as the framing page left it
-    const paced = pacedContext({ OfflineAudioContext: win.OfflineAudioContext, onEnd: () => win.location.reload() });
-    win.spAudioContext = paced.context;
-    // not on show (scrolled away, another tab, its page put aside): nothing is rendered, and nothing is used
-    let onShow = true;
-    const seen = () => paced.hold(!onShow || win.document.visibilityState === "hidden");
-    win.document.addEventListener("visibilitychange", seen);
-    if (win.IntersectionObserver) new win.IntersectionObserver((entries) => { onShow = entries[entries.length - 1].isIntersecting; seen(); }).observe(win.document.documentElement);
-  }
   quietInput(win);
   // what the framing page keeps afterwards under a key it handed over: it says so (keep), and whoever follows is told
   const followers = new Set();

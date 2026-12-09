@@ -5,7 +5,7 @@
 //
 // The web build has no OSC in or out. MIDI comes in through Web MIDI and
 // shows as cues. Time is one global timeline every thread shares.
-import { showcase, VIEWS as SHOWCASE_VIEWS, dressAsPlugin } from "./showcase.js";   // first: a showcase's storage and audio context are in place before any other module looks (showcase.js)
+import { showcase, VIEWS as SHOWCASE_VIEWS, dressAsPlugin, silentEngine } from "./showcase.js";   // first: a showcase's storage and audio context are in place before any other module looks (showcase.js)
 import { SUPERSONIC_BASE, SUPERSONIC_VERSION, supersonicVersion, PROCESS_FIELDS, engineWasm, workerSettled, inPlugin, STOP_FADE } from "./runtime.js";
 // the engine's side (sonic_pi.js, and with it SuperSonic): loaded with the runtime (startRuntime), so a page only read
 // never fetches it; `sp` is the module once it has arrived, for what runs only with an engine (oscSchedule)
@@ -220,10 +220,12 @@ let runtimeReady = null;
 // client with it) is still arriving, not after. `alive` resolves true once the worker's module runs (live-worker.js
 // says so first thing), false if it cannot: the engine hands its egress only to a worker that is there to take it.
 let liveWorker;
+const silentShowcase = !!showcase && !showcase.loud;   // no engine and no audio context: showcase.js silentEngine
 function startWorker() {
   if (liveWorker !== undefined) return liveWorker;
   liveWorker = null;
-  if (inPlugin || typeof Worker !== "function") return null;   // in a plugin the runtime is the plugin's
+  // in a plugin the runtime is the plugin's; a silent showcase's runs on the page, beside its stand-in engine
+  if (inPlugin || silentShowcase || typeof Worker !== "function") return null;
   try {
     const worker = new Worker(new URL("live-worker.js", location.href), { type: "module", name: "sonic-pi runtime" });
     const alive = new Promise((ok) => {
@@ -235,9 +237,9 @@ function startWorker() {
   return liveWorker;
 }
 const startRuntime = () => runtimeReady ??= (() => {
-  engineWasm();   // the engine's wasm too: whatever starts the runtime is a sign that sound is wanted
+  if (!silentShowcase) engineWasm();   // the engine's wasm too: whatever starts the runtime is a sign that sound is wanted
   const w = startWorker();
-  return needEngineModule().then((m) => m.loadLiveRuntime("./", { worker: w?.worker ?? null, settled: w?.settled ?? null }));
+  return needEngineModule().then((m) => m.loadLiveRuntime("./", { worker: w?.worker ?? null, settled: w?.settled ?? null, onPage: silentShowcase }));
 })().then((r) => {
   versions.runtime = r.version;
   logs.add("Runtime", `mruby runtime ${r.version} loaded, ${r.worker ? "in a worker of its own" : "on the page"}`);
@@ -556,7 +558,7 @@ const loadWeight = (d) => (d?.type === "sample" ? (d.size ? Math.min(3, Math.max
 function warmEngine() { if (!session) ensureSession().catch(() => {}); }
 async function ensureSession() {
   if (session) return session;
-  audioInGesture();   // now, in the press, before anything is awaited
+  if (!silentShowcase) audioInGesture();   // now, in the press, before anything is awaited
   booting ??= (async () => {
     scopeBox.classList.add("booting");
     loadingStop?.begin("engine", 3);
@@ -566,7 +568,7 @@ async function ensureSession() {
     // The runtime and the engine start side by side: over a slow link each is seconds of downloads and round trips,
     // and neither needs the other until the engine hands its egress to the runtime's worker (bootEngine), which holds
     // it until its runtime is up (live-worker.js). The engine's wasm is fetched now, beside everything else.
-    const wasmBytes = engineWasm();
+    const wasmBytes = silentShowcase ? null : engineWasm();
     const w = startWorker();
     const runtimeP = startRuntime();
     runtimeP.then(() => loadingStop?.end("runtime"), () => {});   // awaited below, once the engine is up
@@ -578,7 +580,7 @@ async function ensureSession() {
     // — a reload, with the last page's memory not yet let go, the more so. The assets area carries loads in
     // flight, so a phone reserves a slice of that and still loads any sample it has room to play.
     const phone = window.matchMedia("(max-width: 760px)").matches || (navigator.maxTouchPoints > 1 && /iPhone|iPad|Android/.test(navigator.userAgent));
-    const engine = await m.bootEngine({
+    const engine = silentShowcase ? silentEngine() : await m.bootEngine({
       ...(bytes ? { wasmBytes: bytes } : {}),   // fetched above, beside the runtime (no bytes: SuperSonic fetches its own)
       ...(audioInGesture() ? { audioContext } : {}),   // the one the press started (above)
       ...(phone ? { memory: { maxAssetsSize: 96 * 1024 * 1024 } } : {}),
@@ -597,7 +599,7 @@ async function ensureSession() {
     const ac = engine.audioContext ?? engine.node?.context;
     const ms = (x) => (x == null ? "?" : `${(x * 1000).toFixed(1)} ms`);
     // outputLatency reads 0 until the audio has run a moment
-    setTimeout(() => logs.add("Host", `audio: ${ac?.sampleRate ?? "?"} Hz, ${lowLatency.on ? "low latency" : "interactive"}; base latency ${ms(ac?.baseLatency)}, output latency ${ms(ac?.outputLatency)}`), 1000);
+    if (!silentShowcase) setTimeout(() => logs.add("Host", `audio: ${ac?.sampleRate ?? "?"} Hz, ${lowLatency.on ? "low latency" : "interactive"}; base latency ${ms(ac?.baseLatency)}, output latency ${ms(ac?.outputLatency)}`), 1000);
     groupsDeclared.clear();   // the runtime is new: its groups are told again as they are used
     session = sp.createLiveSession(runtime, engine, {
       output, log, error: showError, status: showJobs, state: () => {}, record: onRecord, midi: midiSend,
@@ -625,13 +627,16 @@ async function ensureSession() {
     // what the Link strip was set to before the engine booted
     if (linkState.bpm !== 60) session.setLinkBpm(linkState.bpm);
     if (linkState.warp) session.setTimeWarp(linkState.warp);
-    engineRef = engine;
-    if (debugOn) showDebug(true);   // the Debug pane, open before the engine was: its metrics now
-    // the MIDI the player had on last time, now there is a front to hang it on; a plugin's MIDI is its host's (HOST_MIDI_PORT)
-    if (!inPlugin && store.get("sp-midi", false)) enableMidi();
-    startGamepads();
-    scope.attach(engine);
-    attachNavScope(engine);
+    // a silent showcase has no engine: nothing to read a scope, MIDI, a controller or metrics from
+    if (!silentShowcase) {
+      engineRef = engine;
+      if (debugOn) showDebug(true);   // the Debug pane, open before the engine was: its metrics now
+      // the MIDI the player had on last time, now there is a front to hang it on; a plugin's MIDI is its host's (HOST_MIDI_PORT)
+      if (!inPlugin && store.get("sp-midi", false)) enableMidi();
+      startGamepads();
+      scope.attach(engine);
+      attachNavScope(engine);
+    }
     setEngineStatus("running");
     return session;
   })();
