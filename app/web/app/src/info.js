@@ -61,7 +61,15 @@ export function createInfo(card, hooks) {
   // the bar's tabs, and the editor's code icon beside the palette (index.html): the page's own lit
   const codeIcon = document.querySelector("#site-nav .sn-code");
   codeIcon?.addEventListener("click", (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); hooks.leave(); });   // the editor, the engine starting in the tap
-  const lightTab = (key) => { const tab = tabOf(key); codeIcon?.classList.toggle("active", tab === "code"); if (tab === "code") codeIcon?.setAttribute("aria-current", "page"); else codeIcon?.removeAttribute("aria-current"); for (const b of tabsEl.querySelectorAll("[data-tab]")) { const on = b.dataset.tab === tab; b.classList.toggle("active", on); if (on) { b.setAttribute("aria-current", "page"); b.scrollIntoView({ inline: "nearest", block: "nearest" }); } else b.removeAttribute("aria-current"); } };
+  // the lit tab brought into the strip's view (a narrow strip scrolls sideways): the strip's scroll set, not the tab's
+  // scrollIntoView, which scrolls every box the tab is in, up to the page around a showcase's frame. Whole pixels,
+  // rounded up: WebKit's scrollLeft drops a fraction, which left the tab's edge under the strip's.
+  const showTab = (b) => {
+    const strip = tabsEl.getBoundingClientRect(), r = b.getBoundingClientRect();
+    if (r.left < strip.left) tabsEl.scrollLeft -= Math.ceil(strip.left - r.left);
+    else if (r.right > strip.right) tabsEl.scrollLeft += Math.ceil(r.right - strip.right);
+  };
+  const lightTab = (key) => { const tab = tabOf(key); codeIcon?.classList.toggle("active", tab === "code"); if (tab === "code") codeIcon?.setAttribute("aria-current", "page"); else codeIcon?.removeAttribute("aria-current"); for (const b of tabsEl.querySelectorAll("[data-tab]")) { const on = b.dataset.tab === tab; b.classList.toggle("active", on); if (on) { b.setAttribute("aria-current", "page"); showTab(b); } else b.removeAttribute("aria-current"); } };
   const skip = document.querySelector(".skip-link");
 
   // ── another page: its document fetched, its content taken into the card ──

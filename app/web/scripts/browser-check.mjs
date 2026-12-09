@@ -3865,6 +3865,19 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       }
 
       {
+        // A phone opening the plugin page stays at its top: the framed app takes no focus as it starts (main.js) and
+        // scrolls only inside its frame (info.js showTab). Focus in the frame, and its tab bar's scrollIntoView, each
+        // scrolled the page down to the frame (iOS Safari).
+        const phone = await browser.newPage({ ...HTTPS, viewport: { width: 393, height: 659 } });
+        phone.setDefaultTimeout(HANG);
+        await phone.goto(BASE + "plugin.html");
+        await phone.waitForFunction(() => document.querySelector(".showcase iframe")?.contentWindow?.document.getElementById("statusbar")?.textContent.trim().startsWith("running"));
+        const opening = await phone.evaluate(() => ({ scrolled: Math.round(document.getElementById("info-body").scrollTop + document.scrollingElement.scrollTop), focus: document.activeElement?.tagName }));
+        check("a phone opening the plugin page stays at its top as the showcase starts, and the showcase takes no focus", opening.scrolled === 0 && opening.focus !== "IFRAME", JSON.stringify(opening));
+        await phone.close();
+      }
+
+      {
         // The plugin page's opening: the app itself in a frame, playing a piece to be looked at (showcase.js, site.js
         // mountShowcase). Silent, with no press; nothing a person does to it reaches it; nothing of it is kept; the
         // page's own buttons say what it shows and whether it is heard.

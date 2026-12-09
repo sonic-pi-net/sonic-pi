@@ -3465,9 +3465,11 @@ function shortcutPrefs(pane) {
   pane.appendChild(row2);
 }
 
-// Everything is up: the editor gets the keys. Showing, it is woken (its runtime and completion on their way); a page of
-// the site wakes the runtime once a card is reached for, so a Play is not kept waiting on it
-editor.focus();
+// Everything is up: the editor gets the keys, unless this is a showcase, which takes no keys: focus in a frame as it
+// loads scrolls the page around the frame to it (iOS Safari), and takes the keys from that page. Showing, it is woken
+// (its runtime and completion on their way); a page of the site wakes the runtime once a card is reached for, so a
+// Play is not kept waiting on it
+if (!showcase) editor.focus();
 if (!infoOpen()) wakeEditor();
 // In a plugin the engine is the plugin's, and may be playing already (what an editor closed earlier ran plays on): the
 // session starts with the page, so its Stop reaches what plays, and the first Run waits for nothing
