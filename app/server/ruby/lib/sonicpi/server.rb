@@ -823,15 +823,24 @@ module SonicPi
         return
       end
       @on_missing_reply&.call
+      # SuperSonic sends a block's /synced as the block runs the /sync, and the
+      # notifications its commands caused (/n_go, /n_end) at the block's end,
+      # after it. A second /sync, sent once the first is answered, runs in a
+      # later block, so when its /synced has been handed over the first
+      # block's notifications have been too, and a reply on its way is not
+      # taken for a lost one.
       sync_id = @CURRENT_SYNC_ID.next
+      after_id = @CURRENT_SYNC_ID.next
       synced = Promise.new
+      after = Promise.new
       found = Promise.new   # true: the node exists; false: SuperSonic has no such node
       added = []
       begin
         add_check_handler(added, @osc_path_synced) do |payload|
-          next unless payload.to_a[0] == sync_id
-          synced.deliver! true
-          :remove_handler
+          case payload.to_a[0]
+          when sync_id then synced.deliver!(true, false); nil
+          when after_id then after.deliver!(true, false); :remove_handler
+          end
         end
         # /n_query would say, but its /n_info goes only to registered clients,
         # and a lost registration is one of the things to find. The tree comes
@@ -853,6 +862,8 @@ module SonicPi
       osc @osc_path_sync, sync_id
       answered = begin
         @audio.get(synced, MISSING_REPLY_CHECK)
+        osc @osc_path_sync, after_id
+        @audio.get(after, MISSING_REPLY_CHECK)
         true
       rescue PromiseTimeoutError
         false
