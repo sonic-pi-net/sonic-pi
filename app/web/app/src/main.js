@@ -3476,7 +3476,17 @@ else for (const type of ["pointerover", "pointerdown", "focusin"]) infoCard.addE
 window.sonicPi = { editor, workspace, keyboard: codeKeyboard, api, theme, get session() { return session; }, get runtimeVersion() { return versions.runtime; }, docs: () => docs, quickstart: () => quickstart, scope, logs, processTree: () => insight.tree.snapshot(), pianoRoll: () => insight.roll.snapshot(), flight, keys, shortcuts: shortcutEditor, get engine() { return engineRef; },
   // whether a message is showing in the status bar in place of the engine's state (toast): it goes after a set time,
   // which changes the page, so a check that watches the page for changes waits for it to go first
-  get statusMessageShowing() { return messageTimer != null; } };
+  get statusMessageShowing() { return messageTimer != null; },
+  // how many line flashes wait for their moment (flashLine): a stopped run's go on lighting lines until they have
+  // all come, so a check of what a new run lights waits for none to be waiting first
+  get flashesWaiting() { return flashes.size; },
+  // whether the log and the cues each follow their newest line (drawPane): a pane the player scrolled back holds
+  // where it was left, which a check reads here rather than waiting to see whether it moves. And how many lines each
+  // remembers, of which WINDOW are in the page: a check of the older lines coming in waits for there to be some
+  panes() {
+    const of = (box) => { const p = panes.get(box); return { following: p?.following ?? null, rows: p?.rows.length ?? 0, window: WINDOW }; };
+    return { log: of(logBox), cues: of(cueBox) };
+  } };
 
 // ── A showcase (showcase.js): the piece runs at once, and the page framing it says what the panel shows ──
 if (showcase) {

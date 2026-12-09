@@ -1065,6 +1065,9 @@ export function createEditor(mount, { api, hooks, workspace }) {
 
   return {
     view,
+    /** Where the completion list is ("active", "pending" while its source answers, or null with none): read by the
+     *  browser checks, which wait for it rather than for an amount of time. */
+    completionStatus() { return completionStatus(view.state); },
     /** The editor steps aside (a page over it): its completion and its focus go, so nothing of it floats over what covers it. */
     aside() { closeCompletion(view); view.contentDOM.blur(); },
     /** Runs one of native's editing commands by its shortcut id (./shortcuts.js); false when it is not the editor's. */
