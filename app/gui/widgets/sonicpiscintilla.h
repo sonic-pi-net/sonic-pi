@@ -286,6 +286,9 @@ private:
                                  // the keypress path runs its own updateCompletion()
     bool m_pvLive = false;     // a preview is written into the buffer (vs merely armed)
     QString m_pvPrefix;        // separator prepended to the previewed selection (e.g. ", ")
+    QString m_pvTyped;         // the typed word's text before the caret
+    QString m_pvRest;          // and after it, which a word taken keeps (keepsRestOfWord)
+    int m_pvCaret = 0;         // where the caret was in the span, where taking a list preview down puts it back
 
     // Find state: match spans are byte positions kept in step with the query
     // (refreshFind re-runs on every keystroke and buffer edit). The query is

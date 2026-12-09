@@ -10,7 +10,7 @@ import { autocompletion, startCompletion, completionStatus, currentCompletions, 
 import { announce, Announcement } from "../announce.js";
 import { EditorView, ViewPlugin, showTooltip, tooltips, keymap, repositionTooltips } from "@codemirror/view";
 import { StateField, StateEffect, Prec } from "@codemirror/state";
-import { scanLineToCaret, caretAfterClosedValue, fuzzyMatch, tokenEndAtCaret, lineToContext, isCompleteWord } from "./context.js";
+import { scanLineToCaret, caretAfterClosedValue, fuzzyMatch, tokenEndAtCaret, lineToContext, isCompleteWord, keepsRestOfWord } from "./context.js";
 import { synthAt } from "./api.js";
 import { renderCode } from "../highlight.js";
 
@@ -597,6 +597,10 @@ export function completionExtensions(api, hooks = {}) {
     apply: (view, _completion, from, to) => {
       const chain = it.kind === "opt" || (it.kind === "fn" && it.text.endsWith(":"));
       const insert = chain ? `${it.text} ` : it.text;
+      // the rest of the word after the caret stays, after the word taken (`sam|foo` and sample give samplefoo): the
+      // list's span runs to the word's end so that a value is replaced whole (context.js keepsRestOfWord)
+      const caret = view.state.selection.main.head;
+      if (caret >= from && caret <= to && keepsRestOfWord(view.state.sliceDoc(from, caret), view.state.sliceDoc(caret, to), it.text)) to = caret;
       // a string taken over one being written (`sync "/mi|"`): the quote that closed it is the string's own now
       const quote = view.state.sliceDoc(from, from + 1);
       if ((quote === '"' || quote === "'") && insert.length > 1 && insert.startsWith(quote) && insert.endsWith(quote) && view.state.sliceDoc(to, to + 1) === quote) to += 1;

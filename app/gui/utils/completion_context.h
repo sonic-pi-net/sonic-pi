@@ -31,6 +31,14 @@ LineScan scanLineToCaret(const QString& line, int caretCol);
 // bracket, quote, '#'). Returns caretCol unchanged when the next char is a separator.
 int tokenEndAtCaret(const QString& line, int caretCol);
 
+// Whether a word taken with the caret inside one keeps the rest of it, the text from the caret to the token's end:
+// `sam|foo` and sample give samplefoo, as v4's editor did (Scintilla's default) and as editors do. Not when the word
+// taken already ends with that rest (`:ambi_ch|oir` and :ambi_choir: no oir twice), not for a value, a number or a
+// string, which replaces the one under the caret whole (`lpf: 7|0` completes 70), and not with nothing typed before
+// the caret, where the word taken is put in the place of the one there (`sample |:bd_haus`). `typed` is the word's
+// text before the caret, `rest` its text after it. The web editor's context.js keepsRestOfWord is the same rule.
+bool keepsRestOfWord(const QString& typed, const QString& rest, const QString& chosen);
+
 // Reduce a line (considered up to caretCol) to the completion context token list
 // — the same reduction the editor uses: drop up to the last top-level statement
 // modifier/operator, resolve to the innermost call, split into tokens (the last

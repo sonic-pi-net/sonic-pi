@@ -1242,6 +1242,16 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await page.keyboard.press("Enter");
     const afterEnd = await page.evaluate(() => window.sonicPi.editor.getCode());
     check("Return after end starts a new line rather than completing it to osc_send", afterEnd.startsWith("end\n") && !afterEnd.includes("osc_send"), JSON.stringify(afterEnd));
+    // A word taken in front of other text keeps that text: `sam|foo` and a function's name give the name and then foo,
+    // the caret between them, as v4's editor did. v5 took foo away with it (completion/context.js keepsRestOfWord)
+    await setCode("foo");
+    await page.evaluate(() => { const v = window.sonicPi.editor.view; v.focus(); v.dispatch({ selection: { anchor: 0 } }); });
+    await page.keyboard.type("sam");
+    await popupShows("^sample", { first: true });
+    await page.keyboard.press("Tab");
+    await page.waitForFunction(() => /^sample\w*foo$/.test(window.sonicPi.editor.getCode())).catch(timedOut);
+    const keptRest = await page.evaluate(() => { const ed = window.sonicPi.editor; return { code: ed.getCode(), caret: ed.view.state.selection.main.head }; });
+    check("a word taken in front of other text keeps that text, the caret between them", /^sample\w*foo$/.test(keptRest.code) && keptRest.caret === keptRest.code.length - 3, JSON.stringify(keptRest));
     await setCode("use_synth :prophet\nplay 60, ");
     await caretToEnd();
     await page.keyboard.type("res");

@@ -3,7 +3,7 @@
 // editor must read a line the way the native one does.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { scanLineToCaret, tokenEndAtCaret, lineToContext, caretAfterClosedValue, resolveArgKind, resolveFnOpts, atOptKeySlot, fuzzyMatch, isCompleteWord } from "../src/completion/context.js";
+import { scanLineToCaret, tokenEndAtCaret, lineToContext, caretAfterClosedValue, resolveArgKind, resolveFnOpts, atOptKeySlot, fuzzyMatch, isCompleteWord, keepsRestOfWord } from "../src/completion/context.js";
 
 const partialAt = (line, caret) => { const ctx = lineToContext(line, caret); return ctx.length ? ctx[ctx.length - 1] : ""; };
 
@@ -88,6 +88,38 @@ test("tokenEndAtCaret stops at separators, including the newline", () => {
   assert.equal(tokenEndAtCaret("pan: 0.5\n", 8), 8);
   assert.equal(tokenEndAtCaret("pan: \r\n", 5), 5);
   assert.equal(tokenEndAtCaret("lpf: 70,pan", 7), 7);
+});
+
+// A word taken with the caret inside one keeps the rest of it, after the caret: `sam|foo` and sample give samplefoo, as
+// v4's editor did (Scintilla's default) and as editors do. Not when the word taken already ends with that rest
+// (`:ambi_ch|oir` and :ambi_choir: no oir twice), not for a value, a number or a string, which is replaced whole
+// (`lpf: 7|0` completes 70), and not with nothing typed before the caret (`sample |:bd_haus`).
+test("keepsRestOfWord keeps the text after the caret when a word is taken", () => {
+  assert.equal(keepsRestOfWord("sam", "foo", "sample_free"), true);
+  assert.equal(keepsRestOfWord("sam", "foo", "sample"), true);
+  assert.equal(keepsRestOfWord(":amb", "foo", ":ambi_choir"), true);
+});
+
+test("keepsRestOfWord does not double a rest the word taken already ends with", () => {
+  assert.equal(keepsRestOfWord(":ambi_ch", "oir", ":ambi_choir"), false);
+  assert.equal(keepsRestOfWord("am", ":", "amp:"), false);
+  assert.equal(keepsRestOfWord("x", "sample", "sample"), false);
+});
+
+test("keepsRestOfWord has nothing to keep with the caret at the end of the word", () => {
+  assert.equal(keepsRestOfWord("sam", "", "sample"), false);
+});
+
+test("keepsRestOfWord puts a word in the place of the one after the caret when nothing is typed before it", () => {
+  assert.equal(keepsRestOfWord("", ":bd_haus", ":ambi_choir"), false);
+});
+
+test("keepsRestOfWord replaces a value whole: a number or a string", () => {
+  assert.equal(keepsRestOfWord("7", "0", "75"), false);
+  assert.equal(keepsRestOfWord("0.2", "5", "0.25"), false);
+  assert.equal(keepsRestOfWord("-0.", "5", "-0.5"), false);
+  assert.equal(keepsRestOfWord('"/c', "xx", '"/cue/beat"'), false);
+  assert.equal(keepsRestOfWord("'/c", "xx", "'/cue/beat'"), false);
 });
 
 test("partial is the whole token around a mid-token caret", () => {

@@ -41,6 +41,15 @@ int tokenEndAtCaret(const QString& line, int caretCol)
     return end;
 }
 
+bool keepsRestOfWord(const QString& typed, const QString& rest, const QString& chosen)
+{
+    if (typed.isEmpty() || rest.isEmpty() || chosen.endsWith(rest)) return false;
+    if (chosen.isEmpty()) return true;
+    const QChar first = chosen[0];
+    const bool number = first.isDigit() || (first == '-' && chosen.length() > 1 && chosen[1].isDigit());
+    return !(first == '"' || first == '\'' || number);
+}
+
 QStringList lineToContext(const QString& fullLine, int caretCol)
 {
     QString line = fullLine.left(tokenEndAtCaret(fullLine, caretCol));

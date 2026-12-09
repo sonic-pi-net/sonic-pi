@@ -2840,6 +2840,10 @@ void SonicPiScintilla::updateCompletion(bool force)
     int context_start, last_word_start;
     QStringList context = apiContext(pos, context_start, last_word_start);
     QString partial = context.isEmpty() ? QString() : context.last();
+    // The partial is the whole word around the caret, which a value taken replaces; a list is matched on what is typed
+    // of it, before the caret (`sam|foo` offers sample, which then keeps foo: keepsRestOfWord), as the web editor's is
+    const int restLen = tokenEndForCaret(pos) - pos;
+    const QString typed = restLen > 0 && restLen <= partial.length() ? partial.left(partial.length() - restLen) : partial;
 
     // Ruby structural keywords are complete words, not identifiers to complete:
     // typing `end` (or `do`, `if`, ...) must not fuzz-match every name that
@@ -2921,7 +2925,7 @@ void SonicPiScintilla::updateCompletion(bool force)
     // "value" position — args/opts, synth/fx/sample/cue names — so `play :e3, `
     // shows the opts immediately. A bare space at the top level (the huge
     // function list, kind "fn") stays quiet.
-    if (partial.isEmpty() && (items.isEmpty() || items.first().kind == "fn"))
+    if (typed.isEmpty() && (items.isEmpty() || items.first().kind == "fn"))
     {
         endPreview();
         m_completion->hidePopup();
@@ -2987,12 +2991,12 @@ void SonicPiScintilla::updateCompletion(bool force)
     }
     else
     {
-        // Fuzzy match + rank: the partial's chars must appear in order, best first.
+        // Fuzzy match + rank: the typed chars must appear in order, best first.
         QList<QPair<int, int>> ranked; // (score, index into items)
         for (int i = 0; i < items.size(); ++i)
         {
             int sc;
-            if (SonicPi::fuzzyMatch(partial, items[i].text, sc))
+            if (SonicPi::fuzzyMatch(typed, items[i].text, sc))
                 ranked.append(qMakePair(sc, i));
         }
         std::stable_sort(ranked.begin(), ranked.end(),
@@ -3055,6 +3059,9 @@ void SonicPiScintilla::updateCompletion(bool force)
     m_pvLen = original.length();
     m_pvSlider = nowSlider;
     m_pvRestore = original;
+    m_pvTyped = nowSlider ? QString() : text(wordStart, pos);
+    m_pvRest = nowSlider ? QString() : text(pos, tokenEnd);
+    m_pvCaret = pos - sepStart;
 }
 
 // A new argument (positional value or opt) typed after a preceding argument
@@ -3121,7 +3128,11 @@ void SonicPiScintilla::acceptCompletion()
     QString insert = argSeparatorBefore(context, wordStart, selStart) + chosen;
     // a string chosen inside one already closed: the quote that closed it is the chosen string's own
     const bool chosenString = m_pvInString && chosen.length() > 1 && chosen.endsWith(chosen[0]);
-    SendScintilla(SCI_SETSEL, selStart, closedStringEnd(tokenEnd, chosenString ? chosen[0] : QChar()));
+    // the rest of the word after the caret stays, after the word taken (`sam|foo` and sample give samplefoo); a value
+    // is replaced whole (completion_context.cpp keepsRestOfWord)
+    const int selEnd = SonicPi::keepsRestOfWord(text(wordStart, pos), text(pos, tokenEnd), chosen) ? pos
+                                                              : closedStringEnd(tokenEnd, chosenString ? chosen[0] : QChar());
+    SendScintilla(SCI_SETSEL, selStart, selEnd);
     replaceSelectedText(insert);
 }
 
@@ -3163,8 +3174,15 @@ void SonicPiScintilla::applyPreview(const QString& sel)
     // preview for lists; the announcement conveys the selection and Enter still
     // commits. Slider values are committed live, so keep those.
     if (!m_pvSlider && QAccessible::isActive()) return;
-    // Prepend any separating comma so the preview reads exactly as the commit will.
-    replacePreviewSpan(m_pvPrefix + sel);
+    // Prepend any separating comma, and keep the rest of the word a word taken keeps, so the preview reads exactly as
+    // the commit will, the caret where the commit puts it.
+    const QString kept = !m_pvSlider && SonicPi::keepsRestOfWord(m_pvTyped, m_pvRest, sel) ? m_pvRest : QString();
+    replacePreviewSpan(m_pvPrefix + sel + kept);
+    if (!kept.isEmpty())
+    {
+        const int caret = m_pvStart + m_pvLen - (int)kept.length();
+        SendScintilla(SCI_SETSEL, caret, caret);
+    }
     m_pvLive = true;   // a selection is now shown in the buffer (Space can commit it)
     // A slider value is committed live, so the restore target tracks it (typing a
     // comma keeps the value); a list preview restores to the typed filter instead.
@@ -3176,6 +3194,13 @@ void SonicPiScintilla::clearPreview()
     if (m_pvStart < 0 || !m_pvLive) return;   // nothing written to restore
     m_pvLive = false;
     replacePreviewSpan(m_pvRestore);
+    // The typed text is back, and the caret goes back where it was in it: a key typed over the preview goes in there,
+    // not at the word's end (`sam|foo`, Down, p gave samfoop). A slider's value is its own, the caret after it.
+    if (!m_pvSlider && m_pvCaret >= 0 && m_pvCaret <= m_pvLen)
+    {
+        const int caret = m_pvStart + m_pvCaret;
+        SendScintilla(SCI_SETSEL, caret, caret);
+    }
 }
 
 void SonicPiScintilla::restoreOriginal()
@@ -3193,6 +3218,9 @@ void SonicPiScintilla::endPreview()
     m_pvLive = false;
     m_pvRestore.clear();
     m_pvOriginal.clear();
+    m_pvTyped.clear();
+    m_pvRest.clear();
+    m_pvCaret = 0;
 }
 
 void SonicPiScintilla::popCompletionOnClick()

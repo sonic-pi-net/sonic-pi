@@ -41,6 +41,19 @@ export function tokenEndAtCaret(line, caretCol) {
   return end;
 }
 
+/**
+ * Whether a word taken with the caret inside one keeps the rest of it, the text from the caret to the token's end:
+ * `sam|foo` and sample give samplefoo, as v4's editor did (Scintilla's default) and as editors do. Not when the word
+ * taken already ends with that rest (`:ambi_ch|oir` and :ambi_choir: no oir twice), not for a value, a number or a
+ * string, which replaces the one under the caret whole (`lpf: 7|0` completes 70), and not with nothing typed before
+ * the caret, where the word taken is put in the place of the one there (`sample |:bd_haus`). `typed` is the word's
+ * text before the caret, `rest` its text after it. Native's completion_context.cpp keepsRestOfWord is the same rule.
+ */
+export function keepsRestOfWord(typed, rest, chosen) {
+  if (!typed || !rest || chosen.endsWith(rest)) return false;
+  return !/^(?:["']|-?\d)/.test(chosen);
+}
+
 const MODIFIERS = new Set(["if", "unless", "while", "until", "and", "or", "then", "do"]);
 
 /**

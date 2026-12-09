@@ -11,6 +11,7 @@ using SonicPi::LineScan;
 using SonicPi::scanLineToCaret;
 using SonicPi::tokenEndAtCaret;
 using SonicPi::lineToContext;
+using SonicPi::keepsRestOfWord;
 
 // The partial being completed = the last token lineToContext produces. text(line)
 // from the editor arrives WITH its trailing newline, so these cases include it.
@@ -178,4 +179,42 @@ TEST_CASE("ordinary positions do not read as a closed value", "[completion][clos
     CHECK_FALSE(caretAfterClosedValue("control s, phase_offset: rand(1) ", 33)); // separator typed
     CHECK_FALSE(caretAfterClosedValue("play (scale ", 12));    // inside an open call
     CHECK_FALSE(caretAfterClosedValue("play 60", 7));          // after a plain value
+}
+
+// A word taken with the caret inside one keeps the rest of it, after the caret: `sam|foo` and sample give samplefoo, as
+// v4's editor did (Scintilla's default) and as editors do. Not when the word taken already ends with that rest
+// (`:ambi_ch|oir` and :ambi_choir: no oir twice), not for a value, a number or a string, which is replaced whole
+// (`lpf: 7|0` completes 70), and not with nothing typed before the caret (`sample |:bd_haus`). The web editor's
+// completion-context.test.mjs has the same cases.
+TEST_CASE("keepsRestOfWord keeps the text after the caret when a word is taken", "[completion][token]")
+{
+    CHECK(keepsRestOfWord("sam", "foo", "sample_free"));
+    CHECK(keepsRestOfWord("sam", "foo", "sample"));
+    CHECK(keepsRestOfWord(":amb", "foo", ":ambi_choir"));
+}
+
+TEST_CASE("keepsRestOfWord does not double a rest the word taken already ends with", "[completion][token]")
+{
+    CHECK_FALSE(keepsRestOfWord(":ambi_ch", "oir", ":ambi_choir"));
+    CHECK_FALSE(keepsRestOfWord("am", ":", "amp:"));
+    CHECK_FALSE(keepsRestOfWord("x", "sample", "sample"));
+}
+
+TEST_CASE("keepsRestOfWord has nothing to keep with the caret at the end of the word", "[completion][token]")
+{
+    CHECK_FALSE(keepsRestOfWord("sam", "", "sample"));
+}
+
+TEST_CASE("keepsRestOfWord puts a word in the place of the one after the caret when nothing is typed before it", "[completion][token]")
+{
+    CHECK_FALSE(keepsRestOfWord("", ":bd_haus", ":ambi_choir"));
+}
+
+TEST_CASE("keepsRestOfWord replaces a value whole: a number or a string", "[completion][token]")
+{
+    CHECK_FALSE(keepsRestOfWord("7", "0", "75"));
+    CHECK_FALSE(keepsRestOfWord("0.2", "5", "0.25"));
+    CHECK_FALSE(keepsRestOfWord("-0.", "5", "-0.5"));
+    CHECK_FALSE(keepsRestOfWord("\"/c", "xx", "\"/cue/beat\""));
+    CHECK_FALSE(keepsRestOfWord("'/c", "xx", "'/cue/beat'"));
 }
