@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The browser check's showcase reload loop ("a page with a showcase, loaded 45 times in quick succession"), run again
-// and again in WebKit, to find why WebKit's page process crashed in it on Linux. Each run opens a new browser, loads
-// plugin.html and reloads it `loads` times, 700 ms apart, as the check does.
+// The browser check's showcase reload loop ("a page with a showcase, loaded … times in quick succession"), as it was
+// on 8 Dec 2026, run again and again in WebKit, to find why WebKit's page process crashed in it on Linux. Each run
+// opens a new browser, loads plugin.html and reloads it `loads` times, 700 ms apart, as the check did then (it now
+// loads five times, each once the showcase runs).
 //
 // Two cases, run in turn:
 //   plain     the page as it is: on pagehide the showcase's offline context stays suspended part-way

@@ -41,6 +41,11 @@ const check = (name, ok, detail = "") => { results.push({ engine, name, ok, at: 
 // The check that had last been made at a moment (ms since the epoch, as the page's Date.now() gives): where in the
 // run something the page noted happened.
 const checkBefore = (at) => results.filter((r) => r.engine === engine && r.at <= at).pop()?.name ?? "the start";
+// No check waits an amount of time, watches for one, or bounds one on the wall clock: a check waits for the thing it
+// looks at, counts what the page does (sounds sent, lines lit, rows arrived), and steps a page's own clock where a
+// duration is what it looks at (Playwright's page.clock). The one timer kept is HANG, on a wait for something that must
+// happen: it only stops a run that is stuck, a wait that reaches it fails, and no verdict rests on it.
+const HANG = 60000;
 // What a page-wide watcher hears in ms: an ad blocker's (AdBlock's element hiding: a MutationObserver on the document,
 // then every hiding rule tried against the whole page a second after any change), which a page changing as a program
 // plays keeps scanning back to back, the page frozen through each. Each change by the nearest element with an id, and
@@ -50,53 +55,83 @@ const checkBefore = (at) => results.filter((r) => r.engine === engine && r.at <=
 // mouse to an empty corner and waits until no tooltip is visible and no status message is pending.
 const calm = async (pg) => {
   await pg.mouse.move(5, 5);
-  await pg.waitForFunction(() => !window.sonicPi?.statusMessageShowing && !document.querySelector(".sp-tip.in"), null, { timeout: 30000 }).catch(timedOut);
+  await pg.waitForFunction(() => !window.sonicPi?.statusMessageShowing && !document.querySelector(".sp-tip.in"), null, { timeout: HANG }).catch(timedOut);
 };
 // The watch lasts until the playing program has sent SOUNDS more sounds to the engine (session.bridge.sent), not for
-// an amount of time: the same amount of playing is watched on a fast machine and a slow one. On a page with no
-// session to count from (a site page's own card player), it falls back to `ms` milliseconds; 60 s is a hang guard.
+// an amount of time: the same amount of playing is watched on a fast machine and a slow one. A page with no session
+// yet (a site page before its card plays) is watched from when it has one. A watch that reaches HANG says so among
+// what it heard, so it never passes as still.
 const SOUNDS = 8;
-const stillness = async (pg, ms = 2500) => {
+const stillness = async (pg) => {
   await calm(pg);
-  if (!(await pg.evaluate(() => typeof window.sonicPi?.session?.bridge?.sent === "number"))) say("note", `a stillness watch on ${new URL(pg.url()).pathname.split("/").pop() || "/"} used its ${ms} ms window: the page has no count of sounds sent`);
-  return watchForChanges(pg, ms, SOUNDS);
+  return watchForChanges(pg, SOUNDS);
 };
-const watchForChanges = (pg, ms, sounds) => pg.evaluate(({ ms, sounds }) => new Promise((resolve) => {
+const watchForChanges = (pg, sounds) => pg.evaluate(({ sounds, hang }) => new Promise((resolve) => {
   const by = {};
   const mo = new MutationObserver((list) => { for (const m of list) { let e = m.target.nodeType === 1 ? m.target : m.target.parentElement; while (e && !e.id) e = e.parentElement; const t = m.target.nodeType === 1 ? m.target : m.target.parentElement; const what = t ? `<${t.localName}${t.className && typeof t.className === "string" ? "." + t.className.trim().split(/\s+/).join(".") : ""}>` : ""; const k = `${e ? "#" + e.id : "the page"} ${what} ${m.type}${m.attributeName ? ":" + m.attributeName : ""}`; by[k] = (by[k] ?? 0) + 1; } });
   mo.observe(document, { childList: true, attributes: true, subtree: true, characterData: true });
-  const done = () => { mo.disconnect(); resolve(by); };
   const sent = () => window.sonicPi?.session?.bridge?.sent;
-  const from = sent();
-  if (typeof from !== "number") return void setTimeout(done, ms);
-  const guard = setTimeout(done, 60000);
-  const look = () => (sent() >= from + sounds ? (clearTimeout(guard), done()) : requestAnimationFrame(look));
+  let from = null, hung = false;
+  const guard = setTimeout(() => { hung = true; mo.disconnect(); by[`the hang guard: ${sounds} more sounds not sent in ${hang / 1000} s`] = 1; resolve(by); }, hang);
+  const look = () => {
+    if (hung) return;
+    const n = sent();
+    if (from == null && typeof n === "number") from = n;
+    if (from != null && n >= from + sounds) { clearTimeout(guard); mo.disconnect(); resolve(by); } else requestAnimationFrame(look);
+  };
   requestAnimationFrame(look);
-}), { ms, sounds });
+}), { sounds, hang: HANG });
 const still = (heard) => !Object.keys(heard).length;
 // Error handler for waits: `.catch(timedOut)`. A TimeoutError is ignored, because the check after the wait reports
 // the missing state. Any other error means the wait's predicate threw (for example on a null), so it never waited;
 // that is recorded as a failed check. Do not use `.catch(() => {})` on a wait: it hides a throwing predicate.
 const timedOut = (e) => { if (e?.name !== "TimeoutError") check("a wait's condition ran without an error of its own", false, String(e?.message ?? e).split("\n")[0].slice(0, 200)); };
-// Polls the async function `probe` every 50 ms until it returns a truthy value, and returns that value. Use it when
-// the state can only be read from Node (through a locator, which pierces shadow roots). After `ms` it gives up and
-// returns the last value; the timeout is a hang guard, not part of what is tested.
-const until = async (probe, ms = 30000) => {
-  const end = Date.now() + ms;
+// Asks the async function `probe` again and again until it returns a truthy value, and returns that value. Use it when
+// the state can only be read from Node (through a locator, which pierces shadow roots). Between asks it waits for a
+// frame of `pg`; given no page (one that runs no scripts, so has no frames to wait for), the probe's own trip to the
+// page is the wait, so a probe must ask the page. At HANG it gives up and returns the last value, for the check after
+// it to report.
+const until = async (probe, pg = null) => {
+  const end = Date.now() + HANG;
   for (;;) {
     const answer = await probe();
     if (answer || Date.now() > end) return answer;
-    await new Promise((r) => setTimeout(r, 50));
+    if (pg) await pg.evaluate(() => new Promise((r) => requestAnimationFrame(r)));
   }
 };
 // Waits until the playing program has sent `n` more sounds to the engine. For a check that something is still
 // playing after an action: the same amount of playing passes on a fast machine and a slow one.
 const played = async (pg, n) => {
   const from = await pg.evaluate(() => window.sonicPi.session.bridge.sent);
-  await pg.waitForFunction(([from, n]) => window.sonicPi.session.bridge.sent >= from + n, [from, n], { timeout: 30000 }).catch(timedOut);
+  await pg.waitForFunction(([from, n]) => window.sonicPi.session.bridge.sent >= from + n, [from, n], { timeout: HANG }).catch(timedOut);
 };
 // Waits two animation frames in the page, so a change made just before has been rendered.
 const twoFrames = (pg) => pg.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+// The buffer's editor at rest, what floats over its code (the completion popup) placed where the editor as it now
+// stands puts it. CodeMirror places it in its measure (@codemirror/view): one is asked for by a scroll, as the scroll
+// is heard, and by a change, and EditorView.measureScheduled is -1 with none waiting. And its tooltips measure again
+// on a timer of their own, 50 ms on (the tooltip plugin's measureSoon, measureTimeout -1 with none waiting), when one
+// changes size (a ResizeObserver) or is not wholly in view (an IntersectionObserver): a popup that grows as its
+// summary comes is first placed for its old size. So: a frame with no scroll since the frame before and neither
+// waiting, then an IntersectionObserver of this one's delivered (CodeMirror's, made before it, is delivered with it and
+// first) with still neither waiting; else again. True when it comes, false at HANG.
+const editorAtRest = (pg) => pg.evaluate((hang) => new Promise((resolve) => {
+  const view = window.sonicPi.editor.view;
+  const tooltipPlugins = () => (view.plugins ?? []).map((p) => p.value).filter((v) => v && typeof v.measureSoon === "function" && "measureTimeout" in v);
+  let scrolled = true, done = false, guard = null;
+  const heard = () => { scrolled = true; };
+  view.scrollDOM.addEventListener("scroll", heard, { passive: true });
+  const finish = (ok) => { if (done) return; done = true; clearTimeout(guard); view.scrollDOM.removeEventListener("scroll", heard); resolve(ok); };
+  guard = setTimeout(() => finish(false), hang);   // the hang guard
+  const quiet = () => !scrolled && view.measureScheduled < 0 && tooltipPlugins().every((t) => t.measureTimeout < 0);
+  const frame = () => {
+    if (done) return;
+    if (!quiet()) { scrolled = false; requestAnimationFrame(frame); return; }
+    const io = new IntersectionObserver(() => { io.disconnect(); if (quiet()) finish(true); else { scrolled = false; requestAnimationFrame(frame); } }, { threshold: [1] });
+    io.observe(view.dom);
+  };
+  requestAnimationFrame(frame);
+}), HANG);
 // Waits for layout to finish after a resize, a drawer opening or a divider drag. A size change is handled one frame
 // later by ResizeObservers, which can then start a CSS transition, so one look at document.getAnimations() is not
 // enough. Loop: wait two frames, await every running finite animation, and stop after two consecutive passes with
@@ -112,16 +147,15 @@ const settled = (pg) => pg.evaluate(async () => {
     await Promise.all(now.map((a) => a.finished.catch(() => {})));
   }
 });
-// What appears in the editor's code (its .cm-content, editable) in ms, each kind counted: nothing, where the code stays
-// still. iOS Safari takes a tap that sees an element appear in editable text for a hover and sends it no click (WebKit's
-// ContentChangeObserver counts anything in editable text as clickable): flashes put into the code as a program played
-// left a phone's buttons all but unpressable. They are painted over its text instead (flash-fade.js).
-// The log and the cues as lines arrive (main.js drawPane), watched for ms: the rows put into each, those put in again
-// (a row already shown, taken out and put back: the browser lays every row it holds out again for that), and those
-// taken out. Each line should go in once, as it arrives, and none already shown go back in: a window redrawn whole
-// for every line was about 1,500 rows a second on a phone as a busy program played.
-const paneWatch = (pg, ms) => pg.evaluate((ms) => new Promise((resolve) => {
+// The log and the cues as lines arrive (main.js drawPane), watched until each has had `rows` new rows put in: the rows
+// put into each, those put in again (a row already shown, taken out and put back: the browser lays every row it holds
+// out again for that), and those taken out. Each line should go in once, as it arrives, and none already shown go back
+// in: a window redrawn whole for every line was about 1,500 rows a second on a phone as a busy program played. A watch
+// that reaches HANG says so in `hung`.
+const paneWatch = (pg, rows) => pg.evaluate(({ rows, hang }) => new Promise((resolve) => {
   const out = {}, watchers = [];
+  const finish = (hung) => { clearTimeout(guard); for (const mo of watchers) mo.disconnect(); resolve(hung ? { ...out, hung } : out); };
+  const guard = setTimeout(() => finish(true), hang);
   for (const sel of ["#log", "#cues"]) {
     const root = document.querySelector(sel).shadowRoot, seen = new WeakSet(), r = { added: 0, again: 0, removed: 0 };
     for (const n of root.querySelectorAll(".shadow-pane > *")) seen.add(n);
@@ -130,13 +164,13 @@ const paneWatch = (pg, ms) => pg.evaluate((ms) => new Promise((resolve) => {
         for (const n of m.addedNodes) if (n.nodeType === 1) { if (seen.has(n)) r.again++; else { seen.add(n); r.added++; } }
         for (const n of m.removedNodes) if (n.nodeType === 1) r.removed++;
       }
+      if (Object.values(out).every((o) => o.added >= rows)) finish(false);
     });
     mo.observe(root, { childList: true, subtree: true });
     out[sel] = r;
     watchers.push(mo);
   }
-  setTimeout(() => { for (const mo of watchers) mo.disconnect(); resolve(out); }, ms);
-}), ms);
+}), { rows, hang: HANG });
 // the cues pane's window as the numbers its /cue/fill rows carry (a program cueing :fill with its tick), top to bottom,
 // how many rows it holds, the number at the top of what can be seen, and whether it is scrolled to its end
 const cueWindow = (pg) => pg.evaluate(() => {
@@ -151,30 +185,59 @@ const runsOn = (ns) => ns.length > 1 && ns.every((n, i) => !i || n === ns[i - 1]
 // live site, Chromium, 2026-11-09) they did not show and the run stopped there; not seen since in 40 tries.
 const openPrefs = async (pg) => {
   await pg.click("#btn-prefs");
-  return pg.waitForSelector("#prefs-pane .pref-group", { timeout: 5000 }).then(() => null, () => pg.evaluate(() => {
+  return pg.waitForSelector("#prefs-pane .pref-group", { timeout: HANG }).then(() => null, () => pg.evaluate(() => {
     const b = document.getElementById("btn-prefs").getBoundingClientRect(), at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
     const pane = document.getElementById("prefs-pane");
     return { body: document.body.className, drawer: document.body.dataset.drawer, pane: pane && { display: getComputedStyle(pane).display, groups: pane.querySelectorAll(".pref-group").length },
       atButton: at && (at.id || String(at.className) || at.tagName) };
   }));
 };
-const codeStillness = (pg, ms = 2500) => pg.evaluate((ms) => new Promise((resolve) => {
-  const by = {};
-  const mo = new MutationObserver((list) => { for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1) { const k = n.tagName.toLowerCase() + (n.className ? "." + n.className : ""); by[k] = (by[k] ?? 0) + 1; } });
-  mo.observe(document.querySelector("#editor-mount").shadowRoot.querySelector(".cm-content"), { childList: true, subtree: true });
-  setTimeout(() => { mo.disconnect(); resolve(by); }, ms);
-}), ms);
-// The lines lit as a program plays (its flash records, main.js onRecord), watched every frame for `ms`: the most lit
-// at once, every line ever lit, and whether each wash lay behind just its line's code (its indent and the room past
-// its end left unlit). And how long each stayed lit, not by the frames, which come late under load: the editor's from
-// when its wash was made until it was taken away as its line went out (flash-fade.js: one element a lit line, in the
-// layer behind the code, each coming and going heard as it happens); a card's its animation's own length. In the
-// editor, or on the quickstart pane's live_loop card.
-const flashWatch = (pg, where, ms = 3000) => pg.evaluate(({ where, ms }) => new Promise((resolve) => {
-  const scope = () => where === "editor" ? document.querySelector("#editor-mount").shadowRoot
+// What appears in the editor's code (its .cm-content, editable) from before `act` until the playing program has sent
+// SOUNDS more sounds after it, each kind counted: nothing, where the code stays still. iOS Safari takes a tap that sees
+// an element appear in editable text for a hover and sends it no click (WebKit's ContentChangeObserver counts anything
+// in editable text as clickable): flashes put into the code as a program played left a phone's buttons all but
+// unpressable. They are painted over its text instead (flash-fade.js). A watch that reaches HANG says so among what it
+// counted.
+const codeStillness = async (pg, act = async () => {}) => {
+  await pg.evaluate(() => {
+    const by = {};
+    const mo = new MutationObserver((list) => { for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1) { const k = n.tagName.toLowerCase() + (n.className ? "." + n.className : ""); by[k] = (by[k] ?? 0) + 1; } });
+    mo.observe(document.querySelector("#editor-mount").shadowRoot.querySelector(".cm-content"), { childList: true, subtree: true });
+    window.__codeWatch = { by, mo };
+  });
+  await act();
+  return pg.evaluate(({ sounds, hang }) => new Promise((resolve) => {
+    const { by, mo } = window.__codeWatch, sent = () => window.sonicPi.session.bridge.sent, from = sent();
+    let hung = false;
+    const guard = setTimeout(() => { hung = true; mo.disconnect(); by[`the hang guard: ${sounds} more sounds not sent in ${hang / 1000} s`] = 1; resolve(by); }, hang);
+    const look = () => { if (hung) return; if (sent() >= from + sounds) { clearTimeout(guard); mo.disconnect(); resolve(by); } else requestAnimationFrame(look); };
+    requestAnimationFrame(look);
+  }), { sounds: SOUNDS, hang: HANG });
+};
+// Waits until no flash of another run is still to come and no line is lit, so what a watch then sees is the next
+// run's: a stopped run's flashes go on lighting lines until they have all come (main.js flashLine), each queued
+// as its record arrives, and its records have all arrived once the page says nothing is sounding (main.js
+// sounding: no thread of any run left, no group live).
+const flashQuiet = (pg) => pg.waitForFunction(() => {
+  const root = document.querySelector("#editor-mount").shadowRoot;
+  return !document.body.classList.contains("sounding") && window.sonicPi.flashesWaiting === 0
+    && !root.querySelector(".sp-flash-wash, .sp-flash-dot-mark");
+}, null, { timeout: HANG }).catch(timedOut);
+// The lines lit as a program plays, watched for `moments` of them, not for an amount of time. A moment is the lines a
+// thread lit at one virtual time (a loop's header, its sound and its end): main.js flashLine gives them to the editor
+// in one call (editor.js flashLines), or starts a card's washes for them in one task (ui/card.js flash). Two frames
+// after each moment, once it has been drawn, what is lit is read: the lines washed (`moments`, one entry each), every
+// line washed or dotted, and whether each wash lies behind just its line's code (its indent and the room past its end
+// left unlit); on a card, each wash's fade, its animation's own length. With `sounds` instead, the watch lasts until
+// the program has sent that many more sounds, for a watch that expects nothing to light (which has no moments to
+// count), and says whether any flash was queued meanwhile. Start it after flashQuiet(), so no other run's flashes are
+// still to come. A watch that reaches HANG says so in `hung`.
+const flashWatch = (pg, where, { moments = 3, sounds = 0 } = {}) => pg.evaluate(({ where, moments, sounds, hang }) => new Promise((resolve) => {
+  const editor = where === "editor";
+  const scope = () => editor ? document.querySelector("#editor-mount").shadowRoot
     : [...document.querySelectorAll("#quickstart-pane .qs-card:not(.qs-intro)")].find((c) => c.textContent.includes("live_loop"));
-  const rowsOf = (s) => [...s.querySelectorAll(where === "editor" ? ".cm-content > .cm-line" : ".qs-card-body .cm-line")];
-  const washesOf = (s) => where === "editor" ? [...s.querySelectorAll(".sp-flash-washes > .sp-flash-wash")]
+  const rowsOf = (s) => [...s.querySelectorAll(editor ? ".cm-content > .cm-line" : ".qs-card-body .cm-line")];
+  const washesOf = (s) => editor ? [...s.querySelectorAll(".sp-flash-washes > .sp-flash-wash")]
     : [...s.querySelectorAll(".qs-line-flash")].filter((w) => w.getAnimations().some((a) => a.playState === "running"));
   // a row's code on screen: its first character to its last
   const codeRect = (row) => {
@@ -190,62 +253,101 @@ const flashWatch = (pg, where, ms = 3000) => pg.evaluate(({ where, ms }) => new 
     }
     return set === 3 ? r.getBoundingClientRect() : null;
   };
-  let together = [], hugs = true;
-  const ever = new Set(), since = new Map(), holds = [];
-  const t0 = performance.now();
-  const heard = () => {
-    const now = performance.now(), lit = new Set(washesOf(scope()).map((w) => Number(w.dataset.line)));
-    for (const line of lit) if (!since.has(line)) since.set(line, now);
-    for (const [line, t] of since) if (!lit.has(line)) { holds.push(Math.round(now - t)); since.delete(line); }
-  };
-  const layer = where === "editor" ? scope().querySelector(".sp-flash-washes") : null;
-  const comings = layer && new MutationObserver(heard);
-  comings?.observe(layer, { childList: true });
-  const frame = () => {
-    const s = scope(), now = performance.now(), lit = new Map();
+  const lit = [], washed = new Set(), dotted = new Set(), holds = new Set();
+  let hugs = true, count = 0, queued = false, done = false;
+  // what is lit now: each wash's line found by where it lies, and checked against that line's code
+  const look = () => {
+    const s = scope(), now = new Map();
     if (s) {
       const rows = rowsOf(s);
       for (const w of washesOf(s)) {
         const r = w.getBoundingClientRect(), mid = (r.top + r.bottom) / 2;
         const n = rows.findIndex((row) => { const b = row.getBoundingClientRect(); return mid >= b.top && mid < b.bottom; });
         if (n < 0 || r.width === 0) continue;
-        const was = lit.get(n + 1);
-        lit.set(n + 1, { left: Math.min(r.left, was?.left ?? Infinity), right: Math.max(r.right, was?.right ?? -Infinity), row: rows[n] });
+        const was = now.get(n + 1);
+        now.set(n + 1, { left: Math.min(r.left, was?.left ?? Infinity), right: Math.max(r.right, was?.right ?? -Infinity), row: rows[n] });
+        if (!editor) for (const a of w.getAnimations()) holds.add(Math.round(a.effect.getComputedTiming().duration));
       }
+      if (editor) for (const d of s.querySelectorAll(".sp-flash-dot-mark")) dotted.add(Number(d.dataset.line));
     }
-    for (const [line, w] of lit) {
-      ever.add(line);
+    for (const [line, w] of now) {
+      washed.add(line);
       const code = codeRect(w.row);
       if (!code || w.left < code.left - 2 || w.right > code.right + 2 || w.right - w.left < (code.right - code.left) * 0.9) hugs = false;
     }
-    if (s && where !== "editor") for (const w of washesOf(s)) for (const a of w.getAnimations()) holds.push(Math.round(a.effect.getComputedTiming().duration));
-    if (lit.size > together.length) together = [...lit.keys()].sort((a, b) => a - b);
-    if (now - t0 < ms) requestAnimationFrame(frame);
-    else {
-      comings?.disconnect();
-      resolve({ together, ever: [...ever].sort((a, b) => a - b), hugs, holds: [...new Set(holds)].sort((a, b) => a - b) });
-    }
+    return [...now.keys()].sort((a, b) => a - b).join();
   };
-  requestAnimationFrame(frame);
-}), { where, ms });
-// lit as native's code flash: a loop's header, its sound and its end at once, behind just their code, each lit for
-// `hold` ms after its latest flash, give or take its timer's lateness: a card's held 150 ms, as native's, the editor's
-// fading over Flash fade's 700 (flash.js)
-const litAsNative = (w, end, hold = 150) => [1, 2, end].every((n) => w.together.includes(n)) && w.hugs && w.holds.length > 0 && w.holds.every((d) => d >= hold - 10 && d <= hold + 250);
-// what a Run lights over ms, frame by frame (main.js run): the editor's gutter, its code (editor.js flash), the Run
-// button's glyph (flashRunButton)
-const runLit = (pg, ms = 1500) => pg.evaluate((ms) => new Promise((resolve) => {
-  const t0 = performance.now(), seen = new Set();
-  const frame = () => {
-    const root = document.querySelector("#editor-mount").shadowRoot;
-    if (root.querySelector(".cm-editor.sp-run-flash")) seen.add("gutter");
+  const sorted = (set) => [...set].sort((a, b) => a - b);
+  const finish = (hung) => {
+    if (done) return;
+    done = true;
+    clearTimeout(guard);
+    unhook();
+    resolve({ moments: lit, washed: sorted(washed), dotted: sorted(dotted), hugs, ...(!editor && { holds: sorted(holds) }), ...(sounds && { queued }), ...(hung && { hung }) });
+  };
+  const guard = setTimeout(() => finish(true), hang);
+  const drawn = (then) => requestAnimationFrame(() => requestAnimationFrame(then));
+  const moment = () => {
+    if (done) return;
+    const k = ++count;
+    drawn(() => { if (done) return; lit.push(look()); if (!sounds && k >= moments) finish(false); });
+  };
+  let unhook;
+  if (editor) {
+    const ed = window.sonicPi.editor, was = ed.flashLines;
+    ed.flashLines = function (...a) { const r = was.apply(this, a); moment(); return r; };
+    unhook = () => { ed.flashLines = was; };
+  } else {
+    // a card's washes, each started on its own (ui/card.js flash): those started in one task are one moment
+    const was = Element.prototype.animate;
+    let open = false;
+    Element.prototype.animate = function (...a) {
+      const r = was.apply(this, a);
+      if (this.classList?.contains("qs-line-flash") && !open) { open = true; queueMicrotask(() => { open = false; moment(); }); }
+      return r;
+    };
+    unhook = () => { Element.prototype.animate = was; };
+  }
+  if (sounds) {
+    const sent = () => window.sonicPi.session.bridge.sent, from = sent();
+    const step = () => {
+      if (done) return;
+      if (window.sonicPi.flashesWaiting > 0) queued = true;
+      if (sent() >= from + sounds) drawn(() => { look(); finish(false); });
+      else requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+}), { where, moments, sounds, hang: HANG });
+// lit as native's code flash: in every moment a loop's header, its sound and its end at once (lines 1, 2 and `end`)
+// and no other line, each behind just its code; on a card each wash fading over `fade` ms, by its animation's own
+// length. How long the editor's stay lit is the fake-clock check's (below, "how a flash lights and fades").
+const litAsNative = (w, end, fade) => !w.hung && w.moments.length > 0 && w.moments.every((m) => m === `1,2,${end}`) && w.hugs
+  && (fade == null || (w.holds.length > 0 && w.holds.every((d) => d === fade)));
+// What a Run lights (main.js run): the editor's gutter (editor.js flash: sp-run-flash), its code (the sp-kick
+// highlight, filled as the gutter lights) and the Run button's glyph (flashRunButton), each heard as it lights, from
+// before `act` (the Run) until the run's first sound has been sent, which comes after them (main.js run lights them
+// before it plays), and two frames on, for the glyph's animation to start.
+const runLit = (pg, act) => pg.evaluate(({ hang }) => {
+  const root = document.querySelector("#editor-mount").shadowRoot, cm = root.querySelector(".cm-editor"), btn = document.getElementById("btn-run");
+  const seen = window.__runLit = new Set();
+  const mo = window.__runLitWatch = new MutationObserver(() => {
+    if (cm.classList.contains("sp-run-flash")) seen.add("gutter");
     if (CSS.highlights?.get("sp-kick")?.size) seen.add("code");   // painted over the code (editor.js kickHighlight)
-    if (document.querySelector("#btn-run .tb-glyph").getAnimations().some((a) => /^run-flash/.test(a.animationName))) seen.add("run button");
-    if (performance.now() - t0 < ms) requestAnimationFrame(frame);
-    else resolve([...seen].sort().join());
-  };
-  requestAnimationFrame(frame);
-}), ms);
+    if (btn.querySelector(".tb-glyph").getAnimations().some((a) => /^run-flash/.test(a.animationName))) seen.add("run button");
+  });
+  mo.observe(cm, { attributes: true, attributeFilter: ["class"] });
+  mo.observe(btn, { attributes: true, attributeFilter: ["class"] });
+  window.__runLitFrom = window.sonicPi.session.bridge.sent;
+  window.__runLitHang = hang;
+}, { hang: HANG }).then(act).then(() => pg.evaluate(() => new Promise((resolve) => {
+  const guard = setTimeout(() => end("(the hang guard: the run sent no sound)"), window.__runLitHang);
+  const end = (extra) => { clearTimeout(guard); window.__runLitWatch.disconnect(); resolve([...window.__runLit].sort().join() + (extra ?? "")); };
+  const look = () => (window.sonicPi.session.bridge.sent > window.__runLitFrom
+    ? requestAnimationFrame(() => requestAnimationFrame(() => end()))
+    : requestAnimationFrame(look));
+  look();
+})));
 // what only one engine can be asked: said with its reason, and counted apart from what passed
 const skip = (name, why) => { results.push({ engine, name, ok: true, skipped: true }); say("skip", name, why); };
 // On a wide page the editor's foot (the caret readout, the buffers) floats over the code's last lines rather than taking a row of its
@@ -298,9 +400,10 @@ const appPage = async (browser, opts) => {
   await ctx.addInitScript(() => { try { localStorage.setItem("sp-help-seen", "true"); } catch {} });
   const pg = await ctx.newPage();
   const errors = [];
+  ctx.setDefaultTimeout(HANG);   // its clicks, gotos and locators wait on the one hang guard
   pg.on("pageerror", (e) => errors.push(e.message));
   await pg.goto(BASE + "#app");
-  await pg.waitForFunction(() => window.sonicPi?.keys, null, { timeout: 60000 });
+  await pg.waitForFunction(() => window.sonicPi?.keys, null, { timeout: HANG });
   return { ctx, pg, errors };
 };
 // A narrow page (a phone, or a laptop window zoomed in until it is as narrow) is one column, and loses nothing a wide
@@ -312,18 +415,24 @@ const NARROW = [
   ["a small phone", { ...devices["iPhone 15"], viewport: { width: 320, height: 568 } }],
 ];
 const TOOLBAR = ["run", "stop", "record", "load", "share", "size-down", "size-up", "scope", "info", "help", "prefs", "zen"];
-// A click on what may not be there or not be shown (a check then says so by what it reads): no half-minute wait for it.
-const tap = (pg, selector) => pg.click(selector, { timeout: 3000 }).then(() => true).catch(() => false);
+// A click on what should be there and shown: one that does not come by HANG leaves the page as it was, and the check
+// after it says so by what it reads.
+const tap = (pg, selector) => pg.click(selector).then(() => true, (e) => { timedOut(e); return false; });
 // A completion list opened as it is in use: the code typed at the caret, on the first line or (low) the last of
-// thirty. True when a list came up.
+// thirty. True when a list came up: the list worked out for all that was typed, not one kept up (greyed, CodeMirror's
+// cm-tooltip-autocomplete-disabled) while the last key's is still being worked out. The chosen row's docs come in the
+// same update as the list (CodeMirror adds them as it marks the row chosen, and completion/cm.js detailFor makes them
+// at once); the two frames are for CodeMirror to place them.
 const acOpen = async (pg, code, { low = false } = {}) => {
   await pg.keyboard.press("Escape");
   await pg.evaluate((before) => { const ed = window.sonicPi.editor, v = ed.view; ed.setCode(before); v.dispatch({ selection: { anchor: before.length }, scrollIntoView: true }); v.focus(); }, low ? "\n".repeat(30) : "");
   await pg.keyboard.type(code);
-  const listed = await pg.waitForSelector(".cm-tooltip-autocomplete li[aria-selected]", { timeout: 10000 }).then(() => true).catch(() => false);
-  await pg.waitForSelector(".cm-tooltip-autocomplete .cm-completionInfo", { state: "attached", timeout: 3000 }).catch(() => {});   // the row's docs arrive after its list
-  await twoFrames(pg);
-  return listed;
+  const listed = await pg.waitForFunction((code) => {
+    const ed = window.sonicPi.editor, tip = ed.view.root.querySelector(".cm-tooltip-autocomplete");
+    return ed.getCode().endsWith(code) && ed.completionStatus() === "active" && !!tip && !tip.classList.contains("cm-tooltip-autocomplete-disabled") && !!tip.querySelector("li[aria-selected]");
+  }, code, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
+  // the caret scrolled to (low down, the editor scrolls) and the popup placed for where the code then is
+  return listed && await editorAtRest(pg);
 };
 // The completion popup as it stands, its motion finished: the box, the list and its rows, the head (the List | Docs
 // switch and the chosen word's summary), the docs, and the room it is in.
@@ -397,7 +506,7 @@ const layoutChecks = async (browser) => {
     if (shut.chip) await tap(pg, "#buffer-tabs .tempo-chip");
     const open = await metro();
     if (open.bpm) { await pg.fill("#lk-bpm", "90"); await pg.keyboard.press("Enter"); }
-    const set = await until(async () => { const m = await metro(); return m.says === "90 bpm" && m; }, 5000) || await metro();
+    const set = await until(async () => { const m = await metro(); return m.says === "90 bpm" && m; }, pg) || await metro();
     if (set.chip) await tap(pg, "#buffer-tabs .tempo-chip");
     const again = await metro();
     check(`${where}: the tempo is in the buffers' row, and a tap on it opens the metronome under the code and shuts it again`,
@@ -439,11 +548,12 @@ const layoutChecks = async (browser) => {
     // it was; List brings the list back, and the trigger key (⌃Space) switches the two as well.
     // On a touch screen, with the code keyboard up, as it is typed with.
     const touch = !!opts.hasTouch;
-    if (touch) { await pg.evaluate(() => window.sonicPi.keyboard.open()); await pg.waitForSelector("#input-dock:not([hidden])", { timeout: 10000 }).catch(timedOut); }
+    if (touch) { await pg.evaluate(() => window.sonicPi.keyboard.open()); await pg.waitForSelector("#input-dock:not([hidden])", { timeout: HANG }).catch(timedOut); }
     for (const [what, code, low] of [["a function, the caret on the first line", "use_", false], ["a function, the caret low down", "use_", true], ["a sample", "sample :bd_", false]]) {
       const listed = await acOpen(pg, code, { low });
       const list = await acLook(pg);
-      const inRoom = (l) => !!l?.box && l.box.left >= -0.5 && l.box.right <= l.vw + 0.5 && l.box.top >= l.mount.top - 0.5 && l.box.bottom <= l.mount.bottom + 0.5 && (!l.dock || l.box.bottom <= l.dock.top + 0.5);
+      // on a touch screen the keyboard is up (a dock that never came is a failure, not a popup clear of it)
+      const inRoom = (l) => !!l?.box && l.box.left >= -0.5 && l.box.right <= l.vw + 0.5 && l.box.top >= l.mount.top - 0.5 && l.box.bottom <= l.mount.bottom + 0.5 && (!touch || !!l.dock) && (!l.dock || l.box.bottom <= l.dock.top + 0.5);
       const five = !!list?.list && list.rows >= 6 && list.shown === 5 && list.whole === 5 && near(list.list.h, 5 * list.rowH, 1.5);
       const footed = !!list?.titleBox && !!list.sw && !!list.list && list.titleBox.top >= list.list.bottom - 0.5 && list.sw.top >= list.list.bottom - 0.5 && list.titleBox.right <= list.sw.left + 0.5 && near(list.sw.right, list.box.right, 8)
         && list.views.join(" ") === "List* Docs" && !!list.title && list.title.says.length > 3 && list.title.italic && list.title.oneLine && /^[^A-Z]/.test(list.title.says);
@@ -453,7 +563,7 @@ const layoutChecks = async (browser) => {
         JSON.stringify({ listed, five, footed, inRoom: inRoom(list), playable, list }));
       // the switch's tip is the app's own hover popup (tooltip.js), its key as the shortcut chip
       await pg.hover('.cm-tooltip-autocomplete .sp-ac-switch [data-view="docs"]');
-      const tipped = await pg.waitForFunction(() => { const t = document.querySelector(".sp-tip"); return !!t && !t.hidden && /Space/.test(t.querySelector(".sp-tip-chip")?.textContent ?? "") && t.textContent; }, null, { timeout: 3000 }).then((h) => h.jsonValue()).catch(() => null);
+      const tipped = await pg.waitForFunction(() => { const t = document.querySelector(".sp-tip"); return !!t && !t.hidden && /Space/.test(t.querySelector(".sp-tip-chip")?.textContent ?? "") && t.textContent; }, null, { timeout: HANG }).then((h) => h.jsonValue(), (e) => { timedOut(e); return null; });
       await tap(pg, '.cm-tooltip-autocomplete .sp-ac-switch [data-view="docs"]');
       await twoFrames(pg);
       const docs = await acLook(pg);
@@ -473,18 +583,27 @@ const layoutChecks = async (browser) => {
     }
     // Typed at a person's pace, key by key, the list goes on being worked out between keys ("pending"), the popup
     // up all the while: it keeps one foot, and its summary is the chosen word's, in lower case ("a loop", not "A loop").
+    // A person's pace is each key once the list for the keys before it has been worked out (CodeMirror does it a
+    // moment after a key, its typing delay): from the second key on, each comes with the popup up and sends it back to
+    // "pending". The key's own change makes the completion pending, so the code saying the key means the status read
+    // with it is that key's.
     {
       await pg.keyboard.press("Escape");
       await pg.evaluate(() => { const ed = window.sonicPi.editor, v = ed.view; ed.setCode(""); v.focus(); });
-      for (const k of "live_") { await pg.keyboard.type(k); await pg.waitForTimeout(250); }
-      await pg.waitForSelector(".cm-tooltip-autocomplete li[aria-selected]", { timeout: 10000 }).catch(timedOut);
+      let keys = "";
+      for (const k of "live_") {
+        keys += k;
+        await pg.keyboard.type(k);
+        await pg.waitForFunction((keys) => { const ed = window.sonicPi.editor; return ed.getCode() === keys && ed.completionStatus() !== "pending"; }, keys, { timeout: HANG }).catch(timedOut);
+      }
+      await pg.waitForSelector(".cm-tooltip-autocomplete li[aria-selected]", { timeout: HANG }).catch(timedOut);
       await twoFrames(pg);
       const typed = await pg.evaluate(() => { const tip = window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete"); return { feet: tip?.querySelectorAll(".sp-ac-foot").length ?? 0, titles: [...(tip?.querySelectorAll(".sp-ac-title") ?? [])].map((t) => t.textContent), chosen: tip?.querySelector("li[aria-selected] .cm-completionLabel")?.textContent }; });
       // a name in a summary keeps its capitals: only the first word is lower-cased
       await pg.keyboard.press("Escape");
       await pg.evaluate(() => { const ed = window.sonicPi.editor, v = ed.view; ed.setCode(""); v.focus(); });
       await pg.keyboard.type("link");
-      await pg.waitForFunction(() => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete li[aria-selected] .cm-completionLabel")?.textContent === "link", null, { timeout: 10000 }).catch(timedOut);
+      await pg.waitForFunction(() => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete li[aria-selected] .cm-completionLabel")?.textContent === "link", null, { timeout: HANG }).catch(timedOut);
       await twoFrames(pg);
       const named = await pg.evaluate(() => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete .sp-ac-title")?.textContent ?? null);
       check(`${where}, the completion list typed key by key: one foot, its summary the chosen word's in lower case but for the names in it`,
@@ -495,28 +614,32 @@ const layoutChecks = async (browser) => {
     // the editor's popups stay under the card that asks for a tap to resume the sound, as they do under a dialog
     await pg.evaluate(() => window.sonicPi.editor.setCode("sleep 0.1"));
     await tap(pg, "#btn-run");   // the engine boots at the first Run
-    const booted = await pg.waitForFunction(() => window.sonicPi.engine?.audioContext?.state === "running", null, { timeout: 60000 }).then(() => true).catch(() => false);
+    const booted = await pg.waitForFunction(() => window.sonicPi.engine?.audioContext?.state === "running", null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
     const listed = await acOpen(pg, "sample :bd_");
     if (booted) await pg.evaluate(() => window.sonicPi.engine.audioContext.suspend());
-    const asked = await pg.waitForSelector("#resume-overlay:not([hidden])", { timeout: 4000 }).then(() => true).catch(() => false);
+    // the card comes as SuperSonic tells the page its audio context was suspended (main.js audioLost)
+    const asked = booted && await pg.waitForSelector("#resume-overlay:not([hidden])", { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
     const tipShown = () => pg.evaluate(() => { const t = window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete"); return !!t && getComputedStyle(t).display !== "none"; });
     const under = await tipShown();
     if (asked) await tap(pg, "#resume-go");
-    await pg.waitForFunction(() => document.getElementById("resume-overlay").hidden, null, { timeout: 15000 }).catch(timedOut);
+    await pg.waitForFunction(() => document.getElementById("resume-overlay").hidden, null, { timeout: HANG }).catch(timedOut);
     const after = await tipShown();
     check(`${where}: the completion list is hidden while the card asks for a tap to resume the sound, and back after it`, booted && listed && asked && !under && after, JSON.stringify({ booted, listed, asked, under, after }));
     await pg.keyboard.press("Escape");
-    // the Info dialog's pages scroll down only: nothing in them is wider than the dialog, with every licence's text open
+    // the Info dialog's pages scroll down only: nothing in them is wider than the dialog, with every licence's text open.
+    // A dialog that never opened fails (its hidden pages measure nothing, which would pass)
     await tap(pg, "#btn-info");
-    await pg.waitForSelector("#about-overlay:not([hidden]) #info-page", { timeout: 10000 }).catch(timedOut);
+    const opened = await pg.waitForSelector("#about-overlay:not([hidden]) #info-page", { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
     const wide = [];
-    for (const key of await pg.evaluate(() => [...document.querySelectorAll("#about-overlay [data-info]")].map((b) => b.dataset.info))) {
-      // each page is fetched when first shown: waited for by the page's own section changing
+    for (const key of opened ? await pg.evaluate(() => [...document.querySelectorAll("#about-overlay [data-info]")].map((b) => b.dataset.info)) : []) {
+      // each page is fetched when first shown: waited for by the page's own section changing. One that never came
+      // fails (the page before it would be measured again in its place)
       const showing = await pg.evaluate((key) => document.querySelector(`#about-overlay [data-info="${key}"]`).classList.contains("active"), key);
       if (!showing) {
         await pg.evaluate(() => { document.getElementById("info-page").firstElementChild.dataset.seen = "1"; });
         await tap(pg, `#about-overlay [data-info="${key}"]`);
-        await pg.waitForFunction(() => { const s = document.getElementById("info-page").firstElementChild; return !!s && !s.dataset.seen && s.querySelectorAll("*").length > 5; }, null, { timeout: 15000 }).catch(timedOut);
+        const loaded = await pg.waitForFunction(() => { const s = document.getElementById("info-page").firstElementChild; return !!s && !s.dataset.seen && s.querySelectorAll("*").length > 5; }, null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
+        if (!loaded) { wide.push({ key, loaded }); continue; }
       }
       const page = await pg.evaluate(() => {
         const p = document.getElementById("info-page"), box = p.getBoundingClientRect();
@@ -528,7 +651,7 @@ const layoutChecks = async (browser) => {
       // (not the page's scrollWidth: a link's glyph that pulses adds to it in WebKit, from inside, and nothing can be scrolled to there)
       if (page.elements < 5 || page.past.length || !["hidden", "clip"].includes(page.overflowX)) wide.push({ key, ...page });
     }
-    check(`${where}: the Info dialog's pages scroll down only, every licence's text open`, wide.length === 0, JSON.stringify(wide));
+    check(`${where}: the Info dialog's pages scroll down only, every licence's text open`, opened && wide.length === 0, JSON.stringify({ opened, wide }));
     check(`${where}: no uncaught errors on the page`, errors.length === 0, errors.slice(0, 3).join(" | "));
     await ctx.close();
   }
@@ -551,7 +674,7 @@ const layoutChecks = async (browser) => {
     await settled(pg);
     const shut = await look();
     await pg.reload();
-    await pg.waitForFunction(() => window.sonicPi?.keys, null, { timeout: 60000 });
+    await pg.waitForFunction(() => window.sonicPi?.keys, null, { timeout: HANG });
     const kept = await look();
     await tap(pg, "#btn-prefs");
     await settled(pg);
@@ -571,7 +694,7 @@ const layoutChecks = async (browser) => {
     {
       const walk = async (code, n) => {
         const listed = await acOpen(pg, code), looks = [await acLook(pg)];
-        for (let i = 1; i < n; i++) { await pg.keyboard.press("ArrowDown"); await pg.waitForFunction((i) => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete > ul")?.children[i]?.hasAttribute("aria-selected"), i, { timeout: 5000 }).catch(timedOut); await twoFrames(pg); await twoFrames(pg); looks.push(await acLook(pg)); }
+        for (let i = 1; i < n; i++) { await pg.keyboard.press("ArrowDown"); await pg.waitForFunction((i) => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete > ul")?.children[i]?.hasAttribute("aria-selected"), i, { timeout: HANG }).catch(timedOut); await twoFrames(pg); await twoFrames(pg); looks.push(await acLook(pg)); }
         return { listed, looks };
       };
       const fns = await walk("play", 4), samples = await walk("sample :bd_", 6);
@@ -611,8 +734,10 @@ const layoutChecks = async (browser) => {
       // One highlight, the pointer's or the keys', whichever moved last. A row the pointer moves onto is lit, alone,
       // and its docs follow; an arrow key moves the highlight from there, the pointer ignored until it moves again; a
       // list that opens under a resting pointer is as if the pointer were not there; Return takes the lit row.
-      const rowAt = (i) => pg.evaluate((i) => { const r = window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete > ul").children[i].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, i);
-      const selectedIs = (i) => pg.waitForFunction((i) => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete > ul")?.children[i]?.hasAttribute("aria-selected"), i, { timeout: 5000 }).then(() => true).catch(() => false);
+      // a row's centre in whole pixels, so a mousemove sent there in the page (below) is where the pointer is, exactly
+      const rowAt = (i) => pg.evaluate((i) => { const r = window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete > ul").children[i].getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; }, i);
+      // a pointed row's selection, and its docs, follow a moment after the pointer stops on it (completion/cm.js INTENT)
+      const selectedIs = (i) => pg.waitForFunction((i) => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete > ul")?.children[i]?.hasAttribute("aria-selected"), i, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
       await pg.mouse.move(5, 5);
       await acOpen(pg, "sample :bd_");
       const unpointed = await acLook(pg);
@@ -627,17 +752,29 @@ const layoutChecks = async (browser) => {
       const keyed = await selectedIs(4);
       const afterKey = await acLook(pg);
       await acOpen(pg, "sample :bd_");   // a new list, the pointer where it was: over a row, and still
-      await pg.waitForTimeout(300);      // longer than the wait before a pointed row's docs follow
+      // What a browser sends when what lies under a pointer that has not moved changes (a list opening there): a
+      // mousemove where the pointer already is. Sent here rather than waited for, as when the browser sends its own
+      // is its own affair. The popup takes it for no move (completion/cm.js moved: the pointer where it last was), and
+      // only a row it points at is ever followed (point marks the row .sp-ac-point at once, then starts the wait), so
+      // what is lit straight after is what stays.
+      const restPointed = await pg.evaluate(({ x, y }) => {
+        const root = window.sonicPi.editor.view.root;
+        root.elementFromPoint(x, y)?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, composed: true, clientX: x, clientY: y }));
+        return !!root.querySelector(".sp-ac-point");
+      }, at3);
       const resting = await acLook(pg);
       const at2 = await rowAt(2);
       await pg.mouse.move(at2.x - 3, at2.y - 2);
       await pg.mouse.move(at2.x, at2.y);
+      // Return once the pointed row is followed: CodeMirror takes no row in a list's first 75 ms (Return is a new line
+      // then), and the follow comes a little later than that after a move made once the list was up
+      const followed2 = await selectedIs(2);
       await pg.keyboard.press("Enter");
       const took = await pg.evaluate(() => window.sonicPi.editor.getCode().trim());
       check("a wide page: a completion row the pointer moves onto is the one lit row and its docs follow; an arrow key moves the highlight on from it; a list opening under a resting pointer keeps its first row; Return takes the lit row",
         unpointed?.lit.join() === "0" && pointed?.lit.join() === "3" && followed && docsOf3?.lit.join() === "3" && !!docsOf3.paneText && docsOf3.paneText !== unpointed.paneText
-          && keyed && afterKey?.lit.join() === "4" && resting?.selected === 0 && resting.lit.join() === "0" && took === `sample ${resting.labels[2]}`,
-        JSON.stringify({ pointed: pointed && { lit: pointed.lit, selected: pointed.selected }, followed, docsOf3: docsOf3 && { lit: docsOf3.lit, title: docsOf3.paneTitle?.says }, keyed, afterKey: afterKey?.lit, resting: resting && { selected: resting.selected, lit: resting.lit }, took, want: resting && `sample ${resting.labels[2]}` }));
+          && keyed && afterKey?.lit.join() === "4" && !restPointed && resting?.selected === 0 && resting.lit.join() === "0" && followed2 && took === `sample ${resting.labels[2]}`,
+        JSON.stringify({ pointed: pointed && { lit: pointed.lit, selected: pointed.selected }, followed, docsOf3: docsOf3 && { lit: docsOf3.lit, title: docsOf3.paneTitle?.says }, keyed, afterKey: afterKey?.lit, restPointed, resting: resting && { selected: resting.selected, lit: resting.lit }, followed2, took, want: resting && `sample ${resting.labels[2]}` }));
     }
     // made narrow and wide again, the metronome goes under the code and back to the side column
     await pg.setViewportSize({ width: 600, height: 700 });
@@ -657,20 +794,31 @@ const layoutChecks = async (browser) => {
         return { main: look(document.getElementById("scope-canvas")), loop: look(window.sonicPi.editor.view.root.querySelector(".sp-loop-scope")) };
       });
       const run = async (code) => { await pg.evaluate((code) => window.sonicPi.editor.setCode(code), code); await tap(pg, "#btn-run"); };
-      const hasLoopScope = () => pg.waitForFunction(() => !!window.sonicPi.editor.view.root.querySelector(".sp-loop-scope"), null, { timeout: 30000 }).catch(timedOut);
+      const hasLoopScope = () => pg.waitForFunction(() => !!window.sonicPi.editor.view.root.querySelector(".sp-loop-scope"), null, { timeout: HANG }).catch(timedOut);
       await run("live_loop :quiet do\n  sleep 1\nend");
       await hasLoopScope();
-      await pg.waitForTimeout(2500);
+      // Two more turns of a loop that only sleeps, its scope painted, and a frame drawn after. It sends the engine
+      // nothing to be heard, so a scope could only say "on" by taking a loop that runs for sound, which it would say at
+      // its first paint (loopscope.js sayHeard, called as each paint begins). A turn is the cue the loop sends each time
+      // round (the runtime's __live_loop_cue, /live_loop/quiet): a row in the cues pane, drawn whether or not the pane
+      // is shown (main.js paintPanes).
+      const from = await pg.evaluate(() => [...document.getElementById("cues").shadowRoot.querySelectorAll(".cue-path")].filter((p) => p.textContent === "/live_loop/quiet").length);
+      const turned = await pg.waitForFunction((from) => [...document.getElementById("cues").shadowRoot.querySelectorAll(".cue-path")].filter((p) => p.textContent === "/live_loop/quiet").length >= from + 2
+        && !!window.sonicPi.editor.view.root.querySelector(".sp-loop-scope[data-painted]"), from, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });   // not turning is no proof of silence
+      await twoFrames(pg);
       const silent = await scopes();
+      // the scopes say "on" in the first frame they have sound to show (loopscope.js sayHeard)
       await run("live_loop :quiet do\n  play 60, release: 3\n  sleep 1\nend");
-      await pg.waitForTimeout(800);
+      await pg.waitForFunction(() => document.getElementById("scope-canvas")?.dataset.sound === "on" && window.sonicPi.editor.view.root.querySelector(".sp-loop-scope")?.dataset.sound === "on", null, { timeout: HANG }).catch(timedOut);
       const playing = await scopes();
+      // and "off" once silent for a while after the stop, on a timer of the page's own (loopscope.js SILENT_HOLD_MS):
+      // that it comes is checked here, not how long it takes
       await tap(pg, "#btn-stop");
-      await pg.waitForTimeout(5000);
+      await pg.waitForFunction(() => document.getElementById("scope-canvas")?.dataset.sound === "off", null, { timeout: HANG }).catch(timedOut);
       const stopped = await scopes();
       const faded = (l) => !!l && l.sound === "off" && l.opacity === 0, shown = (l) => !!l && l.sound === "on" && l.opacity === 1;
       check("a wide page: the main scope and a live loop's scope fade out with no sound (a loop that only sleeps is none), are back while there is sound, and fade out again once it stops",
-        faded(silent.main) && faded(silent.loop) && shown(playing.main) && shown(playing.loop) && faded(stopped.main), JSON.stringify({ silent, playing, stopped }));
+        turned && faded(silent.main) && faded(silent.loop) && shown(playing.main) && shown(playing.loop) && faded(stopped.main), JSON.stringify({ turned, silent, playing, stopped }));
     }
     check("a wide page: no uncaught errors on the page", errors.length === 0, errors.slice(0, 3).join(" | "));
     await ctx.close();
@@ -728,13 +876,13 @@ const paneChecks = async (browser) => {
     await openPane(pg, "insight");
     const pauseLook = () => pg.evaluate(() => {
       const root = document.getElementById("insight-pane").shadowRoot, pause = root.querySelector(".insight-pause"), views = root.querySelector(".insight-views"), clearBtn = root.querySelector(".insight-clear");
+      for (const a of pause.getAnimations()) a.finish();   // its colour as it ends, not part way through changing
       const clear = (c) => c === "rgba(0, 0, 0, 0)" || c === "transparent", ps = getComputedStyle(pause), cs = getComputedStyle(clearBtn);
       return { h: pause.parentElement.getBoundingClientRect().height, views: views.getBoundingClientRect().height, filled: !clear(ps.backgroundColor) && ps.backgroundColor === getComputedStyle(views.querySelector("button.active")).backgroundColor, pressed: pause.getAttribute("aria-pressed"),
         clearInTrack: !!clearBtn.closest(".seg"), clearQuiet: clear(cs.borderTopColor) && clear(cs.backgroundColor) && !!clearBtn.querySelector("svg.tb-icon") && clearBtn.textContent.trim() === "" && clearBtn.title !== "" };   // the icon there, not measured: the pane opens on the tree, where Clear is hidden
     });
     const off = await pauseLook();
     await pg.evaluate(() => document.getElementById("insight-pane").shadowRoot.querySelector(".insight-pause").click());
-    await pg.waitForFunction(() => { const b = document.getElementById("insight-pane").shadowRoot.querySelector(".insight-pause"); return b.getAnimations().length === 0; }, null, { timeout: 3000 }).catch(timedOut);   // its colour has finished changing
     const on = await pauseLook();
     await pg.evaluate(() => document.getElementById("insight-pane").shadowRoot.querySelector(".insight-pause").click());
     check(`${where}: Pause is a toggle the height of the Threads views beside it, lit only while it holds; Clear is a quiet icon, not part of a switch`,
@@ -756,12 +904,13 @@ const paneChecks = async (browser) => {
     const debugLook = () => pg.evaluate(() => {
       const pane = document.getElementById("debug-pane"), shown = (el) => { const r = el?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? { top: r.top, bottom: r.bottom, h: r.height } : null; };
       const metrics = pane.querySelector("clockwork-metrics"), cards = [...metrics.children].filter((c) => c.getBoundingClientRect().width > 0);
-      return { tabs: shown(pane.querySelector(".debug-tabs")), names: [...pane.querySelectorAll(".debug-tabs button")].map((b) => `${b.textContent}${b.classList.contains("active") ? "*" : ""}`), numbers: shown(metrics) ?? shown(pane.querySelector(".debug-idle")), messages: shown(pane.querySelector(".debug-logs")), pane: shown(pane),
+      return { tabs: shown(pane.querySelector(".debug-tabs")), names: [...pane.querySelectorAll(".debug-tabs button")].map((b) => `${b.textContent}${b.classList.contains("active") ? "*" : ""}`), numbers: shown(metrics) ?? shown(pane.querySelector(".debug-idle")), metrics: shown(metrics), messages: shown(pane.querySelector(".debug-logs")), pane: shown(pane),
         columns: new Set(cards.map((c) => Math.round(c.getBoundingClientRect().left))).size, cards: cards.length };
     });
     await pg.evaluate(() => window.sonicPi.editor.setCode("sleep 0.1"));
     await tap(pg, "#btn-run");
-    await pg.waitForFunction(() => !document.querySelector("#debug-pane clockwork-metrics").hidden, null, { timeout: 30000 }).catch(() => {});
+    // the metrics show once the engine is up and SuperSonic's metrics module has loaded (main.js showDebug)
+    await pg.waitForFunction(() => !document.querySelector("#debug-pane clockwork-metrics").hidden, null, { timeout: HANG }).catch(timedOut);
     await settled(pg);
     const numbers = await debugLook();
     if (narrow) {
@@ -770,11 +919,11 @@ const paneChecks = async (browser) => {
       await tap(pg, '#debug-pane .debug-tabs [data-debug="metrics"]'); await settled(pg);
       const back = await debugLook();
       check(`${where}: the Debug pane shows its metrics and its messages one at a time, picked by a Metrics | Messages switch, each with the whole pane; the metrics' cards are two to a row`,
-        !!numbers.tabs && numbers.names.join(" ") === "Metrics* Messages" && !!numbers.numbers && !numbers.messages && numbers.columns === 2 && numbers.cards >= 4
+        !!numbers.tabs && numbers.names.join(" ") === "Metrics* Messages" && !!numbers.metrics && !numbers.messages && numbers.columns === 2 && numbers.cards >= 4
           && messages.names.join(" ") === "Metrics Messages*" && !messages.numbers && !!messages.messages && messages.messages.h >= messages.pane.h - messages.tabs.h - 40 && !!back.numbers && !back.messages,
         JSON.stringify({ numbers, messages, back: { numbers: !!back.numbers, messages: !!back.messages } }));
     } else {
-      check(`${where}: the Debug pane shows its metrics and its messages together, with no switch between them`, !numbers.tabs && !!numbers.numbers && !!numbers.messages, JSON.stringify(numbers));
+      check(`${where}: the Debug pane shows its metrics and its messages together, with no switch between them`, !numbers.tabs && !!numbers.metrics && !!numbers.messages, JSON.stringify(numbers));   // the metrics, not the note shown before they come
     }
     check(`${where}, the panes' controls: no uncaught errors on the page`, errors.length === 0, errors.slice(0, 3).join(" | "));
     await ctx.close();
@@ -790,7 +939,7 @@ const paneChecks = async (browser) => {
 const docsChecks = async (browser) => {
   const { ctx, pg, errors } = await appPage(browser, { ...devices["iPhone 15"] });
   await openPane(pg, "docs");
-  await pg.waitForFunction(() => window.sonicPi.docs(), null, { timeout: 30000 });
+  await pg.waitForFunction(() => window.sonicPi.docs(), null, { timeout: HANG });
   const show = async (section, key) => { await pg.evaluate(([section, key]) => window.sonicPi.docs().show(section, key), [section, key]); await settled(pg); };
   const langLook = () => pg.evaluate(() => {
     const pane = document.getElementById("docs-pane"), art = pane.querySelector("article.sp-doc"), vis = (el) => { const r = el?.getBoundingClientRect(); return !!r && r.width > 2 && r.height > 2; };
@@ -807,7 +956,7 @@ const docsChecks = async (browser) => {
       && withUsage.picker === "play" && !!withUsage.usage && withUsage.usage !== "play", JSON.stringify({ bare, withUsage }));
   // samples: a row is the sample's name, whole, the part every name shares dimmed; Insert a round plus at its end
   await pg.evaluate(() => [...document.querySelectorAll("#docs-pane .docs-tabs button")].find((b) => /samples/i.test(b.textContent)).click());
-  await pg.waitForSelector("#docs-pane .sample-row", { timeout: 10000 }).catch(timedOut);
+  await pg.waitForSelector("#docs-pane .sample-row", { timeout: HANG }).catch(timedOut);
   await settled(pg);
   const rows = await pg.evaluate(() => {
     const rows = [...document.querySelectorAll("#docs-pane .sample-row")];
@@ -825,7 +974,7 @@ const docsChecks = async (browser) => {
   await settled(pg);
   const lineBox = await pg.evaluate(() => { const v = window.sonicPi.editor.view, l = v.state.doc.line(5), a = v.coordsAtPos(l.from + 12); return { x: a.left, y: (a.top + a.bottom) / 2 }; });
   await pg.touchscreen.tap(lineBox.x, lineBox.y);
-  const typing = await pg.waitForFunction(() => document.body.classList.contains("kbd-open"), null, { timeout: 5000 }).then(() => true).catch(() => false);
+  const typing = await pg.waitForFunction(() => document.body.classList.contains("kbd-open"), null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
   await settled(pg);
   const keyed = await pg.evaluate(() => { const v = window.sonicPi.editor.view, head = v.state.selection.main.head, line = v.state.doc.lineAt(head), hide = document.querySelector('#code-keyboard .hg-button[data-skbtn="{hide}"]')?.getBoundingClientRect();
     return { line: line.number, mid: head > line.from && head < line.to, pane: document.body.dataset.drawer, panel: getComputedStyle(document.getElementById("drawer")).display !== "none", hide: hide && hide.width > 0 ? { x: hide.left + hide.width / 2, y: hide.top + hide.height / 2 } : null }; });
@@ -846,13 +995,13 @@ const docsChecks = async (browser) => {
   await settled(pg);
   const again = await pg.evaluate(() => { const v = window.sonicPi.editor.view, a = v.coordsAtPos(v.state.doc.line(2).from + 3); return { x: a.left, y: (a.top + a.bottom) / 2 }; });
   await pg.touchscreen.tap(again.x, again.y);
-  const up = await pg.waitForFunction(() => document.body.classList.contains("kbd-open"), null, { timeout: 5000 }).then(() => true).catch(() => false);
+  const up = await pg.waitForFunction(() => document.body.classList.contains("kbd-open"), null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
   check("a phone, no panel open: a tap in the code brings the code keyboard up", up);
   await pg.evaluate(() => window.sonicPi.keyboard.close());
   // opts: a line each until tapped; the synth's name is not said again in its card's head
   await openPane(pg, "docs");
   await pg.evaluate(() => [...document.querySelectorAll("#docs-pane .docs-tabs button")].find((b) => /synths/i.test(b.textContent)).click());
-  await pg.waitForSelector("#docs-pane .opt-card", { timeout: 10000 }).catch(timedOut);
+  await pg.waitForSelector("#docs-pane .opt-card", { timeout: HANG }).catch(timedOut);
   await settled(pg);
   const optLook = () => pg.evaluate(() => { const cards = [...document.querySelectorAll("#docs-pane .opt-card")], title = document.querySelector("#docs-pane .qs-card-title")?.getBoundingClientRect();
     return { n: cards.length, tallest: Math.max(...cards.map((c) => c.getBoundingClientRect().height)), first: cards[0].getBoundingClientRect().height, sameRow: (() => { const n = cards[0].querySelector(".opt-name").getBoundingClientRect(), d = cards[0].querySelector(".opt-default").getBoundingClientRect(); return Math.abs(n.top - d.top) < 8; })(), cardTitle: !!title && title.width > 2 && title.height > 2 }; });
@@ -901,9 +1050,9 @@ const insertDragChecks = async (browser) => {
   const CODE = "# one\n# two\n# three\n# four\n# five\n# six\n";
   const { ctx, pg, errors } = await appPage(browser, { ...devices["iPhone 15"] });
   await openPane(pg, "docs");
-  await pg.waitForFunction(() => window.sonicPi.docs(), null, { timeout: 30000 });
+  await pg.waitForFunction(() => window.sonicPi.docs(), null, { timeout: HANG });
   await pg.evaluate(() => [...document.querySelectorAll("#docs-pane .docs-tabs button")].find((b) => /samples/i.test(b.textContent)).click());
-  await pg.waitForSelector("#docs-pane .sample-row", { timeout: 10000 }).catch(timedOut);
+  await pg.waitForSelector("#docs-pane .sample-row", { timeout: HANG }).catch(timedOut);
   // the code as it starts each case, the caret in the middle of line 4 and the code not focused
   const setCode = (code) => pg.evaluate((code) => { const ed = window.sonicPi.editor, v = ed.view; ed.setCode(code); v.dispatch({ selection: { anchor: v.state.doc.line(4).from + 2 } }); v.contentDOM.blur(); v.scrollDOM.scrollTop = 0; }, code);
   const lines = () => pg.evaluate(() => window.sonicPi.editor.view.state.doc.toString().split("\n"));
@@ -966,7 +1115,7 @@ const insertDragChecks = async (browser) => {
   const cameIn = await scrolled();
   await pg.mouse.move(gap.x, (gap.top + gap.bottom) / 2, { steps: 4 });
   await pg.mouse.move(gap.x, gap.bottom - 8, { steps: 4 });
-  const edged = await pg.waitForFunction(() => window.sonicPi.editor.view.scrollDOM.scrollTop > 40, null, { timeout: 5000 }).then(() => true).catch(() => false);
+  const edged = await pg.waitForFunction(() => window.sonicPi.editor.view.scrollDOM.scrollTop > 40, null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
   await pg.keyboard.press("Escape"); await pg.mouse.up(); await twoFrames(pg);
   check("a phone, Insert dragged with a mouse to the code's bottom edge: coming in over it the code stays still; brought back to it from inside, the code scrolls",
     cameIn === 0 && edged, JSON.stringify({ cameIn, edged, now: await scrolled() }));
@@ -1023,8 +1172,9 @@ const insertDragChecks = async (browser) => {
     const swiping = await look();
     await touch("touchEnd");
     await pg.clock.runFor(400);
-    let swipeTo = swipeFrom;
-    for (let i = 0; i < 30 && swipeTo <= swipeFrom; i++) { await new Promise((r) => setTimeout(r, 100)); swipeTo = await listScroll(); }   // the scroll is the compositor's: real time
+    // the scroll is the compositor's, which the page's clock does not hold: asked from here until it has moved (no page
+    // given to until: its frames are held by the page's clock too)
+    const swipeTo = (await until(async () => { const s = await listScroll(); return s > swipeFrom ? s : 0; })) || await listScroll();
     const swiped = await lines();
     check("a phone, a swipe that starts on Insert scrolls the list, and picks nothing up or puts anything in",
       !swiping.lifted && !swiping.left && swipeTo > swipeFrom && swiped.join("\n") === CODE, JSON.stringify({ swiping, swipeFrom, swipeTo, swiped }));
@@ -1040,12 +1190,13 @@ const insertDragChecks = async (browser) => {
 const cardChecks = async (browser) => {
   const { ctx, pg, errors } = await appPage(browser, { ...devices["iPhone 15"] });
   await openPane(pg, "docs");
-  await pg.waitForFunction(() => window.sonicPi.docs(), null, { timeout: 30000 });
+  await pg.waitForFunction(() => window.sonicPi.docs(), null, { timeout: HANG });
   const faceLook = () => pg.evaluate(() => {
     const face = document.querySelector(".pg-card.fullscreen .pg-face") ?? document.querySelector("#docs-pane .pg-face"), card = face.getBoundingClientRect(), shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
     const out = (sel) => [...face.querySelectorAll(sel)].filter(shown).filter((e) => { const r = e.getBoundingClientRect(); return r.left < card.left - 1 || r.right > card.right + 1; }).map((e) => e.className.split(" ")[0]);
     const dials = [...face.querySelectorAll(".dial")].filter(shown), row = (sel) => { const e = [...face.querySelectorAll(sel)].find(shown); const r = e?.getBoundingClientRect(); return r ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right } : null; };
     const view = face.closest(".qs-card")?.querySelector(".pg-view") ?? document.querySelector(".pg-view");
+    for (const a of view?.getAnimations({ subtree: true }) ?? []) a.finish();   // Basic | All lit as it ends, not part way through changing
     return { basic: face.classList.contains("basic"), w: card.width, outside: out(".dial, .pg-region, .pg-universal, .pg-group, .pg-inputs, .pg-fx-on, .pg-keys, .pg-piano"),
       cut: dials.filter((d) => { const l = d.querySelector(".dial-label"); return l && l.scrollWidth > l.clientWidth + 1; }).map((d) => d.querySelector(".dial-label").textContent),
       cutNames: [...face.querySelectorAll(".pg-group-name, .pg-module-name")].filter(shown).filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent),
@@ -1058,7 +1209,7 @@ const cardChecks = async (browser) => {
   const faces = {};
   for (const [section, key] of [["synths", "bass_foundation"], ["fx", "echo"], ["fx", "bitcrusher"], ["fx", "autotuner"]]) {
     await pg.evaluate(([section, key]) => window.sonicPi.docs().show(section, key), [section, key]);
-    await pg.waitForSelector("#docs-pane .pg-face .dial", { timeout: 10000 }).catch(timedOut);
+    await pg.waitForSelector("#docs-pane .pg-face .dial", { timeout: HANG }).catch(timedOut);
     await settled(pg);
     faces[key] = await faceLook();
   }
@@ -1073,9 +1224,8 @@ const cardChecks = async (browser) => {
   await settled(pg);
   const basic = await faceLook();
   await pg.evaluate(() => document.querySelector("#docs-pane .pg-view").click());
-  await pg.waitForSelector(".pg-face.fullscreen", { timeout: 5000 }).catch(timedOut);
+  await pg.waitForSelector(".pg-face.fullscreen", { timeout: HANG }).catch(timedOut);
   await settled(pg);
-  await pg.waitForFunction(() => document.querySelector(".pg-view").getAnimations({ subtree: true }).length === 0, null, { timeout: 3000 }).catch(timedOut);
   const all = await faceLook();
   check("a phone, a card's faces: Basic | All, the one showing lit, and a press changes face", basic.view?.names.join(" ") === "Basic* All" && basic.view.checked === "true" && !all.basic && all.view?.names.join(" ") === "Basic All*" && all.view.checked === "false", JSON.stringify({ basic: basic.view, all: all.view }));
   check("a phone, an FX's All face: nothing hangs out of the screen, every group's and dial's name is whole, each number under its ring, and In runs across the top",
@@ -1113,6 +1263,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (ONLY === "cards") { await cardChecks(browser); continue; }
     // ── the app ──
     const page = await browser.newPage({ ...HTTPS, viewport: { width: 1400, height: 900 } });
+    page.setDefaultTimeout(HANG);   // its clicks, gotos and locators wait on the one hang guard
     if (CPU_THROTTLE > 1 && name === "chromium") {
       const cdp = await page.context().newCDPSession(page);
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU_THROTTLE });
@@ -1134,7 +1285,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // page below checks it)
     await page.addInitScript(() => { try { localStorage.clear(); localStorage.setItem("sp-help-seen", "true"); localStorage.setItem("sp-flight", "true"); } catch {} });   // the recorder on: the checks read it (it is off by default)
     await page.goto(BASE + "#app");   // the site lands over the editor; the checks are the editor's
-    await page.waitForFunction(() => /ready|Error/.test(document.getElementById("status-engine").textContent), null, { timeout: 60000 });
+    await page.waitForFunction(() => /ready|Error/.test(document.getElementById("status-engine").textContent), null, { timeout: HANG });
     // the runtime says its version as it loads, in the Logs pane (the status line only says it is ready)
     const runtimeSaid = await page.evaluate(() => [...document.querySelectorAll("#logs-list, #pane-logs")].map((n) => n.textContent).join(" "));
     const versions = await page.locator("#info-versions").textContent();   // the corner says which Sonic Pi this is
@@ -1176,7 +1327,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
 
     // highlighting: native's lexer keys. A cleared buffer has none of them in it, so the code is put there first
     await setCode("live_loop :beat do    # a comment\n  sample :bd_haus, amp: 2\n  sleep 1\nend");
-    await page.waitForSelector("#editor-mount .cm-content .sp-keyword", { timeout: 5000 });   // the buffer's, in its shadow root: not a card's
+    await page.waitForSelector("#editor-mount .cm-content .sp-keyword", { timeout: HANG });   // the buffer's, in its shadow root: not a card's
     const colours = await page.evaluate(() => {
       const get = (sel) => getComputedStyle(window.sonicPi.editor.view.root.querySelector(sel)).color;   // in the editor's shadow root
       return { keyword: get(".cm-content .sp-keyword"), symbol: get(".cm-content .sp-symbol"), number: get(".cm-content .sp-number"), comment: get(".cm-content .sp-comment") };
@@ -1187,34 +1338,44 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await setCode("");
     await caretToEnd();
     await page.keyboard.type("sample ");
-    await page.waitForSelector(".cm-tooltip-autocomplete li", { timeout: 5000 }).catch(timedOut);
+    await page.waitForSelector(".cm-tooltip-autocomplete li", { timeout: HANG }).catch(timedOut);
     const sampleRows = await page.locator(".cm-tooltip-autocomplete li").allTextContents();
     check("after sample the popup offers samples", sampleRows.some((t) => t.startsWith(":bd_haus")), `${sampleRows.length} rows`);
     // each step waits for what it expects, not a while: CodeMirror opens the popup on a timer after a key, which a
     // busy moment in the page (a load landing) holds back, and a fixed 200 ms read nothing then. A wrong answer never
-    // shows, and the read after the wait says what did
+    // shows, and the read after the wait says what did. Not a popup kept up, greyed, while the list for the latest key
+    // is still being worked out (CodeMirror's cm-tooltip-autocomplete-disabled): its rows are the keys before's
     const popupShows = (pattern, { first = false } = {}) => page.waitForFunction(({ pattern, first }) => {
-      const rows = [...window.sonicPi.editor.view.root.querySelectorAll(".cm-tooltip-autocomplete li")].map((li) => li.textContent);
+      const tip = window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete");
+      if (!tip || tip.classList.contains("cm-tooltip-autocomplete-disabled")) return false;
+      const rows = [...tip.querySelectorAll("li")].map((li) => li.textContent);
       return (first ? rows.slice(0, 1) : rows).some((t) => new RegExp(pattern).test(t));
-    }, { pattern, first }, { timeout: 5000 }).catch(() => {});
+    }, { pattern, first }, { timeout: HANG }).catch(timedOut);
+    // Tab takes the chosen row into the code, but CodeMirror takes none in a list's first 75 ms, and the editor then
+    // tries again a moment later (editor.js Tab): what comes next waits for the row to be in the code, so it is not
+    // typed in first
+    const tabbedIn = (pattern) => page.waitForFunction((pattern) => new RegExp(pattern).test(window.sonicPi.editor.getCode()), pattern, { timeout: HANG }).catch(timedOut);
     await page.keyboard.type("amb_dr");
     await popupShows("^:ambi_drone", { first: true });
     const fuzzy = await page.locator(".cm-tooltip-autocomplete li").first().textContent();
     check("the popup ranks fuzzily, as native does", fuzzy.startsWith(":ambi_drone"), fuzzy);
     await page.keyboard.press("Tab");
+    await tabbedIn("^sample :ambi_drone\\w*$");
     await page.keyboard.type(", ");
     await popupShows("^rate:");
     const optRows = await page.locator(".cm-tooltip-autocomplete li").allTextContents();
     check("after a sample and a comma the popup offers sample opts", optRows.some((t) => t.startsWith("rate:")), `${optRows.length} rows`);
     await page.keyboard.type("amp");
-    await page.waitForFunction(() => /^amp:/.test(window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete li")?.textContent ?? ""), null, { timeout: 3000 }).catch(timedOut);
+    await popupShows("^amp:", { first: true });
     await page.keyboard.press("Tab");
+    await tabbedIn(", amp: $");
     await popupShows("^\\d", { first: true });
     const range = await page.locator(".cm-tooltip-autocomplete li").first().textContent().catch(() => "");
     const rangeCode = await page.evaluate(() => window.sonicPi.editor.getCode());
     check("a ranged opt offers its default", /^\d/.test(range), `${range} · buffer: ${JSON.stringify(rangeCode)}`);
     await page.keyboard.press("Tab");
-    await page.waitForSelector(".sp-slider", { timeout: 3000 }).catch(timedOut);
+    await tabbedIn(", amp: [\\d.]+$");
+    await page.waitForSelector(".sp-slider", { timeout: HANG }).catch(timedOut);
     const slider = page.locator(".sp-slider input");
     const hasSlider = await slider.count();
     let slid = "";
@@ -1226,22 +1387,28 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // Escape and Ctrl-G put it away, and it stays away while the caret stays on that value
     await page.evaluate(() => window.sonicPi.editor.view.focus());
     await page.keyboard.press("Escape");
-    await page.waitForFunction(() => !window.sonicPi.editor.view.root.querySelector(".sp-slider"), null, { timeout: 30000 }).catch(timedOut);
+    await page.waitForFunction(() => !window.sonicPi.editor.view.root.querySelector(".sp-slider"), null, { timeout: HANG }).catch(timedOut);
     const gone = await page.evaluate(() => !window.sonicPi.editor.view.root.querySelector(".sp-slider"));
+    // whether the slider comes back is settled in the change that moves the caret (completion/cm.js sliderField), its
+    // popup made, or not, in that same update: looked at once the caret has moved
+    const head = await page.evaluate(() => window.sonicPi.editor.view.state.selection.main.head);
     await page.keyboard.press("ArrowLeft");
-    await page.waitForTimeout(150);
+    await page.waitForFunction((head) => window.sonicPi.editor.view.state.selection.main.head !== head, head, { timeout: HANG }).catch(timedOut);
     const stays = await page.evaluate(() => !window.sonicPi.editor.view.root.querySelector(".sp-slider"));
     check("Escape puts the value's slider away, and it stays away on that value", hasSlider && gone && stays, `${gone} ${stays}`);
     // Return after `end` starts a new line. `end` is a complete word, as native has it (SonicPiScintilla::updateCompletion,
     // kRubyKeywords), so no list opens on it. Before, the list matched the letters inside osc_send and Return took it.
-    // CodeMirror opens a list within its typing delay (100 ms), so waiting 1.5 s for one that never comes is the bound.
+    // CodeMirror works out whether a list opens a moment after the last key (its typing delay), the completion
+    // "pending" from the key's own change until then: Return is pressed once it no longer is, so a list that wrongly
+    // opened would be up by then.
     await setCode("");
     await caretToEnd();
     await page.keyboard.type("end");
-    await page.waitForSelector(".cm-tooltip-autocomplete li", { timeout: 1500 }).catch(() => {});
+    await page.waitForFunction(() => { const ed = window.sonicPi.editor; return ed.getCode() === "end" && ed.completionStatus() !== "pending"; }, null, { timeout: HANG }).catch(timedOut);
+    const listOnEnd = await page.evaluate(() => !!window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete"));
     await page.keyboard.press("Enter");
     const afterEnd = await page.evaluate(() => window.sonicPi.editor.getCode());
-    check("Return after end starts a new line rather than completing it to osc_send", afterEnd.startsWith("end\n") && !afterEnd.includes("osc_send"), JSON.stringify(afterEnd));
+    check("Return after end starts a new line rather than completing it to osc_send", !listOnEnd && afterEnd.startsWith("end\n") && !afterEnd.includes("osc_send"), JSON.stringify({ listOnEnd, afterEnd }));
     // A word taken in front of other text keeps that text: `sam|foo` and a function's name give the name and then foo,
     // the caret between them, as v4's editor did. v5 took foo away with it (completion/context.js keepsRestOfWord)
     await setCode("foo");
@@ -1249,13 +1416,13 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await page.keyboard.type("sam");
     await popupShows("^sample", { first: true });
     await page.keyboard.press("Tab");
-    await page.waitForFunction(() => /^sample\w*foo$/.test(window.sonicPi.editor.getCode())).catch(timedOut);
+    await tabbedIn("^sample\\w*foo$");
     const keptRest = await page.evaluate(() => { const ed = window.sonicPi.editor; return { code: ed.getCode(), caret: ed.view.state.selection.main.head }; });
     check("a word taken in front of other text keeps that text, the caret between them", /^sample\w*foo$/.test(keptRest.code) && keptRest.caret === keptRest.code.length - 3, JSON.stringify(keptRest));
     await setCode("use_synth :prophet\nplay 60, ");
     await caretToEnd();
     await page.keyboard.type("res");
-    await page.waitForFunction(() => [...window.sonicPi.editor.view.root.querySelectorAll(".cm-tooltip-autocomplete li")].some((li) => li.textContent.startsWith("res:")), null, { timeout: 3000 }).catch(timedOut);
+    await popupShows("^res:");   // a list worked out for "res", so the arrows below move in it (completion/cm.js moveCompletion: an active list only)
     const synthOpts = await page.locator(".cm-tooltip-autocomplete li").allTextContents();
     check("play offers the current synth's opts", synthOpts.some((t) => t.startsWith("res:")), `${synthOpts.length} rows`);
     // a screen reader, as native: the list is not in the accessibility tree (the code keeps the reader), and each
@@ -1263,7 +1430,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await page.evaluate(() => { window.__said = []; new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.parentElement?.closest?.("[aria-live=assertive]")) window.__said.push(n.textContent); }))).observe(document.body, { childList: true, subtree: true }); });
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowDown");
-    await page.waitForFunction(() => (window.__said ?? []).length >= 1, null, { timeout: 30000 }).catch(timedOut);
+    await page.waitForFunction(() => (window.__said ?? []).length >= 1, null, { timeout: HANG }).catch(timedOut);
     const speech = await page.evaluate(() => ({ said: window.__said, hidden: window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete")?.getAttribute("aria-hidden"), combobox: window.sonicPi.editor.view.contentDOM.hasAttribute("aria-activedescendant") }));
     check("the completion list speaks each move (name, kind, summary, place), silent at its ends, out of the accessibility tree",
       speech.said.length === 1 && / 2 of \d+$/.test(speech.said[0]) && speech.said[0].split(", ").length >= 3 && speech.hidden === "true" && !speech.combobox, JSON.stringify(speech));
@@ -1272,7 +1439,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await caretToEnd();
     await page.keyboard.type("play ");
     // a list that is all notes gets native's NotePiano: one keyboard under the rows, in the popup itself, not in a row's detail pane
-    await page.waitForSelector(".cm-tooltip-autocomplete .sp-cpiano .sp-piano", { timeout: 3000 }).catch(timedOut);
+    await page.waitForSelector(".cm-tooltip-autocomplete .sp-cpiano .sp-piano", { timeout: HANG }).catch(timedOut);
     check("play offers notes with a piano", (await page.locator(".cm-tooltip-autocomplete .sp-cpiano .sp-piano").count()) === 1);
     await page.keyboard.press("Escape");
 
@@ -1284,7 +1451,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // data-sound set once as the sound starts, and kept while the loops play).
     await page.waitForFunction(() => { const t = document.getElementById("status-jobs").title; return /:kick/.test(t) && /:hat/.test(t) && document.body.classList.contains("sounding")
       && document.querySelector("#editor-mount").shadowRoot.querySelectorAll(".sp-loop-scope[data-painted]").length >= 2
-      && document.getElementById("scope-canvas")?.dataset.sound === "on"; }, null, { timeout: 90000 }).catch(timedOut);
+      && document.getElementById("scope-canvas")?.dataset.sound === "on"; }, null, { timeout: HANG }).catch(timedOut);
     const jobs = await page.locator("#status-jobs").getAttribute("title");
     check("Run plays both live loops", /:kick/.test(jobs) && /:hat/.test(jobs), jobs);
     // every refusal from scsynth from here on, in its own words, for the check that there are none (all session long)
@@ -1295,59 +1462,72 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     const heard = await stillness(page);
     check("the page stays still as a program plays: a page-wide watcher (an ad blocker's) hears nothing", still(heard), JSON.stringify(heard));
     // and the editor's code stays still, as it plays and as Run is pressed again: its flashes are painted over its text
-    const codeWatch = codeStillness(page);
-    await page.waitForTimeout(1000);
-    await page.click("#btn-run");
-    const heardCode = await codeWatch;
+    // watched from before two sounds play, through Run pressed again, until the run has sent SOUNDS more
+    const heardCode = await codeStillness(page, async () => { await played(page, 2); await page.click("#btn-run"); });
     check("the editor's code stays still as a program plays and as Run is pressed again (on iOS, an element appearing in it under a tap takes the tap's click)", still(heardCode), JSON.stringify(heardCode));
     const runs = await page.locator("#status-jobs").textContent();
     check("the status bar says the runs going as their ids alone", /^\[\d+(, \d+)*\]$/.test(runs), runs);
     check("the log shows what played", (await page.locator("#log .log-line").count()) > 3);
     // the main scope draws what the engine sent to the audio output (its device scope, which a plugin's page reads
-    // too): the kick and the hats as they play, not a flat line
-    const scopeLevel = await page.evaluate(() => new Promise((resolve) => {
-      let peak = 0, frames = 0;
-      const look = () => {
-        const { L, R } = window.sonicPi.scope;
-        for (let i = 0; L && i < L.length; i++) peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
-        if (++frames < 90) requestAnimationFrame(look);
-        else resolve({ peak: Math.round(peak * 1000) / 1000, frames });
-      };
-      requestAnimationFrame(look);
-    }));
+    // too): the kick and the hats as they play, not a flat line. Waited for in the scope's copy of the output (scope.js
+    // read), not looked for over so many frames: the output is the real-time engine's, so how soon it shows is not
+    // checked, only that it does
+    const scopeLevel = await page.waitForFunction(() => {
+      const { L, R } = window.sonicPi.scope;
+      let peak = 0;
+      for (let i = 0; L && i < L.length; i++) peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
+      return peak > 0.01 && { peak: Math.round(peak * 1000) / 1000 };
+    }, null, { polling: "raf", timeout: HANG }).then((h) => h.jsonValue(), (e) => { timedOut(e); return { peak: 0, hung: true }; });
     check("the main scope draws what is playing, read from the engine's output", scopeLevel.peak > 0.01, JSON.stringify(scopeLevel));
     const audio = await page.evaluate(() => ({ sent: window.sonicPi.session.bridge.sent, failures: window.sonicPi.session.failures }));
     check("sounds reach the engine as the runtime's own OSC, and scsynth refuses none", audio.sent > 3 && audio.failures === 0, JSON.stringify(audio));
     // the pool every node is made from is the 64 MB the page boots the engine with (web/sonic_pi.js bootEngine), not
     // SuperSonic's own 8 MB, which a reverb around each note of a fast line fills in eight seconds
-    const pool = await page.evaluate(() => new Promise((resolve) => {
+    const pool = await page.evaluate((hang) => new Promise((resolve) => {
       const e = window.sonicPi.engine;
-      e.on("in", (m) => { if (m?.[0] === "/rtMemoryStatus.reply") resolve({ freeMB: Math.round(m[1] / 1048576) }); });
+      const h = (m) => { if (m?.[0] === "/rtMemoryStatus.reply") { e.off?.("in", h); resolve({ freeMB: Math.round(m[1] / 1048576) }); } };
+      e.on("in", h);
       e.send("/rtMemoryStatus");
-      setTimeout(() => resolve({ freeMB: 0, unanswered: true }), 5000);
-    }));
+      setTimeout(() => { e.off?.("in", h); resolve({ freeMB: 0, unanswered: true }); }, hang);   // the hang guard: no answer is a failure
+    }), HANG);
     check("the engine's real-time pool is the 64 MB it is booted with", pool.freeMB > 56 && pool.freeMB <= 64, JSON.stringify(pool));
+    // A line the program put in the log, waited for: the first whose text matches `re`, read line by line (the log's
+    // own text runs each line into the phone's row after it, whose time would read as more digits), or null at HANG.
+    // A string a program puts is shown as the string, in its quotes ("node destroyed 184"): matched without them
+    const programSaid = (re) => page.waitForFunction((src) => {
+      const re = new RegExp(src);
+      return [...document.getElementById("log").shadowRoot.querySelectorAll(".log-line")].map((l) => l.textContent.trim().replace(/^"(.*)"$/s, "$1")).find((t) => re.test(t)) ?? false;
+    }, re.source, { timeout: HANG }).then((h) => h.jsonValue(), (e) => { timedOut(e); return null; });
     // The engine reports each node's start and end, and the runtime records each report with the engine's time
-    // (web/live-worker.js handleEgress, web/sonic_pi.js). The program reads the report back from the node play gave
-    // it. The engine ends the note when its envelope ends, which is the end the runtime works out for it.
-    await setCode('n = play 60, attack: 0, sustain: 0, release: 0.2\nsleep 1\nputs "node #{n.engine_state} #{((n.engine_ended_at - n.ends_at) * 1000).round}"');
+    // (web/live-worker.js handleEgress, web/sonic_pi.js). The program waits for the report of its note's end (its
+    // engine_state), not for an amount of time, and reads both reports back from the node play gave it: the engine
+    // ends the note when its envelope ends, 0.2 s after it started, the length the runtime works out for it. Both
+    // times are the engine's: each report is the start of the block (128 frames) the engine wrote it in, so the
+    // length is the envelope's to within the blocks around its two ends, more than a block short of it never and two
+    // blocks over it never (202.67 ms at 48 kHz, 9 Dec 2026: the end reported a block on). That holds once the engine
+    // has been running a while, as here: the first note after a boot, started late, was measured at 184.
+    await setCode('n = play 60, attack: 0, sustain: 0, release: 0.2\nuntil n.engine_state == :destroyed\n  sleep 0.01\nend\nputs "node #{n.engine_state} #{n.engine_started_at ? ((n.engine_ended_at - n.engine_started_at) * 1000).round(2) : "unstarted"}"');
     await page.click("#btn-run");
-    await page.waitForFunction(() => /node \w+ -?\d+/.test(document.getElementById("log").shadowRoot.textContent), null, { timeout: 10000 }).catch(timedOut);
-    const nodeEnd = /node (\w+) (-?\d+)/.exec(await logText());
-    check("the engine's report of a node's end reaches the runtime, with the engine's time",
-      nodeEnd?.[1] === "destroyed" && Math.abs(Number(nodeEnd[2])) < 30, nodeEnd ? `${nodeEnd[1]}, ${nodeEnd[2]} ms from the end the runtime worked out` : "the program printed no line about its node");
+    const nodeEnd = /^node (\w+) (-?[\d.]+|unstarted)$/.exec(await programSaid(/^node \w+ (-?[\d.]+|unstarted)$/) ?? "");
+    const blockMs = await page.evaluate(() => (128 / window.sonicPi.engine.audioContext.sampleRate) * 1000);
+    check("the engine's report of a node's end reaches the runtime, with the engine's time: its length the envelope's, to the block",
+      nodeEnd?.[1] === "destroyed" && Number(nodeEnd[2]) > 200 - blockMs && Number(nodeEnd[2]) < 200 + 2 * blockMs,
+      nodeEnd ? `${nodeEnd[1]}, ${nodeEnd[2]} ms long in the engine's time, its envelope 200, a block ${blockMs.toFixed(2)} ms` : "the program printed no line about its node");
     // A sound is over for the program a quarter of a second after the engine ends it (Scheduler#sound_end), whatever
     // the length the runtime works out from the envelope: for :sc808_congalo that is 18 s, and the engine ends it in under
-    // a second. The program looks every 10 ms and prints how many looks it took. (A synth called with no opts at all
-    // is a rest, so it is given one.)
-    await setCode('n = synth :sc808_congalo, amp: 1\nlooks = 0\nwhile n.live? && looks < 400\n  sleep 0.01\n  looks += 1\nend\nputs "congalo over after #{looks} looks"');
+    // a second. Following the engine's reports, live? turns false only once the report of the end has come (sound_end
+    // never reads the worked-out end), so the program looking every 10 ms until it is over is the check, with no cap
+    // on its looks (the hang guard ends a run whose report never comes); it says how far before the worked-out end the
+    // engine's was, both on the session's clock. (A synth called with no opts at all is a rest, so it is given one.)
+    await setCode('n = synth :sc808_congalo, amp: 1\nlooks = 0\nwhile n.live?\n  sleep 0.01\n  looks += 1\nend\nputs "congalo over: #{n.engine_state} #{((n.ends_at - n.engine_ended_at) * 1000).round} #{looks}"');
     await page.click("#btn-run");
-    await page.waitForFunction(() => /congalo over after \d+ looks/.test(document.getElementById("log").shadowRoot.textContent), null, { timeout: 15000 }).catch(timedOut);
-    const looks = Number(/congalo over after (\d+) looks/.exec(await logText())?.[1] ?? NaN);
-    check("a program finds a sound over once the engine has ended it, not at the end the runtime works out", looks > 30 && looks < 200, `after ${looks} looks, 10 ms apart`);
+    const congalo = /^congalo over: (\w+) (-?\d+) (\d+)$/.exec(await programSaid(/^congalo over: \w+ -?\d+ \d+$/) ?? "");
+    check("a program finds a sound over once the engine has ended it, not at the end the runtime works out",
+      congalo?.[1] === "destroyed" && Number(congalo[2]) > 10000,
+      congalo ? `${congalo[1]}, the engine's end ${congalo[2]} ms before the one worked out, found after ${congalo[3]} looks` : "the program printed no line about its sound");
     await setCode("live_loop :kick do\n  sample :bd_haus\n  puts :redefined\n  sleep 0.5\nend");
     await page.click("#btn-run");
-    await page.waitForFunction(() => /redefined/.test(document.getElementById("log").shadowRoot.textContent), null, { timeout: 10000 }).catch(timedOut);
+    await page.waitForFunction(() => /redefined/.test(document.getElementById("log").shadowRoot.textContent), null, { timeout: HANG }).catch(timedOut);
     const jobs2 = await page.locator("#status-jobs").getAttribute("title");
     check("a second Run redefines a live loop in place", (await logText()).includes("redefined") && /:hat/.test(jobs2), jobs2);
     // A loop another buffer takes over runs that buffer's code: its scope goes there with it, and from here, where
@@ -1357,7 +1537,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       .map((c) => /^live_loop :(\w+)/.exec(c.closest(".cm-line")?.textContent.trim() ?? "")?.[1]).filter(Boolean).sort().join(" "));
     await setCode("live_loop :kick do\n  sample :bd_haus\n  sleep 0.5\nend\nlive_loop :hat do\n  sample :drum_cymbal_closed\n  sleep 0.25\nend");
     await page.click("#btn-run");   // both loops' headers in this buffer again, for both scopes to show
-    await page.waitForFunction(() => document.querySelector("#editor-mount").shadowRoot.querySelectorAll(".sp-loop-scope").length >= 2, null, { timeout: 10000 }).catch(timedOut);
+    await page.waitForFunction(() => document.querySelector("#editor-mount").shadowRoot.querySelectorAll(".sp-loop-scope").length >= 2, null, { timeout: HANG }).catch(timedOut);
     const home = await page.evaluate(() => window.sonicPi.editor.active);
     const scopedHere = await scopedLoops();
     await page.evaluate((i) => window.sonicPi.workspace.showBuffer((i + 1) % window.sonicPi.workspace.size), home);
@@ -1365,22 +1545,28 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await setCode("live_loop :kick do\n  sample :bd_haus\n  sleep 0.5\nend");
     await page.click("#btn-run");
     await page.waitForFunction(() => [...document.querySelector("#editor-mount").shadowRoot.querySelectorAll(".sp-loop-scope")]
-      .map((c) => /^live_loop :(\w+)/.exec(c.closest(".cm-line")?.textContent.trim() ?? "")?.[1]).filter(Boolean).join(" ") === "kick", null, { timeout: 30000 }).catch(() => {});
+      .map((c) => /^live_loop :(\w+)/.exec(c.closest(".cm-line")?.textContent.trim() ?? "")?.[1]).filter(Boolean).join(" ") === "kick", null, { timeout: HANG }).catch(timedOut);
     const scopedThere = await scopedLoops();
     await setCode(otherCode);
     await page.evaluate((i) => window.sonicPi.workspace.showBuffer(i), home);
     await page.waitForFunction(() => [...document.querySelector("#editor-mount").shadowRoot.querySelectorAll(".sp-loop-scope")]
-      .map((c) => /^live_loop :(\w+)/.exec(c.closest(".cm-line")?.textContent.trim() ?? "")?.[1]).filter(Boolean).join(" ") === "hat", null, { timeout: 30000 }).catch(() => {});
+      .map((c) => /^live_loop :(\w+)/.exec(c.closest(".cm-line")?.textContent.trim() ?? "")?.[1]).filter(Boolean).join(" ") === "hat", null, { timeout: HANG }).catch(timedOut);
     const scopedBack = await scopedLoops();
     check("a loop another buffer takes over takes its scope there, and the one it left keeps only its own loops'",
       scopedHere === "hat kick" && scopedThere === "kick" && scopedBack === "hat", JSON.stringify({ scopedHere, scopedThere, scopedBack }));
     // The synths are this repo's build of each one (web/sonic_pi.js bootEngine), from the CDN only where its copy is
     // this one: SuperSonic's set drifts, and a stale one plays differently or not at all. The autotuner is what this
     // listens to — 0.85.0's copy predates the fix for the pitch tracker's first reading, and makes no sound at all — so
-    // a sour saw through it must come out audible, and in tune.
+    // a sour saw through it must come out audible. Its bytes are compared once its synthdef has come (the run fetches
+    // it), and it plays alone: what played before is stopped and gone first, or the kick still playing would be what
+    // was heard. Audible is a wait for sound to show, however long that takes. Its pitch is not checked here: that is
+    // the FX's DSP, for an offline render (as the piano's, app/plugin/test/offline.rs).
+    await page.click("#btn-stop");
+    await page.waitForFunction(() => !document.body.classList.contains("sounding"), null, { timeout: HANG }).catch(timedOut);
+    const autotunerDef = page.context().waitForEvent("response", { predicate: (r) => r.url().endsWith("sonic-pi-fx_autotuner.scsyndef"), timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
     await setCode("live_loop :sour do\n  with_fx :autotuner do\n    synth :saw, note: 60.4, sustain: 2\n  end\n  sleep 2\nend");
     await page.click("#btn-run");
-    await page.evaluate(() => {   // the tap first, so it has a window of sound to report on
+    await page.evaluate(() => {
       const e = window.sonicPi.engine;
       window.__peakTap = Object.assign(e.audioContext.createAnalyser(), { fftSize: 16384, smoothingTimeConstant: 0 });
       e.node.connect(window.__peakTap);
@@ -1391,22 +1577,23 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       let peak = 0;
       for (const v of buf) peak = Math.max(peak, Math.abs(v));
       return peak > 0.02 ? peak : false;
-    }, null, { timeout: 15000 }).then((h) => h.jsonValue()).catch(() => 0)
+    }, null, { timeout: HANG }).then((h) => h.jsonValue(), (e) => { timedOut(e); return 0; })
       .then((peak) => ({ peak: +Number(peak).toFixed(3), defs: defURLs.length, from: defURLs[0] ?? "" }));
+    tuned.fetched = await autotunerDef;
     const bodies = (await Promise.all(defBodies)).filter(Boolean);
     const differ = bodies.filter(({ file, b }) => { try { return !b.equals(fs.readFileSync(path.join(COMPILED, file))); } catch { return true; } }).map(({ file }) => file);
-    tuned.own = bodies.length > 0 && !differ.length;
+    tuned.own = bodies.some(({ file }) => file === "sonic-pi-fx_autotuner.scsyndef") && !differ.length;
     if (differ.length) tuned.differ = differ;
-    check("an FX plays this repo's build of its synthdef, byte for byte, wherever it is served from", tuned.own && tuned.peak > 0.02, JSON.stringify(tuned));
+    check("an FX plays this repo's build of its synthdef, byte for byte, wherever it is served from", tuned.fetched && tuned.own && tuned.peak > 0.02, JSON.stringify(tuned));
     await page.click("#btn-stop");
     await setCode("live_loop :broken do\n  play [60, 64].tock\n  sleep 0.25\nend");
     await page.click("#btn-run");
-    await page.waitForSelector("#error-pane:not([hidden])", { timeout: 10000 }).catch(timedOut);
+    await page.waitForSelector("#error-pane:not([hidden])", { timeout: HANG }).catch(timedOut);
     const errors = await page.locator("#error-pane").textContent();
     check("an error in a thread shows in the error pane with its line", /NoMethodError/.test(errors) && /line 2/.test(errors), errors.trim());
     check("the error's line is marked in the editor", (await page.locator("#editor-mount .cm-sp-error-line").count()) === 1);
     await page.click("#btn-stop");
-    await page.waitForFunction(() => document.getElementById("status-jobs").textContent === "", null, { timeout: 30000 }).catch(timedOut);
+    await page.waitForFunction(() => document.getElementById("status-jobs").textContent === "", null, { timeout: HANG }).catch(timedOut);
     check("Stop stops everything", (await page.locator("#status-jobs").textContent()) === "");
 
     // The piano's samples are not in the engine: the page loads etc/buffers/piano-wavetable.wav, the file the
@@ -1428,8 +1615,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     });
     await setCode("use_synth :piano\nplay 70\n");
     await page.click("#btn-run");
-    // 30 s bounds a check that would otherwise hang; nothing waits on it to pass
-    const answer = await page.evaluate(() => Promise.race([window.__pianoAnswer, new Promise((resolve) => setTimeout(() => resolve(null), 30000))]));
+    // the hang guard bounds a check that would otherwise hang; nothing waits on it to pass
+    const answer = await page.evaluate((hang) => Promise.race([window.__pianoAnswer, new Promise((resolve) => setTimeout(() => resolve(null), hang))]), HANG);
     await page.click("#btn-stop");
     const pianoHanded = { answer, from: pianoFrom };
     check("the piano is handed its samples, from the one sample table every Sonic Pi loads (etc/buffers), and the engine takes them",
@@ -1440,14 +1627,15 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // has the table now, with the table answered by a 404.
     {
       const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+      ctx.setDefaultTimeout(HANG);
       await ctx.addInitScript(() => { try { localStorage.setItem("sp-help-seen", "true"); } catch {} });
       await ctx.route(new URL("buffers/piano-wavetable.wav", BASE).href, (r) => r.fulfill({ status: 404, contentType: "text/plain", body: "not here" }));
       const pg = await ctx.newPage();
       await pg.goto(BASE + "code.html");
-      await pg.waitForFunction(() => window.sonicPi?.editor, null, { timeout: 30000 });
+      await pg.waitForFunction(() => window.sonicPi?.editor, null, { timeout: HANG });
       await pg.evaluate(() => window.sonicPi.editor.setCode("use_synth :piano\nplay 70\n"));
       await pg.click("#btn-run");
-      await pg.waitForFunction(() => !document.getElementById("error-pane").hidden, null, { timeout: 60000 }).catch(timedOut);
+      await pg.waitForFunction(() => !document.getElementById("error-pane").hidden, null, { timeout: HANG }).catch(timedOut);
       const said = await pg.evaluate(() => (document.getElementById("error-pane").hidden ? "" : document.getElementById("err-message").textContent));
       await ctx.close();
       check("a piano whose samples will not load says so in the error pane, as a synth that will not load does",
@@ -1470,7 +1658,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       let job = null;
       const ran = session.run("play 60", { group: 2000 }).then((j) => { job = j; });
       heard(4, new Uint8Array(new Int32Array([7]).buffer));   // PLUGIN_SAYS.run: job 7 started
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      // a turn of the page's task queue, no timer: every promise the start could have settled has settled by its end
+      await new Promise((resolve) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); resolve(); }; c.port2.postMessage(0); });
       const atStart = { job, runs: session.status().runs };
       heard(6, table(row(1, -1, 7, 0, 0), row(2, 1, 7, 1, 1)));   // PLUGIN_SAYS.table: run 7, a thread of it sleeping
       await ran;
@@ -1483,82 +1672,118 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // runtime says each name plays, not a name made from the symbol, which would be a 404 and an error card
     defURLs.length = 0;
     await setCode("use_synth :sine\nplay 60, release: 0.1\nuse_synth :mod_beep\nplay 62, release: 0.1");
+    const modSine = page.context().waitForEvent("request", { predicate: (r) => r.url().endsWith("sonic-pi-mod_sine.scsyndef"), timeout: HANG }).catch(timedOut);   // the second synth's, so the first's has been asked for too
     await page.click("#btn-run");
-    await until(() => defURLs.some((u) => u.endsWith("sonic-pi-mod_sine.scsyndef")));   // the second synth's, so the first's has been asked for too
+    await modSine;
     await page.click("#btn-stop");
     const aliasDefs = defURLs.map((u) => u.split("/").pop());
     check("a synth alias loads the synthdef it plays (:sine → sonic-pi-beep, :mod_beep → sonic-pi-mod_sine), and no made-up one",
       aliasDefs.includes("sonic-pi-mod_sine.scsyndef") && !aliasDefs.some((f) => /sonic-pi-(sine|mod_beep)\.scsyndef/.test(f)), aliasDefs.join(" "));
     // The studio's random stream, as native's studio loads it (web/sonic_pi.js randStream): slicer, panslicer and wobble
     // toss their probability: coins with it, given as rand_buf. In the engine it is the values native's scsynth reads
-    // (a browser's decoder resamples at any rate but the context's, and Chromium's divides by 32767), and a slicer
-    // with probability: 0.5 keeps about half its slices. Without it every coin reads 0, below any probability, and
-    // every slice is kept: heard as the share of the time the slicer sounds, against the same slicer tossing none.
-    await page.evaluate(() => {
+    // (a browser's decoder resamples at any rate but the context's, and Chromium's divides by 32767). Without it every
+    // coin reads 0, below any probability, and every slice is kept. What is checked: the buffer the host loads the
+    // stream into, its values read back from the engine (/b_getn), and the slicer's /s_new as it went to the engine,
+    // naming that buffer as its rand_buf and with its probability. How many slices a slicer then keeps is its DSP,
+    // not checked here (a share heard over time is not the same on every machine): that is for an offline render.
+    await page.evaluate(async () => {
       const bridge = window.sonicPi.session.bridge, load = bridge.loadBuffer.bind(bridge);
       bridge.loadBuffer = (bufnum, file) => { if (file === "rand-stream.wav") window.__randAt = bufnum; return load(bufnum, file); };
+      // the slicer's /s_new among what goes to the engine (as the Debug pane's To SuperSonic log hears it, main.js),
+      // its named args
+      const { decode } = await import(new URL("osc.js", location.href).href);
+      const e = window.sonicPi.engine;
+      const slicerIn = (p) => {
+        if (Array.isArray(p)) return p[0] === "/s_new" && p[1] === "sonic-pi-fx_slicer" ? p : null;
+        for (const q of p?.packets ?? []) { const m = slicerIn(q); if (m) return m; }
+        return null;
+      };
+      window.__slicerSent = null;
+      const heard = (d) => {
+        let m = null;
+        try { m = slicerIn(decode(d.oscData)); } catch {}
+        if (!m) return;
+        e.off?.("out:osc", heard);
+        const args = {};
+        for (let i = 5; i + 1 < m.length; i += 2) args[m[i]] = m[i + 1];
+        window.__slicerSent = args;
+      };
+      e.on("out:osc", heard);
     });
-    const slicing = async (opts) => {
-      await setCode(`with_fx :slicer, phase: 0.04, wave: 1${opts} do\n  synth :saw, note: 48, sustain: 4, release: 0\nend`);
-      await page.click("#btn-run");
-      const share = await page.evaluate(async () => {
-        const e = window.sonicPi.engine;
-        const tap = Object.assign(e.audioContext.createAnalyser(), { fftSize: 256, smoothingTimeConstant: 0 });
-        e.node.connect(tap);
-        const buf = new Float32Array(256), peaks = [], until = performance.now() + 8000;
-        while (performance.now() < until && peaks.length < 400) {   // 400 looks from the first sound, 5ms each
-          tap.getFloatTimeDomainData(buf);
-          let peak = 0;
-          for (const v of buf) peak = Math.max(peak, Math.abs(v));
-          if (peak > 0.01 || peaks.length) peaks.push(peak);
-          await new Promise((r) => setTimeout(r, 5));
-        }
-        e.node.disconnect(tap);
-        const top = Math.max(0, ...peaks);
-        return peaks.length ? peaks.filter((p) => p > top * 0.1).length / peaks.length : 0;
-      });
-      await page.click("#btn-stop");
-      await page.waitForTimeout(600);
-      return +share.toFixed(2);
-    };
-    const tossing = { none: await slicing(""), half: await slicing(", probability: 0.5") };
-    tossing.kept = +(tossing.half / tossing.none).toFixed(2);
-    const coins = await page.evaluate(() => new Promise((resolve) => {
+    await setCode("with_fx :slicer, phase: 0.04, wave: 1, probability: 0.5 do\n  synth :saw, note: 48, sustain: 4, release: 0\nend");
+    await page.click("#btn-run");
+    const slicerSent = await page.waitForFunction(() => window.__slicerSent, null, { timeout: HANG }).then((h) => h.jsonValue(), (e) => { timedOut(e); return null; });
+    // Read back while the slicer plays, Stop pressed only after: a Stop empties the engine's schedule, and a message
+    // still in its ring as that purge lands is dropped with it (web/sonic_pi.js Bridge#settle), so a read sent just
+    // after Stop was answered or not by how soon the purge came (in WebKit, not in two runs of three). While the run
+    // plays there is no purge to come: a Run starts once the Stop before it has purged (Session#run awaits it, and
+    // Clockwork's purge() its worklet's word that it has). And once the stream is in the engine (the bridge's load of
+    // it come in: web/sonic_pi.js loadBuffer, its allocation and its values sent before /b_getn, which the engine
+    // answers in order); a read before then is of no buffer, and scsynth answers that with a /fail, not values.
+    const coins = await page.evaluate(async (hang) => {
       const n = window.__randAt, e = window.sonicPi.engine;
-      if (n == null) return resolve(null);
-      const h = (m) => { if (m?.[0] === "/b_setn" && m[1] === n) { e.off?.("in", h); resolve({ bufnum: n, values: m.slice(4, 12) }); } };
-      e.on?.("in", h);
-      e.send("/b_getn", n, 0, 8);
-      setTimeout(() => { e.off?.("in", h); resolve({ bufnum: n, values: null }); }, 3000);
-    }));
+      if (n == null) return null;
+      const loaded = await window.sonicPi.session.bridge.bufferLoaded(n);
+      return new Promise((resolve) => {
+        // with no answer, what did come back about buffers, or refused (a failure says what it saw)
+        const other = [];
+        const h = (m) => {
+          if (m?.[0] === "/b_setn" && m[1] === n) { e.off?.("in", h); resolve({ bufnum: n, loaded, values: m.slice(4, 12) }); }
+          else if (other.length < 8 && /^\/(b_|fail|done)/.test(String(m?.[0]))) other.push(JSON.stringify(m).slice(0, 100));
+        };
+        e.on?.("in", h);
+        e.send("/b_getn", n, 0, 8);
+        setTimeout(() => { e.off?.("in", h); resolve({ bufnum: n, loaded, values: null, other }); }, hang);   // the hang guard: no answer is a failure
+      });
+    }, HANG);
+    await page.click("#btn-stop");
     const own = !!coins?.values && coins.values.length === 8 && coins.values.every((v, i) => Math.abs(v - RAND_FIRST[i]) < 1e-6);
     check("the random stream is in the engine as the file's own values, the one rand_buf a slicer is given",
       own, JSON.stringify({ ...coins, file: RAND_FIRST.map((v) => +v.toFixed(4)) }));
-    check("a slicer's probability: 0.5 keeps about half its slices, tossing its coins with the random stream",
-      tossing.none > 0.3 && tossing.kept > 0.25 && tossing.kept < 0.75, JSON.stringify(tossing));
+    check("a slicer with probability: 0.5 is sent to the engine with the random stream as its rand_buf, to toss its coins with",
+      coins?.bufnum != null && Number(slicerSent?.rand_buf) === coins.bufnum && Number(slicerSent?.probability) === 0.5,
+      JSON.stringify({ sent: slicerSent && { rand_buf: slicerSent.rand_buf, probability: slicerSent.probability }, stream: coins?.bufnum ?? null }));
     // the browser pausing the sound (a call, another app, the tab away): a card asks for the one tap that may start it
-    // again, and that tap is the recovery — no other tap or key on the page doubles as a resume
+    // again, and that tap is the recovery — no other tap or key on the page doubles as a resume. A resume is a call to
+    // the engine's recover() (main.js, the card's button) or to the context's resume(), each counted from here: none
+    // from the key, by the time the card is read after it and by the time its button is pressed (a resume the key had
+    // started would be under way by then), and the button's recover() the one there is.
+    await page.evaluate(() => {
+      const e = window.sonicPi.engine, ac = e.audioContext, recover = e.recover, resume = ac.resume;
+      const wakes = window.__wakes = { recover: 0, resume: 0 };
+      e.recover = function (...a) { wakes.recover++; return recover.apply(this, a); };
+      ac.resume = function (...a) { wakes.resume++; return resume.apply(this, a); };
+      window.__wakesOff = () => { e.recover = recover; ac.resume = resume; return { ...wakes }; };
+    });
     await page.evaluate(() => window.sonicPi.engine.audioContext.suspend());
-    const asked = await page.waitForSelector("#resume-overlay:not([hidden])", { timeout: 4000 }).then(() => true).catch(() => false);
+    const asked = await page.waitForSelector("#resume-overlay:not([hidden])", { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
+    const atKey = await page.evaluate(() => ({ ...window.__wakes }));
     await page.keyboard.press("Shift");   // a key on the page is only a key
-    const stillAsked = await page.evaluate(() => !document.getElementById("resume-overlay").hidden);
+    const byKey = await page.evaluate(() => ({ shown: !document.getElementById("resume-overlay").hidden, ...window.__wakes }));
+    const atPress = await page.evaluate(() => ({ ...window.__wakes }));
     if (asked) await page.click("#resume-go");
-    const resumed = await page.waitForFunction(() => document.getElementById("resume-overlay").hidden && window.sonicPi.engine.audioContext.state === "running", null, { timeout: 15000 }).then(() => true).catch(() => false);
-    check("sound paused by the browser: a card asks for the tap, a stray key does not resume, and its button brings the sound back", asked && stillAsked && resumed, JSON.stringify({ asked, stillAsked, resumed }));
+    const resumed = await page.waitForFunction(() => document.getElementById("resume-overlay").hidden && window.sonicPi.engine.audioContext.state === "running", null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
+    const wakes = await page.evaluate(() => window.__wakesOff());
+    const stillAsked = byKey.shown && byKey.recover === atKey.recover && byKey.resume === atKey.resume && atPress.recover === atKey.recover && atPress.resume === atKey.resume;
+    check("sound paused by the browser: a card asks for the tap, a stray key does not resume, and its button brings the sound back",
+      asked && stillAsked && resumed && wakes.recover === atKey.recover + 1, JSON.stringify({ asked, stillAsked, resumed, atKey, byKey, atPress, wakes }));
     // the lines the runtime lights as their sounds play, as native's code flash (#3587): a loop's header, its sound and
-    // its end together, each behind just its code, a puts never; each fading out over Flash fade (0.7 s) after its
-    // sound, so the loop goes round once a second, for each to go out before it sounds again
+    // its end together, each behind just its code, a puts never, watched three times round. How long each stays lit,
+    // and how it fades, is the check on a clock of its own ("how a flash lights and fades")
+    await flashQuiet(page);
     await setCode("live_loop :lit do\n  play 60\n  puts :hi\n  sleep 1\nend");
     await page.click("#btn-run");
     const editorLit = await flashWatch(page, "editor");
-    check("a live loop's header, its sound and its end light together in the editor, behind just their code, as native's, and fade out together; a puts never",
-      litAsNative(editorLit, 5, 700) && !editorLit.ever.includes(3), JSON.stringify(editorLit));
+    check("a live loop's header, its sound and its end light together in the editor, behind just their code, as native's; a puts never",
+      litAsNative(editorLit, 5) && !editorLit.washed.includes(3), JSON.stringify(editorLit));
     await page.click("#btn-stop");
     // Flashed hard, the editor keeps one wash a lit line, each with one fade, the latest flash's (flash-fade.js: each
-    // flash cancels the one before), and a change to the page costs what it did before. The washes were once live Ranges, which the
-    // browser keeps up to date on every change to the page, and the thousands a playing program's flashes made between
-    // collections had WebKit spend most of each frame on them (2026-11-15: a piece flashing 60 lines a second was at
-    // 5 fps after two minutes, its buttons answering late).
+    // flash cancels the one before), and holds no Range the browser must keep up to date. The washes were once live
+    // Ranges (CSS highlights), which the browser keeps up to date on every change to the page, and the thousands a
+    // playing program's flashes made between collections had WebKit spend most of each frame on them (2026-11-15: a
+    // piece flashing 60 lines a second was at 5 fps after two minutes, its buttons answering late). So the page's
+    // highlights hold as many Ranges after the 4000 flashes as before. What 300 changes to the page cost before and
+    // after is measured too, and only said: a time is not the same on every machine, and decides nothing here.
     const flashCost = await page.evaluate(() => new Promise((resolve) => {
       const ed = window.sonicPi.editor, scratch = document.body.appendChild(document.createElement("div"));
       scratch.hidden = true;
@@ -1567,7 +1792,9 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         for (let i = 0; i < 300; i++) { const d = document.createElement("div"); d.textContent = `line ${i}`; scratch.appendChild(d); if (scratch.childElementCount > 150) scratch.firstElementChild.remove(); }
         return performance.now() - t0;
       };
-      const before = mutate();
+      // live Ranges in the page's highlights (a StaticRange, as the kick's, is not kept up to date)
+      const ranges = () => [...(globalThis.CSS?.highlights?.values() ?? [])].reduce((n, h) => n + [...h].filter((r) => r instanceof Range).length, 0);
+      const before = mutate(), rangesBefore = ranges();
       const lines = ed.getCode().split("\n").length;
       for (let i = 0; i < 4000; i++) ed.flashLine(1 + (i % lines));
       // read once the washes are drawn: CodeMirror lays its layers on the frame after an update
@@ -1576,11 +1803,13 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         const lit = new Set(washes.map((w) => w.dataset.line)).size, fades = washes.map((w) => w.getAnimations().length);
         const after = mutate();
         scratch.remove();
-        setTimeout(() => resolve({ before: Math.round(before * 10) / 10, after: Math.round(after * 10) / 10, washes: washes.length, lit, fades: [...new Set(fades)] }), 300);   // the flashes' timers run out before the next check
+        resolve({ washes: washes.length, lit, fades: [...new Set(fades)], ranges: [rangesBefore, ranges()], ms: [Math.round(before * 10) / 10, Math.round(after * 10) / 10] });
       }));
     }));
-    check("flashed 4000 times, the editor keeps one wash a lit line, each with one fade, and a change to the page costs what it did before",
-      flashCost.washes > 0 && flashCost.washes === flashCost.lit && String(flashCost.fades) === "1" && flashCost.after < Math.max(15, 5 * flashCost.before), JSON.stringify(flashCost));
+    await flashQuiet(page);   // the lines out again before the next check
+    check("flashed 4000 times, the editor keeps one wash a lit line, each with one fade, and holds no more Ranges than before",
+      flashCost.washes > 0 && flashCost.washes === flashCost.lit && String(flashCost.fades) === "1" && flashCost.ranges[1] === flashCost.ranges[0],
+      `${JSON.stringify(flashCost)} (ms: 300 changes to the page before and after, said only)`);
     // The log and the cues as a program fills them fast (50 lines a second each, their windows full): each line goes in
     // once as it arrives and no row already shown goes back in, the cues' window runs on one by one to its end, and it
     // follows the end. Scrolled back by the player to its top, all the way at once from the end (a fling, or Home), and
@@ -1590,34 +1819,70 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     const paneCodeWas = await page.evaluate(() => window.sonicPi.editor.getCode());
     await setCode("live_loop :fill do\n  cue :fill, tick\n  puts look\n  sleep 0.02\nend");
     await page.click("#btn-run");
-    await page.waitForFunction(() => document.querySelector("#cues").shadowRoot.querySelectorAll(".cue-row").length >= 150, null, { timeout: 30000 }).catch(timedOut);
-    const paneFilling = await paneWatch(page, 2000);
+    await page.waitForFunction(() => document.querySelector("#cues").shadowRoot.querySelectorAll(".cue-row").length >= 150, null, { timeout: HANG }).catch(timedOut);
+    const paneFilling = await paneWatch(page, 50);   // until each has had 50 new rows
     const paneFollowing = await cueWindow(page);
     check("the log and the cues put each line into the page once as it arrives, and never put back a row already shown",
-      ["#log", "#cues"].every((k) => paneFilling[k].added >= 50 && paneFilling[k].again === 0) && runsOn(paneFollowing.ns) && paneFollowing.rows === 150 && paneFollowing.atEnd,
+      !paneFilling.hung && ["#log", "#cues"].every((k) => paneFilling[k].added >= 50 && paneFilling[k].again === 0) && runsOn(paneFollowing.ns) && paneFollowing.rows === 150 && paneFollowing.atEnd,
       JSON.stringify({ filling: paneFilling, following: { ...paneFollowing, ns: `${paneFollowing.ns[0]}…${paneFollowing.ns.at(-1)} (${paneFollowing.ns.length})` } }));
+    // Each step waits for what it looks at: the pane's rows as cueWindow reads them (its first and last numbers, and
+    // whether it is at its end), and lines arriving counted by the log, which follows its newest line all the while:
+    // its newest is the loop's `puts look`, its count of times round, and a time round's cue and line are drawn in the
+    // same frame (main.js paintPanes)
+    await page.evaluate(() => {
+      window.__cueWin = () => {
+        const box = document.querySelector("#cues"), ns = [...box.shadowRoot.querySelectorAll(".cue-row")].map((r) => +(r.textContent.match(/\/cue\/fill\[(\d+)\]$/)?.[1] ?? NaN)).filter((x) => !Number.isNaN(x));
+        return { first: ns[0], last: ns.at(-1), rows: box.shadowRoot.querySelectorAll(".cue-row").length, atEnd: box.scrollHeight - box.scrollTop - box.clientHeight < 40 };
+      };
+      window.__newestLook = () => Number(/(\d+)$/.exec([...document.getElementById("log").shadowRoot.querySelectorAll(".log-line.log-out")].at(-1)?.textContent.trim() ?? "")?.[1] ?? NaN);
+    });
+    const timesRound = (n) => page.waitForFunction((n) => window.__newestLook() >= n, n, { timeout: HANG }).catch(timedOut);
+    // Wheels a box down to its end a wheel at a time, each waited on until the box has scrolled (a browser may animate
+    // a wheel's scroll, and get there part way): six wheels at most, counted. "cues", or the Debug pane's To SuperSonic
+    // log ("to"), each at its end as its own code says (main.js, logs.js)
+    const wheelToEnd = async (which) => {
+      for (let i = 0; i < 6; i++) {
+        const atEnd = await page.evaluate((which) => {
+          const b = which === "cues" ? document.querySelector("#cues") : document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body");
+          window.__scrolled = false;
+          b.addEventListener("scroll", () => { window.__scrolled = true; }, { once: true });
+          return which === "cues" ? b.scrollHeight - b.scrollTop - b.clientHeight < 40 : b.scrollTop + b.clientHeight >= b.scrollHeight - 4;
+        }, which);
+        if (atEnd) return;
+        await page.mouse.wheel(0, 100000);
+        await page.waitForFunction(() => window.__scrolled, null, { timeout: HANG }).catch(timedOut);
+      }
+    };
+    // Older lines of this loop's to bring in, twice: a scroll to the top brings in half a window more (main.js, the
+    // panes' scroll), and the check scrolls to the top twice, so it starts once the loop has sent more than two
+    // windows' worth of its cues (one or more rows each, counted by the newest one's number: the pane also holds the
+    // cues of the checks before, which are not this loop's)
+    await page.waitForFunction(() => window.__cueWin().last > 2 * window.sonicPi.panes().cues.window, null, { timeout: HANG }).catch(timedOut);
     await page.locator("#cues").hover();
     const paneBefore = await cueWindow(page);
     await page.mouse.wheel(0, -100000);   // the player scrolls back to the top at once: the pane lets go of the end
-    await page.waitForTimeout(300);
+    // it lets go of its end and brings the older lines in above, on the wheel's scroll (main.js, the panes' scroll)
+    await page.waitForFunction((first) => { const w = window.__cueWin(); return !w.atEnd && w.first < first; }, paneBefore.ns[0], { timeout: HANG }).catch(timedOut);
     const paneLeft = await cueWindow(page);
-    await page.waitForTimeout(600);       // lines go on arriving
+    const lookLeft = await page.evaluate(() => window.__newestLook());
+    await timesRound(lookLeft + 30);   // thirty more lines arrive
     const paneHeld = await cueWindow(page);
+    const arrivedHeld = (await page.evaluate(() => window.__newestLook())) - lookLeft;
     // to the top again, exactly: the older lines come in once the view is within 60 px of the top, keeping what is
     // seen then, and a wheel's scroll can be animated (WebKit on Linux) and get there part way; the pane has let go of
     // the end already, so the scroll need not be the player's
     await page.evaluate(() => document.querySelector("#cues").scrollTo({ top: 0, behavior: "instant" }));
-    await page.waitForTimeout(300);
+    await page.waitForFunction((first) => window.__cueWin().first < first, paneHeld.ns[0], { timeout: HANG }).catch(timedOut);
     const paneOlder = await cueWindow(page);
-    for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 100000); await page.waitForTimeout(150); }   // back down to the end
-    await page.waitForTimeout(400);
+    await wheelToEnd("cues");   // back down to the end
+    await page.waitForFunction((last) => { const w = window.__cueWin(); return w.atEnd && w.rows === 150 && w.last > last; }, paneHeld.ns.at(-1), { timeout: HANG }).catch(timedOut);
     const paneCaughtUp = await cueWindow(page);
     const paneSpan = (w) => `${w.ns[0]}…${w.ns.at(-1)} (${w.rows} rows, ${w.seen} at the top of the view${w.atEnd ? ", at its end" : ""})`;
     check("a pane scrolled back to its top brings older lines in above what is seen, which stays where it is, holds there as lines arrive, and follows again from the newest once scrolled down",
-      !paneLeft.atEnd && runsOn(paneLeft.ns) && paneLeft.ns[0] < paneBefore.ns[0] && paneLeft.seen > paneLeft.ns[0] && paneHeld.ns.join() === paneLeft.ns.join()
+      !paneLeft.atEnd && runsOn(paneLeft.ns) && paneLeft.ns[0] < paneBefore.ns[0] && paneLeft.seen > paneLeft.ns[0] && arrivedHeld >= 30 && paneHeld.ns.join() === paneLeft.ns.join()
         && runsOn(paneOlder.ns) && paneOlder.ns[0] < paneHeld.ns[0] && paneOlder.seen === paneHeld.ns[0]
         && runsOn(paneCaughtUp.ns) && paneCaughtUp.atEnd && paneCaughtUp.rows === 150 && paneCaughtUp.ns.at(-1) > paneHeld.ns.at(-1),
-      JSON.stringify({ before: paneSpan(paneBefore), left: paneSpan(paneLeft), held: paneSpan(paneHeld), older: paneSpan(paneOlder), caughtUp: paneSpan(paneCaughtUp) }));
+      JSON.stringify({ before: paneSpan(paneBefore), left: paneSpan(paneLeft), held: `${paneSpan(paneHeld)}, ${arrivedHeld} lines after`, older: paneSpan(paneOlder), caughtUp: paneSpan(paneCaughtUp) }));
     // A wheel scroll the browser animates (WebKit on Linux, Chromium on Linux and Windows): a wheel event, then
     // scrollTop moving up 10 px a frame. Playwright's wheel is not animated in either browser here, so the animation
     // is done in the page. It stops if scrollTop jumps towards the end, as a browser stops its own animation when code
@@ -1626,11 +1891,14 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // step left the pane within 40 px of the end, still following, and the next line's drawPane set scrollTop to the
     // end, which stopped the scroll at its first frame (2026-11-17, WebKit in CI: the pane check above failed with the
     // pane still at its end 900 ms after the wheel).
+    // Once the frames are done, ten more lines arrive (counted by the log), the pane is still off its end, and it has
+    // let go of its end (main.js panes(): no longer following), which is what keeps a line from moving it back once
+    // the second after the player's wheel is over (user-scroll.js).
     const animatedScroll = await page.evaluate(() => new Promise((resolve) => {
       const box = document.querySelector("#cues");
       box.dispatchEvent(new WheelEvent("wheel", { deltaY: -300, bubbles: true }));
       let frame = 0, expected = box.scrollTop, stoppedAt = null;
-      const finish = () => setTimeout(() => resolve({ stoppedAt, fromBottom: Math.round(box.scrollHeight - box.scrollTop - box.clientHeight) }), 200);
+      const finish = () => resolve({ stoppedAt, look: window.__newestLook() });
       const step = () => {
         if (box.scrollTop > expected + 1) { stoppedAt = frame; return finish(); }
         if (frame++ >= 30) return finish();
@@ -1639,8 +1907,13 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       };
       requestAnimationFrame(step);
     }));
+    await timesRound(animatedScroll.look + 10);
+    Object.assign(animatedScroll, await page.evaluate((look) => {
+      const box = document.querySelector("#cues");
+      return { fromBottom: Math.round(box.scrollHeight - box.scrollTop - box.clientHeight), following: window.sonicPi.panes().cues.following, arrived: window.__newestLook() - look };
+    }, animatedScroll.look));
     check("an animated wheel scroll moves the cues pane off its end while lines arrive, and the new lines do not move it back",
-      animatedScroll.stoppedAt === null && animatedScroll.fromBottom >= 40, JSON.stringify(animatedScroll));
+      animatedScroll.stoppedAt === null && animatedScroll.arrived >= 10 && animatedScroll.fromBottom >= 40 && animatedScroll.following === false, JSON.stringify(animatedScroll));
     await page.click("#btn-stop");
     // both Clears pressed and the panes read in the one moment: what the run sent before its Stop goes on arriving a
     // while after it (each line at its own time), and would be counted otherwise
@@ -1660,12 +1933,6 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     let codeOff = null, dots = null, wash = null;
     // a switch set as asked, whatever it was (Flash gutter is on by default, Flash code too), and what it was
     const turn = async (words, on) => { const s = prefSwitch(words), was = (await s.getAttribute("aria-checked")) === "true"; if (was !== on) await s.click(); return was; };
-    // the line numbers dotted: a lit line's class is on its element in every gutter, the dots' own (flash-fade.js) too,
-    // so the numbers' alone
-    const dotted = (want) => page.waitForFunction((want) => {
-      const d = [...document.querySelector("#editor-mount").shadowRoot.querySelectorAll(".cm-lineNumbers .cm-gutterElement.sp-flash-dot")].map((g) => g.textContent.trim()).sort().join();
-      return d === want ? d : false;
-    }, want, { timeout: 5000, polling: "raf" }).then((h) => h.jsonValue(), () => null);
     // A loop that goes round every 20 ms flashes its header and its end (lines 1 and 5) again before either has gone
     // out, so both stay lit for as long as it plays. Flash code switched off and Flash gutter switched on while it
     // plays must change those two lines: lit-lines.js lights a line again when a flash has other settings than the
@@ -1676,16 +1943,19 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     let relit = null;
     if (hasFlashPrefs) {
       const codeWas = await turn("Flash code on sound trigger", true), gutterWas = await turn("Flash gutter on sound trigger", false);
+      await flashQuiet(page);
       await setCode("live_loop :fill do\n  cue :fill, tick\n  puts look\n  sleep 0.02\nend");
       await page.click("#btn-run");
       await page.waitForFunction(() => {
         const washed = !!document.querySelector("#editor-mount").shadowRoot.querySelector(".sp-flash-wash");
         return washed && !document.querySelector("#editor-mount").shadowRoot.querySelector(".cm-lineNumbers .cm-gutterElement.sp-flash-dot");
-      }, null, { timeout: 10000 }).catch(timedOut);
+      }, null, { timeout: HANG }).catch(timedOut);
       await turn("Flash code on sound trigger", false);
       await turn("Flash gutter on sound trigger", true);
-      const relitDots = await dotted("1,5");
-      relit = { dots: relitDots, washed: (await flashWatch(page, "editor", 400)).ever };
+      // two times round with the new settings, each read once drawn (flashWatch): every flash from here has them
+      // (main.js flashLine reads them as it lights its lines)
+      const after = await flashWatch(page, "editor", { moments: 2 });
+      relit = { dots: after.dotted.join(), washed: after.washed, ...(after.hung && { hung: true }) };
       await page.click("#btn-stop");
       await turn("Flash code on sound trigger", codeWas);   // back as they were before this check
       await turn("Flash gutter on sound trigger", gutterWas);
@@ -1697,55 +1967,52 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       const codeWas = await turn("Flash code on sound trigger", false), gutterWas = await turn("Flash gutter on sound trigger", true);
       await setBrightness(100);
       wash = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--flashWash").trim());
+      // Lines 1, 2 and 5 flash together as the loop goes round, watched once the loop stopped above has no flash
+      // still to come
+      await flashQuiet(page);
       await page.click("#btn-run");
-      // Lines 1, 2 and 5 flash together as the loop goes round. A flash the loop stopped above had already queued can
-      // still dot lines 1 and 5 before this run's first sound, so the gutter is read once all three are dotted.
-      dots = await dotted("1,2,5");
-      codeOff = await flashWatch(page, "editor", 1500);
+      codeOff = await flashWatch(page, "editor");
+      dots = codeOff.dotted.join();
       await page.click("#btn-stop");
       await turn("Flash code on sound trigger", codeWas);   // back as they were
       await turn("Flash gutter on sound trigger", gutterWas);
       await setBrightness(35);
     }
     check("the flash settings, as native's: Flash code off lights no line, Flash gutter on dots each line that sounds, Flash Brightness at 100% washes in the accent itself",
-      !prefsShut && hasFlashPrefs && codeOff?.ever.length === 0 && dots === "1,2,5" && /,\s*1\)$/.test(wash ?? ""), JSON.stringify({ prefsShut, hasFlashPrefs, codeOff, dots, wash }));
+      !prefsShut && hasFlashPrefs && !codeOff?.hung && codeOff?.washed.length === 0 && dots === "1,2,5" && /,\s*1\)$/.test(wash ?? ""), JSON.stringify({ prefsShut, hasFlashPrefs, codeOff, dots, wash }));
     // Flash fade (main.js flashPrefs.fade): a line's wash and its dot fade together after its sound, the browser fading
-    // each (flash-fade.js): one fade each, of opacity alone, as long as the slider says and from the same moment, so
-    // they are as bright as each other on every frame, from full to nothing; nothing in the editor changes as they
-    // fade (a fade stepped by hand had the code painted again on every frame, 2026-12-08); and both are gone after the
-    // slider's time. Each frame read as [ms since the sound, the wash's opacity, the dot's], in hundredths, -1 for none.
+    // each (flash-fade.js): one fade each, of opacity alone, as long as the slider says, on the same curve and from the
+    // same moment, read from the fades themselves once drawn; each then set to the same points of its fade, as bright
+    // as the other at each, from full to nothing. How long a line stays lit, and that nothing in the editor changes as
+    // it fades, is the check on a clock of its own below ("how a flash lights and fades").
     const fadeSlider = page.locator('#prefs-pane input[aria-label="Flash fade"]');
     let fade = null, dotColours = null, followed = null;
     if ((await fadeSlider.count()) === 1) {
       const codeWas = await page.evaluate(() => window.sonicPi.editor.getCode());
+      await flashQuiet(page);
       await setCode("live_loop :fade do\n  play 60\n  sleep 1\nend");
       const setFade = (v) => fadeSlider.evaluate((i, v) => { i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); }, v);
       await setFade(300);
       fade = await page.evaluate(() => new Promise((resolve) => {
-        const ed = window.sonicPi.editor, dom = ed.view.dom, frames = [], t0 = performance.now();
-        const at = (kind) => dom.querySelector(`.${kind}[data-line="2"]`);
-        const opacity = (kind) => { const el = at(kind); return el ? Math.round(100 * Number(getComputedStyle(el).opacity)) : -1; };
-        // the editor's changes while both are lit (those that put the line out come after its last frame lit)
-        let fades = null, lastLit = 0;
-        const changes = [];   // [when, how many]
-        const watch = new MutationObserver((records) => changes.push([performance.now(), records.length]));
-        const look = () => {
-          const w = opacity("sp-flash-wash"), d = opacity("sp-flash-dot-mark"), now = performance.now();
-          frames.push([Math.round(now - t0), w, d]);
-          if (w >= 0 && d >= 0) {
-            lastLit = now;
-            if (!fades) {   // the first frame with both: their fades, and the editor watched from here
-              fades = ["sp-flash-wash", "sp-flash-dot-mark"].map((kind) => at(kind).getAnimations().map((a) => ({ of: [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((p) => !["offset", "computedOffset", "easing", "composite"].includes(p)).join(), ms: a.effect.getTiming().duration, start: a.startTime })));
-              watch.observe(dom, { subtree: true, childList: true, attributes: true, characterData: true });
-            }
-          }
-          if ((w >= 0 || d >= 0) && now - t0 < 2000) requestAnimationFrame(look);
-          else { watch.disconnect(); resolve({ frames, fades, changed: changes.filter(([t]) => t <= lastLit).reduce((a, [, n]) => a + n, 0) }); }
-        };
+        const ed = window.sonicPi.editor, dom = ed.view.dom;
         ed.flashLine(2, { wash: true, dot: true });
-        // read on each frame after the editor has drawn the flash: its update comes in a task of its own (lit-lines.js),
-        // and asks CodeMirror for the frame that lays the wash
-        queueMicrotask(() => requestAnimationFrame(look));
+        // read once the editor has drawn the flash: its update comes in a task of its own (lit-lines.js), and asks
+        // CodeMirror for the frame that lays the wash
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          const els = ["sp-flash-wash", "sp-flash-dot-mark"].map((kind) => dom.querySelector(`.${kind}[data-line="2"]`));
+          if (!els.every(Boolean)) return resolve({ drawn: els.map(Boolean) });
+          const anims = els.map((el) => el.getAnimations());
+          const fades = anims.map((as) => as.map((a) => ({ of: [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((p) => !["offset", "computedOffset", "easing", "composite"].includes(p)).join(), ms: a.effect.getTiming().duration, easing: a.effect.getTiming().easing, start: a.startTime })));
+          // each at the same points of its fade, in hundredths of full: the animations are the page's own, set by hand
+          // only here, at the end, and finished after
+          const steps = anims.every((as) => as.length === 1) ? [0, 0.25, 0.5, 0.75, 0.99].map((f) => anims.map(([a]) => {
+            a.pause();
+            a.currentTime = f * a.effect.getTiming().duration;
+            return Math.round(100 * Number(getComputedStyle(a.effect.target).opacity));
+          })) : null;
+          for (const as of anims) for (const a of as) a.finish();
+          resolve({ fades, steps });
+        }));
       }));
       // each dot in the colour of what lit its line (style.css .sp-flash-dot-mark), against the theme's colour
       await setFade(2000);
@@ -1764,57 +2031,130 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await setFade(700);   // back as it was
       // A line's flash follows its line through the edits made since the run (editor.js ranCode, flashLines): a line
       // put in above the loop moves its header, sound and end down one, and with its sound's line taken out, that
-      // line lights nothing and the rest still light where they are.
+      // line lights nothing and the rest still light where they are. Each watched for the loop's next three times
+      // round after the edit (flashWatch).
+      await flashQuiet(page);
       await setCode("live_loop :follow do\n  play 60, release: 0.05\n  sleep 0.25\nend");
       await page.click("#btn-run");
-      await page.waitForFunction(() => !!document.querySelector("#editor-mount").shadowRoot.querySelector(".sp-flash-wash"), null, { timeout: 15000 }).catch(timedOut);
+      await page.waitForFunction(() => !!document.querySelector("#editor-mount").shadowRoot.querySelector(".sp-flash-wash"), null, { timeout: HANG }).catch(timedOut);
       await page.evaluate(() => window.sonicPi.editor.view.dispatch({ changes: { from: 0, insert: "# a line put in above\n" } }));
-      const movedDown = (await flashWatch(page, "editor", 1500)).ever;
+      const movedDown = await flashWatch(page, "editor");
       await page.evaluate(() => { const v = window.sonicPi.editor.view, l = v.state.doc.line(3); v.dispatch({ changes: { from: l.from, to: l.to + 1 } }); });
-      const lineOut = (await flashWatch(page, "editor", 1500)).ever;
+      const lineOut = await flashWatch(page, "editor");
       await page.click("#btn-stop");
-      followed = { movedDown, lineOut };
+      followed = { movedDown: movedDown.hung ? "hung" : movedDown.washed, lineOut: lineOut.hung ? "hung" : lineOut.washed };
       await setCode(codeWas);
     }
     check("the gutter's dots in the colour of what lit their lines: a block's as its do and end, a sound's and a control's the accent, MIDI's as numbers",
       !!dotColours && dotColours.drawn.every((c, i) => c === dotColours.want[i]) && new Set(dotColours.want).size === 3, JSON.stringify(dotColours));
     check("a playing loop's lines light where they are after an edit: moved down by a line put in above, and a line taken out lights nothing",
       !!followed && String(followed.movedDown) === "2,3,5" && String(followed.lineOut) === "2,4", JSON.stringify(followed));
-    const fading = fade?.frames.filter(([, w, d]) => w >= 0 || d >= 0) ?? [], fadedAt = fade?.frames.at(-1)?.[0] ?? 0;
-    const oneFadeEach = fade?.fades?.length === 2 && fade.fades.every((f) => f.length === 1 && f[0].of === "opacity" && f[0].ms === 300) && fade.fades[0][0].start === fade.fades[1][0].start;
-    // as bright as each other while both are there; the dot goes with the line's update and the wash a frame later
-    // (CodeMirror lays its layers on the frame after), so one may outlast the other, at nothing
-    const brightest = ([, w, d]) => Math.max(w, d), together = ([, w, d]) => (w >= 0 && d >= 0 ? w === d : Math.max(w, d) === 0);
-    check("Flash fade: after a sound its line's wash and dot fade together, the browser fading each from the same moment, as bright as each other on every frame and nothing in the editor changing, and are gone after the time it is set to",
-      oneFadeEach && fade.changed === 0 && fading.length > 3 && brightest(fading[0]) >= 95 && fading.every((f, i) => together(f) && (i === 0 || brightest(f) <= brightest(fading[i - 1]))) && brightest(fading.at(-1)) <= 10 && fadedAt >= 290 && fadedAt <= 600,
+    const oneFadeEach = fade?.fades?.length === 2 && fade.fades.every((f) => f.length === 1 && f[0].of === "opacity" && f[0].ms === 300)
+      && fade.fades[0][0].start === fade.fades[1][0].start && fade.fades[0][0].easing === fade.fades[1][0].easing;
+    check("Flash fade: after a sound its line's wash and dot fade together, the browser fading each as long as Flash fade says, on the same curve from the same moment, as bright as each other at every point of it, from full to nothing",
+      oneFadeEach && !!fade.steps && fade.steps.every(([w, d], i) => w === d && (i === 0 || w <= fade.steps[i - 1][0])) && fade.steps[0][0] >= 95 && fade.steps.at(-1)[0] <= 10,
       JSON.stringify(fade));
+    // How a flash lights and fades, on a page of its own on Playwright's fake clock (frame-timed checks): every timer,
+    // frame and performance.now() there moves only as the check steps it, 16 ms a frame, so how long a line stays lit
+    // is exact on any machine. Lines 1, 2 and 5 lit at one moment, as main.js flashLine gives a live loop's header, its
+    // sound and its end to the editor (editor.js flashLines): lit together from the first frame, each wash behind just
+    // its code, each wash and dot one fade of opacity as long as Flash fade (700 ms) from that moment; lit on every
+    // frame until Flash fade has passed, and gone by the frame after (lit-lines.js puts a line out Flash fade after its
+    // latest flash; CodeMirror takes its wash away on the next frame); and nothing in the editor changing while they
+    // fade (a fade stepped by hand had the code painted again on every frame, 2026-12-08). The page is in a context of
+    // its own: Playwright's clock is the context's, and installed in this page's context it would hold every page in
+    // it, the other checks' page too, its timers and frames stopped for good.
+    {
+      const fctx = await browser.newContext({ ...HTTPS, viewport: { width: 1400, height: 900 } });
+      fctx.setDefaultTimeout(HANG);
+      await fctx.addInitScript(() => { try { localStorage.setItem("sp-help-seen", "true"); } catch {} });
+      const fp = await fctx.newPage();
+      await fp.goto(BASE + "#app");
+      await fp.waitForFunction(() => /ready|Error/.test(document.getElementById("status-engine")?.textContent ?? ""), null, { timeout: HANG });
+      // From here this page runs on the fake clock: no waitForFunction on it (it waits on frames, which the clock holds)
+      const t0 = Date.now();
+      await fp.clock.install({ time: t0 });
+      await fp.clock.pauseAt(t0 + 1000);
+      const FADE = 700, FRAME = 16;
+      await fp.evaluate((fade) => {
+        const ed = window.sonicPi.editor;
+        document.body.classList.remove("reduce-motion");
+        ed.setCode("live_loop :lit do\n  play 60\n  puts :hi\n  sleep 1\nend");
+        ed.setFlashFade(fade);
+        window.__changes = 0;
+        window.__changeWatch = new MutationObserver((records) => { window.__changes += records.length; });
+        window.__hit = performance.now();
+        ed.flashLines(new Map([[1, "block"], [2, "sound"], [5, "block"]]), { wash: true, dot: true });
+      }, FADE);
+      // one frame's look: ms since the hit, the lines washed and dotted, and on the first frame lit, each wash and dot's
+      // fades and whether each wash lies behind just its code; the editor watched for changes from that frame on
+      const look = () => fp.evaluate(() => {
+        const ed = window.sonicPi.editor, root = document.querySelector("#editor-mount").shadowRoot;
+        const at = Math.round(performance.now() - window.__hit);
+        const washes = [...root.querySelectorAll(".sp-flash-washes > .sp-flash-wash")], dots = [...root.querySelectorAll(".sp-flash-dot-mark")];
+        const lines = (els) => [...new Set(els.map((e) => Number(e.dataset.line)))].sort((a, b) => a - b).join();
+        const out = { at, washed: lines(washes), dotted: lines(dots), changes: window.__changes };
+        if (washes.length && !window.__watching) {
+          window.__watching = true;
+          window.__changeWatch.observe(ed.view.dom, { subtree: true, childList: true, attributes: true, characterData: true });
+          out.fades = [...washes, ...dots].map((el) => el.getAnimations().map((a) => ({ of: [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((p) => !["offset", "computedOffset", "easing", "composite"].includes(p)).join(), ms: a.effect.getTiming().duration, from: a.startTime - window.__hit })));
+          out.hugs = washes.every((w) => {
+            const line = ed.view.state.doc.line(Number(w.dataset.line)), text = line.text, from = text.search(/\S/), to = text.trimEnd().length;
+            const a = ed.view.coordsAtPos(line.from + from), b = ed.view.coordsAtPos(line.from + to), r = w.getBoundingClientRect();
+            return a && b && Math.abs(r.left - a.left) <= 2 && Math.abs(r.right - b.left) <= 2;
+          });
+        }
+        return out;
+      });
+      const frames = [];
+      for (let i = 0; i < Math.ceil(FADE / FRAME) + 4; i++) { await fp.clock.runFor(FRAME); frames.push(await look()); }
+      await fctx.close();
+      const lit = frames.filter((f) => f.at < FADE), out = frames.filter((f) => f.at >= FADE + FRAME);
+      const first = frames.find((f) => f.fades), lastLit = lit.at(-1);
+      const fadesRight = !!first && first.fades.length === 6 && first.fades.every((f) => f.length === 1 && f[0].of === "opacity" && f[0].ms === FADE && f[0].from === 0);
+      check("how a flash lights and fades, on a clock of its own: a loop's header, its sound and its end lit together from the first frame, behind just their code, each faded once over Flash fade from its sound, lit on every frame until then and gone by the next, nothing in the editor changing meanwhile",
+        frames[0] === first && first.hugs && fadesRight && lit.every((f) => f.washed === "1,2,5" && f.dotted === "1,2,5") && out.length > 0 && out.every((f) => f.washed === "" && f.dotted === "") && lastLit.changes === 0,
+        JSON.stringify({ first, lastLit, firstOut: out[0], frames: frames.map((f) => `${f.at}:${f.washed}|${f.dotted}`).join(" ") }));
+    }
     // Run on the next beat (main.js runOnBeat, run-prefix.js), the web's own and a plugin's: off, as it starts, a
     // buffer's run starts at once, wherever that is in the beat; on, it starts on the session's next beat, as `link 1`
     // at the top of its code would. Measured against the beats of a loop whose own code opens with `link 1`, a second
     // apart at Sonic Pi's own 60: by now the session has had other runs, and a loop run at any old moment is not on
     // its count's beats. The loop's first sound is left out: a run with nothing playing waits for what its first
     // sound needs (live-core.js #gate), and that sound's record keeps the time it had before the wait.
+    // Nothing here waits an amount of time, or needs a run to land anywhere in the beat. The loop is waited for by its
+    // own lines, five times round. Each run prints its thread's time after its note (vt: 0 where it started), and the
+    // next run waits for that line. Off, a run waited for nothing: its vt is 0, and the session was given its code
+    // with no `link 1; ` before it (run-prefix.js). On, it was given it with one, its vt is how long it waited, less
+    // than a beat, and its note is on a beat of the loop's.
     {
       const codeWas = await page.evaluate(() => window.sonicPi.editor.getCode());
       const beatSwitch = prefSwitch("Run on the next beat");
       const hasBeatSwitch = (await beatSwitch.count()) === 1 && (await beatSwitch.getAttribute("aria-checked")) === "false";
-      const sentSoFar = () => page.evaluate(() => window.sonicPi.session?.bridge?.sent ?? 0);
-      const runAndHear = async (code) => {
-        await setCode(code);
-        const before = await sentSoFar();
+      // the code each Run gives the session, as given (main.js run: the switch's prefix on line 1 with it)
+      await page.evaluate(() => {
+        const s = window.sonicPi.session, run = s.run;
+        window.__ranCode = [];
+        s.run = function (code, ...rest) { window.__ranCode.push(code); return run.call(this, code, ...rest); };
+        window.__ranCodeOff = () => { s.run = run; return window.__ranCode; };
+      });
+      const ran = {};   // note → its vt, as its run printed it
+      const runAndHear = async (n) => {
+        await setCode(`play ${n}, amp: 0.05, release: 0.05\nputs "ran ${n} #{vt}"`);
         await page.click("#btn-run");
-        await page.waitForFunction((b) => (window.sonicPi.session?.bridge?.sent ?? 0) > b, before, { timeout: 30000 }).catch(timedOut);
+        ran[n] = Number(/^ran \d+ (\S+)$/.exec(await programSaid(new RegExp(`^ran ${n} \\S+$`)) ?? "")?.[1] ?? NaN);
         await page.evaluate(() => window.sonicPi.flight.mark("check", "run on the beat"));
       };
       await page.evaluate(() => window.sonicPi.flight.mark("check", "run on the beat"));
-      const beatFrom = await page.evaluate(() => performance.now());
-      await runAndHear("link 1\nlive_loop :check_beat do\n  play 60, amp: 0.05, release: 0.05\n  sleep 1\nend");
-      await page.waitForTimeout(2200);   // up to a beat for its link, then a beat or so of the loop
+      await setCode("link 1\nlive_loop :check_beat do\n  play 60, amp: 0.05, release: 0.05\n  puts \"check_beat #{tick}\"\n  sleep 1\nend");
+      await page.click("#btn-run");
+      await programSaid(/^check_beat 4$/);   // five times round: its link, then its beats
+      await page.evaluate(() => window.sonicPi.flight.mark("check", "run on the beat"));
       const offNotes = [101, 102, 103], onNotes = [104, 105, 106];
-      for (const [i, n] of offNotes.entries()) { await page.waitForTimeout(310 + 170 * i); await runAndHear(`play ${n}, amp: 0.05, release: 0.05`); }
+      for (const n of offNotes) await runAndHear(n);
       if (hasBeatSwitch) {
         await beatSwitch.click();
-        for (const [i, n] of onNotes.entries()) { await page.waitForTimeout(290 + 190 * i); await runAndHear(`play ${n}, amp: 0.05, release: 0.05`); await page.waitForTimeout(1100); }
+        for (const n of onNotes) await runAndHear(n);
         await beatSwitch.click();   // back off, as it was
       }
       const heardAt = await page.evaluate(() => {
@@ -1825,15 +2165,19 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           else if (r.kind === "synth" && r.note >= 101 && r.note <= 106) (by[r.note] ??= []).push(r.time);
         return by;
       });
+      const given = await page.evaluate(() => window.__ranCodeOff());
       await page.click("#btn-stop");
       await setCode(codeWas);
+      const prefixed = (n) => { const c = given.find((g) => g.includes(`play ${n},`)); return c == null ? null : c.includes("link 1; "); };
       const loopBeats = (heardAt.beat ?? []).slice(1);
       const fromBeat = (t) => { const p = (((t - loopBeats.at(-1)) % 1) + 1) % 1; return Math.min(p, 1 - p); };
       const offs = offNotes.map((n) => (heardAt[n] ?? []).map(fromBeat)), ons = onNotes.map((n) => (heardAt[n] ?? []).map(fromBeat));
       check("Run on the next beat: off, a buffer's run starts at once; on, it starts on the session's next beat",
         hasBeatSwitch && loopBeats.length >= 4 && loopBeats.every((t) => fromBeat(t) < 0.002)
-          && offs.every((l) => l.length === 1) && offs.some((l) => l[0] > 0.02) && ons.every((l) => l.length === 1 && l[0] < 0.002),
-        JSON.stringify({ hasBeatSwitch, loopBeats: loopBeats.length, secondsFromABeat: { off: offs.flat().map((x) => +x.toFixed(4)), on: ons.flat().map((x) => +x.toFixed(4)) }, since: Math.round((await page.evaluate(() => performance.now())) - beatFrom) }));
+          && offs.every((l) => l.length === 1) && offNotes.every((n) => ran[n] === 0 && prefixed(n) === false)
+          && ons.every((l) => l.length === 1 && l[0] < 0.002) && onNotes.every((n) => ran[n] >= 0 && ran[n] <= 1 && prefixed(n) === true),
+        JSON.stringify({ hasBeatSwitch, loopBeats: loopBeats.length, vt: ran, linked: Object.fromEntries([...offNotes, ...onNotes].map((n) => [n, prefixed(n)])),
+          secondsFromABeat: { off: offs.flat().map((x) => +x.toFixed(4)), on: ons.flat().map((x) => +x.toFixed(4)) } }));
     }
     // Reduce animations keeps the code still, as native's: no line lights as it plays, and a Run lights nothing. The
     // same Run without it lights all three, and the same program lights its lines once it is turned off again, so the
@@ -1844,23 +2188,24 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     const stillLines = [6, 7, 9];
     let runMoving = null, runStill = null, playStill = null, playMoving = null;
     if (hasMotion) {
-      const moving = runLit(page);
-      await page.click("#btn-run");
-      runMoving = await moving;
+      runMoving = await runLit(page, () => page.click("#btn-run"));
       await page.click("#btn-stop");
+      await flashQuiet(page);
       await setCode("# 1\n# 2\n# 3\n# 4\n# 5\nlive_loop :still do\n  play 60\n  sleep 0.5\nend");
       await motionSwitch.click();
-      const still = runLit(page);
-      await page.click("#btn-run");
-      [runStill, playStill] = await Promise.all([still, flashWatch(page, "editor", 1500)]);
+      // with it on: the Run, then SOUNDS sounds played, no flash queued or drawn; turned off as the loop plays, its
+      // next three times round light their lines
+      runStill = await runLit(page, () => page.click("#btn-run"));
+      playStill = await flashWatch(page, "editor", { sounds: SOUNDS });
       await motionSwitch.click();
-      playMoving = await flashWatch(page, "editor", 1500);
+      playMoving = await flashWatch(page, "editor");
       await page.click("#btn-stop");
       await page.evaluate(() => localStorage.removeItem("sp-reduce-motion"));   // following the system's setting again, as before
     }
     check("Reduce animations, as native's: no line lights as it plays, and a Run lights nothing (without it, the gutter, the code and the Run button)",
-      hasMotion && runMoving === "code,gutter,run button" && runStill === "" && !stillLines.some((n) => playStill?.ever.includes(n))
-        && stillLines.every((n) => playMoving?.ever.includes(n)), JSON.stringify({ hasMotion, runMoving, runStill, playStill, playMoving }));
+      hasMotion && runMoving === "code,gutter,run button" && runStill === "" && !playStill?.hung && !playStill?.queued && playStill?.moments.length === 0
+        && !stillLines.some((n) => playStill?.washed.includes(n) || playStill?.dotted.includes(n))
+        && !playMoving?.hung && stillLines.every((n) => playMoving?.washed.includes(n)), JSON.stringify({ hasMotion, runMoving, runStill, playStill, playMoving }));
     // live lines, the threads view, and more of the runtime's verbs
     await setCode("live_loop :kick do\n  sample :bd_haus\n  sleep 0.5\nend\nlive_loop :bass do\n  use_synth :tb303; use_sched_ahead_time 1\n  play rrand_i(40, 52), release: 0.2\n  sleep 0.25\nend");   // the bass a second ahead: notes on the roll still to sound when Stop is pressed (the default lead is too short to be sure of one)
     await page.click("#btn-run");
@@ -1870,13 +2215,13 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // synthdefs' loads answered) before anyone was looking — a refusal from scsynth is heard first and looked for after
     await openPane("debug");
     // shown() draws what waited on the next frame: both lists have lines once it has
-    await page.waitForFunction(() => { const s = [...document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelectorAll(".logs-source")]; return s.length === 2 && s.every((l) => l.querySelector(".logs-line")); }, null, { timeout: 10000 }).catch(timedOut);
+    await page.waitForFunction(() => { const s = [...document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelectorAll(".logs-source")]; return s.length === 2 && s.every((l) => l.querySelector(".logs-line")); }, null, { timeout: HANG }).catch(timedOut);
     const debugBefore = await page.evaluate(() => [...document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelectorAll(".logs-source")].map((s) => s.querySelectorAll(".logs-line").length));
     check("the Debug pane opened after a program started shows the OSC that went before it was opened, both ways", debugBefore.length === 2 && debugBefore[0] > 0 && debugBefore[1] > 0, JSON.stringify(debugBefore));
     // a synth not heard yet: its synthdef loads, and the engine's answer to that comes back
     await setCode("use_synth :zawa\nplay 60, release: 0.1");
     await page.click("#btn-run");
-    await page.waitForFunction(() => { const [to, from] = document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelectorAll(".logs-source"); return to?.textContent.includes("/s_new") && from?.querySelector(".logs-line"); }, null, { timeout: 8000 }).catch(timedOut);
+    await page.waitForFunction(() => { const [to, from] = document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelectorAll(".logs-source"); return to?.textContent.includes("/s_new") && from?.querySelector(".logs-line"); }, null, { timeout: HANG }).catch(timedOut);
     const osc = await page.evaluate(() => [...document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelectorAll(".logs-source")].map((s) => ({ title: s.querySelector(".logs-title").textContent, lines: s.querySelectorAll(".logs-line").length, s_new: /\+\d+\.\d+s \/s_new "sonic-pi-/.test(s.textContent) })));
     check("the Debug pane logs the OSC to SuperSonic (the runtime's bundles, when each is due) and from it", osc.length === 2 && osc[0].s_new && osc[1].lines > 0, JSON.stringify(osc));
     // The engine's reports about each node are in the From SuperSonic log, as they are in the plugin's: /n_go as a
@@ -1890,13 +2235,17 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       window.__nodePostsOff = () => { Worker.prototype.postMessage = real; };
     });
     await page.click("#btn-run");
-    const fromLines = () => page.evaluate(() => [...document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelectorAll(".logs-source")[1].querySelectorAll(".logs-line")].map((l) => l.textContent));
-    await page.waitForFunction(() => [...document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelectorAll(".logs-source")[1].querySelectorAll(".logs-line")].filter((l) => l.textContent.includes("/n_end ")).length >= 2, null, { timeout: 8000 }).catch(timedOut);
-    await page.waitForTimeout(300);
-    const reports = await fromLines();
+    await page.waitForFunction(() => [...document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelectorAll(".logs-source")[1].querySelectorAll(".logs-line")].filter((l) => l.textContent.includes("/n_end ")).length >= 2, null, { timeout: HANG }).catch(timedOut);
+    // the lines and the posts read in one task: each report is posted to the worker as the engine's message comes
+    // (web/sonic_pi.js, in:osc) and drawn in the log a frame later (logs.js flush), so every report drawn has been
+    // posted by then, wherever it was going to be
+    const { reports, nodePosts } = await page.evaluate(() => {
+      const reports = [...document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelectorAll(".logs-source")[1].querySelectorAll(".logs-line")].map((l) => l.textContent);
+      window.__nodePostsOff();
+      return { reports, nodePosts: { posts: window.__nodePosts, shared: globalThis.crossOriginIsolated } };
+    });
     const idsOf = (address) => reports.map((l) => l.match(new RegExp(`${address} (\\d+)`))?.[1]).filter(Boolean);
     const [went, ended] = [idsOf("/n_go"), idsOf("/n_end")];
-    const nodePosts = await page.evaluate(() => { window.__nodePostsOff(); return { posts: window.__nodePosts, shared: globalThis.crossOriginIsolated }; });
     check("the From SuperSonic log has the engine's /n_go and /n_end for each node, each once",
       went.length >= 2 && ended.length >= 2 && new Set(went).size === went.length && new Set(ended).size === ended.length && ended.every((id) => went.includes(id)), JSON.stringify({ went, ended }));
     check("a node's report reaches the runtime's worker by one way: read there with shared memory, sent on by the page without",
@@ -1911,10 +2260,10 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // log's horizontal scrollbar, with a scroll event: logs.js must not take that event for the reader scrolling back.
     const oscTails = () => page.evaluate(() => [...document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelectorAll(".logs-body")].map((b) => ({
       lines: b.querySelectorAll(".logs-line").length, top: Math.round(b.scrollTop), client: b.clientHeight, height: b.scrollHeight, atEnd: b.scrollTop + b.clientHeight >= b.scrollHeight - 4 })));
-    await page.waitForFunction(() => { const b = document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body"); return b.scrollHeight > b.clientHeight + 40; }, null, { timeout: 10000 }).catch(timedOut);
+    await page.waitForFunction(() => { const b = document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body"); return b.scrollHeight > b.clientHeight + 40; }, null, { timeout: HANG }).catch(timedOut);
     // The metrics above the logs load after the pane opens and take room from them, at no fixed time: the
     // checks start once that is over and both logs are at their end.
-    await page.waitForFunction(() => [...document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelectorAll(".logs-body")].every((b) => b.scrollTop + b.clientHeight >= b.scrollHeight - 4), null, { timeout: 10000 }).catch(timedOut);
+    await page.waitForFunction(() => [...document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelectorAll(".logs-body")].every((b) => b.scrollTop + b.clientHeight >= b.scrollHeight - 4), null, { timeout: HANG }).catch(timedOut);
     // A log made shorter stays on its newest line, with no new line needed to move it there (From SuperSonic gets
     // few): the logs' box is made shorter here, and two frames later both logs are at their end.
     const tailsTall = await oscTails();
@@ -1928,7 +2277,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await openPane("logs");
     await twoFrames(page);
     await openPane("debug");
-    await page.waitForFunction((n) => document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body").querySelectorAll(".logs-line").length > n, tailsBefore[0]?.lines ?? 0, { timeout: 10000 }).catch(timedOut);
+    await page.waitForFunction((n) => document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body").querySelectorAll(".logs-line").length > n, tailsBefore[0]?.lines ?? 0, { timeout: HANG }).catch(timedOut);
     await twoFrames(page);
     const tailsAfter = await oscTails();
     check("the Debug pane's OSC logs still follow their newest line after another pane was shown and the Debug pane shown again",
@@ -1937,26 +2286,29 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // And the player still scrolls a log back: a wheel over To SuperSonic lets go of its end, the log stays off its
     // end while lines go on arriving (past the second in which a scroll counts as the player's, user-scroll.js), and
     // follows again once scrolled back to its end. Within that second of a wheel no line is drawn (logs.js flush), so
-    // the last look is at a line drawn after it.
+    // the next line drawn after a wheel comes after that second: each look waits for one, by the log's last line
+    // being another than it was (its count of lines stops growing at logs.js MAX_LINES), and reads two frames on.
     const toLog = await page.evaluate(() => { const r = document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
-    const toLines = (n) => page.waitForFunction((n) => document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body").querySelectorAll(".logs-line").length > n, n, { timeout: 10000 }).catch(timedOut);
+    const lastToLine = () => page.evaluate(() => { window.__lastToLine = document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body").lastElementChild; });
+    const toNewLine = () => page.waitForFunction(() => document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body").lastElementChild !== window.__lastToLine, null, { timeout: HANG })
+      .then(() => true, (e) => { timedOut(e); return false; });
     await page.mouse.move(toLog.x, toLog.y);
     await page.mouse.wheel(0, -300);
-    await page.waitForFunction(() => { const b = document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body"); return b.scrollTop + b.clientHeight < b.scrollHeight - 4; }, null, { timeout: 5000 }).catch(timedOut);
+    await page.waitForFunction(() => { const b = document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body"); return b.scrollTop + b.clientHeight < b.scrollHeight - 4; }, null, { timeout: HANG }).catch(timedOut);
+    await lastToLine();
     const tailBack = (await oscTails())[0];
-    await page.waitForTimeout(1200);
-    await toLines((await oscTails())[0].lines);
+    const drawnHeld = await toNewLine();
     await twoFrames(page);
-    const tailHeld = (await oscTails())[0];
-    for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 100000); await page.waitForTimeout(150); }   // back down to the end
-    await page.waitForTimeout(1200);
-    await toLines((await oscTails())[0].lines);
+    const tailHeld = { ...(await oscTails())[0], drawn: drawnHeld };
+    await wheelToEnd("to");   // back down to the end
+    await lastToLine();
+    const drawnDown = await toNewLine();
     await twoFrames(page);
-    const tailDown = (await oscTails())[0];
+    const tailDown = { ...(await oscTails())[0], drawn: drawnDown };
     check("the To SuperSonic log scrolled back with the wheel stays off its end as lines arrive, and follows again once scrolled to its end",
-      !tailBack.atEnd && tailHeld.lines > tailBack.lines && !tailHeld.atEnd && tailDown.lines > tailHeld.lines && tailDown.atEnd, JSON.stringify({ tailBack, tailHeld, tailDown }));
+      !tailBack.atEnd && drawnHeld && !tailHeld.atEnd && drawnDown && tailDown.atEnd, JSON.stringify({ tailBack, tailHeld, tailDown }));
     await openPane("insight");
-    await page.waitForFunction(() => window.sonicPi.processTree().length > 0, null, { timeout: 30000 }).catch(timedOut);
+    await page.waitForFunction(() => window.sonicPi.processTree().length > 0, null, { timeout: HANG }).catch(timedOut);
     await settled(page);
     const heardThreads = await stillness(page);
     check("the page stays still as a program plays with the Threads pane open", still(heardThreads), JSON.stringify(heardThreads));
@@ -1973,7 +2325,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     const drawn = await page.waitForFunction(() => {
       const t = window.sonicPi.processTree();
       return t.length >= 4 && t.every((n) => n.x != null || n.state >= 3) ? t.length : false;
-    }, null, { timeout: 5000 }).then((h) => h.jsonValue()).catch(() => null);
+    }, null, { timeout: HANG }).then((h) => h.jsonValue(), (e) => { timedOut(e); return null; });
     const unplaced = drawn != null ? [] : await page.evaluate(() => window.sonicPi.processTree().filter((n) => n.x == null && n.state < 3).map((n) => `${n.label} (state ${n.state})`));
     check("the process tree draws its nodes", drawn != null, drawn != null ? `${drawn} nodes` : `live and unplaced: ${unplaced.join(", ")}`);
     // on a wide window its counts are a row above it (a phone's are a box over it: below, on the phone)
@@ -1984,31 +2336,37 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     check("on a wide window the process tree's counts are a row above it, across it", countsRow.above && countsRow.width >= countsRow.tree - 2, JSON.stringify(countsRow));
     // A thread waking is a ring growing out of it, and reduce motion keeps the tree still: the system's setting, or
     // the app's own Reduce animations (body.reduce-motion). The loops wake several times a second; a ring lasts 0.35 s.
-    const pulses = async () => {
-      let seen = 0;
-      for (let i = 0; i < 30; i++) {
-        seen += await page.evaluate(() => window.sonicPi.processTree().filter((n) => n.pulse != null).length);
-        await page.waitForTimeout(50);
-      }
-      return seen;
-    };
+    // The tree's nodes are read on each frame. With motion, until a ring shows (null at HANG: none did); kept still,
+    // while the loops play SOUNDS more sounds (session.bridge.sent), each sent by a thread that woke to play it, and
+    // the rings seen in that time counted: none, for a still tree.
+    const pulses = (kept) => page.evaluate(({ kept, sounds, hang }) => new Promise((resolve) => {
+      const sent = () => window.sonicPi.session.bridge.sent, upTo = sent() + sounds;
+      let seen = 0, hung = false;
+      const guard = setTimeout(() => { hung = true; resolve(kept ? -1 : null); }, hang);   // the hang guard: -1, never still
+      const look = () => {
+        if (hung) return;
+        seen += window.sonicPi.processTree().filter((n) => n.pulse != null).length;
+        if (kept ? sent() >= upTo : seen > 0) { clearTimeout(guard); resolve(seen); } else requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    }), { kept, sounds: SOUNDS, hang: HANG });
     // Each switch is waited on: main.js mirrors the system's setting onto body.reduce-motion when it hears the change
     // (setReduceMotion), which comes a moment after emulateMedia; and the snapshot is the last frame drawn, so a frame
     // is let draw before sampling.
-    const reduceClass = (on) => page.waitForFunction((v) => document.body.classList.contains("reduce-motion") === v, on, { timeout: 3000 }).then(() => true, () => false);
-    const pulsing = await pulses();
+    const reduceClass = (on) => page.waitForFunction((v) => document.body.classList.contains("reduce-motion") === v, on, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
+    const pulsing = await pulses(false);
     await page.emulateMedia({ reducedMotion: "reduce" });
     const heardOs = await reduceClass(true);
     await twoFrames(page);   // the snapshot is the last frame drawn: let one draw with the setting on
-    const stillOs = await pulses();
+    const stillOs = await pulses(true);
     await page.emulateMedia({ reducedMotion: "no-preference" });
     const heardOff = await reduceClass(false);
     await page.evaluate(() => document.body.classList.add("reduce-motion"));   // the app's Reduce animations, as setReduceMotion sets it
     await twoFrames(page);
-    const stillApp = await pulses();
+    const stillApp = await pulses(true);
     const appHeld = await page.evaluate(() => document.body.classList.contains("reduce-motion"));
     await page.evaluate(() => document.body.classList.remove("reduce-motion"));
-    check("a thread waking pulses in the process tree, and reduce motion (the system's or the app's) keeps it still", pulsing > 0 && heardOs && stillOs === 0 && heardOff && appHeld && stillApp === 0, JSON.stringify({ pulsing, heardOs, stillOs, heardOff, appHeld, stillApp }));
+    check("a thread waking pulses in the process tree, and reduce motion (the system's or the app's) keeps it still", pulsing != null && pulsing > 0 && heardOs && stillOs === 0 && heardOff && appHeld && stillApp === 0, JSON.stringify({ pulsing, heardOs, stillOs, heardOff, appHeld, stillApp }));
     // The Threads view is for looking and for finding a line, never for changing what plays: a shift-click on a node
     // (what once stopped it, and everything under it) is a click like any other, and the loop plays on
     const kickNode = await page.evaluate(() => {
@@ -2018,17 +2376,29 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       return n && r ? { x: r.left + n.x, y: r.top + n.y } : null;
     });
     if (kickNode) { await page.keyboard.down("Shift"); await page.mouse.click(kickNode.x, kickNode.y); await page.keyboard.up("Shift"); }
-    await played(page, 4);   // had the click stopped the kick, it would be gone from the tree by now
-    const kickAfter = await page.evaluate(() => ({ named: window.sonicPi.session.status().named, tree: window.sonicPi.processTree().filter((x) => x.label === "live_loop :kick").map((x) => x.state) }));
-    check("a shift-click on a node of the Threads view stops nothing: the view changes no state", kickNode != null && kickAfter.named.includes("live_loop_kick") && kickAfter.tree.some((st) => st <= 2), JSON.stringify({ node: kickNode, after: kickAfter }));
+    // had the click stopped the kick, it would play no more: the kick itself is waited on to play twice more after
+    // the click, by its count of what it has played (the runtime's process table, web/runtime.js PROCESS_FIELDS: 15
+    // to a row, its uid first and its events the 11th)
+    await page.evaluate(() => {
+      window.__kickPlays = () => {
+        const uid = window.sonicPi.processTree().find((x) => x.label === "live_loop :kick" && x.state <= 2)?.uid, t = window.sonicPi.session.processTable();
+        for (let i = 0; uid != null && i + 15 <= t.length; i += 15) if (t[i] === uid) return t[i + 10];
+        return null;
+      };
+    });
+    const kickFrom = await page.evaluate(() => window.__kickPlays());
+    const kickPlayed = await page.waitForFunction((from) => window.__kickPlays() >= from + 2, kickFrom, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
+    const kickAfter = await page.evaluate(() => ({ named: window.sonicPi.session.status().named, tree: window.sonicPi.processTree().filter((x) => x.label === "live_loop :kick").map((x) => x.state), plays: window.__kickPlays() }));
+    check("a shift-click on a node of the Threads view stops nothing: the view changes no state",
+      kickNode != null && kickFrom != null && kickPlayed && kickAfter.named.includes("live_loop_kick") && kickAfter.tree.some((st) => st <= 2), JSON.stringify({ node: kickNode, from: kickFrom, after: kickAfter }));
     // a loop held on a sync says so in its scope
     await setCode("live_loop :kick do\n  sample :bd_haus\n  sleep 0.5\nend\nlive_loop :held do\n  sync :never_cued\n  play 60\nend");
     await page.click("#btn-run");
-    const held = await page.waitForSelector("#editor-mount .sp-wait", { timeout: 10000 }).then((h) => h.evaluate((el) => `${el.title} @ line ${[...el.closest(".cm-content").querySelectorAll(".cm-line")].indexOf(el.closest(".cm-line")) + 1}`)).catch(() => null);
+    const held = await page.waitForSelector("#editor-mount .sp-wait", { timeout: HANG }).then((h) => h.evaluate((el) => `${el.title} @ line ${[...el.closest(".cm-content").querySelectorAll(".cm-line")].indexOf(el.closest(".cm-line")) + 1}`), (e) => { timedOut(e); return null; });
     check("a thread held on a sync is marked at its sync line", held != null && /waiting on sync :never_cued @ line 6$/.test(held), String(held));
     await page.click(".insight-views button[data-view='timeline']");
     // The table is redrawn on a 500 ms interval, so poll for the rows the check needs, then let the canvas render.
-    await until(async () => { const rows = await page.locator(".insight-table tbody tr").allTextContents(); return rows.some((t) => t.includes(":kick") && /sleeping/.test(t)) && rows.some((t) => t.includes(":bass")); });
+    await until(async () => { const rows = await page.locator(".insight-table tbody tr").allTextContents(); return rows.some((t) => t.includes(":kick") && /sleeping/.test(t)) && rows.some((t) => t.includes(":bass")); }, page);
     await twoFrames(page);
     const threadRows = await page.locator(".insight-table tbody tr").allTextContents();
     check("the Threads view has a row per thread with its state", threadRows.some((t) => t.includes(":kick") && /sleeping/.test(t)) && threadRows.some((t) => t.includes(":bass")), threadRows.slice(0, 3).join(" | "));
@@ -2045,7 +2415,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // Wait only for the bass notes to be in the roll (pianoRoll() is null before its first frame), then pause at
     // once. The roll must already be drawn at the range its notes need: it used to start at 48-72 and slide in over
     // about two seconds, so pausing straight after opening left notes 40 and 41 off the bottom of the view.
-    await page.waitForFunction(() => (window.sonicPi.pianoRoll()?.notes ?? []).filter((n) => n.label === ":bass" && n.start <= n.end).length >= 3, null, { timeout: 30000 }).catch(timedOut);
+    await page.waitForFunction(() => (window.sonicPi.pianoRoll()?.notes ?? []).filter((n) => n.label === ":bass" && n.start <= n.end).length >= 3, null, { timeout: HANG }).catch(timedOut);
     // Pause is the head's own button, beside the view picker, and holds every view — the tree, the timeline and the roll
     const pause = page.locator(".insight-pause");
     await pause.click();
@@ -2060,7 +2430,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     const target = bass.find((n) => n.x1 - n.x0 >= 4 && n.x0 > 60);
     const box = await page.locator(".roll-canvas canvas").boundingBox();
     if (target) await page.mouse.move(box.x + (target.x0 + target.x1) / 2, box.y + target.y);
-    if (target) await until(async () => (await page.locator(".roll-tip:not([hidden])").count()) > 0, 10000);
+    if (target) await until(async () => (await page.locator(".roll-tip:not([hidden])").count()) > 0, page);
     const tipText = (await page.locator(".roll-tip:not([hidden])").textContent().catch(() => "")) ?? "";
     check("pointing at a note names it, its synth and its line", /^[A-G][♯♭]?\d \(\d+\) · :tb303 · amp 1 · 0\.2 s · :bass · line 7$/.test(tipText), tipText);
     await page.mouse.move(0, 0);
@@ -2071,10 +2441,10 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // the roll has notes still to sound (the bass is a second ahead) once it has drawn again after the resume: waited
     // for, not a fixed pause, which a slow machine's drawing can outlast
     const aheadNow = () => { const now = window.sonicPi.session.clockNow(); return window.sonicPi.pianoRoll().notes.filter((n) => n.start > now).length; };
-    await page.waitForFunction(aheadNow, null, { timeout: 5000 }).catch(timedOut);
+    await page.waitForFunction(aheadNow, null, { timeout: HANG }).catch(timedOut);
     const ahead = await page.evaluate(aheadNow);
     const stoppedAt = await page.evaluate(() => { document.getElementById("btn-stop").click(); return window.sonicPi.session.clockNow(); });
-    await page.waitForFunction((at) => window.sonicPi.pianoRoll().notes.every((n) => n.start <= at), stoppedAt, { timeout: 10000 }).catch(timedOut);
+    await page.waitForFunction((at) => window.sonicPi.pianoRoll().notes.every((n) => n.start <= at), stoppedAt, { timeout: HANG }).catch(timedOut);
     const rollStopped = await page.evaluate(() => window.sonicPi.pianoRoll());
     // none ahead: say what the roll had, and when, for a machine where it fails
     const rollSaid = ahead > 0 ? "" : ` (stopped at ${stoppedAt}: the roll had ${rollStopped.notes.length} notes, the latest starting ${Math.max(...rollStopped.notes.map((n) => n.start))})`;
@@ -2089,7 +2459,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     }
     await setCode("n = play 60, release: 2\nsleep 0.25\ncontrol n, note: 72\nset :answer, 42\nputs get(:answer)\nputs spread(3, 8)\nmidi_note_on 60\nputs chord_invert(chord(:c4, :major), 1)");
     await page.click("#btn-run");
-    await page.waitForFunction(() => /\(ring 64, 67, 72\)/.test(document.getElementById("log").shadowRoot.textContent), null, { timeout: 10000 }).catch(timedOut);
+    await page.waitForFunction(() => /\(ring 64, 67, 72\)/.test(document.getElementById("log").shadowRoot.textContent), null, { timeout: HANG }).catch(timedOut);
     const newVerbs = await logText();
     check("control, set and get, spread, MIDI and chord_invert run", /control node/.test(newVerbs) && /42/.test(newVerbs) && /\(ring true, false, false, true/.test(newVerbs) && /\(ring 64, 67, 72\)/.test(newVerbs), newVerbs.slice(-200));
     const refused = await page.evaluate(() => ({ failures: window.sonicPi.session.failures, said: window.__refused ?? [] }));
@@ -2098,33 +2468,53 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       refused.failures ? JSON.stringify({ failures: refused.failures, said: refused.said.map((r) => `${r.said} (after "${checkBefore(r.at)}")`) }) : "");
     const bent = (await page.evaluate(() => window.sonicPi.pianoRoll())).notes.filter((n) => n.notes[0] === 60);
     check("the piano roll bends a controlled note to its new pitch", bent.some((n) => n.notes.includes(72)), JSON.stringify(bent.map((n) => n.notes)));
-    // and a refusal is seen: control a synth 0.15 s after it started, when scsynth has ended it (its release is
-    // 0.05 s). The runtime still sends a control until NODE_END_DELAY (0.25 s) and the schedule-ahead after the end.
-    const refusedBefore = await page.evaluate(() => window.sonicPi.session.failures);
-    await setCode("n = play 60, release: 0.05\nsleep 0.15\ncontrol n, note: 72");
+    // and a refusal is seen, and counted: a control of a node scsynth never made. A synth with no synthdef is refused
+    // as scsynth meets its /s_new (/fail, and SuperSonic's /supersonic/node/refused), and the control straight after
+    // it is sent (the runtime stops sending to a node only NODE_END_DELAY after the report of its end, and this is
+    // at the node's own time) and refused too, "Node not found", wherever and whenever it lands: there is no node,
+    // so no timing decides it. scsynth answers in the order it does things, the /n_set's refusal after the /s_new's,
+    // so once that one is heard every refusal of this program's has been, and the count is the page's for each.
+    // (heard after the session has counted it: its listener went on at boot, this one after)
+    const refusedBefore = await page.evaluate(() => {
+      const heard = window.__refusals = [];
+      window.__refusalsHeard = (m) => { if (m?.[0] === "/fail") heard.push(String(m[1])); };
+      window.sonicPi.engine.on("in", window.__refusalsHeard);
+      return window.sonicPi.session.failures;
+    });
+    await setCode("use_external_synths true\nn = synth :no_such_synth, note: 60\ncontrol n, note: 72");
     await page.click("#btn-run");
-    await page.waitForFunction((b) => window.sonicPi.session.failures > b, refusedBefore, { timeout: 5000 }).catch(timedOut);
-    check("a message scsynth refuses is counted", (await page.evaluate(() => window.sonicPi.session.failures)) > refusedBefore);
-    // A control or a kill one second after the same note started is not sent (Scheduler#record_control and kill,
-    // like Node#ctl and Node#kill in native Sonic Pi for a destroyed node), so scsynth has nothing to refuse and
-    // the count of failures stays the same.
+    await page.waitForFunction(() => window.__refusals.includes("/n_set"), null, { timeout: HANG }).catch(timedOut);
+    const refusal = await page.evaluate((b) => {
+      window.sonicPi.engine.off?.("in", window.__refusalsHeard);
+      return { refused: [...window.__refusals], counted: window.sonicPi.session.failures - b };
+    }, refusedBefore);
+    check("a message scsynth refuses is counted: a control of a node it never made",
+      refusal.refused.includes("/n_set") && refusal.counted === refusal.refused.length, JSON.stringify(refusal));
+    // A control or a kill after the same note's sound_end is not sent (Scheduler#record_control and kill, like
+    // Node#ctl and Node#kill in native Sonic Pi for a destroyed node), so scsynth has nothing to refuse and the count
+    // of failures stays the same. The program looks until the note is over for it (live? false: its thread's time is
+    // past the sound_end the engine's report of its end gave it, which is what those two read), then controls and
+    // kills it. Then it plays a note of its own a moment later and waits for the engine's report that it started:
+    // scsynth does what it is sent in the order of its times and answers in that order, so had the control or the
+    // kill been sent, its refusal would have come first.
     const refusedAfterEarly = await page.evaluate(() => window.sonicPi.session.failures);
-    await setCode('n = play 60, release: 0.05\nsleep 1\ncontrol n, note: 72\nkill n\nsleep 0.5\nputs "controlled a node that has ended"');
+    await setCode('n = play 60, release: 0.05\nwhile n.live?\n  sleep 0.01\nend\ncontrol n, note: 72\nkill n\nsleep 0.01\nm = play 60, amp: 0.05, release: 0.05\nwhile m.engine_state == :pending\n  sleep 0.01\nend\nputs "controlled a node that has ended"');
     await page.click("#btn-run");
-    await page.waitForFunction(() => /controlled a node that has ended/.test(document.getElementById("log").shadowRoot.textContent), null, { timeout: 10000 }).catch(timedOut);
+    await page.waitForFunction(() => /controlled a node that has ended/.test(document.getElementById("log").shadowRoot.textContent), null, { timeout: HANG }).catch(timedOut);
     const refusedAfterLate = await page.evaluate(() => window.sonicPi.session.failures);
     check("a control or a kill after a node's sound_end is not sent: scsynth refuses nothing", refusedAfterLate === refusedAfterEarly, `${refusedAfterLate - refusedAfterEarly} more failures`);
     // There is no synthdef named no_such_synth, so its load fails. The page still sends the /s_new, scsynth fails
     // it and sends /supersonic/node/refused with the node's id, and the page passes that to the runtime
-    // (web/live-worker.js handleEgress, web/sonic_pi.js). The program prints the node's engine_state.
-    await setCode('use_external_synths true\nn = synth :no_such_synth, note: 60\nsleep 1\nputs "the node of a synth with no synthdef: #{n.engine_state}"');
+    // (web/live-worker.js handleEgress, web/sonic_pi.js). The program waits for the engine's word on the node (its
+    // engine_state no longer :pending) and prints it.
+    await setCode('use_external_synths true\nn = synth :no_such_synth, note: 60\nwhile n.engine_state == :pending\n  sleep 0.01\nend\nputs "the node of a synth with no synthdef: #{n.engine_state}"');
     await page.click("#btn-run");
-    await page.waitForFunction(() => /the node of a synth with no synthdef: \w+/.test(document.getElementById("log").shadowRoot.textContent), null, { timeout: 15000 }).catch(timedOut);
+    await page.waitForFunction(() => /the node of a synth with no synthdef: \w+/.test(document.getElementById("log").shadowRoot.textContent), null, { timeout: HANG }).catch(timedOut);
     const noSynthdef = /the node of a synth with no synthdef: (\w+)/.exec(await logText())?.[1];
     check("the runtime records scsynth's /supersonic/node/refused on the node: its engine_state is :refused", noSynthdef === "refused", noSynthdef ?? "the program printed no line about its node");
     await setCode("load_example :haunted");
     await page.click("#btn-run");
-    await page.waitForFunction(() => window.sonicPi.editor.getCode().startsWith("# Haunted"), null, { timeout: 5000 }).catch(timedOut);
+    await page.waitForFunction(() => window.sonicPi.editor.getCode().startsWith("# Haunted"), null, { timeout: HANG }).catch(timedOut);
     check("load_example puts the example in the buffer", (await page.evaluate(() => window.sonicPi.editor.getCode())).startsWith("# Haunted"));
     await page.click("#btn-stop");
 
@@ -2136,16 +2526,16 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     else {
       await setCode(`load_synthdef "${whoosh}"\nsynth :whoosh, note: 64, release: 0.2`);
       await page.click("#btn-run");
-      await page.waitForFunction(() => /synth :whoosh/.test(document.getElementById("log").shadowRoot.textContent), null, { timeout: 15000 }).catch(timedOut);
+      await page.waitForFunction(() => /synth :whoosh/.test(document.getElementById("log").shadowRoot.textContent), null, { timeout: HANG }).catch(timedOut);
       const played = await page.evaluate(() => ({ log: /synth :whoosh, \{note: 64\.0, release: 0\.2\}/.test(document.getElementById("log").shadowRoot.textContent), err: !document.getElementById("error-pane").hidden }));
       await setCode("synth :whoosh, release: -1");
       await page.click("#btn-run");
-      await page.waitForSelector("#error-pane:not([hidden])", { timeout: 5000 }).catch(timedOut);
+      await page.waitForSelector("#error-pane:not([hidden])", { timeout: HANG }).catch(timedOut);
       const refused = /release/.test(await page.locator("#error-pane").textContent());
       await page.click("#btn-stop");
       await openPane("docs");
       await page.click(".docs-tabs button:has-text('Synths')");
-      await page.waitForSelector("#docs-pane .docs-item[data-key='whoosh']", { timeout: 5000 }).catch(timedOut);
+      await page.waitForSelector("#docs-pane .docs-item[data-key='whoosh']", { timeout: HANG }).catch(timedOut);
       const listed = await page.evaluate(() => ({ group: document.querySelector("#docs-pane .docs-list > .docs-group")?.textContent, whoosh: !!document.querySelector("#docs-pane .docs-item[data-key='whoosh']") }));
       if (listed.whoosh) await page.click("#docs-pane .docs-item[data-key='whoosh']");
       const spare = await page.evaluate(() => [...document.querySelectorAll("#docs-pane .dial.pg-spare")].map((d) => d.getAttribute("aria-label")).join(","));
@@ -2166,18 +2556,23 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     check("turning a dial writes the program", /use_synth :prophet\nplay \d+, cutoff: \d+/.test(program), program);
     // the page's demo runs on the quickstart card's transport (ui/card.js): Play is its first button, Stop the second
     await page.click("#docs-pane .pg-card .qs-card-foot .qs-run:not(.qs-stop)");
-    await page.waitForFunction(() => /synth :prophet, \{note: 52\.0, cutoff: 115/.test(document.getElementById("log").shadowRoot.textContent), null, { timeout: 5000 }).catch(timedOut);
+    await page.waitForFunction(() => /synth :prophet, \{note: 52\.0, cutoff: 115/.test(document.getElementById("log").shadowRoot.textContent), null, { timeout: HANG }).catch(timedOut);
     check("the instrument page plays its program", /synth :prophet, \{note: 52\.0, cutoff: 115/.test(await logText()));
     // A note played on the page's keyboard is the card's sound, as Play's is: the card plays while it sounds, and its
-    // Stop stops it, well before the note's one-second release would end it (#3610: native's TutorialPane does the same)
+    // Stop stops it, well before the note's one-second release would end it (#3610: native's TutorialPane does the same).
+    // Stop is pressed and the card read in one task: playing just before, and not straight after (the card is told
+    // it has stopped as the press is handled, ui/deck.js stop), so it is the press that stopped it, not the release.
     const docsPlaying = () => page.evaluate(() => !!document.querySelector("#docs-pane .pg-card .qs-transport")?.classList.contains("playing"));
     await page.click("#docs-pane .pg-card .qs-transport .qs-stop").catch(() => {});
-    await page.waitForFunction(() => !document.querySelector("#docs-pane .pg-card .qs-transport")?.classList.contains("playing"), null, { timeout: 5000 }).catch(timedOut);
+    await page.waitForFunction(() => !document.querySelector("#docs-pane .pg-card .qs-transport")?.classList.contains("playing"), null, { timeout: HANG }).catch(timedOut);
     await page.locator("#docs-pane .pg-piano [data-note]").nth(7).click();
-    const keyPlays = await page.waitForFunction(() => document.querySelector("#docs-pane .pg-card .qs-transport")?.classList.contains("playing"), null, { timeout: 5000 }).then(() => true, () => false);
-    await page.click("#docs-pane .pg-card .qs-transport .qs-stop").catch(() => {});
-    const keyStops = await page.waitForFunction(() => !document.querySelector("#docs-pane .pg-card .qs-transport")?.classList.contains("playing"), null, { timeout: 400 }).then(() => true, () => false);
-    check("Stop on a synth page stops a note played on its keyboard", keyPlays && keyStops, JSON.stringify({ keyPlays, keyStops, playing: await docsPlaying() }));
+    const keyPlays = await page.waitForFunction(() => document.querySelector("#docs-pane .pg-card .qs-transport")?.classList.contains("playing"), null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
+    const keyStop = await page.evaluate(() => {
+      const t = document.querySelector("#docs-pane .pg-card .qs-transport"), before = !!t?.classList.contains("playing");
+      t?.querySelector(".qs-stop")?.click();
+      return { before, after: !!t?.classList.contains("playing") };
+    });
+    check("Stop on a synth page stops a note played on its keyboard", keyPlays && keyStop.before && !keyStop.after, JSON.stringify({ keyPlays, keyStop, playing: await docsPlaying() }));
     // an FX's live demo keeps its FX node in Time State for the knobs to steer (set :docs_fx, fx): a node is thread safe,
     // as native has it, so the demo runs with no error, and one that fails says so on its own card, not over the code
     await page.click(".docs-tabs button:has-text('FX')");
@@ -2186,7 +2581,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // Wait for the demo itself, not for an amount of time: its card showing it plays, and its loop's scope drawn
     // with a moving trace. How long that takes depends on the machine (the FX and its sample have to load). The
     // timeouts only end a run where it never happens; the checks below then say what was missing.
-    await page.waitForFunction(() => document.querySelector("#docs-pane .pg-card .qs-transport")?.classList.contains("playing"), null, { timeout: 30000 }).catch(timedOut);
+    await page.waitForFunction(() => document.querySelector("#docs-pane .pg-card .qs-transport")?.classList.contains("playing"), null, { timeout: HANG }).catch(timedOut);
     await page.waitForFunction(() => {
       const c = document.querySelector("#docs-pane .pg-card .sp-loop-scope");
       if (!c) return false;
@@ -2194,20 +2589,23 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       let lit = 0;
       for (let i = 3; i < d.length; i += 4) if (d[i] > 8) lit++;
       return lit > c.width * 1.4;
-    }, null, { timeout: 30000 }).catch(timedOut);
+    }, null, { timeout: HANG }).catch(timedOut);
     const heardDocs = await stillness(page);
     check("the page stays still as a docs card's live demo plays", still(heardDocs), JSON.stringify(heardDocs));
     const fxDemo = await page.evaluate(() => ({ pane: /thread safe|docs_fx/.test(document.getElementById("error-pane").hidden ? "" : document.getElementById("error-pane").textContent), card: document.querySelector("#docs-pane .pg-card.errored .qs-state")?.textContent ?? null }));   // the pane may hold an earlier check's error: only this demo's counts
     // and its loop's scope is fed while it plays: the canvas is placed from the records, so one drawn but starved
-    // (the card not given scopeFrame) still looks like a scope — it is a flat line under a synth plainly playing
-    const loopLit = await page.evaluate(() => {
+    // (the card not given scopeFrame) still looks like a scope — it is a flat line under a synth plainly playing.
+    // Waited for until its trace shows (a positive wait: what it draws, not how soon); at HANG the last look is what
+    // the check reports
+    const loopLit = await page.waitForFunction(() => {
       const c = document.querySelector("#docs-pane .pg-card .sp-loop-scope");
-      if (!c) return null;
+      if (!c) return false;
       const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
       let lit = 0;
       for (let i = 3; i < d.length; i += 4) if (d[i] > 8) lit++;
-      return { w: c.width, lit };
-    });
+      window.__demoScope = { w: c.width, lit };
+      return lit > c.width * 1.4 && window.__demoScope;
+    }, null, { timeout: HANG }).then((h) => h.jsonValue(), async (e) => { timedOut(e); return page.evaluate(() => window.__demoScope ?? null); });
     // a card is its runs (ui/deck.js): each Play a run in the cards' one group (2000), live while anything of it is,
     // and no group of the card's own to outlive it — fourteen plays of a card were fourteen groups in the Threads
     // pane for good. The groups in the runtime's table (kind 9, the group its 15th column) and the runs the status
@@ -2220,7 +2618,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     });
     const cardPlaying = await cardNow();
     await page.locator("#docs-pane .pg-card .qs-card-foot .qs-transport button").nth(1).click();
-    await page.waitForFunction(() => (window.sonicPi.session.status().runs ?? [0]).length === 0, null, { timeout: 8000 }).catch(timedOut);
+    await page.waitForFunction(() => (window.sonicPi.session.status().runs ?? [0]).length === 0, null, { timeout: HANG }).catch(timedOut);
     const cardStopped = await cardNow();
     check("a card plays as a run in the cards' group with no group of its own, and its Stop stops that run",
       cardPlaying.playing && cardPlaying.groups.includes(2000) && !cardPlaying.groups.some((g) => g > 2000) && cardPlaying.runs?.length === 1
@@ -2233,23 +2631,29 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // been built the site's checks have nothing to look at, and saying so is better than failing
     const siteBuilt = await page.evaluate(async () => (await fetch("learn.html").catch(() => ({ ok: false }))).ok);
     await page.evaluate(() => { location.hash = "#docs/tutorial/02.1-Your-First-Beeps"; });
-    await page.waitForFunction(() => location.pathname.endsWith("tutorial-02.html") && document.querySelector(".site-body:not([hidden]) .tut-page .qs-card .qs-transport"), null, { timeout: 30000 }).catch(timedOut);
+    await page.waitForFunction(() => location.pathname.endsWith("tutorial-02.html") && document.querySelector(".site-body:not([hidden]) .tut-page .qs-card .qs-transport"), null, { timeout: HANG }).catch(timedOut);
     const tut = await page.evaluate(() => { const b = document.querySelector(".site-body:not([hidden]) .tut-page"); return { at: location.pathname.split("/").pop() + location.hash, cards: b?.querySelectorAll(".qs-card .qs-transport").length ?? 0, title: document.getElementById("tut-02-1-your-first-beeps")?.querySelector(".sec-title")?.textContent, book: document.querySelector('#site-nav .ic-tab[data-tab="tutorial"]')?.classList.contains("active"), inHelp: [...document.querySelectorAll("#docs-pane .docs-tabs button")].some((t) => /tutorial/i.test(t.textContent)), next: b?.querySelector(".tut-step.next")?.textContent }; });
     check("the tutorial is the site's, a page a chapter: an old link lands at its part, runnable cards, the Tutorial tab lit, the next chapter on, and none in the help pane", tut.at === "tutorial-02.html#tut-02-1-your-first-beeps" && tut.cards > 0 && tut.title === "2.1 Your First Beeps" && tut.book && !tut.inHelp && /3 Samples/.test(tut.next ?? ""), JSON.stringify(tut));
     await page.evaluate(() => { location.hash = "#app"; });
-    await page.waitForFunction(() => document.getElementById("info-card").hidden, null, { timeout: 5000 }).catch(timedOut);
+    await page.waitForFunction(() => document.getElementById("info-card").hidden, null, { timeout: HANG }).catch(timedOut);
     if (siteBuilt) {
       const sp = await page.context().newPage();
+      sp.setDefaultTimeout(HANG);
       await sp.goto(BASE + "tutorial-09.html");
       const siteCard = sp.locator(".site-body:not([hidden]) .qs-card", { hasText: "live_loop" }).first();
-      await siteCard.locator(".qs-transport button").first().click({ timeout: 30000 }).catch(() => {});
-      const sounding = await sp.waitForFunction(() => document.querySelector(".site-body:not([hidden]) .qs-card .qs-transport.playing"), null, { timeout: 30000 }).then(() => true).catch(() => false);
-      await sp.waitForTimeout(1000);
+      await siteCard.locator(".qs-transport button").first().click().catch(() => {});
+      const sounding = await sp.waitForFunction(() => document.querySelector(".site-body:not([hidden]) .qs-card .qs-transport.playing"), null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
+      // what the run's start changes is done before the watch: its loop's scope put on its live_loop line and drawn once
+      // (ui/card.js cardLoopScopes), the page sounding (main.js showJobs), as for the quickstart card below, and the
+      // scopes, the page's and the loop's, saying they have sound, which each does in the first frame it has some to
+      // show (loopscope.js sayHeard)
+      await sp.waitForFunction(() => document.querySelector(".site-body:not([hidden]) .qs-card .sp-loop-scope[data-painted][data-sound=on]") && document.body.classList.contains("sounding")
+        && (document.getElementById("scope-canvas")?.dataset.sound ?? "on") === "on", null, { timeout: HANG }).catch(timedOut);
       const heardSite = await stillness(sp);
       // edited as it plays, its loop's scope stays on its live_loop line, as in the still code: the page's rule for its own
       // pictures (site.css .tut-part) must not reach the img CodeMirror puts beside a widget
-      await siteCard.getByRole("button", { name: "Edit", exact: true }).click({ timeout: 2000 }).catch(() => {});
-      await siteCard.locator("[contenteditable=true] .sp-loop-scope").first().waitFor({ timeout: 5000 }).catch(() => {});
+      await siteCard.getByRole("button", { name: "Edit", exact: true }).click().catch(() => {});
+      await siteCard.locator("[contenteditable=true] .sp-loop-scope").first().waitFor().catch(timedOut);
       const scopeLine = await siteCard.evaluate((card) => {
         const scope = card.querySelector("[contenteditable=true] .sp-loop-scope"), head = scope?.closest(".cm-line");
         const row = [...card.querySelectorAll("[contenteditable=true] .cm-line")].find((l) => l !== head && l.textContent.trim())?.getBoundingClientRect().height;
@@ -2257,7 +2661,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         const h = head.getBoundingClientRect(), s = scope.getBoundingClientRect();
         return { loop: /^\s*live_loop\b/.test(head.textContent), row: Math.round(row), line: Math.round(h.height), scopeAt: Math.round(s.top - h.top) };
       }).catch(() => null);
-      await siteCard.locator(".qs-transport button").nth(1).click({ timeout: 2000 }).catch(() => {});
+      await siteCard.locator(".qs-transport button").nth(1).click().catch(() => {});
       await sp.close();
       check("the page stays still as a site page's card plays its live loop", sounding && still(heardSite), JSON.stringify({ sounding, heard: heardSite }));
       check("a site page's card, edited as it plays, keeps its loop's scope on the live_loop line, as in its still code", !!scopeLine?.loop && scopeLine.line < 1.5 * scopeLine.row && scopeLine.scopeAt < scopeLine.row, JSON.stringify(scopeLine));
@@ -2267,8 +2671,9 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       // every page of it
       const words = await (async () => {
         const tp = await page.context().newPage();
+        tp.setDefaultTimeout(HANG);
         await tp.goto(BASE + "tutorial-a.html");
-        await tp.waitForSelector(".site-body:not([hidden]) .tut-part p > code span", { timeout: 30000 }).catch(timedOut);
+        await tp.waitForSelector(".site-body:not([hidden]) .tut-part p > code span", { timeout: HANG }).catch(timedOut);
         const got = await tp.evaluate(() => {
           const body = document.querySelector(".site-body:not([hidden])");
           const size = (e) => getComputedStyle(e).fontSize;
@@ -2286,9 +2691,10 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       // beside them; and a click in a zoomed card's code lands where it is made (CodeMirror allows for the zoom)
       const tutAt = async (width, height) => {
         const ctx = await browser.newContext({ ...HTTPS, viewport: { width, height } });
+        ctx.setDefaultTimeout(HANG);
         const tp = await ctx.newPage();
         await tp.goto(BASE + "tutorial-02.html");
-        await tp.waitForSelector(".site-body:not([hidden]) .tut-page .qs-card .qs-transport", { timeout: 30000 }).catch(timedOut);
+        await tp.waitForSelector(".site-body:not([hidden]) .tut-page .qs-card .qs-transport", { timeout: HANG }).catch(timedOut);
         const got = await tp.evaluate(() => {
           const card = [...document.querySelectorAll(".tut-part .qs-card")].find((c) => c.querySelector(".qs-card-title")?.textContent === "Release Phase");
           if (!card) return null;
@@ -2302,7 +2708,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       const wide = await tutAt(1480, 790);
       let typed = null;
       if (wide.got) {
-        await wide.tp.locator("#tut-probe .qs-card-action").first().click({ timeout: 5000 }).catch(() => {});
+        await wide.tp.locator("#tut-probe .qs-card-action").first().click().catch(() => {});
         const at = await wide.tp.waitForFunction(() => {
           const content = document.querySelector("#tut-probe .cm-content"), walk = content && document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
           for (let n = walk?.nextNode(); n; n = walk.nextNode()) {
@@ -2310,7 +2716,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
             if (i >= 0) { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 1); const b = r.getBoundingClientRect(); return { x: b.left + 1, y: b.top + b.height / 2 }; }
           }
           return false;
-        }, null, { timeout: 5000 }).then((h) => h.jsonValue(), () => null);
+        }, null, { timeout: HANG }).then((h) => h.jsonValue(), (e) => { timedOut(e); return null; });
         if (at) {
           await wide.tp.mouse.click(at.x, at.y);
           await wide.tp.keyboard.type("X");
@@ -2329,9 +2735,10 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       // rest, and nothing is cut off at the foot. With the room, the scope is the height it always was.
       const side = async (width, height, debug) => {
         const ctx = await browser.newContext({ ...HTTPS, viewport: { width, height } });
+        ctx.setDefaultTimeout(HANG);
         const sp = await ctx.newPage();
         await sp.goto(BASE + "code.html");
-        await sp.waitForSelector("#log-section", { timeout: 30000 });
+        await sp.waitForSelector("#log-section", { timeout: HANG });
         await settled(sp);
         if (debug) { await sp.evaluate(() => document.querySelector('[data-drawer="debug"]')?.click()); await settled(sp); }
         const got = await sp.evaluate(() => {
@@ -2354,9 +2761,10 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       // a click puts the tip away, and the pointer still resting there has it back after the wait, as native re-arms on
       // release (sonicpitooltip.cpp) — though not on a control whose menu the click opened, the menu being what is read
       const tips = await browser.newContext({ ...HTTPS, viewport: { width: 1440, height: 900 } });
+      tips.setDefaultTimeout(HANG);
       const tp = await tips.newPage();
       await tp.goto(BASE + "tutorial-02.html");
-      await tp.waitForSelector(".tut-part section.qs-card:not(.sp-card) .qs-card-head button", { timeout: 30000 }).catch(timedOut);
+      await tp.waitForSelector(".tut-part section.qs-card:not(.sp-card) .qs-card-head button", { timeout: HANG }).catch(timedOut);
       const tipUp = () => tp.evaluate(() => [...document.querySelectorAll(".sp-tip")].some((t) => !t.hidden));
       const edit = tp.locator(".tut-part section.qs-card:not(.sp-card)").first().getByRole("button", { name: "Edit", exact: true });
       await edit.scrollIntoViewIfNeeded().catch(() => {});
@@ -2430,12 +2838,16 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       // A card's Edit, pressed with the card at the window's foot and its code out of view below, leaves the page where
       // it is. On Safari 26 and later CodeMirror focuses without preventScroll and puts back by hand what the focus
       // scrolled (@codemirror/view 6.38.5): a scroller whose CSS scrolls smoothly glides back, the page lurching down
-      // and up again under the pointer. What scrolls on purpose says how (info.js toSection), so no scroller does
+      // and up again under the pointer. What scrolls on purpose says how (info.js toSection), so no scroller does.
+      // Watched from the press until the card's editor has taken the focus (ui/card.js setEditing) and two frames more:
+      // with no scroller that scrolls smoothly, whatever the focus scrolls, and any putting back, is instant and seen by
+      // then. That no scroller the card is in scrolls smoothly is read, not timed: it is what a glide would need
       const pressed = await (async () => {
         const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1440, height: 900 } });
+        ctx.setDefaultTimeout(HANG);
         const ep = await ctx.newPage();
         await ep.goto(BASE + "tutorial-02.html");
-        await ep.waitForSelector(".tut-part section.qs-card:not(.sp-card) .qs-card-head button", { timeout: 30000 }).catch(timedOut);
+        await ep.waitForSelector(".tut-part section.qs-card:not(.sp-card) .qs-card-head button", { timeout: HANG }).catch(timedOut);
         const card = ep.locator(".tut-part section.qs-card:not(.sp-card)").first();
         const at = await card.evaluate((c) => {
           const s = c.closest(".ic-main");
@@ -2445,35 +2857,53 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         const box = at && await card.getByRole("button", { name: "Edit", exact: true }).boundingBox().catch(() => null);
         if (!box) { await ctx.close(); return { at, box: null }; }
         await ep.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-        await ep.waitForTimeout(300);
-        const watch = ep.evaluate(() => new Promise((resolve) => {
-          const s = document.querySelector(".tut-part section.qs-card:not(.sp-card)").closest(".ic-main"), from = s.scrollTop, t0 = performance.now();
+        // armed before the press, in the page: every scroll of the card's scroller heard, until the focus and two frames
+        await ep.evaluate((hang) => {
+          const c = document.querySelector(".tut-part section.qs-card:not(.sp-card)"), s = c.closest(".ic-main"), from = s.scrollTop;
           let moved = 0;
-          const look = () => { moved = Math.max(moved, Math.abs(s.scrollTop - from)); if (performance.now() - t0 < 600) requestAnimationFrame(look); else resolve(Math.round(moved)); };
-          requestAnimationFrame(look);
-        }));
+          const look = () => { moved = Math.max(moved, Math.abs(s.scrollTop - from)); };
+          s.addEventListener("scroll", look, { passive: true });
+          window.__pressWatch = new Promise((resolve) => {
+            const guard = setTimeout(() => resolve({ moved: Math.round(moved), hung: "the card's editor did not take the focus" }), hang);
+            // the editor's focus, not the button's (a press may focus Edit itself first)
+            const focused = (ev) => {
+              if (!ev.target.closest?.(".cm-editor")) return;
+              c.removeEventListener("focusin", focused);
+              requestAnimationFrame(() => requestAnimationFrame(() => {
+                clearTimeout(guard);
+                look();
+                s.removeEventListener("scroll", look);
+                const smooth = [];
+                for (let e = s; e; e = e.parentElement) if (getComputedStyle(e).scrollBehavior === "smooth") smooth.push(e.id || String(e.className) || e.tagName);
+                resolve({ moved: Math.round(moved), smooth });
+              }));
+            };
+            c.addEventListener("focusin", focused);
+          });
+        }, HANG);
         await ep.mouse.down(); await ep.mouse.up();
-        const moved = await watch;
+        const watched = await ep.evaluate(() => window.__pressWatch);
         const focused = await card.evaluate((c) => !!document.activeElement?.closest(".cm-content") && c.contains(document.activeElement));
         await ctx.close();
-        return { at, moved, focused };
+        return { at, ...watched, focused };
       })();
       check("a tutorial card's Edit, pressed with its code below the window, leaves the page where it is as its editor takes the focus",
-        pressed.moved === 0 && pressed.focused === true, JSON.stringify(pressed));
+        !pressed.hung && pressed.moved === 0 && pressed.smooth?.length === 0 && pressed.focused === true, JSON.stringify(pressed));
       // A scroll puts a tip away when it moves the control the tip is for, and not when it comes back to where it was in
       // one go, as CodeMirror's focus does on Safari 26 and later (tooltip.js): there and back again in one task, the
       // scroll event a browser fires for it finds the control where it was
       const scrolled = await (async () => {
         const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1440, height: 900 } });
+        ctx.setDefaultTimeout(HANG);
         const sp2 = await ctx.newPage();
         await sp2.goto(BASE + "tutorial-02.html");
-        await sp2.waitForSelector(".tut-part section.qs-card:not(.sp-card) .qs-card-head button", { timeout: 30000 }).catch(timedOut);
+        await sp2.waitForSelector(".tut-part section.qs-card:not(.sp-card) .qs-card-head button", { timeout: HANG }).catch(timedOut);
         const edit = sp2.locator(".tut-part section.qs-card:not(.sp-card)").first().getByRole("button", { name: "Edit", exact: true });
         await edit.scrollIntoViewIfNeeded().catch(() => {});
         const box = await edit.boundingBox().catch(() => null);
         if (!box) { await ctx.close(); return { box: null }; }
         await sp2.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-        const r = { shown: await sp2.waitForFunction(() => [...document.querySelectorAll(".sp-tip")].some((t) => !t.hidden), null, { timeout: 3000 }).then(() => true, () => false) };
+        const r = { shown: await sp2.waitForFunction(() => [...document.querySelectorAll(".sp-tip")].some((t) => !t.hidden), null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; }) };
         const after = (move) => sp2.evaluate((move) => new Promise((done) => {
           const s = document.querySelector(".tut-part section.qs-card:not(.sp-card)").closest(".ic-main"), was = s.scrollTop;
           s.scrollTo({ top: was + 300, behavior: "instant" });
@@ -2491,14 +2921,16 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
 
     // quickstart cards
     await openPane("quickstart");
-    await page.waitForSelector("#quickstart-pane .qs-card", { timeout: 5000 });
+    await page.waitForSelector("#quickstart-pane .qs-card", { timeout: HANG });
+    // The pane settles first: the cards are dealt again a frame after it opens (main.js setPanel) and again as its room
+    // takes its size (quickstart.js, a ResizeObserver), each time a new intro card and Start, and a Start focused before
+    // that loses its focus. Those come on frames and with the drawer's own motion, which settled() waits out
+    await settled(page);
     // a deck opens on its intro card, its words and Start (quickstart.js introCard): Start deals the first card
     const intro = await page.evaluate(() => ({ words: document.querySelector("#quickstart-pane .qs-intro .qs-desc-lead")?.textContent ?? "", start: !!document.querySelector("#quickstart-pane .qs-start") }));
     // from the keyboard, as a screen reader user would: focus goes to the card dealt, not back to the page
-    // (the pane settles first: opening it can hand focus back to the editor a moment later)
-    await page.waitForTimeout(400);
     if (intro.start) await page.locator("#quickstart-pane .qs-start").press("Enter");
-    await page.waitForSelector("#quickstart-pane .qs-card .qs-run", { timeout: 5000 }).catch(timedOut);
+    await page.waitForSelector("#quickstart-pane .qs-card .qs-run", { timeout: HANG }).catch(timedOut);
     check("a deck opens on its intro card, its words and Start, which deals the first card", intro.words.length > 0 && intro.start && (await page.locator("#quickstart-pane .qs-card .qs-run").count()) > 0, JSON.stringify(intro));
     const dealtFocus = await page.evaluate(() => { const a = document.activeElement, id = a?.getAttribute("aria-labelledby"); return { group: a?.getAttribute("role"), name: id ? document.getElementById(id)?.textContent : null, first: document.querySelector("#quickstart-pane .qs-card:not(.qs-intro) .qs-card-title")?.textContent }; });
     check("Start keeps focus in the cards: on the card it dealt, a group named by its title", dealtFocus.group === "group" && dealtFocus.name && dealtFocus.name === dealtFocus.first, JSON.stringify(dealtFocus));
@@ -2509,7 +2941,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       const t = document.querySelector("#quickstart-pane .qs-card .qs-transport");
       return `${t.classList.contains("playing")}/${!t.querySelector(".qs-stop").disabled}`;
     });
-    const isPlaying = (want) => page.waitForFunction((w) => document.querySelector("#quickstart-pane .qs-card .qs-transport")?.classList.contains("playing") === w, want, { timeout: want ? 30000 : 10000 }).catch(timedOut);
+    const isPlaying = (want) => page.waitForFunction((w) => document.querySelector("#quickstart-pane .qs-card .qs-transport")?.classList.contains("playing") === w, want, { timeout: HANG }).catch(timedOut);
     const cardStates = [];
     await isPlaying(true);
     cardStates.push(await playing());
@@ -2523,14 +2955,18 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // only then), as a learner coming back to it has it
     await page.evaluate(() => { localStorage.setItem("sp-quickstart-deck", "3"); localStorage.setItem("sp-quickstart-reached", "3"); localStorage.setItem("sp-quickstart-shown", JSON.stringify({ 3: 1 })); });
     const qp = await page.context().newPage();
+    qp.setDefaultTimeout(HANG);
     await qp.goto(BASE + "#app");
-    await qp.waitForFunction(() => /ready|Error/.test(document.getElementById("status-engine")?.textContent ?? ""), null, { timeout: 60000 });
+    await qp.waitForFunction(() => /ready|Error/.test(document.getElementById("status-engine")?.textContent ?? ""), null, { timeout: HANG });
     if (!(await qp.evaluate(() => document.body.dataset.drawer))) await qp.click("#btn-help");
     if ((await qp.evaluate(() => document.body.dataset.drawer)) !== "quickstart") await qp.click("#drawer-rail button[data-drawer='quickstart']");
-    await qp.locator("#quickstart-pane .qs-start").click({ timeout: 5000 }).catch(() => {});
+    // the deck's cards dealt and settled (as above), then its Carry on, which the intro has on the deck's first page
+    await qp.waitForSelector("#quickstart-pane .qs-card", { timeout: HANG }).catch(timedOut);
+    await settled(qp);
+    if (await qp.locator("#quickstart-pane .qs-start").count()) await qp.locator("#quickstart-pane .qs-start").click().catch(() => {});
     const loopCard = qp.locator("#quickstart-pane .qs-card:not(.qs-intro)", { hasText: "live_loop" }).first();
-    await loopCard.locator(".qs-transport button").first().click({ timeout: 5000 }).catch(() => {});
-    const loopScope = await qp.waitForFunction(() => document.querySelector("#quickstart-pane .qs-card:not(.qs-intro) .sp-loop-scope[data-painted]")?.closest(".cm-line")?.textContent.trim() ?? false, null, { timeout: 15000 }).then((h) => h.jsonValue()).catch(() => null);
+    await loopCard.locator(".qs-transport button").first().click().catch(() => {});
+    const loopScope = await qp.waitForFunction(() => document.querySelector("#quickstart-pane .qs-card:not(.qs-intro) .sp-loop-scope[data-painted]")?.closest(".cm-line")?.textContent.trim() ?? false, null, { timeout: HANG }).then((h) => h.jsonValue(), (e) => { timedOut(e); return null; });
     // the pointer moves on from Play, onto the card's code: one left resting on a control has its tip back after the
     // wait, by design (tooltip.js), and what is watched here is the page as the loop plays
     const cardCode = await loopCard.locator(".cm-content").first().boundingBox();
@@ -2539,12 +2975,12 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     const cardLit = await flashWatch(qp, "card");   // the Kick: live_loop :kick do / sample :bd_haus / sleep 1 / end
     // and opened to edit as it plays: its lines flash in its editor now, not over its block (ui/card.js flash)
     const editBtn = loopCard.locator(".qs-card-edit");
-    const editing = (await editBtn.count()) > 0 && await editBtn.click({ timeout: 2000 }).then(() => true).catch(() => false);
+    const editing = (await editBtn.count()) > 0 && await editBtn.click().then(() => true).catch(() => false);
     // The card's editor is mounted and its loop scope has painted once (ui/card.js setEditing), before stillness().
-    if (editing) await qp.waitForFunction(() => document.querySelector("[contenteditable=true] .sp-loop-scope[data-painted]") || [...document.querySelectorAll("*")].some((e) => e.shadowRoot?.querySelector("[contenteditable=true] .sp-loop-scope[data-painted]")), null, { timeout: 30000 }).catch(timedOut);
+    if (editing) await qp.waitForFunction(() => document.querySelector("[contenteditable=true] .sp-loop-scope[data-painted]") || [...document.querySelectorAll("*")].some((e) => e.shadowRoot?.querySelector("[contenteditable=true] .sp-loop-scope[data-painted]")), null, { timeout: HANG }).catch(timedOut);
     const heardEdited = await stillness(qp);
     const editedLit = await flashWatch(qp, "card");
-    await loopCard.locator(".qs-transport button").nth(1).click({ timeout: 2000 }).catch(() => {});
+    await loopCard.locator(".qs-transport button").nth(1).click().catch(() => {});
     await qp.close();
     check("a quickstart card's live loop has its scope on its line while it plays", /^live_loop :\w+ do/.test(loopScope ?? ""), String(loopScope));
     check("a quickstart card lights its loop's header, its sound and its end together, behind just their code, fading over Flash fade as the editor does, and so it does as it is edited",
@@ -2555,7 +2991,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     const themePrefsShut = await openPrefs(page);
     check("the preferences leave the colour theme to the bar's palette", !themePrefsShut && await page.evaluate(() => ![...document.querySelectorAll("#prefs-pane h3")].some((h) => /theme/i.test(h.textContent)) && !document.querySelector("#prefs-pane .scheme-btn")), JSON.stringify(themePrefsShut ?? ""));
     await page.click("#site-nav .sn-theme");
-    await page.waitForSelector("#theme-menu:not([hidden]) .scheme-btn", { timeout: 5000 });
+    await page.waitForSelector("#theme-menu:not([hidden]) .scheme-btn", { timeout: HANG });
     // the theme follows the OS until a scheme is picked (theme.js), and headless is a light OS: the scheme to click is
     // any one painted in a Background that is not the one already on the page
     const before = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -2623,7 +3059,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await setCode("live_loop :shared do\n  play 72\n  sleep 1\nend");
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
     await page.click("#btn-share");
-    await page.waitForFunction(() => location.hash.startsWith("#code="), null, { timeout: 5000 }).catch(timedOut);
+    await page.waitForFunction(() => location.hash.startsWith("#code="), null, { timeout: HANG }).catch(timedOut);
     // Save and Share, as native's: a buffer is its name and nothing else; the link's two ways side by side, then its
     // QR code, then its file; and Show link only shows it, nothing selected, Copy link being the copy
     const panelSays = await page.evaluate(() => ({
@@ -2641,8 +3077,9 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await page.click("#link-menu .sm-act[data-act=show]");   // pressed again: what it is, back
     const url = await page.evaluate(() => location.href);
     const page2 = await browser.newPage(HTTPS);
+    page2.setDefaultTimeout(HANG);
     await page2.goto(url);
-    await page2.waitForFunction(() => window.sonicPi?.editor.getCode().includes(":shared"), null, { timeout: 60000 }).catch(timedOut);
+    await page2.waitForFunction(() => window.sonicPi?.editor.getCode().includes(":shared"), null, { timeout: HANG }).catch(timedOut);
     check("the share link restores the program", (await page2.evaluate(() => window.sonicPi?.editor.getCode() ?? "")).includes("live_loop :shared"));
     await page2.close();
     // another buffer shown while the panel is open closes it, as native's: what it shows, and what its name field names,
@@ -2666,9 +3103,10 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // Found by a ten hour soak: the Logs pane drew a line a Run while closed, up to its 5000 lines a source.
     {
       const gp = await browser.newPage({ ...HTTPS, viewport: { width: 1400, height: 900 } });
+      gp.setDefaultTimeout(HANG);
       await gp.addInitScript(() => { try { localStorage.clear(); localStorage.setItem("sp-help-seen", "true"); } catch {} });
       await gp.goto(BASE + "#app");
-      await gp.waitForFunction(() => /ready|Error/.test(document.getElementById("status-engine").textContent), null, { timeout: 60000 });
+      await gp.waitForFunction(() => /ready|Error/.test(document.getElementById("status-engine").textContent), null, { timeout: HANG });
       const drawer = () => gp.evaluate(() => document.body.dataset.drawer);
       const showing = await drawer();
       if (showing) await gp.click(`#drawer-rail button[data-drawer='${showing}']`);   // a pane's rail button closes it
@@ -2685,45 +3123,50 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         for (let i = 0; i < n; i++) {
           const sent = await gp.evaluate(() => window.sonicPi.session?.bridge?.sent ?? 0);
           await gp.click("#btn-run");
-          await gp.waitForFunction((before) => (window.sonicPi.session?.bridge?.sent ?? 0) > before, sent, { timeout: 30000 }).catch(timedOut);
+          await gp.waitForFunction((before) => (window.sonicPi.session?.bridge?.sent ?? 0) > before, sent, { timeout: HANG }).catch(timedOut);
         }
       };
       const logLines = () => gp.evaluate(() => document.getElementById("logs-pane").shadowRoot.querySelectorAll(".logs-line").length);
       await gp.evaluate(() => window.sonicPi.editor.setCode("play 60, release: 0.05, amp: 0"));
       await runs(70);
-      // A Run leaves marks that pass: the editor's flash, the gutter's, the button's, and a tip that comes up under
-      // a resting pointer. A count taken among them holds whichever were showing, so the page is counted at rest:
-      // when two counts, further apart than the longest of those lasts, are the same. The body's `sounding` is not
-      // one of those: it lasts a second past the last sound and changes only when the status is next read (main.js
-      // showJobs, refreshJobs), longer than two counts apart, so a count could be taken on either side of it (CI's
-      // WebKit, 28 November 2026). It is waited out by its own state first: both counts are of a page not sounding.
+      // A Run leaves marks that pass: the editor's flash (a line's wash and dot while it is lit, flash-fade.js), the
+      // gutter's (sp-run-flash, editor.js flash), and a tip that comes up under a resting pointer; and the body's
+      // `sounding`, a second past the last sound and changed only when the status is next read (main.js showJobs,
+      // refreshJobs), and a status bar message until its timer clears it. A count taken among them holds whichever were
+      // showing, so the page is counted at rest: the pointer away, each of them waited out by its own state, and the
+      // runs ended. Counted again two frames later, a page at rest counts the same: a difference is a mark not named
+      // here, said in the check. (The Run button keeps the class of its last flash, run-flash-a or -b by turns, main.js
+      // flashRunButton: both counts come after an even number of Runs, 70 and 110, so it is the same in both.)
+      const changes = (from, to) => [...new Set([...Object.keys(from), ...Object.keys(to)])].filter((w) => (to[w] ?? 0) !== (from[w] ?? 0)).map((w) => `${(to[w] ?? 0) - (from[w] ?? 0) > 0 ? "+" : ""}${(to[w] ?? 0) - (from[w] ?? 0)} ${w}`);
       const atRest = async () => {
-        await gp.waitForFunction(() => !document.body.classList.contains("sounding"), null, { timeout: 30000 }).catch(timedOut);
-        let was = await census();
-        for (let i = 0; i < 20; i++) {
-          await gp.waitForTimeout(700);
-          const now = await census();
-          if (JSON.stringify(now) === JSON.stringify(was)) return now;
-          was = now;
-        }
-        return was;
+        await gp.mouse.move(5, 5);
+        await flashQuiet(gp);
+        await gp.waitForFunction(() => {
+          const cm = document.querySelector("#editor-mount").shadowRoot.querySelector(".cm-editor");
+          return !cm.classList.contains("sp-run-flash") && !cm.querySelector(".sp-flash-dot") && !window.sonicPi.statusMessageShowing
+            && !document.querySelector(".sp-tip:not([hidden])") && !(window.sonicPi.session.status().runs ?? []).length;
+        }, null, { timeout: HANG }).catch(timedOut);
+        const first = await census();
+        await twoFrames(gp);
+        const counts = await census();
+        return { counts, moving: changes(first, counts) };
       };
       const full = await atRest(), drawnClosed = await logLines();
       await runs(40);
       const after = await atRest();
-      const grew = [...new Set([...Object.keys(full), ...Object.keys(after)])].filter((w) => (after[w] ?? 0) !== (full[w] ?? 0)).map((w) => `${(after[w] ?? 0) - (full[w] ?? 0) > 0 ? "+" : ""}${(after[w] ?? 0) - (full[w] ?? 0)} ${w}`);
+      const grew = changes(full.counts, after.counts), moving = [...full.moving, ...after.moving];
       const total = (c) => Object.values(c).reduce((a, b) => a + b, 0);
-      check("40 more Runs of a program leave the page with the elements it had", (await drawer()) === "" && grew.length === 0,
-        `${total(full)} elements, then ${total(after)}${grew.length ? `: ${grew.slice(0, 6).join("; ")}` : ""}`);
+      check("40 more Runs of a program leave the page with the elements it had", (await drawer()) === "" && grew.length === 0 && moving.length === 0,
+        `${total(full.counts)} elements, then ${total(after.counts)}${grew.length ? `: ${grew.slice(0, 6).join("; ")}` : ""}${moving.length ? `; not at rest when counted: ${moving.slice(0, 6).join("; ")}` : ""}`);
       // the Threads pane: its table lists the threads of the last few seconds, so drawn while closed it holds a row
       // or two more or fewer by the moment it is counted; closed, it draws none of them
       const threadRows = (c) => Object.entries(c).filter(([w]) => /insight-table[^>]* > table > tbody > tr\.jump$/.test(w)).reduce((n, [, k]) => n + k, 0);   // a thread's row; the empty table's one line is not
-      check("the Threads pane draws no rows while it is closed", threadRows(full) === 0 && threadRows(after) === 0, `${threadRows(full)} rows after 70 Runs, ${threadRows(after)} after 110`);
+      check("the Threads pane draws no rows while it is closed", threadRows(full.counts) === 0 && threadRows(after.counts) === 0, `${threadRows(full.counts)} rows after 70 Runs, ${threadRows(after.counts)} after 110`);
       // the Logs pane: nothing drawn while it is closed, and all of it there when it is opened
       check("the Logs pane draws nothing while it is closed", drawnClosed === 0 && (await logLines()) === 0, `${drawnClosed} lines drawn after 70 Runs, ${await logLines()} after 110`);
       await gp.click("#btn-help");   // the pane last shown, its rail with it
       if ((await drawer()) !== "logs") await gp.click("#drawer-rail button[data-drawer='logs']");
-      await gp.waitForFunction(() => document.getElementById("logs-pane").shadowRoot.querySelectorAll(".logs-line").length >= 110, null, { timeout: 10000 }).catch(timedOut);
+      await gp.waitForFunction(() => document.getElementById("logs-pane").shadowRoot.querySelectorAll(".logs-line").length >= 110, null, { timeout: HANG }).catch(timedOut);
       const drawnOpen = await logLines();
       check("opened, the Logs pane shows what was said while it was closed", drawnOpen >= 110, `${drawnOpen} lines for 110 Runs`);
       await gp.click("#drawer-rail button[data-drawer='logs']");
@@ -2738,49 +3181,72 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // A fresh page of its own: what arrives makes sets, which the checks above don't want. Its storage is cleared once,
     // not on the reload below, which is the point of that check.
     const fp = await browser.newPage(HTTPS);
+    fp.setDefaultTimeout(HANG);
     const fileErrors = [];
     fp.on("pageerror", (e) => fileErrors.push(e.message));
     await fp.addInitScript(() => { try { if (!sessionStorage.getItem("sp-check-cleared")) { localStorage.clear(); localStorage.setItem("sp-help-seen", "true"); sessionStorage.setItem("sp-check-cleared", "1"); } } catch {} });
     await fp.goto(BASE + "#app");
-    await fp.waitForFunction(() => window.sonicPi?.workspace, null, { timeout: 60000 });
+    await fp.waitForFunction(() => window.sonicPi?.workspace, null, { timeout: HANG });
     const ws = () => fp.evaluate(() => { const w = window.sonicPi.workspace; return { set: w.set().name, sets: w.sets().length, active: w.active, name: w.bufferName(w.active), texts: Array.from({ length: w.size }, (_, i) => w.text(i)) }; });
-    const load = async (file, text) => { await fp.setInputFiles("#load-file", { name: file, mimeType: "text/plain", buffer: Buffer.from(text) }); await fp.waitForTimeout(300); };
-    // a file dropped on the code, as the desktop drops one: a DragEvent carrying it, where the code starts
+    // A file picked to Load: the page reads it, then it arrives (main.js: Load, arrive). Waited for by what it does,
+    // `arrived(arg)` in the page: the state the check after it reads
+    const load = async (file, text, arrived, arg) => {
+      await fp.setInputFiles("#load-file", { name: file, mimeType: "text/plain", buffer: Buffer.from(text) });
+      await fp.waitForFunction(arrived, arg, { timeout: HANG }).catch(timedOut);
+    };
+    // The slot a drag shows taken away (drop-preview.js): once a drop has been read and acted on, whatever it did (the
+    // code put in, a set opened, or nothing), the slot goes with it
+    const slotGone = () => fp.waitForFunction(() => !window.sonicPi.editor.view.contentDOM.querySelector(".sp-drop-slot"), null, { timeout: HANG }).catch(timedOut);
+    // a file dropped on the code, as the desktop drops one: dragged in where the code starts (a slot shows where it will
+    // land), let go there, and the slot waited out. True when the slot showed before the drop: one that never came
+    // would be gone at once, and the wait for it to go would wait for nothing
     const drop = async (file, bytes) => {
-      await fp.evaluate(({ file, bytes }) => {
+      const shown = await fp.evaluate(({ file, bytes }) => {
         const view = window.sonicPi.editor.view, dt = new DataTransfer();
         dt.items.add(new File([new Uint8Array(bytes)], file));
         const r = view.contentDOM.getBoundingClientRect();
-        view.contentDOM.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, clientX: r.left + 2, clientY: r.top + 2, bubbles: true, cancelable: true, composed: true }));
+        const send = (kind) => view.contentDOM.dispatchEvent(new DragEvent(kind, { dataTransfer: dt, clientX: r.left + 2, clientY: r.top + 2, bubbles: true, cancelable: true, composed: true }));
+        send("dragenter"); send("dragover");
+        const shown = !!view.contentDOM.querySelector(".sp-drop-slot");
+        send("drop");
+        return shown;
       }, { file, bytes: [...bytes] });
-      await fp.waitForTimeout(300);
+      await slotGone();
+      return shown;
     };
-    await load("drums.rb", "sample :bd_haus\nsleep 0.5\n");
+    const DRUMS = "sample :bd_haus\nsleep 0.5\n";
+    await load("drums.rb", DRUMS, (text) => { const w = window.sonicPi.workspace; return w.text(w.active) === text; }, DRUMS);   // its name comes with it (workspace.js openProgram)
     let w = await ws();
-    check("a file of code loads into a free buffer, named after the file", w.texts[w.active] === "sample :bd_haus\nsleep 0.5\n" && w.name === "drums", JSON.stringify({ active: w.active, name: w.name }));
-    await load("drums.rb", "sample :bd_haus\nsleep 0.5\n");
+    check("a file of code loads into a free buffer, named after the file", w.texts[w.active] === DRUMS && w.name === "drums", JSON.stringify({ active: w.active, name: w.name }));
+    // Loaded again with another buffer showing, so that showing its buffer is something the page does, and is waited for
+    // (workspace.js openProgram); then the copies counted
+    const drumsAt = w.active;
+    await fp.evaluate((i) => { const w = window.sonicPi.workspace; w.showBuffer((i + 1) % w.size); }, drumsAt);
+    await load("drums.rb", DRUMS, (i) => window.sonicPi.workspace.active === i, drumsAt);
     w = await ws();
-    check("the same file loaded again shows its buffer: no second copy", w.texts.filter((t) => t.startsWith("sample :bd_haus")).length === 1);
-    await load("hand made.sonicpi", "#-- buffer 2\r\nplay 62\r\n");
+    check("the same file loaded again shows its buffer: no second copy", w.active === drumsAt && w.texts.filter((t) => t.startsWith("sample :bd_haus")).length === 1, JSON.stringify({ active: w.active, drumsAt }));
+    const setNamed = (name) => window.sonicPi.workspace.set().name === name;
+    await load("hand made.sonicpi", "#-- buffer 2\r\nplay 62\r\n", setNamed, "hand made");
     w = await ws();
     check("a .sonicpi file opens as a set, header or not, as native opens it", w.set === "hand made" && w.texts[2] === "play 62", JSON.stringify({ set: w.set, b2: w.texts[2] }));
-    await load("gig.txt", "#-- Sonic Pi Set v1\n#-- meta {\"current\":1,\"zooms\":[2,2,2,2,2,2,2,2,2,2]}\n#-- buffer 1\nplay 70\n");
+    await load("gig.txt", "#-- Sonic Pi Set v1\n#-- meta {\"current\":1,\"zooms\":[2,2,2,2,2,2,2,2,2,2]}\n#-- buffer 1\nplay 70\n", setNamed, "gig");
     w = await ws();
     check("a set saved under another name opens as a set, told by its header", w.set === "gig" && w.texts[1] === "play 70" && w.active === 1, JSON.stringify({ set: w.set, active: w.active }));
-    await load("blank.sonicpi", "#-- Sonic Pi Set v1\n#-- meta {\"current\":0,\"name\":\"Blank Slate\",\"zooms\":[2,2,2,2,2,2,2,2,2,2]}\n");
+    await load("blank.sonicpi", "#-- Sonic Pi Set v1\n#-- meta {\"current\":0,\"name\":\"Blank Slate\",\"zooms\":[2,2,2,2,2,2,2,2,2,2]}\n", setNamed, "Blank Slate");
     w = await ws();
     check("a set whose buffers are all empty opens", w.set === "Blank Slate", w.set);
     const setsBefore = w.sets;
-    await load("newer.sonicpi", "#-- Sonic Pi Set v9\n#-- buffer 0\nplay 1\n");
+    // refused: what is waited for is the refusal said in the Host log (main.js arrive), after which nothing more comes of it
+    await load("newer.sonicpi", "#-- Sonic Pi Set v9\n#-- buffer 0\nplay 1\n", (file) => window.sonicPi.logs.recent("Host", 20).some((l) => l.includes(`${file} could not be opened`)), "newer.sonicpi");
     w = await ws();
     check("a set from a newer Sonic Pi is refused as a set, not loaded as code", w.sets === setsBefore && !w.texts.some((t) => t.includes("Sonic Pi Set v9")), JSON.stringify({ sets: w.sets }));
 
     await fp.evaluate(() => window.sonicPi.editor.setCode("play 60\n"));
-    await drop("riff.rb", Buffer.from("play 72\n"));
-    check("a file of code dropped on the code goes in where it is dropped", (await fp.evaluate(() => window.sonicPi.editor.getCode())) === "play 72\nplay 60\n", JSON.stringify(await fp.evaluate(() => window.sonicPi.editor.getCode())));
+    const riffShown = await drop("riff.rb", Buffer.from("play 72\n"));
+    check("a file of code dropped on the code goes in where it is dropped", riffShown && (await fp.evaluate(() => window.sonicPi.editor.getCode())) === "play 72\nplay 60\n", JSON.stringify(await fp.evaluate(() => window.sonicPi.editor.getCode())));
     await fp.evaluate(() => window.sonicPi.editor.setCode("play 60\n"));
-    await drop("kick.wav", Buffer.from([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x41, 0x56, 0x45, 1, 2, 3, 4]));
-    check("a file that isn't text dropped on the code puts nothing in", (await fp.evaluate(() => window.sonicPi.editor.getCode())) === "play 60\n");
+    const kickShown = await drop("kick.wav", Buffer.from([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x41, 0x56, 0x45, 1, 2, 3, 4]));
+    check("a file that isn't text dropped on the code puts nothing in", kickShown && (await fp.evaluate(() => window.sonicPi.editor.getCode())) === "play 60\n", `slot shown before the drop: ${kickShown}`);
     // ── a drag shown where it will land (drop-preview.js) ──
     // The events a drag makes over the code with the pointer at height `y`. They carry one file, or nothing when it is
     // a card of the page's own that is carried (the editor knows a card by ui/card.js's word, not by the drag's data).
@@ -2835,7 +3301,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     check("the slot follows the pointer to another gap, and takes that gap's indentation", slot?.code === "sample \"/Users/me/samples/kick 01.wav\"" && slot.before === "use_bpm 120" && slot.level, JSON.stringify(slot));
     at = await dragTo(5);                         // before "  sleep 0.5": after "  sample :bd_haus"
     await dragAt(["drop"], at);
-    await fp.waitForTimeout(300);
+    await slotGone();   // the paths are asked for (the plugin's droppedPaths), then the line goes in and the slot with it
     const landedCode = await codeNow();
     const caretAtEnd = await fp.evaluate(() => { const s = window.sonicPi.editor.view.state, l = s.doc.lineAt(s.selection.main.head); return s.selection.main.empty && s.selection.main.head === l.to && l.text.endsWith("kick 01.wav\""); });
     check("let go, the sample goes in on a line of its own where it was shown, the caret at its end, and the slot is gone",
@@ -2875,7 +3341,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     check("drop preview, plugin with no paths while hovering (Windows): an audio file shows \"1 sound\" and an indented sample \"…\" line",
       slot?.title === "1 sound" && slot.code === "  sample \"…\"" && slot.before === "end" && slot.level && (await codeNow()) === LOOPS, JSON.stringify(slot));
     await dragAt(["drop"], at, "kick 01.wav", WAV, sound.type);
-    await fp.waitForTimeout(300);
+    await slotGone();
     check("drop preview, plugin with no paths while hovering (Windows): the drop inserts sample \"C:/samples/kick 01.wav\" at the previewed line",
       (await codeNow()) === LOOPS.replace("  sleep 0.5\n", "  sleep 0.5\n  sample \"C:/samples/kick 01.wav\"\n") && (await slotNow()) === null, JSON.stringify(await codeNow()));
     await fp.evaluate(() => { delete window.__sonicPiPlugin; });
@@ -2887,14 +3353,14 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     slot = await slotNow(at);
     check("drop preview, browser: an audio file shows \"1 sound\" and no code line", slot?.title === "1 sound" && slot.code === "" && slot.before === "live_loop :drums do" && slot.level, JSON.stringify(slot));
     await dragAt(["drop"], at, "kick 01.wav", WAV, sound.type);
-    await fp.waitForTimeout(300);
+    await slotGone();   // taken away once the file has been read and found to put nothing in: the code is then as it stays
     check("drop preview, browser: dropping an audio file inserts nothing and removes the preview", (await codeNow()) === LOOPS && (await slotNow()) === null, JSON.stringify(await codeNow()));
     const riff = { file: "riff.rb", bytes: [...Buffer.from("play 72\n")] };
     at = await dragTo(3, { enter: true, ...riff });
     slot = await slotNow(at);
     check("drop preview, browser: a file shows \"1 file\" at the line where it will be inserted", slot?.title === "1 file" && slot.code === "" && slot.before === "live_loop :drums do" && slot.level, JSON.stringify(slot));
     await dragAt(["drop"], at, riff.file, riff.bytes);
-    await fp.waitForTimeout(300);
+    await slotGone();
     check("a file of code dropped there goes in on lines of its own, as it is", (await codeNow()) === LOOPS.replace("live_loop :drums do", "play 72\nlive_loop :drums do"), JSON.stringify(await codeNow()));
 
     // A QuickStart card dragged by its handle is shown the same way, by its name and as its code (ui/card.js carries
@@ -2902,11 +3368,11 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await fp.evaluate((code) => window.sonicPi.editor.setCode(code), LOOPS);
     if (!(await fp.evaluate(() => document.body.dataset.drawer))) await fp.click("#btn-help");
     if ((await fp.evaluate(() => document.body.dataset.drawer)) !== "quickstart") await fp.click("#drawer-rail button[data-drawer='quickstart']");
-    await fp.waitForSelector("#quickstart-pane .qs-card", { timeout: 5000 });
-    await fp.waitForTimeout(400);
+    await fp.waitForSelector("#quickstart-pane .qs-card", { timeout: HANG });
+    await settled(fp);   // the cards dealt again as the pane opens and takes its room, as for the app page's deck above
     if (await fp.locator("#quickstart-pane .qs-start").count()) await fp.locator("#quickstart-pane .qs-start").press("Enter");
-    await fp.waitForSelector("#quickstart-pane .qs-card .qs-card-drag", { timeout: 5000 }).catch(timedOut);
-    await fp.waitForTimeout(400);
+    await fp.waitForSelector("#quickstart-pane .qs-card .qs-card-drag", { timeout: HANG }).catch(timedOut);
+    await settled(fp);   // and the card dealt in (its qs-deal animation, style.css), by the animation's own end
     // the handle's own dragstart and dragend: what it is carrying, by its name and as text
     const handle = (kind) => fp.evaluate((kind) => {
       const h = document.querySelector("#quickstart-pane .qs-card .qs-card-drag"), dt = new DataTransfer();
@@ -2918,9 +3384,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     at = await dragTo(7, { enter: true, ...card });   // before the empty last line: after the loop
     slot = await slotNow(at);
     check("a card dragged over the code is shown where it will land, by its whole name, as its code", dealt.title.length > 0 && slot?.title === dealt.title && !slot.cut && `${slot.code}\n` === dealt.text && slot.level, JSON.stringify({ slot, dealt }).slice(0, 300));
-    await dragAt(["drop"], at, null);
+    await dragAt(["drop"], at, null);   // a card's code goes in as the drop is handled (drop-preview.js): nothing to wait for
     await handle("dragend");
-    await fp.waitForTimeout(300);
     check("let go, the card's code goes in on lines of its own, and the slot is gone", (await codeNow()) === LOOPS + dealt.text && (await slotNow()) === null, JSON.stringify(await codeNow()).slice(0, 200));
     await handle("dragstart");
     await dragTo(1, { enter: true, ...card });
@@ -2929,17 +3394,18 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     check("a card let go anywhere but the code leaves nothing shown and the code as it was", cardShown && (await slotNow()) === null && (await codeNow()) === LOOPS + dealt.text);
     await fp.click("#drawer-rail button[data-drawer='quickstart']");   // the pane shut again, as the checks below found it
     await drop("dropped.sonicpi", Buffer.from("#-- Sonic Pi Set v1\n#-- buffer 0\nplay 80\n"));
+    await fp.waitForFunction(setNamed, "dropped", { timeout: HANG }).catch(timedOut);   // opened as the read file arrives (main.js onSetDropped, arrive)
     w = await ws();
     check("a set dropped on the code opens as a set, nothing put in the code", w.set === "dropped" && w.texts[0] === "play 80", JSON.stringify({ set: w.set, b0: w.texts[0] }));
 
     // the share panel puts the link in the address bar: the page reloaded there shows the code once, not twice
     await fp.evaluate(() => window.sonicPi.editor.setCode("live_loop :once do\n  play 66\n  sleep 1\nend\n"));
     await fp.click("#btn-share");
-    await fp.waitForFunction(() => location.hash.startsWith("#code="), null, { timeout: 5000 }).catch(timedOut);
+    await fp.waitForFunction(() => location.hash.startsWith("#code="), null, { timeout: HANG }).catch(timedOut);
     await fp.reload();
-    await fp.waitForFunction(() => window.sonicPi?.workspace, null, { timeout: 60000 });
+    await fp.waitForFunction(() => window.sonicPi?.workspace, null, { timeout: HANG });
     // loadFromHash removes "#code=" from the address once it has taken the program in (main.js)
-    await fp.waitForFunction(() => !location.hash.startsWith("#code="), null, { timeout: 30000 }).catch(timedOut);
+    await fp.waitForFunction(() => !location.hash.startsWith("#code="), null, { timeout: HANG }).catch(timedOut);
     w = await ws();
     check("a shared link's page reloaded shows its code once", w.texts.filter((t) => t.includes(":once")).length === 1, `${w.texts.filter((t) => t.includes(":once")).length} buffers have it`);
     // links: the codec is native's own (app/sharelink, here as wasm from runtime/), so the links native writes open
@@ -2947,7 +3413,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // opens one; then one dropped on the code, from another page.
     const opened = async (link, pred) => {
       await fp.goto(new URL(`code.html#code=${link}`, BASE).href);
-      return fp.waitForFunction(pred, null, { timeout: 30000 }).then(() => true, () => false);
+      return fp.waitForFunction(pred, null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
     };
     check("a link the web wrote before the codec was native's (fflate) opens", await opened("1QypHIFdtQYsQAA",
       () => { const w = window.sonicPi?.workspace; return w && Array.from({ length: w.size }, (_, i) => w.text(i)).includes("live_loop :drums do\n  sample :bd_haus, amp: 2\n  sleep 0.5\nend\n"); }));
@@ -2959,7 +3425,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       const r = view.contentDOM.getBoundingClientRect();
       view.contentDOM.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, clientX: r.left + 2, clientY: r.top + 2, bubbles: true, cancelable: true, composed: true }));
     });
-    const droppedLink = await fp.waitForFunction(() => { const w = window.sonicPi.workspace; return Array.from({ length: w.size }, (_, i) => w.text(i)).includes("\u0001\u0002\u0003 x \u007f"); }, null, { timeout: 10000 }).then(() => true, () => false);
+    const droppedLink = await fp.waitForFunction(() => { const w = window.sonicPi.workspace; return Array.from({ length: w.size }, (_, i) => w.text(i)).includes("\u0001\u0002\u0003 x \u007f"); }, null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
     check("a Sonic Pi link dropped on the code opens, its URL not put in", droppedLink && !(await fp.evaluate(() => window.sonicPi.editor.getCode().includes("#code="))));
     // the Share panel's QR code, read off the page by a decoder of its own (as a phone's camera would): the link in
     // it opens the buffer's code
@@ -2967,10 +3433,10 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await fp.evaluate((c) => window.sonicPi.editor.setCode(c), shared);
     await fp.click("#btn-share");
     await fp.click(".sm-act[data-act=qr]");
-    const pixels = await fp.waitForSelector("canvas.sm-qr", { timeout: 10000 }).then(() => fp.evaluate(() => {
+    const pixels = await fp.waitForSelector("canvas.sm-qr", { timeout: HANG }).then(() => fp.evaluate(() => {
       const c = document.querySelector("canvas.sm-qr"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height);
       return { w: c.width, h: c.height, data: Array.from(d.data) };
-    }), () => null);
+    }), (e) => { timedOut(e); return null; });
     const scannedUrl = pixels && jsQR(Uint8ClampedArray.from(pixels.data), pixels.w, pixels.h)?.data;
     let scannedCode = null;
     try { scannedCode = scannedUrl && decodeCode(scannedUrl); } catch {}
@@ -2981,20 +3447,33 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
 
     // the flight recorder: samples every clock, marks moments, reports. A report holds the programs running and the
     // records within three seconds of a mark, so a program is run here and its sounds waited for. Whatever an
-    // earlier check happened to leave playing is not relied on.
+    // earlier check happened to leave playing is not relied on. Its samples are counted as they are taken (its own
+    // listeners, flight.js on), from before the Run until there are enough, with the engine's and the runtime's
+    // readings in them as the program plays: how many the report holds would be how long the page had been open.
     await setCode("live_loop :flight do\n  play 60, amp: 0.1\n  sleep 0.25\nend");
+    await page.evaluate(() => {
+      const n = window.__flightSamples = { all: 0, engine: 0, runtime: 0 };
+      window.__flightOff = window.sonicPi.flight.on((e) => {
+        if (e.type !== "sample") return;
+        n.all++;
+        if (e.sample.engine && !e.sample.engine.error) n.engine++;
+        if (e.sample.runtime?.ticks > 0) n.runtime++;
+      });
+    });
     const sentBeforeFlight = await page.evaluate(() => window.sonicPi.session.bridge.sent);
     await page.click("#btn-run");
-    await page.waitForFunction((b) => window.sonicPi.session.bridge.sent >= b + 3, sentBeforeFlight, { timeout: 30000 }).catch(timedOut);
+    await page.waitForFunction((b) => window.sonicPi.session.bridge.sent >= b + 3, sentBeforeFlight, { timeout: HANG }).catch(timedOut);
+    await page.waitForFunction(() => { const n = window.__flightSamples; return n.all > 50 && n.engine > 10 && n.runtime > 10; }, null, { timeout: HANG }).catch(timedOut);
     const flight = await page.evaluate(() => {
-      const f = window.sonicPi.flight;
+      const f = window.sonicPi.flight, n = window.__flightSamples;
+      window.__flightOff();
       f.mark("heard", "check");
       const r = f.report();
-      return { samples: r.samples.length, withEngine: r.samples.filter((s) => s.engine && !s.engine.error).length, withRuntime: r.samples.filter((s) => s.runtime && s.runtime.ticks > 0).length,
+      return { samples: n.all, withEngine: n.engine, withRuntime: n.runtime, kept: r.samples.length,
         heard: r.marks.some((m) => m.kind === "heard"), errors: r.marks.filter((m) => m.kind === "recorder-error").length, programs: r.programs.length, records: r.records.length,
         sounds: f.summary(0).sounds };
     });
-    check("the flight recorder samples the engine, the runtime and the page", flight.samples > 50 && flight.withEngine > 10 && flight.withRuntime > 10 && flight.errors === 0 && flight.sounds > 0, JSON.stringify(flight));
+    check("the flight recorder samples the engine, the runtime and the page", flight.samples > 50 && flight.kept >= flight.samples && flight.withEngine > 10 && flight.withRuntime > 10 && flight.errors === 0 && flight.sounds > 0, JSON.stringify(flight));
     check("a flight report carries the marks, the programs and the records", flight.heard && flight.programs > 0 && flight.records > 0, JSON.stringify(flight));
     await page.click("#btn-stop");
     // keyboard shortcuts: native's keymaps, pressed, and its shortcut editor
@@ -3016,7 +3495,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await page.keyboard.press(`${meta}+k`);
     await page.click(".sc-row[data-id='Stop'] .sc-key");
     await page.keyboard.press(`${meta}+k`);
-    await page.waitForSelector(".sc-clash", { timeout: 3000 }).catch(timedOut);
+    await page.waitForSelector(".sc-clash", { timeout: HANG }).catch(timedOut);
     const clashChoices = await page.locator(".sc-clash button").allTextContents();
     await page.click("[data-role='reassign']").catch(() => {});
     const custom = await page.evaluate(() => ({ mode: window.sonicPi.keys.mode, ...window.sonicPi.keys.custom }));
@@ -3026,7 +3505,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     const ini = await (await import("node:fs/promises")).readFile(await download.path(), "utf8");
     check("the shortcut editor exports native's .ini", ini === "[General]\nbase=emacs\nRun=\nStop=Meta+K\n", JSON.stringify(ini));
     await page.setInputFiles(".sc-foot input[type=file]", { name: "v5-keyboard-shortcuts.ini", mimeType: "text/plain", buffer: Buffer.from("[General]\nbase=win\nScope=CtrlShift+O\n") });
-    await page.waitForFunction(() => window.sonicPi.keys.custom.base === "win", null, { timeout: 3000 }).catch(timedOut);
+    await page.waitForFunction(() => window.sonicPi.keys.custom.base === "win", null, { timeout: HANG }).catch(timedOut);
     check("the shortcut editor imports native's .ini", (await page.evaluate(() => window.sonicPi.keys.custom.keys.Scope)) === "CtrlShift+O");
     await page.keyboard.press("Escape");
     check("Escape closes the shortcut editor", !(await page.evaluate(() => window.sonicPi.shortcuts.isOpen)));
@@ -3041,12 +3520,22 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
 
     // ── the spec browser ──
     const specs = await browser.newPage(HTTPS);
+    specs.setDefaultTimeout(HANG);
     const specErrors = [];
     specs.on("pageerror", (e) => specErrors.push(e.message));
     await specs.goto(new URL("specs.html", BASE).href);
-    await specs.waitForFunction(() => /mruby|no in-browser/.test(document.getElementById("engineBadge").textContent), null, { timeout: 60000 });
+    await specs.waitForFunction(() => /mruby|no in-browser/.test(document.getElementById("engineBadge").textContent), null, { timeout: HANG });
     await specs.click("#evalAll");
-    await specs.waitForFunction(() => /^All /.test(document.getElementById("status").textContent), null, { timeout: 300000 });
+    // Every spec evaluated, however long the whole takes: the page says each one done ("Evaluated n/N", specs.html), and
+    // the hang guard is on each next one, not on all of them, until it says All
+    for (let done = 0; ;) {
+      const now = await specs.waitForFunction((done) => {
+        const s = document.getElementById("status").textContent, n = /^Evaluated (\d+)\//.exec(s)?.[1];
+        return /^All /.test(s) ? "all" : n != null && Number(n) > done ? n : false;
+      }, done, { timeout: HANG }).then((h) => h.jsonValue(), (e) => { timedOut(e); return null; });
+      if (now == null || now === "all") break;
+      done = Number(now);
+    }
     const all = await specs.locator("#status").textContent();
     check("the spec browser evaluates every spec on mruby", /pass/.test(all), all);
     check("no uncaught errors on the spec page", specErrors.length === 0, specErrors.slice(0, 3).join(" | "));
@@ -3056,6 +3545,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (siteBuilt) {
       const PAGES = ["index.html", "examples.html", "learn.html", "support.html"];
       const bare = await browser.newContext({ ...HTTPS, javaScriptEnabled: false, viewport: { width: 1280, height: 900 } });
+      bare.setDefaultTimeout(HANG);
       const nb = await bare.newPage();
       const unread = [];
       for (const f of PAGES) {
@@ -3065,18 +3555,19 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       }
       check("every page of the site reads without a script: its sections, its list, its words", !unread.length, unread.join(" | ") || `${PAGES.length} pages`);
       await nb.goto(BASE + "learn.html#talks");
-      // The browser scrolls smoothly to the anchor (site.css .ic-main). Polled from Node with until(), because with
-      // JavaScript disabled the page does not run requestAnimationFrame or setTimeout callbacks.
+      // Polled from Node with until() and no page, because with JavaScript disabled the page runs no requestAnimationFrame
+      // or setTimeout callbacks: each ask is the wait.
       const atTalks = () => nb.evaluate(() => { const t = document.getElementById("talks").getBoundingClientRect().top; return t >= -2 && t < innerHeight / 2; });
-      const nativeAnchor = await until(atTalks, 10000);
+      const nativeAnchor = await until(atTalks);
       check("without a script an anchor is the browser's own: learn.html#talks opens at Talks", nativeAnchor);
       await bare.close();
 
       // the home page's live synth, under Code. Music. Live.: the docs pane's instrument, its keys fitted to their room
       const home = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+      home.setDefaultTimeout(HANG);
       await home.addInitScript(() => { try { localStorage.setItem("sp-help-seen", "true"); } catch {} });
       await home.goto(BASE + "index.html#synths-to-code");
-      await home.waitForSelector(".home-synth.live .sp-key", { timeout: 30000 }).catch(timedOut);
+      await home.waitForSelector(".home-synth.live .sp-key", { timeout: HANG }).catch(timedOut);
       const synth = await home.evaluate(() => { const h = document.querySelector(".home-synth"), box = h?.querySelector(".pg-piano"); return { live: !!h?.classList.contains("live"), synth: /use_synth (:\w+)/.exec(h?.querySelector(".qs-card-body")?.innerText ?? "")?.[1], dials: h?.querySelectorAll(".dial").length ?? 0, fits: !!box && box.scrollWidth <= box.clientWidth + 1 }; });
       check("the home page has a live synth in its own section, Synths as Code: keys that fit, and its dials", synth.live && synth.synth === ":pluck" && synth.dials > 4 && synth.fits, JSON.stringify(synth));
       await home.close();
@@ -3087,8 +3578,9 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         // at its top as it opens); at a phone's width neither shown nor loaded (the app too small to read, and its
         // engine 1.7 MB), its still in its place
         const wide = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+        wide.setDefaultTimeout(HANG);
         await wide.goto(BASE + "index.html");
-        await wide.waitForFunction(() => { document.querySelector("#see-it-running .showcase")?.scrollIntoView({ block: "center" }); return document.querySelector("#see-it-running .showcase iframe")?.contentWindow?.document.getElementById("statusbar")?.textContent.trim().startsWith("running"); }, null, { timeout: 60000, polling: 500 }).catch(timedOut);
+        await wide.waitForFunction(() => { document.querySelector("#see-it-running .showcase")?.scrollIntoView({ block: "center" }); return document.querySelector("#see-it-running .showcase iframe")?.contentWindow?.document.getElementById("statusbar")?.textContent.trim().startsWith("running"); }, null, { timeout: HANG }).catch(timedOut);
         const shown = await wide.evaluate(() => {
           const w = document.querySelector("#see-it-running .showcase iframe")?.contentWindow;
           let code = null;
@@ -3100,28 +3592,45 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         // picture, its own data-view the view it opens on, was counted among its view buttons and pressed with Sound on)
         await wide.click('#see-it-running .showcase-views [data-view="processes"]');
         await wide.click("#see-it-running .showcase-sound");
-        const kept = await wide.waitForFunction(() => { try { const w = document.querySelector("#see-it-running .showcase iframe")?.contentWindow, pane = w?.document.getElementById("insight-pane"), r = pane?.shadowRoot ?? pane; return w && !(w.spAudioContext instanceof w.OfflineAudioContext) && w.document.getElementById("statusbar")?.textContent.trim().startsWith("running") ? r?.querySelector("[data-view].active")?.dataset.view ?? false : false; } catch { return false; } }, null, { timeout: 60000, polling: 500 }).then((h) => h.jsonValue(), () => null);
+        const kept = await wide.waitForFunction(() => { try { const w = document.querySelector("#see-it-running .showcase iframe")?.contentWindow, pane = w?.document.getElementById("insight-pane"), r = pane?.shadowRoot ?? pane; return w && !(w.spAudioContext instanceof w.OfflineAudioContext) && w.document.getElementById("statusbar")?.textContent.trim().startsWith("running") ? r?.querySelector("[data-view].active")?.dataset.view ?? false : false; } catch { return false; } }, null, { timeout: HANG }).then((h) => h.jsonValue(), (e) => { timedOut(e); return null; });
         const host = await wide.evaluate(() => { const h = document.querySelector("#see-it-running .showcase"); return { pressed: h.getAttribute("aria-pressed"), active: h.classList.contains("active") }; });
         check("a view chosen, Sound on starts the piece out loud in that view; the picture is not one of its own view buttons", kept === "processes" && host.pressed == null && !host.active, JSON.stringify({ view: kept, ...host }));
         await wide.click("#see-it-running .showcase-sound").catch(() => {});
         await wide.close();
         const narrow = await browser.newPage({ ...HTTPS, viewport: { width: 390, height: 844 } });
+        narrow.setDefaultTimeout(HANG);
         const asked = [];
         narrow.on("request", (r) => { if (/\/code\.html(\?|#|$)/.test(r.url())) asked.push(r.url()); });
+        narrow.setDefaultTimeout(HANG);
         await narrow.goto(BASE + "index.html");
-        await narrow.waitForTimeout(3000);
-        const phone = await narrow.evaluate(async () => { const img = document.querySelector("#see-it-running .hero-still img"); await img?.decode().catch(() => {}); return { frame: !!document.querySelector("#see-it-running .showcase iframe"), shown: getComputedStyle(document.querySelector("#see-it-running .showcase-fig")).display !== "none", still: !!img?.naturalWidth && !!img.offsetParent, statements: document.querySelectorAll("#for-whom .facet-list li").length }; });
-        check("at a phone's width the home page's live picture is neither shown nor loaded, its still is in its place, and its four statements are there", !phone.frame && !phone.shown && phone.still && asked.length === 0 && phone.statements === 4, JSON.stringify({ ...phone, asked: asked.length }));
+        // The home page's parts are mounted in one pass (info.js adopt): the hero's example card (mountExamples) after
+        // the showcase (mountShowcase). Below 761 px the showcase never loads its frame (site.js mountShowcase: its
+        // matchMedia), so once the card is there nothing can load it after. The frame is made before it asks for
+        // code.html, so the page's own frame and its own list of what it fetched say whether it loaded; a request is
+        // heard here only after the page made it, so the requests heard are a second witness, not the first
+        await narrow.waitForSelector("#sp-hero-card .qs-card", { timeout: HANG }).catch(timedOut);
+        const phone = await narrow.evaluate(async () => { const img = document.querySelector("#see-it-running .hero-still img"); await img?.decode().catch(() => {}); return { frame: !!document.querySelector("#see-it-running .showcase iframe"), fetched: performance.getEntriesByType("resource").some((e) => /\/code\.html(\?|#|$)/.test(e.name)), shown: getComputedStyle(document.querySelector("#see-it-running .showcase-fig")).display !== "none", still: !!img?.naturalWidth && !!img.offsetParent, statements: document.querySelectorAll("#for-whom .facet-list li").length }; });
+        check("at a phone's width the home page's live picture is neither shown nor loaded, its still is in its place, and its four statements are there", !phone.frame && !phone.fetched && !phone.shown && phone.still && asked.length === 0 && phone.statements === 4, JSON.stringify({ ...phone, asked: asked.length }));
         await narrow.close();
       }
+      // A page on Playwright's fake clock from before it opens (on a page of its own: the clock cannot be taken off; and
+      // no waitForFunction on it after, as that waits on frames, which the clock holds). onClock stops the clock before
+      // the page is there. stepUntil steps it a frame (16 ms) at a time until `ready` holds in the page: whatever the page
+      // waits on as it opens (frames, timers) is stepped, so a check times what follows from a moment the page itself
+      // took, not from how far the clock moved meanwhile. openStepped opens the page and steps it so. Each gives up at
+      // HANG and says false, for the check after it to report.
+      const onClock = async (p) => { const t0 = Date.now(); await p.clock.install({ time: t0 }); await p.clock.pauseAt(t0 + 1000); };
+      const stepUntil = async (p, ready) => !!(await until(async () => (await p.evaluate(ready).catch(() => false)) || void (await p.clock.runFor(16))));
+      const openStepped = async (p, url, ready) => { await p.goto(BASE + url, { waitUntil: "domcontentloaded" }); return stepUntil(p, ready); };
       {
         // The home page's three buttons (App, Web, Plugin), at a laptop's width, an in-between width and a phone's.
         // Between 820 and 1020px they used to wrap: the third button moved to a second row and its icon, which is
         // positioned above the button, overlapped the first row.
         for (const width of [1440, 940, 390]) {
           const pg = await browser.newPage({ ...HTTPS, viewport: { width, height: 900 } });
+          pg.setDefaultTimeout(HANG);
           await pg.goto(BASE + "index.html");
-          await pg.waitForSelector(".hero-ways .button", { timeout: 30000 }).catch(timedOut);
+          await pg.waitForSelector(".hero-ways .button", { timeout: HANG }).catch(timedOut);
           const ways = await pg.evaluate(() => [...document.querySelectorAll(".hero-ways .button")].map((btn) => {
             const box = btn.getBoundingClientRect(), note = btn.querySelector(".way-what");
             const lines = [...btn.children].filter((c) => getComputedStyle(c).position !== "absolute" && getComputedStyle(c).display !== "none");
@@ -3140,30 +3649,48 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         // download links and the address it was emailed to, asked of the shop by the checkout's id in the address. The
         // shop is stood in for: it says "not yet" (Polar's notice of a sale can come after the buyer does), then gives
         // the licence, each answer held until the check has looked at the page before it, so what is seen is the same
-        // every run. The minute it asks for is Playwright's clock, stepped.
+        // every run. The minute it asks for, and the seconds it shows the licence being made, are Playwright's clock,
+        // stepped.
         const CHECKOUT = "3f2b8c1e-9d4a-4b7e-8f60-2a1c5d7e9b03";
         const LICENCE = { name: "Ada Lovelace", email: "lovelace@example.org", licence: "-----BEGIN SONIC PI LICENCE-----\nSPL1.eyJ2IjoxfQ.c2ln\n-----END SONIC PI LICENCE-----\n",
           mac: "https://sonic-pi.net/plugin/get/SP-AAAAA-BBBBB/sig/mac", windows: "https://sonic-pi.net/plugin/get/SP-AAAAA-BBBBB/sig/windows" };
+        const MAKING = 3000, EVERY = 2000, TRIES = 30;   // thanks.js MAKING_MS, EVERY_MS, TRIES
         // answers: what the stand-in says to each ask in turn, the last said from then on; an answer with `held` waits
-        // for that promise first
-        const thanksPage = async (answers) => {
+        // for that promise first. With `clock`, the page is on Playwright's clock from before it opens (onClock).
+        // The page keeps its own counts in window.__shop: its asks of the shop as it makes them, with the moment of the
+        // first (thanks.js takes the moment it began, which the making is timed from, in the same turn), the answers as
+        // they reach it, and the licences it reads out of them (Response.json). What thanks.js does after an answer or a
+        // read (sets its next wait) is done in the same turn as the count, so it is done by the time the count is seen
+        // from here.
+        const thanksPage = async (answers, { clock = false } = {}) => {
           const p = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+          p.setDefaultTimeout(HANG);
           const asked = [];
-          await p.addInitScript(() => { Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { window.__copied = t; } } }); });
+          await p.addInitScript(() => {
+            Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { window.__copied = t; } } });
+            const shop = window.__shop = { asks: 0, answers: 0, reads: 0, firstAskAt: null };
+            const toShop = (u) => /\/plugin\/licence\?/.test(String(u?.url ?? u));
+            const ask = window.fetch, json = Response.prototype.json;
+            window.fetch = (u, o) => {
+              if (!toShop(u)) return ask(u, o);
+              shop.firstAskAt ??= Date.now();
+              shop.asks++;
+              return ask(u, o).finally(() => { shop.answers++; });
+            };
+            Response.prototype.json = function () { const mine = toShop(this.url); return json.call(this).finally(() => { if (mine) shop.reads++; }); };
+          });
           await p.route(/\/plugin\/licence\?/, async (r) => {
             asked.push(new URL(r.request().url()).searchParams.get("checkout"));
             const a = answers.length > 1 ? answers.shift() : answers[0];
             await a.held;
             await r.fulfill({ status: a.status, contentType: "application/json", body: JSON.stringify(a.body ?? {}) }).catch(() => {});
           });
+          if (clock) await onClock(p);
           return { p, asked };
         };
-        // polled from here, not in the page: once the page's clock is Playwright's, its own frames wait on it
-        const until = async (p, fn, what) => {
-          for (let i = 0; i < 300; i++) { if (await p.evaluate(fn).catch(() => false)) return; await new Promise((r) => setTimeout(r, 50)); }
-          timedOut(new Error(`the thank-you page never showed ${what}`));
-        };
-        const askedTimes = async (asked, n) => { for (let i = 0; i < 300 && asked.length < n; i++) await new Promise((r) => setTimeout(r, 50)); };
+        // the page's own count of what the shop said, from here: on a page on the fake clock, asked again and again
+        // (no frames to wait for there); at HANG, false
+        const counted = async (p, what, n) => !!(await until(() => p.evaluate(([what, n]) => window.__shop[what] >= n, [what, n]).catch(() => false)));
         const read = (p) => p.evaluate(() => ({
           section: !document.querySelector(".thanks-licence").hidden, making: !document.querySelector(".thanks-making").hidden,
           ready: !document.querySelector(".thanks-ready").hidden, slow: !document.querySelector(".thanks-slow").hidden,
@@ -3182,17 +3709,18 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         const lookedAtWaiting = new Promise((r) => { looked = r; });
         const { p: thanks, asked } = await thanksPage([{ status: 202, body: { waiting: true } }, { status: 200, body: LICENCE, held: lookedAtWaiting }]);
         await thanks.goto(BASE + `plugin-thanks.html?checkout_id=${CHECKOUT}`);
-        await askedTimes(asked, 2);   // asked, told "not yet", and asking again: the licence held until this has looked
+        // asked, told "not yet", and asking again (its own count): the licence held until this has looked
+        await thanks.waitForFunction(() => window.__shop.asks >= 2, null, { timeout: HANG }).catch(timedOut);
         const waiting = await read(thanks);
         looked();
-        await until(thanks, () => !document.querySelector(".thanks-ready").hidden, "the licence");
+        await thanks.waitForFunction(() => !document.querySelector(".thanks-ready").hidden, null, { timeout: HANG }).catch(timedOut);
         const shown = await read(thanks);
         check("the thank-you page shows the v5 licence being made, then the buyer's licence, its downloads and the address it was emailed to, with where to write",
           waiting.making && waiting.v5.licence && !waiting.ready && shown.ready && !shown.making && shown.v5.licence && shown.licence === LICENCE.licence && shown.address === "lovelace@example.org" &&
           shown.mac === LICENCE.mac && shown.windows === LICENCE.windows && shown.inbox.every((v) => !v) && shown.support >= 2 && asked.length === 2 && asked.every((c) => c === CHECKOUT),
           JSON.stringify({ waiting, shown, asked }));
         await thanks.click(".thanks-copy");
-        await until(thanks, () => window.__copied, "a copy");
+        await thanks.waitForFunction(() => window.__copied, null, { timeout: HANG }).catch(timedOut);
         check("its Copy button copies the licence as it was given", (await thanks.evaluate(() => window.__copied)) === LICENCE.licence);
         check("a licence the shop sent with no invite to the Plugin Lounge: no button, and the sentence saying the invitation is in the email stays",
           !shown.lounge.button && shown.lounge.sentence, JSON.stringify(shown.lounge));
@@ -3203,7 +3731,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         for (const [what, lounge, button] of [["an invite", "https://forum.example/invites/abc123", true], ["a link that is not https", "javascript:void(0)", false]]) {
           const { p } = await thanksPage([{ status: 200, body: { ...LICENCE, lounge } }]);
           await p.goto(BASE + `plugin-thanks.html?checkout_id=${CHECKOUT}`);
-          await until(p, () => !document.querySelector(".thanks-ready").hidden, "the licence");
+          await p.waitForFunction(() => !document.querySelector(".thanks-ready").hidden, null, { timeout: HANG }).catch(timedOut);
           const got = (await read(p)).lounge;
           check(`the thank-you page given ${what} to the Plugin Lounge ${button ? "shows a button to it, in place of the sentence about the email" : "shows no button, and keeps the sentence about the email"}`,
             button ? got.button && got.href === lounge && !got.sentence : !got.button && got.sentence, JSON.stringify(got));
@@ -3211,56 +3739,50 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         }
 
         // a licence the shop has at once (Polar's notice came before the buyer, as it mostly does) is still shown being
-        // made for a few seconds (thanks.js MAKING_MS: three), then shown. The answer is held until the page's clock is
-        // Playwright's and stopped, so the seconds are stepped: a second in, it is being made; three and more, it is there
-        let stopped;
-        const clockStopped = new Promise((r) => { stopped = r; });
-        const { p: quick, asked: quickAsked } = await thanksPage([{ status: 200, body: LICENCE, held: clockStopped }]);
-        await quick.goto(BASE + `plugin-thanks.html?checkout_id=${CHECKOUT}`);
-        await askedTimes(quickAsked, 1);
-        await quick.clock.install();
-        await quick.clock.pauseAt(Date.now() + 500);
-        stopped();
-        await new Promise((r) => setTimeout(r, 300));   // the answer, taken in
-        await quick.clock.runFor(1000);
+        // made for a few seconds (thanks.js MAKING_MS: three), then shown. On Playwright's clock from before the page
+        // opens, so the making is timed from a moment of that clock (the page's first ask, as it began) and stepped: its
+        // last millisecond, it is being made; at three seconds, it is there
+        const { p: quick, asked: quickAsked } = await thanksPage([{ status: 200, body: LICENCE }], { clock: true });
+        const quickOpened = await openStepped(quick, `plugin-thanks.html?checkout_id=${CHECKOUT}`, () => window.__shop.asks >= 1);
+        // the licence read out of the answer: the page's wait for the rest of the making is set in that turn
+        const quickRead = quickOpened && await counted(quick, "reads", 1);
+        const { askedAt, now } = await quick.evaluate(() => ({ askedAt: window.__shop.firstAskAt, now: Date.now() }));
+        if (quickRead) await quick.clock.runFor(Math.max(0, askedAt + MAKING - 1 - now));
         const early = await read(quick);
-        await quick.clock.runFor(2500);
-        await until(quick, () => !document.querySelector(".thanks-ready").hidden, "the licence it had at once");
+        if (quickRead) await quick.clock.runFor(1);
         const later = await read(quick);
         check("a licence the shop has at once is still shown being made for a few seconds, then shown",
-          early.making && !early.ready && later.ready && !later.making && later.licence === LICENCE.licence && quickAsked.length === 1,
-          JSON.stringify({ early: { making: early.making, ready: early.ready }, later: { making: later.making, ready: later.ready }, asked: quickAsked.length }));
+          quickRead && early.making && !early.ready && later.ready && !later.making && later.licence === LICENCE.licence && quickAsked.length === 1,
+          JSON.stringify({ opened: quickOpened, read: quickRead, early: { making: early.making, ready: early.ready }, later: { making: later.making, ready: later.ready }, asked: quickAsked.length }));
         await quick.close();
 
-        // no licence in a minute: it says one is coming by email, and where to write. The first answer is held until
-        // the page's clock is Playwright's, so every wait between asks is on it, and the clock is stepped until the
-        // page has given up: thirty asks, and no more after
-        let clockIn;
-        const installed = new Promise((r) => { clockIn = r; });
-        const { p: stuck, asked: stuckAsked } = await thanksPage([{ status: 202, body: { waiting: true }, held: installed }, { status: 202, body: { waiting: true } }]);
-        await stuck.goto(BASE + `plugin-thanks.html?checkout_id=${CHECKOUT}`);
-        await askedTimes(stuckAsked, 1);
-        await stuck.clock.install();
-        clockIn();
-        const slowShown = () => stuck.evaluate(() => !document.querySelector(".thanks-slow").hidden).catch(() => false);
-        for (let i = 0; i < 400 && !(await slowShown()); i++) {
-          await stuck.clock.runFor(500);
-          await new Promise((r) => setTimeout(r, 10));   // the ask its timer made, answered
+        // no licence in a minute: it says one is coming by email, and where to write. On Playwright's clock from before
+        // the page opens: each "not yet" reaching the page (its own count), then the clock stepped the two seconds it
+        // waits before asking again, until it has asked thirty times and given up. Then twenty seconds more, and its own
+        // count of asks: an ask is made in a timer the step runs, so it is counted when the step returns
+        const { p: stuck, asked: stuckAsked } = await thanksPage([{ status: 202, body: { waiting: true } }], { clock: true });
+        let stuckAnswered = await openStepped(stuck, `plugin-thanks.html?checkout_id=${CHECKOUT}`, () => window.__shop.asks >= 1);
+        for (let k = 1; k <= TRIES && stuckAnswered; k++) {
+          stuckAnswered = await counted(stuck, "answers", k);
+          await stuck.clock.runFor(EVERY);
         }
-        for (let i = 0; i < 10; i++) await stuck.clock.runFor(2000);   // and asked no more
         const late = await read(stuck);
+        await stuck.clock.runFor(10 * EVERY);   // and asked no more
+        const stuckAsks = await stuck.evaluate(() => window.__shop.asks);
         check("a licence the shop has not made in a minute is said to be coming by email, with where to write",
-          late.slow && !late.making && !late.ready && late.inbox.every((v) => v) && stuckAsked.length === 30, JSON.stringify({ late, asked: stuckAsked.length }));
+          stuckAnswered && late.slow && !late.making && !late.ready && late.inbox.every((v) => v) && stuckAsks === TRIES && stuckAsked.length === TRIES, JSON.stringify({ late, answered: stuckAnswered, asks: stuckAsks, asked: stuckAsked.length }));
         await stuck.close();
 
         // a day after the sale, or opened with no checkout at all: the page as it reads without its script
         for (const [what, url, answers] of [["a checkout the shop says is gone", `plugin-thanks.html?checkout_id=${CHECKOUT}`, [{ status: 410 }]], ["a visit with no checkout", "plugin-thanks.html", [{ status: 200, body: LICENCE }]]]) {
           const { p, asked: was } = await thanksPage(answers);
           await p.goto(BASE + url);
-          await p.waitForFunction(() => window.sonicPi?.theme, null, { timeout: 60000 }).catch(timedOut);
-          if (url.includes("?")) { await askedTimes(was, 1); await until(p, () => document.querySelector(".thanks-licence").hidden, "itself without the licence"); }
+          await p.waitForFunction(() => window.sonicPi?.theme, null, { timeout: HANG }).catch(timedOut);
+          // the shop's answer reaching the page (its own count), and the section hidden again in that turn
+          if (url.includes("?")) await p.waitForFunction(() => window.__shop.answers >= 1 && document.querySelector(".thanks-licence").hidden, null, { timeout: HANG }).catch(timedOut);
           const as = await read(p);
-          check(`${what}: the thank-you page reads as it does with no script, its inbox section (the v5 licence, by email) and where to write`, !as.section && as.inbox.every((v) => v) && as.v5.inbox && as.support >= 1 && (url.includes("?") ? was.length === 1 : was.length === 0), JSON.stringify({ as, asked: was.length }));
+          const asks = await p.evaluate(() => window.__shop.asks);
+          check(`${what}: the thank-you page reads as it does with no script, its inbox section (the v5 licence, by email) and where to write`, !as.section && as.inbox.every((v) => v) && as.v5.inbox && as.support >= 1 && (url.includes("?") ? was.length === 1 && asks === 1 : was.length === 0 && asks === 0), JSON.stringify({ as, asked: was.length, asks }));
           await p.close();
         }
       }
@@ -3272,6 +3794,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         // what it says when the shop is down, at fault or asked too often.
         const againPage = async (answer) => {
           const p = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+          p.setDefaultTimeout(HANG);
           const asked = [];
           await p.route(/\/plugin\/licence\/again$/, async (r) => {
             const req = r.request();
@@ -3280,7 +3803,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
             await r.fulfill({ status: answer, body: "" }).catch(() => {});
           });
           await p.goto(BASE + "plugin-licence.html");
-          await p.waitForSelector(".again-form:not([hidden])", { timeout: 60000 }).catch(timedOut);
+          await p.waitForSelector(".again-form:not([hidden])", { timeout: HANG }).catch(timedOut);
           return { p, asked };
         };
         const againState = (p) => p.evaluate(() => ({ form: !document.querySelector(".again-form").hidden, sent: !document.querySelector(".again-sent").hidden,
@@ -3292,7 +3815,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         for (const typed of ["  Ada@Example.COM ", "nobody@example.com"]) {
           const { p, asked } = await againPage(204);
           await sendAgain(p, typed);
-          await p.waitForSelector(".again-sent:not([hidden])", { timeout: 10000 }).catch(timedOut);
+          await p.waitForSelector(".again-sent:not([hidden])", { timeout: HANG }).catch(timedOut);
           const after = await againState(p);
           // and another address can be tried: the form again, with the one typed still in it
           await p.click(".again-other");
@@ -3318,7 +3841,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           ["the shop at fault", 502, /^Sorry, there was an issue\. Please try again or email support@sonic-pi\.net$/], ["asked too often", 429, /Please wait a minute and try again/]]) {
           const { p, asked } = await againPage(answer);
           await sendAgain(p, "ada@example.com");
-          await p.waitForFunction(() => { const said = document.querySelector(".again-said").textContent; return said && said !== "Sending…"; }, null, { timeout: 10000 }).catch(timedOut);
+          await p.waitForFunction(() => { const said = document.querySelector(".again-said").textContent; return said && said !== "Sending…"; }, null, { timeout: HANG }).catch(timedOut);
           const s = await againState(p);
           check(`the licence page, ${what}: says so, and keeps the form for another try`, s.form && !s.sent && !s.sendOff && words.test(s.said) && asked.length === 1, JSON.stringify({ s, asked: asked.length }));
           await p.close();
@@ -3328,8 +3851,9 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         // The forum's link is its public Plugin section: the Plugin Lounge's own address is "not found" to anyone who
         // is not a member and logged in, so the Lounge is named and nothing on the page links to it.
         const sup = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+        sup.setDefaultTimeout(HANG);
         await sup.goto(BASE + "plugin.html");
-        await sup.waitForSelector("#plugin-support .support-card", { state: "attached", timeout: 60000 }).catch(timedOut);
+        await sup.waitForSelector("#plugin-support .support-card", { state: "attached", timeout: HANG }).catch(timedOut);
         const support = await sup.evaluate(() => ({
           cards: [...document.querySelectorAll("#plugin-support .support-card")].map((c) => ({ name: c.querySelector("h3").textContent, to: c.querySelector(".qs-card-foot a").getAttribute("href"), words: c.querySelector(".course-copy").textContent })),
           forum: [...document.querySelectorAll("a[href*='in-thread.sonic-pi.net']")].map((a) => a.getAttribute("href")),
@@ -3345,6 +3869,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         // mountShowcase). Silent, with no press; nothing a person does to it reaches it; nothing of it is kept; the
         // page's own buttons say what it shows and whether it is heard.
         const show = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+        show.setDefaultTimeout(HANG);
         const showErrors = [];
         show.on("pageerror", (e) => showErrors.push(e.message));
         await show.goto(BASE + "plugin.html");
@@ -3357,7 +3882,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           return { running: w.document.getElementById("statusbar").textContent.trim().startsWith("running"), loops: Number((root?.textContent.match(/Live loops\s*(\d+)/) ?? [])[1] ?? 0), code, pane: w.document.body.dataset.drawer, view: root?.querySelector("[data-view].active")?.dataset.view ?? null,
             offline: w.spAudioContext instanceof w.OfflineAudioContext, own: w.spAudioContext === w.frameElement.showcase.audio, time: w.spAudioContext?.currentTime ?? 0 };
         });
-        const playing = (extra = "true") => show.waitForFunction((cond) => { const w = document.querySelector(".showcase iframe")?.contentWindow, bar = w?.document.getElementById("statusbar"); return !!bar && bar.textContent.trim().startsWith("running") && new Function("w", `return ${cond}`)(w); }, extra, { timeout: 60000 }).catch(timedOut);
+        const playing = (extra = "true") => show.waitForFunction((cond) => { const w = document.querySelector(".showcase iframe")?.contentWindow, bar = w?.document.getElementById("statusbar"); return !!bar && bar.textContent.trim().startsWith("running") && new Function("w", `return ${cond}`)(w); }, extra, { timeout: HANG }).catch(timedOut);
         // The tree is drawn only while it can be seen (ui/shown.js), and it is at the frame's foot, which can be under the
         // first screen: the frame kept in view while it starts (the page puts itself back at its top as it opens)
         await playing("(() => { document.querySelector('.showcase').scrollIntoView({ block: 'center', behavior: 'instant' }); const p = w.document.getElementById('insight-pane'); return Number((((p && p.shadowRoot) || p || {}).textContent || '').match(/Live loops\\s*(\\d+)/)?.[1] ?? 0) >= 8; })()");   // running, and its loops in the tree
@@ -3365,31 +3890,32 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         const page0 = await show.evaluate(() => ({ sounding: document.body.classList.contains("sounding"), context: !!window.spAudioContext, kept: Object.keys(localStorage).some((k) => (localStorage.getItem(k) ?? "").includes("Coded by DJ_Dave")) }));
         check("the plugin page opens on the app in a frame, playing Blockgame with no press and no sound", !!opened && opened.running && opened.loops >= 8 && opened.code === "# Coded by DJ_Dave" && opened.offline && opened.pane === "insight" && opened.view === "processes", JSON.stringify(opened));
         check("the page around a showcase is untouched by it: not sounding, no audio context of its own, nothing of the piece in the visitor's storage", !page0.sounding && !page0.context && !page0.kept, JSON.stringify(page0));
-        // its time moves as the clock does: two seconds of the clock, about two seconds of the piece
-        const t0 = (await state()).time;
-        await show.waitForTimeout(2000);
-        const moved = (await state()).time - t0;
-        check("a silent showcase's time moves at the pace of the clock", moved > 1.4 && moved < 2.6, `${moved.toFixed(2)} s in 2 s`);
+        // (its time moving at the pace of the clock is checked on a page of its own, on Playwright's clock: below)
         // the page's buttons say what its panel shows
         const shown = [];
         for (const [name, pane, view] of [["timeline", "insight", "timeline"], ["roll", "insight", "roll"], ["metrics", "debug", null], ["logs", "logs", null], ["processes", "insight", "processes"]]) {
           await show.click(`.showcase-views [data-view="${name}"]`);
-          await show.waitForFunction(([p, v]) => { const w = document.querySelector(".showcase iframe").contentWindow, ip = w.document.getElementById("insight-pane"), r = ip?.shadowRoot ?? ip; return w.document.body.dataset.drawer === p && (!v || r?.querySelector("[data-view].active")?.dataset.view === v); }, [pane, view], { timeout: 10000 }).catch(timedOut);
+          await show.waitForFunction(([p, v]) => { const w = document.querySelector(".showcase iframe").contentWindow, ip = w.document.getElementById("insight-pane"), r = ip?.shadowRoot ?? ip; return w.document.body.dataset.drawer === p && (!v || r?.querySelector("[data-view].active")?.dataset.view === v); }, [pane, view], { timeout: HANG }).catch(timedOut);
           const st = await state();
           shown.push(st.pane === pane && (!view || st.view === view) && (await show.getAttribute(`.showcase-views [data-view="${name}"]`, "aria-pressed")) === "true" && st.running);
         }
         check("a showcase's view buttons change what its panel shows, each lit while it does, the piece playing on", shown.every(Boolean), shown.join(" "));
         // a person's hands on the frame: a click where its Stop is, a click in its code, typing. (The frame takes no
         // pointer as the page has it, and its sound button covers it: both are put aside here to reach it at all.)
+        // Read after SOUNDS more sounds from the piece once the hands are done: what the hands did, had it reached the
+        // app, would have been done by then (a Stop, a stopped run; typing, in the code), and the piece is still playing.
         await show.evaluate(() => { document.querySelector(".showcase iframe").style.pointerEvents = "auto"; document.querySelector(".showcase-sound").style.display = "none"; });
+        const codeBefore = await framed((w) => w.sonicPi.editor.getCode());
         const box = await show.locator(".showcase").boundingBox();
         await show.mouse.click(box.x + box.width * (118 / 1280), box.y + box.height * (105 / 800));
         await show.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.3);
         await show.keyboard.type("hello");
-        await twoFrames(show);
+        const sentFrom = await framed((w) => w.sonicPi.session.bridge.sent);
+        await show.waitForFunction(([from, n]) => document.querySelector(".showcase iframe").contentWindow.sonicPi.session.bridge.sent >= from + n, [sentFrom, SOUNDS], { timeout: HANG }).catch(timedOut);
         const handled = await state();
+        const codeAfter = await framed((w) => w.sonicPi.editor.getCode());
         await show.evaluate(() => { document.querySelector(".showcase iframe").style.pointerEvents = ""; document.querySelector(".showcase-sound").style.display = ""; });
-        check("a showcase takes nothing a person does to it: a click on its Stop, a click in its code and typing leave it playing the same code", handled.running && handled.loops >= 8 && handled.code === "# Coded by DJ_Dave", JSON.stringify(handled));
+        check("a showcase takes nothing a person does to it: a click on its Stop, a click in its code and typing leave it playing the same code", handled.running && handled.loops >= 8 && handled.code === "# Coded by DJ_Dave" && codeAfter != null && codeAfter === codeBefore, JSON.stringify({ ...handled, codeKept: codeAfter != null && codeAfter === codeBefore }));
         // its one button: out loud on an audio context the page makes in the press, and silent again
         await show.click(".showcase-sound");
         await playing("w.spAudioContext === w.frameElement.showcase.audio && w.spAudioContext.state === 'running'");
@@ -3405,12 +3931,50 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         check("the showcase raised no errors", showErrors.length === 0, showErrors.join(" | "));
         await show.close();
 
-        // A page with a showcase, loaded again and again in quick succession, goes on starting it. A silent showcase
-        // holds all it renders, taken at once, and WebKit keeps that when the page goes: at 115 MB a load the process
-        // was out of memory at the 37th, and neither the showcase nor the page's own engine could start ("Out of
-        // memory", 26 Nov 2026). Forty-five loads, as fast as the page comes: more than it took, with what it holds
-        // now a quarter of that (showcase.js RENDER_MOST).
+        // A silent showcase's time moves at the pace of the clock. Its context (showcase.js pacedContext) renders a block
+        // (2048 frames at 48 kHz) at a time and is let on to the next by a timer due when the clock reaches it, taken
+        // from the frame's own setTimeout and performance.now as the frame opens. So the page is on Playwright's clock
+        // from before it opens (its frame too: the clock is the context's), and the clock is stepped: 2048 ms, 48 blocks,
+        // in steps of 128 ms (three blocks, a whole number of ms). After each step, the context is waited for until it is
+        // at least the step's blocks on (less the one it may have been part way through when first read), with the
+        // timers already due run between looks (runFor(0): the clock does not move). It renders up to a block ahead of
+        // the clock, and the clock is not moved after the last step, so 48 blocks of the clock is 47 to 50 of the piece:
+        // a context let run as fast as the machine goes is hundreds on, and one held too long never gets there.
+        // Its report says where it got to: "did not start" (the frame's context never rendered its first block), or the
+        // step it was left waiting at, with the frames it was at.
+        {
+          const BLOCK = 2048, STEPS = 16, PER = 3;   // showcase.js pacedContext's block; 16 steps of three blocks (128 ms)
+          const paced = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+          paced.setDefaultTimeout(HANG);
+          await onClock(paced);
+          // the frame's context's frames rendered, kept in view (a showcase not on show is held), or -1 before it renders
+          const framesAt = () => paced.evaluate(() => {
+            document.querySelector(".showcase")?.scrollIntoView({ block: "center", behavior: "instant" });
+            try { const w = document.querySelector(".showcase iframe")?.contentWindow, c = w?.spAudioContext; return c instanceof w.OfflineAudioContext ? Math.round(c.currentTime * 48000) : -1; } catch { return -1; }
+          }).catch(() => -1);
+          const begun = await openStepped(paced, "plugin.html", () => { try { const w = document.querySelector(".showcase iframe")?.contentWindow, c = w?.spAudioContext; return c instanceof w.OfflineAudioContext && c.currentTime > 0; } catch { return false; } });
+          const from = begun ? await framesAt() : -1;
+          let at = from, stuck = null;
+          for (let s = 1; begun && s <= STEPS && stuck == null; s++) {
+            await paced.clock.runFor(PER * BLOCK / 48);
+            const want = from + (s * PER - 1) * BLOCK;
+            if (!(await until(async () => (at = await framesAt()) >= want || void (await paced.clock.runFor(0))))) stuck = s;
+          }
+          const blocks = (at - from) / BLOCK;
+          check("a silent showcase's time moves at the pace of the clock", begun && stuck == null && blocks >= STEPS * PER - 1 && blocks <= STEPS * PER + 2,
+            !begun ? "did not start" : stuck != null ? `left waiting at step ${stuck} of ${STEPS}: ${at - from} frames on, wanted ${(stuck * PER - 1) * BLOCK}` : `${blocks.toFixed(2)} blocks of the piece in ${STEPS * PER} of the clock`);
+          await paced.close();
+        }
+
+        // A page with a showcase, loaded again and again in quick succession, goes on starting it: five loads, each as
+        // soon as the one before has its showcase running (or has refused to start it), as many as a visitor might.
+        // A silent showcase holds all it renders, taken as its frame opens (showcase.js begin), and WebKit keeps that
+        // when the page goes, about 130 MB a load (9 Dec 2026), out of memory at the 42nd. That is WebKit's: freeing
+        // it on pagehide crashed Linux WebKit's offline renderer (3f3519946), and no visitor reloads a page forty
+        // times, so the loads are not counted up to where a process runs out. The loads used to come 700 ms apart,
+        // mid-boot on a slow machine and after it on a fast one; each is now a whole start.
         const again = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+        again.setDefaultTimeout(HANG);
         again.on("dialog", (d) => d.accept().catch(() => {}));
         await again.goto(BASE + "plugin.html");
         const said = () => again.evaluate(() => {
@@ -3421,23 +3985,32 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         // If the page's process crashes, the loop stops and the check fails with the load it crashed at. The memory of
         // the browser's web content processes after each load (lib/process-memory.mjs) and the machine's available
         // memory are in the check's report, pass or fail, to tell a process that ran out of memory from one that did not.
-        let refusedAt = null, refused = null, crashedAt = null, load = 0;
+        // A load that does not come, or whose showcase neither runs nor refuses, stops the loop too, and fails the check
+        // with its load.
+        let refusedAt = null, refused = null, crashedAt = null, load = 0, cameNot = null, hungAt = null;
         const held = [];
         again.on("crash", () => { crashedAt ??= load; });
-        for (load = 1; load <= 45 && refusedAt == null && crashedAt == null; load++) {
-          await again.reload({ waitUntil: "load" }).catch(() => {});
-          await again.waitForTimeout(700).catch(() => {});
+        for (load = 1; load <= 5 && refusedAt == null && crashedAt == null; load++) {
+          const came = await again.reload({ waitUntil: "load", timeout: HANG }).then(() => true, (e) => { cameNot = `load ${load} did not come: ${String(e?.message ?? e).split("\n")[0].slice(0, 160)}`; return false; });
+          const ranOrRefused = came && crashedAt == null && await again.waitForFunction(() => {
+            try { const w = document.querySelector(".showcase iframe")?.contentWindow; return /Out of memory|BootError/.test(w?.document.body?.innerText ?? "") || !!w?.document.getElementById("statusbar")?.textContent.trim().startsWith("running"); } catch { return false; }
+          }, null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
           held.push(webProcessMB(engine));
           if (crashedAt != null) break;
+          if (!came) break;
           const now = await said();
           if (now.refused) { refusedAt = load; refused = now.refused; }
+          else if (!ranOrRefused) { hungAt = load; break; }
         }
         const free = availableMB();
         const memory = `web content processes, MB after each load: ${held.join(" ")}${free == null ? "" : `; available now ${free} MB`}`;
-        const started = refusedAt == null && crashedAt == null && (await again.waitForFunction(() => { try { return document.querySelector(".showcase iframe")?.contentWindow?.spAudioContext?.currentTime > 0.5; } catch { return false; } }, null, { timeout: 15000 }).then(() => true, () => false));
-        check("a page with a showcase, loaded 45 times in quick succession, still starts it: nothing is out of memory, nothing crashes", refusedAt == null && crashedAt == null && started,
+        const fine = refusedAt == null && crashedAt == null && cameNot == null && hungAt == null;
+        const started = fine && (await again.waitForFunction(() => { try { return document.querySelector(".showcase iframe")?.contentWindow?.spAudioContext?.currentTime > 0.5; } catch { return false; } }, null, { timeout: HANG }).then(() => true, () => false));
+        check("a page with a showcase, loaded 5 times in quick succession, still starts it: nothing is out of memory, nothing crashes", fine && started,
           crashedAt != null ? `the page's process crashed at load ${crashedAt}; ${memory}`
             : refusedAt != null ? `"${refused}" at load ${refusedAt}; ${memory}`
+            : cameNot != null ? `${cameNot}; ${memory}`
+            : hungAt != null ? `the showcase neither ran nor refused at load ${hungAt}; ${memory}`
             : started ? memory : `the showcase did not start after the last load; ${memory}`);
         await again.close().catch(() => {});
       }
@@ -3447,6 +4020,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         // for no MIDI devices and says nothing of a browser that has none. It did both for every note ("this browser
         // has no Web MIDI", over and over on a phone, 27 Nov 2026).
         const out = await browser.newPage({ ...HTTPS, viewport: { width: 390, height: 844 } });
+        out.setDefaultTimeout(HANG);
         // The page's errors, its process crashing included, for the check to report when the card does not play.
         const outErrors = [];
         out.on("pageerror", (e) => outErrors.push(e.message));
@@ -3462,7 +4036,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         const card = out.locator('#midi .qs-card:has(.qs-card-title:text-is("MIDI out"))');
         await card.scrollIntoViewIfNeeded();
         await card.locator(".qs-run:not(.qs-stop)").click();
-        const played = await card.evaluate((e) => new Promise((done) => { const from = Date.now(); const look = () => (e.classList.contains("playing") ? done(true) : Date.now() - from > 15000 ? done(false) : setTimeout(look, 100)); look(); })).catch(() => false);
+        const played = await out.locator('#midi .qs-card.playing:has(.qs-card-title:text-is("MIDI out"))').waitFor({ timeout: HANG }).then(() => true, () => false);
         // On failure, report the engine status, the card's error text and any "Out of memory" or BootError on the page.
         const why = played ? null : await card.evaluate((c) => ({
           engine: document.getElementById("status-engine")?.textContent ?? null,
@@ -3471,14 +4045,19 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           errored: c.classList.contains("errored"),
           refused: /Out of memory[^\n]*|BootError[^\n]*/.exec(document.body.innerText)?.[0] ?? null,
         })).catch((e) => ({ unreadable: String(e.message).split("\n")[0] }));
-        if (played) await out.waitForTimeout(4000);   // a bar or two of its notes
+        // Two whole turns of its loop: the loop cues /live_loop/bass as each turn begins (shown in the cue log), so by the
+        // third cue the first turn's five notes, a whole turn (four beats) before it, have been through the page (main.js
+        // midiSend), however far ahead the runtime schedules
+        const turns = !played ? 0 : await out.waitForFunction(() => [...document.getElementById("cues").shadowRoot.querySelectorAll(".cue-path")].filter((p) => p.textContent === "/live_loop/bass").length >= 3, null, { timeout: HANG })
+          .then(() => 3, (e) => { timedOut(e); return out.evaluate(() => [...document.getElementById("cues").shadowRoot.querySelectorAll(".cue-path")].filter((p) => p.textContent === "/live_loop/bass").length).catch(() => 0); });
         const heard = played ? await out.evaluate(() => ({ asked: window.__asked, said: window.__said })) : null;
-        check("the plugin page's card that sends MIDI plays, asks the browser for no MIDI and says nothing of there being none", played && heard.asked === 0 && heard.said === 0,
-          !played ? `the card did not play in 15 s: ${JSON.stringify({ ...why, errors: outErrors.slice(0, 5) })}` : `asked ${heard.asked} times, said ${heard.said} times`);
+        check("the plugin page's card that sends MIDI plays, asks the browser for no MIDI and says nothing of there being none", played && turns >= 3 && heard.asked === 0 && heard.said === 0,
+          !played ? `the card did not play: ${JSON.stringify({ ...why, errors: outErrors.slice(0, 5) })}` : `${turns - 1} turns of its loop; asked ${heard.asked} times, said ${heard.said} times`);
         await out.close();
       }
 
       const site = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+      site.setDefaultTimeout(HANG);
       const siteErrors = [];
       site.on("pageerror", (e) => siteErrors.push(e.message));
       let loads = 0;
@@ -3487,7 +4066,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       // Waits until the site page is at `file` + `hash` and, if `lit` is given, that entry is the active one in the
       // side list. Used after navigation and Back instead of a fixed sleep.
       const arrived = (file, hash, lit = null) => site.waitForFunction(([f, h, l]) => location.pathname.endsWith(f) && location.hash === h
-        && (l == null || document.querySelector(".site-body:not([hidden]) .ic-side .docs-item.active")?.dataset.key === l), [file, hash, lit], { timeout: 30000 }).catch(timedOut);
+        && (l == null || document.querySelector(".site-body:not([hidden]) .ic-side .docs-item.active")?.dataset.key === l), [file, hash, lit], { timeout: HANG }).catch(timedOut);
       await site.goto(BASE + "learn.html#talks");
       await arrived("learn.html", "#talks", "talks");
       await twoFrames(site);
@@ -3495,7 +4074,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       check("a page opened at an anchor stays there, its address kept and its list lit", w.at === "learn.html#talks" && w.lit === "talks", JSON.stringify(w));
       const loadsBefore = loads;
       await site.click('#site-nav .ic-tab[data-tab="examples"]');
-      await site.waitForFunction(() => location.pathname.endsWith("examples.html") && document.querySelector(".site-body:not([hidden]) #sp-live-cards .qs-card"), null, { timeout: 30000 }).catch(timedOut);
+      await site.waitForFunction(() => location.pathname.endsWith("examples.html") && document.querySelector(".site-body:not([hidden]) #sp-live-cards .qs-card"), null, { timeout: HANG }).catch(timedOut);
       w = await where();
       check("a tab goes to its page in the same document: the address the page's, nothing reloaded", w.at === "examples.html" && loads === loadsBefore, `${JSON.stringify(w)}, ${loads - loadsBefore} loads`);
       await site.goBack();
@@ -3505,7 +4084,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       // Code: the editor at its own address, in the same document, and Back the page again
       const loadsCode = loads;
       await site.click("#site-nav .ic-tab-code");   // Code, the word after the site's (a wide screen's)
-      await site.waitForFunction(() => location.pathname.endsWith("code.html"), null, { timeout: 5000 }).catch(timedOut);
+      await site.waitForFunction(() => location.pathname.endsWith("code.html"), null, { timeout: HANG }).catch(timedOut);
       const shown = (sel) => `(() => { const e = document.querySelector("${sel}"); return !!e && e.offsetParent !== null; })()`;
       const ed = await site.evaluate(`({ at: location.pathname.split("/").pop() + location.hash, title: document.title, lit: document.querySelector('#site-nav [aria-current="page"]')?.dataset.tab,
         word: document.querySelector("#site-nav .ic-tab-code").classList.contains("active"), icon: ${shown("#site-nav .sn-code")}, fold: ${shown("#site-nav .sn-close")},
@@ -3513,17 +4092,17 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       check("Code is the editor at its own address (code.html), nothing reloaded, the Code word lit and the code icon folded to ^", ed.at === "code.html" && ed.title === "Code · Sonic Pi" && ed.lit === "code" && ed.word && !ed.icon && ed.fold && !ed.card && !ed.inert && loads === loadsCode, `${JSON.stringify(ed)}, ${loads - loadsCode} loads`);
       await site.goBack();
       await arrived("learn.html", "#talks", "talks");
-      await site.waitForFunction(() => !document.getElementById("info-card").hidden, null, { timeout: 30000 }).catch(timedOut);
+      await site.waitForFunction(() => !document.getElementById("info-card").hidden, null, { timeout: HANG }).catch(timedOut);
       w = await where();
       check("Back from the editor is the page again, where it was", w.at === "learn.html#talks" && w.lit === "talks" && (await site.evaluate(() => !document.getElementById("info-card").hidden)), JSON.stringify(w));
       // the bar's words in order, Support among them before Code, and the palette last
       await site.click('#site-nav .ic-tab[data-tab="support"]');
-      await site.waitForFunction(() => location.pathname.endsWith("support.html"), null, { timeout: 10000 }).catch(timedOut);
+      await site.waitForFunction(() => location.pathname.endsWith("support.html"), null, { timeout: HANG }).catch(timedOut);
       const sup = await site.evaluate(() => ({ at: location.pathname.split("/").pop(), lit: document.querySelector('#site-nav [aria-current="page"]')?.dataset.tab, order: [...document.querySelectorAll("#site-nav .sn-brand, #site-nav .ic-tab, #site-nav .sn-code, #site-nav .sn-theme")].filter((e) => e.offsetParent).map((e) => (e.classList.contains("sn-code") ? "code-icon" : e.dataset.tab ?? (e.classList.contains("sn-brand") ? "brand" : "palette"))).join(" ") }));
       check("the bar reads the wordmark (Home), Examples, Learn, Tutorial, Support, Plugin, Code, then the code icon and the palette; Support lit on its page", sup.at === "support.html" && sup.lit === "support" && sup.order === "brand examples learn tutorial support plugin code code-icon palette", JSON.stringify(sup));
       // the code icon: the editor too, the way in at every width
       await site.click("#site-nav .sn-code");
-      await site.waitForFunction(() => location.pathname.endsWith("code.html"), null, { timeout: 5000 }).catch(timedOut);
+      await site.waitForFunction(() => location.pathname.endsWith("code.html"), null, { timeout: HANG }).catch(timedOut);
       const byIcon = await site.evaluate(() => ({ at: location.pathname.split("/").pop(), word: document.querySelector("#site-nav .ic-tab-code").classList.contains("active") }));
       check("the code icon beside the palette is the editor too, the Code word lit", byIcon.at === "code.html" && byIcon.word, JSON.stringify(byIcon));
       await site.goBack();
@@ -3536,14 +4115,14 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       // running from the earlier visit, which is what used to scroll Learn back down when the tab was switched quickly.
       await site.evaluate(() => document.getElementById("teachers").scrollIntoView({ behavior: "instant" }));
       await site.click('#site-nav .ic-tab[data-tab="support"]');
-      await site.waitForFunction(() => location.pathname.endsWith("support.html"), null, { timeout: 10000 }).catch(timedOut);
+      await site.waitForFunction(() => location.pathname.endsWith("support.html"), null, { timeout: HANG }).catch(timedOut);
       await site.click('#site-nav .ic-tab[data-tab="learn"]');
-      await site.waitForFunction(() => location.pathname.endsWith("learn.html") && document.querySelector(".site-body:not([hidden]) .ic-main")?.scrollTop === 0, null, { timeout: 30000 }).catch(timedOut);
+      await site.waitForFunction(() => location.pathname.endsWith("learn.html") && document.querySelector(".site-body:not([hidden]) .ic-main")?.scrollTop === 0, null, { timeout: HANG }).catch(timedOut);
       await twoFrames(site);
       const top = await site.evaluate(() => ({ at: location.pathname.split("/").pop() + location.hash, top: document.querySelector(".site-body:not([hidden]) .ic-main").scrollTop }));
       check("a page gone back to by its tab opens at its top", top.at === "learn.html" && top.top === 0, JSON.stringify(top));
       await site.evaluate(() => document.getElementById("community").scrollIntoView());
-      await site.waitForFunction(() => location.hash === "#community", null, { timeout: 5000 }).catch(timedOut);
+      await site.waitForFunction(() => location.hash === "#community", null, { timeout: HANG }).catch(timedOut);
       w = await where();
       check("the address follows the section being read", w.at === "learn.html#community", JSON.stringify(w));
       // Going to the editor while a page is still opening must leave the Code tab highlighted. learn.html#talks waits
@@ -3552,32 +4131,32 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       // called focus() after the editor had opened, which highlighted Learn again.
       {
         const slow = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+        slow.setDefaultTimeout(HANG);
         await slow.addInitScript(() => { try { localStorage.setItem("sp-help-seen", "true"); } catch {} });
         await slow.route(/\/site\/media\//, () => {});   // never answer, so Learn's pictures never finish loading
         const t0 = Date.now();
         await slow.clock.install({ time: t0 });
         await slow.clock.pauseAt(t0 + 1);
-        // advance the paused clock 16 ms at a time until `cond` is true
-        const frames = async (cond) => { for (let n = 0; n < 40; n++) { if (await slow.evaluate(cond)) return true; await slow.clock.runFor(16); } return false; };
-        await slow.goto(BASE + "learn.html#talks", { waitUntil: "domcontentloaded" });
-        await frames(() => location.hash === "#talks" && document.querySelector(".site-body:not([hidden]) .ic-side .docs-item.active")?.dataset.key === "talks");
+        // the paused clock stepped a frame at a time until the page is there (stepUntil); the check says if it never was
+        const opened = await openStepped(slow, "learn.html#talks", () => location.hash === "#talks" && document.querySelector(".site-body:not([hidden]) .ic-side .docs-item.active")?.dataset.key === "talks");
         await slow.click("#site-nav .sn-code");
-        await frames(() => location.pathname.endsWith("code.html"));
+        const toCode = await stepUntil(slow, () => location.pathname.endsWith("code.html"));
         await slow.clock.runFor(2100);   // past info.js's 2 s wait for the pictures
         await slow.clock.runFor(200);
         const lit = await slow.evaluate(() => ({ at: location.pathname.split("/").pop(),
           code: document.querySelector("#site-nav .ic-tab-code").classList.contains("active"),
           learn: document.querySelector('#site-nav .ic-tab[data-tab="learn"]').classList.contains("active") }));
         check("going to the editor while a page is still opening leaves the Code tab highlighted, not the page's",
-          lit.at === "code.html" && lit.code && !lit.learn, JSON.stringify(lit));
+          opened && toCode && lit.at === "code.html" && lit.code && !lit.learn, JSON.stringify({ ...lit, opened, toCode }));
         await slow.close();
       }
       // The bar folded (#3591): its fold stays on the strip, turned down, and brings the bar back over the editor,
       // where the wordmark would open the site's home page. Folded is kept across a reload. A wide screen and a phone.
       for (const width of [1280, 390]) {
         const fp = await browser.newPage({ ...HTTPS, viewport: { width, height: 800 } });
+        fp.setDefaultTimeout(HANG);
         await fp.addInitScript(() => { try { localStorage.setItem("sp-help-seen", "true"); } catch {} });
-        const ready = async () => { await fp.waitForFunction(() => !!window.sonicPi?.editor, null, { timeout: 30000 }).catch(timedOut); await twoFrames(fp); };
+        const ready = async () => { await fp.waitForFunction(() => !!window.sonicPi?.editor, null, { timeout: HANG }).catch(timedOut); await twoFrames(fp); };
         const bar = () => fp.evaluate(() => {
           const nav = document.getElementById("site-nav"), fold = nav.querySelector(".sn-close");
           return { folded: nav.classList.contains("folded"), shown: fold.offsetParent !== null, expanded: fold.getAttribute("aria-expanded"), label: fold.getAttribute("aria-label"),
@@ -3602,14 +4181,19 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       }
       const old = [];
       for (const [from, to] of [["#mac", "index.html#mac"], ["#schools", "learn.html#teachers"], ["#learn", "learn.html"], ["#tutorial", "tutorial.html"], ["#patreon", "support.html"], ["#app", "code.html"]]) {
-        // each on a page of its own, left once it has loaded: WebKit calls a load cut short by the next one an
-        // uncaught error of the page's (a module import cancelled), which is the check's doing, not the site's
+        // each on a page of its own, listened to until it has opened (its app there, window.sonicPi) and not as it is
+        // closed: WebKit calls a load cut short an uncaught error of the page's (a module import cancelled), which is
+        // the check's doing, not the site's. An error the page raised before it is reported before the evaluate's
+        // answer, so the listener has it when it is taken off.
         const pg = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
-        pg.on("pageerror", (e) => siteErrors.push(e.message));
+        pg.setDefaultTimeout(HANG);
+        const heard = (e) => siteErrors.push(e.message);
+        pg.on("pageerror", heard);
         await pg.goto(BASE + from);
-        await pg.waitForFunction((to) => location.href.endsWith(to), to, { timeout: 15000 }).catch(timedOut);
-        await pg.waitForLoadState("networkidle").catch(() => {});
+        await pg.waitForFunction((to) => location.href.endsWith(to), to, { timeout: HANG }).catch(timedOut);
+        await pg.waitForFunction(() => !!window.sonicPi?.theme, null, { timeout: HANG }).catch(timedOut);
         const at = await pg.evaluate(() => location.pathname.split("/").pop() + location.hash);
+        pg.off("pageerror", heard);
         if (at !== to) old.push(`${from} → ${at}, not ${to}`);
         await pg.close();
       }
@@ -3620,7 +4204,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       const found = [];
       for (const f of PAGES) {
         await site.goto(BASE + f);
-        await site.waitForFunction(() => document.querySelector(".site-body:not([hidden]) .qs-card") || !document.querySelector("pre.sp-card"), null, { timeout: 30000 }).catch(timedOut);
+        await site.waitForFunction(() => document.querySelector(".site-body:not([hidden]) .qs-card") || !document.querySelector("pre.sp-card"), null, { timeout: HANG }).catch(timedOut);
         await twoFrames(site);   // let the cards render
         await site.addScriptTag({ content: axe });
         const v = await site.evaluate(async () => (await window.axe.run(document, { rules: { "color-contrast": { enabled: false }, "meta-viewport": { enabled: false } } })).violations.map((x) => `${x.id} ×${x.nodes.length} (${x.nodes[0].target.join(" ").slice(0, 60)})`));
@@ -3637,6 +4221,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // is a 1440×900 window at 150% ──
     {
       const sz = await browser.newPage({ ...HTTPS, viewport: { width: 1440, height: 900 } });
+      sz.setDefaultTimeout(HANG);
       const szErrors = [];
       sz.on("pageerror", (e) => szErrors.push(e.message));
       await sz.addInitScript(() => { try { if (!sessionStorage.getItem("sz")) { sessionStorage.setItem("sz", "1"); localStorage.clear(); localStorage.setItem("sp-help-seen", "true"); } } catch {} });
@@ -3655,7 +4240,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         const sizes = ["log", "cues"].map((id) => Math.round(base * Number(getComputedStyle(document.getElementById(id)).zoom) * 100) / 100);
         return sizes[0] === sizes[1] ? sizes[0] : sizes;
       });
-      const zoomTo = async (width, height) => { await sz.setViewportSize({ width, height }); await sz.waitForFunction((w) => innerWidth === w, width, { timeout: 30000 }).catch(timedOut); await settled(sz); };
+      const zoomTo = async (width, height) => { await sz.setViewportSize({ width, height }); await sz.waitForFunction((w) => innerWidth === w, width, { timeout: HANG }).catch(timedOut); await settled(sz); };
       const firstLog = await logPx();
       for (let i = 0; i < 4; i++) await sz.keyboard.press(mac ? "Control+Equal" : "Alt+Equal");
       const grown = await codeSize(), grownLog = await logPx();
@@ -3747,8 +4332,9 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // Help is opened ──
     {
       const first = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 800 } });
+      first.setDefaultTimeout(HANG);
       await first.goto(BASE + "#app");
-      await first.waitForSelector("#help-hint:not([hidden]) .hh-note", { timeout: 20000 }).catch(timedOut);
+      await first.waitForSelector("#help-hint:not([hidden]) .hh-note", { timeout: HANG }).catch(timedOut);
       const hint = await first.evaluate(() => {
         const el = document.getElementById("help-hint");
         if (!el || el.hidden) return null;
@@ -3758,7 +4344,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       check("a first visit points at Help: the Δ's echo centred on it and a note beneath it", hint && hint.off < 1 && /Toggle the documentation/.test(hint.says), JSON.stringify(hint));
       await first.click("#btn-help");
       await first.reload();
-      await first.waitForFunction(() => window.sonicPi?.editor, null, { timeout: 20000 }).catch(timedOut);
+      await first.waitForFunction(() => window.sonicPi?.editor, null, { timeout: HANG }).catch(timedOut);
       check("once Help has been opened, the pointer to it is gone for good", await first.evaluate(() => !document.getElementById("help-hint")));
       await first.close();
     }
@@ -3775,6 +4361,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       const AWAY = "<!doctype html><html><head><title>Someone else's page</title></head><body>not the app's</body></html>";
       const boot = async (route, { runtimeAfter = false } = {}) => {
         const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+        ctx.setDefaultTimeout(HANG);
         await ctx.addInitScript(() => { try { localStorage.setItem("sp-help-seen", "true"); } catch {} });
         await ctx.route(new URL(route, BASE).href, (r) => r.fulfill({ status: 200, contentType: "text/html", body: AWAY }));
         let held = false, release = () => {};
@@ -3783,14 +4370,15 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           await ctx.route(new URL("runtime/sp_runtime.wasm", BASE).href, async (r) => { held = true; await later; await r.continue(); });
         }
         const pg = await ctx.newPage();
+        pg.setDefaultTimeout(HANG);
         await pg.goto(BASE + "code.html");
-        await pg.waitForFunction(() => window.sonicPi?.editor, null, { timeout: 30000 });
+        await pg.waitForFunction(() => window.sonicPi?.editor, null, { timeout: HANG });
         await pg.evaluate(() => window.sonicPi.editor.setCode("play 60, release: 0.1\nputs :engine_up"));
         await pg.click("#btn-run");
-        await pg.waitForFunction(() => /engine_up/.test(document.getElementById("log").shadowRoot.textContent) || /Error/.test(document.getElementById("status-engine").textContent), null, { timeout: 60000 }).catch(timedOut);
+        await pg.waitForFunction(() => /engine_up/.test(document.getElementById("log").shadowRoot.textContent) || /Error/.test(document.getElementById("status-engine").textContent), null, { timeout: HANG }).catch(timedOut);
         if (runtimeAfter) {
           release();
-          await pg.waitForFunction(() => window.sonicPi.runtimeVersion, null, { timeout: 60000 }).catch(timedOut);
+          await pg.waitForFunction(() => window.sonicPi.runtimeVersion, null, { timeout: HANG }).catch(timedOut);
         }
         const out = await pg.evaluate(() => ({
           played: /engine_up/.test(document.getElementById("log").shadowRoot.textContent),
@@ -3813,10 +4401,12 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // with short values, then one address too long for a row.
     {
       const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+      ctx.setDefaultTimeout(HANG);
       await ctx.addInitScript(() => { try { localStorage.setItem("sp-help-seen", "true"); } catch {} });
       const cp = await ctx.newPage();
+      cp.setDefaultTimeout(HANG);
       await cp.goto(BASE + "code.html");
-      await cp.waitForFunction(() => window.sonicPi?.editor, null, { timeout: 30000 }).catch(timedOut);
+      await cp.waitForFunction(() => window.sonicPi?.editor, null, { timeout: HANG }).catch(timedOut);
       const PAD = "/pad:a_long_controller_name/button";
       await cp.evaluate((PAD) => window.sonicPi.editor.setCode([
         `cue "/short", "a value much longer than the address beside it, which may have 30 percent of the row"`,
@@ -3827,8 +4417,11 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         `cue "${PAD}/and/then/several/more/parts/so/that/it/cannot/fit/on/one/line", 1`,
       ].join("\n")), PAD);
       await cp.click("#btn-run");
-      await cp.waitForFunction(() => document.getElementById("cues").shadowRoot.querySelectorAll(".cue-row").length >= 10, null, { timeout: 60000 }).catch(timedOut);
-      await cp.waitForTimeout(300);
+      // all ten rows, the last (the long address) drawn; then laid out, and in the log's own font (style.css: Hack, a
+      // web font shown in a stand-in until it has come), as a row's widths and lines are read in it
+      await cp.waitForFunction(() => { const rows = document.getElementById("cues").shadowRoot.querySelectorAll(".cue-row"); return rows.length >= 10 && !!rows[rows.length - 1].querySelector(".cue-path")?.textContent.endsWith("/on/one/line"); }, null, { timeout: HANG }).catch(timedOut);
+      await twoFrames(cp);
+      await cp.evaluate(() => document.fonts.ready.then(() => {}));
       // each row: its address and value, the address's share of the row's width, where the value starts, and the text
       // of each line the address is drawn on (found from where each character is drawn)
       const rows = await cp.evaluate(() => [...document.getElementById("cues").shadowRoot.querySelectorAll(".cue-row")].map((row) => {
@@ -3865,9 +4458,12 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // browser's Gamepad API is stood in for by a pad the check presses (the engine's front polls getGamepads), and it
     // behaves as a browser's pad does: it is not listed at all until one of its buttons is pressed, every look is given
     // new snapshot objects, and their fields are getters on a prototype. (A plain object that is there from the start
-    // would pass where a real pad might not.)
+    // would pass where a real pad might not.) The engine's front looks at the pad on a timer of its own while one is
+    // there (gamepad_manager.js poll); after each change the check has it look then too, so every press and release is
+    // seen, as it was made, whatever the machine's speed.
     {
       const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+      ctx.setDefaultTimeout(HANG);
       await ctx.addInitScript(() => {
         try { localStorage.setItem("sp-help-seen", "true"); } catch {}
         const state = { listed: false, buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0], stamp: 0 };
@@ -3900,30 +4496,30 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         window.__stick = (x) => { state.axes[0] = x; state.stamp++; };
       });
       const gp = await ctx.newPage();
+      gp.setDefaultTimeout(HANG);
       await gp.goto(BASE + "code.html");
-      await gp.waitForFunction(() => window.sonicPi?.editor, null, { timeout: 30000 }).catch(timedOut);
+      await gp.waitForFunction(() => window.sonicPi?.editor, null, { timeout: HANG }).catch(timedOut);
       await gp.evaluate(() => window.sonicPi.editor.setCode('live_loop :pad do\n  sync "/gamepad:*/button/south/down"\n  puts :pressed\nend'));
       await gp.click("#btn-run");
-      await gp.waitForFunction(() => window.sonicPi.engine?.gamepad, null, { timeout: 60000 }).catch(timedOut);
-      await gp.waitForTimeout(1000);
-      const cuesSay = (re) => gp.waitForFunction((src) => new RegExp(src).test(document.getElementById("cues").shadowRoot.textContent), re.source, { timeout: 30000 }).then(() => true, () => false);
+      await gp.waitForFunction(() => window.sonicPi.engine?.gamepad, null, { timeout: HANG }).catch(timedOut);
+      // the loop parked on its sync (the editor's waiting mark on that line), so a press from here on wakes it
+      await gp.waitForSelector("#editor-mount .sp-wait", { timeout: HANG }).catch(timedOut);
+      const cuesSay = (re) => gp.waitForFunction((src) => new RegExp(src).test(document.getElementById("cues").shadowRoot.textContent), re.source, { timeout: HANG }).then(() => true, () => false);
       const before = await gp.evaluate(() => window.sonicPi.engine.gamepad.deviceRows().length);
       // its first press, which is what brings it: it arrives, and that is a cue
-      await gp.evaluate(() => __press(true));
+      await gp.evaluate(() => { __press(true); window.sonicPi.engine.gamepad.poll(); });
       const arrived = await cuesSay(/\/gamepad\/devices/);
       const listed = await gp.evaluate(() => window.sonicPi.engine.gamepad.deviceRows().length);
       check("gamepad: no pad is listed before its first button press; that press lists it and makes a /gamepad/devices cue", before === 0 && arrived && listed === 1, JSON.stringify({ before, arrived, listed }));
-      await gp.waitForTimeout(300);
-      await gp.evaluate(() => __press(false));
-      await gp.waitForTimeout(300);
+      await gp.evaluate(() => { __press(false); window.sonicPi.engine.gamepad.poll(); });
       // pressed again, and held until this press has been seen (one more "down" in the cues pane than before it: the
       // press it arrived with may have been one already), then let go
       const downs = () => gp.evaluate(() => [...document.getElementById("cues").shadowRoot.querySelectorAll(".cue-path")].filter((p) => p.textContent.endsWith("/button/south/down")).length);
       const downsBefore = await downs();
-      await gp.evaluate(() => __press(true));
-      await gp.waitForFunction((n) => [...document.getElementById("cues").shadowRoot.querySelectorAll(".cue-path")].filter((p) => p.textContent.endsWith("/button/south/down")).length > n, downsBefore, { timeout: 30000 }).catch(timedOut);
-      await gp.evaluate(() => { __press(false); __stick(0.8); });
-      await gp.waitForFunction(() => /pressed/.test(document.getElementById("log").shadowRoot.textContent) && /\/axis\/left_x/.test(document.getElementById("cues").shadowRoot.textContent) && /\/south\/up/.test(document.getElementById("cues").shadowRoot.textContent), null, { timeout: 5000 }).catch(timedOut);
+      await gp.evaluate(() => { __press(true); window.sonicPi.engine.gamepad.poll(); });
+      await gp.waitForFunction((n) => [...document.getElementById("cues").shadowRoot.querySelectorAll(".cue-path")].filter((p) => p.textContent.endsWith("/button/south/down")).length > n, downsBefore, { timeout: HANG }).catch(timedOut);
+      await gp.evaluate(() => { __press(false); __stick(0.8); window.sonicPi.engine.gamepad.poll(); });
+      await gp.waitForFunction(() => /pressed/.test(document.getElementById("log").shadowRoot.textContent) && /\/axis\/left_x/.test(document.getElementById("cues").shadowRoot.textContent) && /\/south\/up/.test(document.getElementById("cues").shadowRoot.textContent), null, { timeout: HANG }).catch(timedOut);
       const pad = await gp.evaluate(() => ({ cues: [...document.getElementById("cues").shadowRoot.querySelectorAll(".shadow-pane > *")].map((e) => e.textContent.trim()).filter((t) => t.startsWith("/gamepad:")).map((t) => t.replace(/\[.*$/, "")), synced: /pressed/.test(document.getElementById("log").shadowRoot.textContent) }));
       const want = ["button/south", "button/south/down", "button/south/up", "axis/left_x"].every((w) => pad.cues.some((c) => c.endsWith(`/${w}`)));
       check("a game controller's buttons and sticks are cues, as native's, and a sync on a press wakes", want && pad.synced, JSON.stringify(pad));
@@ -3931,30 +4527,35 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     }
 
     const phone = await browser.newContext({ ...devices["iPhone 15"], ...HTTPS });
+    phone.setDefaultTimeout(HANG);
     await phone.addInitScript(() => { try { localStorage.setItem("sp-help-seen", "true"); } catch {} });
     const ph = await phone.newPage();
+    ph.setDefaultTimeout(HANG);
     const phoneErrors = [];
     ph.on("pageerror", (e) => phoneErrors.push(e.message));
     await ph.goto(BASE + "#app");
-    await ph.waitForFunction(() => window.sonicPi?.keys, null, { timeout: 60000 });
+    await ph.waitForFunction(() => window.sonicPi?.keys, null, { timeout: HANG });
     // a visit as anyone makes it: the flight recorder off, taking no frames and no timer
     check("the flight recorder is off until it is asked for", await ph.evaluate(() => window.sonicPi.flight.recording === false && window.sonicPi.flight.latest() === null));
     const complete = async () => {
       await ph.click('#input-dock .hg-button[data-skbtn="{tab}"]');
-      await ph.waitForSelector(".cm-tooltip-autocomplete li[aria-selected]", { timeout: 10000 });
+      await ph.waitForSelector(".cm-tooltip-autocomplete li[aria-selected]", { timeout: HANG });
     };
     await ph.evaluate(() => { const v = window.sonicPi.editor.view; window.sonicPi.editor.setCode("lin"); v.dispatch({ selection: { anchor: 3 } }); v.focus(); window.sonicPi.keyboard.open(); });
     await ph.waitForSelector("#input-dock:not([hidden])");
-    // the code keyboard's arrows walk the list (once the list has settled: its source answers again after the first rows show)
+    // the code keyboard's arrows walk the list (once the list has settled: its source answers again after the first rows
+    // show, and while that answer is awaited the list is marked disabled and the arrows do nothing: keyboard.js moves
+    // the selection only when the completion's status is "active")
     await complete();
-    await ph.waitForSelector(".cm-tooltip-autocomplete .cm-completionInfo", { state: "attached", timeout: 10000 });   // the row's docs, which arrive after its list (not shown until asked for, at this width)
-    await ph.waitForTimeout(300);
+    await ph.waitForSelector(".cm-tooltip-autocomplete .cm-completionInfo", { state: "attached", timeout: HANG });   // the row's docs, which arrive after its list (not shown until asked for, at this width)
+    await ph.waitForFunction(() => window.sonicPi.editor.completionStatus() === "active" && !window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete-disabled"), null, { timeout: HANG }).catch(timedOut);
+    await settled(ph);
     const selected = () => ph.evaluate(() => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete li[aria-selected]")?.textContent);
     const s0 = await selected();
     await ph.click('#input-dock .hg-button[data-skbtn="{down}"]');
-    const s1 = await until(async () => { const s = await selected(); return s !== s0 && s; }) || await selected();
+    const s1 = await until(async () => { const s = await selected(); return s !== s0 && s; }, ph) || await selected();
     await ph.click('#input-dock .hg-button[data-skbtn="{up}"]');
-    const s2 = await until(async () => { const s = await selected(); return s === s0 && s; }) || await selected();
+    const s2 = await until(async () => { const s = await selected(); return s === s0 && s; }, ph) || await selected();
     check("on a phone the code keyboard's ↓ and ↑ walk the completion list", !!s0 && s1 !== s0 && s2 === s0, `${s0} → ${s1} → ${s2}`);
     // Δ with the code keyboard up: the keyboard makes way, and the help pane shows
     await ph.keyboard.press("Escape");
@@ -3962,7 +4563,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await ph.evaluate(() => window.sonicPi.keyboard.open());
     await ph.waitForSelector("#input-dock:not([hidden])");
     await ph.click("#btn-help");
-    const helped = await ph.waitForFunction(() => !document.body.classList.contains("kbd-open") && !!document.body.dataset.drawer, null, { timeout: 3000 }).then(() => true).catch(() => false);
+    const helped = await ph.waitForFunction(() => !document.body.classList.contains("kbd-open") && !!document.body.dataset.drawer, null, { timeout: HANG }).then(() => true).catch(() => false);
     check("on a phone Δ puts the code keyboard away and shows the help pane", helped,
       await ph.evaluate(() => `kbd-open ${document.body.classList.contains("kbd-open")}, pane ${document.body.dataset.drawer || "none"}`));
     await ph.click("#btn-help");   // put away again: what follows starts from the code
@@ -3974,7 +4575,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     const caretShown = await ph.evaluate(() => getComputedStyle(document.getElementById("caret-pos")).display !== "none");
     const pads = await ph.locator("#buffer-tabs .buffer-tab").count(), size = await ph.evaluate(() => window.sonicPi.workspace.size);
     await ph.click("#buffer-tabs .buffer-tab[data-idx='2']");
-    await ph.waitForFunction(() => window.sonicPi.editor.active === 2 && document.querySelector("#buffer-tabs .buffer-tab.active")?.dataset.idx === "2", null, { timeout: 30000 }).catch(timedOut);
+    await ph.waitForFunction(() => window.sonicPi.editor.active === 2 && document.querySelector("#buffer-tabs .buffer-tab.active")?.dataset.idx === "2", null, { timeout: HANG }).catch(timedOut);
     const activeBuffer = await ph.evaluate(() => window.sonicPi.editor.active);
     const lit = await ph.locator("#buffer-tabs .buffer-tab.active").getAttribute("data-idx");
     check("on a phone the buffers are pads across the foot, and a tap switches",
@@ -3986,8 +4587,11 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       const name = "on a phone a tapped divider is not left lit";
       if (await ph.evaluate(() => matchMedia("(hover: hover)").matches)) skip(name, "this engine's phone reports a pointer that hovers");
       else {
+        // the panel open, and laid out: then the divider is there or it is not (a phone may have none)
         if (!(await ph.evaluate(() => !!document.body.dataset.drawer))) await ph.click("#btn-help");
-        const shown = await ph.waitForFunction(() => document.getElementById("divider-grip").getBoundingClientRect().height > 0, null, { timeout: 3000 }).then(() => true).catch(() => false);
+        await ph.waitForFunction(() => !!document.body.dataset.drawer, null, { timeout: HANG }).catch(timedOut);
+        await settled(ph);
+        const shown = await ph.evaluate(() => document.getElementById("divider-grip").getBoundingClientRect().height > 0);
         if (!shown) skip(name, "no divider shows on a phone");
         else {
           await ph.tap("#divider-grip");
@@ -4010,8 +4614,12 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (await ph.evaluate(() => !!document.body.dataset.drawer)) await ph.click("#btn-help");
     await ph.evaluate(() => window.sonicPi.editor.setCode("live_loop :still do\n  play 60, release: 0.1\n  sleep 0.25\nend"));
     await ph.click("#btn-run");
-    const phonePlays = await ph.waitForFunction(() => /:still/.test(document.getElementById("status-jobs")?.getAttribute("title") ?? ""), null, { timeout: 30000 }).then(() => true).catch(() => false);
-    await ph.waitForTimeout(1000);
+    const phonePlays = await ph.waitForFunction(() => /:still/.test(document.getElementById("status-jobs")?.getAttribute("title") ?? ""), null, { timeout: HANG }).then(() => true).catch(() => false);
+    // the run's start over (the page sounding, its loading mark gone: loading-stop.js; the scopes in view, the nav
+    // bar's on a phone, saying they have sound, in the first frame they have some to show: loopscope.js sayHeard), and
+    // the watch from then on
+    await ph.waitForFunction(() => document.body.classList.contains("sounding") && !document.body.classList.contains("loading")
+      && [...document.querySelectorAll("#site-nav canvas.sn-scope, #scope-canvas")].every((c) => !c.getClientRects().length || c.dataset.sound === "on"), null, { timeout: HANG }).catch(timedOut);
     const heardPhone = await stillness(ph);
     await ph.click("#btn-stop");
     check("the phone's page stays still as a program plays", phonePlays && still(heardPhone), JSON.stringify({ plays: phonePlays, heard: heardPhone }));
@@ -4023,8 +4631,13 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await ph.evaluate(() => window.sonicPi.editor.setCode("live_loop :a do\n  sleep 1\nend\nlive_loop :b do\n  sleep 1\nend\nlive_loop :c do\n  sleep 1\nend\nlive_loop :d do\n  sleep 1\nend\nlive_loop :e do\n  play_chord [60, 64, 67], release: 1\n  sleep 0.5\nend"));
       await ph.click("#btn-run");
       await ph.evaluate(() => document.querySelector("#drawer-rail [data-drawer=insight]").click());
-      await ph.waitForFunction(() => window.sonicPi.processTree().some((n) => n.label === "live_loop :e" && n.x != null), null, { timeout: 15000 }).catch(timedOut);
-      await ph.waitForTimeout(1500);   // the tree eased into its places
+      await ph.waitForFunction(() => window.sonicPi.processTree().some((n) => n.label === "live_loop :e" && n.x != null), null, { timeout: HANG }).catch(timedOut);
+      // Three chords (nine sounds) played first, the tree's nodes all there, then a look every nine of the page's
+      // frames, ten of them. How far the tree has glided by each look is the machine's (process-tree.js ease steps by
+      // performance.now) and decides nothing: each frame draws every node where it is then, clear of the box (drawFrame:
+      // one level with the box is drawn beside it, gliding or not), and the snapshot is those places, so nothing under
+      // the box holds on every frame or the page is wrong.
+      await played(ph, 9);
       const looks = [];
       for (let i = 0; i < 10; i++) {
         looks.push(await ph.evaluate(() => {
@@ -4044,7 +4657,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           return { oneRow: pause.top < tabs.bottom && pause.bottom > tabs.top, sameHeight: Math.abs(pause.height - tabs.height) < 1.5, boxOver: box.top >= canvas.top - 1,
             treeShare: Math.round((100 * canvas.height) / (pane.bottom - head.bottom)), table: counts.length === 7 && counts.every((r) => r === counts[0]), nodes: tree.length, under };
         }));
-        await ph.waitForTimeout(150);
+        await ph.evaluate(() => new Promise((r) => { let n = 9; const on = () => (--n > 0 ? requestAnimationFrame(on) : r()); requestAnimationFrame(on); }));
       }
       const pauseNamed = await ph.getByRole("button", { name: "Pause", exact: true }).isVisible().catch(() => false);
       await ph.click("#btn-stop");
