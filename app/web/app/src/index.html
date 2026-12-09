@@ -84,12 +84,16 @@
   <!-- sonic-pi.net as a view of this area, in place of the editor and its panels (site.js, main.js setSiteView) -->
   <div id="editor-column" role="main">
     <h1 class="sr-only">Sonic Pi: the code editor</h1>
+    <!-- the editor and what floats over its foot, apart from the error pane under them: the foot sits at the bottom of
+         this, so the pane never comes up underneath it -->
+    <div id="editor-stage">
     <div id="editor-mount"></div>
     <!-- the error, where the error pane cannot be seen (a phone with the keyboard up or a drawer open): main.js showError -->
     <div id="error-strip" hidden><button type="button" class="es-go"><span class="es-title"></span><span class="es-msg"></span></button><button type="button" class="es-fix" hidden></button></div>
     <div id="editor-foot">
       <span id="caret-pos" role="region" aria-label="Run context">Line: 1,  Position: 1</span>
       <div id="buffer-tabs"></div>
+    </div>
     </div>
     <!-- the error, as Sonic Pi explains it (main.js showError, friendly.js): what went wrong, the line with the place
          marked, the fix when there is a sure one, and the parser's own words under Details -->
