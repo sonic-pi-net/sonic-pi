@@ -730,14 +730,14 @@ const paneChecks = async (browser) => {
       const root = document.getElementById("insight-pane").shadowRoot, pause = root.querySelector(".insight-pause"), views = root.querySelector(".insight-views"), clearBtn = root.querySelector(".insight-clear");
       const clear = (c) => c === "rgba(0, 0, 0, 0)" || c === "transparent", ps = getComputedStyle(pause), cs = getComputedStyle(clearBtn);
       return { h: pause.parentElement.getBoundingClientRect().height, views: views.getBoundingClientRect().height, filled: !clear(ps.backgroundColor) && ps.backgroundColor === getComputedStyle(views.querySelector("button.active")).backgroundColor, pressed: pause.getAttribute("aria-pressed"),
-        clearInTrack: !!clearBtn.closest(".seg"), clearQuiet: clear(cs.borderTopColor) && clear(cs.backgroundColor) && clearBtn.querySelector("svg.tb-icon")?.getBoundingClientRect().width > 0 && clearBtn.textContent.trim() === "" && clearBtn.title !== "" };
+        clearInTrack: !!clearBtn.closest(".seg"), clearQuiet: clear(cs.borderTopColor) && clear(cs.backgroundColor) && !!clearBtn.querySelector("svg.tb-icon") && clearBtn.textContent.trim() === "" && clearBtn.title !== "" };   // the icon there, not measured: the pane opens on the tree, where Clear is hidden
     });
     const off = await pauseLook();
     await pg.evaluate(() => document.getElementById("insight-pane").shadowRoot.querySelector(".insight-pause").click());
     await pg.waitForFunction(() => { const b = document.getElementById("insight-pane").shadowRoot.querySelector(".insight-pause"); return b.getAnimations().length === 0; }, null, { timeout: 3000 }).catch(timedOut);   // its colour has finished changing
     const on = await pauseLook();
     await pg.evaluate(() => document.getElementById("insight-pane").shadowRoot.querySelector(".insight-pause").click());
-    check(`${where}: Pause is a toggle the height of the Threads views beside it, lit only while it holds; Clear is a quiet word, not part of a switch`,
+    check(`${where}: Pause is a toggle the height of the Threads views beside it, lit only while it holds; Clear is a quiet icon, not part of a switch`,
       Math.abs(off.h - off.views) <= 1 && !off.filled && off.pressed === "false" && on.filled && on.pressed === "true" && !off.clearInTrack && off.clearQuiet, JSON.stringify({ off, on }));
     if (narrow) {
       // the docs' picker is a field the pane's width, not another tab
@@ -3197,7 +3197,9 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
             offline: w.spAudioContext instanceof w.OfflineAudioContext, own: w.spAudioContext === w.frameElement.showcase.audio, time: w.spAudioContext?.currentTime ?? 0 };
         });
         const playing = (extra = "true") => show.waitForFunction((cond) => { const w = document.querySelector(".showcase iframe")?.contentWindow, bar = w?.document.getElementById("statusbar"); return !!bar && bar.textContent.trim().startsWith("running") && new Function("w", `return ${cond}`)(w); }, extra, { timeout: 60000 }).catch(timedOut);
-        await playing("(() => { const p = w.document.getElementById('insight-pane'); return Number((((p && p.shadowRoot) || p || {}).textContent || '').match(/Live loops\\s*(\\d+)/)?.[1] ?? 0) >= 8; })()");   // running, and its loops in the tree
+        // The tree is drawn only while it can be seen (ui/shown.js), and it is at the frame's foot, which can be under the
+        // first screen: the frame kept in view while it starts (the page puts itself back at its top as it opens)
+        await playing("(() => { document.querySelector('.showcase').scrollIntoView({ block: 'center', behavior: 'instant' }); const p = w.document.getElementById('insight-pane'); return Number((((p && p.shadowRoot) || p || {}).textContent || '').match(/Live loops\\s*(\\d+)/)?.[1] ?? 0) >= 8; })()");   // running, and its loops in the tree
         const opened = await state();
         const page0 = await show.evaluate(() => ({ sounding: document.body.classList.contains("sounding"), context: !!window.spAudioContext, kept: Object.keys(localStorage).some((k) => (localStorage.getItem(k) ?? "").includes("Coded by DJ_Dave")) }));
         check("the plugin page opens on the app in a frame, playing Blockgame with no press and no sound", !!opened && opened.running && opened.loops >= 8 && opened.code === "# Coded by DJ_Dave" && opened.offline && opened.pane === "insight" && opened.view === "processes", JSON.stringify(opened));
