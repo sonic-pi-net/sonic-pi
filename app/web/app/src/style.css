@@ -38,6 +38,10 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+/* The visible height, the body's alone: registered so that it is not inherited, and written on the body (main.js
+ * fitKeyboard). On the page's root a new value restyled every element, at every step of a window's resize. Registered
+ * as any value it has no value until it is written, so the body's var(--app-height, 100dvh) falls back as before. */
+@property --app-height { syntax: "*"; inherits: false; }
 html, body { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; height: 100%; overflow: clip; }   /* text as set, never inflated: iOS Safari enlarges some blocks and not others (one code card bigger than the next); clip, not hidden: the window is never a scroller, so no scrollIntoView (a page's list, a link) can lift the bar off the top */
 body {
   margin: 0;

@@ -132,6 +132,10 @@ document.addEventListener("visibilitychange", () => logs.add("Host", `page ${doc
 // something needs it, and a page that never does never fetches it: the reference (the docs pane, the quickstart,
 // load_example, a page's live synth: needReference) and, with it, the completion (the editor, once it shows:
 // needEditorData). Until then the completion offers nothing and a synth's defaults are unknown.
+// Two sizes were once written on the page's root, where the theme keeps every variable for the next page's first paint
+// (theme.js VARS_KEY, index.html). Each is now on the element that reads it (style.css @property --app-height,
+// --drawer-size): a copy kept from before comes off the root here, before the theme keeps its variables again.
+for (const was of ["--app-height", "--drawer-size"]) document.documentElement.style.removeProperty(was);
 await theme.loadThemes("./");
 let lang = { pages: [] }, synths = { pages: [] }, fx = { pages: [] }, samples = { groups: [] }, examples = { groups: [] }, quickstartData = null, support = null;
 const ref = {};
@@ -2246,7 +2250,7 @@ if (vv) {
   const fitKeyboard = () => {
     const covered = window.innerHeight - vv.height;
     const typing = !!deepActive()?.closest?.(".cm-editor") || (!!editedCard && covered > 120);   // a caret tap's moment away from the card's code is still typing
-    document.documentElement.style.setProperty("--app-height", `${Math.round(vv.height)}px`);
+    document.body.style.setProperty("--app-height", `${Math.round(vv.height)}px`);   // on the body, which alone reads it (style.css @property --app-height)
     document.body.classList.toggle("keyboard-open", covered > 120 && typing);
     if (vv.offsetTop > 0) window.scrollTo(0, 0);
     if (covered > 120 && editedCard) showEditedCard();
