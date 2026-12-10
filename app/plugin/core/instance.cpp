@@ -53,6 +53,9 @@ namespace {
 constexpr const char* MIDI_PORT = "daw";
 // The clock group of the live instances in a process (SpInstanceConfig::group, clockwork_embed.h): any number but 0.
 constexpr uint64_t HOST_GROUP = SP_HOST_GROUP;
+// The tempo an instance starts at and keeps until a host gives one: a DAW's usual, and the page's (app/web main.js
+// START_BPM). The runtime starts at 60 (adapter.rb boot_native), so each new runtime is given this one.
+constexpr double START_BPM = 120.0;
 constexpr const char* MIDI_IN = "/clockwork/midi/in/";
 // A game controller: what it did, and the controllers there are, as the engine says them.
 constexpr const char* PAD_IN = "/clockwork/gamepad/in/";
@@ -874,6 +877,7 @@ struct SpInstance final : AssetLoader
         // std::to_chars, not std::to_string: to_string uses the process locale, and in a German host's process it wrote
         // "0,200000", which Ruby reads as the array [0, 200000], so the first run raised a TypeError and never started.
         setSchedAhead(cfg.sample_rate, cfg.max_frames ? cfg.max_frames : 4096);
+        runtime.setLinkBpm(START_BPM);   // until a host gives its tempo (timelineMoved)
         return true;
     }
 
@@ -912,7 +916,7 @@ struct SpInstance final : AssetLoader
         postSchedAhead(ahead.load());
         runtime.setTimeWarp(warpMs.load());
         ClockworkClientClock c{};
-        if (!engine.clock(c) || !(c.flags & SC_FLAG_HOST_TIMELINE)) return;
+        if (!engine.clock(c) || !(c.flags & SC_FLAG_HOST_TIMELINE)) { runtime.setLinkBpm(START_BPM); return; }
         runtime.setLinkGrid(c.bpm, c.beat_origin_ntp);
         if (playingGiven.load(std::memory_order_relaxed))
             runtime.setLinkPlaying(c.is_playing != 0, c.is_playing ? playBegan() : std::nullopt);
@@ -1246,7 +1250,7 @@ struct SpInstance final : AssetLoader
         if (!engine.clock(c)) return;
         // Only a host's own transport is followed. Until a host has said one the timeline is at its starting
         // state (120 bpm, as a Link session's), which is nobody's tempo: a host with no transport leaves Sonic Pi
-        // at its own.
+        // at the tempo it started at (START_BPM).
         if (!(c.flags & SC_FLAG_HOST_TIMELINE)) return;
         runtime.setLinkGrid(c.bpm, c.beat_origin_ntp);
         const bool playing = c.is_playing != 0;
