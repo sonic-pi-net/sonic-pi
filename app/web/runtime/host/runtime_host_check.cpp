@@ -412,9 +412,10 @@ int main(int argc, char** argv)
             if (s.rfind("\"kept ", 0) == 0) kept = std::strtol(s.c_str() + 6, nullptr, 10);   // puts text comes inspected, in quotes
         std::string errors;
         for (const auto& e : quick->errors) errors += e;
-        // 21 when this was written: the sounds that ended in the last SOUND_LINGER (1 s)
-        check("a runtime whose table is never read keeps only its sounds of the last second, not all 400 played",
-              kept >= 0 && kept <= 25, "kept " + std::to_string(kept) + (errors.empty() ? "" : ", " + errors));
+        // At most 41: the loop plays 20 sounds a second, forget_ended deletes a sound between SOUND_LINGER (1 s) and
+        // SOUND_LINGER + FORGET_SPACING (2 s) after it ends, and one is sounding.
+        check("with the process table never read, @sounds holds at most 2 s of sounds, not all 400 played",
+              kept >= 0 && kept <= 41, "kept " + std::to_string(kept) + (errors.empty() ? "" : ", " + errors));
     }
 
     // A program has the language and nothing of the machine: no files, directories, processes, sockets or

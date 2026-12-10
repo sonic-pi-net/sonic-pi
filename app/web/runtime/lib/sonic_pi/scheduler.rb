@@ -304,7 +304,7 @@ module SonicPi
       @drive = 1.0
       @node_id = 0
       @uid = 0
-      @procs = {}           # RT: every thread by uid, for the process table (finished ones linger)
+      @procs = {}           # RT: threads by uid. forget_ended deletes a thread LINGER seconds after it ends. Read by table_pass and stop_where
       @fx_open = []         # with_fx frames not yet freed
       @fx_pending = []      # of those, the ones whose block has ended
       @fx_frees = []        # RT: [engine time, frame] frees not sent yet
@@ -317,7 +317,8 @@ module SonicPi
       @jobs = {}            # RT: job id → Job, until it has gone from the engine
       @epoch = nil          # RT: the group every run since the last Stop is in (job_place)
       @fx_gone = []         # RT: fx freed a moment ago, still shown
-      @sounds = []          # RT: [uid, thread, frame, node, line, start, KIND_SYNTH or KIND_SAMPLE] sounds shown
+      @sounds = []          # RT: [uid, thread, frame, node, line, start, KIND_SYNTH or KIND_SAMPLE] per sound. forget_ended deletes a sound SOUND_LINGER seconds after it ends. Read by table_pass and stop_where
+      @forget_at = 0.0      # RT: session time of the next forget_ended pass
       @table_next = nil     # RT: process_table's time for table_changes_at; a call that changes the table's rows clears it
       @engine_nodes = {}    # RT: node id → the node made with it, until the engine reports its end (node_event)
       @engine_reports = false   # RT: whether a report about a node has ever been passed in
@@ -391,6 +392,7 @@ module SonicPi
     # its first sleep, as a Run does in Sonic Pi. Returns the job's id.
     def start_job(lang, tables, now, file, group = 0, &program)
       @table_next = nil
+      forget_ended(now)
       @lang = lang
       @tables = tables
       @next_job ||= 0
@@ -431,6 +433,7 @@ module SonicPi
     def step(now)
       @table_next = nil
       @now = now
+      forget_ended(now)
       # an end the engine reported since the last step may let a with_fx go
       if @ends_reported
         @ends_reported = false
@@ -886,48 +889,34 @@ module SonicPi
       e > wall
     end
 
-    # RT: one pass over everything the table shows. It drops the rows the table no longer shows: a thread LINGER after
-    # it ended, a sound SOUND_LINGER after (and the oldest past MAX_SOUNDS), an fx LINGER after it was freed. With
-    # `rows`, it appends the table's rows to them. Returns the time the table next changes with nothing run, or nil
-    # for never (table_changes_at).
+    # RT: walks @procs, @sounds, @fx_open and @fx_gone and works out which entries have expired: a thread LINGER
+    # seconds after ended_at, a sound SOUND_LINGER seconds after its end, a freed fx LINGER seconds after free_at.
+    # Expiry is computed from `now` and the entries alone, so process_table(now) returns the same rows whether or
+    # not it was called before.
     #
-    # process_table makes the pass for each read. In a host that never reads the table, table_changes_at makes it,
-    # and a native host calls that after every tick, so the lists stay short there too.
+    # With `rows`, appends the table's rows for the entries that have not expired, and modifies nothing.
+    # process_table must not modify @procs or @sounds: stop_where, stop_job, hold and set_link_grid iterate them.
+    # With `forget`, deletes the expired entries (forget_ended). Returns the time the table next changes without
+    # a tick, or nil if it does not (table_changes_at).
     #
     # The lists are walked with `while` and an index. mruby's each, each_value and reject! are written in Ruby and
     # call a block for every element, which costs more here than the work done on the element.
-    def table_pass(now, rows)
+    def table_pass(now, rows, forget = false)
       procs = @procs.values
       count = procs.size
-      # By job: whether a thread of the run is still going (alive), and the latest end of the rest (ended), as they
-      # are before anything is dropped: the table's run rows.
-      alive = {}
-      ended = {}
+      # Keep a thread until LINGER seconds after ended_at. Job threads (path.size == 1) go in `runs` and are
+      # decided below.
+      keep = {}
+      runs = []
       i = 0
       while i < count
         p = procs[i]
         i += 1
-        next if p.path.size == 1
-        j = p.path[0]
-        if p.ended_at
-          ended[j] = p.ended_at if ended[j].nil? || p.ended_at > ended[j]
-        else
-          alive[j] = true
+        if p.path.size == 1 then runs << p
+        elsif !(p.ended_at && now - p.ended_at > LINGER) then keep[p.uid] = true
         end
       end
-      keep = {}
-      i = 0
-      while i < count
-        p = procs[i]
-        i += 1
-        gone = if p.path.size == 1
-                 !alive[p.path[0]] && (ended[p.path[0]].nil? || now - ended[p.path[0]] > LINGER)
-               else
-                 p.ended_at && now - p.ended_at > LINGER
-               end
-        keep[p.uid] = true unless gone
-      end
-      # The sounds still shown, and the end of each (shown_end), which is nil while it is not known.
+      # The sounds that have not expired, with shown_end for each (nil until the end is known).
       sounds = []
       ends = []
       all = @sounds
@@ -941,15 +930,10 @@ module SonicPi
         sounds << s
         ends << e
       end
-      over = sounds.size - MAX_SOUNDS
-      if over > 0
-        sounds.shift(over)
-        ends.shift(over)
-      end
-      @sounds = sounds
-      @fx_gone.reject! { |f| now - (f.free_at + f.owner.sched_ahead) > LINGER }
-      fxs = @fx_open + @fx_gone
-      # So do the threads whose with_fx blocks and sounds are still shown.
+      gone = @fx_gone
+      gone = gone.reject { |f| now - (f.free_at + f.owner.sched_ahead) > LINGER } unless gone.empty?
+      fxs = @fx_open + gone
+      # Keep the owner thread of each fx and each sound that has not expired.
       i = 0
       n = fxs.size
       while i < n
@@ -986,16 +970,45 @@ module SonicPi
           q = @procs[q.parent_uid]
         end
       end
+      # Per job, over the kept threads: alive[j] is set if one has not ended, and ended[j] is the latest ended_at.
+      # The job's row is built from them. Keep the job thread while alive[j], and until LINGER seconds after
+      # ended[j].
+      alive = {}
+      ended = {}
+      i = 0
+      while i < count
+        p = procs[i]
+        i += 1
+        next if p.path.size == 1 || !keep[p.uid]
+        j = p.path[0]
+        if p.ended_at
+          ended[j] = p.ended_at if ended[j].nil? || p.ended_at > ended[j]
+        else
+          alive[j] = true
+        end
+      end
+      i = 0
+      n = runs.size
+      while i < n
+        p = runs[i]
+        i += 1
+        j = p.path[0]
+        keep[p.uid] = true if alive[j] || (ended[j] && now - ended[j] <= LINGER)
+      end
       if keep.size < count
         kept = []
         i = 0
         while i < count
           p = procs[i]
           i += 1
-          if keep[p.uid] then kept << p else @procs.delete(p.uid) end
+          if keep[p.uid] then kept << p elsif forget then @procs.delete(p.uid) end
         end
         procs = kept
         count = procs.size
+      end
+      if forget
+        @sounds = sounds
+        @fx_gone = gone
       end
       i = 0
       while i < count
@@ -1055,21 +1068,22 @@ module SonicPi
       while i < n
         f = fxs[i]
         i += 1
-        next unless f.uid && @procs[f.owner.uid] && !scope_fx?(f)
+        next unless f.uid && keep[f.owner.uid] && !scope_fx?(f)
         o = f.owner
         freed = f.free_at && f.free_at + o.sched_ahead
         state = freed ? 3 : f.block_end ? 1 : 0
         rows.push(f.uid, hang_from(f.parent, o), o.path[0], KIND_FX, state, f.line || -1, -1.0, 0.0, 0.0,
                   f.opened_at, f.members.size, 0, freed || -1.0, f.node ? f.node.id : -1, o.group)
       end
-      # A sound: sounding (0) or ended (3), from its start to its end.
-      i = 0
+      # Sound rows: state 0 while sounding, 3 once ended. Only the newest MAX_SOUNDS sounds get a row. @sounds
+      # keeps the older ones because stop_where fades every sound of the run it stops.
       n = sounds.size
+      i = n > MAX_SOUNDS ? n - MAX_SOUNDS : 0
       while i < n
         uid, p, frame, node, line, start, kind = sounds[i]
         finish = ends[i]   # nil: the engine is followed and has not reported the end
         i += 1
-        next unless @procs[p.uid]
+        next unless keep[p.uid]
         rows.push(uid, hang_from(frame, p), p.path[0], kind, finish && now >= finish ? 3 : 0, line || -1, -1.0, 0.0, 0.0,
                   start, 0, 0, finish || -1.0, node.id, p.group)
       end
@@ -1080,6 +1094,20 @@ module SonicPi
       rows = []
       @table_next = table_pass(now, rows) || -1.0
       rows
+    end
+
+    # RT: deletes the expired entries of @procs, @sounds and @fx_gone (table_pass). step and start_job call it.
+    # Entries are only added during a tick or a run's start, so the lists stay bounded in a host that never calls
+    # process_table.
+    #
+    # Runs at most once per FORGET_SPACING seconds of session time. Each run walks all three lists, and until the
+    # next run process_table also walks the entries that expired in between. Counting interpreter instructions on
+    # four busy pieces with the table read 30 times a second, 1 s was the cheapest of 0.03, 0.1, 0.25, 0.5 and 1.
+    FORGET_SPACING = 1.0
+    def forget_ended(now)
+      return unless @live && now >= @forget_at
+      @forget_at = now + FORGET_SPACING
+      table_pass(now, nil, true)
     end
 
     # RT: when the table next changes with nothing run: a sound ending, an
