@@ -624,7 +624,7 @@ async function ensureSession() {
         // a synth of the player's own (load_synthdef) is not one of ours, however the docs list it
         : synths.pages.some((p) => p.key === name.slice("sonic-pi-".length) && !p.user)),
     });
-    // what the Link strip was set to before the engine booted
+    // what the Link strip is set to (START_BPM, or what the player set before the engine booted); a session starts at 60
     if (linkState.bpm !== 60) session.setLinkBpm(linkState.bpm);
     if (linkState.warp) session.setTimeWarp(linkState.warp);
     // a silent showcase has no engine: nothing to read a scope, MIDI, a controller or metrics from
@@ -1960,7 +1960,10 @@ theme.onChange(() => { if (!scope.running) scope.drawSilent(); });
 // native-only, but Link's timeline is the runtime's and SuperSonic's clock's,
 // so setting the tempo, tapping it and warping time all work. Before the
 // engine boots the values wait here, and the session takes them when it is made.
-const linkState = { bpm: 60, warp: 0 };
+// The tempo the page starts at: a DAW's usual, so a program plays here at the pace it would in the plugin beside a
+// host left as it came. The runtime's own start is 60 (adapter.rb boot_native), so a new session is told.
+const START_BPM = 120;
+const linkState = { bpm: START_BPM, warp: 0 };
 const bpmField = $("lk-bpm"), warpField = $("lk-warp"), warpSlider = $("lk-warp-slider");
 // A narrow page has no side column for the metronome to stand in. There it is a strip under the code, opened and shut
 // by the tempo, which is in the buffers' row (buffer-tabs.js's place for it; style.css). A wide page has the metronome
@@ -2070,7 +2073,7 @@ function scrubField(field, { get, set, reset, parse, repaint }) {
   field.addEventListener("dblclick", (e) => { e.preventDefault(); set(reset); field.blur(); });
 }
 const number = (text) => parseFloat(String(text).replace(/[^0-9.+-]/g, ""));
-scrubField(bpmField, { get: () => Math.round(linkState.bpm), set: (v) => { if (tempoIsHosts) paintBpm(); else setLinkBpm(v); }, reset: 60, parse: number, repaint: paintBpm });
+scrubField(bpmField, { get: () => Math.round(linkState.bpm), set: (v) => { if (tempoIsHosts) paintBpm(); else setLinkBpm(v); }, reset: START_BPM, parse: number, repaint: paintBpm });
 scrubField(warpField, { get: () => linkState.warp, set: (v) => setTimeWarp(v), reset: 0, parse: number, repaint: paintWarp });
 warpSlider.addEventListener("input", () => setTimeWarp(Number(warpSlider.value)));
 
