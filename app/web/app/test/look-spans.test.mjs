@@ -2,7 +2,7 @@
 // is written, from the compiler's own parser, as lines and byte columns; the page turns those into places in its text.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lookSpan, lookWithout, lookHold, LOOK_FIRST_MS } from "../src/look-spans.js";
+import { lookSpan, lookWithout, lookHold, lookLight, LOOK_FIRST_MS } from "../src/look-spans.js";
 
 const text = (code, s) => (s ? code.slice(s.from, s.to) : null);
 
@@ -45,4 +45,13 @@ test("a light lasts a step and a half of the pace its list is read at", () => {
   assert.deepEqual(first, { at: 1000, hold: LOOK_FIRST_MS });
   assert.deepEqual(lookHold(first, 1125), { at: 1125, hold: 187.5 });
   assert.equal(lookHold({ at: 0, hold: 1 }, 8000).hold, 12000, "a list read every eight seconds stays lit between");
+});
+
+test("each thread reading a list has a light of its own there", () => {
+  const left = { thread: 7, name: "left" }, right = { thread: 9, name: "right" };
+  assert.notEqual(lookLight(12, left), lookLight(12, right), "two loops reading one list");
+  assert.equal(lookLight(12, left), lookLight(12, { thread: 31, name: "left" }), "a live loop keeps its light when a run gives it a new thread");
+  assert.notEqual(lookLight(12, left), lookLight(40, left), "one loop reading two lists");
+  assert.notEqual(lookLight(12, { thread: 7, name: null }), lookLight(12, { thread: 9, name: null }), "threads with no name go by their ids");
+  assert.notEqual(lookLight(12, { thread: 7, name: null }), lookLight(12, { thread: 3, name: "7" }), "a name is never taken for an id");
 });

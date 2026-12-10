@@ -23,7 +23,7 @@ import { runKick } from "./run-kick.js";
 import { flashFade } from "./flash-fade.js";
 import { createDueQueue } from "./due-queue.js";
 import { createLitLines } from "./lit-lines.js";
-import { lookSpan, lookHold } from "./look-spans.js";
+import { lookSpan, lookHold, lookLight } from "./look-spans.js";
 import { completionExtensions, completionDocText, hideSlider, moveCompletion, toggleCompletionDocs, setDocsKey } from "./completion/cm.js";
 import { announce, Announcement } from "./announce.js";
 import { LoopScopeState, drawLoopScope, sayHeard, SWEEP_WINDOW, SWEEP_SEARCH, SCROLL_WINDOW } from "./loopscope.js";
@@ -281,11 +281,11 @@ const litLine = Decoration.line({ class: "sp-lit" });
 
 // ── Looks: the element a list last gave, lit where the list is written ────
 // A written list says which element it gave and where it is written (scheduler.rb record_look), and that element
-// is lit in the code (look-spans.js) until the list gives another: a step sequencer's running light. One light a list, the list
-// known by where it opens. An edit puts them all out, as it does the lines' flashes: the next look lights again.
+// is lit in the code (look-spans.js) until the list gives that thread another: a step sequencer's running light. One light
+// for each thread reading a list (lookLight), the list known by where it opens. An edit puts them all out, as it does the lines' flashes: the next look lights again.
 // A list no longer looked at goes out too (lookHold): its light lasts a step and a half of the pace it was read at.
-const setLook = StateEffect.define();     // { list, from, to }
-const dropLook = StateEffect.define();    // list
+const setLook = StateEffect.define();     // { light, from, to }
+const dropLook = StateEffect.define();    // light
 const clearLooks = StateEffect.define();
 const lookField = StateField.define({
   create: () => Decoration.none,
@@ -293,10 +293,10 @@ const lookField = StateField.define({
     if (tr.docChanged && set.size) set = Decoration.none;
     for (const e of tr.effects) {
       if (e.is(clearLooks)) set = Decoration.none;
-      else if (e.is(dropLook)) set = set.update({ filter: (_f, _t, v) => v.spec.list !== e.value });
+      else if (e.is(dropLook)) set = set.update({ filter: (_f, _t, v) => v.spec.light !== e.value });
       else if (e.is(setLook)) {
-        const { list, from, to } = e.value;
-        set = set.update({ filter: (_f, _t, v) => v.spec.list !== list, add: [Decoration.mark({ class: "cm-sp-look", list }).range(from, to)] });
+        const { light, from, to } = e.value;
+        set = set.update({ filter: (_f, _t, v) => v.spec.light !== light, add: [Decoration.mark({ class: "cm-sp-look", light }).range(from, to)] });
       }
     }
     return set;
@@ -729,7 +729,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
   // Line flashes (flashLine). litLines merges overlapping flashes on a line into one and gathers the lines lit and
   // put out in the same task, so they go to the editor in one transaction (lit-lines.js). Its waits share one timer.
   const flashWaits = createDueQueue();
-  const lookReads = new Map();   // where a lit list opens -> its latest read (look-spans.js lookHold)
+  const lookReads = new Map();   // a light (look-spans.js lookLight) -> its latest read (lookHold)
   const reduceQuery = matchMedia("(prefers-reduced-motion: reduce)");   // asked once: read at each flash (flash-fade.js)
   const still = () => document.body.classList.contains("reduce-motion") || reduceQuery.matches;
   const litLines = createLitLines({
@@ -1167,16 +1167,16 @@ export function createEditor(mount, { api, hooks, workspace }) {
       const effects = [], s = lookSpan(code, look);
       if (s) {
         const list = now(s.list, 1), from = now(s.from, 1), to = now(s.to, -1);
-        if (list != null && from != null && to != null && from < to && to <= view.state.doc.length) effects.push(setLook.of({ list, from, to }));
+        if (list != null && from != null && to != null && from < to && to <= view.state.doc.length) effects.push(setLook.of({ light: lookLight(list, look), from, to }));
       }
       if (effects.length) view.dispatch({ effects });
-      for (const { value: { list } } of effects) {
-        const read = lookHold(lookReads.get(list), performance.now());
-        lookReads.set(list, read);
+      for (const { value: { light } } of effects) {
+        const read = lookHold(lookReads.get(light), performance.now());
+        lookReads.set(light, read);
         flashWaits.after(read.hold, () => {
-          if (lookReads.get(list) !== read) return;   // read again since: that look holds it
-          lookReads.delete(list);
-          if (view.state.field(lookField).size) view.dispatch({ effects: dropLook.of(list) });
+          if (lookReads.get(light) !== read) return;   // read again since: that look holds it
+          lookReads.delete(light);
+          if (view.state.field(lookField).size) view.dispatch({ effects: dropLook.of(light) });
         });
       }
     },

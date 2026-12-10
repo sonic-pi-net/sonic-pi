@@ -96,7 +96,7 @@ export function createDeck(hooks, host = null) {
     look(job, look) {
       if (!owns(job) || look.line <= WRAP_LINES) return;
       const up = ([line, col]) => [line - WRAP_LINES, col];   // the card's own lines, without the wrap's
-      playing.card.look({ line: look.line - WRAP_LINES, col: look.col, from: up(look.from), to: up(look.to) });
+      playing.card.look({ ...look, line: look.line - WRAP_LINES, from: up(look.from), to: up(look.to) });
     },
     /** A record of one of the playing card's runs (or of a run just starting): its strip draws it. */
     record(r) { if (playing && (owns(r.job) || (playing.starting && r.job != null))) playing.card.record(r); },

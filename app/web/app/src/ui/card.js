@@ -30,7 +30,7 @@ import { loopName } from "../loop-name.js";
 import { hangColumn, keepSpans } from "../hang.js";
 import { FLASH_EASING, FLASH_HOLD_MS, codeSpan } from "../flash.js";
 import { cardKick } from "../run-kick.js";
-import { lookSpan, lookHold } from "../look-spans.js";
+import { lookSpan, lookHold, lookLight } from "../look-spans.js";
 import { carry, carryNothing } from "../drop-preview.js";
 import { TRANSPORT, TRANSPORT_STOP, SIZE_LABELS, sizeOf } from "./card-html.js";
 
@@ -634,10 +634,10 @@ export function createCard(o) {
   }
 
   // the element a list last gave, lit where the list is written (../look-spans.js) until it gives another, as the
-  // editor's is (editor.js lookField). One light a list, the list known by where it opens; held by an animation, as a
+  // editor's is (editor.js lookField). One light for each thread reading a list (lookLight); held by an animation, as a
   // wash is, so a playing card still changes nothing in the page: one as long as the light lasts (lookHold), so a
   // list read no more goes out. All out when the card stops.
-  const lights = new Map();   // where a list opens -> its light
+  const lights = new Map();   // a light's key (lookLight) -> its light
   function look(places) {
     const text = code();
     const s = lookSpan(text, places);
@@ -645,8 +645,9 @@ export function createCard(o) {
     const start = text.lastIndexOf("\n", s.from - 1) + 1, row = rowAt(text.slice(0, start).split("\n").length);
     const range = row && textRange(row, [s.from - start, s.to - start]);
     if (!range) return;
-    let light = lights.get(s.list);
-    if (!light) { light = { box: el("div", "qs-look"), read: undefined }; light.box.setAttribute("aria-hidden", "true"); body.appendChild(light.box); lights.set(s.list, light); }
+    const key = lookLight(s.list, places);
+    let light = lights.get(key);
+    if (!light) { light = { box: el("div", "qs-look"), read: undefined }; light.box.setAttribute("aria-hidden", "true"); body.appendChild(light.box); lights.set(key, light); }
     for (const a of light.box.getAnimations()) a.cancel();
     light.read = lookHold(light.read, performance.now());
     const at = { ...placeOf(range), opacity: 1 };

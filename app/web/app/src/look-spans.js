@@ -38,6 +38,13 @@ export function lookWithout(look, ahead) {
 }
 
 /**
+ * Which light a look is: one for each thread reading a list, so two loops stepping through one list each keep
+ * their own place lit. `list`: where the list opens in the page's text now; `look`: the record, whose thread goes
+ * by its name where it has one (a live loop's, the same from run to run) and by its id otherwise.
+ */
+export const lookLight = (list, look) => `${list} ${look.name != null ? `n${look.name}` : `t${look.thread}`}`;
+
+/**
  * How long a list's light lasts once it is read at `now` (ms), from its read before (`last`, or undefined for a
  * first): a step and a half of the pace it is being read at, so a list read steadily stays lit from one element to
  * the next and one no longer read goes out; LOOK_FIRST_MS for a first read, whose pace is not known yet.
