@@ -1329,7 +1329,7 @@ body.prefs-open #prefs-pane { display: block; }
  * setting is not a track the width of the pane, and its label, track and value
  * stay one group. It still gives way on a narrow pane. */
 .pref-row input[type="range"] { flex: 1 1 140px; min-width: 0; max-width: 280px; }
-.pref-val { min-width: 3em; text-align: right; color: var(--NumberForeground); }
+.pref-val { flex: none; min-width: 4em; text-align: right; white-space: nowrap; color: var(--NumberForeground); }   /* room for "2000 ms", on one line, so the sliders above and below one another are as long; in a narrow pane the slider gives way */
 .pref-note { max-width: 46em; margin: 6px 0 2px; color: var(--faintText); font: var(--t-small)/1.5 var(--prose-font); }
 /* native's theme cards (settingswidget.cpp ThemeCard): each scheme in its own colours, the toolbar's λ Δ π glyphs
    tinted in its accent above its name (main.js buildThemeMenu) */
@@ -1665,26 +1665,31 @@ pre.sp-code {
 .sp-mini-btn:disabled { opacity: 0.4; cursor: default; }
 
 /* Highlighting: native lexer styles → theme keys */
-.sp-keyword { color: var(--KeywordForeground); }
-.sp-symbol { color: var(--SymbolForeground); }
-.sp-number { color: var(--NumberForeground); }
-.sp-string { color: var(--DoubleQuotedStringForeground); }
-.sp-regex { color: var(--RegexForeground); }
-.sp-comment { color: var(--CommentForeground); font-style: italic; }
-.sp-def { color: var(--FunctionMethodNameForeground); }
-.sp-ivar { color: var(--InstanceVariableForeground); }
-.sp-const { color: var(--ClassNameForeground); }
+/* each with its colours on a lit line (theme.js paintLit): --lit for a sound's flash, --kick for Run's */
+:root { --lit: var(--lit-DefaultForeground); --kick: var(--kick-DefaultForeground); }
+.sp-keyword { color: var(--KeywordForeground); --lit: var(--lit-KeywordForeground); --kick: var(--kick-KeywordForeground); }
+.sp-symbol { color: var(--SymbolForeground); --lit: var(--lit-SymbolForeground); --kick: var(--kick-SymbolForeground); }
+.sp-number { color: var(--NumberForeground); --lit: var(--lit-NumberForeground); --kick: var(--kick-NumberForeground); }
+.sp-string { color: var(--DoubleQuotedStringForeground); --lit: var(--lit-DoubleQuotedStringForeground); --kick: var(--kick-DoubleQuotedStringForeground); }
+.sp-regex { color: var(--RegexForeground); --lit: var(--lit-RegexForeground); --kick: var(--kick-RegexForeground); }
+.sp-comment { color: var(--CommentForeground); font-style: italic; --lit: var(--lit-CommentForeground); --kick: var(--kick-CommentForeground); }
+.sp-def { color: var(--FunctionMethodNameForeground); --lit: var(--lit-FunctionMethodNameForeground); --kick: var(--kick-FunctionMethodNameForeground); }
+.sp-ivar { color: var(--InstanceVariableForeground); --lit: var(--lit-InstanceVariableForeground); --kick: var(--kick-InstanceVariableForeground); }
+.sp-const { color: var(--ClassNameForeground); --lit: var(--lit-ClassNameForeground); --kick: var(--kick-ClassNameForeground); }
+/* a line a sound came from, while it is lit: its code in its lit colours. The editor's by a class on the line
+   (editor.js flashField), in its shadow root; a card's by a highlight (ui/card.js litFor), as a playing card changes
+   nothing in the page. Each piece of the code takes its own --lit from where it is */
+.cm-line.sp-lit, .cm-line.sp-lit span { color: var(--lit); }
+::highlight(sp-lit) { color: var(--lit); }
 
 /* Editor states */
 /* the run's kick (editor.js flash): the line numbers flare to the accent and snap back from a little larger with an
-   overshoot, the gutter's edge thumps like a kick drum, and the code itself lights in the accent a moment, behind its letters as
-   a highlighter would. Each gutter cell fades from the accent to its own background (the keyframes leave its end to
-   it), so the caret's line's takes part rather than covering it. Still, the numbers and the code only light up a moment */
+   overshoot, the gutter's edge thumps like a kick drum, and the code flashes (run-kick.js, below). Each gutter cell
+   fades from the accent to its own background (the keyframes leave its end to it), so the caret's line's takes part
+   rather than covering it. Still, the numbers only light up a moment */
 @keyframes sp-number-kick { 0% { color: var(--HighlightedBackground); transform: scale(1.32); } 45% { color: var(--HighlightedBackground); transform: scale(0.94); } 100% { transform: scale(1); } }
 @keyframes sp-cell-kick { from { background-color: color-mix(in srgb, var(--HighlightedBackground) 30%, var(--MarginBackground, var(--Background))); } }
 @keyframes sp-edge-kick { from { opacity: 1; } to { opacity: 0; } }
-@property --sp-kick { syntax: "<percentage>"; inherits: true; initial-value: 0%; }   /* how strongly the code is lit, animated */
-@keyframes sp-kick { from { --sp-kick: 32%; } to { --sp-kick: 0%; } }
 .cm-editor.sp-run-flash .cm-lineNumbers .cm-gutterElement { transform-origin: 70% 50%; animation: sp-number-kick 260ms ease-out; }
 /* the gutter tinted as one, the caret's line's cell (which has a background of its own) with it */
 .cm-editor.sp-run-flash .cm-gutters { animation: sp-cell-kick 280ms cubic-bezier(0.2, 0.7, 0.3, 1); }
@@ -1692,11 +1697,18 @@ pre.sp-code {
 /* the gutter's edge, thumped: a bar over it, so no cell covers it */
 .cm-editor .cm-gutters::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 3px; background: var(--HighlightedBackground); opacity: 0; pointer-events: none; }
 .cm-editor.sp-run-flash .cm-gutters::after { animation: sp-edge-kick 280ms cubic-bezier(0.2, 0.7, 0.3, 1); }
-/* the code itself lit, as by a highlighter (editor.js kickField): behind its letters only, painted over the text
-   (editor.js kickHighlight), fading as the code's --sp-kick does */
-::highlight(sp-kick) { background-color: color-mix(in srgb, var(--HighlightedBackground) var(--sp-kick), transparent); }
-.cm-editor.sp-run-flash .cm-content { animation: sp-kick 320ms ease-out; }
 body.reduce-motion .cm-editor.sp-run-flash .cm-lineNumbers .cm-gutterElement, :host([data-page~="reduce-motion"]) .cm-editor.sp-run-flash .cm-lineNumbers .cm-gutterElement { color: var(--HighlightedBackground); }
+/* Run's flash on the code it ran (run-kick.js), in the editor and on a card: one shape round each run of lines,
+   filled, outlined and glowing (the outline and its glow each a preference), behind the code; the browser fades its
+   opacity (its animation). The letters on it are in colours that read there (theme.js paintLit) as long as it is
+   held (KICK_MS's first 30%): two steps, on and back, and nothing between */
+.sp-kick-lights { position: absolute; left: 0; top: 0; pointer-events: none; }
+.sp-kick-shape { position: absolute; pointer-events: none; opacity: 0; overflow: visible; }
+.sp-kick-shape path { fill: var(--kickWash); stroke: none; }
+.sp-kick-border path { stroke: var(--HighlightedBackground); stroke-width: 3px; stroke-linejoin: round; }
+.sp-kick-glow { filter: drop-shadow(0 0 4px var(--HighlightedBackground)) drop-shadow(0 0 10px color-mix(in srgb, var(--HighlightedBackground) 60%, transparent)); }
+@keyframes sp-ink { 0%, 30% { color: var(--kick); animation-timing-function: step-start; } }
+:is(.cm-editor.sp-run-flash, .sp-kick-ink) :is(.cm-line, .cm-line span) { animation: sp-ink 600ms; }
 /* the error's line as native marks it, in the error's colour (main.js showError sets --err-mark: a syntax error blue,
    one while running pink): the line number a block with an arrow into the line, the line tinted, and on it a zigzag
    under a word or a ^ beneath a single character or a point */

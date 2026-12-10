@@ -909,15 +909,19 @@ saveArmedSoon();                      // and as the page opens: its settings may
 const editorPrefs = { autoIndent: store.get("sp-auto-indent-on-run", true) };
 // native's flash settings: the code a sound came from washed as it plays, a dot by its number, and how strongly the
 // wash lies (settingswidget.cpp; flash.js)
-const flashPrefs = { code: store.get("sp-flash-code", true), gutter: store.get("sp-flash-gutter", true), brightness: store.get("sp-flash-brightness", FLASH_BRIGHTNESS), fade: store.get("sp-flash-fade", FLASH_FADE.ms) };
+const flashPrefs = { code: store.get("sp-flash-code", true), gutter: store.get("sp-flash-gutter", true), brightness: store.get("sp-flash-brightness", FLASH_BRIGHTNESS), fade: store.get("sp-flash-fade", FLASH_FADE.ms),
+  border: store.get("sp-flash-run-border", true), glow: store.get("sp-flash-run-glow", true) };
 theme.setFlashBrightness(flashPrefs.brightness);
 editor.setFlashFade(flashPrefs.fade);
+editor.setRunFlash(flashPrefs);
 $("editor-mount").classList.toggle("flash-dots", flashPrefs.gutter);   // room for the dots in a narrow window (style.css)
 // native's Accessibility menu: "Speak Run and Stop" (announce.js) and "Reduce Animations"
 const a11yPrefs = { speakTransport: store.get("sp-speak-transport", true) };
 setSpeakTransport(a11yPrefs.speakTransport);
 const reduceMotionMedia = window.matchMedia("(prefers-reduced-motion: reduce)");
 const motionPrefs = { reduce: store.get("sp-reduce-motion", null) ?? reduceMotionMedia.matches };
+// Run's flash on a card's code (ui/card.js kick), as on the editor's: its look (run-kick.js), none under Reduce animations
+const cardRunFlash = () => (motionPrefs.reduce ? null : { border: flashPrefs.border, glow: flashPrefs.glow });
 // stills the scope (native's reduce_motion leaves it paused) and the run and line flashes; style.css stops the rest
 function setReduceMotion(on, chosen = false) {
   motionPrefs.reduce = on;
@@ -1604,6 +1608,7 @@ const paneHooks = {
   // started for it, if it has not been)
   loopScopes: () => loopScopePrefs,   // a card's loop scopes (ui/card.js): the preferences' Show and Scroll
   flashFade: () => (motionPrefs.reduce ? 0 : flashPrefs.fade),   // a card's line flash: as the editor's (ui/card.js flash)
+  runFlash: cardRunFlash,   // a card's Play: Run's flash, as the editor's (ui/card.js kick)
   synthReady: (key) => !!session?.bridge?.synthDefReady(`sonic-pi-${key}`),
   loadSynth: async (key) => (await ensureSession()).bridge?.synthDef(`sonic-pi-${key}`),
 };
@@ -2420,6 +2425,7 @@ function ensureInfo() {
     scopeFrame,
     loopScopes: () => loopScopePrefs,   // the site's cards' loop scopes, as the preferences say
     flashFade: () => (motionPrefs.reduce ? 0 : flashPrefs.fade),   // and their line flashes, as the editor's
+    runFlash: cardRunFlash,   // and Play's flash, as Run's
     now: () => session?.clockNow() ?? null,
     synthDefaults: (synth) => synthOpts.get(synth.replace(/^sonic-pi-/, "")) ?? null,
     open: openFromInfo,
@@ -3154,10 +3160,17 @@ function buildPrefs() {
   box.appendChild(toggle("Show metronome controls", !document.body.classList.contains("no-metro"), (on) => { document.body.classList.toggle("no-metro", !on); store.set("sp-metro-shown", on); }, "Toggle visibility of the metronome controls.", "pref-metro"));
   box.appendChild(toggle("Show live loop scopes", loopScopePrefs.show, (on) => { loopScopePrefs.show = on; store.set("sp-loop-scopes", on); paintLoopScopes(); }, "When enabled, each live loop shows a small scope next to its code.", "pref-loop-scopes"));
   box.appendChild(toggle("Scrolling live loop scopes", loopScopePrefs.scroll, (on) => { loopScopePrefs.scroll = on; store.set("sp-loop-scope-scroll", on); }, "When enabled, live loop scopes scroll like a strip chart.", "pref-loop-scroll"));
+  // the code's flashes: as it plays, and as it is run (Run, and a card's Play)
+  h("Flash");
   box.appendChild(toggle("Flash code on sound trigger", flashPrefs.code, (on) => { flashPrefs.code = on; store.set("sp-flash-code", on); }, "When enabled, the code that triggers a sound flashes.", "pref-flash-code"));
   box.appendChild(toggle("Flash gutter on sound trigger", flashPrefs.gutter, (on) => { flashPrefs.gutter = on; store.set("sp-flash-gutter", on); $("editor-mount").classList.toggle("flash-dots", on); }, "When enabled, a dot flashes next to the line that triggers a sound.", "pref-flash-gutter"));
   box.appendChild(slider("Flash brightness", { min: 5, max: 100, value: flashPrefs.brightness, format: (v) => `${v}%`, tip: "Drag or scroll to change how bright the code flash is.", onInput: (v) => { flashPrefs.brightness = v; store.set("sp-flash-brightness", v); theme.setFlashBrightness(v); } }));
   box.appendChild(slider("Flash fade", { min: FLASH_FADE.least, max: FLASH_FADE.most, step: FLASH_FADE.step, value: flashPrefs.fade, format: (v) => `${v} ms`, tip: "Drag or scroll to change how long the code flash takes to fade.", onInput: (v) => { flashPrefs.fade = v; store.set("sp-flash-fade", v); editor.setFlashFade(v); } }));
+  // the glow is the border's, so it has nothing to do without one
+  const glowRow = toggle("Flash glow on run", flashPrefs.glow, (on) => { flashPrefs.glow = on; store.set("sp-flash-run-glow", on); editor.setRunFlash(flashPrefs); }, "When enabled, the border round the code you run glows.", "pref-flash-glow");
+  glowRow.firstChild.disabled = !flashPrefs.border;
+  box.appendChild(toggle("Flash border on run", flashPrefs.border, (on) => { flashPrefs.border = on; store.set("sp-flash-run-border", on); editor.setRunFlash(flashPrefs); glowRow.firstChild.disabled = !on; }, "When enabled, a border flashes round the code you run.", "pref-flash-border"));
+  box.appendChild(glowRow);
 
   // native's Studio > Synths and FX
   h("Synths and FX");

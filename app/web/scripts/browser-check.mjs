@@ -228,7 +228,8 @@ const flashQuiet = (pg) => pg.waitForFunction(() => {
 // in one call (editor.js flashLines), or starts a card's washes for them in one task (ui/card.js flash). Two frames
 // after each moment, once it has been drawn, what is lit is read: the lines washed (`moments`, one entry each), every
 // line washed or dotted, and whether each wash lies behind just its line's code (its indent and the room past its end
-// left unlit); on a card, each wash's fade, its animation's own length. With `sounds` instead, the watch lasts until
+// left unlit), and whether its code is in its lit colours (`inked`: the editor's line has its sp-lit class, a card's
+// code is in the sp-lit highlight); on a card, each wash's fade, its animation's own length. With `sounds` instead, the watch lasts until
 // the program has sent that many more sounds, for a watch that expects nothing to light (which has no moments to
 // count), and says whether any flash was queued meanwhile. Start it after flashQuiet(), so no other run's flashes are
 // still to come. A watch that reaches HANG says so in `hung`.
@@ -254,7 +255,8 @@ const flashWatch = (pg, where, { moments = 3, sounds = 0 } = {}) => pg.evaluate(
     return set === 3 ? r.getBoundingClientRect() : null;
   };
   const lit = [], washed = new Set(), dotted = new Set(), holds = new Set();
-  let hugs = true, count = 0, queued = false, done = false;
+  let hugs = true, inked = true, count = 0, queued = false, done = false;
+  const litText = () => [...(CSS.highlights?.get("sp-lit") ?? [])];
   // what is lit now: each wash's line found by where it lies, and checked against that line's code
   const look = () => {
     const s = scope(), now = new Map();
@@ -274,6 +276,7 @@ const flashWatch = (pg, where, { moments = 3, sounds = 0 } = {}) => pg.evaluate(
       washed.add(line);
       const code = codeRect(w.row);
       if (!code || w.left < code.left - 2 || w.right > code.right + 2 || w.right - w.left < (code.right - code.left) * 0.9) hugs = false;
+      if (!(editor ? w.row.classList.contains("sp-lit") : litText().some((r) => w.row.contains(r.startContainer)))) inked = false;
     }
     return [...now.keys()].sort((a, b) => a - b).join();
   };
@@ -283,7 +286,7 @@ const flashWatch = (pg, where, { moments = 3, sounds = 0 } = {}) => pg.evaluate(
     done = true;
     clearTimeout(guard);
     unhook();
-    resolve({ moments: lit, washed: sorted(washed), dotted: sorted(dotted), hugs, ...(!editor && { holds: sorted(holds) }), ...(sounds && { queued }), ...(hung && { hung }) });
+    resolve({ moments: lit, washed: sorted(washed), dotted: sorted(dotted), hugs, inked, ...(!editor && { holds: sorted(holds) }), ...(sounds && { queued }), ...(hung && { hung }) });
   };
   const guard = setTimeout(() => finish(true), hang);
   const drawn = (then) => requestAnimationFrame(() => requestAnimationFrame(then));
@@ -320,12 +323,12 @@ const flashWatch = (pg, where, { moments = 3, sounds = 0 } = {}) => pg.evaluate(
   }
 }), { where, moments, sounds, hang: HANG });
 // lit as native's code flash: in every moment a loop's header, its sound and its end at once (lines 1, 2 and `end`)
-// and no other line, each behind just its code; on a card each wash fading over `fade` ms, by its animation's own
-// length. How long the editor's stay lit is the fake-clock check's (below, "how a flash lights and fades").
-const litAsNative = (w, end, fade) => !w.hung && w.moments.length > 0 && w.moments.every((m) => m === `1,2,${end}`) && w.hugs
+// and no other line, each behind just its code and its code in its lit colours (so a symbol in the accent does not
+// vanish into the accent's wash); on a card each wash fading over `fade` ms, by its animation's own length. How long the editor's stay lit is the fake-clock check's (below, "how a flash lights and fades").
+const litAsNative = (w, end, fade) => !w.hung && w.moments.length > 0 && w.moments.every((m) => m === `1,2,${end}`) && w.hugs && w.inked
   && (fade == null || (w.holds.length > 0 && w.holds.every((d) => d === fade)));
-// What a Run lights (main.js run): the editor's gutter (editor.js flash: sp-run-flash), its code (the sp-kick
-// highlight, filled as the gutter lights) and the Run button's glyph (flashRunButton), each heard as it lights, from
+// What a Run lights (main.js run): the editor's gutter (editor.js flash: sp-run-flash), its code (run-kick.js: a
+// shape round it, laid as the gutter lights) and the Run button's glyph (flashRunButton), each heard as it lights, from
 // before `act` (the Run) until the run's first sound has been sent, which comes after them (main.js run lights them
 // before it plays), and two frames on, for the glyph's animation to start.
 const runLit = (pg, act) => pg.evaluate(({ hang }) => {
@@ -333,10 +336,10 @@ const runLit = (pg, act) => pg.evaluate(({ hang }) => {
   const seen = window.__runLit = new Set();
   const mo = window.__runLitWatch = new MutationObserver(() => {
     if (cm.classList.contains("sp-run-flash")) seen.add("gutter");
-    if (CSS.highlights?.get("sp-kick")?.size) seen.add("code");   // painted over the code (editor.js kickHighlight)
+    if (cm.querySelector(".sp-kick-lights .sp-kick-shape")) seen.add("code");   // behind the code (run-kick.js)
     if (btn.querySelector(".tb-glyph").getAnimations().some((a) => /^run-flash/.test(a.animationName))) seen.add("run button");
   });
-  mo.observe(cm, { attributes: true, attributeFilter: ["class"] });
+  mo.observe(cm, { attributes: true, attributeFilter: ["class"], childList: true, subtree: true });
   mo.observe(btn, { attributes: true, attributeFilter: ["class"] });
   window.__runLitFrom = window.sonicPi.session.bridge.sent;
   window.__runLitHang = hang;
@@ -1980,6 +1983,58 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     }
     check("the flash settings, as native's: Flash code off lights no line, Flash gutter on dots each line that sounds, Flash Brightness at 100% washes in the accent itself",
       !prefsShut && hasFlashPrefs && !codeOff?.hung && codeOff?.washed.length === 0 && dots === "1,2,5" && /,\s*1\)$/.test(wash ?? ""), JSON.stringify({ prefsShut, hasFlashPrefs, codeOff, dots, wash }));
+    // A lit line's code reads on its wash (theme.js paintLit), in every scheme, at Flash Brightness 100%, where a sound's
+    // wash is the accent itself and Run's too (twice the brightness, up to the accent): a symbol drawn in the accent
+    // would vanish into it. Each piece of the code, and the line's own text, at 4.5:1 or better against the line's
+    // ground (the wash over the editor's background). The lines are lit by hand, as a sound lights them
+    // (editor.flashLines, drawn on the next frame: read two frames on, well inside Flash fade) and as Run does
+    // (editor.flash), so nothing sounds; Run's letters are read with their animation held at its start (style.css
+    // sp-ink), where they are on Run's shape.
+    let litReads = null;
+    if (hasFlashPrefs) {
+      await setCode("live_loop :drive do\n  sample :bd_haus, amp: 3, cutoff: 100\n  sleep 0.5\nend");
+      await setBrightness(100);
+      litReads = await page.evaluate(async () => {
+        const { editor, theme } = window.sonicPi, was = theme.settings();
+        const root = document.querySelector("#editor-mount").shadowRoot, cm = root.querySelector(".cm-editor");
+        const rgb = (c) => { const [r, g, b, a = 1] = c.match(/[\d.]+/g).map(Number); return { r, g, b, a }; };
+        const over = (top, under) => ({ r: top.r * top.a + under.r * (1 - top.a), g: top.g * top.a + under.g * (1 - top.a), b: top.b * top.a + under.b * (1 - top.a) });
+        const lum = (c) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+        const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+        const vary = (k) => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+        // the worst piece of these lines' code against the wash `k` over the editor's background
+        const worst = (lines, k) => {
+          const ground = over(rgb(vary(k)), rgb(getComputedStyle(cm).backgroundColor));
+          let least = Infinity, what = null;
+          for (const line of lines) for (const e of [line, ...line.querySelectorAll("span")]) {
+            if (!e.textContent.trim()) continue;
+            const r = ratio(rgb(getComputedStyle(e).color), ground);
+            if (r < least) { least = r; what = e.textContent.trim(); }
+          }
+          return { least, what };
+        };
+        const out = {};
+        for (const { id } of theme.schemes()) {
+          theme.set({ scheme: id });
+          editor.flashLines(new Map([[1, "sound"], [2, "sound"], [4, "sound"]]));
+          await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+          const sound = worst([...root.querySelectorAll(".cm-line.sp-lit")], "--flashWash");
+          editor.flash();
+          const held = [...root.querySelectorAll(".cm-line, .cm-line span")].flatMap((e) => e.getAnimations()).filter((a) => a.animationName === "sp-ink");
+          for (const a of held) { a.pause(); a.currentTime = 0; }
+          const run = worst([...root.querySelectorAll(".cm-content > .cm-line")].filter((l) => l.textContent.trim()), "--kickWash");
+          for (const a of held) a.finish();
+          out[id] = { sound, run, held: held.length };
+          editor.setCode(editor.getCode());   // an edit puts the lines out, for the next scheme's to be its own
+        }
+        theme.set(was);
+        return out;
+      });
+      await setBrightness(35);
+      await setCode(paneCodeWas);
+    }
+    check("a lit line's code reads on its wash in every scheme at Flash Brightness 100%, a sound's and Run's: nothing vanishes into the accent",
+      !!litReads && Object.keys(litReads).length > 0 && Object.values(litReads).every((s) => s.sound.what && s.sound.least >= 4.5 && s.run.least >= 4.5 && s.held > 0), JSON.stringify(litReads));
     // Flash fade (main.js flashPrefs.fade): a line's wash and its dot fade together after its sound, the browser fading
     // each (flash-fade.js): one fade each, of opacity alone, as long as the slider says, on the same curve and from the
     // same moment, read from the fades themselves once drawn; each then set to the same points of its fade, as bright

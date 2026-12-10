@@ -29,6 +29,7 @@ import { createEventStrip } from "./strip.js";
 import { loopName } from "../loop-name.js";
 import { hangColumn, keepSpans } from "../hang.js";
 import { FLASH_EASING, FLASH_HOLD_MS, codeSpan } from "../flash.js";
+import { cardKick } from "../run-kick.js";
 import { lookSpan, lookHold } from "../look-spans.js";
 import { carry, carryNothing } from "../drop-preview.js";
 import { TRANSPORT, TRANSPORT_STOP, SIZE_LABELS, sizeOf } from "./card-html.js";
@@ -109,6 +110,9 @@ const RING = { radius: 0.42, step: 0.12, swing: 0.04, stroke: 0.028, idle: 0.22,
 // each row asked about: a live Range is kept up to date by the browser on every change to the page, so one made
 // for every flash and left to the collector taxed every change until it went (editor.js codeRange).
 let probe = null;
+// every card's lit lines' code (createCard's litFor): StaticRanges, which cost nothing once made
+const litText = typeof CSS !== "undefined" && CSS.highlights && typeof Highlight === "function" ? new Highlight() : null;
+if (litText) CSS.highlights.set("sp-lit", litText);
 function codeRange(row) {
   const span = codeSpan(row.textContent);
   return span && textRange(row, span);
@@ -484,7 +488,7 @@ export function createCard(o) {
         extensions: [
           history(), indentUnit.of("  "), highlighting, loopScopeField,   // the platform's own caret: it is right under a pane's zoom, where a drawn one can go astray
           hanging,
-          keymap.of([{ key: "Mod-Enter", run: () => (api.onRun?.(), true) }, { key: "Mod-.", run: () => (api.onStop?.(), true) }, indentWithTab, ...defaultKeymap, ...historyKeymap]),
+          keymap.of([{ key: "Mod-Enter", run: () => (kick(), api.onRun?.(), true) }, { key: "Mod-.", run: () => (api.onStop?.(), true) }, indentWithTab, ...defaultKeymap, ...historyKeymap]),
           EditorView.updateListener.of((u) => { if (u.docChanged) changed(); }),
         ],
       }),
@@ -558,6 +562,19 @@ export function createCard(o) {
       top: `${(r.top - b.top) / sy - body.clientTop + body.scrollTop}px`, height: `${r.height / sy}px`,
     };
   };
+  // A lit line's code in its lit colours, as the editor's (style.css ::highlight(sp-lit)): a highlight, painted over
+  // the text and never put into it, so the page still does not change. Each lit line's range is in it until its
+  // wash has faded.
+  const litRanges = new Map();   // line -> its range in litText
+  const litFor = (line, range, ms) => {
+    if (!litText) return;
+    const was = litRanges.get(line);
+    if (was) { litText.delete(was.range); clearTimeout(was.timer); }
+    const lit = { range: new StaticRange(range), timer: 0 };
+    litText.add(lit.range);
+    lit.timer = setTimeout(() => { litText.delete(lit.range); if (litRanges.get(line) === lit) litRanges.delete(line); }, ms);
+    litRanges.set(line, lit);
+  };
   function flash(line) {
     const row = rowAt(line), code = row && codeRange(row);
     if (!code) return;
@@ -568,6 +585,21 @@ export function createCard(o) {
     const fadeMs = hooks.flashFade?.() ?? 0;
     if (fadeMs > 0) wash.animate([{ ...at, backgroundColor: lit }, { ...at, backgroundColor: "transparent" }], { duration: fadeMs, easing: FLASH_EASING });   // the editor's curve
     else wash.animate([{ ...at, backgroundColor: lit }, { ...at, backgroundColor: lit }], { duration: FLASH_HOLD_MS });
+    litFor(line, code, fadeMs > 0 ? fadeMs : FLASH_HOLD_MS);
+  }
+
+  // Play flashes the card's code, as Run does the editor's (../run-kick.js): laid in the body as Play is pressed, and
+  // left there, faded out, until the next
+  let kicked = [];
+  function kick() {
+    const n = code().split("\n").length, boxes = [];
+    for (let i = 1; i <= n; i++) {
+      const row = rowAt(i), range = row && codeRange(row);
+      if (!range) { boxes.push(null); continue; }
+      const at = placeOf(range);
+      boxes.push({ left: parseFloat(at.left), top: parseFloat(at.top), width: parseFloat(at.width), height: parseFloat(at.height) });
+    }
+    kicked = cardKick(body, boxes, view && editing ? view.dom : block, hooks.runFlash?.() ?? null, kicked);
   }
 
   // the element a list last gave, lit where the list is written (../look-spans.js) until it gives another, as the
@@ -611,7 +643,7 @@ export function createCard(o) {
     for (const line of String(text ?? "").split("\n")) { out.appendChild(el("div", "qs-out-line", line)); }
     while (out.children.length > OUT_LINES) out.firstChild.remove();
   };
-  const tp = createTransport({ onRun: () => api.onRun?.(), onStop: () => api.onStop?.(), onPress });
+  const tp = createTransport({ onRun: () => { kick(); api.onRun?.(); }, onStop: () => api.onStop?.(), onPress });
   const transport = tp.el;
   foot.append(main, transport);
   if (!playable) { transport.hidden = true; art.classList.add("qs-still"); }   // a fragment, not a program: no transport

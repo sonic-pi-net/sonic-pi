@@ -202,11 +202,31 @@ export function set(changes) {
 
 // how strongly a flash washes its line: native's Flash Brightness, a percent (main.js flashPrefs)
 let flashBrightness = FLASH_BRIGHTNESS;
-const paintFlashWash = () => {
-  const a = colour("HighlightedBackground");
-  document.documentElement.style.setProperty("--flashWash", `rgba(${a.r}, ${a.g}, ${a.b}, ${flashBrightness / 100})`);
+// Run's flash (run-kick.js): twice Flash Brightness, up to the accent itself, so Run lands harder than a sound
+const runAlpha = () => Math.min(1, (2 * flashBrightness) / 100);
+// The code's colours on a lit line, as --lit-<key> (a sound's flash: style.css .sp-lit) and --kick-<key> (Run's: style.css
+// sp-ink): each of the code's colours moved just far enough to read on the line's wash, towards black or white,
+// whichever reads better there. A colour that already reads stays as it is, and one that is the accent's own (a
+// symbol drawn in the pink a flash washes its line in) no longer vanishes into it. Towards black or white and not the
+// scheme's own ground or text: on Light's pink at full, neither of those reads at 4.5:1, and one of black and white
+// reads at 4.58:1 or better on any ground.
+const CODE_COLOURS = ["DefaultForeground", "KeywordForeground", "SymbolForeground", "NumberForeground", "DoubleQuotedStringForeground",
+  "RegexForeground", "CommentForeground", "FunctionMethodNameForeground", "InstanceVariableForeground", "ClassNameForeground"];
+const LIT_RATIO = 4.6;   // WCAG's for text, 4.5, and a little over, so a colour rounded to whole channels stays over it
+const paintLit = (prefix, alpha) => {
+  const painted = (k) => derived[k] ?? colour(k), ground = blend(painted("Background"), colour("HighlightedBackground"), alpha);
+  const black = { r: 0, g: 0, b: 0, a: 1 }, white = { r: 255, g: 255, b: 255, a: 1 };
+  const toward = contrastRatio(white, ground) > contrastRatio(black, ground) ? white : black;
+  for (const k of CODE_COLOURS) document.documentElement.style.setProperty(`--${prefix}-${k}`, cssColour(legible(painted(k), toward, [ground], LIT_RATIO)));
 };
-/** Flash Brightness, a percent: the wash every flash lies in. */
+const paintFlashWash = () => {
+  const a = colour("HighlightedBackground"), root = document.documentElement.style;
+  root.setProperty("--flashWash", `rgba(${a.r}, ${a.g}, ${a.b}, ${flashBrightness / 100})`);
+  root.setProperty("--kickWash", `rgba(${a.r}, ${a.g}, ${a.b}, ${runAlpha()})`);   // style.css .sp-kick-shape
+  paintLit("lit", flashBrightness / 100);
+  paintLit("kick", runAlpha());
+};
+/** Flash Brightness, a percent: the wash every flash lies in, Run's twice as strong. */
 export function setFlashBrightness(percent) {
   flashBrightness = percent;
   if (themes) paintFlashWash();

@@ -19,6 +19,7 @@ import { search, searchKeymap, highlightSelectionMatches, openSearchPanel, close
 import { acceptCompletion, closeCompletion, completionKeymap, completionStatus, startCompletion, selectedCompletion } from "@codemirror/autocomplete";
 import { highlighting } from "./highlight.js";
 import { FLASH_HOLD_MS, FLASH_FADE, codeSpan } from "./flash.js";
+import { runKick } from "./run-kick.js";
 import { flashFade } from "./flash-fade.js";
 import { createDueQueue } from "./due-queue.js";
 import { createLitLines } from "./lit-lines.js";
@@ -262,13 +263,21 @@ export const flashField = StateField.define({
       else if (e.is(dropFlash) && lines.get(e.value.line)?.id === e.value.id) { edit(); lines.delete(e.value.line); }
     }
     if (!changed) return value;
-    const doc = tr.state.doc, dots = [];
-    for (const [n, { dot }] of lines) if (dot && n >= 1 && n <= doc.lines) dots.push(flashDot.range(doc.line(n).from));
-    return { lines, dots: RangeSet.of(dots, true) };
+    const doc = tr.state.doc, dots = [], lit = [];
+    for (const [n, { dot, wash }] of lines) {
+      if (n < 1 || n > doc.lines) continue;
+      if (dot) dots.push(flashDot.range(doc.line(n).from));
+      if (wash) lit.push(litLine.range(doc.line(n).from));
+    }
+    return { lines, dots: RangeSet.of(dots, true), lit: Decoration.set(lit, true) };
   },
-  provide: (f) => gutterLineClass.from(f, (value) => value.dots ?? RangeSet.empty),
+  provide: (f) => [
+    gutterLineClass.from(f, (value) => value.dots ?? RangeSet.empty),
+    EditorView.decorations.from(f, (value) => value.lit ?? Decoration.none),   // a washed line's code in its lit colours (style.css .sp-lit)
+  ],
 });
 const flashDot = new (class extends GutterMarker { elementClass = "sp-flash-dot"; })();
+const litLine = Decoration.line({ class: "sp-lit" });
 
 // ── Looks: the element a list last gave, lit where the list is written ────
 // A written list says which element it gave and where it is written (scheduler.rb record_look), and that element
@@ -295,9 +304,9 @@ const lookField = StateField.define({
   provide: (f) => EditorView.decorations.from(f),
 });
 
-// ── Run: the code lit behind its letters, as a highlighter pen would ──────
-// Each line's code, from its first character to its last (no indent, no empty line, nothing past the end), lit a
-// moment when Run is pressed (flash, below): painted over the text (kickHighlight), faded by style.css's sp-kick.
+// ── Run: the code it ran flashes ─────────────────────────────────────────
+// While Run's kick lasts (flash, below), the code drawn is lit: each line's code on a block of the accent and a border
+// round it all, in a layer behind the text (run-kick.js).
 const kickCode = StateEffect.define();   // id
 const dropKick = StateEffect.define();   // id
 const kickField = StateField.define({
@@ -310,44 +319,6 @@ const kickField = StateField.define({
     return tr.docChanged ? 0 : value;   // an edit: it lets go
   },
 });
-
-// ── Painted over the code's text, never put into it ──────────────────────
-// The kick is a CSS highlight (style.css ::highlight(sp-kick)): ranges of the text CodeMirror has drawn, so the code's
-// elements stay as they are while it comes and goes. A mark would wrap the text in new elements, and iOS Safari takes
-// a tap that sees an element appear in editable text for a hover and sends it no click: with a program playing, a
-// phone's buttons all but stopped answering. Repainted after every update while it lasts, as a redraw replaces the
-// text the ranges were in. (The flashes' washes are elements in a layer behind the text, outside it: flash-fade.js.)
-// The ranges are StaticRanges. A live Range is kept up to date by the browser on every change to the page, and the
-// thousands a playing program's flashes made between collections (a new set at every update) had every change to
-// the page pay for all of them: WebKit was at 5 fps after two minutes of a piece flashing 60 lines a second, its
-// buttons answering late (2026-11-15). A StaticRange costs nothing once made, and the next update makes new ones.
-function codeRange(view, n) {
-  const doc = view.state.doc, { from, to } = view.viewport;   // the lines drawn
-  if (n < 1 || n > doc.lines) return null;
-  const line = doc.line(n), span = codeSpan(line.text);
-  if (!span || line.to < from || line.from > to) return null;
-  // Each end in the code's own text (the start looking forward, the end back). A live_loop's header has its scope
-  // after its last character, and the end, looked for forward, is then a place in the line's element after the
-  // scope: WebKit paints nothing for a highlight that ends there, and the header never lit in Safari or in the
-  // plugin (2026-11-20).
-  const a = view.domAtPos(line.from + span[0], 1), b = view.domAtPos(line.from + span[1], -1);
-  return new StaticRange({ startContainer: a.node, startOffset: a.offset, endContainer: b.node, endOffset: b.offset });
-}
-// the kick: every line drawn, while it lasts
-function kickHighlight() {
-  if (typeof CSS === "undefined" || !CSS.highlights) return [];
-  const kick = new Highlight();
-  CSS.highlights.set("sp-kick", kick);
-  const drawnLines = (view) => {
-    const doc = view.state.doc, first = doc.lineAt(view.viewport.from).number, last = doc.lineAt(view.viewport.to).number;
-    return Array.from({ length: last - first + 1 }, (_, i) => first + i);
-  };
-  return EditorView.updateListener.of((u) => {
-    if (!u.state.field(kickField) && !u.startState.field(kickField)) return;
-    kick.clear();
-    if (u.state.field(kickField)) for (const n of drawnLines(u.view)) { const r = codeRange(u.view, n); if (r) kick.add(r); }
-  });
-}
 
 // ── Waits: a thread held on a sync, marked at the line it waits on ────────
 // main.js says which lines of the buffer have a thread parked on a sync
@@ -783,6 +754,8 @@ export function createEditor(mount, { api, hooks, workspace }) {
   // each lit line's wash and dot, fading after its sound (flash-fade.js)
   let fadeMs = FLASH_FADE.ms;   // Flash fade: a hit's fade, from as it sounds to gone
   const fades = flashFade({ lit: (state) => state.field(flashField).lines, still, fadeMs: () => fadeMs });
+  let runFlash = { border: true, glow: true };   // Flash border on run, Flash glow on run
+  const kicks = runKick({ active: (state) => state.field(kickField), look: () => runFlash });   // Run's flash on the code (run-kick.js)
   // lines -> what lit each ("sound", "control", "midi", "osc", "block": its dot's colour)
   const flash = (lines, options) => {
     for (const n of lines.keys()) litLines.flash(n, options);
@@ -844,6 +817,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
     // What is dragged onto the code, a card or files, is shown where it will land and goes in there when it is let
     // go: a set among the files opens as a set, a Sonic Pi link (#code=) opens as the link does (./drop-preview.js)
     dropPreview(hooks),
+    kicks.extension,   // Run's flash on the code (run-kick.js), under the line flashes' washes
     fades.washes,   // listed before the selection, so laid over it (CodeMirror's layers stack as they are listed)
     drawSelection(),
     loopScopeField,
@@ -865,7 +839,6 @@ export function createEditor(mount, { api, hooks, workspace }) {
     flashField,
     lookField,
     kickField,
-    kickHighlight(),
     completionExtensions(api, { ...hooks, registerNudge: (f) => { nudgeSlider = f; } }),
     EditorView.updateListener.of((u) => {
       if (u.docChanged) litLines.clear();   // flashField has removed its lit lines for this edit (above), so empty litLines to match
@@ -1160,16 +1133,17 @@ export function createEditor(mount, { api, hooks, workspace }) {
       view.focus();
     },
     clearError() { view.dispatch({ effects: setErrorLine.of(null) }); },
-    /** The run's kick: the line numbers flare and thump like a beat (style.css), the code left as it is. Each Run
-     * starts it again, however fast they come. */
+    /** The run's kick: the line numbers flare and thump like a beat (style.css), and the code it ran flashes
+     * (run-kick.js). Each Run starts it again, however fast they come. */
     flash() {
       clearTimeout(flashTimer);
       view.dom.classList.remove("sp-run-flash");
       void view.dom.offsetWidth;
       view.dom.classList.add("sp-run-flash");
+      kicks.start();
       const id = ++kickSeq;
       view.dispatch({ effects: kickCode.of(id) });
-      flashTimer = setTimeout(() => { view.dom.classList.remove("sp-run-flash"); view.dispatch({ effects: dropKick.of(id) }); }, 320);
+      flashTimer = setTimeout(() => { view.dom.classList.remove("sp-run-flash"); view.dispatch({ effects: dropKick.of(id) }); }, kicks.ms());
     },
     /** A line flashes, as native's code flash (./flash.js): its code washed, a dot by its number, or both, fading
      *  together after the hit (flashField). */
@@ -1216,6 +1190,8 @@ export function createEditor(mount, { api, hooks, workspace }) {
     },
     /** Flash fade (main.js flashPrefs): how long a line's flash takes to fade after each sound, in ms. */
     setFlashFade(ms) { fadeMs = Math.max(FLASH_FADE.least, Number(ms) || FLASH_FADE.ms); },
+    /** Run's flash on the code (run-kick.js): with a border round it, and the border glowing. */
+    setRunFlash({ border, glow }) { runFlash = { border: !!border, glow: !!glow }; },
     /** The live loops with a scope stream, drawn after their header lines: [{ name, slot }] (./loopscope.js). */
     setLoopScopes(list) { view.dispatch({ effects: setLoopScopes.of(list) }); },
     /** The buffer's lines with a thread held on a sync: [{line, key, who}]. */
