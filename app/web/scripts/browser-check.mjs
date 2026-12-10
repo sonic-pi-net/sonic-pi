@@ -19,6 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { releaseVersion, versionLine, targetVersion } from "../app/src/versions.js";
+import { FLASH_FADE } from "../app/src/flash.js";
 // Sonic Pi's own synthdefs, which every synthdef the page fetches must be byte for byte
 const COMPILED = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../etc/synthdefs/compiled");
 // the studio's random stream's first values, as native's scsynth reads them: 16-bit samples over 32768
@@ -2047,7 +2048,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await flashQuiet(page);
       await setCode("live_loop :fade do\n  play 60\n  sleep 1\nend");
       const setFade = (v) => fadeSlider.evaluate((i, v) => { i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); }, v);
-      await setFade(300);
+      await setFade(500);   // not the default, so the fades' length is the slider's doing
       fade = await page.evaluate(() => new Promise((resolve) => {
         const ed = window.sonicPi.editor, dom = ed.view.dom;
         ed.flashLine(2, { wash: true, dot: true });
@@ -2083,7 +2084,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           resolve({ drawn, want });
         });
       }));
-      await setFade(700);   // back as it was
+      await setFade(FLASH_FADE.ms);   // back to the default
       // A line's flash follows its line through the edits made since the run (editor.js ranCode, flashLines): a line
       // put in above the loop moves its header, sound and end down one, and with its sound's line taken out, that
       // line lights nothing and the rest still light where they are. Each watched for the loop's next three times
@@ -2104,7 +2105,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       !!dotColours && dotColours.drawn.every((c, i) => c === dotColours.want[i]) && new Set(dotColours.want).size === 3, JSON.stringify(dotColours));
     check("a playing loop's lines light where they are after an edit: moved down by a line put in above, and a line taken out lights nothing",
       !!followed && String(followed.movedDown) === "2,3,5" && String(followed.lineOut) === "2,4", JSON.stringify(followed));
-    const oneFadeEach = fade?.fades?.length === 2 && fade.fades.every((f) => f.length === 1 && f[0].of === "opacity" && f[0].ms === 300)
+    const oneFadeEach = fade?.fades?.length === 2 && fade.fades.every((f) => f.length === 1 && f[0].of === "opacity" && f[0].ms === 500)
       && fade.fades[0][0].start === fade.fades[1][0].start && fade.fades[0][0].easing === fade.fades[1][0].easing;
     check("Flash fade: after a sound its line's wash and dot fade together, the browser fading each as long as Flash fade says, on the same curve from the same moment, as bright as each other at every point of it, from full to nothing",
       oneFadeEach && !!fade.steps && fade.steps.every(([w, d], i) => w === d && (i === 0 || w <= fade.steps[i - 1][0])) && fade.steps[0][0] >= 95 && fade.steps.at(-1)[0] <= 10,
@@ -3039,7 +3040,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await qp.close();
     check("a quickstart card's live loop has its scope on its line while it plays", /^live_loop :\w+ do/.test(loopScope ?? ""), String(loopScope));
     check("a quickstart card lights its loop's header, its sound and its end together, behind just their code, fading over Flash fade as the editor does, and so it does as it is edited",
-      litAsNative(cardLit, 4, 700) && litAsNative(editedLit, 4, 700), JSON.stringify({ cardLit, editedLit }));
+      litAsNative(cardLit, 4, FLASH_FADE.ms) && litAsNative(editedLit, 4, FLASH_FADE.ms), JSON.stringify({ cardLit, editedLit }));
     check("the page stays still as a quickstart card's live loop plays, and as it is edited playing", still(heardCard) && editing && still(heardEdited), JSON.stringify({ heard: heardCard, editing, heardEdited }));
 
     // themes: the bar's palette, not the preferences
