@@ -7,6 +7,14 @@
 // the same digits but switches to exponent form from 1e15 where CRuby waits
 // for 1e16; this matches CRuby on 400,000 values. The round-trip search uses
 // the C library's strtod and snprintf, which are correctly rounded.
+//
+// Float#round(digits), for 1 to 14 digits, as CRuby rounds (numeric.c rb_float_round and round_half_up), not as
+// mruby does. CRuby rounds x * 10**digits, then moves the result one further from zero when (f + 0.5) / 10**digits
+// is still <= x. Near 2**52 the + 0.5 rounds away, so 46.0.round(14) is 46.00000000000001 in CRuby and 46.0 in
+// mruby. range rounds every step to 14 digits, so line, and every ring built from it, carries that in Sonic Pi.
+// Every record for the page rounds its time and its beat, so a busy program calls this thousands of times a
+// second. Every other call (no digits, digits outside 1..14, NaN or an infinity) goes to mruby's round, which
+// stays as Float#__mruby_round.
 #include <mruby.h>
 #include <mruby/string.h>
 #include <mruby/array.h>
@@ -57,6 +65,41 @@ static mrb_value float_to_s(mrb_state *mrb, mrb_value self) {
     snprintf(out, sizeof out, "%s%.*s.%s", sign, exp + 1, digits, digits + exp + 1);
   }
   return mrb_str_new_cstr(mrb, out);
+}
+
+static mrb_value float_round(mrb_state *mrb, mrb_value self) {
+  static const double TENS[] = { 1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14 };
+  const mrb_value *argv;
+  mrb_int argc;
+  mrb_get_args(mrb, "*", &argv, &argc);
+  const double x = mrb_float(self);
+  if (argc != 1 || !mrb_integer_p(argv[0]) || mrb_integer(argv[0]) < 1 || mrb_integer(argv[0]) > 14 || !isfinite(x))
+    return mrb_funcall_argv(mrb, self, mrb_intern_lit(mrb, "__mruby_round"), argc, argv);
+  if (x == 0.0) return self;
+  const int ndigits = (int)mrb_integer(argv[0]);
+  int binexp;
+  frexp(x, &binexp);
+  /* CRuby's float_round_overflow: x has no digit as far along as ndigits, so rounding leaves it as it is */
+  if (ndigits >= 17 - (binexp > 0 ? binexp / 4 : binexp / 3 - 1)) return self;
+  /* CRuby's float_round_underflow: x is less than half of the last digit kept */
+  if (ndigits < -(binexp > 0 ? binexp / 3 + 1 : binexp / 4)) return mrb_float_value(mrb, 0.0);
+  const double s = TENS[ndigits];
+  /* x * s to the nearest whole number, a half going away from zero, as C's round() gives it. A negative x that
+     rounds to zero stays -0.0, as in CRuby. */
+  double f = x * s;
+  if (f > 0.0) {
+    const double d = floor(f);
+    f = d + (f - d >= 0.5);
+  } else if (f < 0.0) {
+    const double d = ceil(f);
+    f = d - (d - f >= 0.5);
+  }
+  if (x > 0.0) {
+    if ((f + 0.5) / s <= x) f += 1;
+  } else if ((f - 0.5) / s >= x) {
+    f -= 1;
+  }
+  return mrb_float_value(mrb, f / s);
 }
 
 /* Where a syntax error is: [line, column] of the parser's first error, or nil. mruby's eval says only the line
@@ -129,6 +172,8 @@ void mrb_sonic_pi_core_gem_init(mrb_state *mrb) {
   mrb_define_module_function(mrb, native, "float_to_s", float_to_s, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, native, "syntax_at", syntax_at, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, native, "written_sites", written_sites, MRB_ARGS_REQ(1));
+  mrb_define_alias(mrb, mrb->float_class, "__mruby_round", "round");
+  mrb_define_method(mrb, mrb->float_class, "round", float_round, MRB_ARGS_ANY());
 }
 
 void mrb_sonic_pi_core_gem_final(mrb_state *mrb) {}

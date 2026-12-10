@@ -5,34 +5,7 @@
 # 1.7942448489429445e+15). Programs see floats through puts, so the runtime
 # formats them Ruby's way.
 
-# Float#round(digits) as CRuby does it (numeric.c rb_float_round and
-# round_half_up), not as mruby does. CRuby rounds x * 10**digits, then nudges
-# the result up when (f + 0.5) / 10**digits is still <= x, and near 2**52 the
-# + 0.5 rounds away, so 46.0.round(14) is 46.00000000000001 there and 46.0 in
-# mruby. range rounds every step to 14 digits, so line, and every ring built
-# from it, carries that nudge in Sonic Pi.
-if Object.const_defined?(:RUBY_ENGINE) && RUBY_ENGINE == "mruby"
-  class Float
-    alias_method :__mruby_round, :round
-
-    def round(ndigits = 0, *rest)
-      return __mruby_round(ndigits, *rest) unless rest.empty? && ndigits.is_a?(Integer) && ndigits > 0 && ndigits <= 14 && finite?
-      return self if zero?
-      binexp = Math.frexp(self)[1]
-      trunc = ->(a, b) { (a.to_f / b).truncate }                       # C's integer division
-      return self if ndigits >= 17 - (binexp > 0 ? trunc.(binexp, 4) : trunc.(binexp, 3) - 1)   # float_round_overflow
-      return 0.0 if ndigits < -(binexp > 0 ? trunc.(binexp, 3) + 1 : trunc.(binexp, 4))       # float_round_underflow
-      s = (10**ndigits).to_f
-      f = (self * s).__mruby_round.to_f
-      if self > 0
-        f += 1 if (f + 0.5) / s <= self
-      elsif (f - 0.5) / s >= self
-        f -= 1
-      end
-      f / s
-    end
-  end
-end
+# Float#round(digits) is Ruby's too: mrbgems/sonic-pi-core defines it over mruby's.
 
 module SonicPi
   module FloatFormat
