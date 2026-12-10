@@ -290,11 +290,11 @@ end</code></pre></div></div>
 live_loop :break do
   use_random_seed 94   # every number is another break
   8.times do
-    sample :loop_amen, onset: rand_i(8), release: 0.01
+    sample :loop_amen, onset: pick, release: 0.01
     sleep 0.5
   end
 end</code></pre>
-          <p class="sp-ways-about">The amen break cut into eight and shuffled.</p>
+          <p class="sp-ways-about">Random hits from the amen break.</p>
           <pre class="sp-card" data-title="Acid riff"><code>with_fx :echo, phase: 0.375, mix: 0.3 do
   live_loop :acid do
     use_random_seed 303   # every number is another riff
