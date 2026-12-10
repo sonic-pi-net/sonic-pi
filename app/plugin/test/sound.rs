@@ -269,15 +269,15 @@ fn seconds_a_beat(host: &Host, instance: &Instance) -> f64 {
     (starts[1] - starts[0]) as f64 / RATE
 }
 
-/// A host with no transport says nothing of a tempo, and the timeline's own starting tempo (120, as a Link session's)
-/// is not the host's: a beat is Sonic Pi's own second.
+/// A host with no transport gives no tempo: an instance keeps the 120 it starts at (instance.cpp START_BPM), and a
+/// beat is half a second.
 #[test]
-fn without_a_hosts_transport_a_beat_is_a_second() {
+fn without_a_hosts_transport_a_beat_is_half_a_second() {
     let instance = Arc::new(Instance::new(RATE, BLOCK as u32, &resources()).expect("an instance"));
     let host = Host::start(instance.clone());
     listen(&host, 1.0);
     let apart = seconds_a_beat(&host, &instance);
-    assert!((apart - 1.0).abs() < 0.01, "with no host transport a beat took {apart:.3} s, not Sonic Pi's own second");
+    assert!((apart - 0.5).abs() < 0.01, "with no host transport a beat took {apart:.3} s, not half a second");
 }
 
 /// A host whose transport is at the tempo the timeline started at, and stopped: nothing of the timeline's moves when

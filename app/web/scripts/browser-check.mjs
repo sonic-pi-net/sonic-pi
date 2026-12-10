@@ -1505,12 +1505,13 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // The engine reports each node's start and end, and the runtime records each report with the engine's time
     // (web/live-worker.js handleEgress, web/sonic_pi.js). The program waits for the report of its note's end (its
     // engine_state), not for an amount of time, and reads both reports back from the node play gave it: the engine
-    // ends the note when its envelope ends, 0.2 s after it started, the length the runtime works out for it. Both
-    // times are the engine's: each report is the start of the block (128 frames) the engine wrote it in, so the
-    // length is the envelope's to within the blocks around its two ends, more than a block short of it never and two
-    // blocks over it never (202.67 ms at 48 kHz, 9 Dec 2026: the end reported a block on). That holds once the engine
-    // has been running a while, as here: the first note after a boot, started late, was measured at 184.
-    await setCode('n = play 60, attack: 0, sustain: 0, release: 0.2\nuntil n.engine_state == :destroyed\n  sleep 0.01\nend\nputs "node #{n.engine_state} #{n.engine_started_at ? ((n.engine_ended_at - n.engine_started_at) * 1000).round(2) : "unstarted"}"');
+    // ends the note when its envelope ends, 0.2 s after it started (a release of 0.4 beats at the page's 120, main.js
+    // START_BPM), the length the runtime works out for it. Both times are the engine's: each report is the start of
+    // the block (128 frames) the engine wrote it in, so the length is the envelope's to within the blocks around its
+    // two ends, more than a block short of it never and two blocks over it never (202.67 ms at 48 kHz, 9 Dec 2026: the
+    // end reported a block on). That holds once the engine has been running a while, as here: the first note after a
+    // boot, started late, was measured at 184.
+    await setCode('n = play 60, attack: 0, sustain: 0, release: 0.4\nuntil n.engine_state == :destroyed\n  sleep 0.01\nend\nputs "node #{n.engine_state} #{n.engine_started_at ? ((n.engine_ended_at - n.engine_started_at) * 1000).round(2) : "unstarted"}"');
     await page.click("#btn-run");
     const nodeEnd = /^node (\w+) (-?[\d.]+|unstarted)$/.exec(await programSaid(/^node \w+ (-?[\d.]+|unstarted)$/) ?? "");
     const blockMs = await page.evaluate(() => (128 / window.sonicPi.engine.audioContext.sampleRate) * 1000);
@@ -2174,10 +2175,11 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     }
     // Run on the next beat (main.js runOnBeat, run-prefix.js), the web's own and a plugin's: off, as it starts, a
     // buffer's run starts at once, wherever that is in the beat; on, it starts on the session's next beat, as `link 1`
-    // at the top of its code would. Measured against the beats of a loop whose own code opens with `link 1`, a second
-    // apart at Sonic Pi's own 60: by now the session has had other runs, and a loop run at any old moment is not on
-    // its count's beats. The loop's first sound is left out: a run with nothing playing waits for what its first
-    // sound needs (live-core.js #gate), and that sound's record keeps the time it had before the wait.
+    // at the top of its code would. Measured against the beats of a loop whose own code opens with `link 1`, half a
+    // second apart at the page's 120 (main.js START_BPM): by now the session has had other runs, and a loop run at
+    // any old moment is not on its count's beats. The loop's first sound is left out: a run with nothing playing waits
+    // for what its first sound needs (live-core.js #gate), and that sound's record keeps the time it had before the
+    // wait.
     // Nothing here waits an amount of time, or needs a run to land anywhere in the beat. The loop is waited for by its
     // own lines, five times round. Each run prints its thread's time after its note (vt: 0 where it started), and the
     // next run waits for that line. Off, a run waited for nothing: its vt is 0, and the session was given its code
@@ -2226,7 +2228,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await setCode(codeWas);
       const prefixed = (n) => { const c = given.find((g) => g.includes(`play ${n},`)); return c == null ? null : c.includes("link 1; "); };
       const loopBeats = (heardAt.beat ?? []).slice(1);
-      const fromBeat = (t) => { const p = (((t - loopBeats.at(-1)) % 1) + 1) % 1; return Math.min(p, 1 - p); };
+      const BEAT = 0.5;   // seconds, at the page's 120
+      const fromBeat = (t) => { const p = (((t - loopBeats.at(-1)) % BEAT) + BEAT) % BEAT; return Math.min(p, BEAT - p); };
       const offs = offNotes.map((n) => (heardAt[n] ?? []).map(fromBeat)), ons = onNotes.map((n) => (heardAt[n] ?? []).map(fromBeat));
       check("Run on the next beat: off, a buffer's run starts at once; on, it starts on the session's next beat",
         hasBeatSwitch && loopBeats.length >= 4 && loopBeats.every((t) => fromBeat(t) < 0.002)
@@ -2480,15 +2483,16 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     const bass = roll.notes.filter((n) => n.label === ":bass" && n.start <= n.end);
     const sorted = [...bass].sort((a, b) => a.note - b.note);
     check("the piano roll draws the bass line's notes on their rows, higher notes higher", bass.length >= 3 && bass.every((n) => n.note >= 40 && n.note <= 52 && n.x1 > n.x0) && bass.every((n) => roll.range[0] <= n.note && roll.range[1] >= n.note) && sorted.every((n, i) => i === 0 || n.note === sorted[i - 1].note || n.y < sorted[i - 1].y), `${bass.length} notes, rows ${roll.range}`);
-    check("a note lasts the release it was given", bass.every((n) => Math.abs(n.end - n.start - 0.2) < 1e-6), bass.map((n) => (n.end - n.start).toFixed(3)).slice(0, 4).join(","));
+    // the roll's lengths are seconds: the bass's release of 0.2 beats is 0.1 s at the page's 120 (main.js START_BPM)
+    check("a note lasts the release it was given", bass.every((n) => Math.abs(n.end - n.start - 0.1) < 1e-6), bass.map((n) => (n.end - n.start).toFixed(3)).slice(0, 4).join(","));
     check("the piano roll gives samples a drum row", roll.rows.includes("bd_haus") && roll.hits.some((h) => h.sample === "bd_haus" && h.label === ":kick"), roll.rows.join(","));
-    check("the piano roll's grid follows a thread's beats", roll.bpm === 60, String(roll.bpm));
+    check("the piano roll's grid follows a thread's beats", roll.bpm === 120, String(roll.bpm));
     const target = bass.find((n) => n.x1 - n.x0 >= 4 && n.x0 > 60);
     const box = await page.locator(".roll-canvas canvas").boundingBox();
     if (target) await page.mouse.move(box.x + (target.x0 + target.x1) / 2, box.y + target.y);
     if (target) await until(async () => (await page.locator(".roll-tip:not([hidden])").count()) > 0, page);
     const tipText = (await page.locator(".roll-tip:not([hidden])").textContent().catch(() => "")) ?? "";
-    check("pointing at a note names it, its synth and its line", /^[A-G][♯♭]?\d \(\d+\) · :tb303 · amp 1 · 0\.2 s · :bass · line 7$/.test(tipText), tipText);
+    check("pointing at a note names it, its synth and its line", /^[A-G][♯♭]?\d \(\d+\) · :tb303 · amp 1 · 0\.1 s · :bass · line 7$/.test(tipText), tipText);
     await page.mouse.move(0, 0);
     // Pause is a toggle: pressed while it holds, its name the same either way
     const pauseHeld = await pause.evaluate((b) => ({ pressed: b.getAttribute("aria-pressed"), text: b.textContent.trim() }));
@@ -2583,7 +2587,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await setCode(`load_synthdef "${whoosh}"\nsynth :whoosh, note: 64, release: 0.2`);
       await page.click("#btn-run");
       await page.waitForFunction(() => /synth :whoosh/.test(document.getElementById("log").shadowRoot.textContent), null, { timeout: HANG }).catch(timedOut);
-      const played = await page.evaluate(() => ({ log: /synth :whoosh, \{note: 64\.0, release: 0\.2\}/.test(document.getElementById("log").shadowRoot.textContent), err: !document.getElementById("error-pane").hidden }));
+      // the log gives a time in seconds: a release of 0.2 beats is 0.1 at the page's 120 (main.js START_BPM)
+      const played = await page.evaluate(() => ({ log: /synth :whoosh, \{note: 64\.0, release: 0\.1\}/.test(document.getElementById("log").shadowRoot.textContent), err: !document.getElementById("error-pane").hidden }));
       await setCode("synth :whoosh, release: -1");
       await page.click("#btn-run");
       await page.waitForSelector("#error-pane:not([hidden])", { timeout: HANG }).catch(timedOut);

@@ -70,11 +70,13 @@ fn seconds(s: f64) -> usize {
     (s * RATE / BLOCK as f64).ceil() as usize
 }
 
+/// An instance starts at 120 (instance.cpp START_BPM): two beats are a second, 48,000 frames, a whole number of the
+/// engine's blocks, so the gaps are exact.
 #[test]
-fn three_beeps_a_beat_apart_start_exactly_48000_frames_apart() {
+fn three_beeps_two_beats_apart_start_exactly_48000_frames_apart() {
     let instance = offline();
     render_until_loaded(&instance);
-    instance.run(&format!("3.times do\n  {BEEP}\n  sleep 1\nend\n"));
+    instance.run(&format!("3.times do\n  {BEEP}\n  sleep 2\nend\n"));
     let starts = onsets(&render(&instance, seconds(3.5)));
     assert_eq!(starts.len(), 3, "three beeps: {starts:?}");
     assert_eq!(starts[1] - starts[0], 48_000, "{starts:?}");
@@ -187,6 +189,8 @@ fn the_built_in_synthdefs_load_and_a_synth_sounds_when_the_host_renders_big_buff
 
 /// As it was played in Ableton Live when the piano was found silent.
 const PIANO: &str = "use_synth :piano\nplay 70\n";
+/// The same note a second long (two beats at the 120 an instance starts at): long enough to read its pitch from.
+const PIANO_HELD: &str = "use_synth :piano\nplay 70, release: 2\n";
 /// Note 70's pitch, in Hz.
 const NOTE_70: f64 = 466.16;
 
@@ -213,7 +217,7 @@ fn the_fx_with_local_buffers_and_buses_load_and_pass_sound() {
 fn the_piano_sounds_at_its_pitch() {
     let instance = offline();
     render_until_loaded(&instance);
-    instance.run(PIANO);
+    instance.run(PIANO_HELD);
     let out = render(&instance, seconds(1.0));
     let starts = onsets(&out);
     assert_eq!(starts.len(), 1, "one note: peak {}", peak(&out));
@@ -285,7 +289,7 @@ fn a_sample_named_in_the_code_plays_on_the_exact_frame_and_identically_twice() {
     let play = || {
         let instance = offline();
         render_until_loaded(&instance);
-        instance.run("sample :bd_haus\nsleep 1\nsample :bd_haus\n");
+        instance.run("sample :bd_haus\nsleep 2\nsample :bd_haus\n");
         render(&instance, seconds(2.5))
     };
     let (first, second) = (play(), play());
@@ -345,23 +349,40 @@ fn on_the_beat(starts: &[usize], beat: usize) -> bool {
     starts.iter().enumerate().all(|(i, s)| (*s as i64 - (starts[0] + i * beat) as i64).abs() <= 64)
 }
 
+/// An instance starts at 120 and keeps to it until a host gives a tempo (instance.cpp START_BPM): two beats are a
+/// second, to the frame.
 #[test]
-fn with_no_host_transport_a_beat_is_exactly_a_second() {
+fn with_no_host_transport_the_tempo_is_120() {
     let instance = offline();
     render_until_loaded(&instance);
-    instance.run(&format!("{BEEP}\nsleep 1\n{BEEP}\n"));
+    instance.run(&format!("{BEEP}\nsleep 2\n{BEEP}\n"));
     assert_eq!(gaps(&onsets(&render(&instance, seconds(2.5)))), [48_000]);
 }
 
+/// A runtime started again after a trap starts at 60, as the first did, and is given the same 120 (instance.cpp
+/// runtimeStopped).
 #[test]
-fn a_stopped_host_at_120_makes_a_beat_exactly_half_a_second() {
+fn with_no_host_transport_the_tempo_is_120_after_break_runtime() {
     let instance = offline();
-    let mut daw = Daw { bpm: 120.0, playing: false, beat: 0.0 };
+    render_until_loaded(&instance);
+    instance.break_runtime();
+    render(&instance, seconds(1.0));
+    instance.run(&format!("{BEEP}\nsleep 2\n{BEEP}\n"));
+    assert_eq!(gaps(&onsets(&render(&instance, seconds(2.5)))), [48_000]);
+}
+
+/// At 90, not the 120 an instance starts at: a beat is two thirds of a second only if the stopped host's tempo is
+/// followed.
+#[test]
+fn a_stopped_host_at_90_makes_a_beat_two_thirds_of_a_second() {
+    let instance = offline();
+    let mut daw = Daw { bpm: 90.0, playing: false, beat: 0.0 };
     render_until_loaded(&instance);
     daw.render(&instance, seconds(1.0));
     instance.run(&format!("{BEEP}\nsleep 1\n{BEEP}\n"));
-    let starts = onsets(&daw.render(&instance, seconds(2.5)));
-    assert!(starts.len() == 2 && on_the_beat(&starts, 24_000), "{:?}", gaps(&starts));
+    let apart = gaps(&onsets(&daw.render(&instance, seconds(2.5))));
+    // 32,000 frames, to within two of the engine's blocks
+    assert!(apart.len() == 1 && apart[0].abs_diff(32_000) <= 128, "{apart:?}");
 }
 
 #[test]
@@ -576,7 +597,7 @@ fn the_global_time_warp_moves_every_sound_by_its_milliseconds() {
 fn a_time_warp_below_zero_moves_a_playing_loop_earlier_by_all_of_it() {
     let instance = offline();
     render_until_loaded(&instance);
-    instance.run(&format!("live_loop :t do\n  {BEEP}\n  sleep 0.5\nend\n"));
+    instance.run(&format!("live_loop :t do\n  {BEEP}\n  sleep 1\nend\n"));
     let mut heard = render(&instance, seconds(2.2));
     let before = onsets(&heard);
     assert!(before.len() >= 4 && on_the_beat(&before, 24_000), "the loop before the warp: {before:?}");
@@ -594,7 +615,7 @@ fn a_time_warp_below_zero_moves_a_playing_loop_earlier_by_all_of_it() {
 fn a_time_warp_set_while_a_run_plays_moves_the_sounds_still_to_come() {
     let instance = offline();
     render_until_loaded(&instance);
-    instance.run(&format!("{BEEP}\nsleep 1\n{BEEP}\nsleep 1\n{BEEP}\n"));
+    instance.run(&format!("{BEEP}\nsleep 2\n{BEEP}\nsleep 2\n{BEEP}\n"));
     let mut heard = render(&instance, seconds(0.5));
     instance.time_warp(100.0);
     heard.extend(render(&instance, seconds(1.0)));
@@ -852,14 +873,14 @@ fn load_synthdefs_loads_every_synthdef_in_a_folder() {
     render_until_loaded(&instance);
     let heard = listening(&instance);
     instance.run(&format!(
-        "load_synthdefs {:?}\nuse_external_synths true\nsynth :whoosh, note: 69, release: 0.1\nsleep 1\nsynth :plain, note: 69, release: 0.1\n",
+        "load_synthdefs {:?}\nuse_external_synths true\nsynth :whoosh, note: 69, release: 0.2\nsleep 2\nsynth :plain, note: 69, release: 0.2\n",
         own_synthdefs().to_string_lossy()
     ));
     let out = render(&instance, seconds(2.5));
     deaf(&instance);
     assert!(errors(&heard).is_empty(), "{:?}", errors(&heard));
     let starts = onsets(&out);
-    assert_eq!(starts.len(), 2, "whoosh, then plain a beat later: {starts:?}");
+    assert_eq!(starts.len(), 2, "whoosh, then plain two beats later: {starts:?}");
     assert_eq!(starts[1] - starts[0], 48_000, "{starts:?}");
 }
 
@@ -908,7 +929,7 @@ fn sound_out_plays_on_the_output_it_names_and_not_the_other() {
     let instance = offline();
     render_until_loaded(&instance);
     // on output 2 alone: amp: 0 keeps the fx from passing the sound on to both
-    instance.run("with_fx :sound_out, output: 2, amp: 0 do\n  synth :sine, note: 69, sustain: 3, release: 0.1, amp: 0.5\nend\n");
+    instance.run("with_fx :sound_out, output: 2, amp: 0 do\n  synth :sine, note: 69, sustain: 6, release: 0.2, amp: 0.5\nend\n");
     render(&instance, seconds(1.0));
     let (left, right) = render_stereo(&instance, seconds(1.0), None);
     assert!(peak(&right) > 0.05, "sound_out's sound is on output 2, peak {}", peak(&right));
@@ -1006,7 +1027,7 @@ fn the_piano_sounds_at_its_pitch_after_break_engine() {
     let instance = offline();
     render_until_loaded(&instance);
     break_engine_and_reload(&instance);
-    instance.run(PIANO);
+    instance.run(PIANO_HELD);
     let out = render(&instance, seconds(1.0));
     let starts = onsets(&out);
     assert_eq!(starts.len(), 1, "one note on the new engine: peak {}", peak(&out));
@@ -1327,8 +1348,9 @@ fn render_midi(instance: &Instance, blocks: usize) -> (Vec<f32>, Vec<(usize, Vec
     (out, sent)
 }
 
+/// A beat is 24,000 frames at the 120 an instance starts at (instance.cpp START_BPM).
 #[test]
-fn midi_notes_a_beat_apart_reach_the_host_exactly_48000_frames_apart() {
+fn midi_notes_a_beat_apart_reach_the_host_exactly_24000_frames_apart() {
     let instance = offline();
     render_until_loaded(&instance);
     instance.run("3.times do\n  midi_note_on :e3, 100, channel: 2\n  sleep 1\nend\n");
@@ -1337,15 +1359,15 @@ fn midi_notes_a_beat_apart_reach_the_host_exactly_48000_frames_apart() {
     for (_, bytes) in &sent {
         assert_eq!(bytes, &vec![0x91, 52, 100], "note on, channel 2, e3, velocity 100: {sent:?}");
     }
-    assert_eq!(sent[1].0 - sent[0].0, 48_000, "{sent:?}");
-    assert_eq!(sent[2].0 - sent[1].0, 48_000, "{sent:?}");
+    assert_eq!(sent[1].0 - sent[0].0, 24_000, "{sent:?}");
+    assert_eq!(sent[2].0 - sent[1].0, 24_000, "{sent:?}");
 }
 
 #[test]
 fn a_midi_note_and_a_sound_played_together_reach_the_host_within_5_ms_the_note_first() {
     let instance = offline();
     render_until_loaded(&instance);
-    instance.run(&format!("sleep 0.25\nmidi_note_on 60, 90, channel: 1\n{BEEP}\nsleep 0.5\nmidi_note_on 62, 90, channel: 1\n{BEEP}\n"));
+    instance.run(&format!("sleep 0.5\nmidi_note_on 60, 90, channel: 1\n{BEEP}\nsleep 1\nmidi_note_on 62, 90, channel: 1\n{BEEP}\n"));
     let (audio, sent) = render_midi(&instance, seconds(2.0));
     let starts = onsets(&audio);
     assert_eq!(starts.len(), 2, "two beeps: {starts:?}");
@@ -1356,14 +1378,15 @@ fn a_midi_note_and_a_sound_played_together_reach_the_host_within_5_ms_the_note_f
         // 18 November 2026: the first beep's onset 122 frames after its note, the second's 186.
         assert!(note <= beep && beep - note <= (0.005 * RATE) as usize, "the note at {note}, the beep at {beep}");
     }
-    assert_eq!(sent[1].0 - sent[0].0, 24_000, "the notes are half a beat apart exactly: {sent:?}");
+    assert_eq!(sent[1].0 - sent[0].0, 24_000, "the notes are a beat apart exactly: {sent:?}");
 }
 
 #[test]
 fn midi_plays_a_note_on_and_its_note_off_after_the_sustain() {
     let instance = offline();
     render_until_loaded(&instance);
-    instance.run("midi :c4, sustain: 0.5, velocity: 80, channel: 1\n");
+    // a sustain of a beat: half a second at the 120 an instance starts at
+    instance.run("midi :c4, sustain: 1, velocity: 80, channel: 1\n");
     let (_, sent) = render_midi(&instance, seconds(1.5));
     assert_eq!(sent.len(), 2, "a note on and a note off: {sent:?}");
     assert_eq!(sent[0].1, vec![0x90, 60, 80]);
@@ -1493,7 +1516,7 @@ fn the_same_midi_program_sends_the_same_notes_on_the_same_frames_twice() {
 fn a_note_from_the_host_is_a_cue_a_program_can_sync_on() {
     let instance = offline();
     render_until_loaded(&instance);
-    instance.run("live_loop :keys do\n  n, v = sync \"/midi:daw:3/note_on\"\n  synth :beep, note: n, attack: 0, sustain: 0.2, release: 0.05, amp: v / 127.0\nend\n");
+    instance.run("live_loop :keys do\n  n, v = sync \"/midi:daw:3/note_on\"\n  synth :beep, note: n, attack: 0, sustain: 0.4, release: 0.1, amp: v / 127.0\nend\n");
     let before = render(&instance, seconds(0.5));
     assert!(peak(&before) < 1e-6, "nothing plays until a note comes, peak {}", peak(&before));
 
@@ -1519,13 +1542,14 @@ fn a_note_from_the_host_is_a_cue_a_program_can_sync_on() {
 fn a_program_woken_by_a_note_from_the_host_sleeps_and_plays_on() {
     let instance = offline();
     render_until_loaded(&instance);
-    // a beat apart: 48,000 frames is a whole number of the engine's blocks, so the gaps are exact
-    instance.run(&format!("live_loop :keys do\n  n, v = sync \"/midi:daw:1/note_on\"\n  3.times do\n    {BEEP}\n    sleep 1\n  end\nend\n"));
+    // two beats apart, a second at the 120 an instance starts at: 48,000 frames is a whole number of the engine's
+    // blocks, so the gaps are exact
+    instance.run(&format!("live_loop :keys do\n  n, v = sync \"/midi:daw:1/note_on\"\n  3.times do\n    {BEEP}\n    sleep 2\n  end\nend\n"));
     render(&instance, seconds(2.0));
     assert!(instance.midi_in(&[0x90, 60, 100], 0));
     let starts = onsets(&render(&instance, seconds(3.5)));
     assert_eq!(starts.len(), 3, "three beeps for one note: {starts:?}");
-    assert_eq!(gaps(&starts), vec![48_000, 48_000], "a beat apart, to the frame");
+    assert_eq!(gaps(&starts), vec![48_000, 48_000], "two beats apart, to the frame");
 
     // and it is waiting again: a second note is answered the same way
     assert!(instance.midi_in(&[0x90, 62, 100], 0));
@@ -1572,14 +1596,15 @@ fn the_page_is_told_a_sound_has_ended_and_gone_while_the_program_only_waits() {
 /// The engine reports each node's start and end to a client that has sent /notify, and the instance sends /notify
 /// to every engine it starts. It passes each report to the runtime with the time the engine wrote it, and the runtime
 /// records it on the node. The program here reads the reports back from the node `play` gave it. The engine starts
-/// the node in the block the note is due in, and ends it in the block its envelope ends in: 0.2 s later, which is
-/// also the end the runtime works out. A block of the engine's is 64 frames, 1.3 ms.
+/// the node in the block the note is due in, and ends it in the block its envelope ends in: 0.2 s later (a release of
+/// 0.4 beats at the 120 an instance starts at), which is also the end the runtime works out. A block of the engine's
+/// is 64 frames, 1.3 ms.
 #[test]
 fn the_engines_reports_about_a_node_reach_the_runtime_with_the_engines_times() {
     let instance = offline();
     render_until_loaded(&instance);
     let heard = listening(&instance);
-    instance.run("n = play 60, attack: 0, sustain: 0, release: 0.2\nsleep 1\n\
+    instance.run("n = play 60, attack: 0, sustain: 0, release: 0.4\nsleep 2\n\
                   puts \"node #{n.engine_state} #{(n.engine_started_at - (n.ends_at - 0.2)).round(4)} #{(n.engine_ended_at - n.ends_at).round(4)}\"\n");
     render(&instance, seconds(1.5));
     deaf(&instance);
@@ -1892,9 +1917,9 @@ fn link_on_a_bar_line_returns_at_once_at_every_tempo_and_clock_size() {
     }
 }
 
-/// Without host transport Sonic Pi uses its own timeline. The beat after a `link` must be one whole beat (48000
-/// frames at 60 bpm). It was 24 ms short at this buffer size, because `link` used DEFAULT_SCHED_AHEAD where the
-/// timeline uses the plugin's own schedule-ahead.
+/// Without host transport Sonic Pi uses its own timeline. The beat after a `link` must be one whole beat (24000
+/// frames at the 120 an instance starts at). It was 24 ms short at this buffer size, because `link` used
+/// DEFAULT_SCHED_AHEAD where the timeline uses the plugin's own schedule-ahead.
 #[test]
 fn without_host_transport_the_beat_after_link_is_one_whole_beat() {
     let instance = offline_at(REAL_ORIGIN);
@@ -1902,7 +1927,7 @@ fn without_host_transport_the_beat_after_link_is_one_whole_beat() {
     render(&instance, seconds(1.0));
     instance.run(&format!("link\n{BEEP}\nsleep 1\n{BEEP}\nsleep 1\n{BEEP}\n"));
     let starts = onsets(&render(&instance, seconds(8.0)));
-    assert!(starts.len() == 3 && on_the_beat(&starts, 48_000), "after link, the beats were {:?} frames apart", gaps(&starts));
+    assert!(starts.len() == 3 && on_the_beat(&starts, 24_000), "after link, the beats were {:?} frames apart", gaps(&starts));
 }
 
 /// `link` called while the host is mid-bar waits for the host's next bar line, at tempos whose beats are not a
