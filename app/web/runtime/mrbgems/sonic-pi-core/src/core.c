@@ -11,6 +11,8 @@
 #include <mruby/string.h>
 #include <mruby/array.h>
 #include <mruby/compile.h>
+#include <mrc_ccontext.h>
+#include <prism.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -73,11 +75,52 @@ static mrb_value syntax_at(mrb_state *mrb, mrb_value self) {
   return at;
 }
 
+/* Where each list is written in a program: [start, length, ...] in bytes, for every [..] literal and every
+   ring(..), knit(..) and bools(..) call with its brackets (the reader has already made (ring 1, 2) into ring(1, 2)), in
+   the order the parser meets them. The compiler's own parser says, so a list is never mistaken for an index
+   (a[0]), a string or a comment. Empty for a program that does not parse: compiling it says why. */
+struct written_walk { mrb_state *mrb; mrb_value out; const uint8_t *src; };
+
+static pm_visit_result_t written_visit(const pm_node_t *node, void *data) {
+  struct written_walk *w = (struct written_walk *)data;
+  int found = 0;
+  if (PM_NODE_TYPE_P(node, PM_ARRAY_NODE)) {
+    found = ((const pm_array_node_t *)node)->opening_loc.length > 0;   /* a = 1, 2 is a list with no brackets */
+  } else if (PM_NODE_TYPE_P(node, PM_CALL_NODE)) {
+    const pm_call_node_t *call = (const pm_call_node_t *)node;
+    const uint8_t *name = w->src + call->message_loc.start;
+    uint32_t n = call->message_loc.length;
+    found = call->receiver == NULL && call->arguments != NULL && call->opening_loc.length > 0 && call->block == NULL &&
+            ((n == 4 && (memcmp(name, "ring", 4) == 0 || memcmp(name, "knit", 4) == 0)) || (n == 5 && memcmp(name, "bools", 5) == 0));
+  }
+  if (found) {
+    mrb_ary_push(w->mrb, w->out, mrb_fixnum_value(node->location.start));
+    mrb_ary_push(w->mrb, w->out, mrb_fixnum_value(node->location.length));
+  }
+  return PM_VISIT_DESCEND;
+}
+
+static mrb_value written_sites(mrb_state *mrb, mrb_value self) {
+  const char *code; mrb_int len;
+  mrb_get_args(mrb, "s", &code, &len);
+  struct written_walk w = { mrb, mrb_ary_new(mrb), (const uint8_t *)code };
+  mrc_ccontext *cc = mrc_ccontext_new(mrb);   /* the parser takes its memory from this state's allocator */
+  pm_arena_t *arena = pm_arena_new();
+  pm_parser_t *parser = pm_parser_new(arena, (const uint8_t *)code, (size_t)len, NULL);
+  pm_node_t *root = pm_parse(parser);
+  if (root && pm_parser_errors_size(parser) == 0) pm_visit_node(root, written_visit, &w);
+  pm_parser_free(parser);
+  pm_arena_free(arena);
+  mrc_ccontext_free(cc);
+  return w.out;
+}
+
 void mrb_sonic_pi_core_gem_init(mrb_state *mrb) {
   struct RClass *sonic_pi = mrb_define_module(mrb, "SonicPi");
   struct RClass *native = mrb_define_module_under(mrb, sonic_pi, "Native");
   mrb_define_module_function(mrb, native, "float_to_s", float_to_s, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, native, "syntax_at", syntax_at, MRB_ARGS_REQ(1));
+  mrb_define_module_function(mrb, native, "written_sites", written_sites, MRB_ARGS_REQ(1));
 }
 
 void mrb_sonic_pi_core_gem_final(mrb_state *mrb) {}

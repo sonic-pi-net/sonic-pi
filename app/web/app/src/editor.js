@@ -22,6 +22,7 @@ import { FLASH_HOLD_MS, FLASH_FADE, codeSpan } from "./flash.js";
 import { flashFade } from "./flash-fade.js";
 import { createDueQueue } from "./due-queue.js";
 import { createLitLines } from "./lit-lines.js";
+import { lookSpan, lookHold } from "./look-spans.js";
 import { completionExtensions, completionDocText, hideSlider, moveCompletion, toggleCompletionDocs, setDocsKey } from "./completion/cm.js";
 import { announce, Announcement } from "./announce.js";
 import { LoopScopeState, drawLoopScope, sayHeard, SWEEP_WINDOW, SWEEP_SEARCH, SCROLL_WINDOW } from "./loopscope.js";
@@ -268,6 +269,31 @@ export const flashField = StateField.define({
   provide: (f) => gutterLineClass.from(f, (value) => value.dots ?? RangeSet.empty),
 });
 const flashDot = new (class extends GutterMarker { elementClass = "sp-flash-dot"; })();
+
+// ── Looks: the element a list last gave, lit where the list is written ────
+// A written list says which element it gave and where it is written (scheduler.rb record_look), and that element
+// is lit in the code (look-spans.js) until the list gives another: a step sequencer's running light. One light a list, the list
+// known by where it opens. An edit puts them all out, as it does the lines' flashes: the next look lights again.
+// A list no longer looked at goes out too (lookHold): its light lasts a step and a half of the pace it was read at.
+const setLook = StateEffect.define();     // { list, from, to }
+const dropLook = StateEffect.define();    // list
+const clearLooks = StateEffect.define();
+const lookField = StateField.define({
+  create: () => Decoration.none,
+  update(set, tr) {
+    if (tr.docChanged && set.size) set = Decoration.none;
+    for (const e of tr.effects) {
+      if (e.is(clearLooks)) set = Decoration.none;
+      else if (e.is(dropLook)) set = set.update({ filter: (_f, _t, v) => v.spec.list !== e.value });
+      else if (e.is(setLook)) {
+        const { list, from, to } = e.value;
+        set = set.update({ filter: (_f, _t, v) => v.spec.list !== list, add: [Decoration.mark({ class: "cm-sp-look", list }).range(from, to)] });
+      }
+    }
+    return set;
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
 
 // ── Run: the code lit behind its letters, as a highlighter pen would ──────
 // Each line's code, from its first character to its last (no indent, no empty line, nothing past the end), lit a
@@ -732,6 +758,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
   // Line flashes (flashLine). litLines merges overlapping flashes on a line into one and gathers the lines lit and
   // put out in the same task, so they go to the editor in one transaction (lit-lines.js). Its waits share one timer.
   const flashWaits = createDueQueue();
+  const lookReads = new Map();   // where a lit list opens -> its latest read (look-spans.js lookHold)
   const reduceQuery = matchMedia("(prefers-reduced-motion: reduce)");   // asked once: read at each flash (flash-fade.js)
   const still = () => document.body.classList.contains("reduce-motion") || reduceQuery.matches;
   const litLines = createLitLines({
@@ -836,6 +863,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
     editorTheme,
     errorLineField,
     flashField,
+    lookField,
     kickField,
     kickHighlight(),
     completionExtensions(api, { ...hooks, registerNudge: (f) => { nudgeSlider = f; } }),
@@ -1156,6 +1184,30 @@ export function createEditor(mount, { api, hooks, workspace }) {
       }
       if (lines.size) flash(lines, { wash, dot });
     },
+    /** An element a written list gave (main.js lookAt): element `index` of the `size` written at `line` and byte
+     *  column `col` of the code as it ran, lit there, followed to where that is now. */
+    lookAt(line, col, index, size, ran = null) {
+      const run = ran != null ? runs.find((r) => r.id === ran && r.key === keyOf()) : null;
+      const code = run ? (run.code ??= run.doc.toString()) : view.state.doc.toString();
+      const now = (pos, side) => (run && !run.changes.empty ? run.changes.mapPos(pos, side, MapMode.TrackDel) : pos);
+      const effects = [], s = lookSpan(code, line, col, index, size);
+      if (s) {
+        const list = now(s.list, 1), from = now(s.from, 1), to = now(s.to, -1);
+        if (list != null && from != null && to != null && from < to && to <= view.state.doc.length) effects.push(setLook.of({ list, from, to }));
+      }
+      if (effects.length) view.dispatch({ effects });
+      for (const { value: { list } } of effects) {
+        const read = lookHold(lookReads.get(list), performance.now());
+        lookReads.set(list, read);
+        flashWaits.after(read.hold, () => {
+          if (lookReads.get(list) !== read) return;   // read again since: that look holds it
+          lookReads.delete(list);
+          if (view.state.field(lookField).size) view.dispatch({ effects: dropLook.of(list) });
+        });
+      }
+    },
+    /** Every list's light out: the runs have stopped. */
+    clearLooks() { lookReads.clear(); if (view.state.field(lookField).size) view.dispatch({ effects: clearLooks.of(null) }); },
     /** A Run of the code as it is now (main.js play): its id, for the flashes of what it runs (flashLines). */
     ranCode() {
       runs.push({ id: ++runIds, key: keyOf(), doc: view.state.doc, changes: ChangeSet.empty(view.state.doc.length) });

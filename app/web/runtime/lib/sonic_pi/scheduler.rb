@@ -1394,7 +1394,69 @@ module SonicPi
     end
 
     # The line the thread is at, lit by `by`.
-    def flash_here(p, by) = record_flash(p, line_of(p), by)
+    # The line the thread is at, lit by `by`, with the rest of its statement: a sound written over several lines is
+    # at its last when it plays, and all of them are its code.
+    def flash_here(p, by)
+      line = line_of(p)
+      statement_lines(p.file, line).each { |l| record_flash(p, l, by) } if line
+    end
+
+    # An element a written list gave as it was ticked, looked up or chosen from (ring.rb): which, of how many, and
+    # where the list was written, [line, column] (written.rb). The page lights the element there
+    # (src/look-spans.js). Live only, as a flash is; the record's line is the list's, not the line that read it.
+    def record_look(p, index, size, written)
+      return unless @live && written
+      Native.gui(:look, p.uid, live_time(p), p.code_job, written[0], p.time.round(6), p.beat.round(6), index, size, written[1])
+    end
+
+    # The lines of the statement `line` is part of, first to last, from the run's text (remember_source): a line goes
+    # on to the next while a ( or [ is open, or when its code ends with a comma or a backslash. `line` alone for a run
+    # whose text is not kept.
+    def statement_lines(file, line)
+      src = @sources && @sources[file]
+      return [line] unless src
+      kept = (@statements ||= {})[file]
+      kept = @statements[file] = [src, Scheduler.statements(src)] unless kept && kept[0].equal?(src)
+      @statements.delete(@statements.keys.first) while @statements.size > 16
+      kept[1][line] || [line]
+    end
+
+    # Each line's statement as its lines, by line number from 1.
+    def self.statements(src)
+      starts = [nil]
+      first = 1
+      depth = 0
+      joined = false
+      src.split("\n", -1).each_with_index do |text, at|
+        first = at + 1 unless depth > 0 || joined
+        starts << first
+        quote = nil
+        last = nil
+        i = 0
+        while i < text.size
+          c = text[i]
+          if quote
+            if c == "\\" then i += 1
+            elsif c == quote then quote = nil
+            end
+          elsif c == "\"" || c == "'" then quote = c
+          elsif c == "#" then break
+          elsif c == "(" || c == "[" then depth += 1
+          elsif c == ")" || c == "]" then depth -= 1 if depth > 0
+          end
+          last = c unless c == " " || c == "\t"
+          i += 1
+        end
+        joined = last == "," || last == "\\" if last   # a line with no code (a comment between two) leaves it as it was
+      end
+      table = [nil]
+      (1...starts.size).each do |n|
+        to = n
+        to += 1 while to + 1 < starts.size && starts[to + 1] == starts[n]
+        table << (starts[n]..to).to_a
+      end
+      table
+    end
 
     # The line a block of the program ends on, when that is after `line`, the one it opens on: the end a live_loop and
     # a with_fx light with their header, as native's __block_end_line. Nil for a block on one line.

@@ -29,6 +29,7 @@ import { createEventStrip } from "./strip.js";
 import { loopName } from "../loop-name.js";
 import { hangColumn, keepSpans } from "../hang.js";
 import { FLASH_EASING, FLASH_HOLD_MS, codeSpan } from "../flash.js";
+import { lookSpan, lookHold } from "../look-spans.js";
 import { carry, carryNothing } from "../drop-preview.js";
 import { TRANSPORT, TRANSPORT_STOP, SIZE_LABELS, sizeOf } from "./card-html.js";
 
@@ -110,7 +111,10 @@ const RING = { radius: 0.42, step: 0.12, swing: 0.04, stroke: 0.028, idle: 0.22,
 let probe = null;
 function codeRange(row) {
   const span = codeSpan(row.textContent);
-  if (!span) return null;
+  return span && textRange(row, span);
+}
+// characters span[0] to span[1] of a row's text, as that Range
+function textRange(row, span) {
   const range = (probe ??= document.createRange()), walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
   let at = 0, set = 0;
   for (let n = walk.nextNode(); n && set !== 3; n = walk.nextNode()) {
@@ -533,31 +537,61 @@ export function createCard(o) {
     while (washes.length < n) { const w = el("div", "qs-line-flash"); w.setAttribute("aria-hidden", "true"); body.appendChild(w); washes.push(w); }
   };
   layWashes(code().split("\n").length);
-  function flash(line) {
-    let row = null;
+  // a line's row, in the editor while the card is being edited and in the block otherwise
+  const rowAt = (line) => {
     if (view && editing) {
-      if (line < 1 || line > view.state.doc.lines) return;
+      if (line < 1 || line > view.state.doc.lines) return null;
       const at = view.domAtPos(view.state.doc.line(line).from).node;
-      row = (at.nodeType === 1 ? at : at.parentElement)?.closest(".cm-line");
-    } else if (block?.isConnected) row = block.querySelectorAll(".cm-line")[line - 1];
-    const code = row && codeRange(row);
-    if (!code) return;
-    // the code's place in the body, in the body's own pixels and scrolled with it: where it is on screen, over the
-    // body's scale there (a pane's or a page's zoom). Summed offsets would do the same in one engine and not in
-    // another: how offsetTop meets CSS zoom differs between Safari's versions, and in one of them the wash would land
-    // half a line off.
-    const b = body.getBoundingClientRect(), r = code.getBoundingClientRect();
+      return (at.nodeType === 1 ? at : at.parentElement)?.closest(".cm-line") ?? null;
+    }
+    return block?.isConnected ? block.querySelectorAll(".cm-line")[line - 1] ?? null : null;
+  };
+  // a Range's place in the body, in the body's own pixels and scrolled with it: where it is on screen, over the
+  // body's scale there (a pane's or a page's zoom). Summed offsets would do the same in one engine and not in
+  // another: how offsetTop meets CSS zoom differs between Safari's versions, and in one of them the wash would land
+  // half a line off.
+  const placeOf = (range) => {
+    const b = body.getBoundingClientRect(), r = range.getBoundingClientRect();
     const sx = body.offsetWidth ? b.width / body.offsetWidth : 1, sy = body.offsetHeight ? b.height / body.offsetHeight : 1;
-    const at = {
+    return {
       left: `${(r.left - b.left) / sx - body.clientLeft + body.scrollLeft}px`, width: `${r.width / sx}px`,
       top: `${(r.top - b.top) / sy - body.clientTop + body.scrollTop}px`, height: `${r.height / sy}px`,
     };
+  };
+  function flash(line) {
+    const row = rowAt(line), code = row && codeRange(row);
+    if (!code) return;
+    const at = placeOf(code);
     layWashes(line);
     const wash = washes[line - 1], lit = getComputedStyle(body).getPropertyValue("--flashWash");
     for (const a of wash.getAnimations()) a.cancel();   // lit again: from its brightest
     const fadeMs = hooks.flashFade?.() ?? 0;
     if (fadeMs > 0) wash.animate([{ ...at, backgroundColor: lit }, { ...at, backgroundColor: "transparent" }], { duration: fadeMs, easing: FLASH_EASING });   // the editor's curve
     else wash.animate([{ ...at, backgroundColor: lit }, { ...at, backgroundColor: lit }], { duration: FLASH_HOLD_MS });
+  }
+
+  // the element a list last gave, lit where the list is written (../look-spans.js) until it gives another, as the
+  // editor's is (editor.js lookField). One light a list, the list known by where it opens; held by an animation, as a
+  // wash is, so a playing card still changes nothing in the page: one as long as the light lasts (lookHold), so a
+  // list read no more goes out. All out when the card stops.
+  const lights = new Map();   // where a list opens -> its light
+  function look(line, col, index, size) {
+    const text = code();
+    const s = lookSpan(text, line, col, index, size);
+    if (!s) return;
+    const start = text.lastIndexOf("\n", s.from - 1) + 1, row = rowAt(text.slice(0, start).split("\n").length);
+    const range = row && textRange(row, [s.from - start, s.to - start]);
+    if (!range) return;
+    let light = lights.get(s.list);
+    if (!light) { light = { box: el("div", "qs-look"), read: undefined }; light.box.setAttribute("aria-hidden", "true"); body.appendChild(light.box); lights.set(s.list, light); }
+    for (const a of light.box.getAnimations()) a.cancel();
+    light.read = lookHold(light.read, performance.now());
+    const at = { ...placeOf(range), opacity: 1 };
+    light.box.animate([at, at], { duration: light.read.hold });   // out by itself when the list is read no more
+  }
+  function unlook() {
+    for (const light of lights.values()) light.box.remove();
+    lights.clear();
   }
 
   // ── the footer: the blurb, the way out, the error strip; the transport — the scope round Play, and Stop beside it ──
@@ -599,13 +633,13 @@ export function createCard(o) {
     get rings() { return tp.rings; },
     onRun: null, onStop: null, onReset: null,   // the deck's (./deck.js)
     job: null,                                  // the run playing this card, while one is
-    code, setCode, flash,
+    code, setCode, flash, look,
     get edited() { return code() !== original; },
     /** Playing or not: the border, the rings (readFrame gives the card's scope stream), Stop live; Play stays Play — pressed again, the code runs again. */
     setPlaying(on, readFrame = null) {
       art.classList.toggle("playing", on);
       tp.setPlaying(on, readFrame);
-      if (on) { live(); strip.start(); } else { strip?.stop(hooks.now?.() ?? null); scopes.clear(); }   // stopped: its loops' scopes go with it
+      if (on) { live(); strip.start(); } else { strip?.stop(hooks.now?.() ?? null); scopes.clear(); unlook(); }   // stopped: its loops' scopes go with it
     },
     /** A record of the card's run: its strip draws the sound; what the program puts shows under the blurb. */
     record(r) { live(); strip.record(r); scopes.record(r); if (r.kind === "output") puts(r.text); },

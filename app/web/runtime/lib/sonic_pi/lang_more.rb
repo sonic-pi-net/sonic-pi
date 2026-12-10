@@ -921,8 +921,13 @@ module SonicPi
     def knit(*args)
       raise ArgumentError, "knit must have a even number of arguments, you passed: #{args.size} - #{args.inspect}" unless args.size.even?
       res = []
-      args.each_slice(2) { |val, num_its| res += [val] * num_its if num_its > 0 }
-      res.ring
+      from = []   # the argument each element is a turn of: where the page lights it (ring.rb parts)
+      args.each_slice(2).with_index do |(val, num_its), pair|
+        next unless num_its > 0
+        res += [val] * num_its
+        from += [pair * 2] * num_its
+      end
+      SonicPi::Ring.new(res, [nil, from, args.size])   # its place comes from the reader (Ring#__written!)
     end
 
     def __redistribute(v1, v2)

@@ -7,7 +7,27 @@ module SonicPi
   class Ring
     attr_reader :vec
 
-    def initialize(a) = (@vec = a.to_a.dup.freeze)
+    # origin: where its elements were written (written.rb), or nil: [place, from, count]. place is [line, column] of
+    # the written list; from says which of its `count` written elements each element here is (nil: its own, in
+    # order). A ring has it from the start or not at all. One made from another by only moving its elements about
+    # (rearranged) keeps the place with a from of its own; one made any other way is made without.
+    def initialize(a, origin = nil)
+      @vec = a.to_a.dup.freeze
+      @origin = origin
+    end
+    def written = @origin && @origin[0]
+    # ring(1, 0) or knit(1, 2) as it is written: the reader's wrap gives it its place
+    def __written!(place) = (@origin = [place, @origin && @origin[1], @origin ? @origin[2] : @vec.size] unless written)
+
+    # A ring of these elements moved about: the block is given a list and answers one made only of that list's
+    # elements, by their places and never by their values (reverse, a slice, a repeat). So what it does to this
+    # ring's places says, for each element of the answer, which element here it is, and so where it was written.
+    def rearranged(klass = self.class)
+      return klass.new(yield(@vec)) unless written
+      order = yield((0...@vec.size).to_a)
+      from = @origin[1]
+      klass.new(order.map { |i| @vec[i] }, [@origin[0], order.map { |i| from ? from[i] : i }, @origin[2]])
+    end
 
     def ___sp_vector_name = "ring"
     def map_index(idx) = @vec.empty? ? idx : idx % @vec.size
@@ -19,18 +39,16 @@ module SonicPi
       if idx.size == 1
         i = idx[0]
         if i.is_a?(Range)
-          res = @vec[i]
-          res ? self.class.new(res) : nil
+          @vec[i] ? rearranged { |a| a[i] } : nil
         else
           @vec[map_index(i)]
         end
       else
-        res = @vec[*idx]
-        res ? self.class.new(res) : nil
+        @vec[*idx] ? rearranged { |a| a[*idx] } : nil
       end
     end
 
-    def *(i) = self.class.new(@vec * i)
+    def *(i) = i.is_a?(Integer) ? rearranged { |a| a * i } : self.class.new(@vec * i)
     def &(v) = self.class.new(@vec & v.to_a)
 
     def +(other)
@@ -60,28 +78,33 @@ module SonicPi
     def all?(&b) = @vec.all?(&b)
     def any?(&b) = @vec.any?(&b)
     def compact = self.class.new(@vec.compact)
-    def drop(n) = self.class.new(@vec.drop(n))
-    def drop_last(n = 1) = self.class.new(@vec[0...(size - n)])
-    def each(&b) = @vec.each(&b)
+    def drop(n) = rearranged { |a| a.drop(n) }
+    def drop_last(n = 1) = rearranged { |a| a[0...(a.size - n)] }
+    # a ring with a place says each element as it hands it over, as a tick does (__looked)
+    def each(&b)
+      return @vec.each(&b) unless b && written
+      @vec.each_index { |i| b.call(__looked(i)) }
+      @vec
+    end
     def each_with_index(&b) = @vec.each_with_index(&b)
     def empty? = @vec.empty?
     def filter(&b) = self.class.new(@vec.select(&b))
-    def first(n = nil) = n ? self.class.new(@vec.first(n)) : @vec.first
+    def first(n = nil) = n ? rearranged { |a| a.first(n) } : @vec.first
     def flatten(*args) = self.class.new(@vec.flatten(*args))
     def flat_map(&b) = self.class.new(@vec.flat_map(&b))
     def index(*args, &b) = @vec.index(*args, &b)
     def join(*args) = @vec.join(*args)
-    def last(n = nil) = n ? self.class.new(@vec.last(n)) : @vec.last
+    def last(n = nil) = n ? rearranged { |a| a.last(n) } : @vec.last
     def length = @vec.length
     def size = @vec.size
     def map(&b) = self.class.new(@vec.map(&b))
     def max(n = nil, &b) = n ? self.class.new(@vec.max(n, &b)) : @vec.max(&b)
     def min(n = nil, &b) = n ? self.class.new(@vec.min(n, &b)) : @vec.min(&b)
-    def reverse = self.class.new(@vec.reverse)
-    def rotate(*args) = self.class.new(@vec.rotate(*args))
-    def choose = self[SonicPi::Rand.current.rand_i!(@vec.size)]
+    def reverse = rearranged { |a| a.reverse }
+    def rotate(*args) = rearranged { |a| a.rotate(*args) }
+    def choose = __looked(SonicPi::Rand.current.rand_i!(@vec.size))
     def sample = choose
-    def shuffle = self.class.new(@vec.shuffle)
+    def shuffle = rearranged { |a| a.shuffle }   # by places alone (Rand#shuffle): the same order with a place or without
     # Ruby's other name for index, and membership: native's ring has both (note_range's pitches: asks include?)
     def find_index(*args, &block) = @vec.index(*args, &block)
     def include?(x) = @vec.include?(x)
@@ -96,16 +119,18 @@ module SonicPi
       self.class.new(@vec.map { |el| el * val })
     end
 
-    def ring = is_a?(Ramp) ? Ring.new(@vec) : self
-    def ramp = is_a?(Ramp) ? self : Ramp.new(@vec)
+    def ring = is_a?(Ramp) ? Ring.new(@vec, @origin) : self
+    def ramp = is_a?(Ramp) ? self : Ramp.new(@vec, @origin)
 
     def reflect(n = 1)
-      res = self + reverse.drop(1)
-      res = res + (res.drop(1) * (n - 1)) if n > 1
-      res
+      rearranged do |a|
+        res = a + a.reverse.drop(1)
+        res += res.drop(1) * (n - 1) if n > 1
+        res
+      end
     end
 
-    def mirror(n = 1) = (self + reverse) * n
+    def mirror(n = 1) = rearranged { |a| (a + a.reverse) * n }
 
     def repeat(n = 2)
       n = 1 if n < 1
@@ -122,23 +147,26 @@ module SonicPi
       return self.class.new([]) if n == 0
       return reverse.take(-n) if n < 0
       return self.class.new([]) if @vec.size < 1
-      return self.class.new(@vec.take(n)) if n <= @vec.size
-      res = []
-      n.times { |i| res << @vec[i % @vec.size] }
-      self.class.new(res)
+      rearranged { |a| Array.new(n) { |i| a[i % a.size] } }
     end
 
-    def pick(n = nil, *opts) = Ring.new(@vec.pick(n, *opts))
+    def pick(n = nil, *opts) = rearranged(Ring) { |a| a.pick(n, *opts) }
 
     def stretch(num_its)
-      res = []
-      @vec.each { |v| num_its.times { res << v } }
-      self.class.new(res)
+      rearranged { |a| a.flat_map { |v| [v] * [num_its, 0].max } }
     end
 
     # tick and look count per thread; a ring picks with its counter
-    def tick(*args) = self[SonicPi.current_lang.tick(*args)]
-    def look(*args) = self[SonicPi.current_lang.look(*args)]
+    def tick(*args) = __looked(SonicPi.current_lang.tick(*args))
+    def look(*args) = __looked(SonicPi.current_lang.look(*args))
+    # the element at a counter, said to the page as it is given (scheduler.rb record_look)
+    def __looked(i)
+      if written && i.is_a?(Numeric) && !@vec.empty?
+        at = map_index(i.to_i)
+        SonicPi.current_lang&.__looked(@origin[1] ? @origin[1][at] : at, @origin[2], @origin[0])
+      end
+      self[i]
+    end
 
     def inspect = @vec.empty? ? "(#{___sp_vector_name})" : "(#{___sp_vector_name} #{@vec.map { |v| SonicPi.log_inspect(v) }.join(', ')})"
     def to_s = inspect
@@ -217,9 +245,15 @@ class Symbol
 end
 
 class Array
-  def ring = SonicPi::Ring.new(self)
-  def ramp = SonicPi::Ramp.new(self)
-  def choose = self[SonicPi::Rand.current.rand_i!(size)]
+  # with its origin, when it was written out, or is a written list shuffled, and is as it was (written.rb)
+  def ring = SonicPi::Ring.new(self, SonicPi::Written.of(self))
+  def ramp = SonicPi::Ramp.new(self, SonicPi::Written.of(self))
+  def choose
+    i = SonicPi::Rand.current.rand_i!(size)
+    o = empty? ? nil : SonicPi::Written.of(self)
+    SonicPi.current_lang&.__looked(o[1] ? o[1][i] : i, o[2], o[0]) if o
+    self[i]
+  end
   def pick(n = nil, *opts)
     if !n.is_a?(Numeric) && opts.empty?
       opts = n
@@ -239,14 +273,21 @@ class Array
     res
   end
   alias_method :__plain_shuffle, :shuffle
-  def shuffle = SonicPi::Rand.current ? SonicPi::Rand.current.shuffle(self) : __plain_shuffle
+  # A written list shuffled is still made of what was written: it is remembered with which written element each of
+  # its own is (written.rb moved). Shuffled by places alone, so the order is the same with an origin or without.
+  def shuffle
+    return __plain_shuffle unless SonicPi::Rand.current
+    return SonicPi::Rand.current.shuffle(self) unless SonicPi::Written.of(self)
+    order = SonicPi::Rand.current.shuffle((0...size).to_a)
+    SonicPi::Written.moved(self, order.map { |i| self[i] }, order)
+  end
   # sample and shuffle! from Sonic Pi's random stream too, as native's core.rb has them: use_random_seed repeats them
   alias_method :__plain_sample, :sample if method_defined?(:sample)
   def sample(*args) = SonicPi::Rand.current ? self[SonicPi::Rand.current.rand!(size).to_i] : __plain_sample(*args)
   def shuffle! = replace(shuffle)
   # Sonic Pi's TLMixin: an array ticks like a ring
-  def tick(*args) = ring[SonicPi.current_lang.tick(*args)]
-  def look(*args) = ring[SonicPi.current_lang.look(*args)]
+  def tick(*args) = ring.tick(*args)
+  def look(*args) = ring.look(*args)
 end
 
 # What native's core.rb gives every object: a ring of it (its to_a), ticked and looked at as a ring is; and why's

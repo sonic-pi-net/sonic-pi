@@ -1587,6 +1587,8 @@ body.sp-carrying, body.sp-carrying *, :host([data-page~="sp-carrying"]) * { curs
    of no width before the numbers, 0.4em across or what the gap leaves, in the colour of what lit the line: a block's
    as its do and end are coloured, a message's (MIDI, OSC) as numbers are, a sound's and a control's the accent */
 .sp-flash-wash { background-color: var(--flashWash); opacity: 0; }
+/* the element a list last gave (editor.js lookField): a step sequencer's running light */
+.cm-sp-look { background-color: var(--accentTintStrong); box-shadow: 0 0 0 1.5px var(--HighlightedBackground); border-radius: 2px; }
 .cm-gutters .cm-gutter.sp-flash-dots { width: 0; overflow: visible; }
 .sp-flash-dots .cm-gutterElement { position: relative; }
 .sp-flash-dot-mark { --dot: min(0.4em, max(3px, var(--sp-number-gap) - 3px)); position: absolute; z-index: 1; top: 50%; left: calc(var(--sp-number-gap) / 2); width: var(--dot); height: var(--dot); margin: calc(var(--dot) / -2) 0 0 calc(var(--dot) / -2); border-radius: 50%; background-color: var(--HighlightedBackground); opacity: 0; pointer-events: none; }

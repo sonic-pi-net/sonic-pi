@@ -323,6 +323,107 @@ test("a live_loop flashes its header and its end each time round, with its sound
   for (const lines of rounds) assert.deepEqual(lines, [1, 2, 4]);   // the scope_out every loop plays through is the runtime's, not a line's
 });
 
+test("a sound written over several lines flashes every one of them", { skip, timeout: 10000 }, async () => {
+  const records = await played("play 60,\n  release: 0.2,\n  amp: 0.5\nsleep 0.5\nsample :bd_haus, amp: [1,\n  2].tick   # and (a bracket in a comment\nsleep 0.5\nplay 62", 2);
+  assert.deepEqual(flashLines(records), [1, 2, 3, 5, 6, 8]);
+  const times = new Set(records.filter((r) => r.kind === "flash" && r.line <= 3).map((r) => r.time));
+  assert.equal(times.size, 1, "the three lines of one sound light at one moment");
+});
+
+// ── Looks: the element a written list gives, and where the list was written (runtime written.rb) ──
+// The reader gives each written list its place; a ring made from it keeps the place; a read says the place and
+// the element. The page lights it there (src/look-spans.js). A list that was not written out says nothing.
+const looks = (records) => records.filter((r) => r.kind === "look").map((r) => [r.line, r.col, r.index, r.size]);
+
+test("a written list read by tick, look or choose says where it was written and which element it gave", { skip, timeout: 10000 }, async () => {
+  const records = await played("kick = [1, 0, 0]\n3.times do\n  tick\n  sample :bd_haus, on: kick.look\n  play (ring 60, 62).tick(:n)\n  sleep 0.25\nend", 1.5);
+  assert.deepEqual(looks(records), [[1, 7, 0, 3], [5, 8, 0, 2], [1, 7, 1, 3], [5, 8, 1, 2], [1, 7, 2, 3], [5, 8, 0, 2]]);
+  // each at the moment its thread is at
+  const sounds = records.filter((r) => r.kind === "synth" && r.line === 5).map((r) => r.time);
+  assert.deepEqual(records.filter((r) => r.kind === "look" && r.line === 5).map((r) => r.time), sounds);
+  const chosen = await played("use_random_seed 3\n2.times do\n  use_synth [:pulse, :beep].choose\n  play 60, cutoff: ring(70, 90, 100).choose\n  sleep 0.25\nend", 1);
+  const got = looks(chosen);
+  assert.deepEqual(got.map(([line, col, , size]) => [line, col, size]), [[3, 12, 2], [4, 19, 3], [3, 12, 2], [4, 19, 3]]);
+  for (const [, , index, size] of got) assert.ok(index >= 0 && index < size);
+});
+
+test("a ring or knit written with spaces inside its bracket has its place at the word", { skip, timeout: 10000 }, async () => {
+  const records = await played("play ( ring 60, 62, 64).tick\nplay (  knit 60, 2, 64, 1 ).look", 0.5);
+  assert.deepEqual(looks(records), [[1, 7, 0, 3], [2, 8, 0, 4]]);
+});
+
+test("a knit says which written value each element is a turn of", { skip, timeout: 10000 }, async () => {
+  const records = await played("steps = (knit 0.5, 2, 0.25, 0, 0.125, 3)\n6.times do\n  play 60\n  sleep steps.tick\nend", 2);
+  // 0.5 twice, 0.25 never, 0.125 three times, then round again: the value written third of six is the fifth argument
+  assert.deepEqual(looks(records), [[1, 9, 0, 6], [1, 9, 0, 6], [1, 9, 4, 6], [1, 9, 4, 6], [1, 9, 4, 6], [1, 9, 0, 6]]);
+  const each = await played("(knit 0.25, 2, 0.125, 1).each do |step|\n  play 60\n  sleep step\nend", 1);
+  assert.deepEqual(looks(each), [[1, 1, 0, 4], [1, 1, 0, 4], [1, 1, 2, 4]], "walked with each, element by element");
+  assert.deepEqual(each.filter((r) => r.kind === "look").map((r) => r.t), [0, 0.25, 0.5], "each at the moment it is handed over");
+});
+
+test("a list keeps its place through a name and a function, wherever it is read", { skip, timeout: 10000 }, async () => {
+  const records = await played("define :hit do |pattern|\n  pattern.tick\nend\nnotes = [60, 62,\n  64]\n2.times do\n  play hit(notes)\n  sleep 0.25\nend", 1);
+  assert.deepEqual(looks(records), [[4, 8, 0, 3], [4, 8, 1, 3]]);
+});
+
+test("a list that was not written out, or has changed since, says nothing", { skip, timeout: 10000 }, async () => {
+  const records = await played([
+    "play scale(:e3, :minor).tick",            // worked out
+    "play [60, 62, 64].map { |n| n + 1 }.tick",   // new values
+    "play (ring 60, 62).sort.tick",            // ordered by its values, not rearranged by place
+    "play ((ring 60, 62) + 12).tick",          // new values
+    "a = [60, 62]",
+    "a << 64",                                 // changed since it was written
+    "play a.tick",
+    "b = [60, 62]",
+    "b.reverse!",                              // reordered in place
+    "play b.tick",
+    "c = [60, 62].shuffle",
+    "c << 64",                                 // a shuffled list, changed since
+    "play c.tick",
+    "play [60, 62].ring.tick(:own)",           // a ring of a written list, as it was: its place
+  ].join("\n"), 0.5);
+  assert.deepEqual(looks(records), [[14, 5, 0, 2]]);
+});
+
+// A ring or list made by only moving another's elements about (reverse, shuffle, stretch) keeps the place, and
+// knows which written element each of its own is: the one that sounds lights, wherever it was moved to.
+test("a rearranged list lights the written element each of its own came from", { skip, timeout: 10000 }, async () => {
+  const at = async (code, n = 1) => looks(await played(`${n}.times do\n  play ${code}\n  sleep 0.125\nend`, 2)).map(([line, col, index, size]) => (line === 2 ? [index, size] : "elsewhere"));
+  assert.deepEqual(await at("(ring 60, 62, 64).reverse.tick", 3), [[2, 3], [1, 3], [0, 3]]);
+  assert.deepEqual(await at("(ring 60, 62, 64).rotate(1).tick", 3), [[1, 3], [2, 3], [0, 3]]);
+  assert.deepEqual(await at("(ring 60, 62).stretch(2).tick", 4), [[0, 2], [0, 2], [1, 2], [1, 2]]);
+  assert.deepEqual(await at("(ring 60, 62).mirror.tick", 4), [[0, 2], [1, 2], [1, 2], [0, 2]]);
+  assert.deepEqual(await at("(ring 60, 62, 64).reflect.tick", 5), [[0, 3], [1, 3], [2, 3], [1, 3], [0, 3]]);
+  assert.deepEqual(await at("(ring 60, 62).repeat(2).tick", 4), [[0, 2], [1, 2], [0, 2], [1, 2]]);
+  assert.deepEqual(await at("(ring 60, 62, 64).drop(1).tick", 2), [[1, 3], [2, 3]]);
+  assert.deepEqual(await at("(ring 60, 62, 64).take(5).tick", 5), [[0, 3], [1, 3], [2, 3], [0, 3], [1, 3]]);
+  assert.deepEqual(await at("(ring 60, 62, 64)[1..2].tick", 2), [[1, 3], [2, 3]]);
+  assert.deepEqual(await at("(ring 60, 62, 64).reverse.butlast.reverse.tick", 2), [[1, 3], [2, 3]], "one after another");
+  assert.deepEqual(await at("(knit 60, 2, 64, 1).reverse.tick", 3), [[2, 4], [0, 4], [0, 4]], "a knit's written values too");
+  assert.deepEqual(await at("[60, 62, 64].ring.reverse.tick", 1), [[2, 3]]);
+});
+
+test("a shuffled list lights the written element that sounds, and shuffles as it did before", { skip, timeout: 10000 }, async () => {
+  const code = (how) => `use_random_seed 7\nnotes = [60, 62, 64, 65, 67]${how}\nputs notes.to_a.inspect\n5.times do\n  play notes.tick\n  sleep 0.125\nend`;
+  for (const how of [".shuffle", ".ring.shuffle", ".shuffle.shuffle", ".ring.shuffle.pick(5)"]) {
+    const records = await played(code(how), 1);
+    const order = JSON.parse(JSON.parse(records.find((r) => r.kind === "output").text));
+    const written = [60, 62, 64, 65, 67];
+    assert.deepEqual(looks(records), order.map((n) => [2, 8, written.indexOf(n), 5]), how);
+    if (how !== ".ring.shuffle.pick(5)") assert.deepEqual([...order].sort(), written, how);
+  }
+  // the same order as a list that has no place: the lights change nothing that is heard
+  const heard = async (c) => (await played(c, 1)).filter((r) => r.kind === "synth").map((r) => r.args.note);
+  assert.deepEqual(await heard(code(".shuffle")), await heard("use_random_seed 7\nnotes = (60..67).to_a.values_at(0, 2, 4, 5, 7).shuffle\n5.times do\n  play notes.tick\n  sleep 0.125\nend"));
+});
+
+test("the wraps the reader adds change nothing a program can see", { skip, timeout: 10000 }, async () => {
+  const records = await played("a = [3, [1, 2]]\nputs a.inspect, a.class, a[1].size\nb = %w[x y]\nputs b.join\nputs [1, 2].frozen?\nc = [1]\nc << 2\nputs c.inspect\nplay 60\nplay 62", 0.5);
+  assert.deepEqual(records.filter((r) => r.kind === "output").map((r) => String(r.text ?? r.message ?? r.val)), ["\"[3, [1, 2]]\" Array 2", "\"xy\"", "false", "\"[1, 2]\""]);
+  assert.deepEqual(records.filter((r) => r.kind === "synth").map((r) => r.line), [9, 10], "every line number stands");
+});
+
 test("a with_fx flashes its header and its end once, as it starts", { skip, timeout: 10000 }, async () => {
   const records = await played("with_fx :reverb do\n  play 60\n  sleep 1\n  play 62\nend", 2);
   assert.deepEqual(flashLines(records), [1, 5, 2, 4]);

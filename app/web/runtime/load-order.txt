@@ -8,6 +8,7 @@ runtime/lib/sonic_pi/defaults.rb
 ../server/ruby/lib/sonicpi/gamepad_cues.rb
 runtime/lib/sonic_pi/float_format.rb
 runtime/lib/sonic_pi/ring.rb
+runtime/lib/sonic_pi/written.rb
 runtime/lib/sonic_pi/rand.rb
 runtime/lib/sonic_pi/rand_verbs.rb
 runtime/lib/sonic_pi/note.rb

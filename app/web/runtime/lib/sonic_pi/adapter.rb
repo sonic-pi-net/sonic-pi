@@ -78,7 +78,10 @@ module SonicPi
       def run(code, now, group = 0)
         file = "run-#{@runs += 1}"
         @sched.remember_source(file, code)
-        @sched.start_job(@lang, SonicPi::Rand.tables, now, file, group) { @lang.instance_eval(SonicPi::PreParser.preparse(code), file, 1) }
+        @sched.start_job(@lang, SonicPi::Rand.tables, now, file, group) do
+          # each written list knows its place (written.rb). Not a run_code's: its lines are not the page's
+          @lang.instance_eval(SonicPi::Written.stamp(file, SonicPi::PreParser.preparse(code)), file, 1)
+        end
       end
 
       def tick(now) = @sched.step(now)

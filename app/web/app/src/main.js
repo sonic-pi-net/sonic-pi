@@ -957,6 +957,7 @@ function stop() {
   loopScopes.clear();
   paintLoopScopes();
   paintWaits([]);
+  clearLooks();
   lastJobs = "";
   docs?.jobs([]);
   for (const d of cardDecks()) d.runs([]);
@@ -1381,6 +1382,7 @@ function showJobs(s) {
   const key = JSON.stringify([s.jobs, s.named]);
   if (key === lastJobs) return;
   lastJobs = key;
+  if (!s.jobs.length) clearLooks();   // every run over: no list is being read
   // the runs going, as their ids ([1, 3]); the live loops they have going, on hover
   const loops = s.named.map(loopName).filter((n) => n != null).map((n) => `:${n}`);
   const el = $("status-jobs");
@@ -1477,6 +1479,7 @@ function onRecord(r, at, stale = false) {
   if (!r.line || r.job == null) return;
   const deck = cardDecks().find((d) => d.owns(r.job) || d.starting);   // a run's first sound is recorded before play returns its job: the flash, due sched-ahead later, finds it known
   if (r.kind === "flash") return flashLine(r, deck);
+  if (r.kind === "look") return lookAt(r, deck);
   if (deck) deck.record(r);   // a card's run: its strip draws the sound
 }
 
@@ -1507,6 +1510,21 @@ function flashLine(r, deck) {
     else if (editor.active === buffer) editor.flashLines(lines, { wash: flashPrefs.code, dot: flashPrefs.gutter }, ran);
   });
 }
+
+// An element a written list gave (scheduler.rb record_look), lit where the list is written as its thread reaches
+// that moment: in the editor, or on the card whose run it is. With the code flash, and off with Reduce animations.
+let looksStopped = 0;   // the Stops so far: a look waiting from before one lights nothing
+function lookAt(r, deck) {
+  if (motionPrefs.reduce || !flashPrefs.code) return;
+  const buffer = deck ? null : jobBuffer.get(r.job) ?? startingBuffer;
+  if (!deck && (buffer == null || buffer !== editor.active)) return;
+  const ran = deck ? null : jobRan.get(r.job) ?? startingRan, stopped = looksStopped;
+  flashes.after(Math.max(0, (r.time - session.clockNow()) * 1000), () => {
+    if (deck) deck.look(r.job, r.line, r.col, r.index, r.size);
+    else if (stopped === looksStopped && editor.active === buffer) editor.lookAt(r.line, r.col, r.index, r.size, ran);
+  });
+}
+function clearLooks() { looksStopped++; editor.clearLooks(); }
 
 async function loadExample(name) {
   await needReference();   // the examples are the reference's (above)

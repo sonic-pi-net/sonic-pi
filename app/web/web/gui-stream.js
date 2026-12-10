@@ -109,6 +109,7 @@ export function createRecordReader() {
         return tail({ kind: h.kind, t: f[0], beat: f[1], thread, name, ...h });
       }
       case "flash": return tail({ kind, t: f[0], beat: f[1], thread, name, by: f[2] ?? "sound" });   // by: what lit it (scheduler.rb record_flash)
+      case "look": return tail({ kind, t: f[0], beat: f[1], thread, name, index: f[2], size: f[3], col: f[4] });   // a written list gave an element; line and col: where the list is written (scheduler.rb record_look)
       default: return tail({ kind, t: f[0], beat: f[1], thread, name });
     }
   }
