@@ -1869,7 +1869,7 @@ const sizes = store.get("sp-sizes", {});
 delete sizes.editor; delete sizes.drawer; delete sizes.scope;   // what were pixels: gone at the next save
 const share = (f) => Math.round(Math.max(0, Math.min(1, f)) * 1000) / 1000;
 const showEditorShare = () => { if (sizes.editorShare) mainGrid.style.setProperty("--editor-size", `min(max(200px, ${sizes.editorShare * 100}%), calc(100% - 266px))`); };
-const showDrawerShare = () => { if (sizes.drawerShare) document.documentElement.style.setProperty("--drawer-size", `${sizes.drawerShare * 100}%`); };
+const showDrawerShare = () => { if (sizes.drawerShare) mainGrid.style.setProperty("--drawer-size", `${sizes.drawerShare * 100}%`); };   // on the grid, which alone reads it (style.css @property --drawer-size)
 showEditorShare();
 showDrawerShare();
 dragDivider($("panel-divider"), (m) => {

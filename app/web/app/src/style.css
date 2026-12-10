@@ -35,7 +35,6 @@
   --editor-font-base: 18px;   /* the code's size as the stylesheet draws it */
   --log-font-base: var(--t-small);   /* the log's and the cues' as it draws them, before the zoom to the code's size (#log) */
   --editor-font-size: var(--editor-font-base);
-  --drawer-size: 42vh;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -300,6 +299,15 @@ body.sounding #site-nav .sn-stop::before { border-color: color-mix(in srgb, var(
 }
 
 /* ── Main grid ── */
+/* The bottom panel's height, the grid's alone: registered so that it is not inherited, and written on #main (here, and
+ * the size the player drags it to, main.js showDrawerShare). A custom property that inherits restyles everything under
+ * the element it changes on, and on the page's root that was every element, at every move of the divider's drag. A
+ * browser without @property inherits it as before, and the panel is sized the same. */
+@property --drawer-size { syntax: "<length-percentage>"; inherits: false; initial-value: 0px; }
+#main { --drawer-size: 42vh; }
+/* the code's column, the grid's alone in the same way (a track size, 2.1fr, is no type a property can be registered
+ * as, so it is registered as any value: all it changes is that it is not inherited) */
+@property --editor-size { syntax: "*"; inherits: false; }
 #main {
   flex: 1;
   min-height: 0;
@@ -2244,7 +2252,8 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
  * scope and log. The selectors match the desktop's drawer rule in weight
  * (body[data-drawer]:not(...) #main) so these win, not it. */
 @media (max-width: 760px) {
-  :root { --editor-font-base: 14px; --log-font-base: var(--t-label); --drawer-size: 45dvh; }   /* sizes the player chose (inline) still win */
+  :root { --editor-font-base: 14px; --log-font-base: var(--t-label); }   /* sizes the player chose (inline) still win */
+  #main { --drawer-size: 45dvh; }   /* as above: the grid's own (@property --drawer-size) */
 
   /* The toolbar on one row, with every button a wide page's has. Where the row is too narrow for them at full size
      they all shrink together to fit, so none is lost off its end; the gap between its two groups (run to save; code
