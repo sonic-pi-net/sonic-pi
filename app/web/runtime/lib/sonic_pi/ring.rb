@@ -60,7 +60,7 @@ module SonicPi
       when Array then self.class.new(@vec + other)
       else
         o = other.to_f
-        self.class.new(@vec.map { |el| el + o })
+        self.class.new(vec_map { |el| el + o })
       end
     end
 
@@ -70,7 +70,7 @@ module SonicPi
       when Array then self.class.new(@vec - other)
       else
         o = other.to_f
-        self.class.new(@vec.map { |el| el - o })
+        self.class.new(vec_map { |el| el - o })
       end
     end
 
@@ -119,7 +119,21 @@ module SonicPi
 
     def scale(val)
       val = val.to_f
-      self.class.new(@vec.map { |el| el * val })
+      self.class.new(vec_map { |el| el * val })
+    end
+
+    # An Array of the block's result for each element of @vec. mruby's map calls two blocks for each element; this
+    # calls one.
+    def vec_map
+      out = []
+      v = @vec
+      i = 0
+      n = v.size
+      while i < n
+        out << yield(v[i])
+        i += 1
+      end
+      out
     end
 
     def ring = is_a?(Ramp) ? Ring.new(@vec, @origin) : self

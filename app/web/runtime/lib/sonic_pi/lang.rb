@@ -758,21 +758,23 @@ module SonicPi
     # default) is the rest of its stretch of the buffer at its rate.
     def __node_lifetime(args_h, info, sample = nil)
       d = info[:defaults] || {}
-      arg = lambda do |k, dflt = 0|
-        v = args_h[k]
-        v = d[k] if v.nil?
-        v.is_a?(Numeric) ? v.to_f : dflt
-      end
-      attack, decay, release = arg.call(:attack), arg.call(:decay), arg.call(:release)
-      sustain = arg.call(:sustain)
+      attack, decay, release = __opt_f(args_h, d, :attack, 0), __opt_f(args_h, d, :decay, 0), __opt_f(args_h, d, :release, 0)
+      sustain = __opt_f(args_h, d, :sustain, 0)
       if sample
-        rate = arg.call(:rate, 1).abs
+        rate = __opt_f(args_h, d, :rate, 1).abs
         return 1.0e9 if rate == 0
         length = sample.duration
-        length *= (arg.call(:finish, 1) - arg.call(:start, 0)).abs unless info[:scsynth_name].include?("basic_")
+        length *= (__opt_f(args_h, d, :finish, 1) - __opt_f(args_h, d, :start, 0)).abs unless info[:scsynth_name].include?("basic_")
         sustain = length / rate - attack - release - decay if args_h[:sustain].nil? || args_h[:sustain] == -1
       end
       attack + decay + (sustain > 0 ? sustain : 0) + release
+    end
+
+    # args_h[k], or the synth's default for k, as a float. dflt when neither is a number.
+    def __opt_f(args_h, defaults, k, dflt)
+      v = args_h[k]
+      v = defaults[k] if v.nil?
+      v.is_a?(Numeric) ? v.to_f : dflt
     end
 
     def play(n, *args, &blk)
@@ -870,18 +872,21 @@ module SonicPi
 
     # use_timing_guarantees: a sound that would arrive late is not played, and says so, as native's in_good_time?
     # has it (a thread more than 1.1s behind is an error there too)
-    def __out_of_time?(what)
+    # True when timing_guarantees is on and the thread is behind time: the caller then skips the sound. The block
+    # returns the text for the log line. It is only called when the sound is skipped, so a sound in time builds no
+    # text here.
+    def __out_of_time?
       return false unless __local(:timing_guarantees)
       behind = @sched.behind(__p)
       return false if behind < 0
       raise "Timing Exception: thread got too far behind time." if behind >= 1.1
-      __log("!! Out of time, skipping: #{what}")
+      __log("!! Out of time, skipping: #{yield}")
       true
     end
 
     def __trigger_inst(sn, args_h, info)
       processed = __normalise_and_resolve(args_h, info, true)
-      return BlankNode.new(args_h) if __out_of_time?("synth #{sn.inspect}, #{arg_h_pp(processed)}")
+      return BlankNode.new(args_h) if __out_of_time? { "synth #{sn.inspect}, #{arg_h_pp(processed)}" }
       __log("synth #{sn.inspect}, #{arg_h_pp(processed)}") unless __local(:synth_silent)
       __add_slide_times!(processed, info)
       node = __trigger_synth(sn, processed, info)
@@ -892,7 +897,7 @@ module SonicPi
     def __trigger_chord(sn, notes, args_h)
       info = SonicPi::Data::SYNTHS[sn]
       args_h = __normalise_and_resolve(resolve_synth_opts_hash_or_array(args_h), info, true)
-      return BlankNode.new(args_h) if __out_of_time?("synth #{sn.inspect}, #{arg_h_pp({ note: notes }.merge(args_h))}")
+      return BlankNode.new(args_h) if __out_of_time? { "synth #{sn.inspect}, #{arg_h_pp({ note: notes }.merge(args_h))}" }
       __log("synth #{sn.inspect}, #{arg_h_pp({ note: notes }.merge(args_h))}") unless __local(:synth_silent)
       amp = args_h[:amp] || 1.0
       args_h[:amp] = amp.to_f / notes.size
@@ -929,7 +934,14 @@ module SonicPi
       # it, and the sound waits for it to load
       args_h[:rand_buf] = Rand::FILES[:white] if info[:rand_buf]
       recorded = {}
-      args_h.each { |k, v| recorded[k.to_s] = v }
+      keys = args_h.keys
+      vals = args_h.values
+      i = 0
+      n = keys.size
+      while i < n
+        recorded[keys[i].to_s] = vals[i]
+        i += 1
+      end
       p = __p
       id = @sched.next_node_id
       @sched.record_event(p, { synth: scsynth, args: recorded, now: now }, id, frame)
@@ -1008,11 +1020,9 @@ module SonicPi
 
     def __normalise_and_resolve(args_h, info, combine_tls)
       args_h = args_h.dup
-      args_h.delete_if { |_, v| v.nil? }
+      __drop_nil_opts!(args_h)
       defaults = info ? info[:defaults] : {}
-      if combine_tls
-        (__local(:synth_defaults) || {}).each { |k, v| args_h[k] = v unless args_h.key?(k) || v.nil? }
-      end
+      __fill_opts!(args_h, __local(:synth_defaults)) if combine_tls
       __alias_opts!(args_h, info) if info
       __resolve_midi_args!(args_h, info) if info
       __normalise_args!(args_h, defaults)
@@ -1023,13 +1033,59 @@ module SonicPi
 
     # an opt that is a pitch (cutoff:, lpf:, centre: …, the synth's own list) takes a note name as play does:
     # cutoff: :e5 is 76, as native's resolve_midi_args! has it (synths, fx and control; a sample's are not)
+    # __normalise_and_resolve and __normalise_sample_args run for every sound, with the helpers below. They walk
+    # hashes and arrays with `while` and an index: mruby's each, map and delete_if are written in Ruby and call a
+    # block for every element (map calls two).
+
+    # Deletes the opts whose value is nil.
+    def __drop_nil_opts!(args_h)
+      keys = args_h.keys
+      i = 0
+      n = keys.size
+      while i < n
+        k = keys[i]
+        i += 1
+        args_h.delete(k) if args_h[k].nil?
+      end
+    end
+
+    # Copies into args_h each opt of `from` that args_h does not have and whose value is not nil. `from` is a
+    # thread's synth_defaults or sample_defaults, or nil.
+    def __fill_opts!(args_h, from)
+      return unless from
+      keys = from.keys
+      vals = from.values
+      i = 0
+      n = keys.size
+      while i < n
+        k = keys[i]
+        v = vals[i]
+        i += 1
+        args_h[k] = v unless args_h.key?(k) || v.nil?
+      end
+    end
+
     def __resolve_midi_args!(args_h, info)
-      (info[:midi_args] || []).each { |a| args_h[a] = note(args_h[a]) if args_h.key?(a) }
+      midi = info[:midi_args]
+      if midi
+        i = 0
+        n = midi.size
+        while i < n
+          a = midi[i]
+          i += 1
+          args_h[a] = note(args_h[a]) if args_h.key?(a)
+        end
+      end
       args_h
     end
 
     def __normalise_args!(args_h, defaults)
-      args_h.keys.each do |k|
+      keys = args_h.keys
+      i = 0
+      n = keys.size
+      while i < n
+        k = keys[i]
+        i += 1
         v = args_h[k]
         v = v.call if v.is_a?(Proc)
         case v
@@ -1065,7 +1121,12 @@ module SonicPi
       defaults = info[:defaults]
       mul = __p.sleep_mul
       new_args = {}
-      info[:bpm_scale_args].each do |arg|
+      scaled_args = info[:bpm_scale_args]
+      i = 0
+      n = scaled_args.size
+      while i < n
+        arg = scaled_args[i]
+        i += 1
         val = args_h.key?(arg) ? args_h[arg] : defaults[arg]
         val = (args_h[val] || defaults[val]) if val.is_a?(Symbol)
         scaled = val * mul
@@ -1075,7 +1136,14 @@ module SonicPi
           new_args[arg] = scaled unless defaults[arg] == scaled
         end
       end
-      new_args.each { |k, v| args_h[k] = v }
+      keys = new_args.keys
+      vals = new_args.values
+      i = 0
+      n = keys.size
+      while i < n
+        args_h[keys[i]] = vals[i]
+        i += 1
+      end
     end
 
     def __add_slide_times!(args_h, info)
@@ -1277,7 +1345,7 @@ module SonicPi
            end
       synth_info = SonicPi::Data::SYNTHS[sn]
       args_h = __normalise_sample_args(path, args_h, synth_info)
-      return BlankNode.new(args_h) if __out_of_time?(args_h.empty? ? "sample #{Samples.basename(path).inspect}" : "sample #{Samples.basename(path).inspect}, #{arg_h_pp(args_h)}")
+      return BlankNode.new(args_h) if __out_of_time? { args_h.empty? ? "sample #{Samples.basename(path).inspect}" : "sample #{Samples.basename(path).inspect}, #{arg_h_pp(args_h)}" }
       dir = Samples.dirname(path)
       dir = "<samples>" if dir == Samples.builtin_dir     # the trace never carries a machine path
       if args_h.empty?
@@ -1293,9 +1361,9 @@ module SonicPi
     end
 
     def __normalise_sample_args(path, args_h, info, combine_tls = false)
-      args_h.delete_if { |_, v| v.nil? }
+      __drop_nil_opts!(args_h)
       defaults = info ? info[:defaults] : {}
-      (__local(:sample_defaults) || {}).each { |k, v| args_h[k] = v unless args_h.key?(k) || v.nil? }
+      __fill_opts!(args_h, __local(:sample_defaults))
       if (stretch = args_h[:beat_stretch])
         raise "beat_stretch: opt needs to be a positive number. Got: #{stretch.inspect}" unless stretch.is_a?(Numeric) && stretch > 0
         rate = args_h[:rate] || 1
@@ -1363,7 +1431,15 @@ module SonicPi
     # A synth's opt aliases (cutoff: for lpf: on the sample players), as
     # its munge_opts applies them.
     def __alias_opts!(args_h, info)
-      (info[:aliases] || {}).each do |from, to|
+      aliases = info[:aliases] or return
+      keys = aliases.keys
+      vals = aliases.values
+      i = 0
+      n = keys.size
+      while i < n
+        from = keys[i]
+        to = vals[i]
+        i += 1
         if args_h.key?(from) && !args_h.key?(to)
           args_h[to] = args_h[from]
           args_h.delete(from)
@@ -1483,7 +1559,14 @@ module SonicPi
 
     def arg_h_pp(arg_h)
       s = "{"
-      arg_h.each do |k, v|
+      keys = arg_h.keys
+      vals = arg_h.values
+      i = 0
+      n = keys.size
+      while i < n
+        k = keys[i]
+        v = vals[i]
+        i += 1
         next unless v
         rounded = v.is_a?(Float) ? SonicPi::FloatFormat.to_s(v.round(4)) : SonicPi.log_inspect(v)
         s += "#{k}: #{rounded}, "

@@ -460,8 +460,32 @@ module SonicPi
       send_fx_frees(now)
       free_jobs(now) if @live
       prune_history!
-      nexts = @queue.map { |(wake, _, p)| p.start + wake - ahead } + @fx_frees.map { |(at, _)| at - FREE_LEAD } + @node_frees.map { |(at, _)| at - FREE_LEAD }
-      nexts.min
+      # When to be called again: the earliest wake time in the queue, less the lead, or the earliest pending free,
+      # less FREE_LEAD. nil when there is neither.
+      nxt = nil
+      i = 0
+      n = @queue.size
+      while i < n
+        e = @queue[i]
+        i += 1
+        t = e[2].start + e[0] - ahead
+        nxt = t if nxt.nil? || t < nxt
+      end
+      i = 0
+      n = @fx_frees.size
+      while i < n
+        t = @fx_frees[i][0] - FREE_LEAD
+        i += 1
+        nxt = t if nxt.nil? || t < nxt
+      end
+      i = 0
+      n = @node_frees.size
+      while i < n
+        t = @node_frees[i][0] - FREE_LEAD
+        i += 1
+        nxt = t if nxt.nil? || t < nxt
+      end
+      nxt
     end
 
     # Link's tempo changes at `at` (the session's clock, as it sounds): every
@@ -1056,7 +1080,12 @@ module SonicPi
         i += 1
         live_groups[p.group] = true if p.path.size > 1 && !p.ended_at
       end
-      @fx_open.each { |f| live_groups[f.owner.group] = true }
+      i = 0
+      n = open.size
+      while i < n
+        live_groups[open[i].owner.group] = true
+        i += 1
+      end
       @group_uid.each do |g, uid|
         going = live_groups.any? { |lg, _| within?(lg, g) }
         parent = @group_parent[g] ? (@group_uid[@group_parent[g]] || -1) : -1
@@ -1397,8 +1426,21 @@ module SonicPi
     # keeping, since the next run starts after every cue here.
     def prune_history!
       horizon = nil
-      @queue.each { |(_, _, p)| t = p.start + p.time; horizon = t if horizon.nil? || t < horizon }
-      @waiters.each { |(_, key, _)| horizon = key[0] if horizon.nil? || key[0] < horizon }
+      i = 0
+      n = @queue.size
+      while i < n
+        p = @queue[i][2]
+        i += 1
+        t = p.start + p.time
+        horizon = t if horizon.nil? || t < horizon
+      end
+      i = 0
+      n = @waiters.size
+      while i < n
+        t = @waiters[i][1][0]
+        i += 1
+        horizon = t if horizon.nil? || t < horizon
+      end
       @history.trim!(horizon)
     end
 
@@ -1930,12 +1972,22 @@ module SonicPi
 
     # When a run's last thread is over, or nil while one is not. A thread that is over is let go of, its end kept.
     def job_end(j)
-      j.threads.reject! do |p|
-        e = thread_end(p) or next false
-        j.ended = e if e > j.ended
-        true
+      threads = j.threads
+      going = []
+      i = 0
+      n = threads.size
+      while i < n
+        p = threads[i]
+        i += 1
+        e = thread_end(p)
+        if e
+          j.ended = e if e > j.ended
+        else
+          going << p
+        end
       end
-      j.threads.empty? ? j.ended : nil
+      threads.replace(going) if going.size < n
+      going.empty? ? j.ended : nil
     end
 
     # When a thread is over: its own code, and every sound and fx it made (subtree_end without the threads it

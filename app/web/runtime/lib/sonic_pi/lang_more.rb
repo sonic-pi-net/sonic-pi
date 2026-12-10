@@ -346,7 +346,7 @@ module SonicPi
         mul = __p.sleep_mul
         info[:bpm_scale_args].each { |a| args_h[a] = args_h[a] * mul if args_h[a].is_a?(Numeric) }
       end
-      return node if __out_of_time?("control node #{node.id}, #{arg_h_pp(args_h)}")
+      return node if __out_of_time? { "control node #{node.id}, #{arg_h_pp(args_h)}" }
       if node.is_a?(ChordGroup)
         note = args_h.delete(:note)
         notes = args_h.delete(:notes)
