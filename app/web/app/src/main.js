@@ -8,9 +8,14 @@
 import { showcase, VIEWS as SHOWCASE_VIEWS, dressAsPlugin, silentEngine } from "./showcase.js";   // first: a showcase's storage and audio context are in place before any other module looks (showcase.js)
 import { SUPERSONIC_BASE, SUPERSONIC_VERSION, supersonicVersion, PROCESS_FIELDS, engineWasm, workerSettled, inPlugin, STOP_FADE } from "./runtime.js";
 // the engine's side (sonic_pi.js, and with it SuperSonic): loaded with the runtime (startRuntime), so a page only read
-// never fetches it; `sp` is the module once it has arrived, for what runs only with an engine (oscSchedule)
-let sp = null;
-const needEngineModule = () => import("./sonic_pi.js").then((m) => (sp = m));
+// never fetches it; `sp` is the module once it has arrived, for what runs only with an engine (oscSchedule). A load
+// that failed is forgotten, and the next load uses another address (?again=1): Chromium keeps a module's failed fetch
+// for the life of the page, and a second import of the same address fails at once, with no request made.
+let sp = null, engineModule = null, engineModuleFails = 0;
+const needEngineModule = () => {
+  const from = `./sonic_pi.js${engineModuleFails ? `?again=${engineModuleFails}` : ""}`;
+  return (engineModule ??= import(from).then((m) => (sp = m), (e) => { engineModule = null; engineModuleFails += 1; throw e; }));
+};
 import { cardRings } from "./ui/card.js";
 import { createCodeKeyboard } from "./keyboard.js";
 import * as theme from "./theme.js";
@@ -214,8 +219,11 @@ let pluginPads = null;   // in a plugin: the controllers' names as the runtime l
 const jobBuffer = new Map(); // job → the buffer it ran from
 const programs = new Map();  // job → what it ran, for flight reports
 // The runtime's worker and its wasm (1.7 MB, compiled on arrival): started when the editor shows or something is about
-// to play (a card pointed at, touched or focused on a page of the site), so a page that is only read never loads it
-let runtimeReady = null;
+// to play (a card pointed at, touched or focused on a page of the site), so a page that is only read never loads it.
+// A load that failed (its server not reached) stays failed, so a pointer moving over the cards does not start a load
+// at every move. A Run, or the editor shown again, calls with `again`: the failed load is forgotten, its worker with
+// it, and the runtime loads from the start.
+let runtimeReady = null, runtimeFailed = false;
 // The runtime's worker, started at once: its module and its wasm on their way while sonic_pi.js (and SuperSonic's
 // client with it) is still arriving, not after. `alive` resolves true once the worker's module runs (live-worker.js
 // says so first thing), false if it cannot: the engine hands its egress only to a worker that is there to take it.
@@ -236,7 +244,16 @@ function startWorker() {
   } catch { /* no module workers: the runtime runs on the page (loadLiveRuntime) */ }
   return liveWorker;
 }
-const startRuntime = () => runtimeReady ??= (() => {
+const startRuntime = ({ again = false } = {}) => {
+  if (again && runtimeFailed) {
+    runtimeFailed = false;
+    runtimeReady = null;
+    liveWorker?.worker.terminate();
+    liveWorker = undefined;
+  }
+  return (runtimeReady ??= loadRuntime());
+};
+const loadRuntime = () => (() => {
   if (!silentShowcase) engineWasm();   // the engine's wasm too: whatever starts the runtime is a sign that sound is wanted
   const w = startWorker();
   return needEngineModule().then((m) => m.loadLiveRuntime("./", { worker: w?.worker ?? null, settled: w?.settled ?? null, onPage: silentShowcase }));
@@ -254,13 +271,14 @@ const startRuntime = () => runtimeReady ??= (() => {
   bootAnnouncementsReady = true;
   return r;
 }).catch((e) => {
+  runtimeFailed = true;
   setEngineStatus("Error - the runtime could not load", true);
   logs.add("Runtime", `error: ${describe(e)}`);
   showError({ class: "RuntimeLoadError", message: String(e.message ?? e) });
   throw e;
 });
-// the editor showing: its runtime, and its completion, on their way
-const wakeEditor = () => { startRuntime().catch(() => {}); needEditorData().catch(() => {}); };
+// the editor showing: its runtime, and its completion, on their way (again, if they did not load the last time)
+const wakeEditor = () => { startRuntime({ again: true }).catch(() => {}); needEditorData().catch(() => {}); };
 
 const scopeBox = $("scope-container");
 const scope = new Scope($("scope-canvas"), { mode: window.matchMedia("(max-width: 760px)").matches ? "wave" : "bars", ...store.get("sp-scope", {}) });   // a phone's band is a wave: bars at that height read as dashes
@@ -569,8 +587,8 @@ async function ensureSession() {
     // and neither needs the other until the engine hands its egress to the runtime's worker (bootEngine), which holds
     // it until its runtime is up (live-worker.js). The engine's wasm is fetched now, beside everything else.
     const wasmBytes = silentShowcase ? null : engineWasm();
+    const runtimeP = startRuntime({ again: true });   // first: a runtime that did not load the last time starts with a new worker
     const w = startWorker();
-    const runtimeP = startRuntime();
     runtimeP.then(() => loadingStop?.end("runtime"), () => {});   // awaited below, once the engine is up
     const m = await needEngineModule();
     const worker = w && (await w.alive) ? w.worker : null;
@@ -792,6 +810,7 @@ function paintWaits(threads = lastThreads) {
 
 const hooks = {
   run: () => run(),
+  needData: () => needEditorData(),   // the completion's data, fetched when a list needs it (completion/cm.js whenData)
   webSupport: (name) => support?.why?.[name] ?? null,   // what the web build says of a function it does not have (the completion pane)
   cueValue: (path) => api.cueValue(path),   // what a cue last carried, for the completion pane (a cue has no docs)
   scopeFrame,

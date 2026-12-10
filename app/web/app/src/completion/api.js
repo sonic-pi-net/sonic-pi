@@ -124,6 +124,8 @@ export class CompletionAPI {
    *  cue paths seen, the MIDI outputs) is kept. */
   load(data, ref) {
     const cues = this.keywords?.CuePath ?? [], outs = this.keywords?.MidiOuts ?? [];
+    /** Whether the data is in: false while the API offers only what was added to it. */
+    this.loaded = data !== EMPTY_DATA;
     this.synthArgs = data.synths;
     this.fxArgs = data.fx;
     this.entries = data.entries;

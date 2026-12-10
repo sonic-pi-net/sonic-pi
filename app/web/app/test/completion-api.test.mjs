@@ -237,3 +237,14 @@ test("a cue path seen is offered as the string code writes, a symbol as itself, 
   assert.deepEqual(offered, ['"/midi:nanokey2_keyboard:1/note_on"', ":tick"]);
   assert.deepEqual(cues.cueValue('"/midi:nanokey2_keyboard:1/note_on"'), [62, 90]);
 });
+
+// ── before the data ──
+
+test("an API made before its data offers nothing and is not loaded, until the data is given it", () => {
+  const late = new CompletionAPI();
+  assert.equal(late.loaded, false);
+  assert.deepEqual(late.completionsAt("sample ", 7).items, []);
+  late.load(completion, { lang: [], synths: [], fx: [], samples: data("reference/samples.json").groups });
+  assert.equal(late.loaded, true);
+  assert.ok(texts(late.completionsAt("sample ", 7).items).includes(":bd_haus"));
+});

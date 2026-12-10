@@ -609,6 +609,22 @@ export function completionExtensions(api, hooks = {}) {
     },
   });
 
+  // Native opens the popup as soon as a slot has something to offer: after `sample `, `use_synth `, `play `, an opt
+  // key. Function names wait for typing.
+  const openAtSlot = (view) => {
+    const pos = view.state.selection.main.head, line = view.state.doc.lineAt(pos);
+    resolveSynthAt(view.state, pos);
+    const { items } = api.completionsAt(line.text, pos - line.from);
+    if (items.length && items[0].kind !== "fn") setTimeout(() => startCompletion(view), 0);
+  };
+  // The data not loaded yet (api.loaded): hooks.needData fetches it (again, after a load that failed), and `open` runs
+  // once it has loaded, if the code and the caret are unchanged.
+  const whenData = (view, open) => {
+    if (!view) return;
+    const { doc, selection } = view.state;
+    hooks.needData?.().then(() => { if (view.state.doc === doc && view.state.selection.eq(selection)) open(view); }, () => {});
+  };
+
   const source = (ctx) => {
     const { state, pos } = ctx;
     const line = state.doc.lineAt(pos);
@@ -617,6 +633,12 @@ export function completionExtensions(api, hooks = {}) {
     // after a closing bracket or quote the value is whole; an opening quote is not a closing one (native's rule too)
     if (scan.inComment || (!scan.inString && caretAfterClosedValue(text, col))) return null;
     if (!ctx.explicit && text[col - 1] === ",") return null;   // right after a comma nothing is offered yet: the space comes first, as native waits for a word to begin
+    // Before the data has loaded there is nothing to offer. It is fetched on Tab, and on the space or bracket a slot
+    // begins after (where a list would open unprompted), not on every letter; the list opens once it has loaded.
+    if (!api.loaded) {
+      if (ctx.explicit) whenData(ctx.view, startCompletion);
+      else if (text[col - 1] === " " || text[col - 1] === "(") whenData(ctx.view, openAtSlot);
+    }
     resolveSynthAt(state, pos);
     const { context, items } = api.completionsAt(text, col);
     if (!items.length) return null;
@@ -669,8 +691,6 @@ export function completionExtensions(api, hooks = {}) {
     return { from: line.from + start, to: line.from + end, filter: false, options: scored.slice(0, 400).map(([, it]) => toOption(it)) };
   };
 
-  // Native opens the popup as soon as a slot has something to offer: after
-  // `sample `, `use_synth `, `play `, an opt key. Function names wait for typing.
   const trigger = EditorView.updateListener.of((u) => {
     if (!u.docChanged || !u.transactions.some((tr) => tr.isUserEvent("input.type"))) return;
     const pos = u.state.selection.main.head;
@@ -680,9 +700,7 @@ export function completionExtensions(api, hooks = {}) {
     const line = u.state.doc.lineAt(pos);
     const scan = scanLineToCaret(line.text, pos - line.from);
     if (scan.inComment || scan.inString) return;
-    resolveSynthAt(u.state, pos);
-    const { items } = api.completionsAt(line.text, pos - line.from);
-    if (items.length && items[0].kind !== "fn") setTimeout(() => startCompletion(u.view), 0);
+    openAtSlot(u.view);
   });
 
   // ── A screen reader, as native has it (completionpopup.cpp) ──

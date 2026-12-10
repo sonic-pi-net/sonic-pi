@@ -394,9 +394,10 @@ const HTTPS = { ignoreHTTPSErrors: BASE.startsWith("https:") };
 // six times in Chromium (the DevTools CPU throttle), to see what a slow machine does without loading this one.
 const ENGINES = (process.env.CHECK_ENGINES ?? "chromium,webkit").split(",");
 const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
-// CHECK_ONLY=panes runs the panes' controls checks alone, CHECK_ONLY=docs the docs pane's (Insert dragged too), CHECK_ONLY=cards the instrument cards', and
-// CHECK_ONLY=layout runs the layout checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide
-// window's), without the rest of the run.
+// CHECK_ONLY=panes runs the panes' controls checks alone, CHECK_ONLY=docs the docs pane's (Insert dragged too),
+// CHECK_ONLY=cards the instrument cards', CHECK_ONLY=server the lost server's, and CHECK_ONLY=layout runs the layout
+// checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide window's), without the rest of the
+// run.
 const ONLY = process.env.CHECK_ONLY ?? "";
 // The app's page in a context of its own, booted, its welcome card already seen.
 const appPage = async (browser, opts) => {
@@ -1191,6 +1192,49 @@ const insertDragChecks = async (browser) => {
 // holds "10000", and a thumb on the ring hides what is in it), an FX's In row runs across the card with its switch
 // inside it, and its own dials and Out share a row that fills the card. The two faces are named, Basic | All, the
 // one showing lit, where a switch said "Basic" whether on or off.
+// The page's server not reached as the editor first shows, and reached again after. A page of the site is over the
+// editor as the page loads, so the editor's runtime and its completion's data have not been fetched (main.js
+// wakeEditor); every request is then refused, as by a stopped server (the context's route), and the site page is
+// closed. Nothing here waits an amount of time: the waits are for the status line's error, for the refused request for
+// the completion's data and, once the route is removed, for the list and for the program's line in the log.
+const lostServerChecks = async (browser) => {
+  const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+  ctx.setDefaultTimeout(HANG);
+  await ctx.addInitScript(() => { try { localStorage.setItem("sp-help-seen", "true"); } catch {} });
+  const pg = await ctx.newPage();
+  const errors = [], refused = [];
+  pg.on("pageerror", (e) => errors.push(e.message));
+  ctx.on("requestfailed", (r) => refused.push(r.url().replace(BASE, "")));
+  await pg.goto(BASE + "examples.html");
+  await pg.waitForFunction(() => window.sonicPi?.keys, null, { timeout: HANG });
+  await ctx.route("**/*", (route) => route.abort("connectionrefused"));
+  await pg.keyboard.press("Escape");   // the site page closed: the editor shows, and its runtime and its data are fetched
+  await pg.waitForFunction(() => /could not load/.test(document.getElementById("status-engine").textContent), null, { timeout: HANG }).catch(timedOut);
+  await until(async () => refused.includes("data/completion.json"), pg);
+  const lost = await pg.evaluate(() => ({ status: document.getElementById("status-engine").textContent, data: window.sonicPi.api.loaded }));
+  check("the server not reached as the editor first shows: the status line gives the runtime's load error, and the completion has no data",
+    /could not load/.test(lost.status) && lost.data === false && ["sonic_pi.js", "live-worker.js", "data/completion.json"].every((f) => refused.includes(f)), `${lost.status}; data ${lost.data}; refused ${refused.join(" ")}`);
+  await ctx.unroute("**/*");
+  // `sample ` typed, where a list opens: the data is fetched again, and the list opens once it has loaded
+  await pg.evaluate(() => { const ed = window.sonicPi.editor; ed.setCode(""); ed.view.focus(); });
+  await pg.keyboard.type("sample ");
+  const listed = await pg.waitForFunction(() => {
+    const ed = window.sonicPi.editor, tip = ed.view.root.querySelector(".cm-tooltip-autocomplete");
+    return ed.completionStatus() === "active" && !!tip && !tip.classList.contains("cm-tooltip-autocomplete-disabled") && !!tip.querySelector("li[aria-selected]");
+  }, null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
+  const first = await pg.evaluate(() => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete li[aria-selected]")?.textContent.trim() ?? null);
+  check("the server reached again: typing `sample ` fetches the completion's data, and the list opens", listed && /^:\w+/.test(first ?? ""), `listed ${listed}, first ${first}`);
+  // a Run: the runtime is loaded from the start (its module imported under another address, main.js
+  // needEngineModule), and the program plays
+  await pg.keyboard.press("Escape");
+  await pg.evaluate(() => window.sonicPi.editor.setCode('puts "back"'));
+  await pg.click("#btn-run");
+  const printed = await pg.waitForFunction(() => [...document.getElementById("log").shadowRoot.querySelectorAll(".log-line")].some((l) => l.textContent.trim().replace(/^"(.*)"$/s, "$1") === "back"), null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
+  const back = await pg.evaluate(() => ({ status: document.getElementById("status-engine").textContent, error: !document.getElementById("error-pane").hidden, worker: !!window.sonicPi.session?.bridge }));
+  check("…and a Run loads the runtime and plays", printed && back.status === "running" && !back.error, `printed ${printed}; ${JSON.stringify(back)}`);
+  check("the page throws no errors through the loss of its server and its return", errors.length === 0, errors.join("; "));
+  await ctx.close();
+};
 const cardChecks = async (browser) => {
   const { ctx, pg, errors } = await appPage(browser, { ...devices["iPhone 15"] });
   await openPane(pg, "docs");
@@ -1265,6 +1309,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (ONLY === "panes") { await paneChecks(browser); continue; }
     if (ONLY === "docs") { await docsChecks(browser); await insertDragChecks(browser); continue; }
     if (ONLY === "cards") { await cardChecks(browser); continue; }
+    if (ONLY === "server") { await lostServerChecks(browser); continue; }
     // ── the app ──
     const page = await browser.newPage({ ...HTTPS, viewport: { width: 1400, height: 900 } });
     page.setDefaultTimeout(HANG);   // its clicks, gotos and locators wait on the one hang guard
@@ -4848,6 +4893,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await docsChecks(browser);
     await insertDragChecks(browser);
     await cardChecks(browser);
+    await lostServerChecks(browser);
   } finally {
     await browser.close();
   }
