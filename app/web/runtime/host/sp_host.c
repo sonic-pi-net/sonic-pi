@@ -1102,14 +1102,29 @@ SP_EXPORT void sp_gc_when_idle(void) {
   if (mrb->exc) report_exception(mrb, "moving collection to idle time");
 }
 
-// One small step of collection. Returns 1 while there is more to do, 0 when the collector has caught up (or
-// sp_gc_when_idle was never called).
+// Whether the collector has work that is due: a collection under way, or one of mruby's two budgets spent since
+// the last one (the objects made, gc_debt; the bytes allocated, malloc_threshold). They are the budgets mruby
+// collects on when it collects as the program allocates.
+//
+// mrb_gc_scheduler_pending() alone is not the test: it is true as soon as anything at all has been allocated, so
+// a host that steps while it is true runs a whole collection after every tick. With collection in idle time
+// mruby's generational collector is off (mrb_gc_scheduler_driven), so every collection marks every object the
+// runtime has, and one after every tick takes as much processor time as the ticks do.
+static int gc_due(mrb_state *mrb) {
+  const mrb_gc *gc = &mrb->gc;
+  if (!mrb_gc_scheduler_pending(mrb)) return 0;
+  return gc->state != MRB_GC_STATE_ROOT || gc->gc_debt >= 0 ||
+         (gc->malloc_threshold > 0 && gc->malloc_increase >= gc->malloc_threshold);
+}
+
+// One small step of collection, if any is due (gc_due). Returns 1 while there is more to do, 0 when nothing is
+// due (or sp_gc_when_idle was never called).
 SP_EXPORT int sp_gc_step(void) {
   if (!current) return 0;
   mrb_state *mrb = current->mrb;
-  if (!mrb_gc_scheduler_pending(mrb)) return 0;
+  if (!gc_due(mrb)) return 0;
   mrb_gc_step(mrb);
-  return mrb_gc_scheduler_pending(mrb) ? 1 : 0;
+  return gc_due(mrb);
 }
 
 // How long the collector has interrupted the program's own work so far, in seconds: what a long pass is checked

@@ -7,8 +7,9 @@
 # a runtime which traps on an out-of-bounds read is replaced. Then builds and runs
 # runtime/host/sp_instances_check.c, which calls the sp_host.h functions directly, with no RuntimeHost. It runs one
 # runtime per thread on several threads and checks that each one traces and plays a live session exactly as it
-# does with no other threads running. Both programs link the host module's C and runtime/host/sp_module.c, as
-# native hosts do.
+# does with no other threads running. runtime/host/sp_collect_check.c checks when the collector runs in a host's
+# idle time. Every one of these programs links the host module's C and runtime/host/sp_module.c, as native hosts
+# do.
 #
 #   scripts/build-runtime.sh --native && scripts/check-runtime-host.sh
 #
@@ -51,6 +52,11 @@ SEAM="$OBJ/sp_module.o $OBJ/sp_module_rt.o $OBJ/sp_thread.o"
 # sp-reserve-check: sp_module_rt.c's wasm_rt_allocate_memory() traps when it cannot reserve a module's memory.
 "${CC:-cc}" -O1 $INC "$HOST/sp_reserve_check.c" "$OBJ/sp_module_rt.o" -lm -o "$OUT/sp-reserve-check$EXE"
 "$OUT/sp-reserve-check$EXE"
+
+# sp-collect-check: when the collector runs in a host's idle time (sp_gc_step).
+"${CC:-cc}" -pthread -O1 -I"$HOST" "$HOST/sp_collect_check.c" "$GEN"/sp_module_gen_*.o $SEAM "$OBJ/sp_host_none.o" \
+  -lm -o "$OUT/sp-collect-check$EXE"
+"$OUT/sp-collect-check$EXE" "$ROOT"
 
 # sp-instances-check links sp_host_none.o, so its runtimes have no file access.
 "${CC:-cc}" -pthread -O1 -I"$HOST" "$HOST/sp_instances_check.c" "$GEN"/sp_module_gen_*.o $SEAM "$OBJ/sp_host_none.o" \
