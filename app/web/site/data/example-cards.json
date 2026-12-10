@@ -15,27 +15,27 @@
       "examples": [
         {
           "title": "Drum Grid",
-          "code": "# Sixteen steps to the bar. A 1 plays, a 0 rests.\n\nkick  = [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0]\nsnare = [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0]\nhat   = [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,1]\n\nlive_loop :drums do\n  tick\n  sample :drum_heavy_kick, on: kick.look\n  sample :drum_snare_hard, amp: 0.7, on: snare.look\n  sample :drum_cymbal_closed, amp: 0.5, on: hat.look\n  sleep 0.25\nend\n"
+          "code": "# 1 plays, 0 rests\nkick  = [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0]\nsnare = [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0]\nhat   = [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,1]\n\nlive_loop :drums do\n  tick\n  sample :drum_heavy_kick, on: kick.look\n  sample :drum_snare_hard, amp: 0.7, on: snare.look\n  sample :drum_cymbal_closed, amp: 0.5, on: hat.look\n  sleep 0.25\nend\n"
         },
         {
           "title": "Break on the Beat",
-          "code": "# The amen break, stretched to fill one bar of the DAW's\n# tempo, cut into eight and played in a new order.\n\nlive_loop :break do\n  sample :loop_amen, beat_stretch: 4, num_slices: 8,\n         slice: [0, 1, 2, 3, 0, [1, 4, 8].choose, [6, 4, 8].choose, 7].tick\n  sleep 0.5\nend\n"
+          "code": "live_loop :break do\n  # Amen break in 8 slices\n  sample :loop_amen, beat_stretch: 4, num_slices: 8,\n         slice: [0, 1, 2, 3, 0, [1, 4, 8].choose, [6, 4, 8].choose, 7].tick\n  sleep 0.5\nend\n"
         },
         {
           "title": "Acid Line",
-          "code": "# A ring of notes, and a filter that opens over two bars.\n\nlive_loop :acid do\n  use_synth :tb303\n  play [:e1, :e2, :e1, :g1, :e1, :e2, :b1, :d2].tick,\n       release: 0.2, res: 0.9,\n       cutoff: (line 60, 120, steps: 32).look\n  sleep 0.25\nend\n"
+          "code": "live_loop :acid do\n  use_synth :tb303\n  # Open the filter over two bars\n  play [:e1, :e2, :e1, :g1, :e1, :e2, :b1, :d2].tick,\n       release: 0.2, res: 0.9,\n       cutoff: (line 60, 120, steps: 32).look\n  sleep 0.25\nend\n"
         },
         {
           "title": "Wobble Bass",
-          "code": "# One long note, and a filter that wobbles twice a bar.\n\nlive_loop :wobble do\n  with_fx :wobble, phase: 2, cutoff_min: 50, cutoff_max: 110 do\n    synth :dsaw, note: [:e1, :e1, :g1, :d1].tick,\n          sustain: 4, release: 0, detune: 0.2\n    sleep 4\n  end\nend\n"
+          "code": "live_loop :wobble do\n  # try changing the wobble's phase..\n  with_fx :wobble, phase: 2, cutoff_min: 50, cutoff_max: 110 do\n    synth :dsaw, note: [:e1, :e1, :g1, :d1].tick,\n          sustain: 4, release: 0, detune: 0.2\n    sleep 4\n  end\nend\n"
         },
         {
           "title": "Gliding Lead",
-          "code": "# One note that never stops: it slides to a new pitch every step.\n\nnotes = (scale :e2, :minor_pentatonic, num_octaves: 2).shuffle\n\nwith_fx :bitcrusher, bits: 10 do\n  live_loop :glide do\n    s = synth :dsaw, note: notes.look, sustain: 16, release: 0, note_slide: 0.08\n    64.times do\n      control s, note: notes.tick\n      sleep 0.25\n    end\n  end\nend\n"
+          "code": "notes = (scale :e2, :minor_pentatonic, num_octaves: 2).shuffle\n\nwith_fx :bitcrusher, bits: 10 do\n  live_loop :glide do\n    # One long note\n    s = synth :dsaw, note: notes.look, sustain: 16, release: 0, note_slide: 0.08\n    64.times do\n      # Slide to the next pitch\n      control s, note: notes.tick\n      sleep 0.25\n    end\n  end\nend\n"
         },
         {
           "title": "Same Tune Every Time",
-          "code": "# Random notes, but the seed makes them the same on every bar,\n# and in every bounce. Change the number for another tune.\n\nlive_loop :tune do\n  use_random_seed 679\n  use_synth :beep\n  with_fx :echo, phase: 0.75, mix: 0.4 do\n    16.times do\n      play (scale :e3, :minor_pentatonic).choose, release: 0.2,\n           pan: rrand(-0.7, 0.7)\n      sleep 0.25\n    end\n  end\nend\n"
+          "code": "live_loop :tune do\n  # Same seed, same tune - try another number\n  use_random_seed 679\n  use_synth :beep\n  with_fx :echo, phase: 0.75, mix: 0.4 do\n    16.times do\n      play (scale :e3, :minor_pentatonic).choose, release: 0.2,\n           pan: rrand(-0.7, 0.7)\n      sleep 0.25\n    end\n  end\nend\n"
         }
       ]
     },
@@ -44,15 +44,15 @@
       "examples": [
         {
           "title": "Riser",
-          "code": "# Plays once: four bars of noise and a saw climbing three octaves,\n# over a snare roll that doubles its speed every bar.\n# Then a crash and a boom, on the bar. Run it four bars before the drop.\n\nwith_fx :reverb, room: 0.9, mix: 0.5 do\n  noise = synth :noise, sustain: 16, release: 0,\n                amp: 0.1, amp_slide: 16, cutoff: 50, cutoff_slide: 16\n  control noise, amp: 0.8, cutoff: 130\n\n  saw = synth :dsaw, note: :e2, sustain: 16, release: 0, detune: 0.3,\n              amp: 0.1, amp_slide: 16, note_slide: 16, cutoff: 60, cutoff_slide: 16\n  control saw, note: :e5, amp: 0.6, cutoff: 120\n\n  [1, 0.5, 0.25, 0.125].each do |step|\n    (4 / step).times do\n      sample :drum_snare_hard, amp: (line 0.2, 1, steps: 60).tick\n      sleep step\n    end\n  end\nend\n\nsample :drum_splash_hard, amp: 1.5\nsample :bd_boom, amp: 3\n"
+          "code": "with_fx :reverb, room: 0.9, mix: 0.5 do\n  # Rising noise\n  noise = synth :noise, sustain: 16, release: 0,\n                amp: 0.1, amp_slide: 16, cutoff: 50, cutoff_slide: 16\n  control noise, amp: 0.8, cutoff: 130\n\n  # Rising saw\n  saw = synth :dsaw, note: :e2, sustain: 16, release: 0, detune: 0.3,\n              amp: 0.1, amp_slide: 16, note_slide: 16, cutoff: 60, cutoff_slide: 16\n  control saw, note: :e5, amp: 0.6, cutoff: 120\n\n  # Snare roll getting faster\n  [1, 0.5, 0.25, 0.125].each do |step|\n    (4 / step).times do\n      sample :drum_snare_hard, amp: (line 0.2, 1, steps: 60).tick\n      sleep step\n    end\n  end\nend\n\n# Crash!\nsample :drum_splash_hard, amp: 1.5\nsample :bd_boom, amp: 3\n"
         },
         {
           "title": "Snare Fill",
-          "code": "# Plays once: a bar of snares that tightens from eighths to a roll,\n# getting louder and higher as it goes. Then a crash and a kick, on the bar.\n\nsteps = (knit 0.5, 2, 0.25, 8, 0.125, 8)\n\nwith_fx :reverb, room: 0.6, mix: 0.3 do\n  with_fx :distortion, distort: 0.3 do\n    steps.each do |step|\n      tick\n      sample :drum_snare_hard,\n             amp: (line 0.6, 1.6, steps: 18).look,\n             rate: (line 0.8, 1.4, steps: 18).look\n      sleep step\n    end\n  end\nend\n\nsample :drum_splash_hard, amp: 1.5\nsample :drum_heavy_kick, amp: 2\n"
+          "code": "steps = (knit 0.5, 2, 0.25, 8, 0.125, 8)\n\nwith_fx :reverb, room: 0.6, mix: 0.3 do\n  with_fx :distortion, distort: 0.3 do\n    # Snares getting faster, louder and higher\n    steps.each do |step|\n      tick\n      sample :drum_snare_hard,\n             amp: (line 0.6, 1.6, steps: 18).look,\n             rate: (line 0.8, 1.4, steps: 18).look\n      sleep step\n    end\n  end\nend\n\nsample :drum_splash_hard, amp: 1.5\nsample :drum_heavy_kick, amp: 2\n"
         },
         {
           "title": "Bass Drop",
-          "code": "# Plays once: a boom and a crash, and a bass note that falls\n# an octave over two bars. Run it on the drop.\n\nsample :bd_boom, amp: 3\nsample :drum_splash_hard\n\nwith_fx :distortion, distort: 0.6 do\n  bass = synth :dsaw, note: :e2, sustain: 8, release: 0, detune: 0.2,\n               note_slide: 8, cutoff: 110, cutoff_slide: 8\n  control bass, note: :e1, cutoff: 60\n  sleep 8\nend\n"
+          "code": "sample :bd_boom, amp: 3\nsample :drum_splash_hard\n\nwith_fx :distortion, distort: 0.6 do\n  # Bass falling an octave\n  bass = synth :dsaw, note: :e2, sustain: 8, release: 0, detune: 0.2,\n               note_slide: 8, cutoff: 110, cutoff_slide: 8\n  control bass, note: :e1, cutoff: 60\n  sleep 8\nend\n"
         }
       ]
     },
@@ -61,15 +61,15 @@
       "examples": [
         {
           "title": "Drums, Bass, Lead",
-          "code": "# Three loops, all on the DAW's beat. Change one and press Run:\n# it joins in while the others play on.\n\nlive_loop :drums do\n  sample :bd_haus, amp: 1.5, lpf: 110\n  sample :drum_snare_hard, amp: 0.6, on: [0, 1].tick\n  sleep 0.5\n  sample :drum_cymbal_closed, amp: 0.4\n  sleep 0.5\nend\n\nlive_loop :bass do\n  use_synth :tb303\n  play [:e1, :r, :e1, :e2, :r, :e1, :g1, :r].tick,\n       release: 0.25, cutoff: 80, res: 0.8, amp: 0.8\n  sleep 0.25\nend\n\nwith_fx :echo, phase: 0.75, mix: 0.3 do\n  live_loop :lead do\n    use_random_seed 4\n    use_synth :blade\n    8.times do\n      play (scale :e4, :minor_pentatonic).choose,\n           release: 0.4, amp: 0.7, on: [1, 1, 0, 1].tick\n      sleep 0.5\n    end\n  end\nend\n"
+          "code": "live_loop :drums do\n  sample :bd_haus, amp: 1.5, lpf: 110\n  sample :drum_snare_hard, amp: 0.6, on: [0, 1].tick\n  sleep 0.5\n  sample :drum_cymbal_closed, amp: 0.4\n  sleep 0.5\nend\n\nlive_loop :bass do\n  use_synth :tb303\n  play [:e1, :r, :e1, :e2, :r, :e1, :g1, :r].tick,\n       release: 0.25, cutoff: 80, res: 0.8, amp: 0.8\n  sleep 0.25\nend\n\nwith_fx :echo, phase: 0.75, mix: 0.3 do\n  live_loop :lead do\n    use_random_seed 4\n    use_synth :blade\n    8.times do\n      play (scale :e4, :minor_pentatonic).choose,\n           release: 0.4, amp: 0.7, on: [1, 1, 0, 1].tick\n      sleep 0.5\n    end\n  end\nend\n"
         },
         {
           "title": "MIDI to a Track",
-          "code": "# Sends notes to another instrument in your DAW.\n# Put a Sonic Pi Tap on that instrument's track to hear them.\n\nlive_loop :notes do\n  midi (scale :c3, :minor_pentatonic).tick, sustain: 0.2\n  sleep 0.5\nend\n"
+          "code": "live_loop :notes do\n  # Send notes to another track in your DAW\n  midi (scale :c3, :minor_pentatonic).tick, sustain: 0.2\n  sleep 0.5\nend\n"
         },
         {
           "title": "One Bar, Once",
-          "code": "# No loop: this plays one bar and stops.\n# Arm it to start with your DAW's transport.\n\nuse_synth :pluck\nplay_pattern_timed [:e3, :g3, :b3, :d4, :e4, :d4, :b3, :g3], 0.5, release: 1\n"
+          "code": "use_synth :pluck\nplay_pattern_timed [:e3, :g3, :b3, :d4, :e4, :d4, :b3, :g3], 0.5, release: 1\n"
         }
       ]
     },
