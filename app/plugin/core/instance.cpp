@@ -60,6 +60,9 @@ constexpr const char* MIDI_IN = "/clockwork/midi/in/";
 // A game controller: what it did, and the controllers there are, as the engine says them.
 constexpr const char* PAD_IN = "/clockwork/gamepad/in/";
 constexpr const char* PAD_DEVICES = "/clockwork/gamepad/devices";
+// The question a run waits on, and its answer: has the engine's clock settled (RuntimeHost::Deps::askSettled).
+constexpr const char* SETTLED_WAIT = "/clockwork/clock/settled/wait";
+constexpr const char* SETTLED_REPLY = "/clockwork/clock/settled/wait.reply";
 constexpr double STOP_FADE = 1.0;      // seconds a Stop fades over (Scheduler#silence), as the desktop's
 // How far ahead of its time a sound is handed to the engine: the host's largest buffer and AHEAD_MARGIN, AHEAD_LEAST
 // at the least. The language thread is woken as the host renders, so a buffer's length can pass before it runs; the
@@ -424,6 +427,8 @@ struct SpInstance final : AssetLoader
     // render thread when offline. sendsDroppedShown is the count the last error gave, and sendsDroppedShownAt is the
     // audio time of that error (now()), or less than 0 before the first.
     uint32_t sendsDropped = 0, sendsDroppedShown = 0;
+    // The id of the question the runtime last asked about the clock (Deps::askSettled): a refusal names no id.
+    std::atomic<int> settleAsked{ 0 };
     double sendsDroppedShownAt = -1.0;
 
     // What an editor that opens later is told of what came before it (sp_instance_earlier): the Log pane's lines and
@@ -841,6 +846,11 @@ struct SpInstance final : AssetLoader
         deps.stepped = offline();   // offline, render moves the runtime's time (sp_instance_render)
         deps.engineReportsNodes = true;   // heard() passes them in: a sound is over when the engine reports its end
         deps.send = [this](const std::vector<uint8_t>& b) { engine.send(b); };
+        // A run waits for the engine to say its clock has settled (heard: SETTLED_WAIT).
+        deps.askSettled = [this](int ask) {
+            settleAsked.store(ask, std::memory_order_relaxed);
+            engine.send(osc::Message(SETTLED_WAIT).add(osc::Value::int32(ask)));
+        };
         deps.loader = this;
         deps.record = [this](const osc::Message& m) { record(m); };
         // what the runtime asks of its host, as the web's page hears it (main.js host): its tab in the System log
@@ -1219,6 +1229,14 @@ struct SpInstance final : AssetLoader
                 runtime.nodeEvent(*report, int(m.intArg(0)), double(ntp) / 4294967296.0);
             else if (m.address == "/clockwork/clock/notify/tempo" || m.address == "/clockwork/clock/notify/transport")
                 timelineMoved();
+            // The answer a run waits on (RuntimeHost::Deps::askSettled): the clock has settled. An engine that
+            // refuses the question has no answer to wait for, so its refusal starts the run too.
+            else if (m.address == SETTLED_REPLY) runtime.clockSettled(int(m.intArg(0)));
+            else if ((m.address == "/clockwork/clock/unsupported" || m.address == "/clockwork/error") && m.strArg(0) == SETTLED_WAIT)
+            {
+                runtime.clockSettled(settleAsked.load(std::memory_order_relaxed));
+                engineLine(m.address + " " + m.strArg(0) + " " + m.strArg(1));
+            }
             else if (m.address.rfind(MIDI_IN, 0) == 0) midiIn(m);
             else if (m.address.rfind(PAD_IN, 0) == 0 || m.address == PAD_DEVICES) padIn(m);
             else if (m.address == "/clockwork/error" && m.strArg(1) == "ring full")

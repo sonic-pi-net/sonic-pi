@@ -79,6 +79,9 @@ struct Host final : AssetLoader
     std::atomic<long> tables{ 0 };                        // how many times Deps::ticked has been called
     bool steadySet = false;                               // true: Deps::steady returns `steady` instead of the wall clock
     std::atomic<double> steady{ 0.0 };                    // seconds
+    bool asksSettled = false;                             // true: Deps::askSettled is set, and counts here
+    std::atomic<int> asks{ 0 };                           // how many times Deps::askSettled has been called
+    std::atomic<int> lastAsk{ 0 };                        // the number the last call gave
     RuntimeHost runtime;
 
     void loadSynthDef(const std::string&) override {}
@@ -109,6 +112,7 @@ struct Host final : AssetLoader
         deps.loader = this;
         deps.ticked = [this] { tables++; };
         if (steadySet) deps.steady = [this] { return steady.load(); };
+        if (asksSettled) deps.askSettled = [this](int ask) { lastAsk = ask; asks++; };
         deps.send = [this](const std::vector<uint8_t>& bytes) {
             osc::Packet p;
             if (!osc::decode(bytes.data(), bytes.size(), p)) return;
@@ -851,6 +855,106 @@ int main(int argc, char** argv)
                       std::to_string(held) + " calls after " + std::to_string(notes()) + " notes");
                 check("live: the held table change is passed on once TABLE_SPACING has ended, and only once",
                       passedOn && after == 2, std::to_string(after) + " calls");
+            }
+        }
+        // A run waits for the engine's clock to settle (Deps::askSettled, clockSettled). The engine moves its clock
+        // once, some blocks after it is anchored, and a run that takes its time before the move has every sound
+        // after it off by the move. Nothing here waits on a clock: each step ends with a command the runtime's
+        // thread answers, so the thread has carried out everything posted before it.
+        {
+            Host held;
+            held.live = true;
+            held.steadySet = true;
+            held.asksSettled = true;
+            held.clock = kSteppedFrom;
+            std::string why;
+            if (!held.start(etc, &why)) check("a live runtime starts for the settle check", false, why);
+            else
+            {
+                const auto carriedOut = [&] {
+                    std::promise<void> ran;
+                    held.runtime.post([&ran] { ran.set_value(); });
+                    ran.get_future().wait();
+                };
+                const auto timesOfNote = [&](int note) {
+                    std::vector<double> at;
+                    std::lock_guard<std::mutex> lk(held.mutex);
+                    for (const auto& [time, m] : held.timed)
+                        if (m.address == "/s_new" && opt(m, "note") == note) at.push_back(time);
+                    return at;
+                };
+                std::vector<int> jobs;   // each run's job, in the order the runs were answered (the runtime's thread)
+                const auto job = [&jobs](int id) { jobs.push_back(id); };
+
+                held.runtime.run("play 60\n", 0, job);
+                held.runtime.run("play 62\n", 0, job);
+                carriedOut();
+                check("settle: a run asks for the clock's settle once, and neither it nor a run behind it has started",
+                      held.asks.load() == 1 && jobs.empty() && timesOfNote(60).empty() && timesOfNote(62).empty(),
+                      std::to_string(held.asks.load()) + " asks, " + std::to_string(jobs.size()) + " runs answered");
+
+                held.runtime.clockSettled(held.lastAsk.load() + 1);
+                carriedOut();
+                check("settle: an answer to another ask starts nothing", jobs.empty() && timesOfNote(60).empty());
+
+                // the clock is half a second on by the time it settles: the runs count from there
+                held.clock = kSteppedFrom + 0.5;
+                held.runtime.clockSettled(held.lastAsk.load());
+                carriedOut();
+                const auto first = timesOfNote(60), second = timesOfNote(62);
+                check("settle: the answer starts both runs in the order they came, from the clock's time at the answer",
+                      jobs.size() == 2 && jobs[0] >= 0 && jobs[1] > jobs[0] && first.size() == 1 && second.size() == 1
+                          && first[0] >= kSteppedFrom + 0.5 && second[0] >= kSteppedFrom + 0.5,
+                      std::to_string(jobs.size()) + " runs answered; " + listed(first) + "| " + listed(second));
+
+                // a run the host gives a time (its transport started then) is not held: what was due is sent at once
+                const int asksBefore = held.asks.load();
+                held.runtime.run("play 64\n", 0, job, kSteppedFrom + 0.5);
+                carriedOut();
+                check("settle: a run with a time of its own starts at once and asks nothing",
+                      jobs.size() == 3 && timesOfNote(64).size() == 1 && held.asks.load() == asksBefore);
+
+                // a Stop while a run waits: the run never starts, and is answered as one that did not
+                held.runtime.run("play 65\n", 0, job);
+                carriedOut();
+                const int stoppedAsk = held.lastAsk.load();
+                held.runtime.stopAll(nullptr);
+                held.runtime.clockSettled(stoppedAsk);
+                carriedOut();
+                check("settle: a Stop drops a run that is waiting, answered -1, and the settle's answer starts nothing",
+                      jobs.size() == 4 && jobs[3] == -1 && timesOfNote(65).empty() && held.asks.load() == asksBefore + 1);
+
+                // no answer at all (an engine that renders nothing, or does not know the question): the run starts
+                // once SETTLE_WAIT of Deps::steady has gone, and not before
+                held.runtime.run("play 67\n", 0, job);
+                carriedOut();
+                held.steady = RuntimeHost::SETTLE_WAIT / 2;
+                carriedOut();
+                const bool waiting = jobs.size() == 4 && timesOfNote(67).empty();
+                held.steady = RuntimeHost::SETTLE_WAIT;
+                carriedOut();   // wakes the thread, which starts the run before it carries this out
+                carriedOut();
+                check("settle: with no answer the run starts once SETTLE_WAIT has gone, and not before",
+                      waiting && jobs.size() == 5 && jobs[4] >= 0 && timesOfNote(67).size() == 1,
+                      std::to_string(jobs.size()) + " runs answered");
+// stepped, the clock is the count of what has been rendered, which no settle moves: nothing waits
+Host offline;
+offline.asksSettled = true;
+offline.steppedFrom = kSteppedFrom;
+if (!offline.start(etc, &why)) check("a stepped runtime starts for the settle check", false, why);
+else
+{
+    int started = -2;
+    offline.runtime.run("play 69\n", 0, [&started](int id) { started = id; });
+    offline.runtime.advanceTo(kSteppedFrom);
+    offline.runtime.stop();
+    check("settle: stepped, a run starts at once and asks nothing", started >= 0 && offline.asks.load() == 0,
+          "job " + std::to_string(started) + ", " + std::to_string(offline.asks.load()) + " asks");
+}
+                held.runtime.stop();
+                std::string errors;
+                for (const auto& e : held.errors) errors += e;
+                check("settle: none of these runs raised an error", errors.empty(), errors);
             }
         }
         {

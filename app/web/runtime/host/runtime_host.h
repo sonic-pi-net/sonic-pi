@@ -108,6 +108,13 @@ public:
         // host with no engine: a sound is then over at the end the runtime works out from its envelope.
         bool engineReportsNodes = false;
         std::function<void(const std::vector<uint8_t>&)> send;          // a sound's bundle, for the engine
+        // Asks the engine to say when its clock has settled (/clockwork/clock/settled/wait, with `ask` as the
+        // question's id); the host passes the answer in with clockSettled(ask). The engine moves its clock once, some
+        // blocks after it is anchored (its first block, a new device, the audio back), and a run that took its time
+        // before the move would have every sound after it off by the move. So a run waits for the answer, and
+        // starts all the same when none has come in SETTLE_WAIT. Unset (a host with no engine), stepped, or for a
+        // run given a time of its own: the run starts at once.
+        std::function<void(int ask)> askSettled;
         AssetLoader* loader = nullptr;
         std::function<void(const osc::Message&)> record;                // a record for the GUI (/sonic-pi/<kind>)
         std::function<void(const std::string&, int, const std::string&)> host;   // the runtime's load words
@@ -195,6 +202,13 @@ public:
     // that id and sends nothing.
     enum class NodeReport { Go, End, On, Off, Move, Refused };
     void nodeEvent(NodeReport report, int id, double at);
+    // The engine's answer to Deps::askSettled(ask): its clock has settled, or it cannot say (an engine that does not
+    // know the question). The runs waiting on it start.
+    void clockSettled(int ask);
+    // The longest a run waits for that answer, in Deps::steady seconds. Longer than a settle takes with the largest
+    // buffers a host uses (64 blocks of 4096 frames at 44.1 kHz is 6 s), so it ends only a wait nothing will answer:
+    // an engine whose host renders nothing, or one that was replaced with the question in it.
+    static constexpr double SETTLE_WAIT = 10.0;
     // The loader's word: what it was asked for has loaded, or could not.
     void bufferLoaded(int bufnum, bool ok);
     void synthdefLoaded(const std::string& name, bool ok);
@@ -265,6 +279,20 @@ private:
     void threadMain(std::promise<std::string>* booted);
     bool replaceStopped();
     void doRun(const std::string& code, int group, std::function<void(int)> reply, std::optional<double> at = std::nullopt);
+    void startRun(const std::string& code, int group, const std::function<void(int)>& reply, std::optional<double> at);
+    // The runs waiting for the clock to settle (Deps::askSettled), in the order they came.
+    struct HeldRun
+    {
+        std::string code;
+        int group;
+        std::function<void(int)> reply;
+    };
+    std::vector<HeldRun> m_held;
+    int m_settleAsk = 0;        // the id of the question the held runs wait on: an answer to an earlier one starts nothing
+    double m_heldSince = 0.0;   // steady() when the first of them was held
+    void startHeld();
+    void dropHeld(const std::function<bool(const HeldRun&)>& which);
+    bool settleWaitEnded() const;
     void tick();
     double now() const;
     void runDue(double until);

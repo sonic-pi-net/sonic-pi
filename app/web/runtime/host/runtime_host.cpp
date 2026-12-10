@@ -466,6 +466,12 @@ void RuntimeHost::threadMain(std::promise<std::string>* booted)
             endsReported();
             replaceStopped();
         }
+        // Runs still waiting for the clock's settle after SETTLE_WAIT start without it.
+        if (settleWaitEnded())
+        {
+            startHeld();
+            replaceStopped();
+        }
         // The tick that is due, by the engine's clock. Looked at here as well as in timeMoved: the clock may have
         // passed a wake time in the moment before it was armed.
         if (!m_deps.stepped && m_deps.now && m_deps.now() >= m_wakeAt.load())
@@ -496,12 +502,17 @@ void RuntimeHost::threadMain(std::promise<std::string>* booted)
         while (!m_wake.try_acquire())
         {
             if (m_tableHeld && tableSpacingEnded()) break;
+            if (settleWaitEnded()) break;
             if (sp_gc_step()) continue;
             if (replaceStopped()) break;   // sp_gc_step() can trap the module too
             // With a table change held, wait only until TABLE_SPACING ends: if the host has stopped rendering, no
             // timeMoved() call arrives to wake this thread.
-            if (m_tableHeld)
-                (void)m_wake.try_acquire_for(std::chrono::duration<double>(TABLE_SPACING - (steady() - *m_tableSentAt)));
+            // The same for runs held for the clock's settle: its answer is the engine's, and so never comes then.
+            double wait = NEVER;
+            if (m_tableHeld) wait = TABLE_SPACING - (steady() - *m_tableSentAt);
+            if (!m_held.empty()) wait = std::min(wait, SETTLE_WAIT - (steady() - m_heldSince));
+            if (wait < NEVER)
+                (void)m_wake.try_acquire_for(std::chrono::duration<double>(wait));
             else
                 m_wake.acquire();
             break;
@@ -521,6 +532,52 @@ void RuntimeHost::run(std::string code, int group, std::function<void(int)> repl
 void RuntimeHost::doRun(const std::string& code, int group, std::function<void(int)> reply, std::optional<double> at)
 {
     preload(code);
+    // A run with a time of its own is on the host's timeline, and what was due before now goes out at once: held
+    // for the settle it would only be later. Stepped, the clock is the count of what has been rendered, which no
+    // settle moves. Any other run counts from the engine's clock, so from one that has settled.
+    if (at || m_deps.stepped || !m_deps.askSettled)
+    {
+        startRun(code, group, reply, at);
+        return;
+    }
+    m_held.push_back({ code, group, std::move(reply) });
+    if (m_held.size() > 1) return;   // the question is asked already: its answer is for every run waiting
+    m_heldSince = steady();
+    m_deps.askSettled(++m_settleAsk);
+}
+
+void RuntimeHost::clockSettled(int ask)
+{
+    post([this, ask] {
+        if (ask == m_settleAsk) startHeld();
+    });
+}
+
+bool RuntimeHost::settleWaitEnded() const
+{
+    return !m_held.empty() && steady() - m_heldSince >= SETTLE_WAIT;
+}
+
+void RuntimeHost::startHeld()
+{
+    // taken first: a run that traps the runtime must not be started again by the next look at the list
+    const std::vector<HeldRun> held = std::move(m_held);
+    m_held.clear();
+    for (const auto& run : held) startRun(run.code, run.group, run.reply, std::nullopt);
+}
+
+// The held runs that `which` picks never start: each is answered as a run that did not (-1).
+void RuntimeHost::dropHeld(const std::function<bool(const HeldRun&)>& which)
+{
+    std::erase_if(m_held, [&](const HeldRun& run) {
+        if (!which(run)) return false;
+        if (run.reply) run.reply(-1);
+        return true;
+    });
+}
+
+void RuntimeHost::startRun(const std::string& code, int group, const std::function<void(int)>& reply, std::optional<double> at)
+{
     // The runtime starts a run its lead after the time given (Scheduler#lead, for a warp below 0): a time the host
     // names is the run's own, so the lead comes off it here.
     const double now = at ? std::min(*at, this->now()) - m_lead : this->now();
@@ -588,6 +645,7 @@ void RuntimeHost::stopAll(std::function<void()> done)
     post([this, done = std::move(done)] {
         disarm();
         m_expectedWake.reset();
+        dropHeld([](const HeldRun&) { return true; });
         sp_stop_all();
         // The sounds the queue held never go. Its structure does (the studio, a run's groups and mixer): the
         // runtime has them down as made, and the Stop's fade names them.
@@ -643,6 +701,8 @@ void RuntimeHost::stopRun(int job, double fade)
 void RuntimeHost::stopGroup(int group, double fade)
 {
     post([this, group, fade] {
+        // a held run in a group under this one is not found here (the nesting is the runtime's): it starts
+        dropHeld([group](const HeldRun& run) { return run.group == group; });
         sp_stop_group(group, fade, now());
         drain();
         tableMoved();
