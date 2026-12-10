@@ -936,7 +936,8 @@ const editorPrefs = { autoIndent: store.get("sp-auto-indent-on-run", true) };
 // native's flash settings: the code a sound came from washed as it plays, a dot by its number, and how strongly the
 // wash lies (settingswidget.cpp; flash.js)
 const flashPrefs = { code: store.get("sp-flash-code", true), gutter: store.get("sp-flash-gutter", true), brightness: store.get("sp-flash-brightness", FLASH_BRIGHTNESS), fade: store.get("sp-flash-fade", FLASH_FADE.ms),
-  border: store.get("sp-flash-run-border", true), glow: store.get("sp-flash-run-glow", false) };
+  border: store.get("sp-flash-run-border", true), glow: store.get("sp-flash-run-glow", false),
+  look: store.get("sp-flash-look", true) };   // the element a written list gives, lit where it is written (lookAt)
 theme.setFlashBrightness(flashPrefs.brightness);
 editor.setFlashFade(flashPrefs.fade);
 editor.setRunFlash(flashPrefs);
@@ -1542,10 +1543,11 @@ function flashLine(r, deck) {
 }
 
 // An element a written list gave (scheduler.rb record_look), lit where the list is written as its thread reaches
-// that moment: in the editor, or on the card whose run it is. With the code flash, and off with Reduce animations.
+// that moment: in the editor, or on the card whose run it is. A preference (Flash list elements), which needs the
+// code flash; off with Reduce animations.
 let looksStopped = 0;   // the Stops so far: a look waiting from before one lights nothing
 function lookAt(r, deck) {
-  if (motionPrefs.reduce || !flashPrefs.code) return;
+  if (motionPrefs.reduce || !flashPrefs.code || !flashPrefs.look) return;
   const buffer = deck ? null : jobBuffer.get(r.job) ?? startingBuffer;
   if (!deck && (buffer == null || buffer !== editor.active)) return;
   const ran = deck ? null : jobRan.get(r.job) ?? startingRan, stopped = looksStopped;
@@ -3189,7 +3191,11 @@ function buildPrefs() {
   box.appendChild(toggle("Scrolling live loop scopes", loopScopePrefs.scroll, (on) => { loopScopePrefs.scroll = on; store.set("sp-loop-scope-scroll", on); }, "When enabled, live loop scopes scroll like a strip chart.", "pref-loop-scroll"));
   // the code's flashes: as it plays, and as it is run (Run, and a card's Play)
   h("Flash");
-  box.appendChild(toggle("Flash code on sound trigger", flashPrefs.code, (on) => { flashPrefs.code = on; store.set("sp-flash-code", on); }, "When enabled, the code that triggers a sound flashes.", "pref-flash-code"));
+  // a list's element is lit with the code flash, so it has nothing to do without it
+  const lookRow = toggle("Flash list elements", flashPrefs.look, (on) => { flashPrefs.look = on; store.set("sp-flash-look", on); if (!on) clearLooks(); }, "When enabled, the element a list gives is lit in the code.", "pref-flash-look");
+  lookRow.firstChild.disabled = !flashPrefs.code;
+  box.appendChild(toggle("Flash code on sound trigger", flashPrefs.code, (on) => { flashPrefs.code = on; store.set("sp-flash-code", on); lookRow.firstChild.disabled = !on; }, "When enabled, the code that triggers a sound flashes.", "pref-flash-code"));
+  box.appendChild(lookRow);
   box.appendChild(toggle("Flash gutter on sound trigger", flashPrefs.gutter, (on) => { flashPrefs.gutter = on; store.set("sp-flash-gutter", on); $("editor-mount").classList.toggle("flash-dots", on); }, "When enabled, a dot flashes next to the line that triggers a sound.", "pref-flash-gutter"));
   box.appendChild(slider("Flash brightness", { min: 5, max: 100, value: flashPrefs.brightness, format: (v) => `${v}%`, tip: "Drag or scroll to change how bright the code flash is.", onInput: (v) => { flashPrefs.brightness = v; store.set("sp-flash-brightness", v); theme.setFlashBrightness(v); } }));
   box.appendChild(slider("Flash fade", { min: FLASH_FADE.least, max: FLASH_FADE.most, step: FLASH_FADE.step, value: flashPrefs.fade, format: (v) => `${v} ms`, tip: "Drag or scroll to change how long the code flash takes to fade.", onInput: (v) => { flashPrefs.fade = v; store.set("sp-flash-fade", v); editor.setFlashFade(v); } }));
