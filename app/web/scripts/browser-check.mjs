@@ -2185,11 +2185,22 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         ed.setFlashFade(fade);
         window.__changes = 0;
         window.__changeWatch = new MutationObserver((records) => { window.__changes += records.length; });
+        // each fade as the page starts it, kept by its element. The clock here holds timers and frames but not the
+        // animations' own timeline, which runs on in real time: a fade is over there 700 ms of real time after it
+        // starts, and getAnimations() no longer lists it, however little of this clock has passed (WebKit, 2026-12-10)
+        window.__fades = new Map();
+        const animate = Element.prototype.animate;
+        Element.prototype.animate = function (...args) {
+          const fade = animate.apply(this, args);
+          window.__fades.set(this, [...(window.__fades.get(this) ?? []), fade]);
+          return fade;
+        };
         window.__hit = performance.now();
         ed.flashLines(new Map([[1, "block"], [2, "sound"], [5, "block"]]), { wash: true, dot: true });
       }, FADE);
       // one frame's look: ms since the hit, the lines washed and dotted, and on the first frame lit, each wash and dot's
-      // fades and whether each wash lies behind just its code; the editor watched for changes from that frame on
+      // fades (those it was given and still has: not cancelled) and whether each wash lies behind just its code; the
+      // editor watched for changes from that frame on
       const look = () => fp.evaluate(() => {
         const ed = window.sonicPi.editor, root = document.querySelector("#editor-mount").shadowRoot;
         const at = Math.round(performance.now() - window.__hit);
@@ -2199,7 +2210,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         if (washes.length && !window.__watching) {
           window.__watching = true;
           window.__changeWatch.observe(ed.view.dom, { subtree: true, childList: true, attributes: true, characterData: true });
-          out.fades = [...washes, ...dots].map((el) => el.getAnimations().map((a) => ({ of: [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((p) => !["offset", "computedOffset", "easing", "composite"].includes(p)).join(), ms: a.effect.getTiming().duration, from: a.startTime - window.__hit })));
+          out.fades = [...washes, ...dots].map((el) => (window.__fades.get(el) ?? []).filter((a) => a.playState !== "idle").map((a) => ({   // idle: cancelled
+             of: [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((p) => !["offset", "computedOffset", "easing", "composite"].includes(p)).join(), ms: a.effect.getTiming().duration, from: a.startTime - window.__hit })));
           out.hugs = washes.every((w) => {
             const line = ed.view.state.doc.line(Number(w.dataset.line)), text = line.text, from = text.search(/\S/), to = text.trimEnd().length;
             const a = ed.view.coordsAtPos(line.from + from), b = ed.view.coordsAtPos(line.from + to), r = w.getBoundingClientRect();
