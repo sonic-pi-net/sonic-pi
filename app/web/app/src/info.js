@@ -502,7 +502,7 @@ export function createInfo(card, hooks) {
     },
     // every page's live cards: a card playing on a page left behind still hears the session
     runs: (live) => all().forEach((m) => m.runs(live)),
-    error: (r) => all().forEach((m) => m.error(r)),
+    error: (r, explain) => all().forEach((m) => m.error(r, explain)),
     release: (job) => all().forEach((m) => m.release(job)),
     flash: (job, line) => all().forEach((m) => m.flash(job, line)),
     look: (job, look) => all().forEach((m) => m.look(job, look)),

@@ -11,6 +11,8 @@ import { decode } from "../../web/osc.js";
 import { LiveCore, retime, nodeReport, clockSettled } from "../../web/live-core.js";
 import { createRecordReader } from "../../web/gui-stream.js";
 import { lookSpan } from "../src/look-spans.js";
+import { createDeck, wrapped } from "../src/ui/deck.js";
+import { explainRecord, makeKnown } from "../src/friendly.js";
 import { flacInfo } from "../../scripts/lib/flac-info.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -648,4 +650,46 @@ test("clockSettled() resolves at once for an engine with no clock to ask: a stan
 
 test("clockSettled() resolves when the engine gives no answer, so the run still starts", async () => {
   await clockSettled({ clock: { settled: () => Promise.reject(new Error("Timeout waiting for /clockwork/clock/settled/wait.reply")) } });
+});
+
+// deck.error() (ui/deck.js) with error records from the real runtime. cardFooter runs `code` through wrapped(), as
+// main.js play() does, and returns the text the deck passed to card.setError (null if it never called it).
+async function cardFooter(code, seconds = 0, edit = null) {
+  const records = [];
+  const { core, advance } = await session(slowLoader({ has: () => true, add() {} }), records);
+  let footer = null, text = code;
+  const card = { key: "card", code: () => text, job: null, el: { querySelector: () => ({ textContent: footer ?? "" }) },
+    setError(m) { footer = m; }, setBooting() {}, setPlaying() {}, clearOutput() {} };
+  const deck = createDeck({ play: (c, { scopeSlot }) => core.run(wrapped(c, scopeSlot)), stopRun() {} });
+  deck.add(card);
+  const known = makeKnown({});
+  const sendErrors = () => { for (const r of records.splice(0)) if (r.kind === "error") deck.error(r, (rec, at) => explainRecord(rec, at, known)); };
+  const run = card.onRun();
+  sendErrors();   // a syntax error record arrives before core.run resolves: deck.error keeps it until play() has the job
+  await run;
+  if (edit != null) text = edit;
+  for (let t = 0; t < seconds; t += 0.05) { advance(0.05); core.tick(); sendErrors(); }
+  core.stop();
+  return footer;
+}
+
+test("card footer shows friendly.js text and line 2 for a missing comma in a ring on line 2", { skip, timeout: 10000 }, async () => {
+  const footer = await cardFooter("use_bpm 60\nnotes = (ring :d4, :a4 :f4, :c5)\nplay notes.tick");
+  assert.equal(footer, "Two values in a row need a comma between them: add a , before :f4. (line 2)");
+});
+
+test("card footer shows line 3 for a runtime error on the card's line 3", { skip, timeout: 10000 }, async () => {
+  assert.equal(await cardFooter("use_bpm 60\nsleep 0.1\nplay :zz", 0.5), ":zz isn't a note Sonic Pi knows. (line 3)");
+});
+
+test("card footer uses the code the run was given, not the card's code after an edit", { skip, timeout: 10000 }, async () => {
+  assert.equal(await cardFooter("sleep 0.1\nplay :zz", 0.5, "play 60"), ":zz isn't a note Sonic Pi knows. (line 2)", "line 2 is in the code that ran, not in the edited one-line card");
+});
+
+test("card footer adds no (line N) when the headline already has a line number", { skip, timeout: 10000 }, async () => {
+  assert.equal(await cardFooter("live_loop :a do\n  play 60\n  sleep 1"), "live_loop :a on line 1 has no end to finish it.");
+});
+
+test("card footer stays empty when the run has no error", { skip, timeout: 10000 }, async () => {
+  assert.equal(await cardFooter("play 60\nsleep 0.1\nplay 62", 0.5), null);
 });

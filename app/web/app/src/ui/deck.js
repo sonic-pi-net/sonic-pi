@@ -10,11 +10,17 @@
 //
 //   const deck = createDeck({ play, stopRun, scopeFrame }, host);
 //   deck.add(card);            // and deck.detach() before the cards are replaced: a playing one is adopted back by its key
-//   deck.runs(live); deck.error(r); deck.flash(job, line); deck.record(r); deck.release(job); deck.owns(job)   // from the session (main.js)
+//   deck.runs(live); deck.error(r, explain); deck.flash(job, line); deck.record(r); deck.release(job); deck.owns(job)   // from the session (main.js)
 const SLOTS = 8;   // scope slots the cards share, below the live loops' (10 up), as native's cards have
-// A card's program runs wrapped in a with_fx :scope_out line (main.js play, for the card's own slot), so the
-// runtime's line numbers stand one above the card's: the wrap's line comes off before a line is shown
+// wrapped() puts a card's code inside with_fx :scope_out, so the card's rings draw only that card's sound. Leading
+// use_real_time and use_debug false lines stay above the with_fx line: the scope_out is created 0.5 s ahead
+// (sched-ahead) and would delay a live synth's notes by that long. Every other line of the card runs WRAP_LINES
+// below its line number in the card, so the deck subtracts WRAP_LINES from the lines in flash, look and error records.
 const WRAP_LINES = 1;
+export function wrapped(code, scopeSlot) {
+  const head = /^(?:(?:use_real_time|use_debug false)\n)+/.exec(code)?.[0] ?? "";
+  return `${head}with_fx :scope_out, scope_num: ${scopeSlot} do\n${code.slice(head.length)}\nend\n`;
+}
 const FADE = 0.25;   // seconds a card's stop takes to turn its sounds down
 
 /**
@@ -23,8 +29,8 @@ const FADE = 0.25;   // seconds a card's stop takes to turn its sounds down
  */
 export function createDeck(hooks, host = null) {
   const cards = [];
-  let playing = null;     // { card, key, jobs: Set of the runs started (the card's to stop, and a record's card), last, slot, starting: runs whose head is going }
-  let lastError = null;   // an error that came before its card's play returned
+  let playing = null;     // { card, key, jobs: Map from the job of each run the card started to the code that run was given, last, slot, starting: runs whose head is going }
+  let lastError = null;   // [record, explain] for an error record that arrived before hooks.play returned its job
   let nextSlot = 0;
 
   const readFrame = () => (playing ? hooks.scopeFrame?.(playing.slot, 1024) ?? null : null);
@@ -35,10 +41,11 @@ export function createDeck(hooks, host = null) {
     card.setError(null);
     card.setBooting(true);
     if (!playing) card.clearOutput?.();   // a run from rest starts a fresh page of output; a run again adds to it
-    const g = playing ?? (playing = { card, key: card.key, jobs: new Set(), last: null, slot: 1 + (nextSlot++ % SLOTS), starting: 0 });
+    const g = playing ?? (playing = { card, key: card.key, jobs: new Map(), last: null, slot: 1 + (nextSlot++ % SLOTS), starting: 0 });
     g.starting++;
     let job = null;
-    try { job = await hooks.play(card.code(), { scopeSlot: g.slot }); } catch (e) { card.setError(String(e?.message ?? e)); }
+    const code = card.code();   // error() explains against this copy: the card may be edited after the run starts
+    try { job = await hooks.play(code, { scopeSlot: g.slot }); } catch (e) { card.setError(String(e?.message ?? e)); }
     card.setBooting(false);
     g.starting--;
     if (job == null) {
@@ -47,17 +54,17 @@ export function createDeck(hooks, host = null) {
       return;
     }
     if (playing !== g) { hooks.stopRun(job, 0); return; }   // stopped while its head ran
-    g.jobs.add(job);
+    g.jobs.set(job, code);
     g.last = job;
     card.job = job;
     card.setPlaying(true, readFrame);
-    if (lastError && owns(lastError.job)) { const r = lastError; lastError = null; api.error(r); }   // it failed in its head, before play returned
+    if (lastError && owns(lastError[0].job)) { const [r, explain] = lastError; lastError = null; api.error(r, explain); }   // it failed in its head, before play returned
   }
 
   function stop() {
     if (!playing) return;
     const p = playing;
-    for (const job of p.jobs) hooks.stopRun(job, FADE);   // each run it started: one that is over is nothing to stop
+    for (const job of p.jobs.keys()) hooks.stopRun(job, FADE);   // each run it started: one that is over is nothing to stop
     playing = null;
     p.card.job = null;
     p.card.setPlaying(false);
@@ -84,11 +91,19 @@ export function createDeck(hooks, host = null) {
       const p = playing;
       playing = null; p.card.job = null; p.card.setPlaying(false);
     },
-    /** An error in a card's program shows on the card. */
-    error(r) {
-      if (!playing || (r.job != null && !owns(r.job))) { lastError = r; return; }   // kept for the card whose play has not returned yet
-      const line = r.line > WRAP_LINES ? r.line - WRAP_LINES : 0;
-      playing.card.setError(`${r.class ? `${r.class}: ` : ""}${String(r.message ?? "").split("\n")[0]}${line ? ` (line ${line})` : ""}`);
+    /**
+     * Shows an error record on the playing card. `explain(r, { code, wrap })` is friendly.js explainRecord. The
+     * footer text is its headline, without backticks, plus the line number in the card's code.
+     */
+    error(r, explain) {
+      if (!playing || (r.job != null && !owns(r.job))) { lastError = [r, explain]; return; }   // kept for the card whose play has not returned yet
+      const code = playing.jobs.get(r.job) ?? playing.card.code();
+      const e = explain(r, { code, wrap: WRAP_LINES });
+      const line = e.line || e.at;
+      const headline = String(e.headline).replaceAll("`", "");
+      // add (line N) when N is a line of `code` and the headline has no line number already
+      const shown = line >= 1 && line <= code.split("\n").length && !/\bline \d/.test(headline) ? ` (line ${line})` : "";
+      playing.card.setError(`${headline}${shown}`);
     },
     /** A sound of this job's, from this line: the playing card flashes it. */
     flash(job, line) { if (owns(job) && line > WRAP_LINES) playing.card.flash(line - WRAP_LINES); },

@@ -32,7 +32,7 @@ import { createSetsView } from "./sets-view.js";
 import { animateWhileShown } from "./ui/shown.js";
 import { isSet } from "./set-bundle.js";
 import { createDocs, createInstrument } from "./docs.js";
-import { createDeck } from "./ui/deck.js";
+import { createDeck, wrapped } from "./ui/deck.js";
 import { pageFromMeta, pageFromSynthdef } from "./synth-meta.js";
 import { createQuickstart } from "./quickstart.js";
 import { createInsight, threadLabel } from "./insight.js";
@@ -57,7 +57,7 @@ import { origin, deepActive, shadowPane, eachShadowRoot } from "./shadow.js";
 import { userScrolling } from "./user-scroll.js";
 import { createLoadingStop } from "./loading-stop.js";
 import { icon } from "./icons.js";
-import { explainError, makeKnown } from "./friendly.js";
+import { explainRecord, makeKnown } from "./friendly.js";
 import { createLicenceGate } from "./licence.js";
 import { createResizeGrip } from "./plugin-grip.js";
 
@@ -731,12 +731,7 @@ async function play(code, { buffer = null, scopeSlot = null, group = buffer != n
     startingBuffer = buffer;
     startingRan = ran;
     if (buffer != null) declareGroup(s, group, BUFFERS_GROUP);
-    // native's cards: the program inside a scope_out of its own, so the card's rings draw its own sound. A program
-    // that opens with use_real_time (a live synth's key) keeps it ahead of the wrap: the scope_out made on the
-    // sched-ahead clock (0.5s) would hold the note's sound back that long. The lines only swap places, so a line of the
-    // program still stands one below its own number (ui/deck.js WRAP_LINES).
-    const head = scopeSlot != null ? (/^(?:(?:use_real_time|use_debug false)\n)+/.exec(code)?.[0] ?? "") : "";
-    const run = scopeSlot != null ? `${head}with_fx :scope_out, scope_num: ${scopeSlot} do\n${code.slice(head.length)}\nend\n` : code;
+    const run = scopeSlot != null ? wrapped(code, scopeSlot) : code;   // a card's code runs inside with_fx :scope_out (ui/deck.js wrapped)
     // on line 1, so every line keeps its number (native puts its use_arg_checks on a line of its own); the error card
     // takes the prefix's length off a column on line 1
     const prefix = runPrefix(buffer != null);
@@ -1281,31 +1276,26 @@ function registerSynths(metas) {
   docs?.refreshList();
 }
 
+// explainRecord (friendly.js) with the current `known`. showError and the card decks (deck.error) both call it.
+const explain = (r, at) => explainRecord(r, at, known);
+
 function showError(r, { warning = false } = {}) {
   // a card's own run (the docs' demos, the cards, the site's): its error is the card's to say, on the card (ui/deck.js),
   // not the editor's pane over the code with a line of a buffer marked that has nothing to do with it. A run whose
   // job is not known yet, while a card is starting and no buffer is, is the card's too (the deck keeps it for it).
   if (r.job == null || jobBuffer.get(r.job) == null) {
     const deck = cardDecks().find((d) => d.owns(r.job)) ?? (startingBuffer == null ? cardDecks().find((d) => d.starting) : null);
-    if (deck) { if (!warning) deck.error(r); return; }
+    if (deck) { if (!warning) deck.error(r, explain); return; }
   }
   const buffer = (r.job != null ? jobBuffer.get(r.job) : undefined) ?? startingBuffer ?? undefined;
   // a heads-up (the code playing on) takes the card only from a buffer's run, and never from an error on show
   if (warning && (buffer == null || (shownError && !shownError.warning))) return;
-  // native's two kinds: a syntax error is "Syntax Error" with the parser's words; its record has no line of its own
-  // (-1), the message says it ("file run-1 line 8:12: …", the column the runtime adds), so it is read from there
-  const syntax = r.class === "SyntaxError";
-  let atLine = r.line > 0 ? r.line : null, atCol = null, message = String(r.message ?? "");
-  if (syntax) {
-    const m = /^(?:file \S+ )?line (\d+)(?::(\d+))?:\s*/.exec(message);
-    if (m) { atLine ??= Number(m[1]); atCol = m[2] ? Number(m[2]) : null; message = message.slice(m[0].length); }
-  }
   // the code as it ran: the buffer's, less what play() put before it on line 1
   const ran = (r.job != null ? programs.get(r.job) : null) ?? (lastRun?.buffer === buffer ? lastRun : null);
   const code = buffer != null ? ran?.code ?? null : null;
-  if (atCol && atLine === 1 && ran?.prefix) atCol = Math.max(1, atCol - ran.prefix);
-  const e = explainError({ syntax, cls: r.class, message, line: atLine ?? 0, col: atCol, code: code ?? "", thread: r.name, fault: r.fault }, known);
-  const line = code != null && e.line ? e.line : atLine;
+  const e = explain(r, { code: code ?? "", prefix: ran?.prefix ?? 0 });
+  const syntax = e.syntax;
+  const line = code != null && e.line ? e.line : e.at;
   const where = [buffer != null ? `buffer ${buffer}` : null, line ? `line ${line}` : null].filter(Boolean).join(", ");
   const title = r.title ?? (warning ? "Heads up" : syntax ? "Syntax Error" : "Runtime Error");   // a link's own: Link Error (loadFromHash)
   shownError = { ...e, buffer, line, where, title, code, thread: r.name, warning };
@@ -1339,7 +1329,7 @@ function showError(r, { warning = false } = {}) {
   $("error-strip").hidden = false;
   logs.add("Runtime", `${warning ? "warning" : syntax ? "syntax error" : "error"}${where ? ` [${where}]` : ""}: ${e.reason}${r.name ? ` (thread :${r.name})` : ""}`);
   errorLine = line && (buffer == null || buffer === editor.active) ? line : null;
-  if (!warning) for (const d of cardDecks()) d.error(r);
+  if (!warning) for (const d of cardDecks()) d.error(r, explain);
   $("err-jump").hidden = !errorLine;
   if (errorLine) editor.markError(errorLine, text != null ? e.from : undefined, text != null ? e.to : undefined);
   if (warning) return;   // the runtime's own log line says it (… - ignored)

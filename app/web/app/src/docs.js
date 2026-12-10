@@ -1133,7 +1133,7 @@ export function createDocs(root, ref, hooks) {
         if (!live.includes(job)) { playingJobs.delete(job); reset(); }
       }
     },
-    error: (r) => deck.error(r),
+    error: (r, explain) => deck.error(r, explain),
     flash: (job, line) => deck.flash(job, line),
     look: (job, look) => deck.look(job, look),
     release: (job) => deck.release(job),

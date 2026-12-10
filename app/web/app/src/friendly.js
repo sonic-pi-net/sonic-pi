@@ -7,6 +7,9 @@
 // headline and hint mark code with backticks (the card sets them as code); line is 1-based, from/to 0-based columns in
 // it (from === to: a point, drawn as a caret); a fix is { line, from, to, insert, label } in the same terms, only when
 // the change is certain enough to offer as one tap. known (makeKnown) is what the docs say exists.
+//
+// explainRecord(r, { code, prefix, wrap }, known) takes an error record from web/gui-stream.js, converts its line and
+// column to a position in `code`, and calls explainError. main.js showError and ui/deck.js error() both call it.
 import { loopName } from "./loop-name.js";
 
 export function makeKnown(completion) {
@@ -587,4 +590,28 @@ export function explainError({ syntax, cls, message, line, col, code, thread, fa
   } catch {
     return { headline: String(message), line, from: 0, to: 0, reason };
   }
+}
+
+/**
+ * Explains an error record from web/gui-stream.js.
+ * @param r       { class, message, line, name, fault }
+ * @param code    the program text the user sees
+ * @param prefix  number of characters main.js play() put before `code` on line 1 (run-prefix.js)
+ * @param wrap    number of lines that ran above `code` (ui/deck.js WRAP_LINES)
+ * @returns explainError's result plus { syntax, at }: `at` is the record's line as a line of `code`, or null
+ */
+export function explainRecord(r, { code = "", prefix = 0, wrap = 0 } = {}, known) {
+  // A SyntaxError record has line -1. The runtime puts the line and column in the message
+  // ("file run-1 line 8:12: …"), so parse them from there.
+  const syntax = r.class === "SyntaxError";
+  let line = r.line > 0 ? r.line : null, col = null, message = String(r.message ?? "");
+  if (syntax) {
+    const m = /^(?:file \S+ )?line (\d+)(?::(\d+))?:\s*/.exec(message);
+    if (m) { line ??= Number(m[1]); col = m[2] ? Number(m[2]) : null; message = message.slice(m[0].length); }
+  }
+  if (col && line === 1 && prefix) col = Math.max(1, col - prefix);
+  if (line != null) line = line > wrap ? line - wrap : null;   // lines 1..wrap are not in `code`
+  if (line == null) col = null;
+  const e = explainError({ syntax, cls: r.class, message, line: line ?? 0, col, code, thread: r.name, fault: r.fault }, known);
+  return { ...e, syntax, at: line };
 }
