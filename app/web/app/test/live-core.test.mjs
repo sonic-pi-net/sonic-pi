@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { decode } from "../../web/osc.js";
-import { LiveCore, retime, nodeReport } from "../../web/live-core.js";
+import { LiveCore, retime, nodeReport, clockSettled } from "../../web/live-core.js";
 import { createRecordReader } from "../../web/gui-stream.js";
 import { flacInfo } from "../../scripts/lib/flac-info.mjs";
 
@@ -597,4 +597,31 @@ test("following the engine, nodeEvent() with a refusal frees the with_fx round t
   await new Promise((r) => setImmediate(r));
   assert.deepEqual(frees().map((t) => +(t - refused).toFixed(6)), [+(0.25 + 0.5 + core.schedAhead).toFixed(6)], "the /n_free is timed from the refusal's time");
   core.stop();
+});
+
+// ── a run waits for the engine's clock to settle ─────────────────────────────────────────────────────────────────
+// The engine anchors its clock on one reading of the wall clock and moves it to the truth some 64 blocks later
+// (Clockwork, clock.settled()). A sound scheduled before that move lands off by it: the first Run after the engine
+// boots had notes 20 to 35 ms late in Chromium. So each run path waits on clockSettled(engine) before it starts.
+
+test("clockSettled() resolves when the engine's clock.settled() does, and not before", async () => {
+  let settle;
+  const engine = { clock: { settled: () => new Promise((r) => { settle = r; }) } };
+  let done = false;
+  const waiting = clockSettled(engine).then(() => { done = true; });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(done, false, "resolved before the engine said its clock had settled");
+  settle({ moveUs: 27000, blocks: 64 });
+  await waiting;
+  assert.equal(done, true);
+});
+
+test("clockSettled() resolves at once for an engine with no clock to ask: a stand-in, or one that cannot say", async () => {
+  await clockSettled(null);
+  await clockSettled({});
+  await clockSettled({ clock: {} });
+});
+
+test("clockSettled() resolves when the engine gives no answer, so the run still starts", async () => {
+  await clockSettled({ clock: { settled: () => Promise.reject(new Error("Timeout waiting for /clockwork/clock/settled/wait.reply")) } });
 });

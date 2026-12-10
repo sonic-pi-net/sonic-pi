@@ -436,6 +436,15 @@ export class LiveCore {
   }
 }
 
+// Resolves once the engine's clock has settled after its last anchor (Clockwork, clock.settled()). The engine
+// anchors its clock on one reading of the wall clock (its first block, a device change, the audio back after being
+// away) and moves it to the truth some 64 blocks later; a sound scheduled before that move lands off by it. Every
+// run path waits on this before it starts a program. An engine with no clock to ask (a silent showcase's stand-in)
+// has nothing to settle, and one that gives no answer does not hold the run back for ever: both resolve.
+export async function clockSettled(engine) {
+  try { await engine?.clock?.settled?.(); } catch { /* no answer: the run starts all the same */ }
+}
+
 // The engine's reports about its nodes, which it sends to a client that has sent /notify: each is one OSC message
 // whose first argument is the node's id. The numbers are the runtime's (sp_host.h, SP_NODE_*).
 // scsynth sends /supersonic/node/refused when /s_new or /g_new fails (the id is in use, there is no memory). Its

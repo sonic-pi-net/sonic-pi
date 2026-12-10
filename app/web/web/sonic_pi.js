@@ -20,7 +20,7 @@ import { SuperSonic } from "./engine/supersonic.js";   // SUPERSONIC_BASE (runti
 import { decode } from "./osc.js";
 import { createRecordReader } from "./gui-stream.js";
 import { SUPERSONIC_BASE, supersonicInfo, PROCESS_FIELDS, liveRuns, programNeeds, workerSettled, TABLES, inPlugin, STOP_FADE } from "./runtime.js";
-import { LiveCore, freshPerf, addPerf, countHeadroom, nodeReport } from "./live-core.js";
+import { LiveCore, freshPerf, addPerf, countHeadroom, nodeReport, clockSettled } from "./live-core.js";
 
 const TRACE_GROUP = 999;       // a trace's synths (Bridge#playTrace), by hand, clear of the runtime's own: the spec page's Stop frees them
 
@@ -586,6 +586,7 @@ export class LiveSession {
   /** Runs a program as a new job (LiveCore#run), in a group (0: none in particular); the job id. */
   async run(code, { group = 0 } = {}) {
     await this.#stopping;   // its sounds follow the Stop's; the fade plays on beside them, as native's does
+    await clockSettled(this.#engine);   // on a clock that has settled: a sound placed before it has lands off by its move
     // a random source other than :white is fetched before the run, never during it
     const { programTables, programSynthdefUrls } = await import("./runtime.js");
     await Promise.all(programTables(code).map((t) => this.#runtime.installTable(t)));
@@ -818,6 +819,7 @@ export class WorkerSession {
   /** Runs a program as a new job in the worker; the job id. */
   async run(code, { group = 0 } = {}) {
     await this.#stopping;   // its sounds follow the Stop's; the fade plays on beside them, as native's does
+    await clockSettled(this.#engine);   // on a clock that has settled: a sound placed before it has lands off by its move
     const { job, t0 } = await this.#call("run", { code, group });
     this.#t0 ??= t0;
     if (!this.running) { this.running = true; this.#on.state?.(true); }
