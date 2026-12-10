@@ -60,10 +60,10 @@ export function createShareMenu({ button, menu, scopes, clipboard, ready = null,
     const s = scopes[scope];
     unlarge();
     menu.innerHTML = "";
-    // its head: the word, and a close as About's
-    const top = el("div", "sm-top"), shut = el("button", "zoom-btn sm-close");
-    shut.type = "button"; shut.title = "Close"; shut.setAttribute("aria-label", "Close");
-    shut.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 10l4 4m0 -4l-4 4"/></svg>';
+    // its head: the word, and a dialog's close, as About's
+    const top = el("div", "sm-top"), shut = el("button", "round-btn square dialog-close");
+    shut.type = "button"; shut.title = "Close (Esc)"; shut.setAttribute("aria-label", "Close");
+    shut.innerHTML = icon("x");
     shut.addEventListener("click", close);
     top.append(el("div", "sm-step", "Save and Share"), shut);
     menu.append(top);
