@@ -139,13 +139,16 @@ export function mountWays(host, hooks, scroller, root = document, panel = null, 
  * use_random_seed is the dial's, and a card that plays runs the new code, its live loops taking it at their next time
  * round. The host's programs are ways of using a seed (mountWays): each has the dial at the seed in its code, which a
  * double-click goes back to. A program with no use_random_seed has no dial.
+ * The dial turns in steps of SEED_STEP, counted from the seed in the code: a seed is a place in one long row of random
+ * numbers, so the next seed up plays the same numbers one later, which sounds like the same music. A step on, it is
+ * past every number a round of these programs takes.
  */
-const SEED = /(use_random_seed\s+)(\d+)/, SEED_MOST = 999;
+const SEED = /(use_random_seed\s+)(\d+)/, SEED_STEP = 100, SEED_STEPS = 100;
 const SEED_RUN_MS = 150;   // a turn is many values: the code runs again once the dial has rested this long
 export function mountSeedDial(host, hooks, scroller, root = document) {
   const room = el("div", "seed-dial-room");
   let runTimer = 0, knob = null, card = null;
-  const seedOf = (code) => { const m = SEED.exec(code); return m ? Math.min(SEED_MOST, Number(m[2])) : null; };
+  const seedOf = (code) => { const m = SEED.exec(code); return m ? Number(m[2]) : null; };
   const playing = () => card.el.classList.contains("playing");
   // the dial turns from the number the code has: the visitor may have typed another, or reset the card
   const sync = () => { const seed = knob ? seedOf(card.code()) : null; if (seed != null) knob.set(seed, false); };
@@ -159,7 +162,8 @@ export function mountSeedDial(host, hooks, scroller, root = document) {
     card = itsCard;
     clearTimeout(runTimer);
     const own = seedOf(way.code);
-    knob = own == null ? null : dial({ name: "seed", min: 0, max: SEED_MOST, default: own, doc: "The random seed. Every number plays something different, and the same number always plays the same." }, turned, { detail: false });
+    const least = own % SEED_STEP;
+    knob = own == null ? null : dial({ name: "seed", min: least, max: least + SEED_STEP * (SEED_STEPS - 1), step: SEED_STEP, default: own, doc: "The random seed. Every number plays something different, and the same number always plays the same." }, turned, { detail: false });
     room.hidden = !knob;
     room.replaceChildren(...(knob ? [knob.root] : []));
     sync();   // the card's code as the visitor left it

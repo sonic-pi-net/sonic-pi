@@ -4200,7 +4200,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           const runs = () => sd.evaluate(() => new Set([...(document.getElementById("log").shadowRoot?.textContent ?? "").matchAll(/\{run: (\d+)/g)].map((m) => m[1])).size);
           seeded.opened = await seen();
           await seedCard.locator(".dial").focus();
-          await sd.keyboard.press("Shift+ArrowUp");   // the dial's fine step: one seed on
+          await sd.keyboard.press("Shift+ArrowUp");   // the dial's step: a hundred seeds on, past the numbers the last seed took
           seeded.turned = await seen();
           await seedCard.locator(".dial").dblclick();
           seeded.reset = await seen();
@@ -4216,8 +4216,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         }
         const { opened: so, turned: st, reset: sr, second: s2, playing: sp } = seeded;
         check("the plugin page's seed dial sets the number after use_random_seed: turned, put back by a double-click, at each program's seed as it is chosen, and a turn while the card plays runs the code again",
-          seeded.there && so.dial === so.code && st.dial === so.dial + 1 && st.code === st.dial && sr.dial === so.dial && sr.code === so.code &&
-          s2.lit !== so.lit && s2.dial === s2.code && seeded.ranAgain && sp.playing && sp.dial === s2.dial + 1 && sp.code === sp.dial, JSON.stringify(seeded));
+          seeded.there && so.dial === so.code && st.dial === so.dial + 100 && st.code === st.dial && sr.dial === so.dial && sr.code === so.code &&
+          s2.lit !== so.lit && s2.dial === s2.code && seeded.ranAgain && sp.playing && sp.dial === s2.dial + 100 && sp.code === sp.dial, JSON.stringify(seeded));
         await sd.close();
       }
 

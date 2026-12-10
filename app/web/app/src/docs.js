@@ -131,10 +131,12 @@ const panelLabel = (name) => {
 export const dialText = (value, step) => (step >= 1 ? String(Math.round(value)) : String(Number(value.toFixed(2))));
 
 // off(): switched off (switchedDial): it shows "off", and is changed only when on. detail: the page has the opt's detail
-// further down, which its tip goes on to; false where there is none (site.js mountSeedDial)
+// further down, which its tip goes on to; false where there is none (site.js mountSeedDial). An opt with a step of its
+// own is turned in those steps, counted from its min
 export function dial(opt, onChange, { off = null, detail = true } = {}) {
   let lo = opt.min, hi = opt.max;
-  const step = Math.min(1, gridFor(lo, hi));
+  const step = opt.step ?? Math.min(1, gridFor(lo, hi));
+  const snap = opt.step ? (v) => lo + Math.round((v - lo) / step) * step : (v) => Math.round(v / step) * step;
   if (opt.min_excl) lo += step;
   if (opt.max_excl) hi -= step;
   const def = typeof opt.default === "number" ? Math.min(hi, Math.max(lo, opt.default)) : lo;
@@ -196,7 +198,7 @@ export function dial(opt, onChange, { off = null, detail = true } = {}) {
     root.classList.toggle("paired", paired);
   };
   const set = (v, notify = true) => {
-    v = Math.min(hi, Math.max(lo, Math.round(v / step) * step));
+    v = Math.min(hi, Math.max(lo, snap(v)));
     if (v === value) return;
     value = v;
     paint();
