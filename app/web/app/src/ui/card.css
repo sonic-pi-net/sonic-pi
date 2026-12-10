@@ -52,8 +52,9 @@
    from card.js flash. Behind the code, as the editor's: the body a stacking context, the washes at its floor, the code
    over them */
 .qs-line-flash { position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 0; pointer-events: none; }
-/* the element a list last gave (card.js look): placed and shown by its animation */
-.qs-look { position: absolute; top: 0; left: 0; width: 0; height: 0; opacity: 0; z-index: 0; pointer-events: none; background-color: var(--accentTintStrong); box-shadow: 0 0 0 1.5px var(--HighlightedBackground); border-radius: 2px; }
+/* the element a list last gave (card.js look): placed and shown by its animation. Its fill lets through what it lies
+   on, so the code reads whichever of the two is drawn over the other */
+.qs-look { position: absolute; top: 0; left: 0; width: 0; height: 0; opacity: 0; z-index: 0; pointer-events: none; background-color: color-mix(in srgb, var(--HighlightedBackground) 14%, transparent); box-shadow: 0 0 0 1.5px var(--HighlightedBackground); border-radius: 2px; }
 
 /* the footer: the blurb and the way out, the error strip, the scope that plays */
 .qs-card-foot { position: relative; isolation: isolate; display: flex; align-items: center; gap: 12px; margin: 0; padding: 8px 14px; background: var(--accentTintStrong); }   /* isolated: the strip goes behind what is in it, not behind the card */
