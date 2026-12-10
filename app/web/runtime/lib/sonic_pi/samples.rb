@@ -67,6 +67,8 @@ module SonicPi
         @onsets = {}         # path → [seconds]
         @loaded = {}         # path → true once triggered or loaded
         @candidates = {}
+        @sound_files = {}    # dir → the sound files in it, as ls_samples(dir) returns them
+        @by_name = {}        # dir → { file name without its extension → the sound files with that name }
         @builtin_dir = nil
       end
 
@@ -86,6 +88,8 @@ module SonicPi
         (@dirs[dir] ||= []) << path
         @dirs[dir].sort!
         @dirs[dir].uniq!
+        @sound_files.delete(dir)   # ls_samples and named_in build them again on the next lookup in dir
+        @by_name.delete(dir)
       end
 
       def install_onsets(path, seconds) = (@onsets[path] = seconds)
@@ -122,13 +126,33 @@ module SonicPi
         path
       end
 
+      # The sound files in dir, sorted, and with `recursive` in every folder under it too. The list for dir alone
+      # is kept in @sound_files until a file is installed in dir: find_candidates reads the built-in folder's
+      # list on every lookup with no folder given.
       def ls_samples(dir, recursive = false)
         return [] unless @dirs[dir]
-        paths = @dirs[dir]
-        if recursive
-          paths = @dirs.select { |d, _| d == dir || d.start_with?(dir + "/") }.values.flatten.sort
+        return @sound_files[dir] ||= @dirs[dir].select { |p| sound_file?(p) } unless recursive
+        paths = @dirs.select { |d, _| d == dir || d.start_with?(dir + "/") }.values.flatten.sort
+        paths.select { |p| sound_file?(p) }
+      end
+
+      def sound_file?(path) = EXTENSIONS.include?(basename(path).split(".")[-1].to_s.downcase)
+
+      # dir's sound files by file name without extension, each list in ls_samples' order. Built on the first
+      # lookup by name in dir and kept until a file is installed there.
+      def named_in(dir)
+        names = @by_name[dir]
+        return names if names
+        names = {}
+        files = ls_samples(dir)
+        i = 0
+        n = files.size
+        while i < n
+          f = files[i]
+          i += 1
+          (names[basename(f, true)] ||= []) << f
         end
-        paths.select { |p| EXTENSIONS.include?(basename(p).split(".")[-1].to_s.downcase) }
+        @by_name[dir] = names
       end
 
       # Sonic Pi's SampleLoader#find_candidates: leading strings that are
@@ -140,8 +164,17 @@ module SonicPi
         cached = @candidates[filts_and_sources]
         return cached if cached
         sources, filters = split_candidates_and_filts(filts_and_sources)
-        candidates = extract_candidates(sources).dup
-        candidates.concat(ls_samples(@builtin_dir)) if sources.empty? && @builtin_dir
+        # A symbol as the first filter over one folder (the built-in samples when no source is given) is a file
+        # name without its extension, and named_in has the files of that name. The general path below gives the
+        # same list by reading every path in the folder twice.
+        folder = sources.empty? ? @builtin_dir : (sources.size == 1 && directory?(sources[0]) ? sources[0] : nil)
+        if folder && filters[0].is_a?(Symbol)
+          candidates = (named_in(folder)[filters[0].to_s] || []).dup
+          filters = filters[1..]
+        else
+          candidates = extract_candidates(sources).dup
+          candidates.concat(ls_samples(@builtin_dir)) if sources.empty? && @builtin_dir
+        end
         found_proc = false
         filters.each do |f|
           case f

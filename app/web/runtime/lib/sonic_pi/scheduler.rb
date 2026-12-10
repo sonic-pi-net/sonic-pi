@@ -1612,39 +1612,49 @@ module SonicPi
       kept[1][line] || [line]
     end
 
-    # Each line's statement as its lines, by line number from 1.
+    # Each line's statement as its lines, by line number from 1. The lines are read a byte at a time with getbyte:
+    # the runtime's strings are indexed by byte, so text[i] would be the same byte as a new one-character string.
     def self.statements(src)
       starts = [nil]
       first = 1
       depth = 0
       joined = false
-      src.split("\n", -1).each_with_index do |text, at|
-        first = at + 1 unless depth > 0 || joined
+      lines = src.split("\n", -1)
+      at = 0
+      count = lines.size
+      while at < count
+        text = lines[at]
+        at += 1
+        first = at unless depth > 0 || joined
         starts << first
         quote = nil
         last = nil
         i = 0
-        while i < text.size
-          c = text[i]
+        size = text.bytesize
+        while i < size
+          c = text.getbyte(i)
           if quote
-            if c == "\\" then i += 1
+            if c == 92 then i += 1                        # \ : the byte after it is skipped
             elsif c == quote then quote = nil
             end
-          elsif c == "\"" || c == "'" then quote = c
-          elsif c == "#" then break
-          elsif c == "(" || c == "[" then depth += 1
-          elsif c == ")" || c == "]" then depth -= 1 if depth > 0
+          elsif c == 34 || c == 39 then quote = c         # " or '
+          elsif c == 35 then break                        # #
+          elsif c == 40 || c == 91 then depth += 1        # ( or [
+          elsif c == 41 || c == 93 then depth -= 1 if depth > 0   # ) or ]
           end
-          last = c unless c == " " || c == "\t"
+          last = c unless c == 32 || c == 9               # not a space or a tab
           i += 1
         end
-        joined = last == "," || last == "\\" if last   # a line with no code (a comment between two) leaves it as it was
+        joined = last == 44 || last == 92 if last   # , or \ ; a line with no code (a comment between two) leaves it as it was
       end
       table = [nil]
-      (1...starts.size).each do |n|
+      n = 1
+      count = starts.size
+      while n < count
         to = n
-        to += 1 while to + 1 < starts.size && starts[to + 1] == starts[n]
+        to += 1 while to + 1 < count && starts[to + 1] == starts[n]
         table << (starts[n]..to).to_a
+        n += 1
       end
       table
     end
