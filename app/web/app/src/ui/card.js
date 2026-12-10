@@ -562,19 +562,6 @@ export function createCard(o) {
       top: `${(r.top - b.top) / sy - body.clientTop + body.scrollTop}px`, height: `${r.height / sy}px`,
     };
   };
-  // A lit line's code in its lit colours, as the editor's (style.css ::highlight(sp-lit)): a highlight, painted over
-  // the text and never put into it, so the page still does not change. Each lit line's range is in it until its
-  // wash has faded.
-  const litRanges = new Map();   // line -> its range in litText
-  const litFor = (line, range, ms) => {
-    if (!litText) return;
-    const was = litRanges.get(line);
-    if (was) { litText.delete(was.range); clearTimeout(was.timer); }
-    const lit = { range: new StaticRange(range), timer: 0 };
-    litText.add(lit.range);
-    lit.timer = setTimeout(() => { litText.delete(lit.range); if (litRanges.get(line) === lit) litRanges.delete(line); }, ms);
-    litRanges.set(line, lit);
-  };
   // A wrapped line's code (card.css .flip), as the shape to cut its wash to: each row from its first character to its
   // last, a row reaching down to the next, so the wash is on the code and not on the room a hanging row leaves beside
   // it. A clip-path in pixels from the wash's corner (placeOf's box); "none" for a line on one row. The rows are
@@ -605,6 +592,19 @@ export function createCard(o) {
     const down = rows.flatMap((r) => [at(r.right, r.top), at(r.right, r.bottom)]);
     const up = rows.reverse().flatMap((r) => [at(r.left, r.bottom), at(r.left, r.top)]);
     return `polygon(${[...down, ...up].join(", ")})`;
+  };
+  // A lit line's code in its lit colours, as the editor's (style.css ::highlight(sp-lit)): a highlight, painted over
+  // the text and never put into it, so the page still does not change. Each lit line's range is in it until its
+  // wash has faded.
+  const litRanges = new Map();   // line -> its range in litText
+  const litFor = (line, range, ms) => {
+    if (!litText) return;
+    const was = litRanges.get(line);
+    if (was) { litText.delete(was.range); clearTimeout(was.timer); }
+    const lit = { range: new StaticRange(range), timer: 0 };
+    litText.add(lit.range);
+    lit.timer = setTimeout(() => { litText.delete(lit.range); if (litRanges.get(line) === lit) litRanges.delete(line); }, ms);
+    litRanges.set(line, lit);
   };
   function flash(line) {
     const row = rowAt(line), code = row && codeRange(row);
@@ -638,9 +638,9 @@ export function createCard(o) {
   // wash is, so a playing card still changes nothing in the page: one as long as the light lasts (lookHold), so a
   // list read no more goes out. All out when the card stops.
   const lights = new Map();   // where a list opens -> its light
-  function look(line, col, index, size) {
+  function look(places) {
     const text = code();
-    const s = lookSpan(text, line, col, index, size);
+    const s = lookSpan(text, places);
     if (!s) return;
     const start = text.lastIndexOf("\n", s.from - 1) + 1, row = rowAt(text.slice(0, start).split("\n").length);
     const range = row && textRange(row, [s.from - start, s.to - start]);

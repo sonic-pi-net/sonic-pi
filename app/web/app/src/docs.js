@@ -1133,7 +1133,7 @@ export function createDocs(root, ref, hooks) {
     },
     error: (r) => deck.error(r),
     flash: (job, line) => deck.flash(job, line),
-    look: (job, ...at) => deck.look(job, ...at),
+    look: (job, look) => deck.look(job, look),
     release: (job) => deck.release(job),
     get playing() { return deck.playing; },
     runs: (live) => deck.runs(live),

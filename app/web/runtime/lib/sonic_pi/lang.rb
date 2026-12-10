@@ -503,7 +503,7 @@ module SonicPi
     end
 
     # A list says which element it gave (ring.rb tick, look): the page lights it where the list is written.
-    def __looked(index, size, written) = @sched.record_look(__p, index, size, written)
+    def __looked(written, index) = @sched.record_look(__p, written, index)
 
     def look(k = DEFAULT_TICK, *args)
       return args[1] if args[1].is_a?(Numeric) && args.size == 1

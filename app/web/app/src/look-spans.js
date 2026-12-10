@@ -1,66 +1,40 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The element a written list gave, as a span of the code. The runtime says where the list was written, its line
-// and column, and which element of how many it gave (runtime written.rb, scheduler.rb record_look); this finds
-// that element's characters. Nothing here searches for the list: a list that was not written out is never sent.
-
-// A list's elements as spans of the code, from where it opens: [..], ring(..), bools(..) or knit(..), which the page's text
-// may still have as (ring ..). Null for anything else, or a list that does not close.
-function elements(code, open) {
-  let i = open, close = "]";
-  if (code[open] === "[") i++;
-  else {
-    const word = /^(?:ring|bools|knit)\b[ \t]*\(?/.exec(code.slice(open, open + 24));
-    if (!word) return null;
-    i += word[0].length;
-    close = ")";
-  }
-  const spans = [];
-  let depth = 0, from = -1, last = -1;
-  const cut = () => { if (from >= 0) spans.push([from, last + 1]); from = -1; };
-  for (; i < code.length; i++) {
-    const c = code[i];
-    if (c === "\"" || c === "'") {   // a string, whole
-      const start = i;
-      for (i++; i < code.length && code[i] !== c; i++) if (code[i] === "\\") i++;
-      if (from < 0) from = start;
-      last = i;
-    } else if (c === "#") { while (i + 1 < code.length && code[i + 1] !== "\n") i++; }   // a comment, to its line's end
-    else if (depth === 0 && c === close) { cut(); return spans; }
-    else if (depth === 0 && c === ",") cut();
-    else {
-      if (c === "[" || c === "(" || c === "{") depth++;
-      else if (c === "]" || c === ")" || c === "}") depth--;
-      if (c.trim()) { if (from < 0) from = i; last = i; }
-    }
-  }
-  return null;
-}
+// The element a written list gave, as a span of the code. The runtime says where the list is written and where the
+// element is, as the compiler's parser has them (runtime written.rb, scheduler.rb record_look): lines from 1 and
+// columns in bytes from 0. This turns those into places in the page's text, and reads nothing of the code itself.
 
 const utf8 = new TextEncoder();
-// a column counted in bytes, as the runtime counts, as one counted in the text's characters
-function column(text, bytes) {
-  if (bytes <= 0) return 0;
-  let at = 0, seen = 0;
-  for (const ch of text) {
-    if (seen >= bytes) break;
+// where in `code` a line (from 1) and a byte column (from 0) is, or -1 when the code has no such place
+function place(code, line, col) {
+  let from = 0;
+  for (let n = 1; n < line; n++) { from = code.indexOf("\n", from) + 1; if (from === 0) return -1; }
+  const end = code.indexOf("\n", from), stop = end < 0 ? code.length : end;
+  let at = from, seen = 0;
+  while (seen < col && at < stop) {
+    const ch = String.fromCodePoint(code.codePointAt(at));
     seen += utf8.encode(ch).length;
     at += ch.length;
   }
-  return at;
+  return seen === col ? at : -1;
 }
 
 /**
- * The span of element `index` of the list written at `line` (from 1) and byte column `col` (from 0) of `code`:
- * { from, to, list } (list: where the list opens, its identity), or null when what is written there is not a
- * list of `size` elements (the code has changed since it ran).
+ * The span of a look in `code`: { from, to, list } (list: where its list opens, the list's identity), or null when
+ * the code has no such places (it has changed since it ran). `look`: a look record's line and col (its list's
+ * place) and its from and to ([line, col] each: the element's).
  */
-export function lookSpan(code, line, col, index, size) {
-  let from = 0;
-  for (let n = 1; n < line; n++) { from = code.indexOf("\n", from) + 1; if (from === 0) return null; }
-  const end = code.indexOf("\n", from), open = from + column(code.slice(from, end < 0 ? code.length : end), col);
-  const spans = elements(code, open);
-  if (!spans || spans.length !== size || !spans[index]) return null;
-  return { from: spans[index][0], to: spans[index][1], list: open };
+export function lookSpan(code, look) {
+  const list = place(code, look.line, look.col), from = place(code, look.from[0], look.from[1]), to = place(code, look.to[0], look.to[1]);
+  return list < 0 || from < 0 || to <= from ? null : { from, to, list };
+}
+
+/**
+ * A look as the code alone has it, for a run that had `ahead` bytes in front of its first line (main.js runPrefix):
+ * the columns on line 1 without them.
+ */
+export function lookWithout(look, ahead) {
+  const at = ([line, col]) => [line, line === 1 ? col - ahead : col];
+  return { ...look, col: at([look.line, look.col])[1], from: at(look.from), to: at(look.to) };
 }
 
 /**

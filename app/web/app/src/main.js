@@ -39,6 +39,7 @@ import { createInsight, threadLabel } from "./insight.js";
 import { releaseVersion, versionLine, targetVersion, targetKind } from "./versions.js";
 import { loopName } from "./loop-name.js";
 import { runPrefix as prefixFor, onBeatByDefault } from "./run-prefix.js";
+import { lookWithout } from "./look-spans.js";
 import { gamepadSection, padsFromCue, DEVICES_CUE } from "./gamepad-prefs.js";
 import { createFlightRecorder } from "./flight.js";
 import { createAudioTrail, trailText } from "./audio-trail.js";
@@ -676,6 +677,9 @@ let startingBuffer = null; // the buffer of a run whose head is running now
 // job -> the editor's id for the code it ran (editor.js ranCode), for its flashes to follow the edits made since
 const jobRan = new Map();
 let startingRan = null;
+// the length of what a run of a buffer has ahead of its line 1 (runPrefix): a column there counts it (lookAt)
+const jobPrefix = new Map();
+let startingPrefix = 0;
 let lastRun = null;        // { buffer, code, prefix } of the last run started
 // Groups (Scheduler#stop_group): a run belongs to one, and a group stops as one, with every group under it. A
 // buffer's runs are its own group under the buffers', there for the session. The cards' runs are all in the one
@@ -733,7 +737,10 @@ async function play(code, { buffer = null, scopeSlot = null, group = buffer != n
     // takes the prefix's length off a column on line 1
     const prefix = runPrefix(buffer != null);
     lastRun = { buffer, code, prefix: prefix.length };   // a syntax error names no job: the error card reads the code from here
+    startingPrefix = prefix.length;
     const job = await s.run(prefix + run, { group });
+    jobPrefix.set(job, prefix.length);
+    if (jobPrefix.size > 64) jobPrefix.delete(jobPrefix.keys().next().value);
     if (buffer != null) { jobBuffer.set(job, buffer); paintLoopScopes(); }
     if (ran != null) { jobRan.set(job, ran); if (jobRan.size > 64) jobRan.delete(jobRan.keys().next().value); }
     programs.set(job, { job, buffer, code, prefix: prefix.length, started: new Date().toISOString() });
@@ -1542,9 +1549,10 @@ function lookAt(r, deck) {
   const buffer = deck ? null : jobBuffer.get(r.job) ?? startingBuffer;
   if (!deck && (buffer == null || buffer !== editor.active)) return;
   const ran = deck ? null : jobRan.get(r.job) ?? startingRan, stopped = looksStopped;
+  const ahead = jobPrefix.get(r.job) ?? startingPrefix;   // the run's prefix, which the runtime counts on line 1
   flashes.after(Math.max(0, (r.time - session.clockNow()) * 1000), () => {
-    if (deck) deck.look(r.job, r.line, r.col, r.index, r.size);
-    else if (stopped === looksStopped && editor.active === buffer) editor.lookAt(r.line, r.col, r.index, r.size, ran);
+    if (deck) deck.look(r.job, r);
+    else if (stopped === looksStopped && editor.active === buffer) editor.lookAt(lookWithout(r, ahead), ran);
   });
 }
 function clearLooks() { looksStopped++; editor.clearLooks(); }

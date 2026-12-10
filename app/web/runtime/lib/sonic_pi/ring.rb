@@ -7,8 +7,8 @@ module SonicPi
   class Ring
     attr_reader :vec
 
-    # origin: where its elements were written (written.rb), or nil: [place, from, count]. place is [line, column] of
-    # the written list; from says which of its `count` written elements each element here is (nil: its own, in
+    # origin: where its elements were written (written.rb), or nil: [place, from, count]. place is the written
+    # list's, [line, column, its elements' places]; from says which of its `count` written elements each element here is (nil: its own, in
     # order). A ring has it from the start or not at all. One made from another by only moving its elements about
     # (rearranged) keeps the place with a from of its own; one made any other way is made without.
     def initialize(a, origin = nil)
@@ -17,7 +17,10 @@ module SonicPi
     end
     def written = @origin && @origin[0]
     # ring(1, 0) or knit(1, 2) as it is written: the reader's wrap gives it its place
-    def __written!(place) = (@origin = [place, @origin && @origin[1], @origin ? @origin[2] : @vec.size] unless written)
+    def __written!(place)
+      count = @origin ? @origin[2] : @vec.size
+      @origin = [place, @origin && @origin[1], count] if !written && count == place[2].size   # an element apiece, as written
+    end
 
     # A ring of these elements moved about: the block is given a list and answers one made only of that list's
     # elements, by their places and never by their values (reverse, a slice, a repeat). So what it does to this
@@ -163,7 +166,7 @@ module SonicPi
     def __looked(i)
       if written && i.is_a?(Numeric) && !@vec.empty?
         at = map_index(i.to_i)
-        SonicPi.current_lang&.__looked(@origin[1] ? @origin[1][at] : at, @origin[2], @origin[0])
+        SonicPi.current_lang&.__looked(@origin[0], @origin[1] ? @origin[1][at] : at)
       end
       self[i]
     end
@@ -251,7 +254,7 @@ class Array
   def choose
     i = SonicPi::Rand.current.rand_i!(size)
     o = empty? ? nil : SonicPi::Written.of(self)
-    SonicPi.current_lang&.__looked(o[1] ? o[1][i] : i, o[2], o[0]) if o
+    SonicPi.current_lang&.__looked(o[0], o[1] ? o[1][i] : i) if o
     self[i]
   end
   def pick(n = nil, *opts)

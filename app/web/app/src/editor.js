@@ -1158,13 +1158,13 @@ export function createEditor(mount, { api, hooks, workspace }) {
       }
       if (lines.size) flash(lines, { wash, dot });
     },
-    /** An element a written list gave (main.js lookAt): element `index` of the `size` written at `line` and byte
-     *  column `col` of the code as it ran, lit there, followed to where that is now. */
-    lookAt(line, col, index, size, ran = null) {
+    /** An element a written list gave (main.js lookAt), lit where it is written in the code as it ran, followed to
+     *  where that is now. `look`: the record's places (look-spans.js lookSpan). */
+    lookAt(look, ran = null) {
       const run = ran != null ? runs.find((r) => r.id === ran && r.key === keyOf()) : null;
       const code = run ? (run.code ??= run.doc.toString()) : view.state.doc.toString();
       const now = (pos, side) => (run && !run.changes.empty ? run.changes.mapPos(pos, side, MapMode.TrackDel) : pos);
-      const effects = [], s = lookSpan(code, line, col, index, size);
+      const effects = [], s = lookSpan(code, look);
       if (s) {
         const list = now(s.list, 1), from = now(s.from, 1), to = now(s.to, -1);
         if (list != null && from != null && to != null && from < to && to <= view.state.doc.length) effects.push(setLook.of({ list, from, to }));

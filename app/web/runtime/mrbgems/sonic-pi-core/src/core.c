@@ -75,27 +75,35 @@ static mrb_value syntax_at(mrb_state *mrb, mrb_value self) {
   return at;
 }
 
-/* Where each list is written in a program: [start, length, ...] in bytes, for every [..] literal and every
-   ring(..), knit(..) and bools(..) call with its brackets (the reader has already made (ring 1, 2) into ring(1, 2)), in
-   the order the parser meets them. The compiler's own parser says, so a list is never mistaken for an index
-   (a[0]), a string or a comment. Empty for a program that does not parse: compiling it says why. */
+/* Where each list is written in a program, and each of its elements: for every [..] literal and every ring(..),
+   knit(..) and bools(..) call with its brackets (the reader has already made (ring 1, 2) into ring(1, 2)), in the
+   order the parser meets them, [start, length, n, then a start and a length for each of its n elements, ...], all
+   in bytes. The compiler's own parser says, so a list is never mistaken for an index (a[0]), a string or a comment,
+   and an element is whatever the parser took as one. Empty for a program that does not parse: compiling it says why. */
 struct written_walk { mrb_state *mrb; mrb_value out; const uint8_t *src; };
 
 static pm_visit_result_t written_visit(const pm_node_t *node, void *data) {
   struct written_walk *w = (struct written_walk *)data;
-  int found = 0;
+  const pm_node_list_t *elements = NULL;
   if (PM_NODE_TYPE_P(node, PM_ARRAY_NODE)) {
-    found = ((const pm_array_node_t *)node)->opening_loc.length > 0;   /* a = 1, 2 is a list with no brackets */
+    const pm_array_node_t *list = (const pm_array_node_t *)node;
+    if (list->opening_loc.length > 0) elements = &list->elements;   /* a = 1, 2 is a list with no brackets */
   } else if (PM_NODE_TYPE_P(node, PM_CALL_NODE)) {
     const pm_call_node_t *call = (const pm_call_node_t *)node;
     const uint8_t *name = w->src + call->message_loc.start;
     uint32_t n = call->message_loc.length;
-    found = call->receiver == NULL && call->arguments != NULL && call->opening_loc.length > 0 && call->block == NULL &&
-            ((n == 4 && (memcmp(name, "ring", 4) == 0 || memcmp(name, "knit", 4) == 0)) || (n == 5 && memcmp(name, "bools", 5) == 0));
+    if (call->receiver == NULL && call->arguments != NULL && call->opening_loc.length > 0 && call->block == NULL &&
+        ((n == 4 && (memcmp(name, "ring", 4) == 0 || memcmp(name, "knit", 4) == 0)) || (n == 5 && memcmp(name, "bools", 5) == 0)))
+      elements = &call->arguments->arguments;
   }
-  if (found) {
+  if (elements) {
     mrb_ary_push(w->mrb, w->out, mrb_fixnum_value(node->location.start));
     mrb_ary_push(w->mrb, w->out, mrb_fixnum_value(node->location.length));
+    mrb_ary_push(w->mrb, w->out, mrb_fixnum_value((mrb_int)elements->size));
+    for (size_t i = 0; i < elements->size; i++) {
+      mrb_ary_push(w->mrb, w->out, mrb_fixnum_value(elements->nodes[i]->location.start));
+      mrb_ary_push(w->mrb, w->out, mrb_fixnum_value(elements->nodes[i]->location.length));
+    }
   }
   return PM_VISIT_DESCEND;
 }

@@ -1,54 +1,43 @@
-// The element a written list gave, as a span of the code (src/look-spans.js): the runtime says where the list
-// was written and which element of how many it gave; the page finds that element's characters.
+// The element a written list gave, as a span of the code (src/look-spans.js): the runtime says where the element
+// is written, from the compiler's own parser, as lines and byte columns; the page turns those into places in its text.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lookSpan, lookHold, LOOK_FIRST_MS } from "../src/look-spans.js";
+import { lookSpan, lookWithout, lookHold, LOOK_FIRST_MS } from "../src/look-spans.js";
 
 const text = (code, s) => (s ? code.slice(s.from, s.to) : null);
 
-test("an element of a list, from where the list was written", () => {
-  const code = "kick  = [1,0,0,0, 1,0,0,0]\nlive_loop :d do\n  sample :bd_haus, on: kick.tick\nend";
-  const s = lookSpan(code, 1, 8, 4, 8);
-  assert.deepEqual([text(code, s), s.from, s.list], ["1", code.indexOf("1,0,0,0]"), 8]);
-  assert.equal(text(code, lookSpan(code, 1, 8, 0, 8)), "1");
+test("an element's span, and its list's place, from lines and columns", () => {
+  const code = "kick  = [1,0,0,0, 1,0,0,0]\nplay kick.tick";
+  const s = lookSpan(code, { line: 1, col: 8, from: [1, 18], to: [1, 19] });
+  assert.deepEqual([text(code, s), s.from, s.list], ["1", 18, 8]);
 });
 
-test("a ring written either way, and a bools", () => {
-  const call = "s = ring( :bd_haus, :sn_dolf).look";
-  assert.equal(text(call, lookSpan(call, 1, 4, 1, 2)), ":sn_dolf");
-  const lisp = "play (ring 60, 62, 64).tick, on: (bools 1, 0).look";   // the runtime's place is the word, after the bracket
-  assert.equal(text(lisp, lookSpan(lisp, 1, 6, 2, 3)), "64");
-  assert.equal(text(lisp, lookSpan(lisp, 1, 34, 1, 2)), "0");
+test("an element on a later line than its list opens, and one over several lines", () => {
+  const code = "notes = [:c4, :e4,   # low\n         :g4, [1,\n 2]]\nplay notes.tick";
+  assert.equal(text(code, lookSpan(code, { line: 1, col: 8, from: [2, 9], to: [2, 12] })), ":g4");
+  assert.equal(text(code, lookSpan(code, { line: 1, col: 8, from: [2, 14], to: [3, 3] })), "[1,\n 2]");
 });
 
-test("a ring or knit written with spaces inside its bracket", () => {
-  const ring = "play ( ring 60, 62, 64).tick", knit = "play (  knit 60, 2, 64, 1 ).look";
-  assert.deepEqual([0, 2].map((i) => text(ring, lookSpan(ring, 1, 7, i, 3))), ["60", "64"]);
-  assert.deepEqual([0, 2].map((i) => text(knit, lookSpan(knit, 1, 8, i, 4))), ["60", "64"]);
-});
-
-test("a knit: the runtime names the written value, one of its arguments", () => {
-  const code = "steps = (knit 0.5, 2, 0.25, 8, 0.125, 8)";
-  assert.deepEqual([0, 2, 4].map((i) => text(code, lookSpan(code, 1, 9, i, 6))), ["0.5", "0.25", "0.125"]);
-});
-
-test("a list written over several lines, and elements that hold commas, strings and comments", () => {
-  const code = "notes = [:c4, :e4,   # low\n         :g4, :b4]\nplay notes.tick";
-  assert.equal(text(code, lookSpan(code, 1, 8, 2, 4)), ":g4");
-  const mixed = "play [chord(:e3, :minor), \"a,b\", [1, 2]].tick";
-  assert.deepEqual([0, 1, 2].map((i) => text(mixed, lookSpan(mixed, 1, 5, i, 3))), ["chord(:e3, :minor)", "\"a,b\"", "[1, 2]"]);
-});
-
-test("the column is the runtime's, in bytes: characters before the list that take more than one", () => {
+test("columns are the runtime's, in bytes: characters before that take more than one", () => {
   const code = "x = \"é♪\"; play [60, 62].tick";
-  assert.equal(text(code, lookSpan(code, 1, new TextEncoder().encode("x = \"é♪\"; play ").length, 1, 2)), "62");
+  const bytes = (s) => new TextEncoder().encode(s).length;
+  const s = lookSpan(code, { line: 1, col: bytes("x = \"é♪\"; play "), from: [1, bytes("x = \"é♪\"; play [60, ")], to: [1, bytes("x = \"é♪\"; play [60, 62")] });
+  assert.deepEqual([text(code, s), s.list], ["62", code.indexOf("[")]);
 });
 
-test("nothing where the code no longer has that list: another size, another thing, no such line", () => {
+test("nothing where the code has no such place: a line or a column past its end", () => {
   const code = "play [1, 2, 3].tick";
-  assert.equal(lookSpan(code, 1, 5, 0, 4), null);
-  assert.equal(lookSpan(code, 1, 0, 0, 3), null);
-  assert.equal(lookSpan(code, 9, 5, 0, 3), null);
+  assert.equal(lookSpan(code, { line: 9, col: 5, from: [9, 6], to: [9, 7] }), null);
+  assert.equal(lookSpan(code, { line: 1, col: 5, from: [1, 6], to: [1, 70] }), null);
+  assert.equal(lookSpan(code, { line: 1, col: 5, from: [1, 7], to: [1, 6] }), null);
+});
+
+test("a run with something ahead of its first line: the columns on line 1 are the code's own without it", () => {
+  const code = "play [60,\n 62].tick", ran = { line: 1, col: 25, from: [2, 1], to: [2, 3] };   // 20 bytes ahead of line 1
+  assert.deepEqual(lookWithout(ran, 20), { line: 1, col: 5, from: [2, 1], to: [2, 3] });
+  assert.equal(text(code, lookSpan(code, lookWithout(ran, 20))), "62");
+  assert.equal(text(code, lookSpan(code, lookWithout({ line: 1, col: 25, from: [1, 26], to: [1, 28] }, 20))), "60");
+  assert.equal(lookSpan(code, lookWithout({ line: 1, col: 5, from: [1, 6], to: [1, 8] }, 20)), null, "a place inside what was ahead is no place in the code");
 });
 
 test("a light lasts a step and a half of the pace its list is read at", () => {

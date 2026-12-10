@@ -1401,12 +1401,13 @@ module SonicPi
       statement_lines(p.file, line).each { |l| record_flash(p, l, by) } if line
     end
 
-    # An element a written list gave as it was ticked, looked up or chosen from (ring.rb): which, of how many, and
-    # where the list was written, [line, column] (written.rb). The page lights the element there
-    # (src/look-spans.js). Live only, as a flash is; the record's line is the list's, not the line that read it.
-    def record_look(p, index, size, written)
-      return unless @live && written
-      Native.gui(:look, p.uid, live_time(p), p.code_job, written[0], p.time.round(6), p.beat.round(6), index, size, written[1])
+    # An element a written list gave as it was ticked, looked up or chosen from (ring.rb): `written`, the list's
+    # place, [line, column, its elements' places] (written.rb), and which written element. The page lights the
+    # element there (src/look-spans.js). Live only, as a flash is; the record's line is the list's, not the line
+    # that read it, then the list's column and the element's line, column, and the line and column of its end.
+    def record_look(p, written, index)
+      return unless @live && (element = written[2][index])
+      Native.gui(:look, p.uid, live_time(p), p.code_job, written[0], p.time.round(6), p.beat.round(6), written[1], *element)
     end
 
     # The lines of the statement `line` is part of, first to last, from the run's text (remember_source): a line goes

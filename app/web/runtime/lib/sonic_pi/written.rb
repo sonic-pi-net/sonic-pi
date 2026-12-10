@@ -5,7 +5,9 @@
 #
 # Three rules keep that true without guessing:
 #   - a place belongs to a written list. The reader finds every one with the compiler's own parser
-#     (Native.written_sites) and wraps it, [1, 0] as __w(7, [1, 0]): site 7 is at a line and a column.
+#     (Native.written_sites) and wraps it, [1, 0] as __w(7, [1, 0]): site 7 is at a line and a column, and so
+#     is each of its elements. A list that turns out not to be an element apiece as written ([1, *more]) has
+#     no place.
 #   - only what cannot change keeps a place: a ring. A ring is given its place as it is made and has it for good
 #     (ring.rb). A ring made from another by only moving its elements about (reverse, shuffle, stretch) keeps the
 #     place, and knows which written element each of its own is; one made any other way (map, sort, +) is made
@@ -24,7 +26,9 @@ module SonicPi
 
     class << self
       def reset
-        @sites = {}     # site -> [line, column]: where its list opens, the column in bytes from 0
+        # site -> [line, column, elements]: where its list opens, lines from 1 and columns in bytes from 0, and
+        # where each written element is, [line, column, the line and column of its end]
+        @sites = {}
         @latest = {}    # site -> the list made there last
         @copies = {}    # site -> that list as it was made
         @moved = {}     # site -> [the list made last by shuffling one of the site's, as it was made, its origin]
@@ -41,13 +45,26 @@ module SonicPi
         return code if flat.empty?
         forget(@runs.keys.first) while @runs.size >= KEPT
         ids = @runs[file] = []
+        starts = [0]   # where each line starts, in bytes
+        seen = 0
+        code.each_byte { |b| seen += 1; starts << seen if b == 10 }
+        at = lambda do |byte|   # a byte's [line, column]
+          lo, hi = 0, starts.size - 1
+          while lo < hi
+            mid = (lo + hi + 1) / 2
+            starts[mid] <= byte ? lo = mid : hi = mid - 1
+          end
+          [lo + 1, byte - starts[lo]]
+        end
         marks = []   # [where, closes first (0) or opens (1), order among its kind, text]
-        (0...flat.size).step(2) do |i|
-          start, len = flat[i], flat[i + 1]
+        i = 0
+        while i < flat.size
+          start, len, n = flat[i], flat[i + 1], flat[i + 2]
+          elements = Array.new(n) { |k| at.(flat[i + 3 + 2 * k]) + at.(flat[i + 3 + 2 * k] + flat[i + 4 + 2 * k]) }
+          i += 3 + 2 * n
           id = (@next += 1)
           ids << id
-          before = code.byteslice(0, start)
-          @sites[id] = [before.count("\n") + 1, before.split("\n", -1).last.to_s.bytesize]
+          @sites[id] = at.(start) << elements
           marks << [start, 1, -len, "__w(#{id},"]          # where two open together, the outer first
           marks << [start + len, 0, -start, ")"]           # where two close together, the inner first
         end
@@ -66,7 +83,7 @@ module SonicPi
         return v unless place
         if v.is_a?(SonicPi::Ring)
           v.__written!(place)
-        elsif v.is_a?(Array)
+        elsif v.is_a?(Array) && v.size == place[2].size   # an element apiece, as it is written
           disown(@latest[id])
           @latest[id] = v
           @copies[id] = v.dup

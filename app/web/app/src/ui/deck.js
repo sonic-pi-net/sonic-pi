@@ -92,8 +92,12 @@ export function createDeck(hooks, host = null) {
     },
     /** A sound of this job's, from this line: the playing card flashes it. */
     flash(job, line) { if (owns(job) && line > WRAP_LINES) playing.card.flash(line - WRAP_LINES); },
-    /** An element a list written on this line gave (main.js lookAt): the playing card lights it. */
-    look(job, line, col, index, size) { if (owns(job) && line > WRAP_LINES) playing.card.look(line - WRAP_LINES, col, index, size); },
+    /** An element a written list gave (main.js lookAt; `look`: the record's places): the playing card lights it. */
+    look(job, look) {
+      if (!owns(job) || look.line <= WRAP_LINES) return;
+      const up = ([line, col]) => [line - WRAP_LINES, col];   // the card's own lines, without the wrap's
+      playing.card.look({ line: look.line - WRAP_LINES, col: look.col, from: up(look.from), to: up(look.to) });
+    },
     /** A record of one of the playing card's runs (or of a run just starting): its strip draws it. */
     record(r) { if (playing && (owns(r.job) || (playing.starting && r.job != null))) playing.card.record(r); },
     /** Whether this job is one of the playing card's. */
