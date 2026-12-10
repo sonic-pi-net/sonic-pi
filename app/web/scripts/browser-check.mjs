@@ -4103,6 +4103,50 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         await sd.close();
       }
 
+      {
+        // A card whose code wraps (card.css .flip): the rows after a wrapped line's first start under its call's first
+        // argument (hang.js), its first row starts where an unwrapped line indented the same does, and no row ends at
+        // an option's key with the value on the next, in the still block and in the editor alike. Ocean Waves at a
+        // phone's width: "s = synth [", indented by four, wraps, its first argument ten characters on from its start,
+        // with nine options after it; "sleep rrand(4, 8)", indented the same, does not.
+        const wr = await browser.newPage({ ...HTTPS, viewport: { width: 390, height: 844 } });
+        wr.setDefaultTimeout(HANG);
+        await wr.goto(BASE + "examples.html#example-ocean");
+        const ocean = wr.locator(".qs-card.flip-front", { hasText: "live_loop :oceans" });
+        const wrapped = { there: await ocean.waitFor().then(() => true, () => false) };
+        // a line's rows: how many, where its code starts, how far right of that each later row starts, in characters,
+        // and how many rows end at an option's key
+        const rowsOf = (line) => {
+          const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT), starts = new Map(), texts = new Map();   // a row's top -> its first character's left, and its text
+          let first = null, code = null, indent = 0, node;
+          while ((node = walker.nextNode())) {
+            for (let i = 0; i < node.data.length; i++) {
+              const range = document.createRange(); range.setStart(node, i); range.setEnd(node, i + 1);
+              const box = range.getClientRects()[0];
+              if (!box) continue;
+              first ??= box.left;
+              if (code == null && node.data[i] === " ") { indent++; continue; }
+              code ??= box.left;
+              const top = Math.round(box.top);
+              texts.set(top, (texts.get(top) ?? "") + node.data[i]);
+              if (node.data[i] !== " ") starts.set(top, Math.min(starts.get(top) ?? Infinity, box.left));
+            }
+          }
+          const lefts = [...starts.entries()].sort((a, b) => a[0] - b[0]).map(([, left]) => left), char = (code - first) / indent;
+          const cut = [...texts.values()].filter((row) => /[A-Za-z_]\w*:$/.test(row.trim())).length;
+          return { rows: lefts.length, indent, left: +code.toFixed(2), hang: lefts.slice(1).map((left) => +((left - code) / char).toFixed(2)), cut };
+        };
+        if (wrapped.there) {
+          const line = (within, text) => ocean.locator(`${within} .cm-line`, { hasText: text }).evaluate(rowsOf);
+          wrapped.still = [await line(".qs-static", "s = synth"), await line(".qs-static", "sleep rrand")];
+          await ocean.locator(".qs-card-edit").click();
+          wrapped.editor = [await line(".cm-content[contenteditable=true]", "s = synth"), await line(".cm-content[contenteditable=true]", "sleep rrand")];
+        }
+        const hangs = ([m, beside] = []) => !!m && !!beside && m.rows > 1 && m.indent === 4 && m.hang.every((h) => Math.abs(h - 10) < 0.25) && m.cut === 0 && beside.rows === 1 && Math.abs(m.left - beside.left) < 0.5;
+        check("a card's wrapped line starts where an unwrapped one does, carries on under its call's first argument and keeps each option with its value, as a block and while it is edited", wrapped.there && hangs(wrapped.still) && hangs(wrapped.editor), JSON.stringify(wrapped));
+        await wr.close();
+      }
+
       const site = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
       site.setDefaultTimeout(HANG);
       const siteErrors = [];

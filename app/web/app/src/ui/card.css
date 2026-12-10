@@ -114,7 +114,15 @@
 .qs-levels.flip .qs-card { scroll-margin-top: 0; }   /* a card rests flush with the column's top: a page's room above an anchor (site.css .ic-main [id]) would move every snap down by it */
 .flip .qs-card .qs-card-body { flex: 1 1 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: auto; }   /* a long program scrolls through its code, then on to the next card */
 .flip .qs-card .qs-card-body .cm-editor .cm-content { flex-shrink: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.flip .qs-card .qs-card-body .cm-editor .cm-line { padding-left: 2ch; text-indent: -2ch; }   /* a wrapped line hangs under its start, so it reads as the same line */
+/* a wrapped line: the rows after its first start at the line's --hang column (card.js hangLines, hanging: under its
+   call's first argument, hang.js), as a call carried over lines is written, and no further in than half the pane's
+   width. That limit is in cqw, which the padding and the indent measure alike: a percentage is of the card's width
+   for the padding and of the line's content width for the indent, and the first row would start to the right of
+   where the line does */
+.flip .qs-card .qs-card-body .cm-editor .cm-line { --hang-by: min(calc(var(--hang, 2) * 1ch), 50cqw); padding-left: var(--hang-by); text-indent: calc(-1 * var(--hang-by)); }
+/* an option with its value (card.js hangLines, hanging): a box, so it goes to the next row whole where this row has
+   no room for it, and wraps inside itself only where it is wider than a row. The indent is the line's, not the box's */
+.flip .qs-card .qs-card-body .cm-editor .sp-keep { display: inline-block; max-width: 100%; text-indent: 0; vertical-align: top; }
 .flip-bar.pb { display: flex; position: relative; z-index: 5; margin: 0 0 10px; border-bottom: 1px solid var(--WindowBorder); background: var(--raisedSurface); }   /* the page bar over the cards, under the tabs */
 @media (prefers-reduced-motion: reduce) { .flip .qs-card { transition: none; } }
 @container (min-width: 821px) { .flip-bar .pb-jump { display: none; } }   /* a wide screen's list is open beside the cards: nothing to drop */

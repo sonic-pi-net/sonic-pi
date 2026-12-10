@@ -300,7 +300,7 @@ end</code></pre>
     use_random_seed 303   # every number is another riff
     16.times do
       synth :tb303, note: (scale :e1, :minor_pentatonic, num_octaves: 3).choose,
-        cutoff: rrand(60, 125), res: 0.9, release: 0.125
+            cutoff: rrand(60, 125), res: 0.9, release: 0.125
       sleep 0.125
     end
   end

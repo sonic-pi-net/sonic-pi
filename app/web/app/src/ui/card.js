@@ -16,8 +16,8 @@
 // The line a sound came from flashes, as the editor's do. An error in the program shows in the footer, as the
 // app's error strip. Every colour is the theme's; the sizes take the --qs-code-size and --qs-title-size tokens,
 // so a pane sets its own (style.css, site.css).
-import { EditorView, keymap } from "@codemirror/view";
-import { EditorState } from "@codemirror/state";
+import { EditorView, keymap, Decoration } from "@codemirror/view";
+import { EditorState, Prec } from "@codemirror/state";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { indentUnit } from "@codemirror/language";
 import { highlighting } from "../highlight.js";
@@ -27,6 +27,7 @@ import { LoopScopeState, drawLoopScope, SCROLL_WINDOW, SWEEP_WINDOW, SWEEP_SEARC
 import { css, colour, blend, cssColour } from "../theme.js";
 import { createEventStrip } from "./strip.js";
 import { loopName } from "../loop-name.js";
+import { hangColumn, keepSpans } from "../hang.js";
 import { FLASH_EASING, FLASH_HOLD_MS, codeSpan } from "../flash.js";
 import { carry, carryNothing } from "../drop-preview.js";
 import { TRANSPORT, TRANSPORT_STOP, SIZE_LABELS, sizeOf } from "./card-html.js";
@@ -35,6 +36,48 @@ import { TRANSPORT, TRANSPORT_STOP, SIZE_LABELS, sizeOf } from "./card-html.js";
 // them too, so CodeMirror's own rules lay both out alike. Asked once per root, of a throwaway editor, which
 // also mounts CodeMirror's styles there before any block shows.
 const cmClasses = new WeakMap();
+// Where a card's code wraps (card.css .flip), the rows after a line's first start under its call's first argument,
+// and an option stays on a row with its value (hang.js). For that each line carries the column, as --hang, and each
+// option with its value is an element of class sp-keep: in the still block (hangLines) and in the editor (hanging)
+// alike.
+function hangLines(block) {
+  for (const line of block.querySelectorAll(".cm-line")) {
+    const text = line.textContent;
+    if (!text) continue;
+    line.style.setProperty("--hang", hangColumn(text));
+    for (const [from, to] of keepSpans(text)) {
+      const stretch = document.createRange(), walk = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+      let at = 0, set = 0;
+      for (let n = walk.nextNode(); n && set !== 3; n = walk.nextNode()) {
+        const end = at + n.data.length;
+        if (!(set & 1) && from < end) { stretch.setStart(n, from - at); set |= 1; }
+        if (!(set & 2) && to <= end) { stretch.setEnd(n, to - at); set |= 2; }
+        at = end;
+      }
+      if (set !== 3) continue;
+      // a stretch that starts or ends at a token's edge takes the token's whole element, not the text in it
+      const first = stretch.startContainer, last = stretch.endContainer;
+      if (stretch.startOffset === 0 && first.parentNode !== line && !first.previousSibling) stretch.setStartBefore(first.parentNode);
+      if (stretch.endOffset === last.data.length && last.parentNode !== line && !last.nextSibling) stretch.setEndAfter(last.parentNode);
+      const keep = document.createElement("span");
+      keep.className = "sp-keep";
+      try { stretch.surroundContents(keep); } catch { /* it ends inside a token: that option wraps as any text does */ }
+    }
+  }
+}
+const keepMark = Decoration.mark({ class: "sp-keep" });
+// the lowest precedence: the highlighter's token elements go inside an option's, which is then one box
+const hanging = Prec.lowest(EditorView.decorations.compute(["doc"], (state) => {
+  const marks = [];
+  for (let n = 1; n <= state.doc.lines; n++) {
+    const line = state.doc.line(n);
+    if (!line.length) continue;
+    marks.push(Decoration.line({ attributes: { style: `--hang: ${hangColumn(line.text, state.tabSize)}` } }).range(line.from));
+    for (const [from, to] of keepSpans(line.text)) marks.push(keepMark.range(line.from + from, line.from + to));
+  }
+  return Decoration.set(marks, true);
+}));
+
 function editorClasses(root) {
   let classes = cmClasses.get(root);
   if (!classes) {
@@ -436,6 +479,7 @@ export function createCard(o) {
         doc: text,
         extensions: [
           history(), indentUnit.of("  "), highlighting, loopScopeField,   // the platform's own caret: it is right under a pane's zoom, where a drawn one can go astray
+          hanging,
           keymap.of([{ key: "Mod-Enter", run: () => (api.onRun?.(), true) }, { key: "Mod-.", run: () => (api.onStop?.(), true) }, indentWithTab, ...defaultKeymap, ...historyKeymap]),
           EditorView.updateListener.of((u) => { if (u.docChanged) changed(); }),
         ],
@@ -451,6 +495,7 @@ export function createCard(o) {
     const now = view ? view.state.doc.toString() : text;   // as edited, if it has been
     block = renderLines(now);
     block.classList.add("qs-static", ...editorClasses(root));
+    hangLines(block);
     if (view) view.dom.remove();   // off the page while the block shows (CodeMirror's own display: flex !important beats hidden); the view lives on
     body.appendChild(block);
     scopes.paint({ block });
