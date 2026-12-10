@@ -8,5 +8,190 @@
   ],
   "wide": [
     "acid"
+  ],
+  "sets": [
+    {
+      "title": "Patterns",
+      "examples": [
+        {
+          "title": "Drum Grid",
+          "code": "# Sixteen steps to the bar. A 1 plays, a 0 rests.\n\nkick  = [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0]\nsnare = [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0]\nhat   = [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,1]\n\nlive_loop :drums do\n  tick\n  sample :drum_heavy_kick, on: kick.look\n  sample :drum_snare_hard, amp: 0.7, on: snare.look\n  sample :drum_cymbal_closed, amp: 0.5, on: hat.look\n  sleep 0.25\nend\n"
+        },
+        {
+          "title": "Break on the Beat",
+          "code": "# The amen break, stretched to fill one bar of the DAW's\n# tempo, cut into eight and played in a new order.\n\nlive_loop :break do\n  sample :loop_amen, beat_stretch: 4, num_slices: 8,\n         slice: [0, 1, 2, 3, 0, [1, 4, 8].choose, [6, 4, 8].choose, 7].tick\n  sleep 0.5\nend\n"
+        },
+        {
+          "title": "Acid Line",
+          "code": "# A ring of notes, and a filter that opens over two bars.\n\nlive_loop :acid do\n  use_synth :tb303\n  play [:e1, :e2, :e1, :g1, :e1, :e2, :b1, :d2].tick,\n       release: 0.2, res: 0.9,\n       cutoff: (line 60, 120, steps: 32).look\n  sleep 0.25\nend\n"
+        },
+        {
+          "title": "Wobble Bass",
+          "code": "# One long note, and a filter that wobbles twice a bar.\n\nlive_loop :wobble do\n  with_fx :wobble, phase: 2, cutoff_min: 50, cutoff_max: 110 do\n    synth :dsaw, note: [:e1, :e1, :g1, :d1].tick,\n          sustain: 4, release: 0, detune: 0.2\n    sleep 4\n  end\nend\n"
+        },
+        {
+          "title": "Gliding Lead",
+          "code": "# One note that never stops: it slides to a new pitch every step.\n\nnotes = (scale :e2, :minor_pentatonic, num_octaves: 2).shuffle\n\nwith_fx :bitcrusher, bits: 10 do\n  live_loop :glide do\n    s = synth :dsaw, note: notes.look, sustain: 16, release: 0, note_slide: 0.08\n    64.times do\n      control s, note: notes.tick\n      sleep 0.25\n    end\n  end\nend\n"
+        },
+        {
+          "title": "Same Tune Every Time",
+          "code": "# Random notes, but the seed makes them the same on every bar,\n# and in every bounce. Change the number for another tune.\n\nlive_loop :tune do\n  use_random_seed 679\n  use_synth :beep\n  with_fx :echo, phase: 0.75, mix: 0.4 do\n    16.times do\n      play (scale :e3, :minor_pentatonic).choose, release: 0.2,\n           pan: rrand(-0.7, 0.7)\n      sleep 0.25\n    end\n  end\nend\n"
+        }
+      ]
+    },
+    {
+      "title": "One-shots",
+      "examples": [
+        {
+          "title": "Riser",
+          "code": "# Plays once: four bars of noise and a saw climbing three octaves,\n# over a snare roll that doubles its speed every bar.\n# Then a crash and a boom, on the bar. Run it four bars before the drop.\n\nwith_fx :reverb, room: 0.9, mix: 0.5 do\n  noise = synth :noise, sustain: 16, release: 0,\n                amp: 0.1, amp_slide: 16, cutoff: 50, cutoff_slide: 16\n  control noise, amp: 0.8, cutoff: 130\n\n  saw = synth :dsaw, note: :e2, sustain: 16, release: 0, detune: 0.3,\n              amp: 0.1, amp_slide: 16, note_slide: 16, cutoff: 60, cutoff_slide: 16\n  control saw, note: :e5, amp: 0.6, cutoff: 120\n\n  [1, 0.5, 0.25, 0.125].each do |step|\n    (4 / step).times do\n      sample :drum_snare_hard, amp: (line 0.2, 1, steps: 60).tick\n      sleep step\n    end\n  end\nend\n\nsample :drum_splash_hard, amp: 1.5\nsample :bd_boom, amp: 3\n"
+        },
+        {
+          "title": "Snare Fill",
+          "code": "# Plays once: a bar of snares that tightens from eighths to a roll,\n# getting louder and higher as it goes. Then a crash and a kick, on the bar.\n\nsteps = (knit 0.5, 2, 0.25, 8, 0.125, 8)\n\nwith_fx :reverb, room: 0.6, mix: 0.3 do\n  with_fx :distortion, distort: 0.3 do\n    steps.each do |step|\n      tick\n      sample :drum_snare_hard,\n             amp: (line 0.6, 1.6, steps: 18).look,\n             rate: (line 0.8, 1.4, steps: 18).look\n      sleep step\n    end\n  end\nend\n\nsample :drum_splash_hard, amp: 1.5\nsample :drum_heavy_kick, amp: 2\n"
+        },
+        {
+          "title": "Bass Drop",
+          "code": "# Plays once: a boom and a crash, and a bass note that falls\n# an octave over two bars. Run it on the drop.\n\nsample :bd_boom, amp: 3\nsample :drum_splash_hard\n\nwith_fx :distortion, distort: 0.6 do\n  bass = synth :dsaw, note: :e2, sustain: 8, release: 0, detune: 0.2,\n               note_slide: 8, cutoff: 110, cutoff_slide: 8\n  control bass, note: :e1, cutoff: 60\n  sleep 8\nend\n"
+        }
+      ]
+    },
+    {
+      "title": "Starters",
+      "examples": [
+        {
+          "title": "Drums, Bass, Lead",
+          "code": "# Three loops, all on the DAW's beat. Change one and press Run:\n# it joins in while the others play on.\n\nlive_loop :drums do\n  sample :bd_haus, amp: 1.5, lpf: 110\n  sample :drum_snare_hard, amp: 0.6, on: [0, 1].tick\n  sleep 0.5\n  sample :drum_cymbal_closed, amp: 0.4\n  sleep 0.5\nend\n\nlive_loop :bass do\n  use_synth :tb303\n  play [:e1, :r, :e1, :e2, :r, :e1, :g1, :r].tick,\n       release: 0.25, cutoff: 80, res: 0.8, amp: 0.8\n  sleep 0.25\nend\n\nwith_fx :echo, phase: 0.75, mix: 0.3 do\n  live_loop :lead do\n    use_random_seed 4\n    use_synth :blade\n    8.times do\n      play (scale :e4, :minor_pentatonic).choose,\n           release: 0.4, amp: 0.7, on: [1, 1, 0, 1].tick\n      sleep 0.5\n    end\n  end\nend\n"
+        },
+        {
+          "title": "MIDI to a Track",
+          "code": "# Sends notes to another instrument in your DAW.\n# Put a Sonic Pi Tap on that instrument's track to hear them.\n\nlive_loop :notes do\n  midi (scale :c3, :minor_pentatonic).tick, sustain: 0.2\n  sleep 0.5\nend\n"
+        },
+        {
+          "title": "One Bar, Once",
+          "code": "# No loop: this plays one bar and stops.\n# Arm it to start with your DAW's transport.\n\nuse_synth :pluck\nplay_pattern_timed [:e3, :g3, :b3, :d4, :e4, :d4, :b3, :g3], 0.5, release: 1\n"
+        }
+      ]
+    },
+    {
+      "title": "Tracks",
+      "examples": [
+        {
+          "key": "haunted",
+          "title": "Haunted Bells",
+          "blurb": "Listen to the coded bells...",
+          "code": "# Coded by Sam Aaron\n\nlive_loop :haunted do\n  sample :perc_bell, rate: rrand(-1.5, 1.5)\n  sleep rrand(0.2, 4)\nend\n"
+        },
+        {
+          "key": "ambient_experiment",
+          "title": "Ambient Experiment",
+          "code": "# Coded by Darin Wilson\n#\n# The piece consists of three long loops, each of which\n# plays one of two randomly selected pitches. Each note\n# has different attack, release and sleep values, so that\n# they move in and out of phase with each other. This can\n# play for quite awhile without repeating itself :)\n\nuse_synth :hollow\nwith_fx :reverb, mix: 0.7 do\n\n  live_loop :note1 do\n    play choose([:D4,:E4]), attack: 12, release: 12\n    sleep 16\n  end\n\n  live_loop :note2 do\n    play choose([:Fs4,:G4]), attack: 8, release: 10\n    sleep 20\n  end\n\n  live_loop :note3 do\n    play choose([:A4, :Cs5]), attack: 10, release: 10\n    sleep 22\n  end\n\nend\n"
+        },
+        {
+          "key": "chord_inversions",
+          "title": "Chord Inversions",
+          "code": "# Coded by Adrian Cheater\n\n# (in a single tweet)\n# https://twitter.com/wpgFactoid/status/666692596605976576\n\n[1, 3, 6, 4].each do |d|\n  (range -3, 3).each do |i|\n    play_chord (chord_degree d, :c, :major, 3, invert: i), release: 2\n    sleep 0.5\n  end\nend\n"
+        },
+        {
+          "key": "filtered_dnb",
+          "title": "Filtered Dnb",
+          "code": "# Coded by Sam Aaron\n\nwith_fx :rlpf, cutoff: 10, cutoff_slide: 16 do |c|\n  live_loop :dnb do\n    sample :bass_dnb_f, amp: 5\n    sample :loop_amen, beat_stretch: 4, amp: 5\n    sleep 4\n    control c, cutoff: rrand(40, 120), cutoff_slide: rrand(4, 16)\n  end\nend\n"
+        },
+        {
+          "key": "fm_noise",
+          "title": "Fm Noise",
+          "code": "# Coded by Sam Aaron\n\nuse_synth :fm\n\nlive_loop :sci_fi do\n  p = play (chord :Eb3, :minor).choose - [0, 12, -12].choose, divisor: 0.01, depth: rrand(0.001, 2), attack: 0.02, release: rrand(0, 10), amp: 0.5\n  control p, divisor: rrand(0.001, 50)\n  sleep [1, 2, 4].choose\nend\n"
+        },
+        {
+          "key": "ocean",
+          "title": "Ocean Waves",
+          "blurb": "Hear the digital waves crash...",
+          "code": "# Coded by Sam Aaron\n\nwith_fx :reverb, mix: 0.5 do\n  live_loop :oceans do\n    s = synth [:bnoise, :cnoise, :gnoise].choose, amp: rrand(0.5, 1.5), attack: rrand(0, 8), sustain: rrand(0, 4), release: rrand(2, 10), cutoff_slide: rrand(0, 10), cutoff: rrand(60, 100), pan: rrand(-1, 1), pan_slide: rrand(2, 10), amp: rrand(0.5, 1)\n    control s, pan: rrand(-1, 1), cutoff: rrand(60, 110)\n    sleep rrand(4, 8)\n  end\nend\n"
+        },
+        {
+          "key": "acid",
+          "title": "Acid Walk",
+          "blurb": "Start producing longer tracks...",
+          "code": "# Coded by Sam Aaron\n\nlive_loop :drums_n_bass, delay: 4 do\n  use_synth :fm\n  28.times do\n    sample :drum_bass_hard, amp: 0.8\n    sleep 0.5\n    play :e2, release: 0.4\n    sample :elec_cymbal, rate: 12, amp: 0.6\n    sleep 0.5\n  end\n  sleep 8\nend\n\n\nwith_fx :reverb do |rev|\n  live_loop :walk  do\n    use_synth :tb303\n    control rev, mix: rrand(0, 0.3)\n    with_fx :slicer, phase: 0.25 do\n      sample :ambi_lunar_land, sustain: 0, release: 8, amp: 2\n    end\n\n    control rev, mix: rrand(0, 0.6)\n    r = rrand(0.1, 0.6)\n    64.times do\n      play chord(:e3, :minor).choose, release: r, cutoff: rrand(50, 90), amp: 0.5\n      sleep 0.25\n    end\n\n    control rev, mix: rrand(0, 0.6)\n    r = rrand(0.2, 0.4)\n    with_synth :prophet do\n      32.times do\n        sleep 0.25\n        play chord(:a3, :m7).choose, release: r, cutoff: rrand(40, 130), amp: 0.7\n      end\n    end\n\n    control rev, mix: rrand(0, 0.6)\n    r = rrand(0.1, 0.6)\n    32.times do\n      play chord(:e3, :minor).choose, release: r, cutoff: rrand(110, 130), amp: 0.4\n      sleep 0.25\n    end\n\n    control rev, mix: rrand(0, 0.6)\n    with_fx :echo, phase: 0.5, decay: 16 do\n      16.times do\n        play chord([:e2, :e3, :e4].choose, :m7).choose, release: 0.1, cutoff: rrand(50, 129), amp: 0.5\n        sleep 0.25\n      end\n    end\n  end\nend\n"
+        },
+        {
+          "key": "echo_drama",
+          "title": "Echo Drama",
+          "code": "# Coded by Sam Aaron\n\nuse_synth :tb303\nuse_random_seed 3\nuse_debug false\n\nwith_fx :reverb do\n  with_fx(:echo, phase: 0.5, decay: 8) do\n    live_loop :echoes do\n      play chord([:b1, :b2, :e1, :e2, :b3, :e3].choose, :minor).choose, cutoff: rrand(40, 100), amp: 0.5, attack: 0, release: rrand(2, 4), cutoff_max: 110\n      sleep [0.5, 1, 1, 1, 2, 2].choose\n    end\n  end\nend\n"
+        },
+        {
+          "key": "tron_bike",
+          "title": "Tron Bikes",
+          "blurb": "Listen to bikes from the future...",
+          "code": "# Coded by Sam Aaron\n\nuse_random_seed 10\nnotes =  (ring :b1, :b2, :e1, :e2, :b3, :e3)\n\nlive_loop :tron do\n  with_synth :dsaw do\n    with_fx(:slicer, phase: [0.5,0.25].choose) do\n      with_fx(:reverb, room: 0.5, mix: 0.3) do\n\n        n1 = (chord notes.choose, :minor).choose\n        n2 = (chord notes.choose, :minor).choose\n\n        p = play n1, amp: 2, release: 16, note_slide: 8, cutoff: 30, cutoff_slide: 8, detune: rrand(0, 0.2)\n        control p, note: n2, cutoff: rrand(80, 120)\n      end\n    end\n  end\n\n  sleep 16\nend\n"
+        },
+        {
+          "key": "wob_rhyth",
+          "title": "Wob Rhythm",
+          "blurb": "Hear the rhythmic wobble...",
+          "code": "# Coded by Sam Aaron\n\nuse_debug false\n\nwith_fx :reverb do\n  live_loop :choral do\n    r = (ring 0.5, 1.0/3, 3.0/5).choose\n    cue :choir, rate: r\n    8.times do\n      sample :ambi_choir, rate: r, pan: rrand(-1, 1)\n      sleep 1\n    end\n  end\nend\n\n\nlive_loop :wub_wub do\n  with_fx :wobble, phase: 4, reps: 16 do |w|\n    with_fx :echo, mix: 0.6, phase: 0.5, decay: 4 do\n      sample :drum_heavy_kick\n      sample :bass_hit_c, rate: 0.8, amp: 0.4\n      sleep 2\n      ## try changing the wobble's phase duration:\n      # control w, phase: (ring 0.5, 1, 2).choose\n    end\n  end\nend\n"
+        },
+        {
+          "key": "bach",
+          "title": "Bach",
+          "code": "# Bach Minuet in G\n#\n# Coded by Robin Newman\n\nuse_synth_defaults release: 1, amp: 0.7, cutoff: 90\nuse_synth :beep\n\n## Each section of the minuet is repeated\n2.times do\n\n  ## First start a thread for the first 8 bars of the bass left hand part\n  in_thread do\n    play_chord [55,59]#b1\n    sleep 2\n    play_pattern_timed [57],[1]\n    play_pattern_timed [59],[3] #b2\n    play_pattern_timed [60],[3] #b3\n    play_pattern_timed [59],[3] #b4\n    play_pattern_timed [57],[3] #b5\n    play_pattern_timed [55],[3] #b6\n    play_pattern_timed [62,59,55],[1] #b7\n    play_pattern_timed [62],[1] #b8\n    play_pattern_timed [50,60,59,57],[0.5]\n  end\n\n  ## Play concurrently the first 8 bars of the right hand part\n  play_pattern_timed [74],[1]#b1\n  play_pattern_timed [67,69,71,72],[0.5]\n  play_pattern_timed [74,67,67],[1]#b2\n  play_pattern_timed [76],[1]#b3\n  play_pattern_timed [72,74,76,78],[0.5]\n  play_pattern_timed [79,67,67],[1]#b4\n  play_pattern_timed [72],[1] #b5\n  play_pattern_timed [74,72,71,69],[0.5]\n  play_pattern_timed [71],[1] #b6\n  play_pattern_timed [72,71,69,67],[0.5]\n  play_pattern_timed [66],[1] #b7\n  play_pattern_timed [67,69,71,67],[0.5]\n  play_pattern_timed [71,69],[1,2] #b8\n\n  ## Start a new thread for bars 9-16 of the left hand part\n  in_thread do\n    play_chord [55,59]#b9=b1\n    sleep 2\n    play 57\n    sleep 1\n    play_pattern_timed [55,59,55],[1] #b10\n    play_pattern_timed [60],[3] #b11=b3\n    play_pattern_timed [59,60,59,57,5],[1,0.5,0.5,0.5,0.5] #b12=b4]\n    play_pattern_timed [57,54],[2,1] #b13\n    play_pattern_timed [55,59],[2,1] #b14\n    play_pattern_timed [60,62,50],[1] #b15\n    play_pattern_timed [55,43],[2,1] #b16\n  end\n\n  ## Play concurrently bars 9-16 of the right hand part the first six\n  ## bars repeat bars 1-6\n  play_pattern_timed [74],[1]#b9 = b1\n  play_pattern_timed [67,69,71,72],[0.5]\n  play_pattern_timed [74,67,67],[1]#b10=b2\n  play_pattern_timed [76],[1]#b11=b3\n  play_pattern_timed [72,74,76,78],[0.5]\n  play_pattern_timed [79,67,67],[1]#b12=b4\n  play_pattern_timed [72],[1] #b13=b5\n  play_pattern_timed [74,72,71,69],[0.5]\n  play_pattern_timed [71],[1] #b14=b6\n  play_pattern_timed [72,71,69,67],[0.5]\n  play_pattern_timed [69],[1] #b15\n  play_pattern_timed [71,69,67,66],[0.5]\n  play_pattern_timed [67],[3] #b16\nend\n\n\n## ==========second section starts here======\n## The second section is also repeated\n2.times do\n\n  ## Start a thread for bars 17-24 of the left hand part\n  in_thread do\n    play_pattern_timed [55],[3] #b17\n    play_pattern_timed [54],[3] #b18\n    play_pattern_timed [52,54,52],[1] #b19\n    play_pattern_timed [57,45],[2,1] #b20\n    play_pattern_timed [57],[3] #b21\n    play_pattern_timed [59,62,61],[1] #b22\n    play_pattern_timed [62,54,57],[1] #b23\n    play_pattern_timed [62,50,60],[1] #b24\n  end\n\n  ## Play bars 17 to 24 of the right hand concurrently with the left\n  ## hand thread\n  play_pattern_timed [83],[1] #b17\n  play_pattern_timed [79,81,83,79],[0.5]\n  play_pattern_timed [81],[1] #b18\n  play_pattern_timed [74,76,78,74],[0.5]\n  play_pattern_timed [79],[1] #b19\n  play_pattern_timed [76,78,79,74],[0.5]\n  play_pattern_timed [73,71,73,69],[1,0.5,0.5,1] #b20\n  play_pattern_timed [69,71,73,74,76,78],[0.5] #b21\n  play_pattern_timed [79,78,76],[1] #b22\n  play_pattern_timed [78,69,73],[1] #b23\n  play 74 #b24\n  sleep 3\n\n  ## Start a new thread for bars 25-32 of the left hand part\n  in_thread do\n    play_pattern_timed [59,62,59],[1] #b25\n    play_pattern_timed [60,64,60],[1] #b26\n    play_pattern_timed [59,57,55],[1] #b27\n    play 62 #b28\n    sleep 3 #includes a rest\n    play_pattern_timed [50,54],[2,1] #b29\n    play_pattern_timed [52,55,54],[1] #b30\n    play_pattern_timed [55,47,50],[1] #b31\n    play_pattern_timed [55,50,43],[1] #b32\n  end\n\n  ## Play bars 25-32 of the right hand part concurrently with the left\n  ## hand thread\n  play_pattern_timed [74,67,66,67],[1,0.5,0.5,1] #b25\n  play_pattern_timed [76,67,66,67],[1,0.5,0.5,1] #b26\n  play_pattern_timed [74,72,71],[1] #b27\n  play_pattern_timed [69,67,66,67,69],[0.5,0.5,0.5,0.5,1] #b28\n  play_pattern_timed [62,64,66,67,69,71],[0.5] #b29\n  play_pattern_timed [72,71,69],[1] #b30\n  play_pattern_timed [71,74,67,66],[0.5,0.5,1,1] #b31\n  play_chord [67,59] #b32\n  sleep 3\nend\n"
+        },
+        {
+          "key": "driving_pulse",
+          "title": "Driving Pulse",
+          "code": "# Coded by Sam Aaron\n\nload_sample :drum_heavy_kick\n\nlive_loop :drums do\n  sample :drum_heavy_kick, rate: 0.75\n  sleep 1\n  sample :drum_heavy_kick\n  sleep 1\nend\n\nlive_loop :synths do\n  use_synth :mod_pulse\n  use_synth_defaults amp: 1, mod_range: 15, cutoff: 80, pulse_width: 0.2, attack: 0.06, release: 1.2,  mod_phase: 0.5, mod_invert_wave: 1\n  play 30\n  sleep 0.5\n  play 38\n  sleep 0.5\nend\n"
+        },
+        {
+          "key": "monday_blues",
+          "title": "Monday Blues",
+          "code": "# Coded by Sam Aaron\n\nuse_debug false\nload_samples [:drum_heavy_kick, :drum_snare_soft]\n\n\nlive_loop :drums do\n  puts \"slow drums\"\n  6.times do\n    sample :drum_heavy_kick, rate: 0.8\n    sleep 1\n  end\n\n  puts \"fast drums\"\n  8.times do\n    sample :drum_heavy_kick, rate: 0.8\n    sleep 0.25\n  end\nend\n\nlive_loop :synths, delay: 12 do\n  puts \"how does it feel?\"\n  use_synth :mod_saw\n  use_synth_defaults amp: 0.5, attack: 0, sustain: 2, release: 0.5, mod_range: 12, mod_phase: 1, mod_invert_wave: 1\n  notes = (ring :F, :C, :D, :D, :G, :C, :D, :D)\n  notes.each do |n|\n    tick\n    play note(n, octave: 1), cutoff: (line 90, 130, steps: 16).look\n    play note(n, octave: 2), cutoff: (line 90, 130, steps: 32).look\n    sleep 2\n  end\nend\n\nlive_loop :snare, delay: 25 do\n  sample :drum_snare_soft\n  sleep 2\nend\n"
+        },
+        {
+          "key": "rerezzed",
+          "title": "Rerezzed",
+          "code": "# Coded by Sam Aaron\n\nuse_debug false\nnotes = (scale :e1, :minor_pentatonic, num_octaves: 2).shuffle\n\nlive_loop :rerezzed do\n  tick_reset\n  t = 0.08   # each slide starts this long before its step and lands on it\n  with_fx :bitcrusher do\n    s = synth :dsaw, note: :e3, sustain: 16, note_slide: t, release: 0\n    64.times do\n      sleep 0.25 - t\n      control s, note: notes.tick\n      sleep t\n    end\n  end\nend\n\nlive_loop :industry do\n  sample :loop_industrial, beat_stretch: 2\n  sleep 2\nend\n\nlive_loop :drive do\n  sample :bd_haus, amp: 3\n  sleep 1\nend\n"
+        },
+        {
+          "key": "square_skit",
+          "title": "Square Skit",
+          "code": "# Coded by Sam Aaron\n\nuse_debug false\n\nlive_loop :skit do\n  with_fx :slicer, phase: 2, invert_wave: 1, wave: 0 do\n    with_fx :slicer, wave: 0, phase: 0.5 do\n      sample :loop_mika, rate: 1, amp: 2\n    end\n    sleep 16\n  end\nend\n\nlive_loop :foo, auto_cue: false do\n  tick(:note) if factor? tick, 4\n  use_synth :square\n  density 2 do\n    play (knit :c2, 2, :e1, 1, :f3, 1).look(:note), release: 0, attack: 0.5, amp: 1, cutoff: rrand_i(70, 130)\n    sleep 1\n  end\nend\n\nlive_loop :kik, auto_cue: false do\n  density 1 do\n    sample :bd_haus, amp: 2\n    sleep 1\n  end\nend\n\nlive_loop :piano, auto_cue: false do\n  sleep 8\n  with_fx :slicer, phase: 0.5, wave: 1 do\n    sleep 8\n    sample :ambi_piano, amp: 2\n  end\nend\n"
+        },
+        {
+          "key": "blimp_zones",
+          "title": "Blimp Zones",
+          "code": "# Coded by Sam Aaron\n\nuse_debug false\nuse_random_seed 667\nload_sample :ambi_lunar_land\n\nlive_loop :foo do\n  with_fx :reverb, kill_delay: 0.2, room: 0.3 do\n    4.times do\n      use_random_seed 4000\n      8.times do\n        play chord(:e3, :m7).choose, release: 0.2, pan: rrand(-1, 1, res: 0.9), amp: 1\n        sleep 0.5\n      end\n    end\n  end\nend\n\nlive_loop :bar, auto_cue: false do\n  if rand < 0.25\n    sample :ambi_lunar_land\n    puts :comet_landing\n  end\n  sleep 16\nend\n\nlive_loop :baz, auto_cue: false do\n  tick\n  cue :beat, count: look\n  sample :bd_haus, amp: factor?(look, 8) ? 3 : 2\n  sleep 0.5\n  use_synth :fm\n  play :e2, release: 2, amp: 1 if factor?(look, 4)\n  synth :noise, release: 0.102, amp: 0.5\n  sleep 0.5\nend\n"
+        },
+        {
+          "key": "blip_rhythm",
+          "title": "Blip Rhythm",
+          "code": "# Coded by Sam Aaron\n\nload_samples [:drum_heavy_kick, :elec_plip, :elec_blip]\nuse_random_seed 100\n\nwith_fx :reverb, mix: 0.6, room: 0.8 do\n  with_fx :echo, room: 0.8, decay: 8, phase: 1, mix: 0.4 do\n    live_loop :blip do\n      n = [:e2, :e2, :a3].choose\n\n      with_synth :dsaw do\n        with_transpose -12 do\n          in_thread do\n            2.times do\n              play n, attack: 0.6, release: 0.8, detune: rrand(0, 0.1), cutoff: rrand(80, 120)\n              sleep 3\n            end\n          end\n        end\n      end\n\n      sleep 4\n\n      with_synth :tri do\n        play chord(n, :m7), amp: 5, release: 0.8\n      end\n\n      sleep 2\n    end\n  end\nend\n\n\nwith_fx :echo, room: 0.8, decay: 8, phase: 0.25, mix: 0.4 do\n  live_loop :rhythm do\n    sample :drum_heavy_kick, amp: 0.5\n    sample :elec_plip, rate: [0.5, 2, 1, 4].choose * [1, 2, 3, 10].choose, amp: 0.6\n    sleep 2\n  end\nend\n"
+        },
+        {
+          "key": "shufflit",
+          "title": "Shufflit",
+          "code": "# Coded by Sam Aaron\n\nuse_debug false\nuse_random_seed 667\nload_sample :ambi_lunar_land\n\nlive_loop :travelling do\n  use_synth :beep\n  notes = scale(:e3, :minor_pentatonic, num_octaves: 1)\n  use_random_seed 679\n  tick_reset_all\n  with_fx :echo, phase: 0.25, mix: 0.4, decay: 4, reps: 16 do\n    play notes.choose, attack: 0, release: 0.2, pan: (range -1, 1, step: 0.125).tick, amp: rrand(2, 2.5)\n    sleep 0.5\n  end\nend\n\nlive_loop :comet, auto_cue: false do\n  if one_in 4\n    sample :ambi_lunar_land\n    puts :comet_landing\n  end\n  sleep 16\nend\n\nlive_loop :shuff, auto_cue: false do\n  with_fx :hpf, cutoff: 10, reps: 8 do\n    tick\n    sample :bd_tek, amp: factor?(look, 8) ? 6 : 4\n    sleep 0.5\n    use_synth :tb303\n    use_synth_defaults cutoff_attack: 2, cutoff_release: 0, env_curve: 2\n    play (knit :e2, 24, :c2, 8).look, release: 3, cutoff: (range 70, 90).look, amp: 2 if factor?(look, 2)\n    sample :sn_dub, rate: -1, sustain: 0, release: (knit 0.05, 3, 0.5, 1).look\n    sleep 0.5\n  end\nend\n"
+        },
+        {
+          "key": "tilburg_2",
+          "title": "Tilburg 2",
+          "code": "# Coded by Sam Aaron\n\nuse_debug false\nload_samples :guit_em9, :bd_haus\n\nlive_loop :low do\n  tick\n  synth :zawa, wave: 1, phase: 0.5, release: 10, note: (knit :e1, 12, :c1, 4).look, cutoff: (line 60, 120, steps: 6).look\n  sleep 8\nend\n\nwith_fx :reverb, room: 1 do\n  live_loop :lands, auto_cue: false do\n    use_synth :dsaw\n    use_random_seed 310003\n    ns = (scale :e2, :minor_pentatonic, num_octaves: 4).take(4)\n    16.times do\n      play ns.choose, detune: 12, release: 0.2, amp: 2, amp: rand + 0.5, cutoff: rrand(70, 120), amp: 2\n      sleep 0.25\n    end\n  end\nend\n\nlive_loop :fietsen do\n  sleep 0.5\n  sample :guit_em9, rate: -1\n  sleep 15.5\nend\n\nlive_loop :tijd do\n  sample :bd_haus, amp: 2.5, cutoff: 100\n  sleep 1\nend\n\nlive_loop :ind do\n  sample :loop_industrial, beat_stretch: 2\n  sleep 2\nend\n"
+        },
+        {
+          "key": "time_machine",
+          "title": "Time Machine",
+          "code": "# Coded by Sam Aaron\n\nlive_loop :time do\n  synth :tb303, release: 16, note: :e1, cutoff: (range 90, 60, -10).tick, amp: 0.8\n  sleep 16\nend\n\nlive_loop :machine do\n  sample :loop_garzul, rate: (knit 1, 3, -1, 1).tick, hpf: 80\n  sleep 16\nend\n\nlive_loop :vortex, auto_cue: false do\n  use_synth [:pulse, :beep].choose\n  with_fx :hpf, cutoff: 42, amp: 0.8 do\n    play scale(:e1, :minor_pentatonic).tick, release: 0.2, amp: 2, cutoff: (ring 70, 90, 100, 130).choose\n  end\n  sleep 0.25\nend\n\nlive_loop :moon_bass, auto_cue: false do\n  sample :bd_haus, amp: 1.5, lpf: 110\n  sleep 1\nend\n"
+        },
+        {
+          "key": "blockgame",
+          "title": "Blockgame",
+          "code": "# Coded by DJ_Dave\n\n\nlive_loop :met1 do\n  sleep 1\nend\n\ncmaster1 = 130\ncmaster2 = 130\n\ndefine :pattern do |pattern|\n  return pattern.ring.tick == \"x\"\nend\n\nlive_loop :kick do\n  ##| stop\n  a = 1.5\n  sample :bd_tek, amp: a, cutoff: cmaster1 if pattern \"x--x--x---x--x--\"\n  sleep 0.25\nend\n\nwith_fx :echo, mix: 0.2 do\n  with_fx :reverb, mix: 0.2, room: 0.5 do\n    live_loop :clap do\n      ##| stop\n      a = 0.75\n      sleep 1\n      sample :drum_snare_hard, rate: 2.5, cutoff: cmaster1, amp: a\n      sample :drum_snare_hard, rate: 2.2, start: 0.02, cutoff: cmaster1, pan: 0.2, amp: a\n      sample :drum_snare_hard, rate: 2, start: 0.04, cutoff: cmaster1, pan: -0.2, amp: a\n      sleep 1\n    end\n  end\nend\n\nwith_fx :reverb, mix: 0.2 do\n  with_fx :panslicer, mix: 0.2 do\n    live_loop :hhc1 do\n      ##| stop\n      a = 0.75\n      p = [-0.3, 0.3].choose\n      sample :drum_cymbal_closed, amp: a, rate: 2.5, finish: 0.5, pan: p, cutoff: cmaster2 if pattern \"x-x-x-x-x-x-x-x-xxx-x-x-x-x-x-x-\"\n      sleep 0.125\n    end\n  end\nend\n\nlive_loop :hhc2 do\n  ##| stop\n  a = 1.25\n  sleep 0.5\n  sample :drum_cymbal_closed, cutoff: cmaster2, rate: 1.2, start: 0.01, finish: 0.5, amp: a\n  sleep 0.5\nend\n\nwith_fx :reverb, mix: 0.7 do\n  live_loop :crash do\n    ##| stop\n    a = 0.1\n    c = cmaster2-10\n    r = 1.5\n    f = 0.25\n    crash = :drum_splash_soft\n    sleep 14.5\n    sample crash, amp: a, cutoff: c, rate: r, finish: f\n    sample crash, amp: a, cutoff: c, rate: r-0.2, finish: f\n    sleep 1\n    sample crash, amp: a, cutoff: c, rate: r, finish: f\n    sample crash, amp: a, cutoff: c, rate: r-0.2, finish: f\n    sleep 0.5\n  end\nend\n\nwith_fx :reverb, mix: 0.7 do\n  live_loop :arp do\n    with_fx :echo, phase: 1, mix: (line 0.1, 1, steps: 128).mirror.tick do\n      ##| stop\n      a = 0.6\n      r = 0.25\n      c = 130\n      p = (line -0.7, 0.7, steps: 64).mirror.tick\n      at = 0.01\n      use_synth :beep\n      tick\n      notes = (scale :g4, :major_pentatonic).shuffle\n      play notes.look, amp: a, release: r, cutoff: c, pan: p, attack: at\n      sleep 0.75\n    end\n  end\nend\n\nwith_fx :panslicer, mix: 0.4 do\n  with_fx :reverb, mix: 0.75 do\n    live_loop :synthbass do\n      ##| stop\n      s = 4\n      r = 2\n      c = 60\n      a = 0.75\n      at = 0\n      use_synth :tech_saws\n      play :g3, sustain: 6, cutoff: c, amp: a, attack: at\n      sleep 6\n      play :d3, sustain: 2, cutoff: c, amp: a, attack: at\n      sleep 2\n      play :e3, sustain: 8, cutoff: c, amp: a, attack: at\n      sleep 8\n    end\n  end\nend\n"
+        },
+        {
+          "key": "cloud_beat",
+          "title": "Cloud Beat",
+          "code": "# Coded by SonicPit\n#\n# Taken from \"Beats basteln wie die Großen\"\n# c't 13/2017\n\n# HISS\nlive_loop :hiss_loop do\n  sample :vinyl_hiss, amp: 2\n  sleep sample_duration :vinyl_hiss\nend\n\n# HIHAT\ndefine :hihat do\n  use_synth :pnoise\n  with_fx :hpf, cutoff: 120 do\n    play release: 0.01, amp: 13\n  end\nend\n\nlive_loop :hihat_loop do\n  divisors = ring 2, 4, 2, 2, 2, 2, 2, 6\n  divisors.tick.times do\n    hihat\n    sleep 1.0 / divisors.look\n  end\nend\n\n# SNARE\nlive_loop :snare_loop do\n  sleep ring(2.5, 3)[tick]\n  with_fx :lpf, cutoff: 100 do\n    sample :sn_dub, sustain: 0, release: 0.05, amp: 3\n  end\n  sleep ring(1.5, 1)[look]\nend\n\n# BASSDRUM\ndefine :bassdrum do |note1, duration, note2 = note1|\n  use_synth :sine\n  with_fx :hpf, cutoff: 100 do\n    play note1 + 24, amp: 40, release: 0.01\n  end\n  with_fx :distortion, distort: 0.1, mix: 0.3 do\n    with_fx :lpf, cutoff: 26 do\n      with_fx :hpf, cutoff: 55 do\n        bass = play note1, amp: 85, release: duration, note_slide: duration\n        control bass, note: note2\n      end\n    end\n  end\n  sleep duration\nend\n\nlive_loop :bassdrum_schleife do\n  bassdrum 36, 1.5\n  if bools(0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0)[tick]\n    bassdrum 36, 0.5, 40\n    bassdrum 38, 1, 10\n  else\n    bassdrum 36, 1.5\n  end\n  bassdrum 36, 1.0, ring(10, 10, 10, 40)[look]\nend\n\n# CHORD CONTROL\n# This part provides two rings called \"chord_high\" and \"chord_low\".\n# They always contain the \"permitted\" notes in order that everything will be in tune.\n# You can use them in other live loops to select notes.\n\nchord_1 = chord :c4, :maj9, num_octaves: 2\nchord_2 = chord :es4, :maj9, num_octaves: 2\nchord_3 = chord :b3, :maj9, num_octaves: 2\nchord_4 = chord :d4, :maj9, num_octaves: 2\n\nchord_low_1 = chord :c2, :maj9\nchord_low_2 = chord :es2, :maj9\nchord_low_3 = chord :b1, :maj9\nchord_low_4 = chord :d2, :maj9\n\nchord_high = chord_1\nchord_low = chord_low_1\n\nlive_loop :chord_selector, delay: -0.5 do\n  chord_high = (knit(chord_1, 2, chord_2, 2, chord_3, 4,chord_4, 4)).tick\n  chord_low = (knit(chord_low_1, 2, chord_low_2, 2, chord_low_3, 4, chord_low_4, 4)).look\n  sleep 8\nend\n\n# SPHERES\ndefine :chord_player do |the_chord|\n  use_synth :blade\n  the_chord.each do |note|\n    play note, attack: rand(4), release: rand(6..8), cutoff: rand(50..85), vibrato_rate: rand(0.01..2), amp: 0.55\n  end\nend\n\nwith_fx :reverb, room: 0.99, mix: 0.7 do\n  live_loop :chord_loop do\n    chord_player chord_high.pick(6)\n    chord_player chord_low.take(3)\n    sleep 8\n  end\nend\n\n# Coded by Pit Noack\n# supported by\n# Alexander Degraf\n# Astrid Hagenguth\n# Enrico Mercaldi\n# http://www.maschinennah.de/\n# mail@pitnoack.de\n"
+        }
+      ]
+    }
   ]
 }

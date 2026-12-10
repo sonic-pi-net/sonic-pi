@@ -206,22 +206,20 @@ function stats() {
   return `<dl class="os-stats">${figures.filter(([v]) => v).map(([v, what]) => `<div><dt>${v}</dt><dd>${what}</dd></div>`).join("")}</dl>`;
 }
 
-// The examples: the app's own, in its levels, each named and described as its card is in the app
-// (etc/examples/cards.json, which the GUI reads too) and as wide as the site lays it out; the site's own cards
-// (their code in the site's data) lead the first level. Each is its code in a <pre>, which the page's script makes
-// a card to play and edit (site.js); without a script it is the code to read.
+// The examples: the site's (data/example-cards.json), in their sets: patterns, one-shots, starters, and tracks,
+// which are Sonic Pi's examples (etc/examples) reworked to take the tempo they are played at and to start on the
+// bar, as a DAW needs (a test holds them to it: app/test/daw-examples.test.mjs). Each is its code in a <pre>, which
+// the page's script makes a card to play and edit (site.js); without a script it is the code to read.
 const norm = (s) => s.toLowerCase().replace(/[^a-z]/g, "");
+let heroExample = null;
 const exampleLevels = (() => {
-  const levels = JSON.parse(read(ROOT, "web/data/reference/examples.json")).groups;
-  const named = JSON.parse(read(NATIVE, "etc/examples/cards.json"));
-  const site = JSON.parse(read(SITE, "data/example-cards.json"));   // { own: [{ title, blurb, code }], wide: [key] }
+  const site = JSON.parse(read(SITE, "data/example-cards.json"));   // { own: [{ title, blurb, code }], sets: [{ title, examples: [{ key, title, blurb, code }] }], wide: [key] }
   const wide = new Set(site.wide);
-  return levels.map((g, i) => ({
+  heroExample = { ...site.own[0], key: norm(site.own[0].title), wide: true };   // the home page's card: the first of the data's `own` cards, on no list
+  return site.sets.map((g) => ({
     title: g.title,
-    examples: [
-      ...(i === 0 ? site.own.map((c) => ({ key: norm(c.title), title: c.title, code: c.code, blurb: c.blurb, wide: wide.has(norm(c.title)) })) : []),
-      ...g.examples.map((e) => { const key = e.key || norm(e.title); return { key, title: named[key]?.title ?? e.title, code: e.code, blurb: named[key]?.blurb ?? "", wide: wide.has(key) }; }),
-    ],
+    // a track keeps its original's key (its file's name in etc/examples): the pages and links that name it still find it
+    examples: g.examples.map((c) => { const key = c.key ?? norm(c.title); return { key, title: c.title, code: c.code, blurb: c.blurb ?? "", wide: wide.has(key) }; }),
   }));
 })();
 const example = (e, { id = true } = {}) => `<pre class="sp-card"${id ? ` id="example-${e.key}"` : ""} data-kind="example" data-key="${e.key}" data-title="${esc(e.title)}"${e.blurb ? ` data-blurb="${esc(e.blurb)}"` : ""}${e.wide ? " data-wide" : ""}><code>${esc(e.code.replace(/\n$/, ""))}</code></pre>`;
@@ -265,7 +263,7 @@ const helpers = {
     return `<script type="application/json" class="synth-page">${JSON.stringify(page).replace(/</g, "\\u003c")}</script>`;
   },
   // the hero's example: Pentatonic Bleeps, the site's own first card
-  "hero-example": () => example({ ...exampleLevels.flatMap((g) => g.examples).find((e) => e.key === "pentatonicbleeps"), wide: true }, { id: false }),
+  "hero-example": () => example(heroExample, { id: false }),
   // one of the examples by its key, as the piece a showcase plays (site.js mountShowcase): its code, as JSON
   showcase: (key) => { const e = exampleLevels.flatMap((g) => g.examples).find((x) => x.key === key); if (!e) throw new Error(`showcase: no example ${key}`); return `<script type="application/json" class="showcase-code">${JSON.stringify({ code: e.code }).replace(/</g, "\\u003c")}</script>`; },
   // one of the examples by its key, as a card that plays in the page (the plugin page's)
