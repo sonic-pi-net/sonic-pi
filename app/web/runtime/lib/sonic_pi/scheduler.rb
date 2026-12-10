@@ -218,6 +218,9 @@ module SonicPi
     attr_accessor :first_node
     # RT, for the threads view: its row, its line, when it opened (engine clock)
     attr_accessor :uid, :line, :opened_at
+    # RT: scope is true for a live loop's scope fx (sonic-pi-fx_scope_out), which has no row in the table. hang is
+    # the uid of the row this fx's row hangs from (Scheduler#hang_from), set in open_fx.
+    attr_accessor :scope, :hang
     # RT: when a stop freed it (Scheduler#stop_where, stop_job), on the engine's clock: its end, where no free_at is
     attr_accessor :gone_at
 
@@ -317,7 +320,7 @@ module SonicPi
       @jobs = {}            # RT: job id → Job, until it has gone from the engine
       @epoch = nil          # RT: the group every run since the last Stop is in (job_place)
       @fx_gone = []         # RT: fx freed a moment ago, still shown
-      @sounds = []          # RT: [uid, thread, frame, node, line, start, KIND_SYNTH or KIND_SAMPLE] per sound. forget_ended deletes a sound SOUND_LINGER seconds after it ends. Read by table_pass and stop_where
+      @sounds = []          # RT: [uid, thread, frame, node, line, start, KIND_SYNTH or KIND_SAMPLE, uid of its row's parent] per sound. forget_ended deletes a sound SOUND_LINGER seconds after it ends. Read by table_pass and stop_where
       @forget_at = 0.0      # RT: session time of the next forget_ended pass
       @table_next = nil     # RT: process_table's time for table_changes_at; a call that changes the table's rows clears it
       @engine_nodes = {}    # RT: node id → the node made with it, until the engine reports its end (node_event)
@@ -683,13 +686,7 @@ module SonicPi
       elsif n.ends_at && at < n.ends_at then n.ends_at = at
       end
     end
-    # The end of a sound as the process table shows it: the engine's time for it when the engine is followed,
-    # with no delay, since that is when the sound stopped.
-    def shown_end(n)
-      return n.ends_at unless @follow_node_reports
-      e, g = n.engine_ended_at, n.gone_at
-      e && g ? (e < g ? e : g) : e || g
-    end
+
     def engine_node(engine_id) = @engine_nodes[engine_id - NODE_BASE]
     # A node the runtime has made in the engine. A node made again with the same id (a live_audio that moved)
     # takes the place of the one before it. A host that passes no reports in never reports an end, so until a
@@ -916,46 +913,68 @@ module SonicPi
         elsif !(p.ended_at && now - p.ended_at > LINGER) then keep[p.uid] = true
         end
       end
-      # The sounds that have not expired, with shown_end for each (nil until the end is known).
+      # One loop over @sounds. It collects the sounds that have not expired, with the end of each in `ends` (nil
+      # until the end is known), keeps each one's thread, marks the groups that have a sound still sounding, and
+      # finds when a sound next ends or leaves the table. The end is the one the table shows: the engine's time for
+      # it when the engine is followed (engine_ended_at, with no NODE_END_DELAY, or gone_at if that is earlier),
+      # else ends_at.
       sounds = []
       ends = []
+      live_groups = {}
+      at = nil
+      follow = @follow_node_reports
       all = @sounds
       i = 0
       n = all.size
       while i < n
         s = all[i]
         i += 1
-        e = shown_end(s[3])
+        node = s[3]
+        if follow
+          e = node.engine_ended_at
+          g = node.gone_at
+          e = g if g && (e.nil? || g < e)
+        else
+          e = node.ends_at
+        end
         next if e && now - e > SOUND_LINGER
         sounds << s
         ends << e
-      end
-      gone = @fx_gone
-      gone = gone.reject { |f| now - (f.free_at + f.owner.sched_ahead) > LINGER } unless gone.empty?
-      fxs = @fx_open + gone
-      # Keep the owner thread of each fx and each sound that has not expired.
-      i = 0
-      n = fxs.size
-      while i < n
-        f = fxs[i]
-        i += 1
-        keep[f.owner.uid] = true if f.uid && @procs[f.owner.uid]
-      end
-      # The same walk finds the groups with a sound still going, and when a sound next ends or leaves the table.
-      live_groups = {}
-      at = nil
-      i = 0
-      n = sounds.size
-      while i < n
-        p = sounds[i][1]
-        e = ends[i]
-        i += 1
+        p = s[1]
         keep[p.uid] = true if @procs[p.uid]
         live_groups[p.group] = true if e.nil? || e > now
         next if e.nil? || e >= Language::LIVE_AUDIO_FOREVER   # no end known: the table changes when the engine's report is passed in. Live audio: no end to wait for
         at = e if e > now && (at.nil? || e < at)
         t = e + SOUND_LINGER + TABLE_LEFT   # gone once it is over SOUND_LINGER past
         at = t if t > now && (at.nil? || t < at)
+      end
+      # The fx: every open one, then the freed ones that have not expired (gone). frees[i] is when fxs[i] was
+      # freed, or nil. Keep each one's owner thread.
+      fxs = []
+      frees = []
+      open = @fx_open
+      i = 0
+      n = open.size
+      while i < n
+        f = open[i]
+        i += 1
+        fxs << f
+        frees << (f.free_at && f.free_at + f.owner.sched_ahead)
+        keep[f.owner.uid] = true if f.uid && @procs[f.owner.uid]
+      end
+      gone = []
+      freed_fx = @fx_gone
+      i = 0
+      n = freed_fx.size
+      while i < n
+        f = freed_fx[i]
+        i += 1
+        t = f.free_at + f.owner.sched_ahead
+        next if now - t > LINGER
+        gone << f
+        fxs << f
+        frees << t
+        keep[f.owner.uid] = true if f.uid && @procs[f.owner.uid]
       end
       # A thread's ancestors stay while it does, finished or not, so the tree
       # keeps its shape: a run's main thread ends long before its live loops.
@@ -1021,10 +1040,9 @@ module SonicPi
       i = 0
       n = fxs.size
       while i < n
-        f = fxs[i]
+        freed = frees[i]
         i += 1
-        next unless f.free_at
-        freed = f.free_at + f.owner.sched_ahead
+        next unless freed
         at = freed if freed > now && (at.nil? || freed < at)
         t = freed + LINGER + TABLE_LEFT
         at = t if t > now && (at.nil? || t < at)
@@ -1067,12 +1085,12 @@ module SonicPi
       n = fxs.size
       while i < n
         f = fxs[i]
+        freed = frees[i]
         i += 1
-        next unless f.uid && keep[f.owner.uid] && !scope_fx?(f)
+        next unless f.uid && keep[f.owner.uid] && !f.scope
         o = f.owner
-        freed = f.free_at && f.free_at + o.sched_ahead
         state = freed ? 3 : f.block_end ? 1 : 0
-        rows.push(f.uid, hang_from(f.parent, o), o.path[0], KIND_FX, state, f.line || -1, -1.0, 0.0, 0.0,
+        rows.push(f.uid, f.hang, o.path[0], KIND_FX, state, f.line || -1, -1.0, 0.0, 0.0,
                   f.opened_at, f.members.size, 0, freed || -1.0, f.node ? f.node.id : -1, o.group)
       end
       # Sound rows: state 0 while sounding, 3 once ended. Only the newest MAX_SOUNDS sounds get a row. @sounds
@@ -1080,11 +1098,11 @@ module SonicPi
       n = sounds.size
       i = n > MAX_SOUNDS ? n - MAX_SOUNDS : 0
       while i < n
-        uid, p, frame, node, line, start, kind = sounds[i]
+        uid, p, _, node, line, start, kind, hang = sounds[i]
         finish = ends[i]   # nil: the engine is followed and has not reported the end
         i += 1
         next unless keep[p.uid]
-        rows.push(uid, hang_from(frame, p), p.path[0], kind, finish && now >= finish ? 3 : 0, line || -1, -1.0, 0.0, 0.0,
+        rows.push(uid, hang, p.path[0], kind, finish && now >= finish ? 3 : 0, line || -1, -1.0, 0.0, 0.0,
                   start, 0, 0, finish || -1.0, node.id, p.group)
       end
       at
@@ -1137,16 +1155,20 @@ module SonicPi
     # Where the threads view hangs what `owner` made inside `frame`: from the
     # innermost with_fx block of owner's own it is in (a live loop's scope fx
     # is not shown), else from owner itself.
+    #
+    # For a sound and for an fx, track and open_fx call this once and store the uid, and table_pass uses the
+    # stored uid. The result does not change afterwards: the walk only visits frames owned by `owner`, whose uid
+    # and scope are set before anything is made inside them. move_loop changes the parent of a loop's outermost
+    # own frame, and the walk stops at that parent because the loop does not own it. For a thread, thread_parent
+    # calls this on every read, because move_loop changes the loop's parent thread.
     def hang_from(frame, owner)
       f = frame
       while f && f.owner.equal?(owner)
-        return f.uid unless scope_fx?(f)
+        return f.uid unless f.scope
         f = f.parent
       end
       owner.uid
     end
-
-    def scope_fx?(f) = f.node && f.node.name == "sonic-pi-fx_scope_out"
 
     # A thread hangs from the with_fx block it was started in, or moved into.
     def thread_parent(p)
@@ -1615,6 +1637,7 @@ module SonicPi
         f.uid = (@uid += 1)
         f.line = line_of(p)
         f.opened_at = p.start + p.time
+        f.hang = hang_from(f.parent, p)
       end
       @fx_open << f
       f
@@ -1623,6 +1646,7 @@ module SonicPi
     # The fx is running: from here the block's sounds and threads go into it.
     def enter_fx(p, f, node)
       f.node = node
+      f.scope = node.name == "sonic-pi-fx_scope_out"
       f.ref = { t: node.ref[:t], thread: node.ref[:thread], synth: node.name, sa: node.ref[:sa] }
       p.fx = f
     end
@@ -1639,7 +1663,7 @@ module SonicPi
     def track(p, node)
       node.job = p.path[0] if @live
       engine_node_made(node)
-      @sounds << [(@uid += 1), p, p.fx, node, line_of(p), live_time(p), node.name.end_with?("_player") ? KIND_SAMPLE : KIND_SYNTH] if @live && !node.frame
+      @sounds << [(@uid += 1), p, p.fx, node, line_of(p), live_time(p), node.name.end_with?("_player") ? KIND_SAMPLE : KIND_SYNTH, hang_from(p.fx, p)] if @live && !node.frame
       prune_nodes(p.nodes, p.wall) if p.nodes.size > 64
       p.nodes << node
       f = p.fx
