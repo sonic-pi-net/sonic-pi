@@ -575,10 +575,31 @@ export function createCard(o) {
     lit.timer = setTimeout(() => { litText.delete(lit.range); if (litRanges.get(line) === lit) litRanges.delete(line); }, ms);
     litRanges.set(line, lit);
   };
+  // A wrapped line's code (card.css .flip), as the shape to cut its wash to: each row from its first character to its
+  // last, a row reaching down to the next, so the wash is on the code and not on the room a hanging row leaves beside
+  // it. A clip-path in pixels from the wash's corner (placeOf's box); "none" for a line on one row.
+  const rowsOf = (range) => {
+    const rows = [];
+    for (const r of range.getClientRects()) {
+      if (!r.width) continue;
+      const row = rows.find((o) => r.top < o.bottom - 1 && r.bottom > o.top + 1);   // level with a row found: part of it
+      if (row) { row.left = Math.min(row.left, r.left); row.right = Math.max(row.right, r.right); row.top = Math.min(row.top, r.top); row.bottom = Math.max(row.bottom, r.bottom); }
+      else rows.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+    }
+    if (rows.length < 2) return "none";
+    rows.sort((a, b) => a.top - b.top);
+    rows.forEach((row, i) => { if (rows[i + 1]) row.bottom = rows[i + 1].top; });
+    const b = body.getBoundingClientRect(), box = range.getBoundingClientRect();
+    const sx = body.offsetWidth ? b.width / body.offsetWidth : 1, sy = body.offsetHeight ? b.height / body.offsetHeight : 1;
+    const at = (x, y) => `${+((x - box.left) / sx).toFixed(2)}px ${+((y - box.top) / sy).toFixed(2)}px`;
+    const down = rows.flatMap((r) => [at(r.right, r.top), at(r.right, r.bottom)]);
+    const up = rows.reverse().flatMap((r) => [at(r.left, r.bottom), at(r.left, r.top)]);
+    return `polygon(${[...down, ...up].join(", ")})`;
+  };
   function flash(line) {
     const row = rowAt(line), code = row && codeRange(row);
     if (!code) return;
-    const at = placeOf(code);
+    const at = { ...placeOf(code), clipPath: rowsOf(code) };
     layWashes(line);
     const wash = washes[line - 1], lit = getComputedStyle(body).getPropertyValue("--flashWash");
     for (const a of wash.getAnimations()) a.cancel();   // lit again: from its brightest

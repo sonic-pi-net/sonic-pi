@@ -4163,7 +4163,9 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         // argument (hang.js), its first row starts where an unwrapped line indented the same does, and no row ends at
         // an option's key with the value on the next, in the still block and in the editor alike. Ocean Waves at a
         // phone's width: "s = synth [", indented by four, wraps, its first argument ten characters on from its start,
-        // with nine options after it; "sleep rrand(4, 8)", indented the same, does not.
+        // with nine options after it; "sleep rrand(4, 8)", indented the same, does not. Played, that line's wash is
+        // cut to its rows (card.js rowsOf): a corner for each end of each row, the first row from where the wash
+        // starts and the last from the first argument's column.
         const wr = await browser.newPage({ ...HTTPS, viewport: { width: 390, height: 844 } });
         wr.setDefaultTimeout(HANG);
         await wr.goto(BASE + "examples.html#example-ocean");
@@ -4189,16 +4191,27 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           }
           const lefts = [...starts.entries()].sort((a, b) => a[0] - b[0]).map(([, left]) => left), char = (code - first) / indent;
           const cut = [...texts.values()].filter((row) => /[A-Za-z_]\w*:$/.test(row.trim())).length;
-          return { rows: lefts.length, indent, left: +code.toFixed(2), hang: lefts.slice(1).map((left) => +((left - code) / char).toFixed(2)), cut };
+          return { rows: lefts.length, indent, left: +code.toFixed(2), char: +char.toFixed(2), hang: lefts.slice(1).map((left) => +((left - code) / char).toFixed(2)), cut };
         };
         if (wrapped.there) {
           const line = (within, text) => ocean.locator(`${within} .cm-line`, { hasText: text }).evaluate(rowsOf);
           wrapped.still = [await line(".qs-static", "s = synth"), await line(".qs-static", "sleep rrand")];
           await ocean.locator(".qs-card-edit").click();
           wrapped.editor = [await line(".cm-content[contenteditable=true]", "s = synth"), await line(".cm-content[contenteditable=true]", "sleep rrand")];
+          await ocean.locator(".qs-run:not(.qs-stop)").click();
+          wrapped.wash = await wr.waitForFunction((card) => {
+            for (const wash of card.querySelectorAll(".qs-line-flash")) {
+              const clip = getComputedStyle(wash).clipPath;
+              if (clip.startsWith("polygon")) return clip.match(/-?[\d.]+px -?[\d.]+px/g).map((point) => parseFloat(point));   // each corner's x
+            }
+            return null;
+          }, await ocean.elementHandle(), { timeout: HANG }).then((h) => h.jsonValue(), (e) => { timedOut(e); return null; });
         }
+        // the corners go down the rows' right ends and back up their left ends: the last row's left end is the first
+        // corner after the right ends, the first row's the last corner of all
+        const cutToRows = ([m] = [], wash) => !!m && !!wash && wash.length === 4 * m.rows && wash.at(-1) === 0 && Math.abs(wash[2 * m.rows] - 10 * m.char) < 2;
         const hangs = ([m, beside] = []) => !!m && !!beside && m.rows > 1 && m.indent === 4 && m.hang.every((h) => Math.abs(h - 10) < 0.25) && m.cut === 0 && beside.rows === 1 && Math.abs(m.left - beside.left) < 0.5;
-        check("a card's wrapped line starts where an unwrapped one does, carries on under its call's first argument and keeps each option with its value, as a block and while it is edited", wrapped.there && hangs(wrapped.still) && hangs(wrapped.editor), JSON.stringify(wrapped));
+        check("a card's wrapped line starts where an unwrapped one does, carries on under its call's first argument and keeps each option with its value, as a block and while it is edited, and its wash is cut to its rows", wrapped.there && hangs(wrapped.still) && hangs(wrapped.editor) && cutToRows(wrapped.editor, wrapped.wash), JSON.stringify(wrapped));
         await wr.close();
       }
 
