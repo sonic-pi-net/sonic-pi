@@ -10,6 +10,8 @@
 #   scripts/build-runtime.sh --wasm     # relink the wasm
 #   scripts/build-runtime.sh --module   # build the host module and translate it to C (build/runtime/module)
 #   scripts/build-runtime.sh --native   # compile sp-trace from the host module's C; needs no mruby and no Emscripten
+#   scripts/build-runtime.sh --bench    # the same, and sp-bench, which times a program as a live session
+#                                       # (scripts/bench-runtime.rb)
 #   scripts/build-runtime.sh --plain    # build sp-trace-plain: sp-trace linked directly against the host mruby, for
 #                                       # a debugger or a sanitizer; builds the host mruby first if it is missing
 #   scripts/build-runtime.sh --bytecode # compile the runtime's Ruby to bytecode, which scripts/build-fuzz.sh links;
@@ -36,7 +38,7 @@ OUT="$ROOT/build/runtime"
 mkdir -p "$OUT"
 
 MODE="${1:-}"
-case "$MODE" in ""|--wasm|--module|--native|--plain|--bytecode|--share) ;; *) echo "usage: $(basename "$0") [--wasm|--module|--native|--plain|--bytecode|--share]" >&2; exit 1;; esac
+case "$MODE" in ""|--wasm|--module|--native|--bench|--plain|--bytecode|--share) ;; *) echo "usage: $(basename "$0") [--wasm|--module|--native|--bench|--plain|--bytecode|--share]" >&2; exit 1;; esac
 
 # The share link's codec (app/sharelink): the native app's own, so a link either writes the other reads, and both
 # write the same link. A module of its own, loaded the first time a link is made or read (app/src/share.js).
@@ -80,9 +82,14 @@ build_native() {
   for c in sp_module sp_module_rt sp_thread sp_host_none; do "${CC:-cc}" -O2 $INC -c "$HOST/$c.c" -o "$OBJ/$c.o"; done
   "${CC:-cc}" -O2 $INC -DSP_ASSET_ROOT="\"$ROOT\"" "$HOST/sp_trace_main.c" "$OBJ"/*.o -lm -o "$OUT/sp-trace$EXE"
   ls -la "$OUT/sp-trace$EXE"
+  # sp-bench links the same objects, so it times the code sp-trace checks against the specs.
+  if [ "$MODE" = "--bench" ]; then
+    "${CC:-cc}" -O2 $INC -DSP_ASSET_ROOT="\"$ROOT\"" "$HOST/sp_bench_main.c" "$OBJ"/*.o -lm -o "$OUT/sp-bench$EXE"
+    ls -la "$OUT/sp-bench$EXE"
+  fi
 }
-# --native only builds sp-trace: it exits here, before the steps that need mruby or Emscripten.
-if [ "$MODE" = "--native" ]; then build_native; exit 0; fi
+# --native and --bench only build these commands: they exit here, before the steps that need mruby or Emscripten.
+if [ "$MODE" = "--native" ] || [ "$MODE" = "--bench" ]; then build_native; exit 0; fi
 
 [ -f "$MR/Rakefile" ] || { echo "no mruby: git submodule update --init --depth 1 runtime/mruby" >&2; exit 1; }
 
