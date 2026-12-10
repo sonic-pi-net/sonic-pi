@@ -109,7 +109,7 @@ const RING = { radius: 0.42, step: 0.12, swing: 0.04, stroke: 0.028, idle: 0.22,
 // A row's code as a range of its text: its first character to its last (../flash.js codeSpan). One Range, set to
 // each row asked about: a live Range is kept up to date by the browser on every change to the page, so one made
 // for every flash and left to the collector taxed every change until it went (editor.js codeRange).
-let probe = null;
+let probe = null, rowProbe = null;   // rowProbe: the same for rowsOf, set to each text node of a row in turn
 // every card's lit lines' code (createCard's litFor): StaticRanges, which cost nothing once made
 const litText = typeof CSS !== "undefined" && CSS.highlights && typeof Highlight === "function" ? new Highlight() : null;
 if (litText) CSS.highlights.set("sp-lit", litText);
@@ -577,14 +577,24 @@ export function createCard(o) {
   };
   // A wrapped line's code (card.css .flip), as the shape to cut its wash to: each row from its first character to its
   // last, a row reaching down to the next, so the wash is on the code and not on the room a hanging row leaves beside
-  // it. A clip-path in pixels from the wash's corner (placeOf's box); "none" for a line on one row.
-  const rowsOf = (range) => {
-    const rows = [];
-    for (const r of range.getClientRects()) {
-      if (!r.width) continue;
-      const row = rows.find((o) => r.top < o.bottom - 1 && r.bottom > o.top + 1);   // level with a row found: part of it
-      if (row) { row.left = Math.min(row.left, r.left); row.right = Math.max(row.right, r.right); row.top = Math.min(row.top, r.top); row.bottom = Math.max(row.bottom, r.bottom); }
-      else rows.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+  // it. A clip-path in pixels from the wash's corner (placeOf's box); "none" for a line on one row. The rows are
+  // read a text node at a time: the range's rects give one box for an element wholly inside it, and an option kept
+  // with its value (.sp-keep, an inline-block) that is wider than the card wraps inside that one box.
+  const rowsOf = (line, range) => {
+    const rows = [], text = (rowProbe ??= document.createRange()), walk = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    let inside = false;
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      inside ||= n === range.startContainer;
+      if (!inside) continue;
+      text.setStart(n, n === range.startContainer ? range.startOffset : 0);
+      text.setEnd(n, n === range.endContainer ? range.endOffset : n.data.length);
+      for (const r of text.getClientRects()) {
+        if (!r.width) continue;
+        const row = rows.find((o) => r.top < o.bottom - 1 && r.bottom > o.top + 1);   // level with a row found: part of it
+        if (row) { row.left = Math.min(row.left, r.left); row.right = Math.max(row.right, r.right); row.top = Math.min(row.top, r.top); row.bottom = Math.max(row.bottom, r.bottom); }
+        else rows.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+      }
+      if (n === range.endContainer) break;
     }
     if (rows.length < 2) return "none";
     rows.sort((a, b) => a.top - b.top);
@@ -599,7 +609,7 @@ export function createCard(o) {
   function flash(line) {
     const row = rowAt(line), code = row && codeRange(row);
     if (!code) return;
-    const at = { ...placeOf(code), clipPath: rowsOf(code) };
+    const at = { ...placeOf(code), clipPath: rowsOf(row, code) };
     layWashes(line);
     const wash = washes[line - 1], lit = getComputedStyle(body).getPropertyValue("--flashWash");
     for (const a of wash.getAnimations()) a.cancel();   // lit again: from its brightest

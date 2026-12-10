@@ -4166,16 +4166,18 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         // phone's width: "s = synth [", indented by four, wraps, its first argument ten characters on from its start,
         // with nine options after it; "sleep rrand(4, 8)", indented the same, does not. Played, that line's wash is
         // cut to its rows (card.js rowsOf): a corner for each end of each row, the first row from where the wash
-        // starts and the last from the first argument's column.
+        // starts and the last from the first argument's column. At 320 wide an option is wider than the card and
+        // wraps inside itself (.sp-keep is one box over those rows): the wash is cut to those rows too.
         const wr = await browser.newPage({ ...HTTPS, viewport: { width: 390, height: 844 } });
         wr.setDefaultTimeout(HANG);
         await wr.goto(BASE + "examples.html#example-ocean");
         const ocean = wr.locator(".qs-card.flip-front", { hasText: "live_loop :oceans" });
         const wrapped = { there: await ocean.waitFor().then(() => true, () => false) };
         // a line's rows: how many, where its code starts, how far right of that each later row starts, in characters,
-        // and how many rows end at an option's key
+        // how many rows end at an option's key, how many options are on more than one row, and which line it is
         const rowsOf = (line) => {
           const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT), starts = new Map(), texts = new Map();   // a row's top -> its first character's left, and its text
+          const kept = new Map();   // an option -> its rows' tops
           let first = null, code = null, indent = 0, node;
           while ((node = walker.nextNode())) {
             for (let i = 0; i < node.data.length; i++) {
@@ -4187,32 +4189,41 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
               code ??= box.left;
               const top = Math.round(box.top);
               texts.set(top, (texts.get(top) ?? "") + node.data[i]);
-              if (node.data[i] !== " ") starts.set(top, Math.min(starts.get(top) ?? Infinity, box.left));
+              if (node.data[i] === " ") continue;
+              starts.set(top, Math.min(starts.get(top) ?? Infinity, box.left));
+              const option = node.parentElement.closest(".sp-keep");
+              if (option) kept.set(option, (kept.get(option) ?? new Set()).add(top));
             }
           }
           const lefts = [...starts.entries()].sort((a, b) => a[0] - b[0]).map(([, left]) => left), char = (code - first) / indent;
           const cut = [...texts.values()].filter((row) => /[A-Za-z_]\w*:$/.test(row.trim())).length;
-          return { rows: lefts.length, indent, left: +code.toFixed(2), char: +char.toFixed(2), hang: lefts.slice(1).map((left) => +((left - code) / char).toFixed(2)), cut };
+          const split = [...kept.values()].filter((tops) => tops.size > 1).length, nth = [...line.parentElement.children].indexOf(line);
+          return { rows: lefts.length, indent, left: +code.toFixed(2), char: +char.toFixed(2), hang: lefts.slice(1).map((left) => +((left - code) / char).toFixed(2)), cut, split, nth };
         };
+        // the corners' x of a line's wash (a wash a line, in the lines' order), once it is a shape of `corners` corners, or of any number
+        const washOf = async (m, corners = 0) => wr.waitForFunction(([card, nth, corners]) => {
+          const clip = getComputedStyle(card.querySelectorAll(".qs-line-flash")[nth]).clipPath;
+          const xs = clip.startsWith("polygon") ? clip.match(/-?[\d.]+px -?[\d.]+px/g).map((point) => parseFloat(point)) : null;
+          return xs && (!corners || xs.length === corners) ? xs : null;
+        }, [await ocean.elementHandle(), m.nth, corners], { timeout: HANG }).then((h) => h.jsonValue(), (e) => { timedOut(e); return null; });
         if (wrapped.there) {
           const line = (within, text) => ocean.locator(`${within} .cm-line`, { hasText: text }).evaluate(rowsOf);
           wrapped.still = [await line(".qs-static", "s = synth"), await line(".qs-static", "sleep rrand")];
           await ocean.locator(".qs-card-edit").click();
           wrapped.editor = [await line(".cm-content[contenteditable=true]", "s = synth"), await line(".cm-content[contenteditable=true]", "sleep rrand")];
           await ocean.locator(".qs-run:not(.qs-stop)").click();
-          wrapped.wash = await wr.waitForFunction((card) => {
-            for (const wash of card.querySelectorAll(".qs-line-flash")) {
-              const clip = getComputedStyle(wash).clipPath;
-              if (clip.startsWith("polygon")) return clip.match(/-?[\d.]+px -?[\d.]+px/g).map((point) => parseFloat(point));   // each corner's x
-            }
-            return null;
-          }, await ocean.elementHandle(), { timeout: HANG }).then((h) => h.jsonValue(), (e) => { timedOut(e); return null; });
+          wrapped.wash = await washOf(wrapped.editor[0]);
+          // narrower: the line's next wash, cut to the rows it has now (the one before has the wider card's fewer)
+          await wr.setViewportSize({ width: 320, height: 844 });
+          wrapped.narrow = await line(".cm-content[contenteditable=true]", "s = synth");
+          wrapped.narrowWash = (await washOf(wrapped.narrow, 4 * wrapped.narrow.rows))?.length ?? null;
         }
         // the corners go down the rows' right ends and back up their left ends: the last row's left end is the first
         // corner after the right ends, the first row's the last corner of all
         const cutToRows = ([m] = [], wash) => !!m && !!wash && wash.length === 4 * m.rows && wash.at(-1) === 0 && Math.abs(wash[2 * m.rows] - 10 * m.char) < 2;
         const hangs = ([m, beside] = []) => !!m && !!beside && m.rows > 1 && m.indent === 4 && m.hang.every((h) => Math.abs(h - 10) < 0.25) && m.cut === 0 && beside.rows === 1 && Math.abs(m.left - beside.left) < 0.5;
-        check("a card's wrapped line starts where an unwrapped one does, carries on under its call's first argument and keeps each option with its value, as a block and while it is edited, and its wash is cut to its rows", wrapped.there && hangs(wrapped.still) && hangs(wrapped.editor) && cutToRows(wrapped.editor, wrapped.wash), JSON.stringify(wrapped));
+        check("a card's wrapped line starts where an unwrapped one does, carries on under its call's first argument and keeps each option with its value, as a block and while it is edited, and its wash is cut to its rows, an option's that wraps inside itself too",
+          wrapped.there && hangs(wrapped.still) && hangs(wrapped.editor) && cutToRows(wrapped.editor, wrapped.wash) && wrapped.narrow?.split > 0 && wrapped.narrowWash === 4 * wrapped.narrow.rows, JSON.stringify(wrapped));
         await wr.close();
       }
 
