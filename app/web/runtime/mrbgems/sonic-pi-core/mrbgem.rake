@@ -1,7 +1,7 @@
 MRuby::Gem::Specification.new("sonic-pi-core") do |spec|
   spec.license = "MIT"
   spec.author = "Sam Aaron"
-  spec.summary = "What the Sonic Pi runtime needs from C: exact float printing, Ruby's Float#round, where a syntax error is, where each list is written"
+  spec.summary = "What the Sonic Pi runtime needs from C: exact float printing, Ruby's Float#round, where a syntax error is, where each list is written, the lines of each statement"
   spec.add_dependency "mruby-compiler"
 
   # written_sites (src/core.c) walks the tree of the compiler's own parser, Prism: its headers, as the compiler

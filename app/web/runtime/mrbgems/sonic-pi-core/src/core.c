@@ -166,12 +166,113 @@ static mrb_value written_sites(mrb_state *mrb, mrb_value self) {
   return w.out;
 }
 
+/* SonicPi::Native.statement_lines(code): the lines of each statement of a program, which the editor lights
+   together when a sound on one of them plays. Returns an Array indexed by line number from 1 (element 0 is nil).
+   For a line inside a statement the element is the Array of that statement's lines, first to last. For any other
+   line (blank, a comment, a heredoc's text) it is nil. Empty for a program that does not parse.
+
+   The parser gives the statements, so the lines are exact however a statement is continued: an open bracket, a
+   trailing comma or operator, a method call on the next line, a hash in braces.
+
+   A statement is a direct child of a StatementsNode: a line of the program, of a block, a method, a loop, or a
+   branch of an if or a case. Each line belongs to the innermost statement whose text covers it, and a line's
+   group is the run of consecutive lines around it with the same statement. A call written over three lines is
+   one group. `live_loop :x do` is a group by itself, because the lines after it belong to the statements of the
+   block's body.
+
+   A ParenthesesNode and a "#{...}" hold a StatementsNode too. That one is part of the expression around it, so
+   its children are not counted as statements: `play (ring 60, 62).tick,` and its next line stay one group. */
+struct lines_walk {
+  int32_t *owner;          /* by line from 1: the statement the line belongs to, 0 for none */
+  const uint32_t *starts;  /* the byte each line starts at, by line from 0 */
+  uint32_t lines;
+  int32_t next;            /* the last statement number given out */
+  const pm_node_t *inside; /* the StatementsNode of the ParenthesesNode or "#{...}" just visited */
+};
+
+static uint32_t line_of_byte(const struct lines_walk *w, uint32_t byte) {
+  uint32_t lo = 0, hi = w->lines - 1;
+  while (lo < hi) {
+    const uint32_t mid = (lo + hi + 1) / 2;
+    if (w->starts[mid] <= byte) lo = mid; else hi = mid - 1;
+  }
+  return lo + 1;
+}
+
+static pm_visit_result_t lines_visit(const pm_node_t *node, void *data) {
+  struct lines_walk *w = (struct lines_walk *)data;
+  if (PM_NODE_TYPE_P(node, PM_PARENTHESES_NODE)) {
+    w->inside = ((const pm_parentheses_node_t *)node)->body;
+  } else if (PM_NODE_TYPE_P(node, PM_EMBEDDED_STATEMENTS_NODE)) {
+    w->inside = (const pm_node_t *)((const pm_embedded_statements_node_t *)node)->statements;
+  } else if (PM_NODE_TYPE_P(node, PM_STATEMENTS_NODE)) {
+    if (node == w->inside) {
+      w->inside = NULL;
+    } else {
+      /* pm_visit_node visits a node before its children, so a statement nested in this one is numbered later
+         and takes over the lines it covers. */
+      const pm_node_list_t *body = &((const pm_statements_node_t *)node)->body;
+      for (size_t i = 0; i < body->size; i++) {
+        const pm_location_t at = body->nodes[i]->location;
+        const uint32_t first = line_of_byte(w, at.start);
+        const uint32_t last = line_of_byte(w, at.start + (at.length ? at.length - 1 : 0));
+        const int32_t statement = ++w->next;
+        for (uint32_t line = first; line <= last; line++) w->owner[line] = statement;
+      }
+    }
+  }
+  return PM_VISIT_DESCEND;
+}
+
+static mrb_value statement_lines(mrb_state *mrb, mrb_value self) {
+  const char *code; mrb_int len;
+  mrb_get_args(mrb, "s", &code, &len);
+  mrb_value out = mrb_ary_new(mrb);
+  uint32_t lines = 1;
+  for (mrb_int i = 0; i < len; i++) if (code[i] == '\n') lines++;
+  /* One block for both tables: starts[0..lines-1], then owner[0..lines]. */
+  uint32_t *starts = (uint32_t *)mrb_calloc(mrb, (size_t)lines * 2 + 1, sizeof(uint32_t));
+  struct lines_walk w = { (int32_t *)(starts + lines), starts, lines, 0, NULL };
+  uint32_t line = 0;
+  for (mrb_int i = 0; i < len; i++) if (code[i] == '\n') starts[++line] = (uint32_t)i + 1;
+  mrc_ccontext *cc = mrc_ccontext_new(mrb);   /* the parser takes its memory from this state's allocator */
+  pm_arena_t *arena = pm_arena_new();
+  pm_parser_t *parser = pm_parser_new(arena, (const uint8_t *)code, (size_t)len, NULL);
+  pm_node_t *root = pm_parse(parser);
+  const int parsed = root && pm_parser_errors_size(parser) == 0;
+  if (parsed) pm_visit_node(root, lines_visit, &w);
+  pm_parser_free(parser);
+  pm_arena_free(arena);
+  mrc_ccontext_free(cc);
+  if (parsed) {
+    mrb_ary_push(mrb, out, mrb_nil_value());
+    const int ai = mrb_gc_arena_save(mrb);
+    for (uint32_t first = 1; first <= lines; ) {
+      if (w.owner[first] == 0) {
+        mrb_ary_push(mrb, out, mrb_nil_value());
+        first++;
+        continue;
+      }
+      uint32_t last = first;
+      while (last < lines && w.owner[last + 1] == w.owner[first]) last++;
+      mrb_value group = mrb_ary_new_capa(mrb, last - first + 1);
+      for (uint32_t l = first; l <= last; l++) mrb_ary_push(mrb, group, mrb_fixnum_value(l));
+      for (uint32_t l = first; l <= last; l++) mrb_ary_push(mrb, out, group);   /* the group's lines share one Array */
+      mrb_gc_arena_restore(mrb, ai);
+      first = last + 1;
+    }
+  }
+  mrb_free(mrb, starts);
+  return out;
+}
+
 void mrb_sonic_pi_core_gem_init(mrb_state *mrb) {
   struct RClass *sonic_pi = mrb_define_module(mrb, "SonicPi");
   struct RClass *native = mrb_define_module_under(mrb, sonic_pi, "Native");
   mrb_define_module_function(mrb, native, "float_to_s", float_to_s, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, native, "syntax_at", syntax_at, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, native, "written_sites", written_sites, MRB_ARGS_REQ(1));
+  mrb_define_module_function(mrb, native, "statement_lines", statement_lines, MRB_ARGS_REQ(1));
   mrb_define_alias(mrb, mrb->float_class, "__mruby_round", "round");
   mrb_define_method(mrb, mrb->float_class, "round", float_round, MRB_ARGS_ANY());
 }

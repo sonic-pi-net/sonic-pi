@@ -331,6 +331,18 @@ test("a sound written over several lines flashes every one of them", { skip, tim
   assert.equal(times.size, 1, "the three lines of one sound light at one moment");
 });
 
+// The lines of a statement come from the compiler's parser (Native.statement_lines), not from a scan for brackets
+// and commas.
+test("a sound continued by a method call, an operator or a hash in braces flashes every line", { skip, timeout: 10000 }, async () => {
+  const records = await played("play (ring 60, 62)\n  .tick\nsleep 0.25\nplay 60 +\n  2\nsleep 0.25\nplay 64, {\n  amp: 0.5,\n  release: 0.2\n}", 1.5);
+  assert.deepEqual(flashLines(records), [1, 2, 4, 5, 7, 8, 9, 10]);
+});
+
+test("a bracket in a percent literal, a regex or a two-line string joins no lines to the sounds after it", { skip, timeout: 10000 }, async () => {
+  const records = await played("x = %w[a (b]\ny = /[a(]/\nz = \"first\nsecond ( third\"\nplay 60\nsleep 0.25\nplay 62", 1);
+  assert.deepEqual(flashLines(records), [5, 7]);
+});
+
 // ── Looks: the element a written list gives, and where it is written (runtime written.rb) ──
 // The reader gives each written list its place and its elements' places, from the compiler's parser; a ring made
 // from it keeps them; a read says the list's place and the element's. The page lights it there

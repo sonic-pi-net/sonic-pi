@@ -1583,7 +1583,6 @@ module SonicPi
       Native.gui(:flash, p.uid, live_time(p), p.code_job, line, p.time.round(6), p.beat.round(6), by) if @live && line
     end
 
-    # The line the thread is at, lit by `by`.
     # The line the thread is at, lit by `by`, with the rest of its statement: a sound written over several lines is
     # at its last when it plays, and all of them are its code.
     def flash_here(p, by)
@@ -1600,63 +1599,11 @@ module SonicPi
       Native.gui(:look, p.uid, live_time(p), p.code_job, written[0], p.time.round(6), p.beat.round(6), written[1], *element)
     end
 
-    # The lines of the statement `line` is part of, first to last, from the run's text (remember_source): a line goes
-    # on to the next while a ( or [ is open, or when its code ends with a comma or a backslash. `line` alone for a run
-    # whose text is not kept.
+    # The lines of the statement `line` is part of, first to last (remember_statements). `line` alone when the
+    # run's statements are not kept, or the line is in no statement.
     def statement_lines(file, line)
-      src = @sources && @sources[file]
-      return [line] unless src
-      kept = (@statements ||= {})[file]
-      kept = @statements[file] = [src, Scheduler.statements(src)] unless kept && kept[0].equal?(src)
-      @statements.delete(@statements.keys.first) while @statements.size > 16
-      kept[1][line] || [line]
-    end
-
-    # Each line's statement as its lines, by line number from 1. The lines are read a byte at a time with getbyte:
-    # the runtime's strings are indexed by byte, so text[i] would be the same byte as a new one-character string.
-    def self.statements(src)
-      starts = [nil]
-      first = 1
-      depth = 0
-      joined = false
-      lines = src.split("\n", -1)
-      at = 0
-      count = lines.size
-      while at < count
-        text = lines[at]
-        at += 1
-        first = at unless depth > 0 || joined
-        starts << first
-        quote = nil
-        last = nil
-        i = 0
-        size = text.bytesize
-        while i < size
-          c = text.getbyte(i)
-          if quote
-            if c == 92 then i += 1                        # \ : the byte after it is skipped
-            elsif c == quote then quote = nil
-            end
-          elsif c == 34 || c == 39 then quote = c         # " or '
-          elsif c == 35 then break                        # #
-          elsif c == 40 || c == 91 then depth += 1        # ( or [
-          elsif c == 41 || c == 93 then depth -= 1 if depth > 0   # ) or ]
-          end
-          last = c unless c == 32 || c == 9               # not a space or a tab
-          i += 1
-        end
-        joined = last == 44 || last == 92 if last   # , or \ ; a line with no code (a comment between two) leaves it as it was
-      end
-      table = [nil]
-      n = 1
-      count = starts.size
-      while n < count
-        to = n
-        to += 1 while to + 1 < count && starts[to + 1] == starts[n]
-        table << (starts[n]..to).to_a
-        n += 1
-      end
-      table
+      table = @statements && @statements[file]
+      (table && table[line]) || [line]
     end
 
     # The line a block of the program ends on, when that is after `line`, the one it opens on: the end a live_loop and
@@ -2136,7 +2083,7 @@ module SonicPi
       @next_job += 1
       file = "run_code-#{id}"
       remember_source(file, code)
-      start_job_process(id, from.start + from.time, file) { lang.instance_eval(SonicPi::PreParser.preparse(code), file, 1) }
+      start_job_process(id, from.start + from.time, file) { lang.instance_eval(read_run_code(file, code), file, 1) }
       @current = saved
       SonicPi.current_process = saved
       SonicPi::Rand.current = saved ? saved.rand : nil
@@ -2209,6 +2156,23 @@ module SonicPi
       return unless @live
       (@sources ||= {})[file] = code
       @sources.delete(@sources.keys.first) while @sources.size > 16
+    end
+
+    # Keeps the lines of each statement of a run's code by its file, for flash_here; the last few runs only.
+    # `code` is the text as it is compiled, after the PreParser. Native.statement_lines reads the statements from
+    # the compiler's parser (mrbgems/sonic-pi-core).
+    def remember_statements(file, code)
+      return unless @live
+      (@statements ||= {})[file] = Native.statement_lines(code)
+      @statements.delete(@statements.keys.first) while @statements.size > 16
+    end
+
+    # run_code's text as it is compiled. A separate method, so that the evaluated code sees none of these locals
+    # (remember_source).
+    def read_run_code(file, code)
+      text = SonicPi::PreParser.preparse(code)
+      remember_statements(file, text)
+      text
     end
 
     def record_error(p, e, file = p.file)

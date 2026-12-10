@@ -418,6 +418,26 @@ int main(int argc, char** argv)
               kept >= 0 && kept <= 41, "kept " + std::to_string(kept) + (errors.empty() ? "" : ", " + errors));
     }
 
+    // Native.statement_lines (mrbgems/sonic-pi-core) in the host module: the lines of each statement of a program,
+    // read from the compiler's parser. The page lights a statement's lines together when its sound plays. puts
+    // records a string as Ruby writes it, in quotes.
+    {
+        const auto lines = stepped(etc,
+            "puts SonicPi::Native.statement_lines(\"play 60 +\\n  2\\nplay 64, {\\n  amp: 1\\n}\\nsleep 1\").inspect\n"
+            "puts SonicPi::Native.statement_lines(\"x = %w[a (b]\\ny = /[a(]/\\nplay 60\\nplay 62\").inspect\n"
+            "puts SonicPi::Native.statement_lines(\"live_loop :a do\\n  play 60,\\n    amp: 1\\n  sleep 1\\nend\").inspect\n"
+            "puts SonicPi::Native.statement_lines(\"play (60\\nsleep 1\").inspect\n", 0.5);
+        std::string all;
+        for (const auto& s : lines->said) all += s + " | ";
+        const auto has = [&](const std::string& text) { return std::find(lines->said.begin(), lines->said.end(), text) != lines->said.end(); };
+        check("statement_lines: a statement continued by an operator or by a hash in braces is one group of lines",
+              has("\"[nil, [1, 2], [1, 2], [3, 4, 5], [3, 4, 5], [3, 4, 5], [6]]\""), all);
+        check("statement_lines: a bracket in a percent literal or a regex joins no lines", has("\"[nil, [1], [2], [3], [4]]\""), all);
+        check("statement_lines: a block's header is one group and each statement of its body another",
+              has("\"[nil, [1], [2, 3], [2, 3], [4], [5]]\""), all);
+        check("statement_lines: a program that does not parse gives an empty Array", has("\"[]\""), all);
+    }
+
     // A program has the language and nothing of the machine: no files, directories, processes, sockets or
     // environment, as in the browser. mruby has gems for each, and a native build that takes them in hands them to
     // every program a stranger wrote (a DAW project's armed buffers run when the host plays).

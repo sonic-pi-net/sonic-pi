@@ -78,10 +78,17 @@ module SonicPi
       def run(code, now, group = 0)
         file = "run-#{@runs += 1}"
         @sched.remember_source(file, code)
-        @sched.start_job(@lang, SonicPi::Rand.tables, now, file, group) do
-          # each written list knows its place (written.rb). Not a run_code's: its lines are not the page's
-          @lang.instance_eval(SonicPi::Written.stamp(file, SonicPi::PreParser.preparse(code)), file, 1)
-        end
+        @sched.start_job(@lang, SonicPi::Rand.tables, now, file, group) { @lang.instance_eval(text_to_run(file, code), file, 1) }
+      end
+
+      # A run's text as it is compiled: after the PreParser, with each written list wrapped in __w(site, ...) by
+      # Written.stamp (run_code's text is not stamped: its lines are not the page's). Also keeps the lines of the
+      # run's statements for the line flashes. A separate method, so that the evaluated code sees none of these
+      # locals.
+      def text_to_run(file, code)
+        text = SonicPi::PreParser.preparse(code)
+        @sched.remember_statements(file, text)
+        SonicPi::Written.stamp(file, text)
       end
 
       def tick(now) = @sched.step(now)
