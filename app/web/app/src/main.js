@@ -936,7 +936,7 @@ const editorPrefs = { autoIndent: store.get("sp-auto-indent-on-run", true) };
 // native's flash settings: the code a sound came from washed as it plays, a dot by its number, and how strongly the
 // wash lies (settingswidget.cpp; flash.js)
 const flashPrefs = { code: store.get("sp-flash-code", true), gutter: store.get("sp-flash-gutter", true), brightness: store.get("sp-flash-brightness", FLASH_BRIGHTNESS), fade: store.get("sp-flash-fade", FLASH_FADE.ms),
-  border: store.get("sp-flash-run-border", true), glow: store.get("sp-flash-run-glow", true) };
+  border: store.get("sp-flash-run-border", true), glow: store.get("sp-flash-run-glow", false) };
 theme.setFlashBrightness(flashPrefs.brightness);
 editor.setFlashFade(flashPrefs.fade);
 editor.setRunFlash(flashPrefs);

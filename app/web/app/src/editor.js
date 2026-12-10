@@ -754,7 +754,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
   // each lit line's wash and dot, fading after its sound (flash-fade.js)
   let fadeMs = FLASH_FADE.ms;   // Flash fade: a hit's fade, from as it sounds to gone
   const fades = flashFade({ lit: (state) => state.field(flashField).lines, still, fadeMs: () => fadeMs });
-  let runFlash = { border: true, glow: true };   // Flash border on run, Flash glow on run
+  let runFlash = { border: true, glow: false };   // Flash border on run, Flash glow on run
   const kicks = runKick({ active: (state) => state.field(kickField), look: () => runFlash });   // Run's flash on the code (run-kick.js)
   // lines -> what lit each ("sound", "control", "midi", "osc", "block": its dot's colour)
   const flash = (lines, options) => {
