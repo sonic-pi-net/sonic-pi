@@ -9,7 +9,7 @@
  * this loop does, until the next wake time the runtime reports.
  */
 import { decode, forEachFrame, FRAME_SOUND, FRAME_STRUCTURE, FRAME_HOST, FRAME_GUI } from "./osc.js";
-import { programNeeds } from "./runtime.js";
+import { programNeeds, withHeapText } from "./runtime.js";
 
 /** Timings since the last takePerf(). */
 export const freshPerf = () => ({
@@ -124,7 +124,7 @@ export class LiveCore {
     if (this.#gate && now > this.#gate.start + this.schedAhead) this.#gate = null;   // its window has passed
     if (!this.running && !this.#gate) this.#gate = { start: now, waiting: false, released: null, first: this.t0 == null };
     this.t0 ??= now;
-    const job = this.#runtime.module.ccall("sp_run_group", "number", ["string", "number", "number"], [code, now, group]);
+    const job = withHeapText(this.#runtime.module, code, (text) => this.#runtime.module._sp_run_group(text, now, group));
     this.#drain();
     if (job < 0) throw new Error("the program did not start");
     this.running = true;

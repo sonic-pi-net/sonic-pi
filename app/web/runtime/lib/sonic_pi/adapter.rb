@@ -41,8 +41,7 @@ module SonicPi
       begin
         code = SonicPi::PreParser.preparse(code)
       rescue SonicPi::PreParser::PreParseError => e
-        sched.errors << { class: e.class.name, message: e.message.split("\n")[0].strip, line: -1, thread: "0", name: "" }
-        return JSON.generate({ events: [], errors: sched.errors, output: [], log: [] })
+        return trace_refused(e)
       end
       sched.run(lang, SonicPi::Rand.tables, file) do
         lang.instance_eval(code, file, 1)
@@ -50,6 +49,15 @@ module SonicPi
       SonicPi.current_lang = was
       errors = sched.errors.sort_by { |e| [e[:line].to_i, e[:thread], e[:class]] }
       JSON.generate({ events: ordered(sched.events), errors: errors, output: ordered(sched.output), log: ordered(sched.log) })
+    end
+
+    # The trace of a program refused before any of it ran: `error` as the run's error, in no thread, and nothing
+    # else. trace calls it with the PreParser's error. sp_trace (sp_host.c) calls it with the exception
+    # mrb_str_new_cstr raised when the program's text could not be a String: ArgumentError for a text of 1,048,576
+    # bytes or more (mruby's MRB_STR_LENGTH_MAX).
+    def self.trace_refused(error)
+      refusal = { class: error.class.name, message: error.message.split("\n")[0].strip, line: -1, thread: "0", name: "" }
+      JSON.generate({ events: [], errors: [refusal], output: [], log: [] })
     end
   end
 
@@ -79,6 +87,15 @@ module SonicPi
         file = "run-#{@runs += 1}"
         @sched.remember_source(file, code)
         @sched.start_job(@lang, SonicPi::Rand.tables, now, file, group) { @lang.instance_eval(text_to_run(file, code), file, 1) }
+      end
+
+      # The run of a program whose text could not be a String. sp_run and sp_run_group (sp_host.c) call it with the
+      # exception mrb_str_new_cstr raised: ArgumentError for a text of 1,048,576 bytes or more (mruby's
+      # MRB_STR_LENGTH_MAX). The job starts and ends with that error, so a host reports it as it reports an error
+      # in a program.
+      def run_refused(error, now, group = 0)
+        file = "run-#{@runs += 1}"
+        @sched.start_job(@lang, SonicPi::Rand.tables, now, file, group) { raise error }
       end
 
       # A run's text as it is compiled: after the PreParser, with each written list wrapped in __w(site, ...) by

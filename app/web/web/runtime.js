@@ -110,6 +110,25 @@ export function liveRuns(table) {
 }
 
 /**
+ * Calls fn(ptr) with `text` as UTF-8 in a block of the runtime module's heap, a NUL after it, and frees the block
+ * when fn returns. A program's text goes to the module this way. ccall copies a "string" argument to the module's
+ * stack, which is 4 MB (scripts/build-runtime.sh): a longer text is written past the stack's end and the module
+ * traps. The heap grows instead.
+ */
+export function withHeapText(m, text, fn) {
+  const bytes = new TextEncoder().encode(text);
+  const ptr = m._malloc(bytes.length + 1);
+  if (!ptr) throw new Error(`the runtime has no memory for a text of ${bytes.length} bytes`);
+  try {
+    m.HEAPU8.set(bytes, ptr);
+    m.HEAPU8[ptr + bytes.length] = 0;
+    return fn(ptr);
+  } finally {
+    m._free(ptr);
+  }
+}
+
+/**
  * The mruby runtime: its wasm, the random tables and the built-in samples' facts.
  *
  * The tables are 840 kB each and there are five of them, which is most of what a first visit weighs. `sources`
@@ -176,7 +195,7 @@ export async function loadRuntime(base = "./", { sources = Object.keys(TABLES) }
     /** NRT: the program's whole schedule, as a trace. */
     trace(code, file = "buffer") {
       const t0 = performance.now();
-      const out = JSON.parse(m.ccall("sp_trace", "string", ["string", "string"], [code, file]));
+      const out = JSON.parse(withHeapText(m, code, (text) => m.ccall("sp_trace", "string", ["number", "string"], [text, file])));
       if (out.host_error) throw new Error(out.host_error);
       return { trace: out, ms: performance.now() - t0 };
     },

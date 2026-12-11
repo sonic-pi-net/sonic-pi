@@ -351,6 +351,16 @@ SP_EXPORT int sp_install_sample(const char *path, int num_frames, int num_chans,
   return 0;
 }
 
+// The String of a program's text, for sp_trace, sp_run and sp_run_group. mrb_str_new_cstr() raises ArgumentError for
+// a text of MRB_STR_LENGTH_MAX (1,048,576) bytes or more, and NoMemoryError when there is no memory for it. Raised
+// outside a protected call, either aborts the module. program_text() makes the String inside mrb_protect_error():
+// when mrb_str_new_cstr() raises, it sets *raised and returns the exception. The callers pass the exception to
+// Adapter.trace_refused or Live.run_refused, which report it as the trace's or the run's error.
+static mrb_value program_text_body(mrb_state *mrb, void *code) { return mrb_str_new_cstr(mrb, (const char *)code); }
+static mrb_value program_text(mrb_state *mrb, const char *code, mrb_bool *raised) {
+  return mrb_protect_error(mrb, program_text_body, (void *)code, raised);
+}
+
 // Runs a program and returns its trace as JSON. The string is the host's to
 // read until the next call.
 SP_EXPORT const char *sp_trace(const char *code, const char *file) {
@@ -360,7 +370,10 @@ SP_EXPORT const char *sp_trace(const char *code, const char *file) {
   int ai = mrb_gc_arena_save(mrb);
   struct RClass *sonic_pi = mrb_module_get(mrb, "SonicPi");
   mrb_value adapter = mrb_obj_value(mrb_class_get_under(mrb, sonic_pi, "Adapter"));
-  mrb_value json = mrb_funcall(mrb, adapter, "trace", 2, mrb_str_new_cstr(mrb, code), mrb_str_new_cstr(mrb, file));
+  mrb_bool raised = FALSE;
+  mrb_value text = program_text(mrb, code, &raised);
+  mrb_value json = raised ? mrb_funcall(mrb, adapter, "trace_refused", 1, text)
+                          : mrb_funcall(mrb, adapter, "trace", 2, text, mrb_str_new_cstr(mrb, file));
   free(h->last_result);
   if (mrb->exc) {
     mrb_value msg = mrb_funcall(mrb, mrb_obj_value(mrb->exc), "inspect", 0);
@@ -808,30 +821,26 @@ SP_EXPORT int sp_live_boot(void) {
   return 0;
 }
 
-// Runs a program as a new job starting at now (the host's clock, seconds).
-// Its head runs at once, up to its first sleep. Returns the job id, or -1.
-SP_EXPORT int sp_run(const char *code, double now) {
+// sp_run and sp_run_group: Live.run, or Live.run_refused when the program's text cannot be a String (program_text).
+static int run_program(const char *code, double now, int group) {
   if (!current) return -1;
   mrb_state *mrb = current->mrb;
   current->outbox.len = 0;
   int ai = mrb_gc_arena_save(mrb);
-  mrb_value id = mrb_funcall(mrb, live_module(mrb), "run", 2, mrb_str_new_cstr(mrb, code), mrb_float_value(mrb, now));
+  mrb_bool raised = FALSE;
+  mrb_value text = program_text(mrb, code, &raised);
+  mrb_value id = mrb_funcall(mrb, live_module(mrb), raised ? "run_refused" : "run", 3, text, mrb_float_value(mrb, now), mrb_int_value(mrb, group));
   mrb_gc_arena_restore(mrb, ai);
   if (mrb->exc) { report_exception(mrb, "running"); return -1; }
   return (int)mrb_integer(id);
 }
 
+// Runs a program as a new job starting at now (the host's clock, seconds).
+// Its head runs at once, up to its first sleep. Returns the job id, or -1.
+SP_EXPORT int sp_run(const char *code, double now) { return run_program(code, now, 0); }
+
 // A run in a group (Scheduler#stop_group stops a group as one): the job's id, or -1.
-SP_EXPORT int sp_run_group(const char *code, double now, int group) {
-  if (!current) return -1;
-  mrb_state *mrb = current->mrb;
-  current->outbox.len = 0;
-  int ai = mrb_gc_arena_save(mrb);
-  mrb_value id = mrb_funcall(mrb, live_module(mrb), "run", 3, mrb_str_new_cstr(mrb, code), mrb_float_value(mrb, now), mrb_int_value(mrb, group));
-  mrb_gc_arena_restore(mrb, ai);
-  if (mrb->exc) { report_exception(mrb, "running"); return -1; }
-  return (int)mrb_integer(id);
-}
+SP_EXPORT int sp_run_group(const char *code, double now, int group) { return run_program(code, now, group); }
 
 // A group stops: its threads now, its sounds turned down over `fade` seconds and freed as the fade ends.
 SP_EXPORT void sp_stop_group(int group, double fade, double now) {

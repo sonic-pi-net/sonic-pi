@@ -9,6 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { decode } from "../../web/osc.js";
 import { LiveCore, retime, nodeReport, clockSettled } from "../../web/live-core.js";
+import { withHeapText } from "../../web/runtime.js";
 import { createRecordReader } from "../../web/gui-stream.js";
 import { lookSpan } from "../src/look-spans.js";
 import { createDeck, wrapped } from "../src/ui/deck.js";
@@ -692,4 +693,36 @@ test("card footer adds no (line N) when the headline already has a line number",
 
 test("card footer stays empty when the run has no error", { skip, timeout: 10000 }, async () => {
   assert.equal(await cardFooter("play 60\nsleep 0.1\nplay 62", 0.5), null);
+});
+
+// ── A program too long to be a String ──
+// mruby refuses a String of 1,048,576 bytes or more (MRB_STR_LENGTH_MAX in its string.c) with ArgumentError. A Run
+// of a program that long must report that error for the run, and the module must not trap. Emscripten's ccall
+// copies a "string" argument to the module's stack, which is 4 MB (scripts/build-runtime.sh): LiveCore.run must not
+// put a program there, or one over 4 MB is written past the stack's end.
+const paddedTo = (bytes, tail = "\nplay 60\n") => "#" + "x".repeat(bytes - 1 - tail.length) + tail;
+
+for (const bytes of [1048576, 5000000]) {
+  test(`a Run of a ${bytes}-byte program gets ArgumentError as the run's error, and the next Run plays`, { skip, timeout: 10000 }, async () => {
+    const records = [];
+    const { core, sent, advance } = await session(slowLoader({ has: () => true, add() {} }), records);
+    const job = await core.run(paddedTo(bytes));
+    advance(0.05); core.tick();
+    const errors = records.filter((r) => r.kind === "error");
+    assert.deepEqual(errors.map((e) => [e.job, e.class, e.message]), [[job, "ArgumentError", `string too long (len=${bytes} max=1048576)`]]);
+    assert.deepEqual(synths(sent).filter((s) => s.def === "sonic-pi-beep"), [], "the refused program plays nothing");
+    records.length = 0;
+    await core.run("play 72");
+    advance(0.05); core.tick();
+    assert.deepEqual(records.filter((r) => r.kind === "error"), [], "the next program has no error");
+    assert.equal(synths(sent).filter((s) => s.def === "sonic-pi-beep").length, 1, "the next program's note is sent");
+    core.stop();
+  });
+}
+
+test("sp_trace of a 1048576-byte program gives a trace with ArgumentError as its only content, and the next trace has its note", { skip, timeout: 10000 }, async () => {
+  const { module: m } = await RUNTIME;
+  const trace = (code) => JSON.parse(withHeapText(m, code, (text) => m.ccall("sp_trace", "string", ["number", "string"], [text, "buffer"])));
+  assert.deepEqual(trace(paddedTo(1048576)), { events: [], errors: [{ class: "ArgumentError", message: "string too long (len=1048576 max=1048576)", line: -1, thread: "0", name: "" }], output: [], log: [] });
+  assert.deepEqual(trace("play 60").events.map((e) => e.args.note), [60]);
 });

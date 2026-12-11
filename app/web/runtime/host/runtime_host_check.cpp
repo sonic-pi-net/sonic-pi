@@ -3,7 +3,8 @@
 // are kept and checked. Every runtime here is in stepped mode, so the check moves time itself and never waits on a
 // clock. Covers samples by name, by path and from a folder (lib/sonic_pi/native.rb), several runtimes at once on
 // their own threads, the bundle times a stepped runtime sends, and the host module's limits: programs that nest too
-// deep or allocate past the memory limit, and a module trap, after which RuntimeHost boots a new runtime.
+// deep, allocate past the memory limit or are too long to be a String, and a module trap, after which RuntimeHost
+// boots a new runtime.
 //
 //   runtime-host-check <app/web>     (scripts/check-runtime-host.sh builds and runs it)
 #ifndef _WIN32
@@ -1301,6 +1302,32 @@ else
                 host.runtime.run("play 62\n", 0, nullptr);
                 host.runtime.advanceTo(kSteppedFrom + 0.4);
                 check("after NoMemoryError the next program runs, and the module has not trapped",
+                      timesOf(host, 62).size() == 1 && host.stops.empty(),
+                      "errors: " + errorsOf(host) + "; stopped " + std::to_string(host.stops.size()) + " times");
+                host.runtime.stop();
+            }
+        }
+
+        // mruby refuses a String of 1,048,576 bytes or more (MRB_STR_LENGTH_MAX in its string.c) with ArgumentError.
+        // sp_host.c makes the String of a program's text, so a program that long must get that error as the run's
+        // error. Raised outside a protected call, the error aborts the module, which traps.
+        {
+            Host host;
+            host.steppedFrom = kSteppedFrom;
+            std::string why;
+            if (!host.start(etc, &why)) check("a runtime starts for the check of a 1,048,576-byte program", false, why);
+            else
+            {
+                const std::string tail = "\nplay 60\n";
+                host.runtime.run("#" + std::string((size_t{ 1 } << 20) - 1 - tail.size(), 'x') + tail, 0, nullptr);
+                host.runtime.advanceTo(kSteppedFrom + 0.2);
+                check("a program of 1,048,576 bytes gets ArgumentError (string too long), and plays nothing",
+                      errorsOf(host).find("ArgumentError") != std::string::npos && errorsOf(host).find("string too long") != std::string::npos
+                          && timesOf(host, 60).empty(),
+                      "errors: " + errorsOf(host) + "; stopped " + std::to_string(host.stops.size()) + " times");
+                host.runtime.run("play 62\n", 0, nullptr);
+                host.runtime.advanceTo(kSteppedFrom + 0.4);
+                check("after that error the next program runs, and the module has not trapped",
                       timesOf(host, 62).size() == 1 && host.stops.empty(),
                       "errors: " + errorsOf(host) + "; stopped " + std::to_string(host.stops.size()) + " times");
                 host.runtime.stop();
