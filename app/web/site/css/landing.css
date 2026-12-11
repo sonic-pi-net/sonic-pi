@@ -1398,47 +1398,6 @@ iframe {
   [data-stay] .qs-card { border-color: var(--HighlightedBackground); box-shadow: 0 6px 28px color-mix(in srgb, var(--HighlightedBackground) 28%, transparent); }
 }
 
-/* the plugin's formats and systems, under its opening lines: a chip for each format, its name and then, past a
-   line, the marks of the systems it comes for */
-.plugin-formats {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: var(--align);
-  gap: 0.6em 0.8em;
-  margin: 1em 0 0;   /* the last thing in the page's opening, under the Buy button and the line of DAWs */
-  padding: 0;
-  list-style: none;
-}
-.plugin-formats li {
-  display: inline-flex;
-  align-items: stretch;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  border: 2px solid var(--HighlightedBackground, #ff1493);
-  border-radius: var(--r-pill);
-  font-weight: 700;
-}
-/* outlined in the accent, capitals spaced out, nothing filled. A line stands between the format's name and the systems' marks */
-.plugin-formats .fmt {
-  padding: 0.25em 0.8em 0.25em 0.95em;
-  color: var(--HighlightedBackground, #ff1493);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.plugin-formats .oses {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45em;
-  padding: 0.25em 0.85em 0.25em 0.7em;
-  border-left: 2px solid var(--HighlightedBackground, #ff1493);
-  color: var(--HighlightedBackground, #ff1493);
-}
-.plugin-formats .tb-icon {
-  width: 1.15em;
-  height: 1.15em;
-}
-
 /* the page's opening offer: the sale and the button side by side, so the price is seen with the title. The sale's
    name and price share a line, when it ends under them */
 .plugin-top-offer {

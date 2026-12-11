@@ -728,12 +728,12 @@ body.kbd-open #info-card { bottom: var(--kbd-h, 250px); }   /* a site page's car
 .resume-go:hover, .resume-go:focus-visible { filter: brightness(1.1); outline: 2px solid var(--Foreground); outline-offset: 2px; }
 .resume-go:disabled { opacity: 0.6; cursor: progress; }
 /* the Info dialog: native's tabs across the top, a page beneath that scrolls */
-.install-card.info-dialog { display: flex; flex-direction: column; width: min(760px, 94vw); height: min(84vh, 760px); max-width: none; padding: 0; overflow: hidden; }   /* one size whichever page is showing (a page scrolls in it), so the tabs never move under the pointer */
+.install-card.info-dialog { display: flex; flex-direction: column; width: min(860px, 94vw); height: min(92vh, 760px); max-width: none; padding: 0; overflow: hidden; }   /* one size whichever page is showing (a page scrolls in it), so the tabs never move under the pointer */
 .info-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px 10px 18px; border-bottom: 1px solid var(--WindowBorder); }
 .info-tabs { flex: 0 1 auto; min-width: 0; margin-right: auto; overflow-x: auto; scrollbar-width: none; }   /* the switch its own width, the close at the far end */
 .info-tabs::-webkit-scrollbar { display: none; }
 @media (max-width: 760px) { .info-head { gap: 8px; padding: 12px 10px 8px 12px; } }   /* the four tabs and the close in a phone's width */
-.info-page { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 18px 26px 28px; font: var(--t-ui)/1.55 var(--prose-font); color: var(--Foreground); }
+.info-page { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 18px 26px 20px; font: var(--t-ui)/1.55 var(--prose-font); color: var(--Foreground); }
 .info-page h1 { margin: 0 0 12px; font: 700 var(--t-heading) var(--prose-font); color: var(--HighlightedBackground); }
 .info-page h2 { margin: 26px 0 8px; font: 700 var(--t-lead) var(--prose-font); color: var(--HighlightedBackground); }
 .info-page h3 { margin: 18px 0 6px; font: 700 var(--t-ui) var(--prose-font); color: var(--WindowForeground); }
@@ -756,34 +756,41 @@ body.kbd-open #info-card { bottom: var(--kbd-h, 250px); }   /* a site page's car
 .info-page td img { width: 72px; height: 72px; border-radius: var(--r-m); object-fit: cover; }
 .info-page font[size] { font-size: var(--t-lead); font-weight: 700; }
 .info-page hr { border: none; border-top: 1px solid var(--WindowBorder); margin: 18px 0; }
-#info-about { display: flex; flex-direction: column; gap: 22px; max-width: 640px; margin: 6px auto 0; text-align: left; }
+#info-about { display: flex; flex-direction: column; gap: 16px; max-width: 760px; margin: 0 auto; text-align: left; }
 .info-lockup { display: flex; align-items: center; gap: 18px; }
 .info-mark { flex: none; width: 72px; height: 72px; border-radius: 16px; }
-.info-lockup h3 { margin: 0 0 4px; font: 700 var(--t-heading) var(--prose-font); color: var(--HighlightedBackground); }
-.info-lead { margin: 0; font-size: var(--t-ui); line-height: 1.45; color: var(--softForeground); }
+#info-about .info-lockup h3 { margin: 0 0 6px; font: 700 var(--t-title)/1.1 var(--prose-font); letter-spacing: -0.03em; color: var(--HighlightedBackground); }
+.info-lead { margin: 0; font-size: var(--t-lead); line-height: 1.35; color: var(--softForeground); }
 .info-versions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 12px 16px; border-radius: var(--r-m); background: var(--PaneBackground); }   /* set into the card in the page's own colour, as the shortcuts' keys are */
 .info-versions div { min-width: 0; }
-.info-versions > div:has(+ #about-licence[hidden]) { grid-column: 1 / -1; }   /* the web has no licence row, so the Sound row spans both columns and its version string is not truncated */
+@media (min-width: 601px) { .info-versions:has(> #about-licence[hidden]) { grid-template-columns: auto auto minmax(0, 1fr); column-gap: 40px; } }   /* the web has no licence row, so its three share one line, the Sound's the rest of it: its version string is the long one */
 .info-versions dt { --kicker-color: var(--mutedForeground); }
 .info-versions dd { margin: 2px 0 0; font: var(--t-small)/1.4 var(--code-font); color: var(--WindowForeground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* the app's benefits, each ticked (Tabler's square-check, in the accent) */
 .info-checks { display: grid; gap: 5px; margin: 6px 0 12px; padding: 0; list-style: none; }
-.info-panel .info-checks { padding: 0; margin-inline: 0; }
+.info-panel .info-checks { flex: 1; align-content: space-between; padding: 0; margin-inline: 0; }   /* the ticks share whatever height the panel is given */
 .info-panel .info-checks li { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; line-height: 1.3; }
 .info-checks li::before { content: ""; flex: none; width: 18px; height: 18px; background: var(--HighlightedBackground);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14'/%3E%3Cpath d='M9 12l2 2l4 -4'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14'/%3E%3Cpath d='M9 12l2 2l4 -4'/%3E%3C/svg%3E") center / contain no-repeat; }
 .info-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.info-panel { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px 18px; border: 1px solid color-mix(in srgb, var(--Foreground) 22%, transparent); border-radius: var(--r-m); }
-.info-k { }
-.info-panel p { flex: 1; margin: 0; font-size: var(--t-ui); line-height: 1.5; color: var(--softForeground); }
+.info-col { display: flex; flex-direction: column; gap: 14px; }   /* two panels in one column, sharing the other column's height */
+.info-col > .info-panel { flex: 1 0 auto; }
+.info-panel .plugin-formats { justify-content: center; margin: 0; padding: 0; font-size: var(--t-label); }   /* under its button, on the button's centre line */
+.info-panel .plugin-formats li { margin: 0; }
+.info-panel { display: flex; flex-direction: column; gap: 10px; padding: 14px 18px 16px; border: 1px solid color-mix(in srgb, var(--Foreground) 22%, transparent); border-radius: var(--r-m); }
+.info-panel h4 { margin: 0; font: 700 var(--t-heading)/1.2 var(--prose-font); letter-spacing: -0.015em; color: var(--HighlightedBackground); }
+.info-panel strong { font-weight: 700; color: var(--second); }   /* the words to see, in the second colour, as the site's */
+.info-panel p { margin: 0; text-wrap: pretty; font-size: var(--t-ui); line-height: 1.5; color: var(--softForeground); }
 .info-dl { display: flex; flex-wrap: wrap; gap: 8px; }   /* the panel's chips share its width, three platforms or the one ask, each at least its own words' width: a narrow panel wraps them rather than cut one */
+.info-panel .info-dl { margin-top: auto; }   /* at the panel's foot, however tall its column */
 .info-panel .info-dl > a { flex: 1 0 auto; gap: 4px; padding-inline: 4px; }   /* a little tighter inside: the three platforms share one line where they can */
 .info-dl a { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; padding: 7px 8px; border: 2px solid var(--Button); border-radius: var(--r-m); color: var(--WindowForeground); font-size: var(--t-small); font-weight: 600; text-decoration: none; white-space: nowrap; }
 .info-dl a:hover, .info-dl a:focus-visible { border-color: var(--HoverButton); color: var(--HoverButton); outline: none; }
 .info-dl .tb-icon { flex: 0 0 18px; width: 18px; height: 18px; color: var(--mutedForeground); }   /* a fixed basis: WebKit shrinks a flex item's svg to nothing otherwise */
 .info-dl a:hover .tb-icon, .info-dl a:focus-visible .tb-icon { color: inherit; }
 .info-dl .info-support .tb-icon { color: var(--HighlightedBackground); }
+.info-dl .info-main .tb-icon { color: inherit; }   /* the plugin's, filled (shared.css) */
 /* the supporters (build-info.mjs, from native's CONTRIBUTORS.md): the names in columns, as credits roll, and the ask */
 .info-names ul { columns: 3 12em; column-gap: 24px; margin: 14px 0 20px; padding: 0; list-style: none; }
 .info-page .info-names li { break-inside: avoid; margin: 0; padding: 0 0 6px; }   /* the room below only, so every column's first name lines up */
@@ -2717,7 +2724,7 @@ html.pg-fullscreen .sn-stop { visibility: hidden; }   /* the nav's stop shows it
   background: linear-gradient(135deg, transparent 0 46%, currentColor 46% 54%, transparent 54% 64%, currentColor 64% 72%, transparent 72% 82%, currentColor 82% 90%, transparent 90%); color: var(--Foreground, #fff); }
 #plugin-grip:hover, #plugin-grip.dragging { opacity: 1; }
 body.in-plugin #statusbar { padding-right: 22px; }
-/* About, in the plugin: no "Get the app" and no "Keep it free". Its reader is running Sonic Pi and has paid for it:
+/* About, in the plugin: no "Get the app", "Keep it free" or "Buy the plugin". Its reader is running Sonic Pi and has paid for it:
    they are not offered a download, nor asked for support */
 body.in-plugin #info-about .info-panels { display: none; }
 

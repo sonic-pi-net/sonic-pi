@@ -17,8 +17,7 @@ import { mountThanksLicence } from "./thanks.js";
 import { mountAgain } from "./again.js";
 import { createSubmenu } from "./ui/submenu.js";
 import { createFlip } from "./ui/flip.js";
-
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+import { themedIcon } from "./themed-icon.js";
 
 /**
  * @param card  #info-card, the page in it (#info-body > .site-body > .ic-page)
@@ -175,26 +174,10 @@ export function createInfo(card, hooks) {
       p.fold = bar;
     }
     // A logo in the list (Sonic Pi's on Home, SuperSonic's on the plugin page) in the theme's colours: its tile the
-    // accent; lit, its tile the page's. Both copies are painted once the icon has loaded. After a change of theme a
-    // copy is painted again only while it shows (the list on screen, and of the two the one its item shows), on the
-    // next frame, and a copy out of sight when it next shows: a hue dragged in the palette changes the theme on
-    // every step, and each painting writes a PNG.
-    for (const logoIcon of bar?.querySelectorAll(".logo-icon-lit") ?? []) {
-      const plain = logoIcon.previousElementSibling;
-      const copies = [[plain, "--HighlightedBackground", "--accentContrastText"], [logoIcon, "--PaneBackground", "--HighlightedBackground"]];
-      const original = new Image();
-      original.src = plain.getAttribute("src");
-      let pixels = null, due = 0;   // the icon's own pixels, read once; the frame a repaint waits for
-      const stale = new Set(), showing = new Set();
-      const paint = () => {
-        due = 0;
-        for (const [img, tile, ink] of copies) if (pixels && stale.has(img) && showing.has(img)) { stale.delete(img); recolourIcon(pixels, img, tile, ink); }
-      };
-      const soon = () => { due ||= requestAnimationFrame(paint); };
-      const watch = new IntersectionObserver((seen) => { for (const e of seen) { if (e.isIntersecting) showing.add(e.target); else showing.delete(e.target); } soon(); });
-      for (const [img] of copies) watch.observe(img);
-      original.decode().then(() => { pixels = iconPixels(original); for (const [img, tile, ink] of copies) recolourIcon(pixels, img, tile, ink); }, () => {});
-      hooks.onTheme?.(() => { for (const [img] of copies) stale.add(img); soon(); });
+    // accent; lit, its tile the page's
+    for (const lit of bar?.querySelectorAll(".logo-icon-lit") ?? []) {
+      const plain = lit.previousElementSibling;
+      themedIcon(plain.getAttribute("src"), [[plain, "--HighlightedBackground", "--accentContrastText"], [lit, "--PaneBackground", "--HighlightedBackground"]], hooks.onTheme);
     }
     // the section being read, to the address once the page has reached where it was opened (before then a section
     // passed on the way would replace the anchor asked for)
@@ -398,26 +381,6 @@ export function createInfo(card, hooks) {
     });
   }
   let aiming = 0;   // the latest section gone to: an earlier one's correction stands down
-
-  // the app's icon in two of the theme's colours, its tile's and its glyph's: each of the icon's own pixels read as a
-  // mix of tile and glyph by its whiteness (iconPixels), repainted in them
-  function iconPixels(src) {
-    const c = document.createElement("canvas"); c.width = src.naturalWidth; c.height = src.naturalHeight;
-    const ctx = c.getContext("2d"); ctx.drawImage(src, 0, 0);
-    const img = ctx.getImageData(0, 0, c.width, c.height), d = img.data, white = new Float32Array(d.length / 4);
-    for (let i = 0; i < d.length; i += 4) white[i / 4] = Math.max(0, Math.min(d[i], d[i + 1], d[i + 2]) - 60) / (255 - 60);   // the least channel is the whiteness: the pink tile has little green (the little it has is tile), the white glyph all
-    return { canvas: c, ctx, img, white };
-  }
-  function recolourIcon({ canvas, ctx, img, white }, into, tileVar, inkVar) {
-    const rgb = (v) => { const m = v.match(/\d+/g); return m ? m.slice(0, 3).map(Number) : [0, 0, 0]; };
-    const probe = el("span"); document.body.appendChild(probe);
-    probe.style.color = `var(${tileVar})`; const tile = rgb(getComputedStyle(probe).color);
-    probe.style.color = `var(${inkVar})`; const ink = rgb(getComputedStyle(probe).color); probe.remove();
-    const d = img.data;   // its alpha stays the icon's own
-    for (let i = 0; i < d.length; i += 4) { const w = white[i / 4]; for (let k = 0; k < 3; k++) d[i + k] = tile[k] * (1 - w) + ink[k] * w; }
-    ctx.putImageData(img, 0, 0);
-    into.src = canvas.toDataURL();
-  }
 
   // the section being read: the last whose top has passed a line a quarter of the way down the scrolling column
   function spy(scroller, targets, markOn) {

@@ -67,7 +67,16 @@ function legible(c, toward, grounds, ratio) {
   for (let t = 0; t <= 1; t += 0.02) { const x = blend(c, toward, t); if (grounds.every((g) => contrastRatio(x, g) >= ratio)) return x; }
   return toward;
 }
-export const contrastingText = (bg) => (luma601(bg) >= 140 ? { r: 0, g: 0, b: 0, a: 1 } : { r: 255, g: 255, b: 255, a: 1 });
+const WHITE = { r: 255, g: 255, b: 255, a: 1 }, BLACK = { r: 0, g: 0, b: 0, a: 1 };
+export const contrastingText = (bg) => (luma601(bg) >= 140 ? BLACK : WHITE);
+// whichever of white and black stands out more on a ground: one of the two always reaches 4.5:1
+const whiteOrBlack = (ground) => (contrastRatio(WHITE, ground) >= contrastRatio(BLACK, ground) ? WHITE : BLACK);
+/** A filled button hovered (shared.css): the colour it fills with, the hover colour a step towards the text's, and the
+ *  text on it, white or black as on any fill, but never one that reads there at less than 3:1. */
+export function filledRoles({ hover, fg }) {
+  const filledHover = blend(hover, fg, 0.38), text = contrastingText(filledHover);
+  return { filledHover, filledHoverText: contrastRatio(text, filledHover) >= 3 ? text : whiteOrBlack(filledHover) };
+}
 
 const bucketOf = (hue) => (Math.floor((hue + HUE_BUCKET / 2) / HUE_BUCKET) * HUE_BUCKET) % 360;
 const hueDelta = (from, to) => ((to - from + 540) % 360) - 180;
@@ -245,6 +254,7 @@ function apply() {
     subtleFill: blend(pane, fg, 0.07), accentTint: blend(pane, accent, 0.06),
     accentTintStrong: blend(pane, accent, 0.14), accentContrastText: contrastingText(accent),
     tabSelectedText: contrastingText(colour("TabSelected")),
+    ...filledRoles({ hover: colour("HoverButton"), fg }),
     // a surface floating over the panels (the completion popup): a step towards the
     // foreground, a bigger one in the dark, where a shadow alone says nothing
     raisedSurface: blend(pane, fg, luma601(pane) < 128 ? 0.11 : 0.04),
@@ -293,15 +303,13 @@ function apply() {
   // whichever of white and black stands out more on them (one of the two always reaches 4.5:1).
   const ground = colour("Background"), ink = colour("Foreground");
   const darkGround = luma601(ground) < 128;
-  const white = { r: 255, g: 255, b: 255, a: 1 }, black = { r: 0, g: 0, b: 0, a: 1 };
-  const far = darkGround ? white : black;
+  const far = darkGround ? WHITE : BLACK;
   roles.keyWhite = blend(ground, ink, 0.05);
   roles.keyEdge = legible(blend(ground, ink, 0.3), far, [roles.keyWhite], 3);
   roles.keyBlack = legible(blend(ground, ink, darkGround ? 0.22 : 0.75), far, [roles.keyWhite], 3);
   roles.keyBlackEdge = blend(ground, ink, 0.6);
   roles.keyWhiteLabel = legible(blend(ground, ink, 0.55), far, [roles.keyWhite], 4.5);
-  const onBlack = contrastRatio(white, roles.keyBlack) >= contrastRatio(black, roles.keyBlack) ? white : black;
-  roles.keyBlackLabel = legible(blend(ground, ink, darkGround ? 0.8 : 0.1), onBlack, [roles.keyBlack], 4.5);
+  roles.keyBlackLabel = legible(blend(ground, ink, darkGround ? 0.8 : 0.1), whiteOrBlack(roles.keyBlack), [roles.keyBlack], 4.5);
   // A title's colour (the site's headings, site.css): the window's text stepped towards the scheme's far end until it
   // reads at 10:1 on the page and its bands, darker than the words under it. A light scheme's text is a mid grey
   // (#5e5e5e, 6.4:1 on white), and a title in it at the display size read as a grey mass (8 December 2026); a dark

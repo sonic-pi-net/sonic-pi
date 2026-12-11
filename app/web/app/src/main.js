@@ -52,6 +52,7 @@ import { encodeCode, encodeDigits, decodeCode, loadShareCodec } from "./share.js
 import { createShareMenu } from "./share-menu.js";
 import { saveFile, filePicker } from "./file-dialogs.js";
 import { createInfo } from "./info.js";
+import { themedIcon } from "./themed-icon.js";
 import { announce, Announcement, setSpeakTransport } from "./announce.js";
 import { origin, deepActive, shadowPane, eachShadowRoot } from "./shadow.js";
 import { userScrolling } from "./user-scroll.js";
@@ -2677,6 +2678,7 @@ function showDialog(id, on) {
   $(id).hidden = !on;
   document.body.classList.toggle("dialog-open", !$("about-overlay").hidden || !$("install-overlay").hidden);
 }
+let aboutMark = null;   // About's icon, in the theme's colours once it has been opened
 function showAbout(on) {
   const was = !$("about-overlay").hidden;
   showDialog("about-overlay", on);
@@ -2692,6 +2694,7 @@ function showAbout(on) {
   editorReachable(false);   // a modal dialog: Tab and a screen reader's cursor stay in it (aria-modal, index.html)
   editor.aside();   // its completion would float over the dialog
   $("about-v-sound").textContent = `SuperSonic ${SUPERSONIC_VERSION}`;
+  if (!aboutMark) { aboutMark = infoPages.about.querySelector(".info-mark"); themedIcon(aboutMark.getAttribute("src"), [[aboutMark, "--HighlightedBackground", "--accentContrastText"]], theme.onChange); }
   showInfoPage("about");
   $("about-close").focus();
 }

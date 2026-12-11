@@ -27,8 +27,8 @@ button, a, [role="button"], .hg-button, label, summary { touch-action: manipulat
 @media (hover: hover) { .seg button:not(.active):hover { color: var(--WindowForeground); } }
 .seg button:focus-visible { outline: 2px solid var(--HoverButton); outline-offset: 1px; }
 .seg button.active { background: var(--HighlightedBackground); color: var(--accentContrastText); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
-@media (hover: hover) { .seg button.active:hover { background: var(--filledHover); } }
-.seg button.active:active { background: var(--PressedButton); }
+@media (hover: hover) { .seg button.active:hover { background: var(--filledHover); color: var(--filledHoverText); } }
+.seg button.active:active { background: var(--PressedButton); color: var(--accentContrastText); }
 @media (prefers-reduced-motion: reduce) { .seg button { transition: none; } }
 /* the chips' one size: the bar's (the big site buttons and mini buttons size themselves) */
 .ic-tab { padding: 4px 12px; font: 600 var(--t-ui) var(--prose-font); white-space: nowrap; }   /* font: its line-height normal too */
@@ -46,26 +46,26 @@ button, a, [role="button"], .hg-button, label, summary { touch-action: manipulat
 .ic-tab:focus-visible, .sp-mini-btn:focus-visible { border-color: var(--HoverButton); color: var(--HoverButton); background: none; outline: none; }
 .ic-tab:active, .sp-mini-btn:active { border-color: var(--PressedButton); color: var(--PressedButton); }
 /* filled: the primary and the selected */
-.ic-tab.active, .sp-mini-btn.primary, .site-body .button {
+.ic-tab.active, .sp-mini-btn.primary, .info-dl .info-main, .site-body .button {
   background: var(--HighlightedBackground); border-color: var(--HighlightedBackground); color: var(--accentContrastText) !important;
 }
 /* a filled one hovered: the hover colour, a step toward the text's colour (lighter on a dark theme, darker on a light
    one). The step is what shows where a theme's hover colour is its accent itself (Mild Dark, Signal): there the plain
-   hover colour is the fill it already has, and nothing changed under the pointer. */
+   hover colour is the fill it already has, and nothing changed under the pointer. The colour, and the text's on it, are
+   theme.js's (filledRoles). */
 @media (hover: hover) {
-  .ic-tab.active:hover, .sp-mini-btn.primary:hover, .site-body .button:hover {
-    background: var(--filledHover); border-color: var(--filledHover); color: var(--accentContrastText) !important; filter: none; transform: none;
+  .ic-tab.active:hover, .sp-mini-btn.primary:hover, .info-dl .info-main:hover, .site-body .button:hover {
+    background: var(--filledHover); border-color: var(--filledHover); color: var(--filledHoverText) !important; filter: none; transform: none;
   }
 }
-.ic-tab.active:focus-visible, .sp-mini-btn.primary:focus-visible, .site-body .button:focus-visible {
-  background: var(--filledHover); border-color: var(--filledHover); color: var(--accentContrastText) !important; filter: none; transform: none;
+.ic-tab.active:focus-visible, .sp-mini-btn.primary:focus-visible, .info-dl .info-main:focus-visible, .site-body .button:focus-visible {
+  background: var(--filledHover); border-color: var(--filledHover); color: var(--filledHoverText) !important; filter: none; transform: none;
 }
-:root, :host { --filledHover: color-mix(in srgb, var(--HoverButton) 62%, var(--WindowForeground)); }
 /* and a page's button, the thing a page asks its reader to press, has a ring round it too */
 @media (hover: hover) { .site-body .button:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--HoverButton) 45%, transparent); } }
 .site-body .button:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--HoverButton) 45%, transparent); }
-.ic-tab.active:active, .sp-mini-btn.primary:active, .site-body .button:active {
-  background: var(--PressedButton); border-color: var(--PressedButton); box-shadow: none; transform: none;
+.ic-tab.active:active, .sp-mini-btn.primary:active, .info-dl .info-main:active, .site-body .button:active {
+  background: var(--PressedButton); border-color: var(--PressedButton); color: var(--accentContrastText) !important; box-shadow: none; transform: none;
 }
 
 /* said to a screen reader, seen by no one */
@@ -100,7 +100,7 @@ button, a, [role="button"], .hg-button, label, summary { touch-action: manipulat
 /* a thing floating over the page (a menu, a tooltip, a dropdown list): --pop-* above, one surface */
 /* A kicker: the small uppercase label over a title, a group's name in a list, a table's column heads, a pane's
    name — one voice, in the accent unless a site says otherwise (--kicker-color). */
-.kicker, .tut-step-k, #theme-menu .tm-title, .course-kicker, .conn-table th, .docs-group, .info-k, .info-versions dt, .pane-head, #drawer-head, .logs-title, .insight-table th, .pg-subhead, .sc-group, #prefs-pane h3 {
+.kicker, .tut-step-k, #theme-menu .tm-title, .course-kicker, .conn-table th, .docs-group, .info-versions dt, .pane-head, #drawer-head, .logs-title, .insight-table th, .pg-subhead, .sc-group, #prefs-pane h3 {
   font: 700 var(--t-label) / 1.4 var(--prose-font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--kicker-color, var(--HighlightedBackground));
 }
 /* every scrolling thing: native's bar (theme/app.qss) — 10px, no arrows, the track clear, the handle the theme's grey
@@ -135,4 +135,45 @@ mark.hit.current { background: var(--FindCurrentMatchBackground, var(--Highlight
 .site-body .button:focus-visible, .site-body a:focus-visible {
   outline: 2px solid var(--HighlightedBackground);
   outline-offset: 3px;
+}
+
+/* the plugin's formats and systems (the plugin's page, and About): a chip for each format, its name and then, past a
+   line, the marks of the systems it comes for */
+.plugin-formats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: var(--align);
+  gap: 0.6em 0.8em;
+  margin: 1em 0 0;
+  padding: 0;
+  list-style: none;
+}
+.plugin-formats li {
+  display: inline-flex;
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid var(--HighlightedBackground, #ff1493);
+  border-radius: var(--r-pill);
+  font-weight: 700;
+}
+/* outlined in the accent, capitals spaced out, nothing filled. A line stands between the format's name and the systems' marks */
+.plugin-formats .fmt {
+  padding: 0.25em 0.8em 0.25em 0.95em;
+  color: var(--HighlightedBackground, #ff1493);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.plugin-formats .oses {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.25em 0.85em 0.25em 0.7em;
+  border-left: 2px solid var(--HighlightedBackground, #ff1493);
+  color: var(--HighlightedBackground, #ff1493);
+}
+.plugin-formats .tb-icon {
+  width: 1.15em;
+  height: 1.15em;
 }
