@@ -36,7 +36,7 @@ import { createDeck, wrapped } from "./ui/deck.js";
 import { pageFromMeta, pageFromSynthdef } from "./synth-meta.js";
 import { createQuickstart } from "./quickstart.js";
 import { createInsight, threadLabel } from "./insight.js";
-import { versionLine, sonicPiVersion, targetVersion, targetKind } from "./versions.js";
+import { versionLine, sonicPiVersion, buildName, targetVersion, targetKind } from "./versions.js";
 import { loopName } from "./loop-name.js";
 import { runPrefix as prefixFor, onBeatByDefault } from "./run-prefix.js";
 import { lookWithout } from "./look-spans.js";
@@ -190,11 +190,13 @@ const status = (text, assertive = false) => { if (bootAnnouncementsReady) announ
 const versions = { runtime: null };
 // what this build is made of: the Info overlay says (native's λ), the status bar does not
 // The status bar line: "Sonic Pi 6 · Web", or "Sonic Pi 6.0 · VST" in a plugin (versions.js). The full version
-// goes in About. The version is this build's own: the build injects the web's (package.json's) and the date and
-// commit it was built from as __SONIC_PI_VERSIONS__ (scripts/lib/versions.mjs); a plugin's comes from bridge.js.
+// goes in About, as the build's name ("plugin-v6.0.0"). The version is this build's own: the build injects the
+// web's (package.json's) and the date and commit it was built from as __SONIC_PI_VERSIONS__
+// (scripts/lib/versions.mjs); a plugin's comes from bridge.js.
 const PLUGIN_FORMAT = inPlugin ? (globalThis.__sonicPiPlugin?.format ?? "VST") : "";
 const OWN_VERSION = inPlugin ? (globalThis.__sonicPiPlugin?.version ?? "?") : __SONIC_PI_VERSIONS__.version;
 const SONIC_PI = sonicPiVersion(OWN_VERSION, PLUGIN_FORMAT);
+const BUILD_NAME = buildName(OWN_VERSION, PLUGIN_FORMAT);
 const VERSION_LINE = versionLine(OWN_VERSION, PLUGIN_FORMAT);
 const TARGET_VERSION = targetVersion(PLUGIN_FORMAT, __SONIC_PI_VERSIONS__.build);
 $("status-version").textContent = VERSION_LINE;   // build-site.mjs already wrote the web line into the HTML; this also covers the VST
@@ -212,6 +214,7 @@ if (inPlugin && window.__sonicPiPlugin) createLicenceGate({
   },
 });
 $("about-v-language").textContent = SONIC_PI;
+$("about-v-build").textContent = BUILD_NAME;
 $("about-l-target").textContent = targetKind(PLUGIN_FORMAT);
 $("about-v-target").textContent = TARGET_VERSION;
 $("about-close").innerHTML = icon("x");   // the shortcuts' close (shortcuts-ui.js)
@@ -1440,7 +1443,7 @@ function showJobs(s) {
 const flight = createFlightRecorder({
   session: () => session,
   programs: () => [...programs.values()],
-  versions: () => ({ language: SONIC_PI, target: TARGET_VERSION, runtime: versions.runtime, supersonic: SUPERSONIC_VERSION }),
+  versions: () => ({ language: SONIC_PI, build: BUILD_NAME, target: TARGET_VERSION, runtime: versions.runtime, supersonic: SUPERSONIC_VERSION }),
   // what happened to the audio (audio-trail.js); what a run is still waiting to load, and the Host log's last lines (the
   // loads asked and answered): a Run that made no sound on a phone (2026-09-28) was one held by its gate
   save: (name, blob) => saveNamed(name, blob),

@@ -3,12 +3,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { versionLine, sonicPiVersion, targetVersion, targetKind } from "../src/versions.js";
+import { versionLine, sonicPiVersion, buildName, targetVersion, targetKind } from "../src/versions.js";
 
 // The major is the generation: 5 is the Ruby desktop app, 6 is the web and the plugin (and, later, the desktop app
 // built from the same code). A plugin is released, and counts its releases within the major (Cargo.toml: 6.1.2).
-// The web is published whenever the site is, with no releases to count: it shows the generation alone, and the
-// date and commit of its build in About.
+// The web is published whenever the site is, with no releases to count: its status line shows the generation
+// alone, and About its name (web-v6.0.0) and the date and commit of its build.
 test("status line: in a plugin its major.minor and format; on the web the generation alone", () => {
   assert.equal(versionLine("6.0.0", "VST"), "Sonic Pi 6.0 · VST");
   assert.equal(versionLine("6.0.0", "AU"), "Sonic Pi 6.0 · AU");
@@ -21,12 +21,25 @@ test("status line: in a plugin its major.minor and format; on the web the genera
   assert.equal(versionLine("7.0.0"), "Sonic Pi 7 · Web");
 });
 
-test("About's Version row: a plugin's version in full; on the web the generation alone", () => {
-  assert.equal(sonicPiVersion("6.0.0", "VST"), "Sonic Pi 6.0.0");
-  assert.equal(sonicPiVersion("6.1.0-beta2", "AU"), "Sonic Pi 6.1.0-beta2");
+test("About's Version row, for people: Sonic Pi and its number as the status line has it", () => {
+  assert.equal(sonicPiVersion("6.0.0", "VST"), "Sonic Pi 6.0");
+  assert.equal(sonicPiVersion("6.1.2", "AU"), "Sonic Pi 6.1", "the patch number is in the build's name, beneath");
+  assert.equal(sonicPiVersion("6.1.0-beta2", "AU"), "Sonic Pi 6.1 beta2");
   assert.equal(sonicPiVersion("?", "VST"), "Sonic Pi", "with the plugin's version not known, no number");
   assert.equal(sonicPiVersion("6.0.0"), "Sonic Pi 6");
   assert.equal(sonicPiVersion("6.3.1"), "Sonic Pi 6");
+});
+
+// Each build counts its own releases within the major and is named as its tag is: plugin-v6.0.0, web-v6.0.0 (and
+// the desktop app's desktop-v5.1.0). About shows the name beneath the number, whole, for a bug report to copy.
+test("About's Version row, for machines: the build's name and its version in full", () => {
+  assert.equal(buildName("6.0.0", "VST"), "plugin-v6.0.0");
+  assert.equal(buildName("6.0.0", "AU"), "plugin-v6.0.0", "one plugin, whatever its format");
+  assert.equal(buildName("6.1.0-beta2", "VST"), "plugin-v6.1.0-beta2");
+  assert.equal(buildName("6.0.0"), "web-v6.0.0");
+  assert.equal(buildName("6.3.1"), "web-v6.3.1");
+  assert.equal(buildName("?", "VST"), "", "with the plugin's version not known, no name");
+  assert.equal(buildName(""), "");
 });
 
 // The web and the plugin are built from the same code, so they are the same generation: the major is written in

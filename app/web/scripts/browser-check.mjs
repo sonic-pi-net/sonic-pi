@@ -18,7 +18,7 @@ import { webProcessMB, availableMB } from "./lib/process-memory.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { versionLine, sonicPiVersion } from "../app/src/versions.js";
+import { versionLine, sonicPiVersion, buildName } from "../app/src/versions.js";
 import { FLASH_FADE } from "../app/src/flash.js";
 import { bufferRuns, cardRuns } from "../app/src/run-owners.js";
 // Sonic Pi's own synthdefs, which every synthdef the page fetches must be byte for byte
@@ -1453,18 +1453,19 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     const runtimeSaid = await page.evaluate(() => [...document.querySelectorAll("#logs-list, #pane-logs")].map((n) => n.textContent).join(" "));
     const versions = await page.locator("#info-versions").textContent();   // the corner says which Sonic Pi this is
     check("the runtime loads in the page", /mruby runtime \S+ loaded/.test(runtimeSaid) || /Sonic Pi \d/.test(versions), versions);
-    // Check the status line and About show the major of package.json's version and the date and commit the build was
-    // made from (any commit: a build is not remade for every commit), and that the served HTML already has the
-    // status line before any script runs
+    // Check the status line and About show the major of package.json's version, About the build's name with the version
+    // in full (web-v6.0.0), and the date and commit the build was made from (any commit: a build is not remade for
+    // every commit), and that the served HTML already has the status line before any script runs
     {
       const shown = await page.evaluate(() => ({
         status: document.getElementById("status-version")?.textContent ?? null,
         language: document.getElementById("about-v-language")?.textContent ?? null,
+        build: document.getElementById("about-v-build")?.textContent ?? null,
         target: document.getElementById("about-v-target")?.textContent ?? null,
       }));
-      const want = { status: versionLine(WEB_VERSION), language: sonicPiVersion(WEB_VERSION) };
-      check("status line and About show the web's version and the build's commit",
-        shown.status === want.status && shown.language === want.language && /^Web \d{4}-\d\d-\d\d [0-9a-f]{7,}$/.test(shown.target ?? ""),
+      const want = { status: versionLine(WEB_VERSION), language: sonicPiVersion(WEB_VERSION), build: buildName(WEB_VERSION) };
+      check("status line and About show the web's version, its name and the build's commit",
+        shown.status === want.status && shown.language === want.language && shown.build === want.build && want.build !== "" && /^Web \d{4}-\d\d-\d\d [0-9a-f]{7,}$/.test(shown.target ?? ""),
         `shown ${JSON.stringify(shown)}, want ${JSON.stringify(want)} and a target of "Web <date> <commit>"`);
       const served = await (await page.request.get(BASE + "index.html")).text();
       const line = /<span id="status-version"[^>]*>([^<]*)</.exec(served)?.[1];

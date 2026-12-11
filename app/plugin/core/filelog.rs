@@ -286,10 +286,11 @@ fn session_name(secs: u64, host: &str, pid: u32, format: &str) -> String {
 }
 
 /// Returns a log file's first line, such as
-/// `Sonic Pi Plugin 1.0.2 (VST3) in REAPER (pid 4242), from 2026-11-10 12:03:04Z`.
+/// `Sonic Pi plugin-v6.0.0 (VST3) in REAPER (pid 4242), from 2026-11-10 12:03:04Z`: the build's name with its
+/// version in full, as its release's tag and the page's About have it.
 fn first_line(format: &str, host: &str, pid: u32, secs: u64) -> String {
     let format = if format.is_empty() { String::new() } else { format!(" ({format})") };
-    format!("Sonic Pi Plugin {}{format} in {host} (pid {pid}), from {}", env!("CARGO_PKG_VERSION"), utc(secs))
+    format!("Sonic Pi plugin-v{}{format} in {host} (pid {pid}), from {}", env!("CARGO_PKG_VERSION"), utc(secs))
 }
 
 /// Formats seconds since 1970 as `2026-11-10 12:03:04Z` (UTC), using Howard Hinnant's civil-calendar algorithm.
@@ -416,10 +417,10 @@ mod tests {
     }
 
     #[test]
-    fn the_first_line_names_the_version_the_format_the_host_and_the_process() {
+    fn the_first_line_names_the_build_the_format_the_host_and_the_process() {
         let version = env!("CARGO_PKG_VERSION");
-        assert_eq!(first_line("VST3", "Live", 36487, 0), format!("Sonic Pi Plugin {version} (VST3) in Live (pid 36487), from 1970-01-01 00:00:00Z"));
-        assert_eq!(first_line("", "Live", 1, 0), format!("Sonic Pi Plugin {version} in Live (pid 1), from 1970-01-01 00:00:00Z"));
+        assert_eq!(first_line("VST3", "Live", 36487, 0), format!("Sonic Pi plugin-v{version} (VST3) in Live (pid 36487), from 1970-01-01 00:00:00Z"));
+        assert_eq!(first_line("", "Live", 1, 0), format!("Sonic Pi plugin-v{version} in Live (pid 1), from 1970-01-01 00:00:00Z"));
     }
 
     #[test]

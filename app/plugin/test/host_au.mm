@@ -476,16 +476,18 @@ int main (int argc, char** argv)
     {
         __block NSString* shown = nil;
         __block bool done = false;
-        [web evaluateJavaScript:@"document.getElementById('status-version')?.textContent + ' | ' + document.getElementById('about-v-target')?.textContent + ' | ' + document.getElementById('about-v-language')?.textContent + ' | ' + document.getElementById('about-v-licensee')?.textContent"
+        [web evaluateJavaScript:@"document.getElementById('status-version')?.textContent + ' | ' + document.getElementById('about-v-target')?.textContent + ' | ' + document.getElementById('about-v-language')?.textContent + ' | ' + document.getElementById('about-v-build')?.textContent + ' | ' + document.getElementById('about-v-licensee')?.textContent"
               completionHandler:^(id value, NSError*) { shown = [value isKindOfClass:NSString.class] ? value : nil; done = true; }];
         for (int i = 0; i < 300 && !done; ++i) pump (0.01);
         NSString* own = [NSBundle bundleWithPath:@(argv[1])].infoDictionary[@"CFBundleShortVersionString"];
-        // the plugin's version is Sonic Pi's: the status line shows its major.minor, About shows it in full
+        // the plugin's version is Sonic Pi's: the status line and About show its major.minor, and About beneath that
+        // the build's name with the version in full ("plugin-v6.0.0")
         NSArray<NSString*>* parts = [([own componentsSeparatedByString:@"-"].firstObject ?: @"") componentsSeparatedByString:@"."];
         NSString* majorMinor = parts.count >= 2 ? [NSString stringWithFormat:@"%@.%@", parts[0], parts[1]] : @"?";
-        NSString* want = [NSString stringWithFormat:@"^Sonic Pi %@( [A-Za-z0-9.]+)? · AU \\| AU \\| Sonic Pi %@ \\| Test Host$",
-                          [NSRegularExpression escapedPatternForString:majorMinor], [NSRegularExpression escapedPatternForString:own ?: @"?"]];
-        check ("the page says it is the Audio Unit, 'Sonic Pi X.Y · AU' for the bundle's version, and in About 'AU', 'Sonic Pi' with the bundle's version, and whose the plugin is (the licence scripts/build.sh --test gives it)",
+        NSString* number = [NSString stringWithFormat:@"Sonic Pi %@( [A-Za-z0-9.]+)?", [NSRegularExpression escapedPatternForString:majorMinor]];
+        NSString* want = [NSString stringWithFormat:@"^%@ · AU \\| AU \\| %@ \\| plugin-v%@ \\| Test Host$",
+                          number, number, [NSRegularExpression escapedPatternForString:own ?: @"?"]];
+        check ("the page says it is the Audio Unit, 'Sonic Pi X.Y · AU' for the bundle's version, and in About 'AU', 'Sonic Pi X.Y', 'plugin-v' with the bundle's version, and whose the plugin is (the licence scripts/build.sh --test gives it)",
                shown && [shown rangeOfString:want options:NSRegularExpressionSearch].location != NSNotFound, shown);
     }
     [view setFrameSize:NSMakeSize (1300, 850)];
