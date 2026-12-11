@@ -1,0 +1,258 @@
+{
+  "events": [
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0.0",
+      "name": "live_loop_a",
+      "synth": "sonic-pi-fx_scope_out",
+      "args": {
+        "scope_num": 10,
+        "reps": 1
+      },
+      "now": false
+    },
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0.0",
+      "name": "live_loop_a",
+      "synth": "sonic-pi-fx_reverb",
+      "args": {
+        "reps": 1
+      },
+      "now": true,
+      "fx": {
+        "t": 0.0,
+        "thread": "0.0.0",
+        "synth": "sonic-pi-fx_scope_out"
+      }
+    },
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0.0",
+      "name": "live_loop_a",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 60.0,
+        "release": 0.1
+      },
+      "now": false,
+      "fx": {
+        "t": 0.0,
+        "thread": "0.0.0",
+        "synth": "sonic-pi-fx_reverb"
+      }
+    },
+    {
+      "kind": "synth",
+      "t": 0.25,
+      "beat": 0.5,
+      "thread": "0.0.0",
+      "name": "live_loop_a",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 64.0,
+        "release": 0.1
+      },
+      "now": false,
+      "fx": {
+        "t": 0.0,
+        "thread": "0.0.0",
+        "synth": "sonic-pi-fx_scope_out"
+      }
+    },
+    {
+      "kind": "synth",
+      "t": 0.5,
+      "beat": 1.0,
+      "thread": "0.0.0",
+      "name": "live_loop_a",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 64.0,
+        "release": 0.1
+      },
+      "now": false,
+      "fx": {
+        "t": 0.0,
+        "thread": "0.0.0",
+        "synth": "sonic-pi-fx_scope_out"
+      }
+    },
+    {
+      "kind": "synth",
+      "t": 0.75,
+      "beat": 1.5,
+      "thread": "0.0.0",
+      "name": "live_loop_a",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 64.0,
+        "release": 0.1
+      },
+      "now": false,
+      "fx": {
+        "t": 0.0,
+        "thread": "0.0.0",
+        "synth": "sonic-pi-fx_scope_out"
+      }
+    },
+    {
+      "kind": "synth",
+      "t": 1.0,
+      "beat": 2.0,
+      "thread": "0.0.0",
+      "name": "live_loop_a",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 64.0,
+        "release": 0.1
+      },
+      "now": false,
+      "fx": {
+        "t": 0.0,
+        "thread": "0.0.0",
+        "synth": "sonic-pi-fx_scope_out"
+      }
+    },
+    {
+      "kind": "synth",
+      "t": 1.25,
+      "beat": 2.5,
+      "thread": "0.0.0",
+      "name": "live_loop_a",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 64.0,
+        "release": 0.1
+      },
+      "now": false,
+      "fx": {
+        "t": 0.0,
+        "thread": "0.0.0",
+        "synth": "sonic-pi-fx_scope_out"
+      }
+    },
+    {
+      "kind": "synth",
+      "t": 1.5,
+      "beat": 3.0,
+      "thread": "0.0.0",
+      "name": "live_loop_a",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 64.0,
+        "release": 0.1
+      },
+      "now": false,
+      "fx": {
+        "t": 0.0,
+        "thread": "0.0.0",
+        "synth": "sonic-pi-fx_scope_out"
+      }
+    },
+    {
+      "kind": "synth",
+      "t": 1.75,
+      "beat": 3.5,
+      "thread": "0.0.0",
+      "name": "live_loop_a",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 64.0,
+        "release": 0.1
+      },
+      "now": false,
+      "fx": {
+        "t": 0.0,
+        "thread": "0.0.0",
+        "synth": "sonic-pi-fx_scope_out"
+      }
+    },
+    {
+      "kind": "synth",
+      "t": 2.0,
+      "beat": 4.0,
+      "thread": "0.0.0",
+      "name": "live_loop_a",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 64.0,
+        "release": 0.1
+      },
+      "now": false,
+      "fx": {
+        "t": 0.0,
+        "thread": "0.0.0",
+        "synth": "sonic-pi-fx_scope_out"
+      }
+    }
+  ],
+  "errors": [
+
+  ],
+  "output": [
+
+  ],
+  "log": [
+    {
+      "t": 0.0,
+      "thread": "0.0.0",
+      "name": "live_loop_a",
+      "text": "synth :beep, {note: 60.0, release: 0.1}"
+    },
+    {
+      "t": 0.25,
+      "thread": "0.0.0",
+      "name": "live_loop_a",
+      "text": "synth :beep, {note: 64.0, release: 0.1}"
+    },
+    {
+      "t": 0.5,
+      "thread": "0.0.0",
+      "name": "live_loop_a",
+      "text": "synth :beep, {note: 64.0, release: 0.1}"
+    },
+    {
+      "t": 0.75,
+      "thread": "0.0.0",
+      "name": "live_loop_a",
+      "text": "synth :beep, {note: 64.0, release: 0.1}"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.0",
+      "name": "live_loop_a",
+      "text": "synth :beep, {note: 64.0, release: 0.1}"
+    },
+    {
+      "t": 1.25,
+      "thread": "0.0.0",
+      "name": "live_loop_a",
+      "text": "synth :beep, {note: 64.0, release: 0.1}"
+    },
+    {
+      "t": 1.5,
+      "thread": "0.0.0",
+      "name": "live_loop_a",
+      "text": "synth :beep, {note: 64.0, release: 0.1}"
+    },
+    {
+      "t": 1.75,
+      "thread": "0.0.0",
+      "name": "live_loop_a",
+      "text": "synth :beep, {note: 64.0, release: 0.1}"
+    },
+    {
+      "t": 2.0,
+      "thread": "0.0.0",
+      "name": "live_loop_a",
+      "text": "synth :beep, {note: 64.0, release: 0.1}"
+    }
+  ]
+}

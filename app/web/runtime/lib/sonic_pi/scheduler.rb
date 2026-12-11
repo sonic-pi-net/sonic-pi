@@ -1730,8 +1730,28 @@ module SonicPi
     # moves there. The fx it was in stops waiting for it, the one around the
     # call waits instead, and the loop's own fx (its scope's, and any its
     # body is inside) move with it, so its sound follows.
+    #
+    # The loop stays where it is, as native's does, in two cases. In both, the move would put a cycle in the parent
+    # links of the loop's thread or of the loop's fx:
+    # - `caller` is the loop's thread or a thread descended from it (live_loop :a called again in the body of
+    #   live_loop :a). loop.parent would be a thread whose ancestors include the loop, and regroup, which recurses
+    #   through members, would not return.
+    # - `caller` is inside a with_fx block of the loop's. A thread can be there without being descended from the
+    #   loop: the live loop that started it owned no fx then (scope_slot had no slot free) and was moved away
+    #   afterwards. own.parent = to would set the parent of the loop's outermost fx to that fx or to an fx inside
+    #   it.
     def move_loop(loop, caller)
       return if loop.done
+      q = caller
+      while q
+        return if q.equal?(loop)
+        q = q.parent
+      end
+      g = caller.fx
+      while g
+        return if g.owner.equal?(loop)
+        g = g.parent
+      end
       own = nil
       from = loop.fx
       while from && from.owner.equal?(loop)
