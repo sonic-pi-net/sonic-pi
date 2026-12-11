@@ -396,9 +396,9 @@ const HTTPS = { ignoreHTTPSErrors: BASE.startsWith("https:") };
 const ENGINES = (process.env.CHECK_ENGINES ?? "chromium,webkit").split(",");
 const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
 // CHECK_ONLY=panes runs the panes' controls checks alone, CHECK_ONLY=docs the docs pane's (Insert dragged too),
-// CHECK_ONLY=cards the instrument cards', CHECK_ONLY=server the lost server's, and CHECK_ONLY=layout runs the layout
-// checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide window's), without the rest of the
-// run.
+// CHECK_ONLY=cards the instrument cards', CHECK_ONLY=server the lost server's, CHECK_ONLY=reopen a plugin's window's
+// that reopens on a page of the site, and CHECK_ONLY=layout runs the layout checks below alone (the page at a
+// zoomed-in laptop's width, a phone's and a wide window's), without the rest of the run.
 const ONLY = process.env.CHECK_ONLY ?? "";
 // The app's page in a context of its own, booted, its welcome card already seen.
 const appPage = async (browser, opts) => {
@@ -1236,6 +1236,89 @@ const lostServerChecks = async (browser) => {
   check("the page throws no errors through the loss of its server and its return", errors.length === 0, errors.join("; "));
   await ctx.close();
 };
+// A context's pages as a plugin's are, with no instance behind them: `place` is where the last window was left, handed
+// over before the page as lib.rs does (its head reads it), and what the page says to its plugin goes in window.__posts.
+const asPlugin = (ctx, place) => ctx.addInitScript((place) => {
+  window.__posts = [];
+  window.__sonicPiPluginPlace = place;
+  window.__sonicPiPlugin = { version: "0.0.0", format: "VST", place, listen() { return () => {}; }, post(m) { window.__posts.push(m); } };
+  try { localStorage.setItem("sp-help-seen", "true"); } catch {}
+}, place);
+// The code's text, in a plugin's window that reopens on a page of the site while lines flash. Until that page is there
+// the window is covered (style.css html.returning). Hidden with `visibility` instead, as it was at first, WebKit did
+// not draw the code's text again once it was shown: line numbers and flashes, and no code (in Live, 11 December 2026).
+// It took lines flashing while it was hidden, and then at least one always lit, as a playing piece's are: with every
+// line out at once the text came back. So the tutorial's page is held back here until lines flash behind the cover,
+// each before the last one is out, and then the window goes to the code.
+// The text is looked for in the browser's recording of what it shows (page.screencast). A screenshot is painted afresh,
+// and has the text in it even when the window does not.
+const reopenChecks = async (browser) => {
+  const size = { width: 1000, height: 600 };
+  const ctx = await browser.newContext({ ...HTTPS, viewport: size });
+  ctx.setDefaultTimeout(HANG);
+  await asPlugin(ctx, "tutorial.html");
+  let asked = false, letGo;
+  const go = new Promise((r) => { letGo = r; });
+  await ctx.route((url) => url.pathname.endsWith("/tutorial.html"), async (route) => { asked = true; await go; await route.continue(); });
+  const pg = await ctx.newPage();
+  await pg.goto(BASE + "code.html", { waitUntil: "commit" });
+  await pg.waitForFunction(() => !!window.sonicPi?.editor, null, { timeout: HANG }).catch(timedOut);
+  await until(async () => asked, pg);
+  // code longer than the editor is tall (it scrolls), and from here on lines 2 to 5 lit in turn, the next as the last
+  // one lit is half way out (Flash fade at its longest, so a slow machine's late frame does not let them all go out)
+  await pg.evaluate((fade) => {
+    const ed = window.sonicPi.editor;
+    ed.setFlashFade(fade);
+    ed.setCode(Array.from({ length: 60 }, (_, i) => `play ${i + 40}, release: 0.25, amp: 0.5`).join("\n"));
+    const fades = () => [...document.querySelector("#editor-mount").shadowRoot.querySelectorAll(".sp-flash-wash")].flatMap((el) => el.getAnimations()).map((a) => a.effect.getComputedTiming()).filter((t) => t.progress != null);
+    window.__flashing = () => fades().length;
+    let n = 0;
+    const again = () => { if (!fades().some((t) => t.localTime < t.duration / 2)) ed.flashLine(2 + (n++ % 4)); requestAnimationFrame(again); };
+    again();
+  }, FLASH_FADE.most);
+  await pg.waitForFunction(() => window.__flashing() > 1, null, { timeout: HANG }).catch(timedOut);
+  await twoFrames(pg);
+  const covered = await pg.evaluate(() => {
+    const at = [0.02, 0.25, 0.5, 0.75, 0.98], seen = new Set();
+    for (const x of at) for (const y of at) { const el = document.elementFromPoint(x * innerWidth, y * innerHeight); if (el !== document.documentElement) seen.add(el?.id || el?.tagName); }
+    return { returning: document.documentElement.classList.contains("returning"), editor: getComputedStyle(document.getElementById("editor-mount")).visibility, seen: [...seen] };
+  });
+  check("in the plugin, a window on its way to a page of the site is covered, and the editor under the cover is not hidden",
+    asked && covered.returning && covered.editor === "visible" && covered.seen.length === 0, JSON.stringify(covered));
+  letGo();
+  await pg.waitForFunction(() => !document.documentElement.classList.contains("returning") && document.body.classList.contains("info-open"), null, { timeout: HANG }).catch(timedOut);
+  await pg.click("#site-nav .sn-code");
+  await pg.waitForFunction(() => !document.body.classList.contains("info-open"), null, { timeout: HANG }).catch(timedOut);
+  await twoFrames(pg);
+  // lines 6 to 10: neither the caret's nor the one that flashes, so only their numbers and their text are drawn there
+  const boxes = await pg.evaluate(() => {
+    const v = window.sonicPi.editor.view, box = (n) => v.coordsAtPos(v.state.doc.line(n).from), top = box(6).top, bottom = box(10).bottom, x = box(6).left;
+    const nums = v.dom.querySelector(".cm-lineNumbers").getBoundingClientRect();
+    return { text: { x, top, right: x + 150, bottom }, numbers: { x: nums.left, top, right: nums.right, bottom } };
+  });
+  // how far apart the lightest and the darkest pixel in each box are, of 255, in the latest frame recorded. The frames
+  // are JPEGs, read in a page of their own.
+  let frame = null;
+  await pg.screencast.start({ size, onFrame: ({ data }) => { frame = data; } });
+  const rctx = await browser.newContext(), reader = await rctx.newPage();
+  const look = () => frame && reader.evaluate(async ({ jpeg, width, boxes }) => {
+    const im = await createImageBitmap(new Blob([Uint8Array.from(atob(jpeg), (c) => c.charCodeAt(0))], { type: "image/jpeg" }));
+    const c = new OffscreenCanvas(im.width, im.height).getContext("2d"), s = im.width / width;
+    c.drawImage(im, 0, 0);
+    return Object.fromEntries(Object.entries(boxes).map(([k, b]) => {
+      const px = c.getImageData(b.x * s, b.top * s, (b.right - b.x) * s, (b.bottom - b.top) * s).data;
+      let lo = 255, hi = 0;
+      for (let i = 0; i < px.length; i += 4) { const l = 0.3 * px[i] + 0.6 * px[i + 1] + 0.1 * px[i + 2]; if (l < lo) lo = l; if (l > hi) hi = l; }
+      return [k, Math.round(hi - lo)];
+    }));
+  }, { jpeg: frame.toString("base64"), width: size.width, boxes });
+  let seen = null;
+  const drawn = await until(async () => { seen = await look(); return !!seen && seen.numbers > 25 && seen.text > 60; }, pg);
+  check("…and once it is at the code, the code's text is on the screen", drawn, `contrast: ${JSON.stringify(seen)}`);
+  await pg.screencast.stop();
+  await rctx.close();
+  await ctx.close();
+};
 const cardChecks = async (browser) => {
   const { ctx, pg, errors } = await appPage(browser, { ...devices["iPhone 15"] });
   await openPane(pg, "docs");
@@ -1311,6 +1394,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (ONLY === "docs") { await docsChecks(browser); await insertDragChecks(browser); continue; }
     if (ONLY === "cards") { await cardChecks(browser); continue; }
     if (ONLY === "server") { await lostServerChecks(browser); continue; }
+    if (ONLY === "reopen") { await reopenChecks(browser); continue; }
     // ── the app ──
     const page = await browser.newPage({ ...HTTPS, viewport: { width: 1400, height: 900 } });
     page.setDefaultTimeout(HANG);   // its clicks, gotos and locators wait on the one hang guard
@@ -1730,17 +1814,14 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       const opens = async (kept) => {
         const pctx = await browser.newContext({ ...HTTPS, viewport: { width: 1400, height: 900 } });
         pctx.setDefaultTimeout(HANG);
-        await pctx.addInitScript((kept) => {
-          window.__posts = [];
-          window.__sonicPiPluginPlace = kept;   // as lib.rs hands it, before the page: its head reads it
-          window.__sonicPiPlugin = { version: "0.0.0", format: "VST", place: kept, listen() { return () => {}; }, post(m) { window.__posts.push(m); } };
-          try { localStorage.setItem("sp-help-seen", "true"); } catch {}
+        await asPlugin(pctx, kept);
+        await pctx.addInitScript(() => {
           // whether the page is shown, each time that changes (html.returning: not shown), with where it is then
           window.__shown = [];
           const note = () => { const hidden = document.documentElement.classList.contains("returning"); if (window.__shown.at(-1)?.hidden !== hidden) window.__shown.push({ hidden, pages: !!document.body?.classList.contains("info-open"), address: location.pathname.split("/").pop() + location.hash }); };
           new MutationObserver(note).observe(document, { subtree: true, attributes: true, attributeFilter: ["class"] });
           document.addEventListener("readystatechange", note);
-        }, kept);
+        });
         const pp = await pctx.newPage();
         await pp.goto(BASE + "code.html");
         // the page has gone to its place once it says it to its plugin (place.js keepPlace). A card gone to is then
@@ -4997,6 +5078,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await insertDragChecks(browser);
     await cardChecks(browser);
     await lostServerChecks(browser);
+    await reopenChecks(browser);
   } finally {
     await browser.close();
   }
