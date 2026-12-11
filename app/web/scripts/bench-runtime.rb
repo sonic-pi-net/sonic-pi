@@ -8,6 +8,7 @@
 #   ruby scripts/bench-runtime.rb --seconds 20 --runs 5
 #   ruby scripts/bench-runtime.rb --save base        # keep the results as build/bench/base.json
 #   ruby scripts/bench-runtime.rb --against base     # print each total beside the one saved as base
+#   ruby scripts/bench-runtime.rb -- --link-bpm 60   # with Link at 60 bpm when each program starts (sp-bench: 120)
 #
 # Build sp-bench first: scripts/build-runtime.sh --bench. Arguments after `--` go to sp-bench as they are.
 #
@@ -83,7 +84,7 @@ programs.each do |file|
   end
   next unless got
   SAME.each { |k| abort "#{name}: #{k} differs between runs (#{got.map { |r| r[k] }.uniq.join(', ')}): the run is not deterministic" if got.map { |r| r[k] }.uniq.size > 1 }
-  r = got.first.slice(*SAME, "fenced", "seconds")
+  r = got.first.slice(*SAME, "fenced", "seconds", "link_bpm")
   TIMES.each { |k| r[k] = got.map { |g| g[k] }.min }
   r["source"] = Digest::SHA256.file(file).hexdigest
   results[name] = r

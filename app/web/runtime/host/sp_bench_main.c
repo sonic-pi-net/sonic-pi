@@ -4,6 +4,12 @@
 //
 //   build/runtime/sp-bench ../../etc/examples/algomancer/blockgame.rb          # 60 seconds of music
 //   build/runtime/sp-bench --seconds 300 --table-spacing 0 program.rb [asset root]
+//   build/runtime/sp-bench --link-bpm 60 program.rb
+//
+// Before the program runs, Link's tempo is set to --link-bpm, 120 unless given: the tempo the web page and the plugin
+// give a new session (START_BPM in app/src/main.js and in app/plugin/core/instance.cpp). A live session boots at 60
+// (adapter.rb boot_native), so without this a program that sets no tempo would play at half the tempo it has in
+// those two.
 //
 // The session runs on a stepped clock, as RuntimeHost does offline (runtime_host.cpp runDue): each tick is given the
 // wake time the tick before it returned, so no time is waited for and the program does the same work on every run.
@@ -112,6 +118,7 @@ static void drain(void) {
 
 static const char *program, *root;
 static double horizon = 60.0;   // seconds of the session's clock to run for
+static double link_bpm = 120.0; // Link's tempo when the program starts
 static int read_table = 1;      // read the process table, as the plugin does
 static double table_spacing = 1.0 / 30.0;
 static long max_ticks = 50000000;
@@ -155,6 +162,7 @@ static void bench(void *unused) {
   sp_gc_when_idle();
   install_assets(root);
   if (sp_live_boot() != 0) die("the live session did not boot");
+  sp_set_link_bpm(link_bpm, 0.0);
   const double booted = clock_now();
 
   long len;
@@ -213,8 +221,8 @@ static void bench(void *unused) {
     if (*c == '"' || *c == '\\') putchar('\\');
     putchar(*c);
   }
-  printf("\",\"fenced\":%d,\"seconds\":%g,\"reached\":%.6f,\"job\":%d,\"ticks\":%zu,\"frames\":%llu,\"sounds\":%llu,\"bytes\":%llu,\"hash\":\"%016llx\"",
-    sp_fenced(), horizon, now, job, ticks.n, (unsigned long long)sent_frames, (unsigned long long)sent_kind[1],
+  printf("\",\"fenced\":%d,\"seconds\":%g,\"link_bpm\":%g,\"reached\":%.6f,\"job\":%d,\"ticks\":%zu,\"frames\":%llu,\"sounds\":%llu,\"bytes\":%llu,\"hash\":\"%016llx\"",
+    sp_fenced(), horizon, link_bpm, now, job, ticks.n, (unsigned long long)sent_frames, (unsigned long long)sent_kind[1],
     (unsigned long long)sent_bytes, (unsigned long long)sent_hash);
   printf(",\"boot_ms\":%.3f,\"head_ms\":%.3f,\"tick_ms\":%.3f", (booted - start) * 1e3, head * 1e3, ticks.total * 1e3);
   printf(",\"tick_median_us\":%.1f,\"tick_p99_us\":%.1f,\"tick_max_us\":%.1f", at_part(&ticks, 0.5), at_part(&ticks, 0.99), at_part(&ticks, 1.0));
@@ -225,7 +233,7 @@ static void bench(void *unused) {
 }
 
 static void usage(void) {
-  fprintf(stderr, "usage: sp-bench [--seconds N] [--table-spacing N | --no-table] <program.rb> [asset root]\n");
+  fprintf(stderr, "usage: sp-bench [--seconds N] [--link-bpm N] [--table-spacing N | --no-table] <program.rb> [asset root]\n");
   exit(2);
 }
 
@@ -233,11 +241,13 @@ int main(int argc, char **argv) {
   int i = 1;
   for (; i < argc && argv[i][0] == '-'; i++) {
     if (strcmp(argv[i], "--seconds") == 0 && i + 1 < argc) horizon = atof(argv[++i]);
+    else if (strcmp(argv[i], "--link-bpm") == 0 && i + 1 < argc) link_bpm = atof(argv[++i]);
     else if (strcmp(argv[i], "--table-spacing") == 0 && i + 1 < argc) table_spacing = atof(argv[++i]);
     else if (strcmp(argv[i], "--no-table") == 0) read_table = 0;
     else usage();
   }
   if (argc - i < 1 || argc - i > 2) usage();
+  if (link_bpm < 20.0 || link_bpm > 999.0) die("--link-bpm takes a tempo from 20 to 999, as set_link_bpm! does");
   program = argv[i];
   root = argc - i > 1 ? argv[i + 1] : getenv("SP_RUNTIME_ASSETS");
   if (!root || !*root) root = SP_ASSET_ROOT;
