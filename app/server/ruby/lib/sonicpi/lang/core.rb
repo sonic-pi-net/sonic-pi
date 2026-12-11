@@ -218,7 +218,7 @@ end
     sample :ambi_lunar_land
   end
 
-  sleep 5
+  sleep 10
 
   cue :foo # We send a cue message from the main thread.
             # This then unblocks the thread above and we then hear the sample",
@@ -227,7 +227,7 @@ end
   in_thread do   # Start a metronome thread
     loop do      # Loop forever:
       cue :tick  # sending tick heartbeat messages
-      sleep 0.5  # and sleeping for 0.5 beats between ticks
+      sleep 1    # and sleeping for 1 beat between ticks
     end
   end
 
@@ -241,7 +241,7 @@ end
   in_thread do   # Start a metronome thread
     loop do      # Loop forever:
       cue [:foo, :bar, :baz].choose # sending one of three tick heartbeat messages randomly
-      sleep 0.5  # and sleeping for 0.5 beats between ticks
+      sleep 1    # and sleeping for 1 beat between ticks
     end
   end
 
@@ -272,7 +272,7 @@ end
   in_thread do
     loop do
       cue :tick, foo: 64  # sending tick heartbeat messages with a value :foo
-      sleep 0.5
+      sleep 1
     end
   end
 
@@ -430,47 +430,47 @@ end
           doc:            "Runs the block normally except once every `pulse` consecutive runs (defaulting to 4), where the block is run within a `time_warp` of `shift` beats. When used for rhythmical purposes this results in one in every `pulse` calls of the block being shifted (swung) forward or backwards in time by `shift` beats while the rest play 'on beat'.",
           examples: ["
 live_loop :foo do
-  with_swing 0.1 do
+  with_swing 0.2 do
     sample :elec_beep      # plays the :elec_beep sample late on the 1st beat of every 4 (straight otherwise)
   end
-  sleep 0.25
+  sleep 0.5
 end
 ",
         "
 live_loop :foo do
-  with_swing -0.1 do
+  with_swing -0.2 do
     sample :elec_beep      # plays the :elec_beep sample slightly early
   end                      # on the 1st beat of every 4
-  sleep 0.25
+  sleep 0.5
 end
 ",
         "
 live_loop :foo do
-  with_swing -0.1, pulse: 8 do
+  with_swing -0.2, pulse: 8 do
     sample :elec_beep      # plays the :elec_beep sample slightly early
   end                      #  on the 1st beat of every 8
-  sleep 0.25
+  sleep 0.5
 end
 ",
         "
 # Use unique tick names if you plan on using with_swing
 # more than once in any given live_loop or thread.
 live_loop :foo do
-  with_swing 0.14, tick: :a do
+  with_swing 0.28, tick: :a do
     sample :elec_beep      # plays the :elec_beep sample slightly late
   end                      #  on the 1st beat of every 4
 
-  with_swing -0.1, tick: :b do
+  with_swing -0.2, tick: :b do
     sample :elec_beep, rate: 2  # plays the :elec_beep sample at double rate
   end                           #  slightly early on the 1st beat of every 4
-  sleep 0.25
+  sleep 0.5
 end",
         "
 live_loop :foo do
-  with_swing 0.1 do
+  with_swing 0.2 do
     cue :tick              # send out cue messages with swing timing
   end
-  sleep 0.25
+  sleep 0.5
 end
 
 live_loop :bar do
@@ -482,18 +482,18 @@ end
 ",
       "
 live_loop :foo do
-  with_swing 0.1, offset: 2 do
+  with_swing 0.2, offset: 2 do
     sample :elec_beep      # plays the :elec_beep sample slightly late
   end                      # on the the 3rd beat of every 4
-  sleep 0.25
+  sleep 0.5
 end
 ",
       "
 live_loop :foo do
-  with_swing 0.1, pulse: 2, offset: 1 do
+  with_swing 0.2, pulse: 2, offset: 1 do
     sample :elec_beep      # plays the :elec_beep sample slightly late
   end                      # on the 2nd beat of every 2
-  sleep 0.25
+  sleep 0.5
 end
 "
       ]
@@ -596,7 +596,7 @@ run_file \"~/path/to/sonic-pi-code.rb\" #=> will run the contents of this file"]
 run_code \"sample :ambi_lunar_land\" #=> will play the :ambi_lunar_land sample",
 
         "# Works with any amount of code:
-run_code \"8.times do\nplay 60\nsleep 1\nend\" # will play 60 8 times"]
+run_code \"8.times do\nplay 60\nsleep 2\nend\" # will play 60 8 times"]
 
 
       def eval_file(path)
@@ -662,7 +662,7 @@ eval_file \"~/path/to/sonic-pi-code.rb\" #=> will run the contents of this file"
     #OSC logging is now disabled
     osc \"/foo\" # OSC message *is* sent but not displayed in log
   end
-  sleep 1
+  sleep 2
   # Debug is re-enabled
   osc \"/foo\" # message is displayed in log
   "]
@@ -769,7 +769,7 @@ use_osc \"localhost\", 7000  # Specify port 7000 on this machine
 
 live_loop :foo do
   osc \"/foo/bar\"             # Thread inherits outside use_osc values
-  sleep 1                      # and therefore sends OSC messages to port 7000
+  sleep 2                      # and therefore sends OSC messages to port 7000
 end
 
 live_loop :bar do
@@ -778,7 +778,7 @@ live_loop :bar do
                                # unaffected.
 
   osc \"/foo/bar\"             # Send OSC messages to port 7005
-  sleep 1
+  sleep 2
 end
 
 use_osc \"localhost\", 7010  # Specify port 7010
@@ -940,7 +940,7 @@ osc \"/foo/bar\", 1, 3.89, \"baz\" # Send an OSC message with path \"/foo/bar\"
 osc \"/foo/bar\"       # Send an OSC message with path /foo/bar at *exactly* the
 play 60                # same time as note 60 is played
 
-sleep 1                # Wait for 1 beat
+sleep 2                # Wait for 2 beats
 
 osc \"/baz/quux\"       # Send an OSC message with path /baz/quux at *exactly* the
 play 72                 # same time as note 72 is played
@@ -952,20 +952,20 @@ live_loop :foo do             # Start a live loop called :foo
   osc \"/counter\", tick      # Send an OSC message with the path /counter
                               # with successive whole numbers (0, 1, 2, 3.. etc.)
                               # each time round the live loop
-  sleep 1                     # Repeat the live loop every 1 beat
+  sleep 2                     # Repeat the live loop every 2 beats
 end
 ",
 
 " # OSC messages can be sent from within time_warp
 
-time_warp 0.5 do
-  osc \"/foo/bar\"       # Send an OSC message with path /foo/bar at 0.5 beats
+time_warp 1 do
+  osc \"/foo/bar\"       # Send an OSC message with path /foo/bar at 1 beat
 end
 
-sleep 1                  # Wait for 1 beat
+sleep 2                  # Wait for 2 beats
 
-time_warp -0.1 do
-  osc \"/baz/quux\"      # Send an OSC message with path /baz/quux at 0.9 beats
+time_warp -0.2 do
+  osc \"/baz/quux\"      # Send an OSC message with path /baz/quux at 1.8 beats
 end
 "
 
@@ -1156,84 +1156,84 @@ If the `time_warp` block is within a `density` block, the delta time is not affe
 `time_warp` is ahead-of-time scheduling within the current thread. See `at` for just-in-time scheduling using multiple isolated threads.",
           examples:       ["# shift forwards in time
 play 70            #=> plays at time 0
-sleep 1
-play 75            #=> plays at time 1
+sleep 2
+play 75            #=> plays at time 2
 
-time_warp 0.1 do
-                   # time shifts forward by 0.1 beats
-  play 80          #=> plays at 1.1
-  sleep 0.5
-  play 80          #=> plays at 1.6
+time_warp 0.2 do
+                   # time shifts forward by 0.2 beats
+  play 80          #=> plays at 2.2
+  sleep 1
+  play 80          #=> plays at 3.2
 
-end                # time shifts back by 0.6 beats
+end                # time shifts back by 1.2 beats
 
-                   # we now honour the original sleep 1 and the
-                   # sleep 0.5 within the time_warp block is
-                   # ignored including the 0.1 shift offset
+                   # we now honour the original sleep 2 and the
+                   # sleep 1 within the time_warp block is
+                   # ignored including the 0.2 shift offset
 
-play 70            #=> plays at 1",
+play 70            #=> plays at 2",
 
         "# shift backwards in time
 
 play 70            #=> plays at time 0
-sleep 1
-play 75            #=> plays at time 1
+sleep 2
+play 75            #=> plays at time 2
 
-time_warp -0.1 do
-                   # time shifts backwards by 0.1 beats
-  play 80          #=> plays at 0.9
-  sleep 0.5
-  play 80          #=> plays at 1.4
-                   # time shifts forward by 0.1 beats
+time_warp -0.2 do
+                   # time shifts backwards by 0.2 beats
+  play 80          #=> plays at 1.8
+  sleep 1
+  play 80          #=> plays at 2.8
+                   # time shifts forward by 0.2 beats
 end
-                   # we now honour the original sleep 1 and the
-                   # sleep 0.5 within the time_warp block is
-                   # ignored, including the -0.1 offset
-play 70            #=> plays at 1",
+                   # we now honour the original sleep 2 and the
+                   # sleep 1 within the time_warp block is
+                   # ignored, including the -0.2 offset
+play 70            #=> plays at 2",
 
         "# Ticks count linearly through time_warp
 
 puts tick          #=> prints 0 (at time 0)
 
-sleep 1
+sleep 2
 
-time_warp 2 do
-  puts tick        #=> prints 1 (at time 3)
+time_warp 4 do
+  puts tick        #=> prints 1 (at time 6)
 end
 
-sleep 0.5
+sleep 1
 
-puts tick          #=> prints 2 (at time 1.5)",
+puts tick          #=> prints 2 (at time 3)",
 
                 "# Comparing time_warp with at
 
 puts tick          #=> prints 0 (at time 0)
-sleep 0.5
-puts tick          #=> prints 1 (at time 0.5)
+sleep 1
+puts tick          #=> prints 1 (at time 1)
 
-time_warp 2 do
-  puts tick        #=> prints 2 (at time 2.5)
-  sleep 0.5
-  puts tick        #=> prints 3 (at time 3)
+time_warp 4 do
+  puts tick        #=> prints 2 (at time 5)
+  sleep 1
+  puts tick        #=> prints 3 (at time 6)
 end
 
-at 3 do            # the at will reset all thread locals
-  puts tick        #=> prints 0 (At time 3.5)
-  sleep 0.5
-  puts tick        #=> prints 1 (At time 4)
+at 6 do            # the at will reset all thread locals
+  puts tick        #=> prints 0 (At time 7)
+  sleep 1
+  puts tick        #=> prints 1 (At time 8)
 end
 
-sleep 0.5
+sleep 1
 
-puts tick          #=> prints 4 (at time 1)",
+puts tick          #=> prints 4 (at time 2)",
 
         "# Time Warp within Density
 density 2 do                        # Typically this will double the BPM and affect all times
                                     # in addition to looping the internal block twice
-  time_warp 0.5 do                  # However, this time is *not* affected and will remain 0.5
-    with_fx :slicer, phase: 0.5 do  # This phase duration *is* affected and will be 0.25
+  time_warp 1 do                    # However, this time is *not* affected and will remain 1
+    with_fx :slicer, phase: 1 do    # This phase duration *is* affected and will be 0.5
       play 60
-      sleep 1                       # This time *will* be affected by the density and be 0.5
+      sleep 2                       # This time *will* be affected by the density and be 1
     end
   end
 
@@ -1243,8 +1243,8 @@ end
 
         " # Time Warp with lists of times
 
-time_warp [0, 1, 2, 3] do
-  puts \"hello\"                # Will print \"hello\" at 0, 1, 2, and 3 seconds
+time_warp [0, 2, 4, 6] do
+  puts \"hello\"                # Will print \"hello\" at 0, 2, 4, and 6 beats
 end
                                 # Notice that the run completes before all the
                                 # messages have been delivered. This is because it
@@ -1254,47 +1254,47 @@ end
                                 # for all messages to be delivered (on time) before
                                 # allowing the program to complete. ",
 
-"time_warp [1, 2, 4] do  # plays a note after waiting 1 beat,
-    play 75                # then after 1 more beat,
-  end                      # then after 2 more beats (4 beats total)
+"time_warp [2, 4, 8] do  # plays a note after waiting 2 beats,
+    play 75                # then after 2 more beats,
+  end                      # then after 4 more beats (8 beats total)
   ",
   "
-  time_warp [1, 2, 3], [75, 76, 77] do |n|  # plays 3 different notes
+  time_warp [2, 4, 6], [75, 76, 77] do |n|  # plays 3 different notes
     play n
   end
   ",
   "
-  time_warp [1, 2, 3],
+  time_warp [2, 4, 6],
       [{:amp=>0.5}, {:amp=> 0.8}] do |p| # alternate soft and loud
     sample :drum_cymbal_open, p          # cymbal hits three times
   end
   ",
   "
-  time_warp [0, 1, 2] do |t| # when no params are given to at, the times are fed through to the block
-    puts t #=> prints 0, 1, then 2
+  time_warp [0, 2, 4] do |t| # when no params are given to at, the times are fed through to the block
+    puts t #=> prints 0, 2, then 4
   end
   ",
   "
-  time_warp [0, 1, 2], [:a, :b] do |t, b|  # If you specify the block with 2 args, it will pass through both the time and the param
-    puts [t, b] #=> prints out [0, :a], [1, :b], then [2, :a]
+  time_warp [0, 2, 4], [:a, :b] do |t, b|  # If you specify the block with 2 args, it will pass through both the time and the param
+    puts [t, b] #=> prints out [0, :a], [2, :b], then [4, :a]
   end
   ",
   "
-  time_warp [0, 0.5, 2] do |t, idx|  # If you specify the block with 2 args, and no param list to at, it will pass through both the time and the index
-    puts [t, idx] #=> prints out [0, 0], [0.5, 1], then [2, 2]
+  time_warp [0, 1, 4] do |t, idx|  # If you specify the block with 2 args, and no param list to at, it will pass through both the time and the index
+    puts [t, idx] #=> prints out [0, 0], [1, 1], then [4, 2]
   end
   ",
   " # time_warp consumes & interferes with the outer random stream
 puts \"main: \", rand  # 0.75006103515625
 rand_back
-time_warp 1 do         # the random stream inside the at block is the
+time_warp 2 do         # the random stream inside the at block is the
                        # same as the one in the outer block
   puts \"time_warp:\", rand # 0.75006103515625
   puts \"time_warp:\", rand # 0.733917236328125
   rand_back           # undo last call to rand
 end
 
-sleep 2
+sleep 4
 puts \"main: \", rand # value is now 0.733917236328125 again
 ",
 
@@ -1302,12 +1302,12 @@ puts \"main: \", rand # value is now 0.733917236328125 again
             # Each block run inherits the same thread locals from the previous one.
             # This means things like the thread local counters can flow through
             # time warp iterations:
-time_warp [0, 2] do
-            # first time round (after 1 beat) prints:
+time_warp [0, 4] do
+            # first time round (after 0 beats) prints:
   puts tick # 0
   puts tick # 1
 end
-            # second time round (after 2 beats) prints:
+            # second time round (after 4 beats) prints:
             # 2
             # 3
 " ]
@@ -1443,12 +1443,12 @@ end
   " # Each_live loop has its own separate ticks
   live_loop :fast_tick do
     puts tick   # the fast_tick live_loop's tick will
-    sleep 2     # be updated every 2 seconds
+    sleep 4     # be updated every 2 seconds
   end
 
   live_loop :slow_tick do
     puts tick   # the slow_tick live_loop's tick is
-    sleep 4     # totally independent from the fast_tick
+    sleep 8     # totally independent from the fast_tick
                 # live loop and will be updated every 4
                 # seconds
   end
@@ -1456,7 +1456,7 @@ end
   "
   live_loop :regular_tick do
     puts tick   # the regular_tick live_loop's tick will
-    sleep 1     # be updated every second
+    sleep 2     # be updated every second
   end
 
   live_loop :random_reset_tick do
@@ -1465,7 +1465,7 @@ end
       puts \"reset tick!\"
     end
     puts tick   # this live_loop's tick is totally
-    sleep 1     # independent and the reset only affects
+    sleep 2     # independent and the reset only affects
                 # this tick.
   end
   ",
@@ -1474,7 +1474,7 @@ end
   # However, once they get to the end, they'll return nil
   live_loop :scale do
     play [:c, :d, :e, :f, :g].tick   # play all notes just once, then rests
-    sleep 1
+    sleep 2
   end
   ",
   "
@@ -1483,7 +1483,7 @@ end
     tick  # Increment the default tick
     play [:c, :d, :e, :f, :g, :a].tick   # this now play every *other* note just once,
                                          # then rests
-    sleep 1
+    sleep 2
   end
   ",
   "
@@ -1493,7 +1493,7 @@ end
   # value
   live_loop :looped_scale do
     play (ring :c, :d, :e, :f, :g).tick   # play all notes just once, then repeats
-    sleep 1
+    sleep 2
   end
   ",
   "
@@ -1501,7 +1501,7 @@ end
   # which are also rings
   live_loop :looped_scale do
     play (scale :e3, :minor_pentatonic).tick   # play all notes just once, then repeats
-    sleep 0.25
+    sleep 0.5
   end
   "
       ]
@@ -1551,10 +1551,10 @@ end
     tick                                      # advance the default tick
     use_synth :beep
     play (scale :e3, :minor_pentatonic).look  # look into the default tick to play all notes in sequence
-    sleep 0.5
+    sleep 1
     use_synth :square
-    play (ring :e1, :e2, :e3).look, release: 0.25 # use the same look on another ring
-    sleep 0.25
+    play (ring :e1, :e2, :e3).look, release: 0.5 # use the same look on another ring
+    sleep 0.5
   end
   "
       ]
@@ -1578,7 +1578,7 @@ end
           doc:            "Stops the current thread or if not in a thread, stops the current run. Does not stop any running synths triggered previously in the run/thread or kill any existing sub-threads.",
           examples:       ["
   sample :loop_amen #=> this sample is played until completion
-  sleep 0.5
+  sleep 1
   stop                #=> signal to stop executing this run
   sample :loop_garzul #=> this never executes
   ",
@@ -1586,7 +1586,7 @@ end
   in_thread do
     play 60      #=> this note plays
     stop
-    sleep 0.5    #=> this sleep never happens
+    sleep 1      #=> this sleep never happens
     play 72      #=> this play never happens
   end
 
@@ -1596,13 +1596,13 @@ end
   # Stopping live loops
   live_loop :foo
     sample :bd_haus
-    sleep 1
+    sleep 2
     stop               # live loop :foo will now stop and no longer loop
   end
 
   live_loop :bar       # live loop :bar will continue looping
     sample :elec_blip
-    sleep 0.25
+    sleep 0.5
   end"
       ]
 
@@ -1812,7 +1812,7 @@ end"
     sample :elec_bong, amp: 1.5 if (spread 3, 8).tick # Spread 3 bongs over 8
     sample :perc_snap, amp: 0.8 if (spread 7, 11).look # Spread 7 snaps over 11
     sample :bd_haus, amp: 2 if (spread 1, 4).look # Spread 1 bd over 4
-    sleep 0.125
+    sleep 0.25
   end
   ",
   "
@@ -2228,15 +2228,15 @@ Always returns a single element (or nil)" ,
          examples:       ["
   loop do
     play choose([60, 64, 67]) #=> plays one of 60, 64 or 67 at random
-    sleep 1
+    sleep 2
     play chord(:c, :major).choose #=> You can also call .choose on the list
-    sleep 1
+    sleep 2
   end",
 "
 # Using choose for random sample onsets
 live_loop :foo do
   sample :loop_amen, onset: choose   # choose a random onset value each time
-  sleep 0.125
+  sleep 0.25
 end"]
 
 
@@ -2294,7 +2294,7 @@ puts (ring 1, 2, 3).pick #=> (ring 3)",
 # Using pick for random sample onsets
 live_loop :foo do
   sample :loop_amen, onset: pick   # pick a random onset value each time
-  sleep 0.125
+  sleep 0.25
 end"
 
       ]
@@ -2368,9 +2368,9 @@ play 70       # note 70 is played
 
 loop do
   play 50     # This loop will repeat notes 50 and 62 forever
-  sleep 1
-  play 62
   sleep 2
+  play 62
+  sleep 4
 end
 
 play 80      # This is *never* played as the program is trapped in the loop above"]
@@ -2500,7 +2500,7 @@ Finally, it is possible to delay the initial trigger of the live_loop on creatio
 
 live_loop :ping do  # Create a live loop called :ping
   sample :elec_ping # This live loops plays the :elec_ping sample
-  sleep 1           # Then sleeps for 1 beat before repeating
+  sleep 2           # Then sleeps for 2 beats before repeating
 end
   ",
 
@@ -2518,12 +2518,12 @@ end",
 ## Multiple live loops will play at the same time
 live_loop :foo do  # Start a live loop called :foo
   play 70
-  sleep 1
+  sleep 2
 end
 
 live_loop :bar do  # Start another live loop called :bar
   sample :bd_haus  # Both :foo and :bar will be playing
-  sleep 0.5        # at the same time.
+  sleep 1          # at the same time.
 end
 ",
 
@@ -2555,7 +2555,7 @@ end
 ## Live loops can pass values between iterations
 live_loop :foo do |a|  # pass a param (a) to the block (inits to 0)
   puts a               # prints out all the integers
-  sleep 1
+  sleep 2
   a += 1               # increment a by 1 (last value is passed back into the loop)
 end
   ",
@@ -2564,12 +2564,12 @@ end
 ## Live loop names must be unique
 live_loop :foo do  # Start a live loop called :foo
   play 70
-  sleep 1
+  sleep 2
 end
 
 live_loop :foo do  # Attempt to start another also called :foo
   sample :bd_haus  # With a different do/end block
-  sleep 0.5        # This will not start another live loop
+  sleep 1          # This will not start another live loop
                    # but instead replace the behaviour of the first.
 end                # There will only be one live loop running playing
                    # The bass drum
@@ -2578,14 +2578,14 @@ end                # There will only be one live loop running playing
 ## You can sync multiple live loops together
 live_loop :foo, sync: :bar do # Wait for a :bar cue event before starting :foo
  play 70                      # Live loop :foo is therefore blocked and does
- sleep 1                      # not make a sound initially
+ sleep 2                      # not make a sound initially
 end
 
-sleep 4                       # Wait for 4 beats
+sleep 8                       # Wait for 8 beats
 
 live_loop :bar do             # Start a live loop called :foo which will emit a :bar
   sample :bd_haus             # cue message therefore releasing the :foo live loop.
-  sleep 0.5                   # Live loop :foo therefore starts and also inherits the
+  sleep 1                     # Live loop :foo therefore starts and also inherits the
 end                           # logical time of live loop :bar.
 
                               # This pattern is also useful to re-sync live loops after
@@ -2618,22 +2618,22 @@ end                           # logical time of live loop :bar.
           examples: ["
 dur = block_duration do
   play 50
-  sleep 1
-  play 62
   sleep 2
+  play 62
+  sleep 4
 end
 
 puts dur #=> Returns 3 as 3 seconds have passed within the block",
-"use_bpm 120
+"use_bpm 240
 dur = block_duration do
   play 50
-  sleep 1
-  play 62
   sleep 2
+  play 62
+  sleep 4
 end
 
 puts dur #=> Returns 1.5 as 1.5 seconds have passed within the block
-         #   (due to the BPM being 120)"]
+         #   (due to the BPM being 240)"]
 
 
 
@@ -2655,15 +2655,15 @@ puts dur #=> Returns 1.5 as 1.5 seconds have passed within the block
           examples: ["
 slept = block_slept? do
   play 50
-  sleep 1
-  play 62
   sleep 2
+  play 62
+  sleep 4
 end
 
 puts slept #=> Returns true as there were sleeps in the block",
 "
 in_thread do
-  sleep 1
+  sleep 2
   cue :foo  # trigger a cue on a different thread
 end
 
@@ -2732,67 +2732,67 @@ Note, all code within the block is executed in its own thread. Therefore despite
           requires_block: true,
           async_block:    true,
           examples:       ["
-  at 4 do
-    sample :ambi_choir    # play sample after waiting for 4 beats
+  at 8 do
+    sample :ambi_choir    # play sample after waiting for 8 beats
   end
   ",
   "
-  at [1, 2, 4] do  # plays a note after waiting 1 beat,
-    play 75           # then after 1 more beat,
-  end                 # then after 2 more beats (4 beats total)
+  at [2, 4, 8] do  # plays a note after waiting 2 beats,
+    play 75           # then after 2 more beats,
+  end                 # then after 4 more beats (8 beats total)
   ",
   "
-  at [1, 2, 3], [75, 76, 77] do |n|  # plays 3 different notes
+  at [2, 4, 6], [75, 76, 77] do |n|  # plays 3 different notes
     play n
   end
   ",
   "
-  at [1, 2, 3],
+  at [2, 4, 6],
       [{:amp=>0.5}, {:amp=> 0.8}] do |p| # alternate soft and loud
     sample :drum_cymbal_open, p          # cymbal hits three times
   end
   ",
   "
-  at [0, 1, 2] do |t| # when no params are given to at, the times are fed through to the block
-    puts t #=> prints 0, 1, then 2
+  at [0, 2, 4] do |t| # when no params are given to at, the times are fed through to the block
+    puts t #=> prints 0, 2, then 4
   end
   ",
   "
-  at [0, 1, 2], [:a, :b] do |t, b|  #If you specify the block with 2 args, it will pass through both the time and the param
-    puts [t, b] #=> prints out [0, :a], [1, :b], then [2, :a]
+  at [0, 2, 4], [:a, :b] do |t, b|  #If you specify the block with 2 args, it will pass through both the time and the param
+    puts [t, b] #=> prints out [0, :a], [2, :b], then [4, :a]
   end
   ",
   "
-  at [0, 0.5, 2] do |t, idx|  #If you specify the block with 2 args, and no param list to at, it will pass through both the time and the index
-    puts [t, idx] #=> prints out [0, 0], [0.5, 1], then [2, 2]
+  at [0, 1, 4] do |t, idx|  #If you specify the block with 2 args, and no param list to at, it will pass through both the time and the index
+    puts [t, idx] #=> prints out [0, 0], [1, 1], then [4, 2]
   end
   ",
   "
-  at [0, 0.5, 2], [:a, :b] do |t, b, idx|  #If you specify the block with 3 args, it will pass through the time, the param and the index
-    puts [t, b, idx] #=> prints out [0, :a, 0], [0.5, :b, 1], then [2, :a, 2]
+  at [0, 1, 4], [:a, :b] do |t, b, idx|  #If you specify the block with 3 args, it will pass through the time, the param and the index
+    puts [t, b, idx] #=> prints out [0, :a, 0], [1, :b, 1], then [4, :a, 2]
   end
   ",
   " # at does not consume & interfere with the outer random stream
 puts \"main: \", rand  # 0.75006103515625
 rand_back
-at 1 do         # the random stream inside the at block is separate and
+at 2 do         # the random stream inside the at block is separate and
                 # isolated from the outer stream.
   puts \"at:\", rand # 0.9287109375
   puts \"at:\", rand # 0.1043701171875
 end
 
-sleep 2
+sleep 4
 puts \"main: \", rand # value is still 0.75006103515625
 ",
 
 "
             # Each block run within at has its own isolated random stream:
-at [1, 2] do
-            # first time round (after 1 beat) prints:
+at [2, 4] do
+            # first time round (after 2 beats) prints:
   puts rand # 0.9287109375
   puts rand # 0.1043701171875
 end
-            # second time round (after 2 beats) prints:
+            # second time round (after 4 beats) prints:
             # 0.1043701171875
             # 0.764617919921875
 "
@@ -2925,7 +2925,7 @@ end
           examples:       ["
 
   defonce :foo do  # Define a new function called foo
-    sleep 1        # Sleep for a beat in the function definition. Note that this amount
+    sleep 2        # Sleep for 2 beats in the function definition. Note that this amount
                    # of time in seconds will depend on the current BPM of the live_loop
                    # or thread calling this function.
     puts \"hello\" # Print hello
@@ -2933,7 +2933,7 @@ end
   end
 
   # Call foo on its own
-  puts foo # The run sleeps for a beat and prints \"hello\" before returning 10
+  puts foo # The run sleeps for 2 beats and prints \"hello\" before returning 10
 
   # Try it again:
   puts foo # This time the run doesn't sleep or print anything out. However, 10 is still returned.
@@ -3027,7 +3027,7 @@ Note, it is not recommended to start a function name with a capital letter if it
   # Define a new function called foo
   define :foo do
     play 50
-    sleep 1
+    sleep 2
   end
 
   # Call foo on its own
@@ -3042,7 +3042,7 @@ Note, it is not recommended to start a function name with a capital letter if it
   "
   # Define a new function called play2, taking one parameter
   define :play2 do |x|
-    play x, release: 2
+    play x, release: 4
   end
 
   # Call play2, passing in a value for the parameter
@@ -3067,7 +3067,7 @@ Note, it is not recommended to start a function name with a capital letter if it
           examples:       ["
   comment do # starting a block level comment:
     play 50 # not played
-    sleep 1 # no sleep happens
+    sleep 2 # no sleep happens
     play 62 # not played
   end"]
 
@@ -3090,7 +3090,7 @@ Note, it is not recommended to start a function name with a capital letter if it
           examples:       ["
   uncomment do # starting a block level comment:
     play 50 # played
-    sleep 1 # sleep happens
+    sleep 2 # sleep happens
     play 62 # played
   end"]
 
@@ -3152,7 +3152,7 @@ Note, it is not recommended to start a function name with a capital letter if it
           doc:            "Get the virtual time of the current thread.",
           examples:      ["
   puts vt # prints 0
-   sleep 1
+   sleep 2
    puts vt # prints 1"]
 
 
@@ -3281,7 +3281,7 @@ Note, it is not recommended to start a function name with a capital letter if it
   "
   loop do
     play :c3, pan: rdist(1) #=> Will play :c3 with random L/R panning
-    sleep 0.125
+    sleep 0.25
   end"]
 
 
@@ -3324,7 +3324,7 @@ Note, it is not recommended to start a function name with a capital letter if it
   "
   loop do
     play rrand(60, 72) #=> Will play a random non-integer midi note between C4 (60) and C5 (72) such as 67.3453 or 71.2393
-    sleep 0.125
+    sleep 0.25
   end"]
 
 
@@ -3352,7 +3352,7 @@ Note, it is not recommended to start a function name with a capital letter if it
   "
   loop do
     play rrand_i(60, 72) #=> Will play a random midi note between C4 (60) and C5 (72)
-    sleep 0.125
+    sleep 0.25
   end"]
 
 
@@ -3633,11 +3633,11 @@ print rand_i_look(5) # will print either 0, 1, 2, 3, or 4 to the output pane"
                                            # the iteration will be the length of the
                                            # repeating melody.
 
-        play notes.choose, release: 0.1    # 'Randomly' choose a note from our ring of
+        play notes.choose, release: 0.2    # 'Randomly' choose a note from our ring of
                                            # notes. See how this isn't actually random
                                            # but uses a reproducible method! These notes
                                            # are therefore repeated over and over...
-        sleep 0.125
+        sleep 0.25
       end
     end
   end
@@ -3697,15 +3697,15 @@ print rand_i_look(5) # will print either 0, 1, 2, 3, or 4 to the output pane"
                                            # the iteration will be the length of the
                                            # repeating melody.
 
-          play notes.choose, release: 0.1  # 'Randomly' choose a note from our ring of
+          play notes.choose, release: 0.2  # 'Randomly' choose a note from our ring of
                                            # notes. See how this isn't actually random
                                            # but uses a reproducible method! These notes
                                            # are therefore repeated over and over...
-          sleep 0.125
+          sleep 0.25
         end
       end
 
-      play notes.choose, amp: 1.5, release: 0.5 # Note that this line is outside of
+      play notes.choose, amp: 1.5, release: 1   # Note that this line is outside of
                                                 # the with_random_seed block and therefore
                                                 # the randomisation never gets reset and this
                                                 # part of the melody never repeats.
@@ -3873,7 +3873,7 @@ You can see the 'buckets' that the numbers between 0 and 1 fall into with the fo
     #Cue logging is now disabled
     cue :bar # cue *is* sent but not displayed in log
   end
-  sleep 1
+  sleep 2
   # Debug is re-enabled
   cue :quux # cue is displayed in log
   "]
@@ -4045,28 +4045,28 @@ end
           accepts_block:  false,
           intro_fn:       true,
           examples:       ["
-  # default tempo is 60 bpm
+  # default tempo is 120 bpm
   4.times do
-    play 50, attack: 0.5, release: 0.25 # attack is 0.5s and release is 0.25s
-    sleep 1 # sleep for 1 second
+    play 50, attack: 1, release: 0.5 # attack is 0.5s and release is 0.25s
+    sleep 2 # sleep for 1 second
   end
 
-  sleep 2  # sleep for 2 seconds
+  sleep 4  # sleep for 2 seconds
 
   # Let's make it go faster...
-  use_bpm 120  # double the bpm
+  use_bpm 240  # double the bpm
   4.times do
-    play 62, attack: 0.5, release: 0.25 # attack is scaled to 0.25s and release is now 0.125s
-    sleep 1 # actually sleeps for 0.5 seconds
+    play 62, attack: 1, release: 0.5 # attack is scaled to 0.25s and release is now 0.125s
+    sleep 2 # actually sleeps for 0.5 seconds
   end
 
-  sleep 2 # sleep for 1 second
+  sleep 4 # sleep for 1 second
 
   # Let's make it go even faster...
-  use_bpm 240  #  bpm is 4x original speed!
+  use_bpm 480  #  bpm is 4x original speed!
   8.times do
-    play 62, attack: 0.5, release: 0.25 # attack is scaled to 0.125s and release is now 0.0625s
-    sleep 1 # actually sleeps for 0.25 seconds
+    play 62, attack: 1, release: 0.5 # attack is scaled to 0.125s and release is now 0.0625s
+    sleep 2 # actually sleeps for 0.25 seconds
   end
 
   ",
@@ -4119,29 +4119,29 @@ end
           accepts_block:  true,
           requires_block: true,
           examples:       ["
-  # default tempo is 60 bpm
+  # default tempo is 120 bpm
   4.times do
     sample :drum_bass_hard
-    sleep 1 # sleeps for 1 second
+    sleep 2 # sleeps for 1 second
   end
 
-  sleep 5 # sleeps for 5 seconds
+  sleep 10 # sleeps for 5 seconds
 
   # with_bpm sets a tempo for everything between do ... end (a block)
   # Hear how it gets faster?
-  with_bpm 120 do  # set bpm to be twice as fast
+  with_bpm 240 do  # set bpm to be twice as fast
     4.times do
       sample :drum_bass_hard
-      sleep 1 # now sleeps for 0.5 seconds
+      sleep 2 # now sleeps for 0.5 seconds
     end
   end
 
-  sleep 5
+  sleep 10
 
   # bpm goes back to normal
   4.times do
     sample :drum_bass_hard
-    sleep 1 # sleeps for 1 second
+    sleep 2 # sleeps for 1 second
   end"]
 
 
@@ -4246,15 +4246,15 @@ end
   "
   density 2 do |idx| # You may also pass a param to the block similar to n.times
     puts idx         # prints out 0, 1
-    sleep 0.5        # sleep is 0.25s
+    sleep 1          # sleep is 0.25s
   end
   ",
   "
   density 0.5 do          # Specifying a density val of < 1 will stretch out time
                           # A density of 0.5 will double the length of the block's
                           # execution time.
-    play 80, release: 1   # plays note 80 with 2s release
-    sleep 0.5             # sleep is 1s
+    play 80, release: 2   # plays note 80 with 2s release
+    sleep 1               # sleep is 1s
   end
   "    ]
 
@@ -4460,7 +4460,7 @@ puts beat    #=> 109255.703125"]
           opts:          nil,
           accepts_block: false,
           examples:      ["
-  use_bpm 120  # modifies all time to be half
+  use_bpm 120  # each beat lasts half a second
   play 50
   sleep 1      # actually sleeps for half of a second
   play 62
@@ -4482,12 +4482,12 @@ puts beat    #=> 109255.703125"]
           opts:          nil,
           accepts_block: false,
           examples:      ["
-  use_bpm 120  # Set the BPM to be double the default
+  use_bpm 240  # Set the BPM to be double the default
+  puts bt(1) # 0.25
+  use_bpm 120  # BPM is now default
   puts bt(1) # 0.5
-  use_bpm 60   # BPM is now default
+  use_bpm 60   # BPM is now half the default
   puts bt(1) # 1
-  use_bpm 30   # BPM is now half the default
-  puts bt(1) # 2
 "]
 
       def set_sched_ahead_time!(sat = default_sched_ahead_time)
@@ -4529,13 +4529,13 @@ See `use_real_time` for a simple way of setting the schedule ahead time to 0.",
 live_loop :foo do
   use_sched_ahead_time 1
   play 70                 # Note 70 will be played with 1 second latency
-  sleep 1
+  sleep 2
 end
 
 live_loop :foo do
   use_sched_ahead_time 0.5 # Note 70 will be played with 0.5 second latency
   play 82
-  sleep 1
+  sleep 2
 end
 "
       ]
@@ -4726,31 +4726,31 @@ puts current_sched_ahead_time # Prints 0.5"]
   play 55
   play 62
 
-  sleep 1  # Create a gap, to allow a moment's pause for reflection...
+  sleep 2  # Create a gap, to allow a moment's pause for reflection...
 
   play 50  # Let's try the chord again, but this time with sleeps:
-  sleep 0.5 # With the sleeps, we turn a chord into an arpeggio
+  sleep 1 # With the sleeps, we turn a chord into an arpeggio
   play 55
-  sleep 0.5
+  sleep 1
   play 62",
 
   "
-  # The amount of time sleep pauses for is scaled to match the current bpm. The default bpm is 60. Let's double it:
+  # The amount of time sleep pauses for is scaled to match the current bpm. The default bpm is 120. Let's double it:
 
-  use_bpm 120
+  use_bpm 240
   play 50
-  sleep 1 # This actually sleeps for 0.5 seconds as we're now at double speed
+  sleep 2 # This actually sleeps for 0.5 seconds as we're now at double speed
   play 55
-  sleep 1
+  sleep 2
   play 62
 
   # Let's go down to half speed:
 
-  use_bpm 30
+  use_bpm 60
   play 50
-  sleep 1 # This now sleeps for 2 seconds as we're now at half speed.
+  sleep 2 # This now sleeps for 2 seconds as we're now at half speed.
   play 55
-  sleep 1
+  sleep 2
   play 62
   "]
 
@@ -4889,7 +4889,7 @@ puts current_sched_ahead_time # Prints 0.5"]
     sample :ambi_lunar_land
   end
 
-  sleep 5
+  sleep 10
 
   cue :foo # We send a sync message from the main thread.
             # This then unblocks the thread above and we then hear the sample",
@@ -4898,7 +4898,7 @@ puts current_sched_ahead_time # Prints 0.5"]
   in_thread do   # Start a metronome thread
     loop do      # Loop forever:
       cue :tick # sending tick heartbeat messages
-      sleep 0.5  # and sleeping for 0.5 beats between ticks
+      sleep 1    # and sleeping for 1 beat between ticks
     end
   end
 
@@ -4912,7 +4912,7 @@ puts current_sched_ahead_time # Prints 0.5"]
   in_thread do   # Start a metronome thread
     loop do      # Loop forever:
       cue [:foo, :bar, :baz].choose # sending one of three tick heartbeat messages randomly
-      sleep 0.5  # and sleeping for 0.5 beats between ticks
+      sleep 1    # and sleeping for 1 beat between ticks
     end
   end
 
@@ -4964,12 +4964,12 @@ It is possible to delay the initial trigger of the thread on creation with both 
           examples:       ["
   loop do      # If you write two loops one after another like this,
     play 50    # then only the first loop will execute as the loop acts
-    sleep 1    # like a trap not letting the flow of control out
+    sleep 2    # like a trap not letting the flow of control out
   end
 
   loop do      # This code is never executed.
     play 55
-    sleep 0.5
+    sleep 1
   end ",
 
   "
@@ -4988,7 +4988,7 @@ It is possible to delay the initial trigger of the thread on creation with both 
     loop do
       # (a)
       play 50
-      sleep 1
+      sleep 2
     end
   end
 
@@ -4996,22 +4996,22 @@ It is possible to delay the initial trigger of the thread on creation with both 
 
   loop do      # This loop is executed thanks to the thread above
     play 55
-    sleep 0.5
+    sleep 1
   end",
 
   "
-  use_bpm 120  # Set the bpm to be double rate
+  use_bpm 240  # Set the bpm to be double rate
   use_synth :dsaw  # Set the current synth to be :dsaw
 
   in_thread do     # Create a new thread
     play 50        # Play note 50 at time 0
     use_synth :fm  # Switch to fm synth (only affects this thread)
-    sleep 1        # sleep for 0.5 seconds (as we're double rate)
+    sleep 2        # sleep for 0.5 seconds (as we're double rate)
     play 38        # Play note 38 at time 0.5
   end
 
   play 62          # Play note 62 at time 0 (with dsaw synth)
-  sleep 2          # sleep 1s
+  sleep 4          # sleep 1s
   play 67          # Play note 67 at time 1s (also with dsaw synth)
   ",
 
@@ -5019,14 +5019,14 @@ It is possible to delay the initial trigger of the thread on creation with both 
   in_thread(name: :foo) do # Here we've created a named thread
     loop do
       sample :drum_bass_hard
-      sleep 1
+      sleep 2
     end
   end
 
   in_thread(name: :foo) do # This thread isn't created as the name is
     loop do                # the same as the previous thread which is
       sample :elec_chime   # still executing.
-      sleep 0.5
+      sleep 1
     end
   end",
 
@@ -5034,7 +5034,7 @@ It is possible to delay the initial trigger of the thread on creation with both 
    # Named threads work well with functions for live coding:
   define :foo do  # Create a function foo
     play 50       # which does something simple
-    sleep 1       # and sleeps for some time
+    sleep 2       # and sleeps for some time
   end
 
   in_thread(name: :main) do  # Create a named thread
@@ -5051,8 +5051,8 @@ It is possible to delay the initial trigger of the thread on creation with both 
   ",
   "
   #Delaying the start of a thread
-  in_thread delay: 1 do
-    sample :ambi_lunar_land # this sample is not triggered at time 0 but after 1 beat
+  in_thread delay: 2 do
+    sample :ambi_lunar_land # this sample is not triggered at time 0 but after 2 beats
   end
 
   play 80                   # Note 80 is played at time 0

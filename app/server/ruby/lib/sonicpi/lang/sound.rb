@@ -346,11 +346,11 @@ link_audio \"Live\", \"Drums\"
 "
 # Add FX live, then peel them away — same as live_audio:
 link_audio \"Live\"           # straight pass-through
-sleep 4
+sleep 8
 with_fx :reverb do
   link_audio \"Live\"         # now flowing through reverb
 end
-sleep 4
+sleep 8
 link_audio \"Live\"           # back to dry
 ",
 "
@@ -427,13 +427,13 @@ live_audio :foo, input: 3, stereo: true  # Play whatever audio is coming into th
         "# Switching audio contexts (i.e. changing FX)
 live_audio :guitar     # Play whatever audio is coming into the sound card on input 1
 
-sleep 2                # Wait for 2 seconds then...
+sleep 4                # Wait for 2 seconds then...
 
 with_fx :reverb do
   live_audio :guitar   # Add reverb to the audio from input 1
 end
 
-sleep 2                # Wait for another 2 seconds then...
+sleep 4                # Wait for another 2 seconds then...
 
 live_audio :guitar     # Remove the reverb from input 1
 ",
@@ -444,7 +444,7 @@ live_loop :foo do
   with_fx [:reverb, :distortion, :echo].choose do   # chooses a new FX each time round the live loop
     live_audio :voice                               # the audio stream from input 1 will be moved to the
   end                                               # new FX and the old FX will complete and finish as normal.
-  sleep 8
+  sleep 16
 end",
         "
 # Stopping
@@ -452,7 +452,7 @@ end",
 live_audio :foo            #=> start playing audio from input 1
 live_audio :bar, input: 2  #=> start playing audio from input 2
 
-sleep 3                    #=> wait for 3s...
+sleep 6                    #=> wait for 3s...
 
 live_audio :foo, :stop     #=> stop playing audio from input 1
                            #=> (live_audio :bar is still playing)
@@ -570,9 +570,9 @@ live_audio :foo, :stop     #=> stop playing audio from input 1
 You may also specify the same set of source and filter pre-args available to `sample` itself. `sample_free` will then free all matching samples. See `sample`'s docs for more information.",
           examples:       ["
 sample :loop_amen # The Amen break is now loaded into memory and played
-sleep 2
+sleep 4
 sample :loop_amen # The Amen break is not loaded but played from memory
-sleep 2
+sleep 4
 sample_free :loop_amen # The Amen break is freed from memory
 sample :loop_amen # the Amen break is re-loaded and played",
 
@@ -585,7 +585,7 @@ puts sample_info(:loop_amen).to_i # The Amen break is re-loaded and gets a *new*
 "
 sample :loop_amen
 sample :ambi_lunar_land
-sleep 2
+sleep 4
 sample_free :loop_amen, :ambi_lunar_land
 sample :loop_amen                        # re-loads and plays amen
 sample :ambi_lunar_land                  # re-loads and plays lunar land",
@@ -619,25 +619,25 @@ sample_free dir, /[Bb]ar/ # frees sample which matches regex /[Bb]ar/ in \"/path
           accepts_block:  false,
           doc:            "Initialise or return a named buffer with a specific duration (defaults to 8 beats). Useful for working with the `:record` FX. If the buffer is requested with a different duration, then a new buffer will be initialised and the old one recycled.",
           examples:       ["
-buffer(:foo) # load a 8s buffer and name it :foo
+buffer(:foo) # load an 8 beat buffer and name it :foo
 b = buffer(:foo) # return cached buffer and bind it to b
-puts b.duration  #=> 8.0",
+puts b.duration  #=> 4.0 (8 beats at the default BPM of 120)",
         "
-buffer(:foo, 16) # load a 16s buffer and name it :foo
+buffer(:foo, 16) # load a 16 beat buffer and name it :foo
 ",
         "
-use_bpm 120
-buffer(:foo, 16) # load a 8s buffer and name it :foo
-                 # (this isn't 16s as the BPM has been
-                 # doubled from the default of 60)
+use_bpm 240
+buffer(:foo, 16) # load a 4s buffer and name it :foo
+                 # (this isn't 8s as the BPM has been
+                 # doubled from the default of 120)
 ",
         "
-buffer(:foo)     # init a 8s buffer and name it :foo
-buffer(:foo, 8)  # return cached 8s buffer (has the same duration)
-buffer(:foo, 10) # init a new 10s buffer and name it :foo
-buffer(:foo, 10) # return cached 10s buffer
-buffer(:foo)     # init a 8s buffer and name it :foo
-buffer(:foo)     # return cached 8s buffer (has the same duration)"]
+buffer(:foo)     # init an 8 beat buffer and name it :foo
+buffer(:foo, 8)  # return cached 8 beat buffer (has the same duration)
+buffer(:foo, 10) # init a new 10 beat buffer and name it :foo
+buffer(:foo, 10) # return cached 10 beat buffer
+buffer(:foo)     # init an 8 beat buffer and name it :foo
+buffer(:foo)     # return cached 8 beat buffer (has the same duration)"]
 
 
       def sample_free_all
@@ -655,7 +655,7 @@ buffer(:foo)     # return cached 8s buffer (has the same duration)"]
           examples:       ["
 sample :loop_amen        # load and play :loop_amen
 sample :ambi_lunar_land  # load and play :ambi_lunar_land
-sleep 2
+sleep 4
 sample_free_all
 sample :loop_amen        # re-loads and plays amen"]
 
@@ -1013,8 +1013,8 @@ end
 
 use_track :surge
 live_loop :keys do
-  track_midi :e3, sustain: 0.5
-  sleep 0.5
+  track_midi :e3, sustain: 1
+  sleep 1
 end",
         "
 live_track :surge, amp: 0.5, pan: -1   # quieter, and on the left",
@@ -1094,7 +1094,7 @@ live_loop :drums do
   with_send :crush, amp: (line 0, 1, steps: 8).tick do  # ride the send level
     sample :bd_haus
   end
-  sleep 0.5
+  sleep 1
 end",
         "
 track_control decay_time: 4, track: :verb   # the track's plugins are set separately
@@ -1122,14 +1122,14 @@ end"]
           doc:            "Sets the track that `track_midi`, `track_control` and the rest of the `track_*` functions act on from here on, in this thread and the live loops started from it - as `use_synth` sets the synth for `play`. A track is made in the Tracks panel; here it is only named, and a name the panel does not have is an error. Any of them can still reach another track with `track:`.",
           examples:       ["
 use_track :surge
-track_midi :e3, sustain: 0.5        # on surge
+track_midi :e3, sustain: 1          # on surge
 track_control filter_1_cutoff: 0.4  # also on surge",
         "
 use_track :surge
 live_loop :keys do
-  track_midi :e3, sustain: 0.5             # the live loop keeps the track it was started with
-  track_midi :e2, sustain: 0.5, track: :bass  # and can reach another
-  sleep 1
+  track_midi :e3, sustain: 1               # the live loop keeps the track it was started with
+  track_midi :e2, sustain: 1, track: :bass  # and can reach another
+  sleep 2
 end"]
 
 
@@ -1159,9 +1159,9 @@ end"]
           examples:       ["
 use_track :surge
 with_track :bass do
-  track_midi :e2, sustain: 1     # on bass
+  track_midi :e2, sustain: 2     # on bass
 end
-track_midi :e4, sustain: 0.5     # on surge again"]
+track_midi :e4, sustain: 1       # on surge again"]
 
 
       def current_track
@@ -1230,16 +1230,16 @@ Any other opt is a parameter of a plugin on the track, set just before the note,
           examples:       ["
 use_track :surge
 live_loop :arp do
-  track_midi (octs :e1, 3).tick, sustain: 0.1
-  sleep 0.125
+  track_midi (octs :e1, 3).tick, sustain: 0.2
+  sleep 0.25
 end",
         "
-track_midi :e3, vel_f: 0.5, channel: 2, sustain: 2, track: :surge",
+track_midi :e3, vel_f: 0.5, channel: 2, sustain: 4, track: :surge",
         "
 use_track :surge
 live_loop :sweep do
-  track_midi :e2, sustain: 0.2, filter_1_cutoff: (range 0.2, 0.8, 0.05).tick   # a plugin parameter with each note
-  sleep 0.25
+  track_midi :e2, sustain: 0.4, filter_1_cutoff: (range 0.2, 0.8, 0.05).tick   # a plugin parameter with each note
+  sleep 0.5
 end"]
 
 
@@ -1279,7 +1279,7 @@ end"]
           examples:       ["
 use_track :surge
 track_midi_note_on :c4
-sleep 2
+sleep 4
 track_midi_note_off :c4"]
 
 
@@ -1317,7 +1317,7 @@ track_midi_note_off :c4"]
           examples:       ["
 use_track :surge
 track_midi_note_on :c4
-sleep 2
+sleep 4
 track_midi_note_off :c4"]
 
 
@@ -1390,7 +1390,7 @@ use_track :surge
 track_midi_note_on :e3
 (line 0.5, 1, steps: 20).each do |d|
   track_midi_pitch_bend d
-  sleep 0.05
+  sleep 0.1
 end
 track_midi_note_off :e3"]
 
@@ -1461,7 +1461,7 @@ Names match exactly first, then without regard to case, then by key.",
 use_track :verb
 live_loop :sweep do
   track_control mix: (range 0, 1, 0.1).tick
-  sleep 0.25
+  sleep 0.5
 end",
         "
 track_control filter_1_cutoff: 0.4, filter_1_resonance: 0.7, track: :surge   # several at once, on a named track",
@@ -1641,13 +1641,13 @@ set_recording_bit_depth! 24                 # Set recording bit depth to 24"]
         "
 set_control_delta! 0.1                 # Set control delta to 0.1
 
-s = play 70, release: 8, note_slide: 8 # Play a note and set the slide time
-control s, note: 82                    # immediately start sliding note.
-                                       # This control message might not be
-                                       # correctly handled as it is sent at the
-                                       # same virtual time as the trigger.
-                                       # If you don't hear a slide, try increasing the
-                                       # control delta until you do."]
+s = play 70, release: 16, note_slide: 16 # Play a note and set the slide time
+control s, note: 82                      # immediately start sliding note.
+                                         # This control message might not be
+                                         # correctly handled as it is sent at the
+                                         # same virtual time as the trigger.
+                                         # If you don't hear a slide, try increasing the
+                                         # control delta until you do."]
 
 
 
@@ -1698,7 +1698,7 @@ play 80 # Debug message is sent
 with_debug false do
   #Debug is now disabled
   play 50 # Debug message is not sent
-  sleep 1
+  sleep 2
   play 72 # Debug message is not sent
 end
 
@@ -1724,9 +1724,9 @@ play 90 # Debug message is sent
           opts:          nil,
           accepts_block: false,
           examples:      ["
-play 50, release: 5 # Args are checked
+play 50, release: 10 # Args are checked
 use_arg_checks false
-play 50, release: 5 # Args are not checked"]
+play 50, release: 10 # Args are not checked"]
 
 
 
@@ -1757,8 +1757,8 @@ play 80, cutoff: 100 # Args are checked
 
 with_arg_checks false do
   #Arg checking is now disabled
-  play 50, release: 3 # Args are not checked
-  sleep 1
+  play 50, release: 6 # Args are not checked
+  sleep 2
   play 72             # Arg is not checked
 end
 
@@ -1813,14 +1813,14 @@ play 50 # Plays with mod_sine synth"]
           requires_block: true,
           examples:      ["
 play 50 # Plays with default synth
-sleep 2
+sleep 4
 use_synth :supersaw
 play 50 # Plays with supersaw synth
-sleep 2
+sleep 4
 with_synth :saw_beep do
   play 50 # Plays with saw_beep synth
 end
-sleep 2
+sleep 4
 # Previous synth is restored
 play 50 # Plays with supersaw synth
 "]
@@ -1926,7 +1926,7 @@ play 50 # Plays with supersaw synth
           examples:      ["
 set_mixer_control! lpf: 70 # LPF cutoff value of main mixer is now 70
 sample :loop_amen          # :loop_amen sample is played with low cutoff
-sleep 3
+sleep 6
 reset_mixer!               # mixer is now reset to default values
 sample :loop_amen          # :loop_amen sample is played with normal cutoff"]
 
@@ -1952,7 +1952,7 @@ sample :loop_amen          # :loop_amen sample is played with normal cutoff"]
                           leak_dc_bypass: "Bypass the final DC leak correction FX. 0=no bypass, 1=bypass. Default 0."},
           accepts_block: false,
           examples:      ["
-set_mixer_control! lpf: 30, lpf_slide: 16 # slide the global lpf to 30 over 16 beats."]
+set_mixer_control! lpf: 30, lpf_slide: 32 # slide the global lpf to 30 over 32 beats."]
 
 
 
@@ -2057,8 +2057,8 @@ synth :dsaw, note: 60    # Bypass current synth and play :dsaw
 synth :fm, note: 60, amp: 0.5 # Play note 60 of the :fm synth with an amplitude of 0.5",
 
         "
-use_synth_defaults release: 5
-synth :dsaw, note: 50 # Play note 50 of the :dsaw synth with a release of 5",
+use_synth_defaults release: 10
+synth :dsaw, note: 50 # Play note 50 of the :dsaw synth with a release of 10",
 "# You can play chords with the notes: opt:
 synth :dsaw, notes: (chord :e3, :minor)",
 "
@@ -2068,10 +2068,10 @@ notes = (scale :e3, :minor_pentatonic, num_octaves: 2)
 live_loop :rhyth do
   8.times do
     trig = (spread 3, 7).tick(:rhyth)
-    synth :tri, on: trig, note: notes.tick, release: 0.1  # Here, we're calling notes.tick
+    synth :tri, on: trig, note: notes.tick, release: 0.2  # Here, we're calling notes.tick
                                                           # every time we attempt to play the synth
                                                           # so the notes rise faster than rhyth2
-    sleep 0.125
+    sleep 0.25
   end
 end
 
@@ -2079,27 +2079,27 @@ end
 live_loop :rhyth2 do
   8.times do
     trig = (spread 3, 7).tick(:rhyth)
-    synth :saw, note: notes.tick, release: 0.1 if trig  # Here, we're calling notes.tick
+    synth :saw, note: notes.tick, release: 0.2 if trig  # Here, we're calling notes.tick
                                                         # only when the spread says to play
                                                         # so the notes rise slower than rhyth
-    sleep 0.125
+    sleep 0.25
   end
 end
 ",
 " # controlling a synth synchronously
-s = synth :beep, note: :e3, release: 4
-sleep 1
+s = synth :beep, note: :e3, release: 8
+sleep 2
 control s, note: :e5
-sleep 0.5
+sleep 1
 synth :dsaw, note: :e3   # This is triggered after 1.5s from start",
 
 " # Controlling a synth asynchronously
-synth :beep, note: :e3, release: 4 do |s|
-  sleep 1                                               # This block is run in an implicit in_thread
+synth :beep, note: :e3, release: 8 do |s|
+  sleep 2                                               # This block is run in an implicit in_thread
   control s, note: :e5                                  # and therefore is asynchronous
 end
 
-sleep 0.5
+sleep 1
 synth :dsaw, note: :e3 # This is triggered after 0.5s from start"
 
       ]
@@ -2135,25 +2135,25 @@ Note that the default opts listed are only a guide to the most common opts acros
           examples:      ["
 play 50 # Plays note 50 on the current synth",
 
-        "play 50, attack: 1 # Plays note 50 with a fade-in time of 1s",
+        "play 50, attack: 2 # Plays note 50 with a fade-in time of 1s",
 
-        "play 62, pan: -1, release: 3 # Play note 62 in the left ear with a fade-out time of 3s.",
+        "play 62, pan: -1, release: 6 # Play note 62 in the left ear with a fade-out time of 3s.",
 
       " # controlling a synth synchronously
-s = play :e3, release: 4
-sleep 1
+s = play :e3, release: 8
+sleep 2
 control s, note: :e5
-sleep 0.5
+sleep 1
 use_synth :dsaw
 play :e3   # This is triggered after 1.5s from start",
 
 " # Controlling a synth asynchronously
-play :e3, release: 4 do |s|
-  sleep 1                                               # This block is run in an implicit in_thread
+play :e3, release: 8 do |s|
+  sleep 2                                               # This block is run in an implicit in_thread
   control s, note: :e5                                  # and therefore is asynchronous
 end
 
-sleep 0.5
+sleep 1
 use_synth :dsaw
 play :e3 # This is triggered after 0.5s from start"]
 
@@ -2238,89 +2238,89 @@ Accepts optional args for modification of the synth being played. See each synth
           opts:          DEFAULT_PLAY_OPTS,
           accepts_block: false,
           examples:      ["
-play_pattern_timed [40, 42, 44], [1, 2, 3]
+play_pattern_timed [40, 42, 44], [2, 4, 6]
 
 # same as:
 
-play 40, sustain: 1
-sleep 1
-play 42, sustain: 2
+play 40, sustain: 2
 sleep 2
-play 44, sustain: 3
-sleep 3",
+play 42, sustain: 4
+sleep 4
+play 44, sustain: 6
+sleep 6",
 
-        "play_pattern_timed [40, 42, 44, 46, 49], [1, 0.5]
+        "play_pattern_timed [40, 42, 44, 46, 49], [2, 1]
+
+# same as:
+
+play 40, sustain: 2
+sleep 2
+play 42, sustain: 1
+sleep 1
+play 44, sustain: 2
+sleep 2
+play 46, sustain: 1
+sleep 1
+play 49, sustain: 2
+sleep 2",
+
+        "play_pattern_timed [40, 42, 44, 46], [1]
 
 # same as:
 
 play 40, sustain: 1
 sleep 1
-play 42, sustain: 0.5
-sleep 0.5
+play 42, sustain: 1
+sleep 1
 play 44, sustain: 1
 sleep 1
-play 46, sustain: 0.5
-sleep 0.5
-play 49, sustain: 1
+play 46, sustain: 1
 sleep 1",
 
-        "play_pattern_timed [40, 42, 44, 46], [0.5]
+        "play_pattern_timed [40, 42, 44], [2, 4, 6, 8, 10]
 
 # same as:
 
-play 40, sustain: 0.5
-sleep 0.5
-play 42, sustain: 0.5
-sleep 0.5
-play 44, sustain: 0.5
-sleep 0.5
-play 46, sustain: 0.5
-sleep 0.5",
-
-        "play_pattern_timed [40, 42, 44], [1, 2, 3, 4, 5]
-
-# same as:
-
-play 40, sustain: 1
-sleep 1
-play 42, sustain: 2
+play 40, sustain: 2
 sleep 2
-play 44, sustain: 3
-sleep 3",
+play 42, sustain: 4
+sleep 4
+play 44, sustain: 6
+sleep 6",
 
-        "play_pattern_timed [40, 42, 44], [1, 2, 3], sustain: 0
+        "play_pattern_timed [40, 42, 44], [2, 4, 6], sustain: 0
 
 # effectively same as:
 
 play 40
-sleep 1
-play 42
 sleep 2
+play 42
+sleep 4
 play 44
-sleep 3",
+sleep 6",
 
-        "play_pattern_timed [40, 42, 44], [1, 2, 3], release: 0.5
+        "play_pattern_timed [40, 42, 44], [2, 4, 6], release: 1
 
 # passing an envelope opt matches each note's *total* duration (including
 # its release) to the time, so the notes no longer overlap:
 
-play 40, duration: 1, release: 0.5
-sleep 1
-play 42, duration: 2, release: 0.5
+play 40, duration: 2, release: 1
 sleep 2
-play 44, duration: 3, release: 0.5
-sleep 3",
+play 42, duration: 4, release: 1
+sleep 4
+play 44, duration: 6, release: 1
+sleep 6",
 
-        "play_pattern_timed [40, 42, 44], [0.5], amp: [0.25, 0.5, 1]
+        "play_pattern_timed [40, 42, 44], [1], amp: [0.25, 0.5, 1]
 
 # a list opt is spread one-per-note, so each note gets its own amp:
 
-play 40, sustain: 0.5, amp: 0.25
-sleep 0.5
-play 42, sustain: 0.5, amp: 0.5
-sleep 0.5
-play 44, sustain: 0.5, amp: 1
-sleep 0.5"]
+play 40, sustain: 1, amp: 0.25
+sleep 1
+play 42, sustain: 1, amp: 0.5
+sleep 1
+play 44, sustain: 1, amp: 1
+sleep 1"]
 
 
 
@@ -2908,7 +2908,7 @@ For advanced control, it is also possible to modify the parameters of an effect 
 # Basic usage
 with_fx :distortion do # Use the distortion effect with default parameters
   play 50 # => plays note 50 with distortion
-  sleep 1
+  sleep 2
   sample :loop_amen # => plays the loop_amen sample with distortion too
 end",
 
@@ -2916,7 +2916,7 @@ end",
         "# Specify effect parameters
 with_fx :level, amp: 0.3 do # Use the level effect with the amp parameter set to 0.3
   play 50
-  sleep 1
+  sleep 2
   sample :loop_amen
 end",
 
@@ -2927,29 +2927,29 @@ with_fx :reverb, mix: 0.1 do |fx|
   # and we can change it later by using the 'fx' reference we've set up
 
   play 60 # plays note 60 with a little bit of reverb
-  sleep 2
+  sleep 4
 
   control fx, mix: 0.5 # change the parameters of the effect to add more reverb
   play 60 # again note 60 but with more reverb
-  sleep 2
+  sleep 4
 
   control fx, mix: 1 # change the parameters of the effect to add more reverb
   play 60 # plays note 60 with loads of reverb
-  sleep 2
+  sleep 4
 end",
 
         "
 # Repeat the block 16 times internally
 with_fx :reverb, reps: 16 do
-  play (scale :e3, :minor_pentatonic), release: 0.1
-  sleep 0.125
+  play (scale :e3, :minor_pentatonic), release: 0.2
+  sleep 0.25
 end
 
 # The above is a shorthand for this:
 with_fx :reverb do
   16.times do
-    play (scale :e3, :minor_pentatonic), release: 0.1
-    sleep 0.125
+    play (scale :e3, :minor_pentatonic), release: 0.2
+    sleep 0.25
   end
 end
 "
@@ -3367,13 +3367,14 @@ load_sample dir, /[Bb]ar/ # loads first sample which matches regex /[Bb]ar/ in \
           accepts_block: false,
           examples:      ["
 # Simple use
-puts sample_duration(:loop_garzul) # returns 8.0 because this sample is 8 seconds long
+puts sample_duration(:loop_garzul) # returns 16.0 because this sample is 8 seconds long
+                                   # (16 beats at the default BPM of 120)
 ",
 
 "
 # The result is scaled to the current BPM
-use_bpm 120
-puts sample_duration(:loop_garzul) # => 16.0
+use_bpm 60
+puts sample_duration(:loop_garzul) # => 8.0
 use_bpm 90
 puts sample_duration(:loop_garzul) # => 12.0
 use_bpm 21
@@ -3400,14 +3401,16 @@ end
 
 live_loop :or_this do                  # Alternatively we can beat_stretch the sample to match the current BPM. This has the
   with_fx :slicer do                   # side effect of changing the rate of the sample (and hence the pitch). However, the
-    sample :loop_amen, beat_stretch: 1 # FX works nicely in time and the sleep time is also a simple 1.
-    sleep 1
+    sample :loop_amen, beat_stretch: 2 # FX works nicely in time and the sleep time is also a simple 2.
+    sleep 2
   end
 end
 ",
 
 "
 # The standard sample opts are also honoured
+
+use_bpm 60                                                        # One beat is now one second
 
                                                                   # Playing a sample at standard speed will return standard length
 sample_duration :loop_garzul, rate: 1                             # => 8.0
@@ -3714,17 +3717,17 @@ sample :ambi_lunar_land # Note, for timing guarantees select the pref:
 # Create a simple repeating bass drum
 live_loop :bass do
   sample :bd_haus
-  sleep 0.5
+  sleep 1
 end",
         "
 # Create a more complex rhythm with multiple live loops:
 live_loop :rhythm do
   sample :tabla_ghe3 if (spread 5, 7).tick
-  sleep 0.125
+  sleep 0.25
 end
 live_loop :bd, sync: :rhythm do
   sample :bd_haus, lpf: 90, amp: 2
-  sleep 0.5
+  sleep 1
 end",
         "
 # Change the playback speed of the sample using rate:
@@ -3760,26 +3763,26 @@ sample :loop_amen, start: 0.125, finish: 0.25, rate: -0.25 # Play the second eig
         "
 # Control a sample synchronously
 s = sample :loop_amen, lpf: 70
-sleep 0.5
+sleep 1
 control s, lpf: 130
-sleep 0.5
+sleep 1
 synth :dsaw, note: :e3 # This is triggered 1s from start",
 
 " # Controlling a sample asynchronously
 sample :loop_amen, lpf: 70 do |s|
-  sleep 1                                # This block is run in an implicit in_thread
+  sleep 2                                # This block is run in an implicit in_thread
   control s, lpf: 130                    # and therefore is asynchronous
 end
-sleep 0.5
+sleep 1
 synth :dsaw, note: :e3 # This is triggered 0.5s from start",
 
         "
 # Play with slices
 sample :loop_garzul, slice: 0      # => play the first 16th of the sample
-sleep 0.5
+sleep 1
 4.times do
   sample :loop_garzul, slice: 1    # => play the second 16th of the sample 4 times
-  sleep 0.125
+  sleep 0.25
 end
 sample :loop_garzul, slice: 4, num_slices: 4, rate: -1      # => play the final quarter backwards
 ",
@@ -3798,28 +3801,28 @@ end",
 sample :loop_amen, lpf: 80, hpf: 70, compress: 1, pre_amp: 10 # Make the amen break sound punchy.",
         "
 # Use the cutoff filter envelopes
-sample :loop_garzul, lpf_attack: 8 # Sweep the low pass filter up over 8 beats
-sleep 8
-sample :loop_garzul, hpf_attack: 8 # Sweep the high pass filter down over 8 beats",
+sample :loop_garzul, lpf_attack: 16 # Sweep the low pass filter up over 16 beats
+sleep 16
+sample :loop_garzul, hpf_attack: 16 # Sweep the high pass filter down over 16 beats",
         "
 # Sample stretching
-puts sample_duration :loop_industrial                   # => 0.88347
-puts sample_duration :loop_industrial, beat_stretch: 1  # => 1
+puts sample_duration :loop_industrial                   # => 1.76694
+puts sample_duration :loop_industrial, beat_stretch: 2  # => 2
 live_loop :industrial do
-  sample :loop_industrial, beat_stretch: 1              # Stretch the sample to make it 1 beat long
-  sleep 1                                               # This now loops perfectly.
+  sample :loop_industrial, beat_stretch: 2              # Stretch the sample to make it 2 beats long
+  sleep 2                                               # This now loops perfectly.
                                                         # However, note that stretching/shrinking
                                                         # also modifies the pitch.
 end",
         "
 # Sample shrinking
-puts sample_duration :loop_garzul                       # => 8
-puts sample_duration :loop_garzul, beat_stretch: 6      # => 6
+puts sample_duration :loop_garzul                       # => 16
+puts sample_duration :loop_garzul, beat_stretch: 12     # => 12
 live_loop :garzul do
-  sample :loop_garzul, beat_stretch: 6                  # As :loop_garzul is longer than 6 beats
+  sample :loop_garzul, beat_stretch: 12                 # As :loop_garzul is longer than 12 beats
                                                         # it is shrunk to fit. This increases the
                                                         # pitch.
-  sleep 6
+  sleep 12
 end",
         "
 # Sample stretching matches the BPM
@@ -3876,7 +3879,7 @@ load_samples \"tabla_\"                                 # You may pass any of th
                                                         # samples containing the substring \"tabla_\"
 live_loop :tabla do
   sample \"tabla_\", tick                               # Treat the matching samples as a ring and tick through them
-  sleep 0.125
+  sleep 0.25
 end",
         "
 # Specify multiple sources
@@ -3906,7 +3909,7 @@ end                                                     # of paths to samples an
                                                         # list of a single randomly selected sample.
 8.times do
   sample \"drum_\", filter                              # Play 8 randomly selected samples from the built-in sample set that also
-  sleep 0.25                                            # contain the substring \"drum_\"
+  sleep 0.5                                             # contain the substring \"drum_\"
 end",
         "
 # Basic Onset Detection
@@ -3914,13 +3917,13 @@ end",
 sample :loop_tabla, start: 0, finish: 0.00763           # If you know the right start: and finish: values, you can extract a
                                                         # single drum hit from a longer sample. However, finding these values
                                                         # can be very time consuming.
-sleep 1
+sleep 2
                                                         # Instead of specifying the start: and finish: values manually you can
                                                         # use the onset: option to find them for you using an integer index.
 sample :loop_tabla, onset: 0                            # onset: 0 will set the start: and finish: values so that the first
                                                         # percussive sound (something that shifts from quiet to loud quickly)
                                                         # is picked out.
-sleep 1
+sleep 2
 
 sample :loop_tabla, onset: 1                            # We can easily find the second percussive sound in the sample with
                                                         # onset: 1",
@@ -3961,7 +3964,7 @@ live_loop :tabla do
   use_random_seed 30000                                 # every 8 times, reset the random seed, this resets the riff
   8.times do
     sample :loop_tabla, onset: pick
-    sleep [0.125, 0.25].choose
+    sleep [0.25, 0.5].choose
   end
 end
 
@@ -3974,11 +3977,11 @@ end
                                                             # As the sample's envelope automatically changes the sustain: value to
                                                             # match the duration - you also need to override this with a value of 0.
 live_loop :tabla do
-  sample :loop_tabla, onset: pick, sustain: 0, release: 0.1 # Each drum onset will now be no longer than 0.1. Note that the envelope
+  sample :loop_tabla, onset: pick, sustain: 0, release: 0.2 # Each drum onset will now be no longer than 0.2. Note that the envelope
                                                             # for a sample only determines the maximum duration of a sample trigger.
-                                                            # If the actual audible duration of the onset is smaller than 0.1 then
+                                                            # If the actual audible duration of the onset is smaller than 0.2 then
                                                             # it will *not* be extended.
-  sleep [0.125, 0.25].choose
+  sleep [0.25, 0.5].choose
 end
 
 ",
@@ -4166,45 +4169,45 @@ If no synth to control is specified, then the last synth triggered by the curren
           examples:      ["
 ## Basic control
 
-my_node = play 50, release: 5, cutoff: 60 # play note 50 with release of 5 and cutoff of 60. Assign return value to variable my_node
-sleep 1 # Sleep for a second
+my_node = play 50, release: 10, cutoff: 60 # play note 50 with release of 10 and cutoff of 60. Assign return value to variable my_node
+sleep 2 # Sleep for a second
 control my_node, cutoff: 70 # Now modify cutoff from 60 to 70, sound is still playing
-sleep 1 # Sleep for another second
+sleep 2 # Sleep for another second
 control my_node, cutoff: 90 # Now modify cutoff from 70 to 90, sound is still playing",
         "
 ## Combining control with slide opts allows you to create nice transitions.
 
-s = synth :prophet, note: :e1, cutoff: 70, cutoff_slide: 8, release: 8 # start synth and specify slide time for cutoff opt
+s = synth :prophet, note: :e1, cutoff: 70, cutoff_slide: 16, release: 16 # start synth and specify slide time for cutoff opt
 control s, cutoff: 130 # Change the cutoff value with a control.
-                       # Cutoff will now slide over 8 beats from 70 to 130",
+                       # Cutoff will now slide over 16 beats from 70 to 130",
 
         "
 ## Use a short slide time and many controls to create a sliding melody
 
 notes = (scale :e3, :minor_pentatonic, num_octaves: 2).shuffle # get a random ordering of a scale
 
-s = synth :beep, note: :e3, sustain: 8, note_slide: 0.05 # Start our synth running with a long sustain and short note slide time
+s = synth :beep, note: :e3, sustain: 16, note_slide: 0.1 # Start our synth running with a long sustain and short note slide time
 64.times do
   control s, note: notes.tick                            # Keep quickly changing the note by ticking through notes repeatedly
-  sleep 0.125
+  sleep 0.25
 end
 ",
 
         "
 ## Controlling FX
 
-with_fx :bitcrusher, sample_rate: 1000, sample_rate_slide: 8 do |bc| # Start FX but also use the handy || goalposts
-                                                                     # to grab a handle on the running FX. We can call
-                                                                     # our handle anything we want. Here we've called it bc
+with_fx :bitcrusher, sample_rate: 1000, sample_rate_slide: 16 do |bc| # Start FX but also use the handy || goalposts
+                                                                      # to grab a handle on the running FX. We can call
+                                                                      # our handle anything we want. Here we've called it bc
   sample :loop_garzul, rate: 1
-  control bc, sample_rate: 5000                                      # We can use our handle bc now just like we used s in the
-                                                                     # previous example to modify the FX as it runs.
+  control bc, sample_rate: 5000                                       # We can use our handle bc now just like we used s in the
+                                                                      # previous example to modify the FX as it runs.
 end",
         "
 ## Controlling chords
 
-cg = play (chord :e4, :minor), sustain: 2  # start a chord
-sleep 1
+cg = play (chord :e4, :minor), sustain: 4  # start a chord
+sleep 2
 control cg, notes: (chord :c3, :major)     # transition to new chord.
                                            # Each note in the original chord is mapped onto
                                            # the equivalent in the new chord.
@@ -4212,8 +4215,8 @@ control cg, notes: (chord :c3, :major)     # transition to new chord.
         "
 ## Sliding between chords
 
-cg = play (chord :e4, :minor), sustain: 4, note_slide: 3  # start a chord
-sleep 1
+cg = play (chord :e4, :minor), sustain: 8, note_slide: 6  # start a chord
+sleep 2
 control cg, notes: (chord :c3, :major)                    # slide to new chord.
                                                           # Each note in the original chord is mapped onto
                                                           # the equivalent in the new chord.
@@ -4221,8 +4224,8 @@ control cg, notes: (chord :c3, :major)                    # slide to new chord.
         "
 ## Sliding from a larger to smaller chord
 
-cg = play (chord :e3, :m13), sustain: 4, note_slide: 3  # start a chord with 7 notes
-sleep 1
+cg = play (chord :e3, :m13), sustain: 8, note_slide: 6  # start a chord with 7 notes
+sleep 2
 control cg, notes: (chord :c3, :major)                    # slide to new chord with fewer notes (3)
                                                           # Each note in the original chord is mapped onto
                                                           # the equivalent in the new chord using ring-like indexing.
@@ -4231,8 +4234,8 @@ control cg, notes: (chord :c3, :major)                    # slide to new chord w
 ",
         "
 ## Sliding from a smaller to larger chord
-cg = play (chord :c3, :major), sustain: 4, note_slide: 3  # start a chord with 3 notes
-sleep 1
+cg = play (chord :c3, :major), sustain: 8, note_slide: 6  # start a chord with 3 notes
+sleep 2
 control cg, notes: (chord :e3, :m13)                     # slide to new chord with more notes (7)
                                                           # Each note in the original chord is mapped onto
                                                           # the equivalent in the new chord.
@@ -4244,33 +4247,33 @@ control cg, notes: (chord :e3, :m13)                     # slide to new chord wi
         "
 ## Changing the slide rate
 
-s = synth :prophet, note: :e1, release: 8, cutoff: 70, cutoff_slide: 8 # Start a synth playing with a long cutoff slide
-sleep 1                                                                # wait a beat
-control s, cutoff: 130                                                 # change the cutoff so it starts sliding slowly
-sleep 3                                                                # wait for 3 beats
-control s, cutoff_slide: 1                                             # Change the cutoff_slide - the cutoff now slides more quickly to 130
-                                                                       # it will now take 1 beat to slide from its *current* value
-                                                                       # (somewhere between 70 and 130) to 130
+s = synth :prophet, note: :e1, release: 16, cutoff: 70, cutoff_slide: 16 # Start a synth playing with a long cutoff slide
+sleep 2                                                                  # wait 2 beats
+control s, cutoff: 130                                                   # change the cutoff so it starts sliding slowly
+sleep 6                                                                  # wait for 6 beats
+control s, cutoff_slide: 2                                               # Change the cutoff_slide - the cutoff now slides more quickly to 130
+                                                                         # it will now take 2 beats to slide from its *current* value
+                                                                         # (somewhere between 70 and 130) to 130
 ",
 
         "
 ## Controlling the last triggered synth
 
-synth :prophet, note: :e1, release: 8                                  # Every time a synth is triggered, Sonic Pi automatically remembers the node
-sleep 1
+synth :prophet, note: :e1, release: 16                                 # Every time a synth is triggered, Sonic Pi automatically remembers the node
+sleep 2
 16.times do
   control note: (octs :e1, 3).tick                                     # This means we don't need to use an explicit variable to control the synth
-  sleep 0.125                                                          # we last triggered.
+  sleep 0.25                                                           # we last triggered.
 end",
         "
 ## Controlling multiple synths without variables
 
-synth :beep, release: 4                  # Trigger a beep synth
-sleep 0.1
+synth :beep, release: 8                  # Trigger a beep synth
+sleep 0.2
 control note: :e5                        # Control last triggered synth (:beep)
-sleep 0.5
-synth :dsaw, release: 4                  # Next, trigger a dsaw synth
-sleep 0.1
+sleep 1
+synth :dsaw, release: 8                  # Next, trigger a dsaw synth
+sleep 0.2
 control note: :e4                        # Control last triggered synth (:dsaw)
 
 "
@@ -4304,13 +4307,13 @@ control note: :e4                        # Control last triggered synth (:dsaw)
           accepts_block: false,
           examples:      ["
 # store a reference to a running synth in a variable called foo:
-foo = play 50, release: 4
-sleep 1
+foo = play 50, release: 8
+sleep 2
 # foo is still playing, but we can kill it early:
 kill foo
 ",
         "bar = sample :loop_amen
-sleep 0.5
+sleep 1
 kill bar"]
 
 

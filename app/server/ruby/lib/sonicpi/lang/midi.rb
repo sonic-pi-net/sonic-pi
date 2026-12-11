@@ -99,7 +99,7 @@ module SonicPi
     #MIDI logging is now disabled
     midi :f2 # MIDI message *is* sent but not displayed in log
   end
-  sleep 1
+  sleep 2
   # Debug is re-enabled
   midi :G3 # message is displayed in log
   "]
@@ -1489,12 +1489,12 @@ end"
           doc:            "Sends a MIDI note on event to *all* connected MIDI devices on channel 1 (`channel: \"*\"` sends on all 16) and then after sustain beats sends a MIDI note off event. Ensures MIDI trigger is synchronised with standard calls to play and sample. Co-operates completely with Sonic Pi's timing system including `time_warp`.
 ",
           examples:       [
-        "midi :e1, sustain: 0.3, vel_f: 0.5, channel: 3 # Play E, octave 1 for 0.3 beats at half velocity on channel 3 on all connected MIDI ports.",
+        "midi :e1, sustain: 0.6, vel_f: 0.5, channel: 3 # Play E, octave 1 for 0.6 beats at half velocity on channel 3 on all connected MIDI ports.",
         "midi :e1, channel: 3, port: \"foo\" #=> Play note :E1 for 1 beats on channel 3 on MIDI port named \"foo\" only",
         "
 live_loop :arp do
-  midi (octs :e1, 3).tick, sustain: 0.1 # repeatedly play a ring of octaves
-  sleep 0.125
+  midi (octs :e1, 3).tick, sustain: 0.2 # repeatedly play a ring of octaves
+  sleep 0.25
 end"
 ]
 

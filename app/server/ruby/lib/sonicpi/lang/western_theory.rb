@@ -186,7 +186,7 @@ module SonicPi
 # Play a chromatic scale of semitones
 (range 0, 16).each do |n|                  # For each note in the range 0->16
   sample :ambi_choir, rate: pitch_to_ratio(n) # play :ambi_choir at the relative pitch
-  sleep 0.5                                # and wait between notes
+  sleep 1                                  # and wait between notes
 end"
       ]
 
@@ -377,11 +377,11 @@ play 62 # Plays note 86"]
       intro_fn:      true,
       examples:      ["
 play 50 # Plays note 50
-sleep 1
+sleep 2
 with_octave 1 do
  play 50 # Plays note 62
 end
-sleep 1
+sleep 2
 play 50 # Plays note 50"]
 
 
@@ -441,7 +441,7 @@ play 62 # Plays note 65
 
 with_transpose 12 do
   play 50 # Plays note 62
-  sleep 1
+  sleep 2
   play 72 # Plays note 84
 end
 
@@ -502,7 +502,7 @@ use_tuning :equal, :c
 play :e4 # Plays note 64
 with_tuning :just, :c do
   play :e4 # Plays note 63.8631
-  sleep 1
+  sleep 2
   play :c4 # Plays note 60
 end
 # Original tuning value is restored
@@ -659,7 +659,7 @@ puts note('C', octave: 2)
         "live_loop :arpeggiator do
   # try changing the chord
   play (note_range :c4, :c5, pitches: (chord :c, :major)).tick
-  sleep 0.125
+  sleep 0.25
 end"
       ]
 
@@ -764,14 +764,14 @@ puts (scale :minor) #=> (ring 0, 2, 3, 5, 7, 8, 10, 12)",
 
         " # scales are also rings
 live_loop :scale_player do
-  play (scale :Eb3, :super_locrian).tick, release: 0.1
-  sleep 0.125
+  play (scale :Eb3, :super_locrian).tick, release: 0.2
+  sleep 0.25
 end",
 
         " # scales starting with 0 are useful in combination with sample's rpitch:
 live_loop :scaled_sample do
   sample :bass_trance_c, rpitch: (scale 0, :minor).tick
-  sleep 1
+  sleep 2
 end",
 
 
@@ -1016,8 +1016,8 @@ puts (chord :minor) #=> (ring 0, 3, 7)",
 
         "# chords are great for arpeggiators
 live_loop :arp do
-  play chord(:e, :minor, num_octaves: 2).tick, release: 0.1
-  sleep 0.125
+  play chord(:e, :minor, num_octaves: 2).tick, release: 0.2
+  sleep 0.25
 end",
         "# Sonic Pi supports a large range of chords
  # Notice that the more exotic ones have to be surrounded by ' quotes
@@ -1116,9 +1116,9 @@ Note that it's also possible to directly invert chords on creation with the `inv
       accepts_block: false,
       examples:      ["
 play (chord_invert (chord :A3, \"M\"), 0) #No inversion     - (ring 57, 61, 64)
-sleep 1
+sleep 2
 play (chord_invert (chord :A3, \"M\"), 1) #First inversion  - (ring 61, 64, 69)
-sleep 1
+sleep 2
 play (chord_invert (chord :A3, \"M\"), 2) #Second inversion - (ring 64, 69, 73)
 "]
 
