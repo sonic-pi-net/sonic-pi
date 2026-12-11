@@ -1035,21 +1035,25 @@ int main (int argc, char** argv)
         if (unit) { AudioUnitUninitialize (unit); AudioComponentInstanceDispose (unit); }
     }
 
-    // The status line shows the Sonic Pi version (from VERSION) and "VST". About shows the plugin's version, which
-    // must match the bundle's Info.plist
+    // The plugin's version is Sonic Pi's (6.0.0 is a Sonic Pi 6 plugin): the status line shows its major.minor and
+    // "VST", and About shows it in full. Both must match the bundle's Info.plist
     {
         NSString* own = [NSBundle bundleWithPath:@(argv[1])].infoDictionary[@"CFBundleShortVersionString"];
+        NSArray<NSString*>* parts = [([own componentsSeparatedByString:@"-"].firstObject ?: @"") componentsSeparatedByString:@"."];
+        NSString* majorMinor = parts.count >= 2 ? [NSString stringWithFormat:@"%@.%@", parts[0], parts[1]] : @"?";
         NSDictionary* shown = jsJSON (a, @"({status: document.getElementById('status-version')?.textContent, "
                                            "target: document.getElementById('about-v-target')?.textContent, "
+                                           "version: document.getElementById('about-v-language')?.textContent, "
                                            "licensee: document.getElementById('about-licence')?.hidden ? null : document.getElementById('about-v-licensee')?.textContent})");
         NSString* status = shown[@"status"];
         const bool releaseShown = [status isKindOfClass:NSString.class]
-            && [status rangeOfString:@"^Sonic Pi v[0-9]+\\.[0-9]+ VST( [A-Za-z0-9]+)?$" options:NSRegularExpressionSearch].location != NSNotFound;
-        check ("status line reads 'Sonic Pi vX.Y VST', with a pre-release's word after it (beta1)", releaseShown,
-               [NSString stringWithFormat:@"%@", status]);
-        check ("About shows 'VST' and the bundle's version",
-               own && [shown[@"target"] isEqual:[@"VST " stringByAppendingString:own]],
-               [NSString stringWithFormat:@"About shows %@, bundle version is %@", shown[@"target"], own]);
+            && [status rangeOfString:[NSString stringWithFormat:@"^Sonic Pi %@( [A-Za-z0-9.]+)? · VST$", [NSRegularExpression escapedPatternForString:majorMinor]]
+                             options:NSRegularExpressionSearch].location != NSNotFound;
+        check ("status line reads 'Sonic Pi X.Y · VST' for the bundle's version, with a pre-release's word after the number (beta1)", releaseShown,
+               [NSString stringWithFormat:@"%@, bundle version is %@", status, own]);
+        check ("About shows 'VST', and 'Sonic Pi' with the bundle's version",
+               own && [shown[@"target"] isEqual:@"VST"] && [shown[@"version"] isEqual:[@"Sonic Pi " stringByAppendingString:own]],
+               [NSString stringWithFormat:@"About shows %@ and %@, bundle version is %@", shown[@"target"], shown[@"version"], own]);
         // whose the plugin is: the test host's licence (scripts/build.sh --test), read by the plugin and said to its
         // page. In About, and not on the page a player has on show
         check ("About says who the plugin is licensed to, and the status line does not",

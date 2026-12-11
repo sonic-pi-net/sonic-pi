@@ -1,39 +1,42 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Tests for app/src/versions.js, which formats the versions the page shows.
+// Tests for app/src/versions.js, which formats the version the page shows.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { releaseVersion, versionLine, targetVersion, targetKind } from "../src/versions.js";
+import fs from "node:fs";
+import { versionLine, sonicPiVersion, targetVersion, targetKind } from "../src/versions.js";
 
-test("formats VERSION like native's Version#to_s, with major.minor for the status line", () => {
-  assert.deepEqual(releaseVersion("5.1.0-beta1"), { full: "v5.1.0-beta1", stable: "v5.1", short: "v5.1", pre: "beta1" });
-  assert.deepEqual(releaseVersion("5.1.0"), { full: "v5.1", stable: "v5.1", short: "v5.1", pre: "" });
-  assert.deepEqual(releaseVersion("5.1.2"), { full: "v5.1.2", stable: "v5.1.2", short: "v5.1", pre: "" });
-  assert.deepEqual(releaseVersion("v6.0.0-RC3"), { full: "v6.0.0-RC3", stable: "v6.0", short: "v6.0", pre: "RC3" });
-  assert.deepEqual(releaseVersion("6\n"), { full: "v6.0", stable: "v6.0", short: "v6.0", pre: "" });   // VERSION ends in a newline
+// The major is the generation: 5 is the Ruby desktop app, 6 is the web and the plugin (and, later, the desktop app
+// built from the same code). A plugin is released, and counts its releases within the major (Cargo.toml: 6.1.2).
+// The web is published whenever the site is, with no releases to count: it shows the generation alone, and the
+// date and commit of its build in About.
+test("status line: in a plugin its major.minor and format; on the web the generation alone", () => {
+  assert.equal(versionLine("6.0.0", "VST"), "Sonic Pi 6.0 · VST");
+  assert.equal(versionLine("6.0.0", "AU"), "Sonic Pi 6.0 · AU");
+  assert.equal(versionLine("6.1.2", "VST"), "Sonic Pi 6.1 · VST", "the patch number is in About");
+  assert.equal(versionLine("6.1.0-beta2", "VST"), "Sonic Pi 6.1 beta2 · VST", "a plugin that is a beta says so");
+  assert.equal(versionLine("?", "VST"), "Sonic Pi · VST", "with the plugin's version not known, no number");
+  assert.equal(versionLine("", "VST"), "Sonic Pi · VST");
+  assert.equal(versionLine("6.0.0"), "Sonic Pi 6 · Web");
+  assert.equal(versionLine("6.3.1"), "Sonic Pi 6 · Web", "a minor in package.json is not a web release, and is not shown");
+  assert.equal(versionLine("7.0.0"), "Sonic Pi 7 · Web");
 });
 
-test("throws on a VERSION that native would reject", () => {
-  assert.throws(() => releaseVersion("5.1-beta1"), /Malformed version/);
-  assert.throws(() => releaseVersion(""), /Malformed version/);
+test("About's Version row: a plugin's version in full; on the web the generation alone", () => {
+  assert.equal(sonicPiVersion("6.0.0", "VST"), "Sonic Pi 6.0.0");
+  assert.equal(sonicPiVersion("6.1.0-beta2", "AU"), "Sonic Pi 6.1.0-beta2");
+  assert.equal(sonicPiVersion("?", "VST"), "Sonic Pi", "with the plugin's version not known, no number");
+  assert.equal(sonicPiVersion("6.0.0"), "Sonic Pi 6");
+  assert.equal(sonicPiVersion("6.3.1"), "Sonic Pi 6");
 });
 
-// Sonic Pi's version names the language, the same on every target. Whether a build is a beta is the build's own
-// business: the desktop app is at 5.1.0-beta1, and the web and the plugin, with versions of their own, are not.
-test("status line: Sonic Pi's version, then 'Web' or the plugin's format, and the target's own pre-release word if it has one", () => {
-  assert.equal(versionLine(releaseVersion("5.1.0"), "", "1.0.0"), "Sonic Pi v5.1 Web");
-  assert.equal(versionLine(releaseVersion("5.1.0"), "VST", "1.0.0"), "Sonic Pi v5.1 VST");
-  assert.equal(versionLine(releaseVersion("5.1.0"), "AU", "1.0.0"), "Sonic Pi v5.1 AU");
-  assert.equal(versionLine(releaseVersion("5.1.0-beta1"), "VST", "1.0.0"), "Sonic Pi v5.1 VST", "the desktop's beta is not the plugin's");
-  assert.equal(versionLine(releaseVersion("5.1.0-beta1"), "", "1.0.0"), "Sonic Pi v5.1 Web", "nor the web's");
-  assert.equal(versionLine(releaseVersion("5.1.0-beta1"), "VST", "1.1.0-beta2"), "Sonic Pi v5.1 VST beta2", "a plugin that is itself a beta says so");
-  assert.equal(versionLine(releaseVersion("5.1.0"), "", "2.0.0-rc1"), "Sonic Pi v5.1 Web rc1");
-  assert.equal(versionLine(releaseVersion("5.1.0-beta1"), "VST"), "Sonic Pi v5.1 VST", "with no version of its own known, no word");
-});
-
-test("the language's version is Sonic Pi's without any pre-release word", () => {
-  assert.equal(releaseVersion("5.1.0-beta1").stable, "v5.1");
-  assert.equal(releaseVersion("5.1.2-rc1").stable, "v5.1.2");
-  assert.equal(releaseVersion("5.1.0").stable, "v5.1");
+// The web and the plugin are built from the same code, so they are the same generation: the major is written in
+// two files (package.json here, the plugin's Cargo.toml) and must be the same number in both.
+test("the web and the plugin are the same generation of Sonic Pi", () => {
+  const web = JSON.parse(fs.readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
+  const plugin = /^version = "(.+)"$/m.exec(fs.readFileSync(new URL("../../../plugin/Cargo.toml", import.meta.url), "utf8"))?.[1];
+  assert.match(web, /^\d+\.\d+\.\d+/, "package.json's version");
+  assert.match(plugin ?? "", /^\d+\.\d+\.\d+/, "the plugin's version, the first version line of app/plugin/Cargo.toml");
+  assert.equal(web.split(".")[0], plugin.split(".")[0], `package.json says ${web}, app/plugin/Cargo.toml says ${plugin}`);
 });
 
 test("About's first row is named for what is running: the plugin in a DAW, the app in a browser", () => {
@@ -42,8 +45,9 @@ test("About's first row is named for what is running: the plugin in a DAW, the a
   assert.equal(targetKind("AU"), "Plugin");
 });
 
-test("About's App row: 'Web' or the plugin's format, plus that target's own version", () => {
-  assert.equal(targetVersion("", { web: "1.0.0", plugin: "0.1.0" }), "Web 1.0.0");
-  assert.equal(targetVersion("VST", { web: "1.0.0", plugin: "0.1.0" }), "VST 0.1.0");
-  assert.equal(targetVersion("AU", { web: "1.0.0", plugin: "0.1.0" }), "AU 0.1.0");
+test("About's first row: the plugin's format, or the date and commit the web page was built from", () => {
+  assert.equal(targetVersion("", "2026-12-11 ab516558e"), "Web 2026-12-11 ab516558e");
+  assert.equal(targetVersion("", ""), "Web", "built outside a git checkout");
+  assert.equal(targetVersion("VST", "2026-12-11 ab516558e"), "VST");
+  assert.equal(targetVersion("AU"), "AU");
 });

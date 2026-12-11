@@ -58,7 +58,7 @@ const options = {
   splitting: true,
   sourcemap: true,
   minify: !process.argv.includes("--watch") && !process.argv.includes("--raw"),   // --raw: names kept, for profiling
-  // The Sonic Pi version (VERSION) and the web version (package.json), for main.js to show
+  // The web's version (package.json) and the date and commit of the build, for main.js to show
   // ... and Sonic Pi's mark, from native's square logo as the site's pages have it (lib/site/logo.mjs), for the
   // plugin's licence screen (licence.js)
   define: { __SONIC_PI_VERSIONS__: JSON.stringify(pageVersions(ROOT)), __SONIC_PI_LOGO__: JSON.stringify(logo(path.resolve(process.env.NATIVE_DIR || path.join(ROOT, "../.."), "app/gui/images/logo-square.svg"))?.punched ?? "") },

@@ -18,7 +18,7 @@ import { webProcessMB, availableMB } from "./lib/process-memory.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { releaseVersion, versionLine, targetVersion } from "../app/src/versions.js";
+import { versionLine, sonicPiVersion } from "../app/src/versions.js";
 import { FLASH_FADE } from "../app/src/flash.js";
 import { bufferRuns, cardRuns } from "../app/src/run-owners.js";
 // Sonic Pi's own synthdefs, which every synthdef the page fetches must be byte for byte
@@ -26,9 +26,8 @@ const COMPILED = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../
 // the studio's random stream's first values, as native's scsynth reads them: 16-bit samples over 32768
 const RAND_STREAM = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../etc/buffers/rand-stream.wav"));
 const RAND_FIRST = Array.from({ length: 8 }, (_, i) => Math.fround(RAND_STREAM.readInt16LE(44 + 2 * i) / 32768));
-// The versions the page should show, read straight from VERSION and package.json (not from the build's output)
-const RELEASE = releaseVersion(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../VERSION"), "utf8"));
-const OWN = { web: JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../package.json"), "utf8")).version };
+// The version the page should show the major of, read straight from package.json (not from the build's output)
+const WEB_VERSION = JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../package.json"), "utf8")).version;
 const BASE = process.argv[2] ?? "http://127.0.0.1:8460/web/";
 const { chromium, webkit, devices } = await import(process.env.PLAYWRIGHT ?? "playwright");
 // a QR code read off the page as a phone's camera would, and the link in it read as the app reads one
@@ -1423,18 +1422,20 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // the runtime says its version as it loads, in the Logs pane (the status line only says it is ready)
     const runtimeSaid = await page.evaluate(() => [...document.querySelectorAll("#logs-list, #pane-logs")].map((n) => n.textContent).join(" "));
     const versions = await page.locator("#info-versions").textContent();   // the corner says which Sonic Pi this is
-    check("the runtime loads in the page", /mruby runtime \S+ loaded/.test(runtimeSaid) || /Sonic Pi v\d/.test(versions), versions);
-    // Check the status line and About show the versions from VERSION and package.json, and that the served HTML
-    // already has the status line before any script runs
+    check("the runtime loads in the page", /mruby runtime \S+ loaded/.test(runtimeSaid) || /Sonic Pi \d/.test(versions), versions);
+    // Check the status line and About show the major of package.json's version and the date and commit the build was
+    // made from (any commit: a build is not remade for every commit), and that the served HTML already has the
+    // status line before any script runs
     {
       const shown = await page.evaluate(() => ({
         status: document.getElementById("status-version")?.textContent ?? null,
         language: document.getElementById("about-v-language")?.textContent ?? null,
         target: document.getElementById("about-v-target")?.textContent ?? null,
       }));
-      const want = { status: versionLine(RELEASE, "", OWN.web), language: `Sonic Pi ${RELEASE.stable}`, target: targetVersion("", OWN) };
-      check("status line and About show the versions from VERSION and package.json",
-        JSON.stringify(shown) === JSON.stringify(want), `shown ${JSON.stringify(shown)}, want ${JSON.stringify(want)}`);
+      const want = { status: versionLine(WEB_VERSION), language: sonicPiVersion(WEB_VERSION) };
+      check("status line and About show the web's version and the build's commit",
+        shown.status === want.status && shown.language === want.language && /^Web \d{4}-\d\d-\d\d [0-9a-f]{7,}$/.test(shown.target ?? ""),
+        `shown ${JSON.stringify(shown)}, want ${JSON.stringify(want)} and a target of "Web <date> <commit>"`);
       const served = await (await page.request.get(BASE + "index.html")).text();
       const line = /<span id="status-version"[^>]*>([^<]*)</.exec(served)?.[1];
       check("served HTML has the same status line before any script runs", line === want.status, `served "${line}"`);
@@ -3987,9 +3988,9 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           licence: document.querySelector(".thanks-licence-text").textContent, address: document.querySelector(".thanks-address").textContent,
           mac: document.querySelector(".thanks-ready [data-os=mac]").href, windows: document.querySelector(".thanks-ready [data-os=windows]").href,
           inbox: [...document.querySelectorAll(".thanks-inbox")].map((e) => getComputedStyle(e).display !== "none"),
-          // what is sold is a v5 licence: the page says so, with the licence and without it
-          v5: { licence: /\bv5\b/.test(document.querySelector(".thanks-licence h3").textContent),
-                inbox: /\bv5\b/.test(document.querySelector("h3.thanks-inbox").textContent) && /Plugin v5 licence/.test(document.querySelector("p.thanks-inbox").textContent) },
+          // the headings, with the licence and without it, and the email's title as the licence service sends it
+          titled: { licence: document.querySelector(".thanks-licence h3").textContent.trim() === "Your licence",
+                    inbox: document.querySelector("h3.thanks-inbox").textContent.trim() === "Your licence is in your inbox" && /"Your Sonic Pi Plugin licence"/.test(document.querySelector("p.thanks-inbox").textContent) },
           // the Plugin Lounge's button, and the sentence about the email it is shown in place of (thanks.js)
           lounge: { button: getComputedStyle(document.querySelector(".thanks-lounge-join")).display !== "none", href: document.querySelector(".thanks-lounge-join a").href,
                     sentence: getComputedStyle(document.querySelector(".thanks-lounge-inbox")).display !== "none" },
@@ -4005,8 +4006,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         looked();
         await thanks.waitForFunction(() => !document.querySelector(".thanks-ready").hidden, null, { timeout: HANG }).catch(timedOut);
         const shown = await read(thanks);
-        check("the thank-you page shows the v5 licence being made, then the buyer's licence, its downloads and the address it was emailed to, with where to write",
-          waiting.making && waiting.v5.licence && !waiting.ready && shown.ready && !shown.making && shown.v5.licence && shown.licence === LICENCE.licence && shown.address === "lovelace@example.org" &&
+        check("the thank-you page shows the licence being made, then the buyer's licence, its downloads and the address it was emailed to, with where to write",
+          waiting.making && waiting.titled.licence && !waiting.ready && shown.ready && !shown.making && shown.titled.licence && shown.licence === LICENCE.licence && shown.address === "lovelace@example.org" &&
           shown.mac === LICENCE.mac && shown.windows === LICENCE.windows && shown.inbox.every((v) => !v) && shown.support >= 2 && asked.length === 2 && asked.every((c) => c === CHECKOUT),
           JSON.stringify({ waiting, shown, asked }));
         await thanks.click(".thanks-copy");
@@ -4072,7 +4073,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           if (url.includes("?")) await p.waitForFunction(() => window.__shop.answers >= 1 && document.querySelector(".thanks-licence").hidden, null, { timeout: HANG }).catch(timedOut);
           const as = await read(p);
           const asks = await p.evaluate(() => window.__shop.asks);
-          check(`${what}: the thank-you page reads as it does with no script, its inbox section (the v5 licence, by email) and where to write`, !as.section && as.inbox.every((v) => v) && as.v5.inbox && as.support >= 1 && (url.includes("?") ? was.length === 1 && asks === 1 : was.length === 0 && asks === 0), JSON.stringify({ as, asked: was.length, asks }));
+          check(`${what}: the thank-you page reads as it does with no script, its inbox section (the licence, by email) and where to write`, !as.section && as.inbox.every((v) => v) && as.titled.inbox && as.support >= 1 && (url.includes("?") ? was.length === 1 && asks === 1 : was.length === 0 && asks === 0), JSON.stringify({ as, asked: was.length, asks }));
           await p.close();
         }
       }
@@ -4115,7 +4116,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         check("the licence page posts the address typed to the shop as a form, and says the same for any address, with that address said back: its letter is on its way, in an email it names",
           told.every((t) => t.sent && !t.form && !t.intro && t.address === t.wanted && t.asked.length === 1 && t.asked[0].method === "POST" && t.asked[0].type === "application/x-www-form-urlencoded") &&
           told[0].asked[0].body === "email=Ada%40Example.COM" && told[1].asked[0].body === "email=nobody%40example.com" &&
-          told[0].sentWords.replace(told[0].wanted, "") === told[1].sentWords.replace(told[1].wanted, "") && /Your Sonic Pi Plugin v5 licence/.test(told[0].sentWords) && /please contact us/.test(told[0].sentWords), JSON.stringify(told));
+          told[0].sentWords.replace(told[0].wanted, "") === told[1].sentWords.replace(told[1].wanted, "") && /"Your Sonic Pi Plugin licence"/.test(told[0].sentWords) && /please contact us/.test(told[0].sentWords), JSON.stringify(told));
         check("the licence page's Try another address brings the form back, with the address typed still in it",
           told.every((t) => t.other.form && !t.other.sent && t.other.intro && t.other.typed.trim() === t.wanted), JSON.stringify(told.map((t) => t.other)));
 

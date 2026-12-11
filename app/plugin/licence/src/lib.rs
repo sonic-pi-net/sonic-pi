@@ -36,7 +36,8 @@ const END: &str = "-----END SONIC PI LICENCE-----";
 const SIGNED_AS: &[u8] = b"sonic-pi-licence-1\n";
 
 /// A licence's fields. `from` and `until` are Sonic Pi versions as (major, minor): the licence covers `from` and
-/// every version after it up to, and not including, `until`.
+/// every version after it up to, and not including, `until` (as `Licence::until` reads it: a licence sold for
+/// version 5 covers 6 too).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Licence {
     /// The licence's number, SP-XXXXX-XXXXX. A revocation lists its mark (`revocation_mark`), not the number.
@@ -178,12 +179,23 @@ impl Licence {
         if revoked.iter().any(|listed| listed.trim().eq_ignore_ascii_case(&mark)) {
             return Err(Refusal::Revoked);
         }
-        if version < self.from || version >= self.until {
-            return Err(Refusal::Version { from: self.from, until: self.until });
+        let until = self.until();
+        if version < self.from || version >= until {
+            return Err(Refusal::Version { from: self.from, until });
         }
         Ok(())
     }
+
+    /// The version this licence stops before. Every licence sold while the plugin was Sonic Pi 5 is signed as
+    /// stopping before 6.0, and its holder has since been given 6 as well (the plugin became Sonic Pi 6 with the
+    /// release after 1.2). A signed licence cannot be changed, so one that says 6.0 is read as 7.0.
+    pub fn until(&self) -> (u16, u16) {
+        if self.until == SOLD_AS_UNTIL { EXTENDED_TO } else { self.until }
+    }
 }
+
+const SOLD_AS_UNTIL: (u16, u16) = (6, 0);
+const EXTENDED_TO: (u16, u16) = (7, 0);
 
 /// What a list of revoked licences holds for the licence numbered `id`: a hash of the number, in hex. The list is
 /// in every plugin and in its public source, so it names no licence: a mark cannot be turned back into a number.

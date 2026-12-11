@@ -30,7 +30,7 @@ import { logo } from "./lib/site/logo.mjs";
 import { patreonSupporters } from "./lib/supporters.mjs";
 import { highlightHTML } from "../app/src/highlight.js";
 import { cardHTML } from "../app/src/ui/card-html.js";
-import { releaseVersion, versionLine } from "../app/src/versions.js";
+import { versionLine } from "../app/src/versions.js";
 import { pageVersions } from "./lib/versions.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -364,7 +364,7 @@ function pageBar(entries) {
 
 // ── each page: the app's own document, the page in its Info card and the site bar's tabs as links ──
 const shell = read(ROOT, "app/src/index.html");
-const VERSION_LINE = versionLine(releaseVersion(pageVersions(ROOT).release), "", pageVersions(ROOT).web);
+const VERSION_LINE = versionLine(pageVersions(ROOT).version);
 const pages = [...PAGES, ...TUTORIAL];
 const bodies = new Map(pages.map((p) => [p.key, pageBody(p)]));
 const idsOf = (html) => [...new Set([...html.replace(/<svg[\s\S]*?<\/svg>/g, "").matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]))];   // an id inside a drawing (a mask, a glyph) is the drawing's own

@@ -1,6 +1,6 @@
 {
   "name": "sonic-pi-web",
-  "version": "1.0.0",
+  "version": "6.0.0",
   "private": true,
   "supersonicVersion": "0.106.0",
   "type": "module",

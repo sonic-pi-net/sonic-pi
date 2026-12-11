@@ -1,38 +1,35 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (c) 2026 Sam Aaron
 /**
- * Formats the versions the page shows. The Sonic Pi version comes from the repository's VERSION file and is
- * formatted the same way as native's Version#to_s (server/ruby/lib/sonicpi/version.rb): 5.1.0-beta1 becomes
- * v5.1.0-beta1 and 5.1.0 becomes v5.1. The status line uses major.minor only, and a page shows the language's
- * version without the pre-release word, which is the desktop build's. The web and the VST also have their
- * own versions, from package.json and Cargo.toml. scripts/lib/versions.mjs reads the files; this file only formats.
+ * Formats the version the page shows. Sonic Pi's major version is its generation: 5 is the Ruby desktop app, 6 is
+ * what this page is part of. A plugin is released, and counts its releases within the major: its version is
+ * Cargo.toml's (bridge.js passes it on) and is shown. The web is published whenever the site is and has no
+ * releases to count: it shows the major of package.json's version alone, with the date and commit of the build in
+ * About. The two majors are the same number (app/test/versions.test.mjs). The repository's VERSION file is the
+ * desktop app's and is not read here. scripts/lib/versions.mjs reads package.json and the commit; this file only
+ * formats.
  */
 
-/** Parses VERSION's text into { full, stable, short, pre }: pre is a pre-release's word ("beta1" for 5.1.0-beta1), or
- * "", and stable is the version without it (v5.1): the language's, which is the same on every target.
- * Accepts the same forms as native's Version.init_from_string and throws the same error for anything else. */
-export function releaseVersion(text) {
-  const s = String(text).trim();
-  const m = /^[vV]?(\d+)(?:\.(\d+)(?:\.(\d+)(?:-(.+))?)?)?$/.exec(s);
-  if (!m) throw new Error(`Malformed version: ${s}. Expecting something of the form v2.1.0-RC3`);
-  const [major, minor, patch] = [m[1], m[2] ?? 0, m[3] ?? 0].map(Number), dev = m[4];
-  const stable = patch === 0 ? `v${major}.${minor}` : `v${major}.${minor}.${patch}`;
-  const full = dev ? `v${major}.${minor}.${patch}-${dev}` : stable;
-  return { full, stable, short: `v${major}.${minor}`, pre: dev ?? "" };
-}
+const VERSION = /^((\d+)\.\d+)(?:\.\d+)*(?:-(.+))?$/;
 
-/** The status line: "Sonic Pi v5.1 VST" (or AU, or Web). Sonic Pi's version names the language, the same on every
- * target; whether a build is a pre-release is the build's own business. VERSION's "beta1" is the desktop app's
- * (native's line is "Sonic Pi v5.1.0-beta1 on Mac"), so it is not shown here: the word shown is the pre-release
- * part of this target's `own` version (package.json's for the web, Cargo.toml's for the plugin), if it has one.
- * `plugin` is the plugin's format ("VST", "AU"), or "" on the web. */
-export const versionLine = (release, plugin, own = "") => {
-  const pre = /^\d+(?:\.\d+)*-(.+)$/.exec(String(own).trim())?.[1] ?? "";
-  return `Sonic Pi ${release.short} ${plugin || "Web"}${pre ? ` ${pre}` : ""}`;
+/** The status line: "Sonic Pi 6 · Web", or in a plugin "Sonic Pi 6.0 · VST" (or AU): the plugin's major.minor
+ * and, for a pre-release, its word ("Sonic Pi 6.1 beta2 · VST"), with the full version in About. `version` is this
+ * build's own, and `plugin` is the plugin's format, or "" on the web. */
+export const versionLine = (version, plugin = "") => {
+  const m = VERSION.exec(String(version).trim());
+  const number = !m ? "" : plugin ? ` ${m[1]}${m[3] ? ` ${m[3]}` : ""}` : ` ${m[2]}`;
+  return `Sonic Pi${number} · ${plugin || "Web"}`;
+};
+
+/** The text of About's Version row: in a plugin its version in full ("Sonic Pi 6.0.0"), on the web "Sonic Pi 6". */
+export const sonicPiVersion = (version, plugin = "") => {
+  const m = VERSION.exec(String(version).trim());
+  return `Sonic Pi ${!m ? "" : plugin ? m[0] : m[2]}`.trim();
 };
 
 /** The label of About's first row: "Plugin" in a DAW, "Build" in a browser. */
 export const targetKind = (plugin) => (plugin ? "Plugin" : "Build");
 
-/** The text for About's App row: "Web 1.0.0", "VST 0.1.0" or "AU 0.1.0". */
-export const targetVersion = (plugin, own) => (plugin ? `${plugin} ${own.plugin}` : `Web ${own.web}`);
+/** The text of About's first row: the plugin's format ("VST", "AU"), or on the web the date and commit the page
+ * was built from ("Web 2026-12-11 ab516558e"): what tells one publish of the site from another. */
+export const targetVersion = (plugin, build = "") => (plugin || `Web ${build}`.trim());

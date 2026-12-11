@@ -93,12 +93,29 @@ fn text_that_is_not_a_whole_licence_is_refused_without_a_panic() {
 
 #[test]
 fn a_licence_covers_its_product_and_its_versions_only() {
-    let l = licence("Jane Smith");   // v5: from 5.0, up to but not 6.0
-    for version in [(5, 0), (5, 1), (5, 99)] { assert_eq!(l.covers(PRODUCT, version, &[]), Ok(()), "{version:?}"); }
-    for version in [(4, 9), (6, 0), (6, 1), (7, 0)] {
-        assert_eq!(l.covers(PRODUCT, version, &[]), Err(Refusal::Version { from: (5, 0), until: (6, 0) }), "{version:?}");
+    let l = Licence { until: (7, 0), ..licence("Jane Smith") };   // from 5.0, up to but not 7.0
+    for version in [(5, 0), (5, 1), (6, 0), (6, 99)] { assert_eq!(l.covers(PRODUCT, version, &[]), Ok(()), "{version:?}"); }
+    for version in [(4, 9), (7, 0), (7, 1), (8, 0)] {
+        assert_eq!(l.covers(PRODUCT, version, &[]), Err(Refusal::Version { from: (5, 0), until: (7, 0) }), "{version:?}");
     }
     assert_eq!(l.covers("another-product", (5, 1), &[]), Err(Refusal::WrongProduct));
+}
+
+// Every licence sold before the plugin became Sonic Pi 6 is signed "from 5.0, up to but not 6.0", and its holder was
+// promised it would cover 6 as well. The signed text cannot change, so the check reads it as up to 7.0.
+#[test]
+fn a_licence_sold_for_version_5_covers_version_6_too() {
+    let l = licence("Jane Smith");   // as sold: from 5.0, up to but not 6.0
+    for version in [(5, 0), (5, 1), (5, 99), (6, 0), (6, 1), (6, 99)] { assert_eq!(l.covers(PRODUCT, version, &[]), Ok(()), "{version:?}"); }
+    for version in [(4, 9), (7, 0), (7, 1)] {
+        assert_eq!(l.covers(PRODUCT, version, &[]), Err(Refusal::Version { from: (5, 0), until: (7, 0) }), "{version:?}");
+    }
+    // only that range is read so: a licence that ends anywhere else ends where it says
+    let short = Licence { until: (5, 5), ..licence("Jane Smith") };
+    assert_eq!(short.covers(PRODUCT, (5, 4), &[]), Ok(()));
+    assert_eq!(short.covers(PRODUCT, (6, 0), &[]), Err(Refusal::Version { from: (5, 0), until: (5, 5) }));
+    let later = Licence { from: (7, 0), until: (8, 0), ..licence("Jane Smith") };
+    assert_eq!(later.covers(PRODUCT, (6, 0), &[]), Err(Refusal::Version { from: (7, 0), until: (8, 0) }));
 }
 
 #[test]

@@ -53,8 +53,9 @@ const TEST_KEY: PublicKey = PublicKey {
 
 /// The marks of the licences revoked when this plugin was built.
 const REVOKED: &str = include_str!("../licence/revoked.txt");
-/// The Sonic Pi release this plugin is of, as the repository's VERSION has it.
-const SONIC_PI: &str = include_str!("../../../VERSION");
+/// The Sonic Pi version this plugin is: its own version, Cargo.toml's. The plugin's number is Sonic Pi's (6.0.0 is a
+/// Sonic Pi 6 plugin); the repository's VERSION file is the desktop app's release and is not read here.
+const SONIC_PI: &str = env!("CARGO_PKG_VERSION");
 
 fn the_keeper() -> &'static Keeper {
     static KEEPER: OnceLock<Keeper> = OnceLock::new();
