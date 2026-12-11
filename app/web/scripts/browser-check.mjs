@@ -20,6 +20,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { releaseVersion, versionLine, targetVersion } from "../app/src/versions.js";
 import { FLASH_FADE } from "../app/src/flash.js";
+import { bufferRuns, cardRuns } from "../app/src/run-owners.js";
 // Sonic Pi's own synthdefs, which every synthdef the page fetches must be byte for byte
 const COMPILED = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../etc/synthdefs/compiled");
 // the studio's random stream's first values, as native's scsynth reads them: 16-bit samples over 32768
@@ -1717,6 +1718,96 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     });
     check("in the plugin, a card has its run's job once the table after its start has come, and the run is live in it then",
       pluginRun.atStart.job === null && pluginRun.job === 7 && pluginRun.runs.includes(7), JSON.stringify(pluginRun));
+
+    // A plugin's window always opens at the editor's address, a new page each time (app/plugin/core/lib.rs), so a
+    // page there goes back to the address the last one was left at, which the plugin kept and hands it
+    // (__sonicPiPlugin.place; src/place.js; main.js returnToPlace): the card of the examples it was on. Closed on a
+    // playing example, the window had opened on the editor (10 December 2026). The page here is dressed as a
+    // plugin's, with no instance behind it: what it says to its plugin is kept in window.__posts.
+    {
+      const ids = await page.evaluate(async () => [...(await (await fetch("examples.html")).text()).matchAll(/id="(example-[\w-]+)"/g)].map((m) => m[1]));
+      const card = ids[Math.min(7, ids.length - 1)];   // one well down the page: out of view unless it is gone to
+      const opens = async (kept) => {
+        const pctx = await browser.newContext({ ...HTTPS, viewport: { width: 1400, height: 900 } });
+        pctx.setDefaultTimeout(HANG);
+        await pctx.addInitScript((kept) => {
+          window.__posts = [];
+          window.__sonicPiPluginPlace = kept;   // as lib.rs hands it, before the page: its head reads it
+          window.__sonicPiPlugin = { version: "0.0.0", format: "VST", place: kept, listen() { return () => {}; }, post(m) { window.__posts.push(m); } };
+          try { localStorage.setItem("sp-help-seen", "true"); } catch {}
+          // whether the page is shown, each time that changes (html.returning: not shown), with where it is then
+          window.__shown = [];
+          const note = () => { const hidden = document.documentElement.classList.contains("returning"); if (window.__shown.at(-1)?.hidden !== hidden) window.__shown.push({ hidden, pages: !!document.body?.classList.contains("info-open"), address: location.pathname.split("/").pop() + location.hash }); };
+          new MutationObserver(note).observe(document, { subtree: true, attributes: true, attributeFilter: ["class"] });
+          document.addEventListener("readystatechange", note);
+        }, kept);
+        const pp = await pctx.newPage();
+        await pp.goto(BASE + "code.html");
+        // the page has gone to its place once it says it to its plugin (place.js keepPlace). A card gone to is then
+        // scrolled to, which is waited for too; one never reached fails below as out of view
+        await pp.waitForFunction(() => window.__posts.some((m) => m.t === "place") && !document.documentElement.classList.contains("returning")).catch(() => {});   // never: the check below says what was seen
+        const id = typeof kept === "string" ? kept.split("#")[1] ?? null : null;
+        if (id) await pp.waitForFunction((id) => { const r = document.getElementById(id)?.getBoundingClientRect(); return document.body.classList.contains("info-open") && !!r && r.top >= 0 && r.top < innerHeight; }, id).catch(() => {});
+        const at = await pp.evaluate((id) => {
+          const el = id ? document.getElementById(id) : null, r = el?.getBoundingClientRect();
+          return { address: location.pathname.split("/").pop() + location.hash, pages: document.body.classList.contains("info-open"), said: window.__posts.filter((m) => m.t === "place").map((m) => m.place), shown: window.__shown, card: r ? r.top >= 0 && r.top < innerHeight : null };
+        }, id);
+        // and it says where it is as it moves: to the examples' page
+        await pp.evaluate(() => history.pushState(null, "", "examples.html"));
+        at.moved = await pp.evaluate(() => window.__posts.filter((m) => m.t === "place").at(-1)?.place ?? null);
+        await pctx.close();
+        return at;
+      };
+      const onCard = await opens(`examples.html#${card}`), onEditor = await opens("code.html"), fresh = await opens(null), foreign = await opens("https://example.com/examples.html");
+      const last = (at) => at.said.at(-1) ?? null;
+      check("in the plugin, a window opens where the last one was left: on the example's card it was on, on the editor when it was on the editor or nothing is kept, and never at an address that is not the page's own; and the page says where it is as it moves",
+        ids.length > 7 && onCard.address === `examples.html#${card}` && onCard.pages && onCard.card === true && last(onCard) === `examples.html#${card}`
+          && onEditor.address === "code.html" && !onEditor.pages && fresh.address === "code.html" && !fresh.pages && last(fresh) === "code.html"
+          && foreign.address === "code.html" && !foreign.pages && last(foreign) === "code.html"
+          && [onCard, onEditor, fresh, foreign].every((at) => at.moved === "examples.html"),
+        JSON.stringify({ card, onCard, onEditor, fresh, foreign }));
+      // on its way to a page the editor is not seen: nothing is shown from the first until the page is there
+      const hid = (at) => at.shown.length >= 2 && at.shown[0].hidden === true && at.shown.at(-1).hidden === false && at.shown.filter((x) => !x.hidden).length === 1;
+      check("in the plugin, a window that opens on a page of the site shows nothing until that page is there, and one that opens on the editor is shown from the first; a place that is not the page's own is shown as the editor",
+        hid(onCard) && onCard.shown.at(-1).pages && onCard.shown.at(-1).address.startsWith("examples.html")
+          && onEditor.shown.every((x) => !x.hidden) && fresh.shown.every((x) => !x.hidden)
+          && hid(foreign) && !foreign.shown.at(-1).pages && foreign.shown.at(-1).address === "code.html",
+        JSON.stringify({ onCard: onCard.shown, onEditor: onEditor.shown, fresh: fresh.shown, foreign: foreign.shown }));
+    }
+
+    // And the runs still going in its instance are the new page's as they were the last one's. A card's run goes to
+    // the instance with a label saying whose it is, and the instance says the labels to a page that opens, ahead of
+    // the table (sp_instance_earlier): the session hands each on (on.owner), and the decks take those cards back as
+    // playing (ui/deck.js; app/test/kept-runs.test.mjs). Without it the card stood at rest over its own sound, its
+    // Stop dead (10 December 2026). The table says each run's group, so a buffer's run is that buffer's
+    // (src/run-owners.js). The instance's messages here, in its order, to a fake plugin.
+    {
+      const told = await page.evaluate(async () => {
+        const { PluginSession } = await import(new URL("sonic_pi.js", location.href).href);
+        let heard = null;
+        const posts = [], owners = [], order = [];
+        const had = Object.getOwnPropertyDescriptor(globalThis, "__sonicPiPlugin");
+        globalThis.__sonicPiPlugin = { listen(fn) { heard = fn; return () => {}; }, post(m) { posts.push(m); } };
+        let session;
+        try { session = new PluginSession({ owner: (job, label) => { owners.push([job, label]); order.push("owner"); }, status: () => order.push("status") }); }
+        finally { if (had) Object.defineProperty(globalThis, "__sonicPiPlugin", had); else delete globalThis.__sonicPiPlugin; }
+        const row = (uid, parent, job, kind, state, group) => [uid, parent, job, kind, state, -1, 0, 0, 60, 0, 0, 0, 0, -1, group];   // PROCESS_FIELDS
+        const owner = (job, label) => { const text = new TextEncoder().encode(label), b = new Uint8Array(4 + text.length); new DataView(b.buffer).setInt32(0, job, true); b.set(text, 4); return b; };
+        heard(16, owner(7, '{"where":"examples.html","key":"acid","slot":3}'));   // PLUGIN_SAYS.owner
+        // run 7 a card's with a loop asleep, run 8 buffer 4's with a loop asleep, run 9 a card's with nothing left of it
+        heard(6, new Uint8Array(new Float64Array([row(1, -1, 7, 0, 0, 2000), row(2, 1, 7, 2, 1, 2000), row(3, -1, 8, 0, 0, 1004), row(4, 3, 8, 2, 1, 1004), row(5, -1, 9, 0, 3, 2000)].flat()).buffer));   // PLUGIN_SAYS.table
+        const s = session.status();
+        session.run("play 60", { group: 2000, label: '{"where":"docs","key":"drums","slot":1}' });
+        session.run("play 60", { group: 1001 });
+        return { owners, order, runs: s.runs, runGroups: s.runGroups, asked: posts.filter((m) => m.t === "run").map((m) => [m.group, m.label ?? null]) };
+      });
+      const whose = { buffers: bufferRuns(told.runGroups ?? []), cards: cardRuns({ runs: told.runs ?? [], runGroups: told.runGroups ?? [] }) };
+      check("in the plugin, the session hands on whose each run from before the page is, ahead of the table's status, says each run's group (a buffer's run is that buffer's, a card's live run the cards'), and sends a run's label with it",
+        JSON.stringify(told.owners) === JSON.stringify([[7, '{"where":"examples.html","key":"acid","slot":3}']]) && JSON.stringify(told.order) === '["owner","status"]'
+          && JSON.stringify(told.runGroups) === "[[7,2000],[8,1004],[9,2000]]" && JSON.stringify(whose.buffers) === "[[8,4]]" && JSON.stringify(whose.cards) === "[7]"
+          && JSON.stringify(told.asked) === JSON.stringify([[2000, '{"where":"docs","key":"drums","slot":1}'], [1001, null]]),
+        JSON.stringify({ told, whose }));
+    }
 
     // an alias plays another synth's synthdef (:sine is sonic-pi-beep): what is loaded ahead of a run is what the
     // runtime says each name plays, not a name made from the symbol, which would be a 404 and an error card

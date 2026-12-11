@@ -457,10 +457,11 @@ export class Bridge {
  */
 function statusFrom(table, records) {
   const width = PROCESS_FIELDS.length, GROUP = PROCESS_FIELDS.indexOf("group");
-  const jobs = new Set(), named = [], threads = [], groups = new Set();
+  const jobs = new Set(), named = [], threads = [], groups = new Set(), runGroups = new Map();
   let sleeping = 0, waiting = 0;
   for (let i = 0; i + width <= table.length; i += width) {
     const uid = table[i], job = table[i + 2], kind = table[i + 3], state = table[i + 4], line = table[i + 5], group = table[i + GROUP];
+    if (kind === 0) runGroups.set(job, group);   // a run's own row: the group it was run in
     // a group is live while a thread of it runs, sleeps or waits, an fx of it is open, or a sound of it sounds (Scheduler#stop_group)
     if (group > 0 && ((kind >= 1 && kind <= 5 && state <= 2) || (kind === 6 && state < 3) || ((kind === 7 || kind === 8) && state === 0))) groups.add(group);   // a group's own row (9) says the same, from the runtime
     if (kind === 0 || kind >= 6 || state > 2) continue;   // a run's own row; an fx or a sound; a thread done, failed or stopped
@@ -473,7 +474,8 @@ function statusFrom(table, records) {
       beat: table[i + 7], bpm: table[i + 8], wake: state === 1 ? table[i + 6] : undefined, on: state === 2 ? t?.on ?? undefined : undefined, line: line >= 0 ? line : undefined });
   }
   // runs: the runs with something of theirs live, by the tree (liveRuns): a card is over when none of its is
-  return { jobs: [...jobs].sort((a, b) => a - b), named: named.sort(), sleeping, waiting, threads, groups: [...groups].sort((a, b) => a - b), runs: liveRuns(table) };
+  // runGroups: each run's group, as [job, group]: whose the run is (a buffer's, the cards'), for a page that did not start it
+  return { jobs: [...jobs].sort((a, b) => a - b), named: named.sort(), sleeping, waiting, threads, groups: [...groups].sort((a, b) => a - b), runs: liveRuns(table), runGroups: [...runGroups].sort((a, b) => a[0] - b[0]) };
 }
 
 // A record more than two seconds behind the engine's clock is the past: the page was held (a dialog, a
@@ -928,7 +930,7 @@ export class WorkerSession {
 // ── In a plugin ───────────────────────────────────────────────────────────
 
 // What the plugin says (sonic-pi-plugin's instance.h, and its editor's hello)
-const PLUGIN_SAYS = { hello: 0, record: 1, log: 2, state: 3, run: 4, error: 5, table: 6, earlier: 7, engine: 8, runtime: 9, loads: 10, tempo: 11, warp: 12, clock: 13, armed: 14 };
+const PLUGIN_SAYS = { hello: 0, record: 1, log: 2, state: 3, run: 4, error: 5, table: 6, earlier: 7, engine: 8, runtime: 9, loads: 10, tempo: 11, warp: 12, clock: 13, armed: 14, owner: 16 };   // 15 is the editor's own (licence.js SAYS_LICENCE)
 // the kinds whose messages start with their number in what the instance has said (a little-endian u64; instance.h)
 const CLOCK_RUNS_ON_SECS = 0.25;   // how long the page runs the plugin's time on without hearing it again
 const NUMBERED = new Set([PLUGIN_SAYS.record, PLUGIN_SAYS.log, PLUGIN_SAYS.engine, PLUGIN_SAYS.runtime, PLUGIN_SAYS.loads]);
@@ -990,7 +992,7 @@ export class PluginSession {
   /**
    * As LiveSession's, plus note(text, tab): a line from the plugin for the System log's tab (Host, SuperSonic,
    * Runtime), earlier(r): a record from before this page, its line for the Log pane or its cue, and warp(ms): the
-   * global time warp the plugin kept while it had no page.
+   * global time warp the plugin kept while it had no page, and owner(job, label): whose a run from before this page is.
    */
   constructor(on = {}) {
     this.#on = on;
@@ -1037,6 +1039,9 @@ export class PluginSession {
     } else if (kind === PLUGIN_SAYS.clock) {
       // the instance's time, and when this page heard it (clockNow)
       this.#clock = { time: new Float64Array(bytes.slice().buffer)[0], heard: performance.now() };
+    } else if (kind === PLUGIN_SAYS.owner) {
+      // whose a run from before this page is, as the page that started it said (run's label): said ahead of the table
+      this.#on.owner?.(new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getInt32(0, true), utf8.decode(bytes.subarray(4)));
     } else if (kind === PLUGIN_SAYS.warp) {
       // the global time warp the instance keeps, in ms: said to a page that has just opened
       this.#on.warp?.(new Float64Array(bytes.slice().buffer)[0]);
@@ -1068,12 +1073,13 @@ export class PluginSession {
     this.#on.status?.(s);
   }
 
-  /** Runs a program as a new job in the plugin; the job id. */
-  async run(code, { group = 0 } = {}) {
+  /** Runs a program as a new job in the plugin; the job id. `label` (text) says whose the run is: the instance
+   *  keeps it and says it to a page that opens later (on.owner). */
+  async run(code, { group = 0, label = undefined } = {}) {
     this.#t0 ??= this.clockNow();
     const job = await new Promise((resolve) => {
       this.#runs.push(resolve);
-      this.#plugin.post({ t: "run", code, group });
+      this.#plugin.post({ t: "run", code, group, label });
     });
     if (job < 0) throw new Error("the program did not start");
     if (!this.running) { this.running = true; this.#on.state?.(true); }

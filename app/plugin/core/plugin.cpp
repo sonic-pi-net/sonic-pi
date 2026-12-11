@@ -220,6 +220,12 @@ extern "C" void sp_host_resize_by (void* host, int dx, int dy) { static_cast<SpP
 extern "C" const char* sp_host_format (void* host) { return static_cast<SpPlugin*> (host)->format (); }
 extern "C" int sp_host_zoom (void* host) { return static_cast<SpPlugin*> (host)->zoom (); }
 extern "C" void sp_host_keep_zoom (void* host, int percent) { static_cast<SpPlugin*> (host)->setZoom (percent); }
+extern "C" void sp_host_place (void* host, void (*take) (void*, const char*, size_t), void* ctx)
+{
+    const std::string& place = static_cast<SpPlugin*> (host)->place ();
+    take (ctx, place.data (), place.size ());
+}
+extern "C" void sp_host_keep_place (void* host, const char* place, size_t length) { static_cast<SpPlugin*> (host)->setPlace (std::string (place, length)); }
 extern "C" void sp_host_store_each (void* host, void (*each) (void*, const char*, size_t, const char*, size_t), void* ctx)
 {
     static_cast<SpPlugin*> (host)->storeEach ([&] (const std::string& key, const std::string& value) {

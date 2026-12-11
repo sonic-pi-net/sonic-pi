@@ -211,7 +211,9 @@ export function createInfo(card, hooks) {
 
     // a page's own playable blocks (Learn's tutorial teaser): cards
     const teaser = [...page.querySelectorAll(".tut-teaser .sp-card, .tut-page .sp-card, .sp-snips .sp-card")].filter((c) => !c.closest(".sp-ways"));   // and the tutorial's, every code block a card; and a page's own few (the plugin page's)
-    if (teaser.length) p.mounts.push(mountSnippets(teaser, hooks, host, document));
+    // the page's decks keep what they have playing by the page's file (ui/deck.js: hooks.kept, a plugin's)
+    const cardHooks = { ...hooks, where: fileOf(key) };
+    if (teaser.length) p.mounts.push(mountSnippets(teaser, cardHooks, host, document));
     // a keyboard that plays a card's code as a MIDI keyboard would (the plugin page's)
     for (const m of page.querySelectorAll(".midi-keys")) p.mounts.push(mountMidiKeys(m, hooks, host, document));
     // the app itself in a frame, playing a piece to be looked at (the plugin page's opening)
@@ -221,7 +223,7 @@ export function createInfo(card, hooks) {
     // a buyer asking for their licence email again (the plugin's "Your licence" page)
     for (const m of page.querySelectorAll(".again-form")) mountAgain(m);
     // several programs in one card, one chosen at a time (the plugin page's)
-    for (const m of page.querySelectorAll(".sp-ways:not(.midi-keys, .seed-dial)")) p.mounts.push(mountWays(m, hooks, host, document).deck);
+    for (const m of page.querySelectorAll(".sp-ways:not(.midi-keys, .seed-dial)")) p.mounts.push(mountWays(m, cardHooks, host, document).deck);
     // and with a dial that sets the chosen program's random seed (the plugin page's)
     for (const m of page.querySelectorAll(".seed-dial")) p.mounts.push(mountSeedDial(m, hooks, host, document));
 
@@ -229,11 +231,11 @@ export function createInfo(card, hooks) {
     // a live synth (the home page's, under Code. Music. Live.): the docs pane's instrument, in place of its static words
     for (const s of page.querySelectorAll(".home-synth[data-synth]")) { const m = hooks.instrument?.(s, s.dataset.synth, host); if (m) p.mounts.push(m); }
     const heroPre = page.querySelector("#sp-hero-card .sp-card, .live-card .sp-card");   // the home page's, or another page's one card (the VST page's)
-    if (heroPre) p.mounts.push(mountExamples([heroPre], hooks, host, document));
+    if (heroPre) p.mounts.push(mountExamples([heroPre], cardHooks, host, document));
     const grid = page.querySelector("#sp-live-cards");
     if (grid) {
       const levels = [...grid.querySelectorAll(":scope > .qs-level")].map((h) => ({ title: h.textContent, keys: [...h.nextElementSibling.querySelectorAll(".sp-card")].map((e) => e.dataset.key) }));
-      const examples = mountExamples([...grid.querySelectorAll(".sp-card")], hooks, host, document);
+      const examples = mountExamples([...grid.querySelectorAll(".sp-card")], cardHooks, host, document);
       p.mounts.push(examples);
       // a phone's width: one card at a time, swiped or stepped through (ui/flip.js), the list lit with the card at the front
       const flip = createFlip(grid, {

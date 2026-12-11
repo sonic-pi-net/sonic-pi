@@ -925,7 +925,7 @@ export function createDocs(root, ref, hooks) {
   }
 
   // ── Snippets: the code card (ui/card.js), named for the heading above it, numbered within its section ──
-  const deck = createDeck({ play: (code, opts) => hooks.play?.(code, opts) ?? hooks.run(code), stopRun: hooks.stopRun, scopeFrame: hooks.scopeFrame }, root);
+  const deck = createDeck({ play: (code, opts) => hooks.play?.(code, opts) ?? hooks.run(code), stopRun: hooks.stopRun, scopeFrame: hooks.scopeFrame, kept: hooks.kept }, root, "docs");
   const counts = new Map();
   function snippet(page, code, { runnable = true } = {}) {
     let h = page.lastElementChild;

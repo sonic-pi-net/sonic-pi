@@ -1761,6 +1761,7 @@ body.reduce-motion .cm-editor.sp-run-flash .cm-lineNumbers .cm-gutterElement, :h
 .pg-card.fullscreen > .qs-card-foot { padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
 .pg-face.fullscreen > .pg-pad { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .pg-face.fullscreen > .pg-pad > :is(.pg-modules, .pg-universal) { flex: 0 0 auto; }   /* the rack the height it needs, not a share of the screen (its modules still wrap to its width) */
+html.returning body { visibility: hidden; }   /* a plugin's page on its way to where its last window was left (index.html's head; main.js returnToPlace) */
 html.pg-fullscreen, html.pg-fullscreen body { overflow: hidden; }
 html.pg-fullscreen :is(#site-nav, #site-strip, #statusbar) { visibility: hidden; }   /* nothing of the page's over it */
 /* a synth, as a panel is laid out (docs.js createInstrument): the rack of modules on top — each a framed module, its

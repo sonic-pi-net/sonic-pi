@@ -60,6 +60,9 @@ import { icon } from "./icons.js";
 import { explainRecord, makeKnown } from "./friendly.js";
 import { createLicenceGate } from "./licence.js";
 import { createResizeGrip } from "./plugin-grip.js";
+import { placeOf, placeKept, keepPlace } from "./place.js";
+import { BUFFERS_GROUP, BUFFER_GROUP, CARDS_GROUP, bufferRuns, cardRuns, scopesDue } from "./run-owners.js";
+import { keptCards, readLabel } from "./ui/deck.js";
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -624,6 +627,7 @@ async function ensureSession() {
     // outputLatency reads 0 until the audio has run a moment
     if (!silentShowcase) setTimeout(() => logs.add("Host", `audio: ${ac?.sampleRate ?? "?"} Hz, ${lowLatency.on ? "low latency" : "interactive"}; base latency ${ms(ac?.baseLatency)}, output latency ${ms(ac?.outputLatency)}`), 1000);
     groupsDeclared.clear();   // the runtime is new: its groups are told again as they are used
+    runLabels.clear(); cardsLive = []; scopesWaiting = [];
     session = sp.createLiveSession(runtime, engine, {
       output, log, error: showError, status: showJobs, state: () => {}, record: onRecord, midi: midiSend,
       host: (address, number, name) => {
@@ -635,9 +639,13 @@ async function ensureSession() {
       // the plugin's host's tempo, which its runtime keeps, and whether the host plays
       tempo: (bpm, playing) => { hostLeadsTempo(); setLinkBpm(bpm, true); hostTransport(playing); },
       armed: hostRan,   // a run the plugin started as its host began to play: an armed buffer's
+      owner: (job, text) => { const label = readLabel(text); if (label) runLabels.set(job, label); },   // a card's run from before this page: the card's again once the table says it is live (showJobs)
       warp: (ms) => { if (Number.isFinite(ms)) linkState.warp = warpInRange(ms); paintWarp(); },   // the time warp the plugin kept while its editor was closed
       // a record from before the page (a plugin's editor opened after it ran): its line in the log, its cue
-      earlier: (r) => { if (r.kind === "output") output(r); else if (r.kind === "log") log(r); else if (r.kind === "cue") addCue(r.address, r.val, r.t); },
+      earlier: (r) => {
+        if (r.kind === "output") output(r); else if (r.kind === "log") log(r); else if (r.kind === "cue") addCue(r.address, r.val, r.t);
+        else if (isLoopScope(r)) scopesWaiting.push({ node: r.node, name: loopName(r.name), slot: r.args.scope_num, job: r.job });   // a loop still playing: its scope
+      },
       synthMeta: registerSynths,   // a program's own synths (load_synthdef), as the runtime now knows them
       // Which names are Sonic Pi's own. A program's `synth :whoosh` has the preloader ask for `sonic-pi-whoosh`
       // before load_synthdef has said where that synth comes from, and that 404 is expected — only a synth this
@@ -685,11 +693,7 @@ let startingRan = null;
 const jobPrefix = new Map();
 let startingPrefix = 0;
 let lastRun = null;        // { buffer, code, prefix } of the last run started
-// Groups (Scheduler#stop_group): a run belongs to one, and a group stops as one, with every group under it. A
-// buffer's runs are its own group under the buffers', there for the session. The cards' runs are all in the one
-// group, the cards': a card has none of its own, and stops by its runs (ui/deck.js, Scheduler#stop_run).
-const BUFFERS_GROUP = 999, BUFFER_GROUP = 1000;   // buffer n's group is 1000 + n, under 999
-const CARDS_GROUP = 2000;                          // every card's runs
+// Groups (run-owners.js): a buffer's runs are its own group under the buffers', the cards' runs all in the cards'.
 const groupsDeclared = new Set();   // told to this session (a new session starts over)
 const declareGroup = (s, group, parent) => { if (!groupsDeclared.has(group)) { groupsDeclared.add(group); s.groupUnder(group, parent); } };
 // native's "Enable external synths and FX" (Studio preferences): every run starts use_external_synths true, on the
@@ -719,7 +723,7 @@ const runOnBeat = { on: store.get("sp-run-on-beat", onBeatByDefault({ inPlugin }
 // What every run opens with, for the player's settings: on line 1, so every line keeps its number. `buffer`: the
 // run is a buffer's, and waits for the beat when that is asked for.
 const runPrefix = (buffer = false, byTransport = false) => prefixFor({ safe: safeMode.on, warnUnknownOpts: unknownOpts.warn, externalSynths: externalSynths.on, onBeat: runOnBeat.on, buffer, byTransport });
-async function play(code, { buffer = null, scopeSlot = null, group = buffer != null ? BUFFER_GROUP + buffer : scopeSlot != null ? CARDS_GROUP : 0 } = {}) {   // a card's run is the one with a scope slot of its own
+async function play(code, { buffer = null, scopeSlot = null, label = null, group = buffer != null ? BUFFER_GROUP + buffer : scopeSlot != null ? CARDS_GROUP : 0 } = {}) {   // a card's run is the one with a scope slot of its own
   // the code the editor has now, if this is it (a buffer's Run: a card's code is its own), taken before the session
   // is waited for, as the code was
   const ran = buffer != null && buffer === editor.active && code === editor.getCode() ? editor.ranCode() : null;
@@ -737,7 +741,7 @@ async function play(code, { buffer = null, scopeSlot = null, group = buffer != n
     const prefix = runPrefix(buffer != null);
     lastRun = { buffer, code, prefix: prefix.length };   // a syntax error names no job: the error card reads the code from here
     startingPrefix = prefix.length;
-    const job = await s.run(prefix + run, { group });
+    const job = await s.run(prefix + run, { group, ...(label && { label: JSON.stringify(label) }) });   // a plugin's card says whose the run is (ui/deck.js)
     jobPrefix.set(job, prefix.length);
     if (jobPrefix.size > 64) jobPrefix.delete(jobPrefix.keys().next().value);
     if (buffer != null) { jobBuffer.set(job, buffer); paintLoopScopes(); }
@@ -774,6 +778,10 @@ const caretSynth = () => synthAt(editor.getCode(), editor.view.state.selection.m
 const loopScopes = new Map();        // fx node → { name, slot, job, buffer, code }
 const loopScopePrefs = { show: store.get("sp-loop-scopes", true), scroll: store.get("sp-loop-scope-scroll", false) };
 const scopeFrame = (slot, frames) => engineRef?.getScope?.(slot, frames) ?? null;
+const isLoopScope = (r) => r.kind === "synth" && r.synth === "sonic-pi-fx_scope_out" && r.node != null && r.args?.scope_num != null && loopName(r.name) != null;
+// A plugin's page opened on loops already playing: its instance says each one's scope record again (instance.cpp
+// Keep::Scope), ahead of the table. They wait here until a status says their run is going (run-owners.js scopesDue).
+let scopesWaiting = [];
 function paintLoopScopes() {
   editor.setLoopScopes(loopScopePrefs.show
     ? [...loopScopes.values()].filter((s) => (s.buffer ?? jobBuffer.get(s.code ?? s.job)) === editor.active).map(({ name, slot }) => ({ name, slot }))
@@ -1399,10 +1407,21 @@ function showJobs(s) {
   if (rings !== stopRings.live) stopRings.set(rings);
   let pruned = false;
   for (const [node, sc] of loopScopes) if (!s.jobs.includes(sc.job)) { loopScopes.delete(node); pruned = true; }
+  if (scopesWaiting.length) {
+    const { due, waiting } = scopesDue(scopesWaiting, s.jobs);
+    scopesWaiting = waiting;
+    for (const sc of due) { loopScopes.set(sc.node, { name: sc.name, slot: sc.slot, job: sc.job }); pruned = true; }   // its buffer is its run's (paintLoopScopes: jobBuffer)
+  }
   if (pruned) paintLoopScopes();
+  // a buffer's run this page did not start (a plugin's page, opened on an instance already playing): its buffer's,
+  // by its group, so its lines flash and its errors show as those of a run started here do
+  let found = false;
+  for (const [job, buffer] of bufferRuns(s.runGroups)) if (!jobBuffer.has(job)) { jobBuffer.set(job, buffer); found = true; }
+  if (found) paintLoopScopes();
   paintWaits(s.threads || []);
   docs?.jobs(s.jobs);
-  for (const d of cardDecks()) d.runs(s.runs);   // a card's runs gone quiet: the runtime says
+  cardsLive = runLabels.size ? keptCards(runLabels, cardRuns(s)) : [];
+  for (const d of cardDecks()) d.runs(s.runs);   // a card's runs gone quiet: the runtime says; and a card whose run it names, taken back
   insight.status(s);
   const key = JSON.stringify([s.jobs, s.named]);
   if (key === lastJobs) return;
@@ -1494,7 +1513,7 @@ function onRecord(r, at, stale = false) {
   if (r.kind === "studio" && r.op === "link_bpm") setLinkBpm(r.value, true);      // a program's set_link_bpm!
   if (r.kind === "load_example") return loadExample(r.name);
   if (r.kind === "cue") addCue(r.address, r.val, r.t);   // every cue as the runtime sends it (gui-stream.js): a live loop's each time round, cue's, set's
-  if (r.kind === "synth" && r.synth === "sonic-pi-fx_scope_out" && r.node != null && r.args?.scope_num != null && loopName(r.name) != null) {
+  if (isLoopScope(r)) {
     // the fx record can land before run() has said which buffer the job is: the run starting says
     loopScopes.set(r.node, { name: loopName(r.name), slot: r.args.scope_num, job: r.job, buffer: jobBuffer.get(r.job) ?? startingBuffer });
     paintLoopScopes();
@@ -1614,7 +1633,14 @@ function midiSend(r) {
 let docs = null, quickstart = null;
 // as native's: "Copied to clipboard", "Inserted … at the cursor" (a screen reader hears the action was done)
 const clipboard = async (text) => { try { await navigator.clipboard.writeText(text); status("Copied to clipboard"); } catch { toast("copy failed", true); } };
+// A plugin's decks label their runs, and its instance says the labels of the runs still going to the page its next
+// window makes (session's owner, below), whose decks take those cards back as playing (ui/deck.js). The web's label
+// nothing: a page made again there has a runtime made again, and no runs.
+const runLabels = new Map();   // job → { where, key, slot }: the runs from before this page, as its instance said them
+let cardsLive = [];            // the cards those labels name whose runs are live, by the last status (showJobs)
+const cardsKept = inPlugin ? () => cardsLive : null;
 const paneHooks = {
+  kept: cardsKept,
   run: (code) => play(code),
   stop: (job) => session?.stopJob(job),   // the docs pane's sample buttons: one job
   stopRun: (job, fade) => session?.stopRun(job, fade),
@@ -2444,6 +2470,7 @@ function ensureInfo() {
     play: (code, opts) => play(code, opts),
     stopRun: (job, fade) => session?.stopRun(job, fade),
     cue: (address, args) => session?.cue(address, args),   // a page's own keyboard, heard by the program as MIDI in is (site.js mountMidiKeys)
+    kept: cardsKept,
     waiting: (job) => !!readProcesses()?.some((r) => r.job === job && r.state === 2),   // a thread of this run waits on a sync: a cue sent now is heard
     scopeFrame,
     loopScopes: () => loopScopePrefs,   // the site's cards' loop scopes, as the preferences say
@@ -2747,11 +2774,21 @@ async function route() {
   if (m[1] === "patreon") return showInfo("support", null, forward);    // and Patreon is Support
   if (infoApi?.tabs.includes(m[1])) return showInfo(m[1], null, forward);
   const holder = infoApi?.pageOf(m[1]);
-  showInfo(holder ?? page, holder ? m[1] : null, holder && holder !== page ? forward : { history: "none" });
+  return showInfo(holder ?? page, holder ? m[1] : null, holder && holder !== page ? forward : { history: "none" });
 }
 window.addEventListener("popstate", route);
 showSiteNav(store.get("sp-site-nav") !== "closed");
-route();
+// A plugin's window always opens at the editor's address, a new page each time: it is put at the address the last one
+// was left at (place.js), and routed from there as if it had been loaded there. The address is kept from then on.
+async function returnToPlace() {
+  await ensureInfo();
+  const place = placeKept(window.__sonicPiPlugin?.place, (file) => file === (infoApi?.code.file ?? "code.html") || infoApi?.keyOf(file) != null);
+  if (place && place !== placeOf(location)) history.replaceState(null, "", place);
+  keepPlace({ history, location, keep: (place) => window.__sonicPiPlugin?.post({ t: "place", place }), listen: (type, fn) => window.addEventListener(type, fn) });
+}
+// Until it is there the page is not shown (index.html's head: html.returning), so the editor is not seen on the way.
+if (inPlugin) returnToPlace().then(route, route).finally(() => document.documentElement.classList.remove("returning"));
+else route();
 if (!store.get("sp-help-seen", false)) showHelpHint();   // once the page is laid out and knows whether it shows the editor
 
 function loadFromHash() {

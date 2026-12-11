@@ -22,6 +22,9 @@
 <script>
   // Scripts run here: what only they drive may be laid out from the first paint (the page bar, style.css)
   document.documentElement.classList.add("js");
+  // A plugin's window opens at the editor's address, and its page then goes to where the last window was left
+  // (main.js returnToPlace). When that is not the editor, nothing is shown until it is there (style.css).
+  if (typeof window.__sonicPiPluginPlace === "string" && !/^code\.html(#|$)/.test(window.__sonicPiPluginPlace)) document.documentElement.classList.add("returning");
   // The saved editor size before the editor draws, so it doesn't jump.
   try { var px = parseInt(localStorage.getItem("sp-font-size"), 10); if (px >= 8 && px <= 40) document.documentElement.style.setProperty("--editor-font-size", px + "px"); } catch (e) {}
   // The theme last applied (theme.js saves it), before the first paint: a chosen theme does not flash the default.

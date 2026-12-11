@@ -38,6 +38,8 @@ pub const SAYS_CLOCK: u32 = 13;
 pub const SAYS_ARMED: u32 = 14;
 /// How the plugin stands by its licence, as JSON (licence.rs, sonic-pi-licence Standing::to_json): said by the editor, not the instance.
 pub const SAYS_LICENCE: u32 = 15;
+/// A labelled run's job and its label, for an editor that asked (instance.h SP_SAYS_OWNER).
+pub const SAYS_OWNER: u32 = 16;
 /// The kinds whose messages start with their number, a little-endian u64 (instance.h).
 pub const NUMBERED: [u32; 5] = [SAYS_RECORD, SAYS_LOG, SAYS_ENGINE, SAYS_RUNTIME, SAYS_LOADS];
 
@@ -94,6 +96,7 @@ unsafe extern "C" {
     fn sp_instance_break_runtime(instance: *mut RawInstance);
     fn sp_instance_break_engine(instance: *mut RawInstance);
     fn sp_instance_run(instance: *mut RawInstance, code: *const c_char, group: c_int);
+    fn sp_instance_run_as(instance: *mut RawInstance, code: *const c_char, group: c_int, label: *const c_char);
     fn sp_instance_armed(instance: *mut RawInstance, armed: *const RawArmed, count: std::ffi::c_uint);
     fn sp_instance_stop(instance: *mut RawInstance, midi_all_notes_off: c_int);
     fn sp_instance_stop_run(instance: *mut RawInstance, job: c_int, fade: f64);
@@ -334,6 +337,14 @@ impl Instance {
         let code = CString::new(code.replace('\0', "")).unwrap_or_default();
         // SAFETY: a live instance and a NUL-terminated string, copied before the call returns.
         unsafe { sp_instance_run(self.as_ptr(), code.as_ptr(), group) };
+    }
+
+    /// As run_in, with a label saying whose the run is (sp_instance_run_as).
+    pub fn run_as(&self, code: &str, group: i32, label: &str) {
+        let code = CString::new(code.replace('\0', "")).unwrap_or_default();
+        let label = CString::new(label.replace('\0', "")).unwrap_or_default();
+        // SAFETY: a live instance and NUL-terminated strings, copied before the call returns.
+        unsafe { sp_instance_run_as(self.as_ptr(), code.as_ptr(), group, label.as_ptr()) };
     }
 
     /// The buffers the host's transport starts and stops, in place of any said before (sp_instance_armed).

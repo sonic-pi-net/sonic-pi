@@ -9,6 +9,7 @@
 // under it) is the runtime's to say, in the session's status; the deck only reads it.
 //
 //   const deck = createDeck({ play, stopRun, scopeFrame }, host);
+//   const deck = createDeck({ …, kept }, host, where);   // a plugin's: its runs are labelled, for a page made again to take back
 //   deck.add(card);            // and deck.detach() before the cards are replaced: a playing one is adopted back by its key
 //   deck.runs(live); deck.error(r, explain); deck.flash(job, line); deck.record(r); deck.release(job); deck.owns(job)   // from the session (main.js)
 const SLOTS = 8;   // scope slots the cards share, below the live loops' (10 up), as native's cards have
@@ -23,12 +24,59 @@ export function wrapped(code, scopeSlot) {
 }
 const FADE = 0.25;   // seconds a card's stop takes to turn its sounds down
 
+// A plugin's page is made again each time its window opens, while its instance plays on: a card left playing would
+// stand at rest, its Stop dead, over its own sound (10 December 2026). So a deck with hooks.kept gives each run a
+// label, { where, key, slot }: the deck's place (a page's file, a pane's name: two pages' cards may share a key),
+// the card's key and its scope slot. The instance keeps the label with the run and says it to a page that opens
+// (plugin/core/instance.cpp SP_SAYS_OWNER), and hooks.kept() is the cards the live runs' labels name, each
+// { where, key, jobs, last, slot } (keptCards, below; main.js). A deck takes back the card of its own among them.
+// Nothing is stored: whose a run is, is known for as long as the run is.
+
+/**
+ * The cards the labelled runs name: `labels` a Map of job to its label ({ where, key, slot }), `live` the cards'
+ * live runs. One entry a card, its runs in order, its slot its latest run's.
+ */
+export function keptCards(labels, live) {
+  const cards = new Map();
+  for (const job of [...live].sort((a, b) => a - b)) {
+    const l = labels.get(job);
+    if (!l) continue;
+    const id = `${l.where}\n${l.key}`, c = cards.get(id) ?? { where: l.where, key: l.key, jobs: [], last: job, slot: l.slot };
+    c.jobs.push(job); c.last = job; c.slot = l.slot;
+    cards.set(id, c);
+  }
+  return [...cards.values()];
+}
+/** A run's label as the instance said it (JSON), read with care: { where, key, slot }, or null if it is not one. */
+export function readLabel(text) {
+  let l = null;
+  try { l = JSON.parse(text); } catch { return null; }
+  const ok = !!l && typeof l === "object" && typeof l.where === "string" && typeof l.key === "string" && Number.isInteger(l.slot) && l.slot >= 1 && l.slot <= SLOTS;
+  return ok ? { where: l.where, key: l.key, slot: l.slot } : null;
+}
+
 /**
  * @param hooks { play(code, {scopeSlot}) → Promise<job|null>, stopRun(job, fade), scopeFrame(slot, n) → frame|null }
  * @param host  the element whose Escape stops the playing card (the pane, the page)
+ * @param where the deck's place, or a function that says it now: with hooks.kept (the cards the instance's live runs
+ *              name), each run is labelled with it (hooks.play's `label`) and a card kept as playing there is taken back
  */
-export function createDeck(hooks, host = null) {
+export function createDeck(hooks, host = null, where = hooks.where ?? null) {
   const cards = [];
+  const place = () => (hooks.kept && where != null ? String(typeof where === "function" ? where() : where) : null);
+  const letGo = new Set();   // runs this deck stopped or let go to the editor: live a while yet (a fade) or for good, and not a card's to take back
+  // a card kept as playing by a deck before this one, in this place: this deck's playing card, as if it had played it
+  function takeBack(card) {
+    const at = place();
+    if (at == null || playing) return false;
+    const e = hooks.kept().find((k) => k.where === at && k.key === card.key && !k.jobs.some((job) => letGo.has(job)));
+    if (!e) return false;
+    playing = { card, key: card.key, jobs: new Map(e.jobs.map((job) => [job, null])), last: e.last, slot: e.slot, starting: 0 };   // the code each ran is not kept: the card's own stands in (error)
+    nextSlot = e.slot;   // the next card played is on the slot after
+    card.job = e.last;
+    card.setPlaying(true, readFrame);
+    return true;
+  }
   let playing = null;     // { card, key, jobs: Map from the job of each run the card started to the code that run was given, last, slot, starting: runs whose head is going }
   let lastError = null;   // [record, explain] for an error record that arrived before hooks.play returned its job
   let nextSlot = 0;
@@ -45,7 +93,8 @@ export function createDeck(hooks, host = null) {
     g.starting++;
     let job = null;
     const code = card.code();   // error() explains against this copy: the card may be edited after the run starts
-    try { job = await hooks.play(code, { scopeSlot: g.slot }); } catch (e) { card.setError(String(e?.message ?? e)); }
+    const at = place();
+    try { job = await hooks.play(code, { scopeSlot: g.slot, ...(at != null && { label: { where: at, key: card.key, slot: g.slot } }) }); } catch (e) { card.setError(String(e?.message ?? e)); }
     card.setBooting(false);
     g.starting--;
     if (job == null) {
@@ -64,7 +113,7 @@ export function createDeck(hooks, host = null) {
   function stop() {
     if (!playing) return;
     const p = playing;
-    for (const job of p.jobs.keys()) hooks.stopRun(job, FADE);   // each run it started: one that is over is nothing to stop
+    for (const job of p.jobs.keys()) { hooks.stopRun(job, FADE); letGo.add(job); }   // each run it started: one that is over is nothing to stop
     playing = null;
     p.card.job = null;
     p.card.setPlaying(false);
@@ -79,15 +128,18 @@ export function createDeck(hooks, host = null) {
       card.onStop = () => { if (playing?.card === card) stop(); };
       card.onReset = () => { if (playing?.card === card) play(card); };   // heard as well as seen
       if (playing && playing.key === card.key && playing.card !== card) { playing.card = card; card.job = playing.last; card.setPlaying(true, readFrame); }
+      else takeBack(card);
       return card;
     },
     /** The cards are about to be replaced: their rings stop; a playing group carries on, for its card to be adopted back. */
     detach() { for (const c of cards) c.detach(); cards.length = 0; },
     /** The card known by this key. */
     find(key) { return cards.find((c) => c.key === key) ?? null; },
-    /** The session's live runs (its status): none of the playing card's among them is a card that has finished. */
+    /** The session's live runs (its status): none of the playing card's among them is a card that has finished.
+     *  With nothing playing, a card the instance's live runs name is taken back (a page made again: takeBack). */
     runs(live) {
-      if (!playing || playing.starting || live.some((job) => playing.jobs.has(job))) return;
+      if (!playing) { if (place() != null) cards.some(takeBack); return; }
+      if (playing.starting || live.some((job) => playing.jobs.has(job))) return;
       const p = playing;
       playing = null; p.card.job = null; p.card.setPlaying(false);
     },
@@ -120,7 +172,7 @@ export function createDeck(hooks, host = null) {
     /** Whether a run of the playing card's is starting, its job not yet known: a sound of its head may arrive first. */
     get starting() { return !!playing?.starting; },
     /** The card whose run this job is lets it go, sounding on: the editor has it now. */
-    release(job) { if (owns(job)) { playing.card.job = null; playing.card.setPlaying(false); playing = null; } },
+    release(job) { if (owns(job)) { for (const j of playing.jobs.keys()) letGo.add(j); playing.card.job = null; playing.card.setPlaying(false); playing = null; } },
     stop,
     /** The playing card's latest run, or null. */
     get playing() { return playing?.last ?? null; },

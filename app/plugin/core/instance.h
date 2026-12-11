@@ -119,6 +119,9 @@ void sp_instance_break_engine(SpInstance* instance);
 
 /* A program as a new run, in `group` (0: none in particular). */
 void sp_instance_run(SpInstance* instance, const char* code, int group);
+/* As sp_instance_run, with a label (UTF-8) saying whose the run is: kept with the run's job and said to an editor
+ * that opens later (SP_SAYS_OWNER). The label is the page's own: the instance does not read it. */
+void sp_instance_run_as(SpInstance* instance, const char* code, int group, const char* label);
 /* A buffer the host's transport starts and stops: its number, its code as it is to run, the group its runs go in
  * and the group that one hangs from, and the seconds its sounds take to fade when the host stops. */
 typedef struct SpArmed {
@@ -157,14 +160,16 @@ void sp_instance_group_under(SpInstance* instance, int group, int parent);
  *   SP_SAYS_TEMPO   two doubles: the tempo the instance now keeps (its host's), and 1 while the host plays, else 0
  *   SP_SAYS_CLOCK   one double: the instance's time (NTP seconds), as it moves and to an editor that asked. It is
  *                   the audio rendered so far, not the wall clock: the page times what it shows by it
- *   SP_SAYS_WARP    one double: the global time warp in milliseconds as it stands, for an editor that asked
+ *   SP_SAYS_WARP    one double: the global time warp in milliseconds, sent when an editor calls
+ *                   sp_instance_earlier. The instance keeps the warp while no editor is open
  *   SP_SAYS_ARMED   8 bytes: the job id (int32; -1 when it did not start) and the buffer (int32) of an armed
  *                   buffer's run, as the host's transport starts it
- *                   (sp_instance_earlier): the instance plays on without its editor, and keeps its warp
+ *   SP_SAYS_OWNER   a labelled run's job id (int32) and its label (UTF-8), for an editor that asked
+ *                   (sp_instance_earlier), ahead of the table. 15 is the editor's own (lib.rs SAYS_LICENCE)
  * #: the message starts with its number, a little-endian u64, counting what this instance has said that way. */
 enum { SP_SAYS_RECORD = 1, SP_SAYS_LOG = 2, SP_SAYS_STATE = 3, SP_SAYS_RUN = 4, SP_SAYS_ERROR = 5, SP_SAYS_TABLE = 6,
        SP_SAYS_EARLIER = 7, SP_SAYS_ENGINE = 8, SP_SAYS_RUNTIME = 9, SP_SAYS_LOADS = 10, SP_SAYS_TEMPO = 11, SP_SAYS_WARP = 12, SP_SAYS_CLOCK = 13,
-       SP_SAYS_ARMED = 14 };
+       SP_SAYS_ARMED = 14, SP_SAYS_OWNER = 16 };
 typedef void (*SpInstanceListener)(void* ctx, uint32_t kind, const uint8_t* bytes, uint32_t size);
 
 /* One listener at a time; NULL stops it. Returns once no call to the last one is under way. */

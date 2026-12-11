@@ -441,6 +441,7 @@ struct SpInstance final : AssetLoader
     uint64_t nextSeq = 1;
     std::deque<Kept> kept;
     std::map<int64_t, Kept> running;   // the start of each thread still running, by its uid
+    std::map<int64_t, Kept> scopes;    // and the last scope it made (its fx_scope_out's record), if it made one
 
     std::mutex loadMutex;
     std::map<std::string, Load> synthdefs;   // by name
@@ -495,7 +496,21 @@ struct SpInstance final : AssetLoader
     uint32_t pianoAskedAt = 0;   // rebuilds, when the table was last asked to be read
     int pianoHandsOut = 0;       // hand-overs sent and not yet answered
 
-    std::vector<double> lastTable;           // the process table the page last heard (the runtime's thread)
+    std::vector<double> lastTable;           // the process table as last said (tableMutex): written on the runtime's thread, said again to an editor that opens
+    std::mutex tableMutex;
+    // Whose each run is, as the page that started it said (sp_instance_run_as): a label the instance only keeps,
+    // for an editor that opens later to be told (SP_SAYS_OWNER). The newest MAX_OWNERS runs' labels: a run that
+    // old and still going is told with no owner, as a run started with none is.
+    static constexpr size_t MAX_OWNERS = 64;
+    std::vector<std::pair<int32_t, std::string>> owners;   // (ownersMutex) in the order the runs started
+    std::mutex ownersMutex;
+    void sayOwner(int32_t job, const std::string& label)
+    {
+        std::vector<uint8_t> said(sizeof job + label.size());
+        std::memcpy(said.data(), &job, sizeof job);
+        if (!label.empty()) std::memcpy(said.data() + sizeof job, label.data(), label.size());
+        say(SP_SAYS_OWNER, said.data(), said.size());
+    }
     std::atomic<double> warpMs{ 0.0 };       // the global time warp, as last set (sp_instance_time_warp)
     std::atomic<bool> alignBars{ true };     // the instance's beat follows its host's, and not its tempo alone
     std::atomic<bool> hostSaid{ false };     // a host has said its transport, and the runtime has taken it
@@ -560,8 +575,9 @@ struct SpInstance final : AssetLoader
     void say(uint32_t kind, const std::string& text) { say(kind, text.data(), text.size()); }
 
     // Said with its number first (a little-endian u64), and kept for a later editor unless `keep` says otherwise:
-    // Keep::Line for the last KEPT_MOST, Keep::Start for as long as the thread `uid` runs, Keep::End to let it go.
-    enum class Keep { No, Line, Start, End };
+    // Keep::Line for the last KEPT_MOST, Keep::Start for as long as the thread `uid` runs, Keep::Scope with it (the
+    // thread's scope: a live loop's, which the page draws beside the loop), Keep::End to let both go.
+    enum class Keep { No, Line, Start, Scope, End };
     void sayNumbered(uint32_t kind, const uint8_t* bytes, size_t size, Keep keep, int64_t uid = 0)
     {
         std::lock_guard<std::mutex> lk(keptMutex);
@@ -575,7 +591,8 @@ struct SpInstance final : AssetLoader
             if (kept.size() > KEPT_MOST) kept.pop_front();
         }
         else if (keep == Keep::Start) running[uid] = { seq, kind, std::vector<uint8_t>(bytes, bytes + size) };
-        else if (keep == Keep::End) running.erase(uid);
+        else if (keep == Keep::Scope) scopes[uid] = { seq, kind, std::vector<uint8_t>(bytes, bytes + size) };
+        else if (keep == Keep::End) { running.erase(uid); scopes.erase(uid); }
         say(kind, said.data(), said.size());
     }
 
@@ -747,7 +764,9 @@ struct SpInstance final : AssetLoader
         runtime.gamepad(m.address, std::move(values));
     }
 
-    // A record (gui-stream.js reads it): kept if it is a line of the Log pane, a cue, or a thread's start or end
+    // A record (gui-stream.js reads it): kept if it is a line of the Log pane, a cue, a thread's start or end, or
+    // a thread's scope. A scope is a synth record whose synth (its seventh argument: the thread's uid, the time, the
+    // job and the line, then the sound's time and beat, come first) is the scope's.
     void record(const osc::Message& m)
     {
         const auto bytes = osc::encode(m);
@@ -756,8 +775,25 @@ struct SpInstance final : AssetLoader
         const Keep keep = (kind == "output" || kind == "log" || kind == "cue") ? Keep::Line
                         : kind == "thread_start" ? Keep::Start
                         : kind == "thread_end" ? Keep::End
+                        : (kind == "synth" && m.args.size() > 6 && m.args[6].type == osc::Value::String && m.args[6].s == "sonic-pi-fx_scope_out") ? Keep::Scope
                                                : Keep::No;
         sayNumbered(SP_SAYS_RECORD, bytes.data(), bytes.size(), keep, m.intArg(0));
+    }
+
+    // A thread that is stopped (a run's stop, a group's, Stop) sends no thread_end: only one that runs to its end
+    // does (scheduler.rb). So what is kept for a running thread is also let go when the table no longer has the
+    // thread running, sleeping or waiting, or an editor that opens later would be told of threads long stopped, and
+    // the two maps would only grow. A thread's row has kind 1 to 5 and, while it goes, state 0 (running), 1 (sleeping)
+    // or 2 (waiting) (web/runtime.js PROCESS_FIELDS). Called with tableMutex.
+    void forgetStopped()
+    {
+        using F = RuntimeHost::Field;
+        std::set<int64_t> going;
+        for (size_t i = 0; i + F::FieldCount <= lastTable.size(); i += F::FieldCount)
+            if (lastTable[i + F::Kind] >= 1 && lastTable[i + F::Kind] <= 5 && lastTable[i + F::State] <= 2) going.insert(int64_t(lastTable[i + F::Uid]));
+        std::lock_guard<std::mutex> lk(keptMutex);
+        std::erase_if(running, [&](const auto& k) { return !going.count(k.first); });
+        std::erase_if(scopes, [&](const auto& k) { return !going.count(k.first); });
     }
 
     // What came before, for an editor that has just opened: SP_SAYS_EARLIER, each its kind (a byte), its number and
@@ -767,6 +803,7 @@ struct SpInstance final : AssetLoader
         std::lock_guard<std::mutex> lk(keptMutex);
         std::vector<const Kept*> all;
         for (const auto& [uid, k] : running) all.push_back(&k);
+        for (const auto& [uid, k] : scopes) all.push_back(&k);
         for (const auto& k : kept) all.push_back(&k);
         std::sort(all.begin(), all.end(), [](const Kept* a, const Kept* b) { return a->seq < b->seq; });
         for (const Kept* k : all)
@@ -778,6 +815,7 @@ struct SpInstance final : AssetLoader
             say(SP_SAYS_EARLIER, said.data(), said.size());
         }
     }
+
 
     bool start(const SpInstanceConfig& cfg, std::string* why)
     {
@@ -876,9 +914,11 @@ struct SpInstance final : AssetLoader
         // ending, when it changed
         deps.ticked = [this] {
             auto table = runtime.processTable();
+            std::lock_guard<std::mutex> lk(tableMutex);
             if (table == lastTable) return;
             lastTable = std::move(table);
             say(SP_SAYS_TABLE, lastTable.data(), lastTable.size() * sizeof(double));
+            forgetStopped();
         };
         deps.stopped = [this](const std::string&, bool again) { runtimeStopped(again); };
         deps.describeSample = [](const std::string& path, SoundFacts& facts) { return sound_files::describe(path, facts); };
@@ -921,6 +961,11 @@ struct SpInstance final : AssetLoader
         engine.send(osc::Message("/g_freeAll").addInt(0));
         error(again ? "The language runtime stopped and has been started again. Code that was running has stopped."
                     : "The language runtime stopped and could not be started again. Close and reopen the plugin to continue.");
+        {
+            // every run has stopped, and a runtime started again numbers its runs from the start
+            std::lock_guard<std::mutex> lk(ownersMutex);
+            owners.clear();
+        }
         if (!again) return;
         runtime.engineLost();
         postSchedAhead(ahead.load());
@@ -1315,11 +1360,17 @@ struct SpInstance final : AssetLoader
         return c.is_playing_at_ntp;
     }
 
-    // A run, said to the page by its job.
-    void run(const std::string& code, int group, std::optional<double> at)
+    // A run, said to the page by its job. Its label, if it has one, is kept with its job once it has started.
+    void run(const std::string& code, int group, std::optional<double> at, std::string label = {})
     {
-        runtime.run(code, group, [this](int job) {
+        runtime.run(code, group, [this, label = std::move(label)](int job) {
             const int32_t id = job;
+            if (job >= 0 && !label.empty())
+            {
+                std::lock_guard<std::mutex> lk(ownersMutex);
+                if (owners.size() >= MAX_OWNERS) owners.erase(owners.begin());
+                owners.emplace_back(id, label);
+            }
             say(SP_SAYS_RUN, &id, sizeof id);
         }, at);
     }
@@ -1657,6 +1708,11 @@ void sp_instance_run(SpInstance* instance, const char* code, int group)
     instance->run(code ? code : "", group, std::nullopt);
 }
 
+void sp_instance_run_as(SpInstance* instance, const char* code, int group, const char* label)
+{
+    instance->run(code ? code : "", group, std::nullopt, label ? label : "");
+}
+
 void sp_instance_armed(SpInstance* instance, const SpArmed* armed, unsigned count)
 {
     if (!instance) return;
@@ -1733,6 +1789,19 @@ void sp_instance_earlier(SpInstance* instance)
     // and its time warp: the instance kept it while it played on with no editor
     const double warp = instance->warpMs.load();
     instance->say(SP_SAYS_WARP, &warp, sizeof warp);
+    // and what runs now: whose the labelled runs are, then the table. The table is said as it changes, and with no
+    // editor open it is said to nobody (lib.rs post), so an editor that opened on a program already playing knew of
+    // no run until the table next changed: its Stop unlit over the sound, and a card left playing at rest (10
+    // December 2026). The owners come first: the page takes a card back as playing when the table says its run is
+    // live (ui/deck.js), and must know whose the run is by then.
+    {
+        std::lock_guard<std::mutex> lk(instance->ownersMutex);
+        for (const auto& [job, label] : instance->owners) instance->sayOwner(job, label);
+    }
+    {
+        std::lock_guard<std::mutex> lk(instance->tableMutex);
+        instance->say(SP_SAYS_TABLE, instance->lastTable.data(), instance->lastTable.size() * sizeof(double));
+    }
 }
 
 unsigned sp_instance_number(const SpInstance* instance)

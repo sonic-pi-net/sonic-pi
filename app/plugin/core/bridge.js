@@ -23,6 +23,8 @@
     format: window.__sonicPiPluginFormat,
     /** The name of the host's MIDI port, in and out (lib.rs sets it from instance.cpp's). */
     midiPort: window.__sonicPiPluginMidiPort,
+    /** The address the last window's page was at, or null (lib.rs sets it; the page's place.js). */
+    place: window.__sonicPiPluginPlace ?? null,
     /** Whether the plugin takes the page full screen itself, asked by post({t: "fullScreen"}) (lib.rs; mac.mm, win.cpp). */
     ownFullScreen: window.__sonicPiPluginFullScreen === true,
     /** One verb for the instance: {t: "run", code, group} and the rest (sonic_pi.js PluginSession). */

@@ -45,7 +45,7 @@ export function createQuickstart(root, data, hooks) {
   // dealt, a card by its index, the deck's Start, or the lit dot. Without it focus falls to the page, and a keyboard or screen reader
   // user is thrown back to the start of it.
   let focusAfter = null;
-  const cards = createDeck(hooks, root);   // the cards on screen, one playing at a time (ui/deck.js)
+  const cards = createDeck(hooks, root, "quickstart");   // the cards on screen, one playing at a time (ui/deck.js)
 
   root.textContent = "";
   root.classList.add("qs");

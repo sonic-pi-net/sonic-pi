@@ -87,7 +87,7 @@ unsafe extern "C" {
     fn sp_save_dialog(monitor: *mut c_void, name: *const c_char, chosen: unsafe extern "C" fn(*mut c_void, *const c_char), context: *mut c_void);
     fn sp_open_dialog(monitor: *mut c_void, kinds: *const c_char, chosen: unsafe extern "C" fn(*mut c_void, *const c_char), context: *mut c_void);
     fn sp_home_folder() -> *const c_char;
-    fn sp_instance_run(instance: *mut RawInstance, code: *const c_char, group: c_int);
+    fn sp_instance_run_as(instance: *mut RawInstance, code: *const c_char, group: c_int, label: *const c_char);
     fn sp_instance_stop(instance: *mut RawInstance, midi_all_notes_off: c_int);
     fn sp_instance_time_warp(instance: *mut RawInstance, ms: f64);
     fn sp_instance_stop_run(instance: *mut RawInstance, job: c_int, fade: f64);
@@ -106,6 +106,35 @@ unsafe extern "C" {
     fn sp_host_zoom(host: *mut c_void) -> c_int;
     fn sp_host_format(host: *mut c_void) -> *const c_char;
     fn sp_host_keep_zoom(host: *mut c_void, percent: c_int);
+    // The address the page was last at, kept while the plugin lives and not in its state: `take` is handed its bytes.
+    fn sp_host_place(host: *mut c_void, take: unsafe extern "C" fn(*mut c_void, *const u8, usize), ctx: *mut c_void);
+    fn sp_host_keep_place(host: *mut c_void, place: *const u8, length: usize);
+}
+
+/// The longest label a run is given, in bytes (a card's place, key and scope slot as JSON): a longer one is dropped.
+const MAX_LABEL: usize = 256;
+
+/// Whether `place` is an address the page may be put back at: a file of the page's by its name, with or without an
+/// anchor, and nothing else (the page's place.js reads it the same way, and knows which files are its own).
+fn is_place(place: &str) -> bool {
+    let (file, anchor) = place.split_once('#').map_or((place, None), |(f, a)| (f, Some(a)));
+    let word = |s: &str, more: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || more.contains(c));
+    place.len() <= MAX_LABEL && file.strip_suffix(".html").is_some_and(|name| word(name, "-_")) && anchor.is_none_or(|a| word(a, "-_."))
+}
+
+/// The address the page was last at, as JSON for its init script: a string, or null when none is kept.
+fn place_json(host: *mut c_void) -> String {
+    unsafe extern "C" fn take(ctx: *mut c_void, place: *const u8, length: usize) {
+        // SAFETY: the string below, and the plugin's bytes for the length of the call.
+        let kept = unsafe { &mut *ctx.cast::<String>() };
+        *kept = String::from_utf8_lossy(if length == 0 { &[] } else { unsafe { std::slice::from_raw_parts(place, length) } }).into_owned();
+    }
+    let mut kept = String::new();
+    if !host.is_null() {
+        // SAFETY: a live plugin (it holds the editor), on the main thread.
+        unsafe { sp_host_place(host, take, (&mut kept as *mut String).cast()) };
+    }
+    if is_place(&kept) { serde_json::Value::String(kept).to_string() } else { "null".into() }
 }
 
 /// The interface's sizes, a browser's (WebKit's): Cmd-= and Cmd-- step through them, Cmd-0 is 100.
@@ -670,6 +699,13 @@ fn page_message(id: u32, instance: *mut RawInstance, host: *mut c_void, mailbox:
                 unsafe { sp_host_store_put(host, key.as_ptr(), key.len(), v.as_ptr(), v.len(), c_int::from(value.is_none())) };
             }
         }
+        // the address the page is at now (place.js), for the page the next window makes to be put back at
+        "place" if !host.is_null() => {
+            if let Some(place) = m["place"].as_str().filter(|p| is_place(p)) {
+                // SAFETY: a live plugin, on the main thread; the bytes are copied before the call returns.
+                unsafe { sp_host_keep_place(host, place.as_ptr(), place.len()) };
+            }
+        }
         "clock" => {
             let ours = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0) + 2_208_988_800.0;
             log(id, &format!("page clock {:+.3} s from the plugin's; the page's wall clock {:+.3} s", num("page") - ours, num("wall") - ours));
@@ -683,7 +719,9 @@ fn page_message(id: u32, instance: *mut RawInstance, host: *mut c_void, mailbox:
         "run" => {
             log(id, &format!("page runs code in group {}", int("group")));
             let code = std::ffi::CString::new(m["code"].as_str().unwrap_or("").replace('\0', "")).unwrap_or_default();
-            unsafe { sp_instance_run(instance, code.as_ptr(), int("group")) };
+            // whose the run is, as the page says it (a card's: ui/deck.js): kept by the instance for a page that opens later
+            let label = std::ffi::CString::new(m["label"].as_str().filter(|l| l.len() <= MAX_LABEL).unwrap_or("").replace('\0', "")).unwrap_or_default();
+            unsafe { sp_instance_run_as(instance, code.as_ptr(), int("group"), label.as_ptr()) };
         }
         "stop" => {
             // the page's "Send All Notes Off on Stop" setting; on if the message leaves it out
@@ -734,6 +772,8 @@ fn attach(parent: *mut c_void, width: u32, height: u32, instance: *mut RawInstan
         .with_initialization_script(&format!("window.__sonicPiPluginSeed = {};", store_json(plugin)))
         // The plugin's version from Cargo.toml, shown in the page's About card (bridge.js: __sonicPiPlugin.version)
         .with_initialization_script(concat!("window.__sonicPiPluginVersion = \"", env!("CARGO_PKG_VERSION"), "\";"))
+        // The address the last window's page was at, which this one goes back to (bridge.js: __sonicPiPlugin.place)
+        .with_initialization_script(&format!("window.__sonicPiPluginPlace = {};", place_json(plugin)))
         // The plugin's format, shown beside the versions (bridge.js: __sonicPiPlugin.format)
         .with_initialization_script(&format!("window.__sonicPiPluginFormat = {};", serde_json::to_string(&format_name(plugin)).unwrap_or_default()))
         // The host's MIDI port by its name, for the page's preferences and its completion of port: (bridge.js)
@@ -1277,6 +1317,17 @@ mod tests {
         assert!(super::asks(r#"{"t":"droppedPaths","id":1,"names":["kick.wav"]}"#));
         assert!(super::asks(r#"{"t":"hello"}"#));
         assert!(super::asks(""));
+    }
+
+    #[test]
+    fn a_place_is_a_file_of_the_pages_and_an_anchor_and_nothing_else() {
+        for good in ["code.html", "examples.html#example-acid", "tutorial-02.html#a.b_c-d"] {
+            assert!(super::is_place(good), "{good}");
+        }
+        for bad in ["", "code", ".html", "#x", "https://example.com/x.html", "//example.com/x.html", "../x.html", "a/b.html", "x.html?y=1", "x.html#a b", "x.html#", "x.html#a#b", "x.htm"] {
+            assert!(!super::is_place(bad), "{bad}");
+        }
+        assert!(!super::is_place(&format!("{}.html", "a".repeat(300))));
     }
 
     #[test]

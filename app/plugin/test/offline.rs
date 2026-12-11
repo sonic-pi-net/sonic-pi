@@ -1185,6 +1185,101 @@ fn a_table_is_said_after_every_run_starts_changed_or_not() {
 /// The process table, as the instance says it (instance.h SP_SAYS_TABLE).
 const SAYS_TABLE: u32 = 6;
 
+/// The table is said as it changes, and with no editor open nobody hears it. An editor that opens on a program
+/// already playing is told the table as it stands, or its page knows of no run until the table next changes: Stop
+/// unlit over the sound, and the card or buffer playing shown at rest (10 December 2026).
+#[test]
+fn an_editor_that_opens_later_is_told_the_table_as_it_stands() {
+    let tables = |heard: &Heard| -> Vec<Vec<u8>> {
+        heard.0.lock().unwrap().iter().filter(|(kind, _)| *kind == SAYS_TABLE).map(|(_, bytes)| bytes.clone()).collect()
+    };
+    let instance = offline();
+    render_until_loaded(&instance);
+    // nothing has run: the editor is told so, with a table of no rows
+    let heard = listening(&instance);
+    instance.earlier();
+    assert_eq!(tables(&heard), [Vec::<u8>::new()], "an empty table, said once");
+    // a loop is started, and the editor closes while it plays
+    instance.run_in("live_loop :a do\n  play 60, release: 0.1\n  sleep 1\nend\n", 2000);
+    render(&instance, seconds(0.5));
+    let last = tables(&heard).last().cloned().expect("a table after the run started");
+    assert!(!last.is_empty(), "the loop is in the table");
+    deaf(&instance);
+    // it opens again: the same table, though nothing in it has changed since
+    let heard = listening(&instance);
+    instance.earlier();
+    let told = tables(&heard);
+    deaf(&instance);
+    assert_eq!(told, [last], "the table as last said, once");
+}
+
+/// A live loop plays through a scope of its own, which the page draws beside the loop from the record of it the
+/// runtime sends as the loop starts. A page made when the window opened again never had that record, and drew no
+/// scope until the loop was defined again (10 December 2026). So the instance keeps each running thread's scope
+/// record, as it keeps the thread's start, and says it to an editor that opens; a loop that has stopped has none.
+#[test]
+fn an_editor_that_opens_later_is_told_the_scope_of_each_live_loop_still_playing() {
+    use sonic_pi_plugin::instance::{SAYS_EARLIER, SAYS_RECORD, SAYS_RUN};
+    let has = |bytes: &[u8], text: &[u8]| bytes.windows(text.len()).any(|w| w == text);
+    // the scope records among what an editor that opens is told: a kind byte and a number, then the record
+    let scopes = |heard: &Heard| -> usize {
+        heard.0.lock().unwrap().iter()
+            .filter(|(kind, b)| *kind == SAYS_EARLIER && u32::from(b[0]) == SAYS_RECORD && b[9..].starts_with(b"/sonic-pi/synth\0") && has(b, b"sonic-pi-fx_scope_out"))
+            .count()
+    };
+    let instance = offline();
+    render_until_loaded(&instance);
+    let heard = listening(&instance);
+    instance.run_in("live_loop :a do\n  play 60, release: 0.1\n  sleep 1\nend\nlive_loop :b do\n  sleep 1\nend\n", 1001);
+    render(&instance, seconds(0.5));
+    let job = heard.0.lock().unwrap().iter().find(|(kind, _)| *kind == SAYS_RUN).map(|(_, b)| i32::from_le_bytes(b[..4].try_into().unwrap())).expect("the run started");
+    deaf(&instance);
+    let heard = listening(&instance);
+    instance.earlier();
+    deaf(&instance);
+    assert_eq!(scopes(&heard), 2, "one for each loop");
+    instance.stop_run(job, 0.0);
+    render(&instance, seconds(0.5));
+    let heard = listening(&instance);
+    instance.earlier();
+    deaf(&instance);
+    assert_eq!(scopes(&heard), 0, "the loops have stopped");
+}
+
+/// A card's run is the card's to show as playing and to stop, and only the page that started it knew whose it
+/// was: a page made when the window opened again showed the card at rest over its own sound (10 December 2026).
+/// So a run may be given a label, which the instance keeps with the run's job and says to an editor that opens,
+/// ahead of the table that says the run is live.
+#[test]
+fn an_editor_that_opens_later_is_told_whose_each_labelled_run_is_ahead_of_the_table() {
+    use sonic_pi_plugin::instance::{SAYS_OWNER, SAYS_RUN};
+    let instance = offline();
+    render_until_loaded(&instance);
+    let heard = listening(&instance);
+    let looping = |name: &str| format!("live_loop :{name} do\n  play 60, release: 0.1\n  sleep 1\nend\n");
+    instance.run_as(&looping("a"), 2000, r#"{"key":"acid"}"#);
+    render(&instance, seconds(0.5));
+    instance.run_in(&looping("b"), 1001);
+    render(&instance, seconds(0.5));
+    instance.run_as(&looping("c"), 2000, r#"{"key":"ocean"}"#);
+    render(&instance, seconds(0.5));
+    let jobs: Vec<i32> = heard.0.lock().unwrap().iter().filter(|(kind, _)| *kind == SAYS_RUN)
+        .map(|(_, b)| i32::from_le_bytes(b[..4].try_into().unwrap())).collect();
+    assert!(jobs.len() == 3 && jobs.iter().all(|job| *job >= 0), "three runs started: {jobs:?}");
+    assert!(!heard.0.lock().unwrap().iter().any(|(kind, _)| *kind == SAYS_OWNER), "nothing of owners until an editor asks");
+    deaf(&instance);
+    let heard = listening(&instance);
+    instance.earlier();
+    deaf(&instance);
+    let said = heard.0.lock().unwrap();
+    let owners: Vec<(i32, String)> = said.iter().filter(|(kind, _)| *kind == SAYS_OWNER)
+        .map(|(_, b)| (i32::from_le_bytes(b[..4].try_into().unwrap()), String::from_utf8_lossy(&b[4..]).into_owned())).collect();
+    assert_eq!(owners, [(jobs[0], r#"{"key":"acid"}"#.to_string()), (jobs[2], r#"{"key":"ocean"}"#.to_string())], "the labelled runs, in the order they started");
+    let last_owner = said.iter().rposition(|(kind, _)| *kind == SAYS_OWNER).unwrap();
+    let table = said.iter().position(|(kind, _)| *kind == SAYS_TABLE).expect("the table is said");
+    assert!(last_owner < table, "the owners are said before the table");
+}
+
 /// The errors the player was shown: the instance's own, and a run's (a /sonic-pi/error record: its class and
 /// message), which the page shows in the same pane.
 fn errors(heard: &Heard) -> Vec<String> {

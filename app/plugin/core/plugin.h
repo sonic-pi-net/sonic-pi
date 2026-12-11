@@ -79,6 +79,10 @@ public:
     // The page's zoom in percent, one a browser has (lib.rs ZOOMS' range).
     int32_t zoom () const { return mZoom; }
     void setZoom (int32_t percent);
+    // The address the page was last at (lib.rs: "place"), for the page the next editor makes. Kept while the plugin
+    // lives and not in its state: a project opens on the editor. The main thread's.
+    const std::string& place () const { return mPlace; }
+    void setPlace (std::string place) { mPlace = std::move (place); }
 
 private:
     void armedFromStore ();
@@ -90,6 +94,7 @@ private:
     int32_t mEditorWidth = 1100;
     int32_t mEditorHeight = 760;
     int32_t mZoom = 100;
+    std::string mPlace;
     std::mutex mStoreMutex;
     std::map<std::string, std::string> mStore;
     void* mEditor = nullptr;
