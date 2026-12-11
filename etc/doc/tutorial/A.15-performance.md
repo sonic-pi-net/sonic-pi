@@ -39,7 +39,7 @@ which we will manually trigger using `alt-r`. Let's try it. Type the
 following code into a fresh buffer:
 
 ```
-synth :tb303, note: :e2 - 0, release: 12, cutoff: 90
+synth :tb303, note: :e2 - 0, release: 24, cutoff: 90
 
 ```
 
@@ -48,7 +48,7 @@ to drop down four notes by changing it to the following:
 
 
 ```
-synth :tb303, note: :e2 - 4, release: 12, cutoff: 90
+synth :tb303, note: :e2 - 4, release: 24, cutoff: 90
 
 ```
 
@@ -121,13 +121,13 @@ time. For example, to slowly slide the mixer's low pass filter down from
 the current value to 30, use the following:
 
 ```
-set_mixer_control! lpf_slide: 16, lpf: 30
+set_mixer_control! lpf_slide: 32, lpf: 30
 ```
 
 You can then slide quickly back to a high value with:
 
 ```
-set_mixer_control! lpf_slide: 1, lpf: 130
+set_mixer_control! lpf_slide: 2, lpf: 130
 ```
 
 When performing, it's often useful to keep a buffer free for working

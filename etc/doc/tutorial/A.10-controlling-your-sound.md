@@ -20,7 +20,7 @@ Let's create a nice simple sound. Fire up Sonic Pi and in a fresh buffer
 type the following:
 
 ```
-synth :prophet, note: :e1, release: 8, cutoff: 100
+synth :prophet, note: :e1, release: 16, cutoff: 100
 ```
 
 Now press the Run button at the top left to hear a lovely rumbling synth
@@ -33,11 +33,11 @@ A little known feature in Sonic Pi is that the fns `play`, `synth` and
 `sample`, return something called a `SynthNode` which represents a
 running sound. You can capture one of these `SynthNode`s using a
 standard variable and then **control** it at a later point in time. For
-example, let's change the value of the `cutoff:` opt after 1 beat:
+example, let's change the value of the `cutoff:` opt after 2 beats:
 
 ```
-sn = synth :prophet, note: :e1, release: 8, cutoff: 100
-sleep 1
+sn = synth :prophet, note: :e1, release: 16, cutoff: 100
+sleep 2
 control sn, cutoff: 130
 ```
 
@@ -52,13 +52,13 @@ performances and for people reading your code. I chose `sn` as it's a nice
 short mnemonic for synth node.
 
 On line 2 we have a standard `sleep` command. This does nothing special
-- it just asks the computer to wait for 1 beat before moving onto the
+- it just asks the computer to wait for 2 beats before moving onto the
 next line.
 
 Line 3 is where the control fun starts. Here, we use the `control` fn to
 tell our running `SynthNode` to change the cutoff value to `130`. If you
 hit the **Run** button, you'll hear the `:prophet` synth start playing
-as before, but after 1 beat it will shift to sound a lot brighter.
+as before, but after 2 beats it will shift to sound a lot brighter.
 
 Modulatable Options
 
@@ -86,11 +86,11 @@ turn our `:prophet` into a mini arpeggiator with the following:
 
 ```
 notes = (scale :e3, :minor_pentatonic)
-sn = synth :prophet, note: :e1, release: 8, cutoff: 100
-sleep 1
+sn = synth :prophet, note: :e1, release: 16, cutoff: 100
+sleep 2
 16.times do
   control sn, note: notes.tick
-  sleep 0.125
+  sleep 0.25
 end
 ```
 
@@ -129,18 +129,18 @@ slightly differently than all the other opts in that they tell the synth
 note how to behave **next time they are controlled**. Let's take a look:
 
 ```
-sn = synth :prophet, note: :e1, release: 8, cutoff: 70, cutoff_slide: 2
-sleep 1
+sn = synth :prophet, note: :e1, release: 16, cutoff: 70, cutoff_slide: 4
+sleep 2
 control sn, cutoff: 130
 ```
 
 Notice how this example is exactly the same as before except with the
 addition of `cutoff_slide:`. This is saying that next time this synth
-has its `cutoff:` opt controlled, it will take 2 beats to slide from the
+has its `cutoff:` opt controlled, it will take 4 beats to slide from the
 current value to the new one. Therefore, when we use `control` you can
 hear the cutoff slide from 70 to 130. It creates an interesting dynamic
 feel to the sound. Now, try changing the `cutoff_slide:` time to a
-shorter value such as 0.5 or a longer value such as 4 to see how it
+shorter value such as 1 or a longer value such as 8 to see how it
 changes the sound. Remember, you can slide any of the modifiable opts in
 exactly this way and each `_slide:` value can be totally different so
 you can have the cutoff sliding slowly, the amp sliding fast and the pan
@@ -161,15 +161,15 @@ into something completely different!
 
 ```
 live_loop :moon_rise do
-  with_fx :echo, mix: 0, mix_slide: 8 do |fx|
+  with_fx :echo, phase: 0.5, decay: 4, mix: 0, mix_slide: 16 do |fx|
     control fx, mix: 1
     notes = (scale :e3, :minor_pentatonic, num_octaves: 2).shuffle
-    sn = synth :prophet , sustain: 8, note: :e1, cutoff: 70, cutoff_slide: 8
+    sn = synth :prophet , sustain: 16, note: :e1, cutoff: 70, cutoff_slide: 16
     control sn, cutoff: 130
-    sleep 2
+    sleep 4
     32.times do
       control sn, note: notes.tick, pan: rrand(-1, 1)
-      sleep 0.125
+      sleep 0.25
     end
   end
 end

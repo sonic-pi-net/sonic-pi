@@ -25,7 +25,7 @@ the fn `dice`. Let's roll one 8 times:
 ```
 8.times do
   puts dice
-  sleep 1
+  sleep 2
 end
 ```
 
@@ -42,7 +42,7 @@ working with a probability of 1/6! Let's hear what that sounds like:
 ```
 live_loop :random_beat do
   sample :drum_snare_hard if dice == 1
-  sleep 0.125
+  sleep 0.25
 end
 ```
 
@@ -59,7 +59,7 @@ function which, as we have seen, returns a value between 1 and 6. We
 then use the equality operator `==` to check to see if this value is
 `1`. If it is `1`, then the statement resolves to `true` and our snare
 drum sounds, if it isn't `1` then the statement resolves to `false` and
-the snare is skipped. The second line simply waits for `0.125` seconds
+the snare is skipped. The second line simply waits for `0.25` beats
 before rolling the dice again.
 
 ## Changing Probabilities
@@ -77,7 +77,7 @@ handy `one_in` fn for describing exactly this. Let's play:
 ```
 live_loop :different_probabilities do
   sample :drum_snare_hard if one_in(6)
-  sleep 0.125
+  sleep 0.25
 end
 ```
 
@@ -99,7 +99,7 @@ live_loop :multi_beat do
   sample :drum_cymbal_closed if one_in(2)
   sample :drum_cymbal_pedal if one_in(3)
   sample :bd_haus if one_in(4)
-  sleep 0.125
+  sleep 0.25
 end
 ```
 
@@ -125,7 +125,7 @@ live_loop :multi_beat do
     sample :drum_cymbal_closed if one_in(2)
     sample :drum_cymbal_pedal if one_in(3)
     sample :bd_haus if one_in(4)
-    sleep 0.125
+    sleep 0.25
   end
 end
 ```
@@ -148,12 +148,12 @@ live_loop :multi_beat do
   8.times do
     c = rrand(70, 130)
     n = (scale :e1, :minor_pentatonic).take(3).choose
-    synth :tb303, note: n, release: 0.1, cutoff: c if rand < 0.9
+    synth :tb303, note: n, release: 0.2, cutoff: c if rand < 0.9
     sample :elec_hi_snare if one_in(6)
     sample :drum_cymbal_closed if one_in(2)
     sample :drum_cymbal_pedal if one_in(3)
     sample :bd_haus, amp: 1.5 if one_in(4)
-    sleep 0.125
+    sleep 0.25
   end
 end
 ```

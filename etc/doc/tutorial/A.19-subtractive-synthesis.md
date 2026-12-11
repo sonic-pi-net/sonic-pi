@@ -27,7 +27,7 @@ hugely complex - in fact, just a standard `:square` or `:saw` wave will
 do:
 
 ```
-synth :saw, note: :e2, release: 4
+synth :saw, note: :e2, release: 8
 ```
 
 Notice that this sound is already pretty interesting and contains many
@@ -36,7 +36,7 @@ create the timbre. If that didn't make much sense to you, try comparing
 it with the `:beep`:
 
 ```
-synth :beep, note: :e2, release: 4
+synth :beep, note: :e2, release: 8
 ```
 
 As the `:beep` synth is just a sine wave, you'll hear a much purer tone
@@ -56,7 +56,7 @@ that includes a low pass filter, called `:lpf`. Let's play with it:
 
 ```
 with_fx :lpf, cutoff: 100 do
-  synth :saw, note: :e2, release: 4
+  synth :saw, note: :e2, release: 8
 end
 ```
 
@@ -73,7 +73,7 @@ lets the high parts of the sound through and cuts off the low parts.
 
 ```
 with_fx :hpf, cutoff: 90 do
-  synth :saw, note: :e2, release: 4
+  synth :saw, note: :e2, release: 8
 end
 ```
 
@@ -119,8 +119,8 @@ for the current value to linearly slide to the target value:
 
 ```
 with_fx :lpf, cutoff: 50 do |fx|
-  control fx, cutoff_slide: 3, cutoff: 130
-  synth :prophet, note: :e2, sustain: 3.5
+  control fx, cutoff_slide: 6, cutoff: 130
+  synth :prophet, note: :e2, sustain: 7
 end
 ```
 
@@ -129,9 +129,9 @@ block as normal with an initial `cutoff:` of a low `50`. However, the first line
 also finishes with the strange `|fx|` at the end. This is an optional part of
 the `with_fx` syntax which allows you to directly name and control the running
 FX synth. Line 2 does exactly this and controls the FX to set the
-`cutoff_slide:` opt to 3 and the new target `cutoff:` to be `130`. The FX will
+`cutoff_slide:` opt to 6 and the new target `cutoff:` to be `130`. The FX will
 now start sliding the `cutoff:` opt's value from `50` to `130` over a period of
-3 beats. Finally we also trigger a source signal synth so we can hear the effect
+6 beats. Finally we also trigger a source signal synth so we can hear the effect
 of the modulated low pass filter.
 
 
@@ -153,20 +153,20 @@ answers to @samaaron on Twitter).
 define :subt_synth do |note, sus|
   at do
     with_fx :lpf, cutoff: 40, amp: 2 do |fx|
-      control fx, cutoff_slide: 6, cutoff: 100
+      control fx, cutoff_slide: 12, cutoff: 100
       synth :prophet, note: note, sustain: sus
     end
-    with_fx :hpf, cutoff_slide: 0.01 do |fx|
+    with_fx :hpf, cutoff_slide: 0.02 do |fx|
       synth :dsaw, note: note + 12, sustain: sus
-      (sus * 8).times do
+      (sus * 4).times do
         control fx, cutoff: rrand(70, 110)
-        sleep 0.125
+        sleep 0.25
       end
     end
   end
 end
 
-subt_synth :e1, 8
-sleep 8
-subt_synth :e1 - 4, 8
+subt_synth :e1, 16
+sleep 16
+subt_synth :e1 - 4, 16
 ```

@@ -108,8 +108,8 @@ notes = (ring 57, 62, 55, 59, 64)
 
 live_loop :arp do
   use_synth :dpulse
-  play notes.tick, release: 0.2
-  sleep 0.125
+  play notes.tick, release: 0.4
+  sleep 0.25
 end
 ```
 
@@ -119,7 +119,7 @@ which loops round for us. Each time round the `live_loop` we set our
 synth to `:dpulse` and then play the next note in our ring using
 `.tick`. Remember that this will increment our beat counter and use the
 latest beat value as an index into our notes ring. Finally, we wait for
-an eighth of a beat before looping round again.
+a quarter of a beat before looping round again.
 
 ## Multiple Simultaneous Beats
 
@@ -134,15 +134,15 @@ notes = (ring 57, 62, 55, 59, 64)
 with_fx :reverb do
   live_loop :arp do
     use_synth :dpulse
-    play notes.tick + 12, release: 0.1
-    sleep 0.125
+    play notes.tick + 12, release: 0.2
+    sleep 0.25
   end
 end
 
 live_loop :arp2 do
   use_synth :dsaw
-  play notes.tick - 12, release: 0.2
-  sleep 0.75
+  play notes.tick - 12, release: 0.4
+  sleep 1.5
 end
 ```
 

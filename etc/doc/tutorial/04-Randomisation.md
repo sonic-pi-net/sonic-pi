@@ -36,7 +36,7 @@ doesn't. Try the following:
 ```
 loop do
   play rrand(50, 95)
-  sleep 0.5
+  sleep 1
 end 
 ```
 
@@ -56,7 +56,7 @@ time between bell sounds:
 ```
 loop do
   sample :perc_bell, rate: rrand(0.125, 1.5)
-  sleep rrand(0.2, 2)
+  sleep rrand(0.4, 4)
 end
 ```
 
@@ -70,8 +70,8 @@ emulator:
 use_synth :tb303
 
 loop do
-  play 50, release: 0.1, cutoff: rrand(60, 120)
-  sleep 0.125
+  play 50, release: 0.2, cutoff: rrand(60, 120)
+  sleep 0.25
 end
 ```
 
@@ -87,7 +87,7 @@ Consider the following:
 ```
 5.times do
   play rrand(50, 100)
-  sleep 0.5
+  sleep 1
 end
 ```
 
@@ -98,7 +98,7 @@ notes. To get a different sequence simply change the seed:
 use_random_seed 40
 5.times do
   play rrand(50, 100)
-  sleep 0.5
+  sleep 1
 end
 ```
 
@@ -128,7 +128,7 @@ Let's hear what that sounds like:
 ```
 loop do
   play choose([60, 65, 72])
-  sleep 1
+  sleep 2
 end
 ```
 
@@ -167,7 +167,7 @@ values:
 ```
 loop do
   play 60, amp: rand
-  sleep 0.25
+  sleep 0.5
 end
 ```
 

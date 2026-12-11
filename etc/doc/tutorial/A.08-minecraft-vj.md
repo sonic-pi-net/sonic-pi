@@ -72,11 +72,11 @@ blocks up in the sky nearby:
 ```
 x, y, z = mc_location
 mc_set_block :sand, x, y + 20, z + 5
-sleep 2
+sleep 4
 mc_set_block :sand, x, y + 20, z + 6
-sleep 2
+sleep 4
 mc_set_block :sand, x, y + 20, z + 7
-sleep 2
+sleep 4
 mc_set_block :sand, x, y + 20, z + 8
 ```
     
@@ -110,9 +110,9 @@ live_loop :sand_storm do
   xd = rrand(-10, 10)
   zd = rrand(-10, 10)
   co = rrand(70, 130)
-  synth :cnoise, attack: 0, release: 0.125, cutoff: co
+  synth :cnoise, attack: 0, release: 0.25, cutoff: co
   mc_set_block :sand, x + xd, y+20, z+zd
-  sleep 0.125
+  sleep 0.25
 end
 ```
     
@@ -130,7 +130,7 @@ percussive rain-like sound from the `:cnoise` synth.
 
 For those of you new to live loops - this is where the fun really starts
 with Sonic Pi. Whilst the code is running and the sand is pouring down,
-try changing one of the values, perhaps the sleep time to `0.25` or the
+try changing one of the values, perhaps the sleep time to `0.5` or the
 `:sand` block type to `:gravel`. Now hit run *again*. Hey Presto! Things
 changed without the code stopping. This is your gateway to performing
 like a real VJ. Keep practising and changing things around. How

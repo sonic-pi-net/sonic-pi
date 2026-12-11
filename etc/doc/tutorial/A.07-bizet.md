@@ -97,7 +97,7 @@ through it:
 ```
 live_loop :habanera do
   play (ring :d, :r, :r, :a, :f5, :r, :a, :r).tick
-  sleep 0.25
+  sleep 0.5
 end
 ```
     
@@ -117,15 +117,15 @@ live_loop :habanera do
   use_synth :fm
   use_transpose -12
   play (ring :d, :r, :r, :a, :f5, :r, :a, :r).tick
-  sleep 0.25
+  sleep 0.5
 end
 
 with_fx :reverb do
   live_loop :space_light do
-    with_fx :slicer, phase: 0.25 do
-      synth :blade, note: :d, release: 8, cutoff: 100, amp: 2
+    with_fx :slicer, phase: 0.5 do
+      synth :blade, note: :d, release: 16, cutoff: 100, amp: 2
     end
-    sleep 8
+    sleep 16
   end
 end
 ```
@@ -151,29 +151,29 @@ bizet_bass = (ring :d, :r, :r, :a, :f5, :r, :a, :r)
  
 with_fx :reverb, room: 1, mix: 0.3 do
   live_loop :bizet do
-    with_fx :slicer, phase: 0.125 do
-      synth :blade, note: :d4, release: 8,
+    with_fx :slicer, phase: 0.25 do
+      synth :blade, note: :d4, release: 16,
         cutoff: 100, amp: 1.5
     end
     16.times do
       tick
-      play bizet_bass.look, release: 0.1
-      play bizet_bass.look - 12, release: 0.3
-      sleep 0.125
+      play bizet_bass.look, release: 0.2
+      play bizet_bass.look - 12, release: 0.6
+      sleep 0.25
     end
   end
 end
  
 live_loop :ind do
-  sample :loop_industrial, beat_stretch: 1,
+  sample :loop_industrial, beat_stretch: 2,
     cutoff: 100, rate: 1
-  sleep 1
+  sleep 2
 end
  
 live_loop :drums do
   sample :bd_haus, cutoff: 110
   synth :beep, note: 49, attack: 0,
-    release: 0.1
-  sleep 0.5
+    release: 0.2
+  sleep 1
 end
 ```

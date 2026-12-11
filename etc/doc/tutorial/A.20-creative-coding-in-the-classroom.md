@@ -163,9 +163,9 @@ A melody can be constructed with one more command, sleep:
 
 ```
 play 70
-sleep 1
+sleep 2
 play 72
-sleep 0.5
+sleep 1
 play 75
 ```
 
@@ -202,7 +202,7 @@ different order. For example:
 ```
 live_loop :jungle do
  sample :loop_amen, onset: pick
- sleep 0.125
+ sleep 0.25
 end
 ```
 

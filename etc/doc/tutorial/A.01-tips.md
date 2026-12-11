@@ -34,7 +34,7 @@ sample :loop_garzul
 
 16.times do
   sample :bd_haus
-  sleep 0.5
+  sleep 1
 end
 ```
 
@@ -48,7 +48,7 @@ end
 
 16.times do
   sample :bd_haus
-  sleep 0.5
+  sleep 1
 end
 ```
 
@@ -63,7 +63,7 @@ end
 with_fx :echo do
   16.times do
     sample :bd_haus
-    sleep 0.5
+    sleep 1
   end
 end
 ```
@@ -118,7 +118,7 @@ Copy this code into one of your Sonic Pi workspaces:
 ```
 live_loop :experiment do
   sample :loop_amen, cutoff: 70
-  sleep 1.75
+  sleep 3.5
 end
 ```
 
@@ -143,8 +143,8 @@ live_loop :rand_surfer do
   use_synth :dsaw
   notes = (scale :e2, :minor_pentatonic, num_octaves: 2)
   16.times do
-    play notes.choose, release: 0.1, cutoff: rrand(70, 120)
-    sleep 0.125
+    play notes.choose, release: 0.2, cutoff: rrand(70, 120)
+    sleep 0.25
   end
 end
 ```
@@ -164,8 +164,8 @@ live_loop :rand_surfer do
   use_synth :dsaw
   notes = (scale :e2, :minor_pentatonic, num_octaves: 2)
   16.times do
-    play notes.choose, release: 0.1, cutoff: rrand(70, 120)
-    sleep 0.125
+    play notes.choose, release: 0.2, cutoff: rrand(70, 120)
+    sleep 0.25
   end
 end
 ```

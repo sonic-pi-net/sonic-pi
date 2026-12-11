@@ -32,7 +32,7 @@ look at one:
 ```
 live_loop :beats do
   sample :bd_haus
-  sleep 0.5
+  sleep 1
 end
 ```
 
@@ -45,7 +45,7 @@ audience. The second ingredient is the `do` word which marks where the
 `live_loop` finishes, and finally there is the body of the `live_loop`
 which describes what the loop is going to repeat - that's the bit
 between the `do` and `end`. In this case we're repeatedly playing a bass
-drum sample and waiting for half a beat. This produces a nice regular
+drum sample and waiting for a beat. This produces a nice regular
 bass beat. Go ahead, copy it into an empty Sonic Pi buffer and hit
 run. Boom, Boom, Boom!.
 
@@ -60,7 +60,7 @@ with Sonic Pi. Let's have a play:
 ```
 live_loop :choral_drone do
   sample :ambi_choir, rate: 0.4
-  sleep 1
+  sleep 2
 end
 ```
 
@@ -105,16 +105,16 @@ time. Simply use more than one `live_loop`!
 ```
 live_loop :beats do
   sample :bd_tek
-  with_fx :echo, phase: 0.125, mix: 0.4 do
-    sample  :drum_cymbal_soft, sustain: 0, release: 0.1
-    sleep 0.5
+  with_fx :echo, phase: 0.25, decay: 4, mix: 0.4 do
+    sample  :drum_cymbal_soft, sustain: 0, release: 0.2
+    sleep 1
   end
 end
 
 live_loop :bass do
   use_synth :tb303
-  synth :tb303, note: :e1, release: 4, cutoff: 120, cutoff_attack: 1
-  sleep 4
+  synth :tb303, note: :e1, release: 8, cutoff: 120, cutoff_attack: 2
+  sleep 8
 end
 ```
 
@@ -132,13 +132,13 @@ Reich style. Check this out:
 notes = (ring :E4, :Fs4, :B4, :Cs5, :D5, :Fs4, :E4, :Cs5, :B4, :Fs4, :D5, :Cs5)
 
 live_loop :slow do
-  play notes.tick, release: 0.1
-  sleep 0.3
+  play notes.tick, release: 0.2
+  sleep 0.6
 end
 
 live_loop :faster do
-  play notes.tick, release: 0.1
-  sleep 0.295
+  play notes.tick, release: 0.2
+  sleep 0.59
 end
 ```
 
@@ -156,29 +156,29 @@ time...
 ```
 with_fx :reverb, room: 1 do
   live_loop :time do
-    synth :prophet, release: 8, note: :e1, cutoff: 90, amp: 3
-    sleep 8
+    synth :prophet, release: 16, note: :e1, cutoff: 90, amp: 3
+    sleep 16
   end
 end
 
 live_loop :machine do
   sample :loop_garzul, rate: 0.5, finish: 0.25
-  sample :loop_industrial, beat_stretch: 4, amp: 1
-  sleep 4
+  sample :loop_industrial, beat_stretch: 8, amp: 1
+  sleep 8
 end
 
 live_loop :kik do
   sample :bd_haus, amp: 2
-  sleep 0.5
+  sleep 1
 end
 
-with_fx :echo do
+with_fx :echo, phase: 0.5, decay: 4 do
   live_loop :vortex do
     # use_random_seed 800
     notes = (scale :e3, :minor_pentatonic, num_octaves: 3)
     16.times do
-      play notes.choose, release: 0.1, amp: 1.5
-      sleep 0.125
+      play notes.choose, release: 0.2, amp: 1.5
+      sleep 0.25
     end
   end
 end

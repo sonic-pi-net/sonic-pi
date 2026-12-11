@@ -80,13 +80,13 @@ teleport sound whilst it whizzes us across the Minecraft world:
 ```
 mc_message "Preparing to teleport...."
 sample :ambi_lunar_land, rate: -1
-sleep 1
+sleep 2
 mc_message "3"
-sleep 1
+sleep 2
 mc_message "2"
-sleep 1
+sleep 2
 mc_message "1"
-sleep 1
+sleep 2
 mc_teleport 90, 20, 10
 mc_message "Whoooosh!"
 ```
@@ -116,7 +116,7 @@ the y value which is why we add 5 to it. Let's make a long trail of them:
 live_loop :melon_trail do
   x, y, z = mc_location
   mc_set_block :melon, x, y-1, z
-  sleep 0.125
+  sleep 0.25
 end
 ```
 
@@ -151,8 +151,8 @@ live_loop :bass_trail do
   mc_set_block b, x, y -1, z
   note = (ring :e1, :e2, :e3).look
   use_synth :tb303
-  play note, release: 0.1, cutoff: 70
-  sleep 0.125
+  play note, release: 0.2, cutoff: 70
+  sleep 0.25
 end
 ```
     
@@ -175,7 +175,7 @@ the values whilst it's running live. Have fun and see you next time...
 live_loop :note_blocks do
   mc_message "This is Sonic Minecraft"
   with_fx :reverb do
-    with_fx :echo, phase: 0.125, reps: 32 do
+    with_fx :echo, phase: 0.25, decay: 4, reps: 32 do
       tick
       x = (range 30, 90, step: 0.1).look
       y = 20
@@ -185,16 +185,16 @@ live_loop :note_blocks do
       n = ns.shuffle.choose
       bs = (knit :glass, 3, :sand, 1)
       b = bs.look
-      synth :beep, note: n, release: 0.1
+      synth :beep, note: n, release: 0.2
       mc_set_block b, x+20, n-60+y, z+10
       mc_set_block b, x+20, n-60+y, z-10
-      sleep 0.25
+      sleep 0.5
     end
   end
 end
 
 live_loop :beats do
   sample :bd_haus, cutoff: 100
-  sleep 0.5
+  sleep 1
 end
 ```

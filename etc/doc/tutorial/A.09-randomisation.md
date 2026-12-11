@@ -56,7 +56,7 @@ Let's use this knowledge to generate a repeatable random melody:
 ```
 8.times do
  play rrand_i(50, 95)
- sleep 0.125
+ sleep 0.25
 end
 ```
 
@@ -95,7 +95,7 @@ stream of random values can sprout out and blossom. Let's try it:
 use_random_seed 0
 3.times do
   play rrand_i(50, 95)
-  sleep 0.125
+  sleep 0.25
 end
 ```
 
@@ -107,7 +107,7 @@ else. How about this:
 use_random_seed 1
 3.times do
   play rrand_i(50, 95)
-  sleep 0.125
+  sleep 0.25
 end
 ```
 
@@ -131,8 +131,8 @@ experiment live whilst it's playing:
 live_loop :random_riff do    
   use_random_seed 0
   8.times do
-    play rrand_i(50, 95), release: 0.1
-    sleep 0.125
+    play rrand_i(50, 95), release: 0.2
+    sleep 0.25
   end
 end
 ```
@@ -166,9 +166,9 @@ create a full piece.
 live_loop :random_riff do
   use_random_seed 10300
   use_synth :prophet
-  s = [0.125, 0.25, 0.5].choose
+  s = [0.25, 0.5, 1].choose
   8.times do
-    r = [0.125, 0.25, 1, 2].choose
+    r = [0.25, 0.5, 2, 4].choose
     n = (scale :e3, :minor).choose
     co = rrand(30, 100)
     play n, release: r, cutoff: co
@@ -181,7 +181,7 @@ live_loop :drums do
   16.times do
     r = rrand(0.5, 10)
     sample :drum_bass_hard, rate: r, amp: rand
-    sleep 0.125
+    sleep 0.25
   end
 end
 ```

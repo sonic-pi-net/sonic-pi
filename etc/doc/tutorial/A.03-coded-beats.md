@@ -47,14 +47,14 @@ introduced in this tutorial last month:
 ```
 live_loop :amen_break do
   sample :loop_amen
-  sleep 2
+  sleep 4
 end
 ```
 
 OK, so it is looping, but there's an annoying pause every time
-round. That is because we asked it to sleep for `2` beats and with
-the default BPM of 60 the `:loop_amen` sample only lasts for `1.753`
-beats. We therefore have a silence of `2 - 1.753 = 0.247` beats. Even
+round. That is because we asked it to sleep for `4` beats and with
+the default BPM of 120 the `:loop_amen` sample only lasts for `3.507`
+beats. We therefore have a silence of `4 - 3.507 = 0.493` beats. Even
 though it's short, it's still noticeable.
 
 To fix this issue we can use the `beat_stretch:` opt to ask Sonic Pi to
@@ -67,8 +67,8 @@ we just call them *opts* to keep things nice and simple.
 
 ```
 live_loop :amen_break do
-  sample :loop_amen, beat_stretch: 2
-  sleep 2
+  sample :loop_amen, beat_stretch: 4
+  sleep 4
 end  
 ```
 
@@ -84,20 +84,20 @@ throw in a `use_bpm` into your live loop:
 
 ```
 live_loop :amen_break do
-  use_bpm 30
-  sample :loop_amen, beat_stretch: 2
-  sleep 2
+  use_bpm 60
+  sample :loop_amen, beat_stretch: 4
+  sleep 4
 end 
 ```
 
 Whilst you're rapping over those slow beats, notice that we're still
-sleeping for 2 and our BPM is 30, yet everything is in time. The
+sleeping for 4 and our BPM is 60, yet everything is in time. The
 `beat_stretch` opt works with the current BPM to make sure everything just works. 
 
-Now, here's the fun part. Whilst the loop is still live, change the `30`
-in the `use_bpm 30` line to `50`. Woah, everything just got faster yet *kept
-in time*! Try going faster - up to 80, to 120, now go wild and punch in
-200!
+Now, here's the fun part. Whilst the loop is still live, change the `60`
+in the `use_bpm 60` line to `100`. Woah, everything just got faster yet *kept
+in time*! Try going faster - up to 160, to 240, now go wild and punch in
+400!
 
 
 ## Filtering
@@ -109,9 +109,9 @@ easily turn it on:
 
 ```
 live_loop :amen_break do
-  use_bpm 50
-  sample :loop_amen, beat_stretch: 2, cutoff: 70
-  sleep 2
+  use_bpm 100
+  sample :loop_amen, beat_stretch: 4, cutoff: 70
+  sleep 4
 end  
 ```
 
@@ -132,19 +132,19 @@ the sound up. Wrap the `sample` line with the FX code like this:
 
 ```
 live_loop :amen_break do
-  use_bpm 50
-  with_fx :slicer, phase: 0.25, wave: 0, mix: 1 do
-    sample :loop_amen, beat_stretch: 2, cutoff: 100
+  use_bpm 100
+  with_fx :slicer, phase: 0.5, wave: 0, mix: 1 do
+    sample :loop_amen, beat_stretch: 4, cutoff: 100
   end
-  sleep 2
+  sleep 4
 end
 ```
 
 Notice how the sound bounces up and down a little more. (You can hear
 the original sound without the FX by changing the `mix:` opt to `0`.)
 Now, try playing around with the `phase:` opt. This is the rate (in
-beats) of the slicing effect. A smaller value like `0.125` will slice
-faster and larger values like `0.5` will slice more slowly. Notice that
+beats) of the slicing effect. A smaller value like `0.25` will slice
+faster and larger values like `1` will slice more slowly. Notice that
 successively halving or doubling the `phase:` opts val tends to always
 sound good. Finally, change the `wave:` opt to one of 0, 1, or 2 and
 hear how it changes the sound. These are the various wave shapes. 0 is a

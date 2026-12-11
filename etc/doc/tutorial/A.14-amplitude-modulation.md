@@ -18,8 +18,8 @@ the deep growl of the following code which triggers the `:prophet`
 synth:
 
 ```
-synth :prophet, note: :e1, release: 8, cutoff: 70
-synth :prophet, note: :e1 + 4, release: 8, cutoff: 80
+synth :prophet, note: :e1, release: 16, cutoff: 70
+synth :prophet, note: :e1 + 4, release: 16, cutoff: 80
 ```
 
 Now, let's pipe it through the `:slicer` FX:
@@ -27,8 +27,8 @@ Now, let's pipe it through the `:slicer` FX:
 ```
 
 with_fx :slicer do
-  synth :prophet, note: :e1, release: 8, cutoff: 70
-  synth :prophet, note: :e1 + 4, release: 8, cutoff: 80
+  synth :prophet, note: :e1, release: 16, cutoff: 70
+  synth :prophet, note: :e1 + 4, release: 16, cutoff: 80
 end
 ```
 
@@ -36,13 +36,13 @@ Hear how the slicer acts like it's muting and unmuting the audio with a
 regular beat. Also, notice how the `:slicer` affects all the audio
 generated between the `do`/`end` blocks. You can control the speed at which
 it turns the audio on and off with the `phase:` opt which is short for
-phase duration. Its default value is `0.25` which means 4 times a second
-at the default BPM of 60. Let's make it faster:
+phase duration. Its default value is `0.25` which means 8 times a second
+at the default BPM of 120. Let's make it faster:
 
 ```
 with_fx :slicer, phase: 0.125 do
-  synth :prophet, note: :e1, release: 8, cutoff: 70
-  synth :prophet, note: :e1 + 4, release: 8, cutoff: 80
+  synth :prophet, note: :e1, release: 16, cutoff: 70
+  synth :prophet, note: :e1 + 4, release: 16, cutoff: 80
 end
 ```
 
@@ -74,9 +74,9 @@ code uses (co)sine as the control wave. Hear how the sound doesn't turn
 on and off abruptly but instead smoothly fades in and out:
 
 ```
-with_fx :slicer, phase: 0.5, wave: 3 do
-  synth :dsaw, note: :e3, release: 8, cutoff: 120
-  synth :dsaw, note: :e2, release: 8, cutoff: 100
+with_fx :slicer, phase: 1, wave: 3 do
+  synth :dsaw, note: :e3, release: 16, cutoff: 120
+  synth :dsaw, note: :e2, release: 16, cutoff: 100
 end
 ```
 
@@ -105,8 +105,8 @@ opts. You can use this alongside the sine wave setting to create a
 simple tremolo effect:
 
 ```
-with_fx :slicer, amp_min: 0.25, amp_max: 0.75, wave: 3, phase: 0.25 do
-  synth :saw, release: 8
+with_fx :slicer, amp_min: 0.25, amp_max: 0.75, wave: 3, phase: 0.5 do
+  synth :saw, release: 16
 end
 ```
 
@@ -123,10 +123,10 @@ either uses the selected control wave or keeps the amplitude off. Let's
 take a listen:
 
 ```
-with_fx :slicer, phase: 0.125, probability: 0.6  do
-  synth :tb303, note: :e1, cutoff_attack: 8, release: 8
-  synth :tb303, note: :e2, cutoff_attack: 4, release: 8
-  synth :tb303, note: :e3, cutoff_attack: 2, release: 8
+with_fx :slicer, phase: 0.25, probability: 0.6  do
+  synth :tb303, note: :e1, cutoff_attack: 16, release: 16
+  synth :tb303, note: :e2, cutoff_attack: 8, release: 16
+  synth :tb303, note: :e3, cutoff_attack: 4, release: 16
 end
 ```
 
@@ -148,10 +148,10 @@ the probability test fails from `0` to any other position with the
 `prob_pos:` opt:
 
 ```
-with_fx :slicer, phase: 0.125, probability: 0.6, prob_pos: 1  do
-  synth :tb303, note: :e1, cutoff_attack: 8, release: 8
-  synth :tb303, note: :e2, cutoff_attack: 4, release: 8
-  synth :tb303, note: :e3, cutoff_attack: 2, release: 8
+with_fx :slicer, phase: 0.25, probability: 0.6, prob_pos: 1  do
+  synth :tb303, note: :e1, cutoff_attack: 16, release: 16
+  synth :tb303, note: :e2, cutoff_attack: 8, release: 16
+  synth :tb303, note: :e3, cutoff_attack: 4, release: 16
 end
 ```
 
@@ -161,7 +161,7 @@ One really fun thing to do is to use `:slicer` to chop a drum beat in
 and out:
 
 ```
-with_fx :slicer, phase: 0.125 do
+with_fx :slicer, phase: 0.25 do
   sample :loop_mika
 end
 ```
@@ -198,21 +198,21 @@ changing it and make it into your own piece!
 ```
 live_loop :dark_mist do
   co = (line 70, 130, steps: 8).tick
-  with_fx :slicer, probability: 0.7, prob_pos: 1 do
-    synth :prophet, note: :e1, release: 8, cutoff: co
+  with_fx :slicer, phase: 0.5, probability: 0.7, prob_pos: 1 do
+    synth :prophet, note: :e1, release: 16, cutoff: co
   end
   
-  with_fx :slicer, phase: [0.125, 0.25].choose do
+  with_fx :slicer, phase: [0.25, 0.5].choose do
     sample :guit_em9, rate: 0.5
   end
-  sleep 8
+  sleep 16
 end
 
 live_loop :crashing_waves do
-  with_fx :slicer, wave: 0, phase: 0.25 do
+  with_fx :slicer, wave: 0, phase: 0.5 do
     sample :loop_mika, rate: 0.5
   end
-  sleep 16
+  sleep 32
 end
 ```
 

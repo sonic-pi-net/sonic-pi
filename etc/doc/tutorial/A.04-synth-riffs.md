@@ -27,8 +27,8 @@ synth:
 ```
 live_loop :timbre do
   use_synth (ring :tb303, :blade, :prophet, :saw, :beep, :tri).tick
-  play :e2, attack: 0, release: 0.5, cutoff: 100
-  sleep 0.5
+  play :e2, attack: 0, release: 1, cutoff: 100
+  sleep 1
 end
 ```
 
@@ -36,8 +36,8 @@ Take a look at the code. We're simply ticking through a ring of synth
 names (this will cycle through each of these in turn repeating the list
 over and over). We pass this synth name to the `use_synth` fn (function)
 which will change the `live_loop`'s current synth. We also play note
-`:e2` (E at the second octave), with a release time of 0.5 beats (half a
-second at the default BPM of 60) and with the `cutoff:` opt set to 100.
+`:e2` (E at the second octave), with a release time of 1 beat (half a
+second at the default BPM of 120) and with the `cutoff:` opt set to 100.
 
 Hear how the different synths have very different sounds even though
 they're all playing the same note. Now experiment and have a
@@ -72,8 +72,8 @@ create a ring with your notes in and tick through them:
 live_loop :riff do
   use_synth :prophet
   riff = (ring :e3, :e3, :r, :g3, :r, :r, :r, :a3)
-  play riff.tick, release: 0.5, cutoff: 80
-  sleep 0.25
+  play riff.tick, release: 1, cutoff: 80
+  sleep 0.5
 end
 ```
     
@@ -93,8 +93,8 @@ live_loop :random_riff do
   use_synth :dsaw
   use_random_seed 3
   notes = (scale :e3, :minor_pentatonic).shuffle
-  play notes.tick, release: 0.25, cutoff: 80
-  sleep 0.25
+  play notes.tick, release: 0.5, cutoff: 80
+  sleep 0.5
 end
 ```
 
@@ -143,8 +143,8 @@ live_loop :random_riff do
   use_random_seed 30
   notes = (scale :e3, :minor_pentatonic).shuffle
   16.times do
-    play notes.tick, release: 0.2, cutoff: 90 if one_in(2)
-    sleep 0.125
+    play notes.tick, release: 0.4, cutoff: 90 if one_in(2)
+    sleep 0.25
   end
 end
 ```
@@ -171,13 +171,13 @@ example. See you next time!
 ```
 live_loop :random_riff do
   #  uncomment to bring in:
-  #  synth :blade, note: :e4, release: 4, cutoff: 100, amp: 1.5
+  #  synth :blade, note: :e4, release: 8, cutoff: 100, amp: 1.5
   use_synth :dsaw
   use_random_seed 43
   notes = (scale :e3, :minor_pentatonic, num_octaves: 2).shuffle.take(8)
   8.times do
-    play notes.tick, release: rand(0.5), cutoff: rrand(60, 130) if one_in(2)
-    sleep 0.125
+    play notes.tick, release: rand(1), cutoff: rrand(60, 130) if one_in(2)
+    sleep 0.25
   end
 end
  
@@ -185,12 +185,12 @@ live_loop :drums do
   use_random_seed 500
   16.times do
     sample :bd_haus, rate: 2, cutoff: 110 if rand < 0.35
-    sleep 0.125
+    sleep 0.25
   end
 end
  
 live_loop :bd do
   sample :bd_haus, cutoff: 100, amp: 3
-  sleep 0.5
+  sleep 1
 end
 ```

@@ -45,8 +45,8 @@ create a live loop that does exactly that:
 use_synth :tb303
 live_loop :squelch do
   n = (ring :e1, :e2, :e3).tick
-  play n, release: 0.125, cutoff: 100, res: 0.8, wave: 0
-  sleep 0.125
+  play n, release: 0.25, cutoff: 100, res: 0.8, wave: 0
+  sleep 0.25
 end
 ```
 
@@ -72,7 +72,7 @@ Take a look at each line.
    and `wave:` which we'll discuss below.
    
 5. Line five is our `sleep` - we're asking the live loop to loop round
-   every `0.125`s or 8 times a second at the default BPM of 60.
+   every `0.25` beats or 8 times a second at the default BPM of 120.
    
 6. Line six is the `end` to the live loop. This just tells Sonic Pi
    where the end of the live loop is.
@@ -129,8 +129,8 @@ both of these envelopes. Let's take a look:
 use_synth :tb303
 with_fx :reverb, room: 1 do
   live_loop :space_scanner do
-    play :e1, cutoff: 100, release: 7, attack: 1, cutoff_attack: 4, cutoff_release: 4
-    sleep 8
+    play :e1, cutoff: 100, release: 14, attack: 2, cutoff_attack: 8, cutoff_release: 8
+    sleep 16
   end
 end
 ```
@@ -139,7 +139,7 @@ For each standard envelope opt, there's a `cutoff_` equivalent opt in
 the `:tb303` synth. So, to change the cutoff attack time we can use the
 `cutoff_attack:` opt. Copy the code above into an empty buffer and hit
 Run. You'll hear a strange sound warble in and out. Now start to play. Try
-changing the `cutoff_attack:` time to `1` and then `0.5`. Now try `8`.
+changing the `cutoff_attack:` time to `2` and then `1`. Now try `16`.
 
 Notice that I've passed everything through a `:reverb` FX for extra
 atmosphere - try other FX to see what works!
@@ -157,10 +157,10 @@ use_debug false
  
 with_fx :reverb, room: 0.8 do
   live_loop :space_scanner do
-    with_fx :slicer, phase: 0.25, amp: 1.5 do
+    with_fx :slicer, phase: 0.5, amp: 1.5 do
       co = (line 70, 130, steps: 8).tick
-      play :e1, cutoff: co, release: 7, attack: 1, cutoff_attack: 4, cutoff_release: 4
-      sleep 8
+      play :e1, cutoff: co, release: 14, attack: 2, cutoff_attack: 8, cutoff_release: 8
+      sleep 16
     end
   end
  
@@ -168,8 +168,8 @@ with_fx :reverb, room: 0.8 do
     use_random_seed 3000
     16.times do
       n = (ring :e1, :e2, :e3).tick
-      play n, release: 0.125, cutoff: rrand(70, 130), res: 0.9, wave: 1, amp: 0.8
-      sleep 0.125
+      play n, release: 0.25, cutoff: rrand(70, 130), res: 0.9, wave: 1, amp: 0.8
+      sleep 0.25
     end
   end
 end

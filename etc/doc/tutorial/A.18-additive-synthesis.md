@@ -98,11 +98,11 @@ a period of time.
 
 ```
 detune = 0.1
-synth :square, note: :e1, release: 2
-synth :square, note: :e1 + detune, amp: 2, release: 2
-synth :gnoise, release: 2, amp: 1, cutoff: 60
-synth :gnoise, release: 0.5, amp: 1, cutoff: 100
-synth :noise, release: 0.2, amp: 1, cutoff: 90
+synth :square, note: :e1, release: 4
+synth :square, note: :e1 + detune, amp: 2, release: 4
+synth :gnoise, release: 4, amp: 1, cutoff: 60
+synth :gnoise, release: 1, amp: 1, cutoff: 100
+synth :noise, release: 0.4, amp: 1, cutoff: 90
 ```
 
 In the example above I have mixed in a noisy percussive element to the
@@ -118,7 +118,7 @@ Let's combine all these techniques to see if we can use additive
 synthesis to re-create a basic bell sound. I've broken this example into
 four sections. Firstly we have the 'hit' section which is the initial
 onset part of the bell sound - so uses a short envelope (e.g. a
-`release:` of around `0.1`). Next we have the long ringing section in
+`release:` of around `0.2`). Next we have the long ringing section in
 which I'm using the pure sound of the sine wave. Notice that I'm often
 increasing the note by roughly `12` and `24` which are the number of
 notes in one and two octaves. I have also thrown in a couple of low sine
@@ -130,29 +130,29 @@ playing your own melody and also messing around with the contents of the
 ```
 define :bell do |n|
   # Triangle waves for the 'hit'
-  synth :tri, note: n - 12, release: 0.1
-  synth :tri, note: n + 0.1, release: 0.1
-  synth :tri, note: n - 0.1, release: 0.1
-  synth :tri, note: n, release: 0.2
+  synth :tri, note: n - 12, release: 0.2
+  synth :tri, note: n + 0.1, release: 0.2
+  synth :tri, note: n - 0.1, release: 0.2
+  synth :tri, note: n, release: 0.4
 
   # Sine waves for the 'ringing'
-  synth :sine, note: n + 24, release: 2
-  synth :sine, note: n + 24.1, release: 2
-  synth :sine, note: n + 24.2, release: 0.5
-  synth :sine, note: n + 11.8, release: 2
-  synth :sine, note: n, release: 2
+  synth :sine, note: n + 24, release: 4
+  synth :sine, note: n + 24.1, release: 4
+  synth :sine, note: n + 24.2, release: 1
+  synth :sine, note: n + 11.8, release: 4
+  synth :sine, note: n, release: 4
 
   # Low sine waves for the bass
-  synth :sine, note: n - 11.8, release: 2
-  synth :sine, note: n - 12, release: 2
+  synth :sine, note: n - 11.8, release: 4
+  synth :sine, note: n - 12, release: 4
 end
 
 # Play a melody with our new bell!
 bell :e3
-sleep 1
+sleep 2
 bell :c2
-sleep 1
+sleep 2
 bell :d3
-sleep 1
+sleep 2
 bell :g2
 ```

@@ -141,11 +141,11 @@ combine `rate:` and `rpitch:` opts:
 
 ```
 sample :ambi_choir, rate: 0.25, rpitch: 3
-sleep 3
+sleep 6
 sample :ambi_choir, rate: 0.25, rpitch: 5
-sleep 2
+sleep 4
 sample :ambi_choir, rate: 0.25, rpitch: 6
-sleep 1
+sleep 2
 sample :ambi_choir, rate: 0.25, rpitch: 1
 ```
     
@@ -163,7 +163,7 @@ wild sounds you can make.
 live_loop :beats do
   sample :guit_em9, rate: [0.25, 0.5, -1].choose, amp: 2
   sample :loop_garzul, rate: [0.5, 1].choose
-  sleep 8
+  sleep 16
 end
  
 live_loop :melody do
@@ -172,7 +172,7 @@ live_loop :melody do
     16.times do
       n = (scale 0, :minor_pentatonic).choose
       sample :bass_voxy_hit_c, rpitch: n + 4 + oct
-      sleep 0.125
+      sleep 0.25
     end
   end
 end
