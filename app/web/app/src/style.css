@@ -1396,7 +1396,7 @@ body.showcase #statusbar { display: none; }   /* the app framed as a picture (sh
   flex-shrink: 0;
   display: flex;
   gap: 16px;
-  padding: 3px 12px;
+  padding: 3px 68px 3px 12px;   /* its last words clear of the help panel's chevron (.divider-grip, 24px in and 36px wide), which sits half over the bar while the panel is shut */
   background: var(--StatusBar);
   color: var(--StatusBarText);
   font-size: var(--t-small);
@@ -2721,11 +2721,10 @@ html.pg-fullscreen .sn-stop { visibility: hidden; }   /* the nav's stop shows it
 @media (prefers-reduced-motion: reduce) { .licence-gate.licensed .licence-heart { animation: none; } }
 
 /* ── The plugin's resize grip (plugin-grip.js): the bottom right corner, three strokes across it as a window's has.
-   The status bar's last words make room for it ── */
+   The status bar's last words are clear of it, as they are of the help panel's chevron (#statusbar) ── */
 #plugin-grip { position: fixed; right: 0; bottom: 0; z-index: 900; width: 18px; height: 18px; cursor: nwse-resize; touch-action: none; opacity: 0.55;
   background: linear-gradient(135deg, transparent 0 46%, currentColor 46% 54%, transparent 54% 64%, currentColor 64% 72%, transparent 72% 82%, currentColor 82% 90%, transparent 90%); color: var(--Foreground, #fff); }
 #plugin-grip:hover, #plugin-grip.dragging { opacity: 1; }
-body.in-plugin #statusbar { padding-right: 22px; }
 /* About, in the plugin: no "Get the app", "Keep it free" or "Buy the plugin". Its reader is running Sonic Pi and has paid for it:
    they are not offered a download, nor asked for support */
 body.in-plugin #info-about .info-panels { display: none; }

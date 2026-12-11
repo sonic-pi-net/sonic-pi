@@ -396,8 +396,9 @@ const ENGINES = (process.env.CHECK_ENGINES ?? "chromium,webkit").split(",");
 const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
 // CHECK_ONLY=panes runs the panes' controls checks alone, CHECK_ONLY=docs the docs pane's (Insert dragged too),
 // CHECK_ONLY=cards the instrument cards', CHECK_ONLY=server the lost server's, CHECK_ONLY=reopen a plugin's window's
-// that reopens on a page of the site, and CHECK_ONLY=layout runs the layout checks below alone (the page at a
-// zoomed-in laptop's width, a phone's and a wide window's), without the rest of the run.
+// that reopens on a page of the site, CHECK_ONLY=corner the status bar's right end, and CHECK_ONLY=layout runs the
+// layout checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide window's), without the rest
+// of the run.
 const ONLY = process.env.CHECK_ONLY ?? "";
 // The app's page in a context of its own, booted, its welcome card already seen.
 const appPage = async (browser, opts) => {
@@ -1318,6 +1319,34 @@ const reopenChecks = async (browser) => {
   await rctx.close();
   await ctx.close();
 };
+// The status bar's right end, with the help panel shut: the chevron that brings the panel back sits on the bar's top
+// edge, half over it, and the version's words are clear of it (in a plugin, of its resize grip too), with the side
+// column there and hidden. They overlapped in the plugin (11 December 2026).
+const cornerChecks = async (browser) => {
+  for (const plugin of [false, true]) {
+    const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1100, height: 760 } });
+    ctx.setDefaultTimeout(HANG);
+    if (plugin) await asPlugin(ctx, "");
+    else await ctx.addInitScript(() => { try { localStorage.setItem("sp-help-seen", "true"); } catch {} });
+    const pg = await ctx.newPage();
+    await pg.goto(BASE + "code.html");
+    await pg.waitForFunction(() => !!window.sonicPi?.editor && !document.body.classList.contains("panel-open") && !!document.getElementById("status-version").textContent, null, { timeout: HANG }).catch(timedOut);
+    const where = plugin ? "in the plugin" : "on the web";
+    for (const side of ["there", "hidden"]) {
+      if (side === "hidden") { await pg.click("#side-grip"); await pg.waitForFunction(() => document.body.classList.contains("side-shut"), null, { timeout: HANG }).catch(timedOut); }
+      const at = await pg.evaluate(() => {
+        const box = (r) => r && { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+        const words = document.createRange();
+        words.selectNodeContents(document.getElementById("status-version"));
+        return { words: box(words.getBoundingClientRect()), chevron: box(document.getElementById("divider-grip").getBoundingClientRect()), resize: box(document.getElementById("plugin-grip")?.getBoundingClientRect()), bar: box(document.getElementById("statusbar").getBoundingClientRect()) };
+      });
+      const clear = (a, b) => !b || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+      const looked = at.words.right > at.words.left && at.chevron.right > at.chevron.left && at.chevron.bottom > at.bar.top && (!plugin || !!at.resize);
+      check(`the status bar's version is clear of the help panel's chevron ${where}, with the side column ${side}`, looked && clear(at.words, at.chevron) && clear(at.words, at.resize), JSON.stringify(at));
+    }
+    await ctx.close();
+  }
+};
 const cardChecks = async (browser) => {
   const { ctx, pg, errors } = await appPage(browser, { ...devices["iPhone 15"] });
   await openPane(pg, "docs");
@@ -1394,6 +1423,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (ONLY === "cards") { await cardChecks(browser); continue; }
     if (ONLY === "server") { await lostServerChecks(browser); continue; }
     if (ONLY === "reopen") { await reopenChecks(browser); continue; }
+    if (ONLY === "corner") { await cornerChecks(browser); continue; }
     // ── the app ──
     const page = await browser.newPage({ ...HTTPS, viewport: { width: 1400, height: 900 } });
     page.setDefaultTimeout(HANG);   // its clicks, gotos and locators wait on the one hang guard
@@ -5146,6 +5176,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await cardChecks(browser);
     await lostServerChecks(browser);
     await reopenChecks(browser);
+    await cornerChecks(browser);
   } finally {
     await browser.close();
   }
