@@ -15,6 +15,7 @@ import {
   deleteCharForward, deleteCharBackward, deleteGroupForward, deleteGroupBackward,
 } from "@codemirror/commands";
 import { bracketMatching, indentUnit } from "@codemirror/language";
+import { blockIndents, dedents } from "./indent.js";
 import { search, searchKeymap, highlightSelectionMatches, openSearchPanel, closeSearchPanel, findNext, findPrevious, SearchQuery, setSearchQuery, getSearchQuery } from "@codemirror/search";
 import { acceptCompletion, closeCompletion, completionKeymap, completionStatus, startCompletion, selectedCompletion } from "@codemirror/autocomplete";
 import { highlighting } from "./highlight.js";
@@ -79,37 +80,6 @@ const store = {
   remove: (k) => { try { localStorage.removeItem(k); } catch {} },
 };
 
-// ── Ruby block structure, for Enter and Alt+M ──────────────────────────────
-
-const stripLine = (text) => text
-  .replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""')
-  .replace(/#.*$/, "")
-  .trim();
-
-const OPENS_AT_START = /^(if|unless|while|until|case|def|begin|class|module|for)\b/;
-const OPENS_AT_END = /(\bdo\s*(\|[^|]*\|)?|\{\s*(\|[^|]*\|)?|=\s*(if|unless|case|begin)\b.*)$/;
-const DEDENTS = /^(end\b|\}|else\b|elsif\b|when\b|in\b|rescue\b|ensure\b)/;
-const CLOSES = /^(end\b|\})/;
-
-function opens(s) {
-  if (/^def\b.*\)\s*=\s*\S/.test(s) || /^def\s+\w+[?!]?\s*=\s*\S/.test(s)) return false; // endless def
-  const open = OPENS_AT_START.test(s) || OPENS_AT_END.test(s);
-  return open && !/\bend\s*$/.test(s.replace(/^end\b/, ""));
-}
-
-/** Block depth after each line; `indents[i]` is line i's own indent level. */
-export function blockIndents(lines) {
-  const indents = [];
-  let depth = 0;
-  for (const raw of lines) {
-    const s = stripLine(raw);
-    indents.push(Math.max(0, DEDENTS.test(s) ? depth - 1 : depth));
-    if (CLOSES.test(s)) depth = Math.max(0, depth - 1);
-    if (opens(s)) depth++;
-  }
-  return { indents, depth };
-}
-
 export function newlineAndIndent(view) {
   const { state } = view;
   const pos = state.selection.main.head;
@@ -119,7 +89,7 @@ export function newlineAndIndent(view) {
   lines.push(line.text.slice(0, pos - line.from));
   const { depth } = blockIndents(lines);
   const after = line.text.slice(pos - line.from);
-  const level = DEDENTS.test(stripLine(after)) ? Math.max(0, depth - 1) : depth;
+  const level = dedents(after) ? Math.max(0, depth - 1) : depth;
   const indent = "  ".repeat(level);
   view.dispatch({
     changes: { from: pos, to: pos + (after.match(/^\s*/)[0].length), insert: "\n" + indent },
