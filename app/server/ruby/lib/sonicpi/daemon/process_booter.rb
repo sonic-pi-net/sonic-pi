@@ -79,7 +79,7 @@ module SonicPi
         end
         @pid = @wait_thr.pid
         # What the process reads from its stdin before anything else: the
-        # engine's secret, for SuperSonic and for Spider. Closed after, so a
+        # engine's secret, and for Spider the token too. Closed after, so a
         # process that reads to the end of its stdin is not held; except for one
         # that stops when its stdin ends (@keep_stdin_open: SuperSonic), for which
         # closing it stops it (stop_by_closing_stdin). If the

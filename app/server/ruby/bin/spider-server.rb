@@ -137,14 +137,15 @@ scsynth_send_port = ARGV[4] ? ARGV[4].to_i : scsynth_port
 # server-osc-cues
 osc_cues_port = ARGV[5] ? ARGV[5].to_i : 4560
 
-token = ARGV[6] ? ARGV[6].to_i : 0
+# The daemon writes two lines to this process's stdin, a pipe only it holds
+# (lib/sonicpi/daemon/spider_booter.rb). Without both, Spider does not boot.
+#
+# The first is the engine's per-boot secret, which every connection to the
+# engine presents first.
+SonicPi::EngineConnection.secret = SonicPi::EngineSecret.from_hex(STDIN.gets.to_s.chomp)
 
-# The engine's per-boot secret, which every connection to it presents
-# first. The daemon writes it to this process's stdin, a pipe only it holds,
-# as it writes it to the engine's.
-if ARGV[7] == "--secret-on-stdin"
-  SonicPi::EngineConnection.secret = SonicPi::EngineSecret.from_hex(STDIN.gets.to_s.chomp)
-end
+# The second is the token every message to the API server below must carry.
+token = Integer(STDIN.gets)
 
 # Create a frozen map of the ports so that this can
 # essentially be treated as a global constant to the

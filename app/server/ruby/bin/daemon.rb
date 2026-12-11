@@ -32,6 +32,7 @@ require_relative "../lib/sonicpi/plugins"
 require_relative "../lib/sonicpi/daemon/kill_switch"
 require_relative "../lib/sonicpi/daemon/util"
 require_relative "../lib/sonicpi/daemon/process_booter"
+require_relative "../lib/sonicpi/daemon/spider_booter"
 require_relative "../lib/sonicpi/stall_monitor"
 
 
@@ -135,7 +136,8 @@ Thread::abort_on_exception = true
 #
 # token:                32 bit signed integer used as a token to authenticate
 #                       OSC messages.  All OSC messages sent from the GUI
-#                       must include this token as the first argument
+#                       must include this token as the first argument. Spider
+#                       is given it on its stdin.
 #
 # engine-secret:        SuperSonic's per-boot secret, 64 hex digits (32
 #                       bytes). The GUI presents it to attach the engine's
@@ -396,34 +398,6 @@ module SonicPi
         end
       end
     end
-
-    class SpiderBooter < ProcessBooter
-      def initialize(ports, token, engine_secret)
-        # RubyGems is not needed on the boot path (all deps are stdlib
-        # or vendored) and skipping it shaves several hundred ms off
-        # boot. Spider restores it before running any user code.
-        args = [
-          "--disable=gems",
-          "--enable-frozen-string-literal", "-E", "utf-8", "--yjit",
-          Paths.spider_server_path,
-          "-u",
-          ports["spider-listen-to-gui"],
-          ports["spider-send-to-gui"],
-          ports["scsynth"],
-          ports["scsynth-send"],
-          ports["osc-cues"],
-          token,
-          "--secret-on-stdin"
-        ]
-
-        # ProcessBooter boots in its initialize, so the stdin line is set first.
-        @stdin_line = SonicPi::EngineSecret.stdin_line(engine_secret)
-        # Spider's output is shown live in the GUI (OSC) and kept in spider.log;
-        # don't also mirror it into the daemon log.
-        super(Paths.ruby_path, args, Paths.spider_log_path, false, nil, false)
-      end
-    end
-
 
     class JackBooter < ProcessBooter
       def initialize
