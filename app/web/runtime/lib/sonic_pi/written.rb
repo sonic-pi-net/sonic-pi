@@ -18,6 +18,11 @@
 #     made last by shuffling a site's list (Array#shuffle is Sonic Pi's own; Ruby's other ways of making a list
 #     from a list are left as they are, and their lists have no place).
 #
+# A written string is a list of its characters ("x--x", as a pattern is often written): a plain string cannot carry
+# a note either, and can change, so it has its site as a plain list has. A ring of it (String#ring) is given the
+# place when it is that very string, still as it was written, and so is the list of its characters (String#chars).
+# Only a string that holds what is written in it, a character apiece (core.c written_sites says which).
+#
 # Sites are kept for the last KEPT runs (their live loops may play on); an older run's lists light nothing.
 # Live runs only (adapter.rb): a trace runs the program as it was written, and so does a run_code.
 module SonicPi
@@ -65,7 +70,10 @@ module SonicPi
           id = (@next += 1)
           ids << id
           @sites[id] = at.(start) << elements
-          marks << [start, 1, -len, "__w(#{id},"]          # where two open together, the outer first
+          # a string can be written hard against the word before it (puts"x"): the wrap is kept a word of its own
+          before = start > 0 ? code.getbyte(start - 1) : 32
+          word = before >= 128 || before.chr =~ /[A-Za-z0-9_?!]/
+          marks << [start, 1, -len, "#{' ' if word}__w(#{id},"]   # where two open together, the outer first
           marks << [start + len, 0, -start, ")"]           # where two close together, the inner first
         end
         out = +""
@@ -83,7 +91,7 @@ module SonicPi
         return v unless place
         if v.is_a?(SonicPi::Ring)
           v.__written!(place)
-        elsif v.is_a?(Array) && v.size == place[2].size   # an element apiece, as it is written
+        elsif (v.is_a?(Array) || v.is_a?(String)) && v.size == place[2].size   # an element apiece, as it is written
           disown(@latest[id])
           @latest[id] = v
           @copies[id] = v.dup

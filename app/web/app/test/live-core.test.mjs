@@ -414,6 +414,48 @@ test("a list that was not written out, or has changed since, says nothing", { sk
   assert.deepEqual(await looked(code, 0.5), [[16, "60"]]);
 });
 
+// A written string is a list of its characters: a ring of it, or of its chars, lights the character it gives where
+// the string is written, through a name or a function as a written list does.
+test("a written string read as a ring says which of its written characters it gave", { skip, timeout: 10000 }, async () => {
+  const code = [
+    "define :hit do |pattern|",
+    "  pattern.ring.tick == \"x\"",
+    "end",
+    "4.times do",
+    "  sample :bd_haus if hit \"x--x\"",
+    "  play 60 if '-x'.chars.ring.look == \"-\"",
+    "  sleep 0.25",
+    "end",
+  ].join("\n");
+  assert.deepEqual(await looked(code, 1.5), [[5, "x"], [6, "-"], [5, "-"], [6, "x"], [5, "-"], [6, "-"], [5, "x"], [6, "x"]]);
+  // a string written hard against the word before it
+  assert.deepEqual(await looked("define :hit do |pattern|\n  pattern.ring.tick == \"x\"\nend\nplay 60 if hit\"x-\"\nplay 62 if\"-x\".ring.look", 0.5), [[4, "x"], [5, "-"]]);
+});
+
+test("a string that is not its characters as written, or has changed since, says nothing", { skip, timeout: 10000 }, async () => {
+  const code = [
+    "play 60 if \"x\\t-\".ring.tick(:a) == \"x\"",          // an escape: two characters written for one
+    "play 60 if \"x#{1}-\".ring.tick(:b) == \"x\"",        // worked out
+    "play 60 if (\"x-\" \"-x\").ring.tick(:c) == \"x\"",    // two strings written side by side, made into one
+    "s = \"x-\"",
+    "s << \"x\"",                                          // changed since it was written
+    "play 60 if s.ring.tick(:d) == \"x\"",
+    "play 60 if \"x-\".shuffle.ring.tick(:e) == \"x\"",     // a new string
+    "play 60 if \"x-\".upcase.ring.tick(:f) == \"X\"",      // a new string
+    "t = <<~TEXT",
+    "  x-",
+    "TEXT",
+    "play 60 if t.ring.tick(:g) == \"x\"",                 // a heredoc's text
+    "case \"x-\"",
+    "in \"x-\" then play 62",                              // a pattern is left as it is written
+    "end",
+    "play 60 if \"é-\".ring.tick(:h) == \"-\"",             // the runtime's strings are bytes: three here, for two written
+    "play 60 if \"x\".ring.tick(:i) == \"x\"",              // one character: nothing to step through
+    "play 60 if \"x-\".ring.tick(:own) == \"x\"",           // a ring of a written string: its place
+  ].join("\n");
+  assert.deepEqual(await looked(code, 0.5), [[18, "x"]]);
+});
+
 // A ring or list made by only moving another's elements about (reverse, shuffle, stretch) keeps the place, and
 // knows which written element each of its own is: the one that sounds lights, wherever it was moved to.
 test("a rearranged list lights the written element each of its own came from", { skip, timeout: 10000 }, async () => {

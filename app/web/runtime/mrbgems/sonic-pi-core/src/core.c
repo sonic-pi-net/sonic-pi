@@ -122,13 +122,70 @@ static mrb_value syntax_at(mrb_state *mrb, mrb_value self) {
    knit(..) and bools(..) call with its brackets (the reader has already made (ring 1, 2) into ring(1, 2)), in the
    order the parser meets them, [start, length, n, then a start and a length for each of its n elements, ...], all
    in bytes. The compiler's own parser says, so a list is never mistaken for an index (a[0]), a string or a comment,
-   and an element is whatever the parser took as one. Empty for a program that does not parse: compiling it says why. */
+   and an element is whatever the parser took as one. Empty for a program that does not parse: compiling it says why.
+
+   A string is a written list of its characters, in the same form, when it is in one pair of ' or " quotes and each
+   character it holds is that character written (no escape, nothing worked out inside it), and it has from two
+   characters to WRITTEN_STRING_MOST. Not one of two strings written side by side, which make one string between
+   them, and not one in a pattern (in "x"), where only what is written can stand. Its elements are its characters
+   as UTF-8 has them; a runtime whose strings are bytes finds more elements in a string with a character past ASCII
+   than are written, and gives that string no place (written.rb made). */
+#define WRITTEN_STRING_MOST 256   /* characters: a pattern to step through, not a text */
 struct written_walk { mrb_state *mrb; mrb_value out; const uint8_t *src; };
+
+static pm_visit_result_t written_visit(const pm_node_t *node, void *data);
+
+/* the bytes of the UTF-8 character that starts with `lead`, 0 for a byte that starts none */
+static uint32_t utf8_bytes(uint8_t lead) {
+  return lead < 0x80 ? 1 : lead < 0xc2 ? 0 : lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : lead < 0xf5 ? 4 : 0;
+}
+
+static void written_string(struct written_walk *w, const pm_string_node_t *s) {
+  const uint8_t *open = w->src + s->opening_loc.start;
+  uint32_t start = s->content_loc.start, len = s->content_loc.length;
+  if (s->opening_loc.length != 1 || (*open != '"' && *open != '\'') || s->closing_loc.length != 1) return;
+  if (pm_string_length(&s->unescaped) != len || memcmp(pm_string_source(&s->unescaped), w->src + start, len) != 0) return;
+  uint32_t n = 0;
+  for (uint32_t i = 0; i < len; n++) {
+    uint32_t b = utf8_bytes(w->src[start + i]);
+    if (b == 0 || i + b > len) return;
+    for (uint32_t k = 1; k < b; k++) if ((w->src[start + i + k] & 0xc0) != 0x80) return;
+    i += b;
+  }
+  if (n < 2 || n > WRITTEN_STRING_MOST) return;
+  mrb_ary_push(w->mrb, w->out, mrb_fixnum_value(s->base.location.start));
+  mrb_ary_push(w->mrb, w->out, mrb_fixnum_value(s->base.location.length));
+  mrb_ary_push(w->mrb, w->out, mrb_fixnum_value((mrb_int)n));
+  for (uint32_t i = 0; i < len;) {
+    uint32_t b = utf8_bytes(w->src[start + i]);
+    mrb_ary_push(w->mrb, w->out, mrb_fixnum_value(start + i));
+    mrb_ary_push(w->mrb, w->out, mrb_fixnum_value(b));
+    i += b;
+  }
+}
 
 static pm_visit_result_t written_visit(const pm_node_t *node, void *data) {
   struct written_walk *w = (struct written_walk *)data;
   const pm_node_list_t *elements = NULL;
-  if (PM_NODE_TYPE_P(node, PM_ARRAY_NODE)) {
+  if (PM_NODE_TYPE_P(node, PM_STRING_NODE)) {
+    written_string(w, (const pm_string_node_t *)node);
+  } else if (PM_NODE_TYPE_P(node, PM_INTERPOLATED_STRING_NODE)) {
+    /* its strings are parts of one string; what is worked out between them is walked as any code is */
+    const pm_node_list_t *parts = &((const pm_interpolated_string_node_t *)node)->parts;
+    for (size_t i = 0; i < parts->size; i++)
+      if (!PM_NODE_TYPE_P(parts->nodes[i], PM_STRING_NODE)) pm_visit_node(parts->nodes[i], written_visit, w);
+    return PM_VISIT_SKIP;
+  } else if (PM_NODE_TYPE_P(node, PM_IN_NODE)) {
+    const pm_in_node_t *in = (const pm_in_node_t *)node;
+    if (in->statements) pm_visit_node((const pm_node_t *)in->statements, written_visit, w);
+    return PM_VISIT_SKIP;
+  } else if (PM_NODE_TYPE_P(node, PM_MATCH_REQUIRED_NODE)) {
+    pm_visit_node(((const pm_match_required_node_t *)node)->value, written_visit, w);
+    return PM_VISIT_SKIP;
+  } else if (PM_NODE_TYPE_P(node, PM_MATCH_PREDICATE_NODE)) {
+    pm_visit_node(((const pm_match_predicate_node_t *)node)->value, written_visit, w);
+    return PM_VISIT_SKIP;
+  } else if (PM_NODE_TYPE_P(node, PM_ARRAY_NODE)) {
     const pm_array_node_t *list = (const pm_array_node_t *)node;
     if (list->opening_loc.length > 0) elements = &list->elements;   /* a = 1, 2 is a list with no brackets */
   } else if (PM_NODE_TYPE_P(node, PM_CALL_NODE)) {

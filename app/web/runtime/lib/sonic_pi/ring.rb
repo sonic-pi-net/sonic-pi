@@ -250,8 +250,16 @@ end
 
 # Sonic Pi's String: a ring of its characters (how patterns like "x--x" tick), and a shuffle.
 class String
-  def ring = SonicPi::Ring.new(chars)
-  def shuffle = chars.shuffle.join
+  # with its origin, when it was written out and is as it was (written.rb): a ring of its characters, each where
+  # it is written. Its characters as a list keep the origin too, as a written list shuffled does.
+  def ring = SonicPi::Ring.new(__plain_chars, SonicPi::Written.of(self))
+  alias_method :__plain_chars, :chars
+  def chars
+    return __plain_chars unless SonicPi::Written.of(self)
+    list = __plain_chars
+    SonicPi::Written.moved(self, list, (0...list.size).to_a)
+  end
+  def shuffle = __plain_chars.shuffle.join
 end
 
 # And its Symbol, as native's core.rb has it: shuffled as its name is (Sonic
