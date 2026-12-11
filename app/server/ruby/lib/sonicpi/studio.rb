@@ -1015,6 +1015,11 @@ module SonicPi
       log_message "Studio scsynth state nuked"
     end
 
+    # True once the studio's first build has finished.
+    def built?
+      @built
+    end
+
     # Rebuild everything after a cold swap. Force-replaces @reboot_mutex
     # after 15s if a previous reinit is stuck — safe only because the
     # mutex is private to this method.

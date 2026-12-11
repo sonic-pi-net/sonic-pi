@@ -58,7 +58,7 @@ module SonicPi
     end
 
     # Starts the studio's first build when Sonic Pi starts. Unlike setup!, it
-    # halts nothing (no jobs are running yet) and doesn't wait for the quiet
+    # halts nothing (init.rb may be running) and doesn't wait for the quiet
     # period (no swap is under way).
     def boot!
       @log.call("building the studio")

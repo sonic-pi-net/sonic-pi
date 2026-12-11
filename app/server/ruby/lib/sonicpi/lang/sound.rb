@@ -211,15 +211,16 @@ module SonicPi
       # the bundles already scheduled ahead are dropped, at once — the rebuild
       # (below) waits for the swap to settle.
       def __cold_swap_halt!
-        __stop_jobs
+        __stop_jobs_for_cold_swap
         @mod_sound_studio.server.clear_schedule
       end
 
-      # Stop jobs, then rebuild Studio after SuperSonic cold swap
+      # Stop jobs, then build Studio: the first time, or again after a
+      # SuperSonic cold swap
       def __cold_swap_reinit!
         STDOUT.puts "Spider - cold swap reinit starting"
         STDOUT.flush
-        __stop_jobs
+        __stop_jobs_for_cold_swap
         # __nuke_job_scsynth_state! fires no node callbacks, so the per-synth
         # on_destroyed teardown won't run; engine subs survive but point at
         # stale busses. Clear them explicitly.
@@ -238,6 +239,13 @@ module SonicPi
         STDOUT.puts "Spider - cold swap reinit #{ok ? 'complete' : 'INCOMPLETE (no mixer group)'}"
         STDOUT.flush
         ok
+      end
+
+      # Until the studio's first build has finished, jobs carry on: init.rb
+      # has already started, and with no audio device other runs may have too.
+      # Their sounds wait for the build.
+      def __stop_jobs_for_cold_swap
+        __stop_jobs if @mod_sound_studio.built?
       end
 
       # Why the engine would not open (peer, channel), and what to do about it.

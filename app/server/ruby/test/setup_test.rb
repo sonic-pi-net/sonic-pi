@@ -64,6 +64,7 @@ module SonicPi
     def link_audio_channels(*); []; end
     def link_audio_input_remove!(*); end
     def link_audio_inputs_clear!(*); end
+    def reattach_clock_reader!(*); end
   end
 
   class MockOscAPI
