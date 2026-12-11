@@ -4138,6 +4138,72 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           await p.close();
         }
 
+        // plugin-news.html (app/src/news.js), with p.route() answering POST /plugin/news in place of the shop. Checks the
+        // first POST, that the fragment is removed from the address, ticking and unticking the checkbox, the redirect
+        // to the home page with no valid link, and the error messages when the first request fails.
+        const NEWS_LINK = "n=SP-ABCDE-12345&s=" + "sZ8_w-".repeat(7) + "Q";
+        const newsPage = async (hash, answers) => {
+          const p = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+          p.setDefaultTimeout(HANG);
+          const posts = [];
+          await p.route(/\/plugin\/news$/, async (r) => {
+            const req = r.request();
+            posts.push({ method: req.method(), type: req.headers()["content-type"], body: req.postData() });
+            const answer = answers[Math.min(posts.length, answers.length) - 1];
+            await r.fulfill({ status: answer.status, contentType: "application/json", body: JSON.stringify(answer.body ?? {}) }).catch(() => {});
+          });
+          await p.goto(BASE + "plugin-news.html" + hash);
+          return { p, posts };
+        };
+        const newsState = (p) => p.evaluate(() => {
+          const shown = (sel) => { const e = document.querySelector(sel); return !!e && e.getClientRects().length > 0; };
+          return { choice: shown(".news-choice"), box: shown(".news-box"), greeting: shown(".news-greeting"), checked: document.querySelector(".news-box").checked, status: document.querySelector(".news-status").textContent,
+            labelText: document.querySelector(".news-question").textContent.replace(/\s+/g, " ").trim(), address: location.pathname.split("/").pop() + location.search + location.hash };
+        });
+        const statusIs = (p, text) => p.waitForFunction((t) => document.querySelector(".news-status").textContent === t, text, { timeout: HANG }).catch(timedOut);
+        {
+          const { p, posts } = await newsPage("#" + NEWS_LINK, [{ status: 200, body: { wants: false } }, { status: 200, body: { wants: true } }, { status: 200, body: { wants: false } }]);
+          await p.waitForSelector(".news-box", { state: "visible", timeout: HANG }).catch(timedOut);
+          const opened = await newsState(p), postsOnLoad = posts.length;
+          await p.check(".news-box");
+          await statusIs(p, "Saved. We'll email you when a new version is released.");
+          const ticked = await newsState(p);
+          await p.uncheck(".news-box");
+          await statusIs(p, "Saved. We won't email you about new versions.");
+          const unticked = await newsState(p);
+          const encoded = encodeURIComponent(opened.labelText);
+          check("plugin-news.html with a valid link and no name from the shop: one POST with only n and s, the checkbox is shown unticked with no greeting, and the fragment is removed from the address",
+            postsOnLoad === 1 && posts[0].method === "POST" && posts[0].type === "application/x-www-form-urlencoded" && posts[0].body === NEWS_LINK &&
+            opened.choice && opened.box && !opened.checked && !opened.greeting && opened.status === "" && opened.address === "plugin-news.html", JSON.stringify({ opened, posts: posts.slice(0, 1) }));
+          check("plugin-news.html: ticking the checkbox POSTs wants=yes with the label text, unticking POSTs wants=no, and the status line confirms each",
+            posts.length === 3 && opened.labelText === "Notify me by email when new versions are released." && posts[1].body === `${NEWS_LINK}&wants=yes&asked=${encoded}` && posts[2].body === `${NEWS_LINK}&wants=no&asked=${encoded}` &&
+            ticked.checked && !unticked.checked, JSON.stringify({ ticked, unticked, posts }));
+          await p.close();
+        }
+        {
+          const { p } = await newsPage("#" + NEWS_LINK, [{ status: 200, body: { wants: true, name: "Ada <b>Lovelace</b>" } }]);
+          await p.waitForSelector(".news-box", { state: "visible", timeout: HANG }).catch(timedOut);
+          const s = await newsState(p);
+          const greeting = await p.evaluate(() => { const g = document.querySelector(".news-greeting"); return { shown: g.getClientRects().length > 0, text: g.textContent.replace(/\s+/g, " ").trim(), tags: g.querySelectorAll("b").length }; });
+          check("plugin-news.html when the shop returns wants: true and a name: the checkbox is shown ticked, and the greeting shows the name as text", s.choice && s.box && s.checked && greeting.shown && greeting.text === "Hi Ada <b>Lovelace</b>," && greeting.tags === 0, JSON.stringify({ s, greeting }));
+          await p.close();
+        }
+        for (const [what, hash, answers, expectedPosts] of [["with no link", "", [{ status: 200, body: { wants: false } }], 0], ["with a link the shop answers 404 to", "#" + NEWS_LINK, [{ status: 404 }], 1],
+          ["with a malformed link", "#n=SP-ABCDE-12345&s=short", [{ status: 200, body: { wants: false } }], 0]]) {
+          const { p, posts } = await newsPage(hash, answers);
+          await p.waitForFunction(() => !/plugin-news/.test(location.pathname), null, { timeout: HANG }).catch(timedOut);
+          const at = await p.evaluate(() => ({ file: location.pathname.split("/").pop(), hash: location.hash, news: !!document.querySelector("#news")?.getClientRects().length }));
+          check(`plugin-news.html opened ${what}: redirects to the home page`, (at.file === "" || at.file === "index.html") && at.hash === "" && !at.news && posts.length === expectedPosts, JSON.stringify({ at, posts: posts.length }));
+          await p.close();
+        }
+        for (const [what, status, words] of [["502", 502, /^Sorry, there was an issue\. Please open the link in your email again later, or email support@sonic-pi\.net$/], ["429", 429, /Please wait a minute and open the link in your email again\.$/]]) {
+          const { p } = await newsPage("#" + NEWS_LINK, [{ status }]);
+          await p.waitForFunction(() => document.querySelector(".news-status").textContent !== "", null, { timeout: HANG }).catch(timedOut);
+          const s = await newsState(p);
+          check(`plugin-news.html when the first request fails (${what}): shows the error message and no checkbox`, s.choice && words.test(s.status) && !s.box, JSON.stringify(s));
+          await p.close();
+        }
+
         // The plugin page's Support, for someone who has the plugin: the licence page, the forum and where to write.
         // The forum's link is its public Plugin section: the Plugin Lounge's own address is "not found" to anyone who
         // is not a member and logged in, so the Lounge is named and nothing on the page links to it.

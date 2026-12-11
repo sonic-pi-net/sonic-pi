@@ -1,0 +1,25 @@
+    <div class="wrapper style1 first">
+      <article class="container small thanks news" id="news" data-title="Release news" data-icon="mail">
+        <header>
+          <h1 class="sec-title">Sonic Pi Plugin release news</h1>
+        </header>
+
+        <!-- Opt in to or out of release emails. app/src/news.js shows this panel after the shop returns the current
+             choice for the licence in the URL fragment, and redirects to the home page if there is no valid
+             fragment. Each change of the checkbox is saved straight away. The text of .news-question is sent to the
+             shop with each change and stored as the consent record. It is the same sentence as the checkbox at the
+             Polar checkout (NEWS_TICKED in the shop's settings), so keep the two the same. -->
+        <div class="news-choice thanks-licence-panel" hidden>
+          {{icon mail class="news-icon"}}
+          <!-- shown when the shop returns the name on the licence -->
+          <p class="news-greeting" hidden>Hi <span class="news-name"></span>,</p>
+          <label class="news-label">
+            <input class="news-box" type="checkbox">
+            <span class="news-question">Notify me by email when new versions are released.</span>
+          </label>
+          <p class="news-status" role="status"></p>
+        </div>
+
+        <p class="thanks-back"><a class="button medium quiet" href="plugin.html">Back to the plugin page</a></p>
+      </article>
+    </div>

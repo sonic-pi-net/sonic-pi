@@ -1042,7 +1042,8 @@ iframe {
 }
 /* what the form gives way to once sent: the same panel, its words in the middle: where the letter is going, what to
    do if it does not come, and a way to try another address */
-.again > .again-sent {
+.again > .again-sent,
+.news > .news-choice {
   box-sizing: border-box;
   max-width: var(--measure);
   margin-block: 1.8em 0;
@@ -1050,7 +1051,8 @@ iframe {
   padding: 2em 1.6em 1.9em;
   text-align: center;
 }
-.again-sent-icon {
+.again-sent-icon,
+.news-icon {
   width: 3rem;
   height: 3rem;
   color: var(--HighlightedBackground);
@@ -1058,7 +1060,8 @@ iframe {
 .again .again-sent h2 {
   margin: 0.3em 0 0.6em;
 }
-.again .again-sent p {
+.again .again-sent p,
+.news .news-choice p {
   max-width: 31em;
   margin: 0 auto 0.8em;
   color: var(--Foreground);
@@ -1071,6 +1074,96 @@ iframe {
 .again .again-sent .button.again-other {
   margin-top: 0.7em;
   padding: 0.6em 1.2em;
+}
+/* plugin-news.html (app/src/news.js): the same centred panel as .again-sent, holding an icon, a greeting, one checkbox
+   row and a status line. */
+.news .news-icon {
+  display: block;
+  margin: 0 auto;
+}
+.news .news-choice .news-greeting {
+  margin: 0.5em auto 0;
+  color: var(--WindowForeground);
+  font-size: 1.6em;
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+  overflow-wrap: anywhere;   /* a long licence name wraps inside the panel */
+}
+/* The checkbox row is one control: the whole row is the label, with the same edge and ground as the licence page's
+   address field (.again-email). The edge takes the accent colour while the box is ticked. */
+.news .news-label {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.75em;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin-top: 1.3em;
+  padding: 0.8em 1.15em 0.8em 0.9em;
+  border: 2px solid var(--Button);
+  border-radius: var(--r-s);
+  background: var(--Background);
+  color: var(--WindowForeground);
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease-out;
+}
+.news .news-label:has(.news-box:checked) {
+  border-color: var(--HighlightedBackground);
+}
+@media (hover: hover) {
+  .news .news-label:not(:has(.news-box:checked)):hover {
+    border-color: var(--HoverButton);
+  }
+}
+.news .news-label:has(.news-box:focus-visible) {
+  outline: 2px solid var(--HoverButton);
+  outline-offset: 2px;
+}
+.news .news-label:has(.news-box:disabled) {
+  cursor: default;
+  opacity: 0.6;
+}
+.news .news-label[hidden] {
+  display: none;
+}
+/* Drawn here, not by the browser: WebKit ignores width and height on a native checkbox. The tick is an SVG
+   background, white on the accent colour. */
+.news .news-box {
+  flex: none;
+  box-sizing: border-box;
+  width: 1.5em;
+  height: 1.5em;
+  margin: 0;
+  font: inherit;   /* so the ems above are the label's, not the input's default 13px */
+  border: 2px solid var(--Button);
+  border-radius: var(--r-s);
+  background: var(--Background) center / 80% no-repeat;
+  appearance: none;
+  cursor: inherit;
+  outline: none;   /* the row shows the focus ring */
+  transition: background-color 0.15s ease-out, border-color 0.15s ease-out;
+}
+.news .news-box:checked {
+  border-color: var(--HighlightedBackground);
+  background-color: var(--HighlightedBackground);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+}
+/* The status line keeps its height when empty, so the panel does not jump when "Saved." appears. */
+.news .news-choice .news-status {
+  min-height: 1.5em;
+  margin: 0.9em auto 0;
+  font-size: 0.9em;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+@media (prefers-reduced-motion: reduce) {
+  .news .news-label,
+  .news .news-box {
+    transition: none;
+  }
 }
 /* a quiet button: unfilled, the grey edge and the text's colour, the hover's colour under the pointer. For a page's
    lesser ways on, so its one filled button is the thing to press (Send on the licence page, Buy on the plugin's) */

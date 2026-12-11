@@ -15,6 +15,7 @@
 import { mountExamples, mountSnippets, mountMidiKeys, mountWays, mountSeedDial, mountShowcase } from "./site.js";
 import { mountThanksLicence } from "./thanks.js";
 import { mountAgain } from "./again.js";
+import { mountNews } from "./news.js";
 import { createSubmenu } from "./ui/submenu.js";
 import { createFlip } from "./ui/flip.js";
 import { themedIcon } from "./themed-icon.js";
@@ -205,6 +206,8 @@ export function createInfo(card, hooks) {
     for (const m of page.querySelectorAll(".thanks-licence")) mountThanksLicence(m);
     // a buyer asking for their licence email again (the plugin's "Your licence" page)
     for (const m of page.querySelectorAll(".again-form")) mountAgain(m);
+    // the opt-in panel on plugin-news.html (release emails for plugin buyers)
+    for (const m of page.querySelectorAll(".news-choice")) mountNews(m);
     // several programs in one card, one chosen at a time (the plugin page's)
     for (const m of page.querySelectorAll(".sp-ways:not(.midi-keys, .seed-dial)")) p.mounts.push(mountWays(m, cardHooks, host, document).deck);
     // and with a dial that sets the chosen program's random seed (the plugin page's)
