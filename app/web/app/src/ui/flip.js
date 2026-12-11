@@ -55,7 +55,12 @@ export function createFlip(track, { levels, card, title, onChange = null, onJump
   // once the column is still, the card it came to rest on is the one on show; where it rests is the browser's snap
   // alone (a correction of ours, run when a flick pauses mid-glide, would pull against the momentum: an overshoot and back)
   let still = 0;
-  function settle() { if (on()) paint(front()); }
+  // The column's width as it was when the front card was last put at the top (the ResizeObserver below). While the
+  // column's width differs from it, a scroll is the browser moving the column for a new layout (WebKit sends that
+  // scroll before the ResizeObserver's callback), and the card nearest the top is not the one that was on show.
+  let width = 0;
+  const resized = () => track.clientWidth !== width;
+  function settle() { if (on() && !resized()) paint(front()); }
   // how far down the column has turned, in cards: a fraction as a scroll moves it, so the line follows the finger
   function turned() {
     const a = card(keys[0]), b = card(keys[1]);
@@ -66,7 +71,7 @@ export function createFlip(track, { levels, card, title, onChange = null, onJump
   let raf = 0;
   track.addEventListener("scroll", () => {
     clearTimeout(still); still = setTimeout(settle, 180);   // no scrollend in every Safari: quiet for a moment is still
-    if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (on()) { pb.fill(turned()); paint(front()); } });
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (on() && !resized()) { pb.fill(turned()); paint(front()); } });
   }, { passive: true });
   track.addEventListener("scrollend", () => { clearTimeout(still); settle(); });
 
@@ -132,9 +137,8 @@ export function createFlip(track, { levels, card, title, onChange = null, onJump
   // keep: re-placing on it, mid-change, would measure the wrong card. The placing waits for the next frame: done in the
   // observer's own delivery it changes the layout the observers are still being told about (a page swapped in moves
   // the column's width twice in one frame, its list and then its scrollbar arriving)
-  let width = 0;
   new ResizeObserver(() => requestAnimationFrame(() => {
-    if (track.clientWidth === width) return;
+    if (!resized()) return;
     width = track.clientWidth;
     if (on()) { const i = at < 0 ? 0 : at; at = -1; place(keys[i], false); }
   })).observe(track);

@@ -4558,6 +4558,35 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         await wr.close();
       }
 
+      {
+        // A change of the page's width (the plugin's zoom: Cmd + and Cmd -) keeps the same example at the top of the
+        // Examples column (flip.js). Going from 880 to 733 wide removes the list beside the cards and makes every card
+        // shorter. WebKit then moves the column's scroll and sends a scroll event before the ResizeObserver's callback
+        // runs: with that scroll taken as the user's, the column went from the seventh card to the ninth.
+        const zm = await browser.newPage({ ...HTTPS, viewport: { width: 880, height: 608 } });
+        zm.setDefaultTimeout(HANG);
+        await zm.goto(BASE + "code.html#examples");
+        // the front card's place in the column once it is at the column's top, and the column's width then.
+        // nth: wait for that card. not: wait for a width other than this one.
+        const frontAtTop = ({ nth, not }) => {
+          const t = document.querySelector(".qs-levels.flip"), c = t?.querySelector(".qs-card.flip-front");
+          if (!c || t.clientWidth === not) return false;
+          const cards = [...t.querySelectorAll(".qs-card")];
+          if (nth !== undefined && cards.indexOf(c) !== nth) return false;
+          const off = c.getBoundingClientRect().top - t.getBoundingClientRect().top - parseFloat(getComputedStyle(t).paddingTop);
+          return Math.abs(off) < 2 && { nth: cards.indexOf(c), width: t.clientWidth };
+        };
+        const shown = (want) => zm.waitForFunction(frontAtTop, want, { timeout: HANG }).then((h) => h.jsonValue(), (e) => { timedOut(e); return null; });
+        const zoomed = { start: await shown({ nth: 0 }) };
+        await zm.locator(".qs-levels.flip").focus();
+        for (let nth = 1; nth <= 6; nth++) { await zm.keyboard.press("ArrowDown"); zoomed.stepped = await shown({ nth }); }
+        await zm.setViewportSize({ width: 733, height: 507 });
+        zoomed.after = await shown({ not: zoomed.stepped?.width });
+        check("the Examples column keeps the same card at its top when the page's width changes",
+          zoomed.stepped?.nth === 6 && zoomed.after?.nth === 6 && zoomed.after.width !== zoomed.stepped.width, JSON.stringify(zoomed));
+        await zm.close();
+      }
+
       const site = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
       site.setDefaultTimeout(HANG);
       const siteErrors = [];
