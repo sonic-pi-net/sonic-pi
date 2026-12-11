@@ -19,8 +19,8 @@ test("setsOwnTempo() is true for a tempo the program names, and false for the ho
 });
 
 test("every example on the site takes the tempo it is played at", () => {
-  const { sets } = JSON.parse(fs.readFileSync(path.join(WEB, "site/data/example-cards.json"), "utf8"));
-  const examples = sets.flatMap((s) => s.examples);
+  const { own, sets } = JSON.parse(fs.readFileSync(path.join(WEB, "site/data/example-cards.json"), "utf8"));
+  const examples = [...own, ...sets.flatMap((s) => s.examples)];   // own: the home page's card
   assert.ok(examples.length > 0, "there are examples");
   for (const e of examples) assert.equal(setsOwnTempo(e.code), false, `${e.title} sets no tempo`);
 });

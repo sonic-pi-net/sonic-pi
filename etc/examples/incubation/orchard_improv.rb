@@ -14,7 +14,7 @@ pent = [#:B1, :Cs2, :Ds2,
 use_synth :tri
 with_fx :reverb, rate: 0.2 do
   i = 15
-  t = 0.28
+  t = 0.56
   stack = []
   100.times do
     mode = rrand_i(0,2)
@@ -32,7 +32,7 @@ with_fx :reverb, rate: 0.2 do
         notes.push(i+2) if rrand_i(0,6) == 3 && (i+2 < pent.length)
         notes.push(i-2) if rrand_i(0,6) == 3 && (i-2 >= 0)
         notes.each do |note|
-          play pent[note]
+          play pent[note], release: 2
         end
         sleep tp
         i = (i + direction).abs
@@ -46,7 +46,7 @@ with_fx :reverb, rate: 0.2 do
         stack.last.each do |notes, tp|
           notes.each do |note|
             if ((note + transp >= 0) && (note + transp < pent.length)) then
-              play pent[note + transp]
+              play pent[note + transp], release: 2
             end
           end
           sleep tp

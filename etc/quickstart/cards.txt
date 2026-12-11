@@ -31,14 +31,14 @@ play 60
 Change synth with use_synth to change the character of the sound. Use options like release: to change the duration.
 ```
 use_synth :chiplead
-play 72, release: 0.2
+play 72, release: 0.4
 ```
 
 ## Lower and Longer Synth
 Let's try a different synth, drop 12 notes down (an octave) and give it a longer release duration.
 ```
 use_synth :fm
-play 72 - 12, release: 3
+play 72 - 12, release: 6
 ```
 
 
@@ -46,9 +46,9 @@ play 72 - 12, release: 3
 To make a melody you need to add sleeps between the notes you play. See if you can hear the last two ring together as there is no sleep.
 ```
 play :e4
-sleep 0.25
+sleep 0.5
 play :g4
-sleep 0.25
+sleep 0.5
 play :b4
 play :e3
 ```
@@ -65,9 +65,9 @@ Four bars of boots and cats.
 ```
 4.times do
   sample :bd_haus, lpf: 80
-  sleep 0.25
+  sleep 0.5
   sample :sn_dolf, hpf: 110
-  sleep 0.25
+  sleep 0.5
 end
 ```
 
@@ -78,7 +78,7 @@ use_random_seed 30
 
 16.times do
   sample :loop_amen, onset: pick
-  sleep 0.125
+  sleep 0.25
 end
 ```
 
@@ -89,7 +89,7 @@ use_random_seed 50
 
 16.times do
   sample :guit_em9, onset: pick
-  sleep 0.125
+  sleep 0.25
 end
 ```
 
@@ -100,7 +100,7 @@ use_random_seed 30
 
 16.times do
   sample :guit_em9, onset: pick
-  sleep 0.125
+  sleep 0.25
 end
 ```
 
@@ -108,7 +108,7 @@ end
 Combine long release times with other opts like cutoff for expressive pads.
 ```
 use_synth :prophet
-play :e1, release: 8, cutoff: 80
+play :e1, release: 16, cutoff: 80
 ```
 
 
@@ -119,7 +119,7 @@ Trigger, manipulate and expressively control synths with code.
 Fade in with attack and fade out with release. Stretch them and a note becomes a pad.
 ```
 use_synth :prophet
-play :e2, attack: 2, release: 4
+play :e2, attack: 4, release: 8
 ```
 
 ## Open the Filter
@@ -127,9 +127,9 @@ Control the brightness and fuzz of the sound by filtering the high frequencies.
 ```
 use_synth :tb303
 play :e2, cutoff: 60
-sleep 0.5
+sleep 1
 play :e2, cutoff: 90
-sleep 0.5
+sleep 1
 play :e2, cutoff: 120
 ```
 
@@ -144,10 +144,10 @@ play (chord :e3, :minor)
 Change and slide most opts using control. note_slide lets you set a slide duration.
 ```
 use_synth :prophet
-s = play :e2, sustain: 4, note_slide: 1
-sleep 1
+s = play :e2, sustain: 8, note_slide: 2
+sleep 2
 control s, note: :b2
-sleep 1
+sleep 2
 control s, note: :e3
 ```
 
@@ -155,7 +155,7 @@ control s, note: :e3
 The mod synths flip between two pitches automatically. Instant wobble.
 ```
 use_synth :mod_dsaw
-play :e2, mod_range: 12, release: 3
+play :e2, mod_range: 12, release: 6
 ```
 
 
@@ -173,8 +173,8 @@ end
 ## Dub Echo
 Echoes repeat in time. phase sets how far apart, decay how long they ring.
 ```
-with_fx :echo, phase: 0.25, decay: 6 do
-  play :e5, release: 0.1
+with_fx :echo, phase: 0.5, decay: 12 do
+  play :e5, release: 0.2
 end
 ```
 
@@ -182,7 +182,7 @@ end
 Krush and distort any sound such as this guitar sample.
 ```
 sample :guit_e_fifths
-sleep 2
+sleep 4
 with_fx :krush do
   sample :guit_e_fifths
 end
@@ -191,7 +191,7 @@ end
 ## The Chopper
 The slicer FX gates the sound on and off in time. Use it to turn a chord into a rhythm.
 ```
-with_fx :slicer, phase: 0.125 do
+with_fx :slicer, phase: 0.25 do
   sample :guit_em9
 end
 ```
@@ -200,7 +200,7 @@ end
 Here the sample runs through the echo and then through reverb in a chain. You can chain many FX together this way.
 ```
 with_fx :reverb, room: 0.9 do
-  with_fx :echo, phase: 0.375 do
+  with_fx :echo, phase: 0.75 do
     sample :tabla_ghe3
   end
 end
@@ -333,71 +333,71 @@ Draw with sound! Open the scope and pick the Lissajous view. The left speaker mo
 One sine panned centre sends the same wave to both speakers, so the beam sweeps a diagonal line. Try pan: -1 to lay it flat.
 ```
 use_synth :sine
-play :a4, sustain: 4
+play :a4, sustain: 8
 ```
 
 ## Draw a Circle
 The same note hard left and hard right, a quarter of a cycle apart. Sideways and up-down a quarter turn out of step is a circle.
 ```
 use_synth :sine
-play :a4, pan: -1, sustain: 4
-play :a4, pan: 1, sustain: 4, phase_offset: 0.25
+play :a4, pan: -1, sustain: 8
+play :a4, pan: 1, sustain: 8, phase_offset: 0.25
 ```
 
 ## Squash the Circle
 Offsets between 0 and 0.25 tilt and squash the circle into ellipses. Try 0.05, 0.125 and 0.2.
 ```
 use_synth :sine
-play :a4, pan: -1, sustain: 4
-play :a4, pan: 1, sustain: 4, phase_offset: 0.125
+play :a4, pan: -1, sustain: 8
+play :a4, pan: 1, sustain: 8, phase_offset: 0.125
 ```
 
 ## Spiral In
 A circle drawn by a fading note shrinks as it fades. Watch it spiral into the dark.
 ```
 use_synth :sine
-play :a4, pan: -1, attack: 1, release: 6
-play :a4, pan: 1, attack: 1, release: 6, phase_offset: 0.25
+play :a4, pan: -1, attack: 2, release: 12
+play :a4, pan: 1, attack: 2, release: 12, phase_offset: 0.25
 ```
 
 ## Figure of Eight
 An octave apart is a 2:1 ratio - the classic figure of eight. Swap the two pans to flip it on its side.
 ```
 use_synth :sine
-play :a3, pan: -1, sustain: 4
-play :a4, pan: 1, sustain: 4, phase_offset: 0.25
+play :a3, pan: -1, sustain: 8
+play :a4, pan: 1, sustain: 8, phase_offset: 0.25
 ```
 
 ## Tie a Knot
 A 3:2 ratio weaves a knot. hz_to_midi keeps the ratio exact so the knot holds still - try 275 (5:4) or 293.33 (4:3) too.
 ```
 use_synth :sine
-play hz_to_midi(220), pan: -1, sustain: 4
-play hz_to_midi(330), pan: 1, sustain: 4, phase_offset: 0.25
+play hz_to_midi(220), pan: -1, sustain: 8
+play hz_to_midi(330), pan: 1, sustain: 8, phase_offset: 0.25
 ```
 
 ## Tumbling Knot
 A fifth on a keyboard is almost - but not quite - 3:2, so the same knot slowly tumbles forever. That tiny gap is tuning made visible.
 ```
 use_synth :sine
-play :a3, pan: -1, sustain: 8
-play :e4, pan: 1, sustain: 8
+play :a3, pan: -1, sustain: 16
+play :e4, pan: 1, sustain: 16
 ```
 
 ## Set it Spinning
 Detune one side by a fraction of a hertz and the shape rolls from line to circle and back, once every five seconds. Less detune, slower spin.
 ```
 use_synth :sine
-play :a4, pan: -1, sustain: 8
-play hz_to_midi(440.2), pan: 1, sustain: 8
+play :a4, pan: -1, sustain: 16
+play hz_to_midi(440.2), pan: 1, sustain: 16
 ```
 
 ## Every Shape at Once
 Slide one side two octaves and the figure morphs through every ratio on the way - lines, eights, knots and tangles.
 ```
 use_synth :sine
-play :a4, pan: -1, sustain: 6
-s = play :a3, pan: 1, sustain: 6, note_slide: 6
+play :a4, pan: -1, sustain: 12
+s = play :a3, pan: 1, sustain: 12, note_slide: 12
 control s, note: :a5
 ```
 
@@ -406,8 +406,8 @@ A live loop nudging phase_offset a little further each beat spins the figure lik
 ```
 live_loop :spin do
   p = (line 0, 1, steps: 64).tick
-  play :a4, pan: -1, sustain: 0.25
-  play :a4, pan: 1, sustain: 0.25, phase_offset: p
-  sleep 0.25
+  play :a4, pan: -1, sustain: 0.5
+  play :a4, pan: 1, sustain: 0.5, phase_offset: p
+  sleep 0.5
 end
 ```

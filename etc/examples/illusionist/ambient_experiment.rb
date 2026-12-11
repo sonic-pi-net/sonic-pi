@@ -10,18 +10,18 @@ use_synth :hollow
 with_fx :reverb, mix: 0.7 do
 
   live_loop :note1 do
-    play choose([:D4,:E4]), attack: 6, release: 6
-    sleep 8
+    play choose([:D4,:E4]), attack: 12, release: 12
+    sleep 16
   end
 
   live_loop :note2 do
-    play choose([:Fs4,:G4]), attack: 4, release: 5
-    sleep 10
+    play choose([:Fs4,:G4]), attack: 8, release: 10
+    sleep 20
   end
 
   live_loop :note3 do
-    play choose([:A4, :Cs5]), attack: 5, release: 5
-    sleep 11
+    play choose([:A4, :Cs5]), attack: 10, release: 10
+    sleep 22
   end
 
 end
