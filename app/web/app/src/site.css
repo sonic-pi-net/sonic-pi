@@ -198,6 +198,10 @@ img.sponsor-tier-community { display: block; }
    in all three, in --second (the blue of "with code."). The arcs pulse while the button is hovered or focused */
 #intro .hero-launch.hero-ways { margin-top: calc(1.4em + 78px); }
 #intro .hero-ways .button { position: relative; }
+/* A button's two cut corners (shared.css) are a clip, and it cut the picture above away with everything else outside
+   the button's box. So here the clip also takes in the room above the button: the picture's 64px, the 12px under it,
+   and some to spare for its arcs, which run past its box. The cut corners are as they are on every button */
+#intro .hero-launch.hero-ways .button { clip-path: polygon(0 -96px, 100% -96px, 100% 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
 .hero-ways .way-icon { position: absolute; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%); color: var(--HighlightedBackground); }
 .hero-ways .way-art { width: 112px; height: 64px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .hero-ways .way-art .w-code { opacity: 0.7; }
