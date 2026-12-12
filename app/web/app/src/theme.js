@@ -15,6 +15,11 @@ let themes = null;
 const state = { scheme: "dark", hue: 0, spread: 0, monochrome: false, invert: false };
 let spread = { base: -1, even: new Map() };
 let derived = {};   // the roles apply() computes from the scheme (softForeground, subtleFill ...)
+// The variables the theme paints on the page's root, and only those are saved for the next page (apply). The root holds
+// others that are not colours: the code's size (editor.js), the keyboard's height. Saved with the colours, the code's
+// size came back on every page, a showcase's frame too, where it is no one's to choose (11 December 2026).
+const painted = new Set();
+const paint = (name, value) => { painted.add(name); document.documentElement.style.setProperty(name, value); };
 const listeners = new Set();
 
 // ── Colours ───────────────────────────────────────────────────────────────
@@ -221,19 +226,30 @@ const runAlpha = () => Math.min(1, (2 * flashBrightness) / 100);
 // reads at 4.58:1 or better on any ground.
 const CODE_COLOURS = ["DefaultForeground", "KeywordForeground", "SymbolForeground", "NumberForeground", "DoubleQuotedStringForeground",
   "RegexForeground", "CommentForeground", "FunctionMethodNameForeground", "InstanceVariableForeground", "ClassNameForeground"];
+const WASH_SHARE = 0.35, BEAM = 0.09;   // how much of the wash the editor's lit shape is filled with; the caret's line's beam at its strongest
 const LIT_RATIO = 4.6;   // WCAG's for text, 4.5, and a little over, so a colour rounded to whole channels stays over it
-const paintLit = (prefix, alpha) => {
-  const painted = (k) => derived[k] ?? colour(k), ground = blend(painted("Background"), colour("HighlightedBackground"), alpha);
+const shownColour = (k) => derived[k] ?? colour(k);
+const washGround = (key, alpha) => blend(shownColour("Background"), shownColour(key), alpha);
+const paintLit = (prefix, grounds) => {
+  const shown = shownColour, ground = grounds[0];
   const black = { r: 0, g: 0, b: 0, a: 1 }, white = { r: 255, g: 255, b: 255, a: 1 };
   const toward = contrastRatio(white, ground) > contrastRatio(black, ground) ? white : black;
-  for (const k of CODE_COLOURS) document.documentElement.style.setProperty(`--${prefix}-${k}`, cssColour(legible(painted(k), toward, [ground], LIT_RATIO)));
+  for (const k of CODE_COLOURS) paint(`--${prefix}-${k}`, cssColour(legible(shown(k), toward, grounds, LIT_RATIO)));
 };
 const paintFlashWash = () => {
-  const a = colour("HighlightedBackground"), root = document.documentElement.style;
-  root.setProperty("--flashWash", `rgba(${a.r}, ${a.g}, ${a.b}, ${flashBrightness / 100})`);
-  root.setProperty("--kickWash", `rgba(${a.r}, ${a.g}, ${a.b}, ${runAlpha()})`);   // style.css .sp-kick-shape
-  paintLit("lit", flashBrightness / 100);
-  paintLit("kick", runAlpha());
+  const a = colour("HighlightedBackground");
+  paint("--flashWash", `rgba(${a.r}, ${a.g}, ${a.b}, ${flashBrightness / 100})`);
+  const k = derived.KeywordForeground ?? colour("KeywordForeground");   // a block's wash: the colour its do and end are written in, as its mark in the gutter is
+  paint("--flashWashBlock", `rgba(${k.r}, ${k.g}, ${k.b}, ${flashBrightness / 100})`);
+  paint("--kickWash", `rgba(${a.r}, ${a.g}, ${a.b}, ${runAlpha()})`);   // style.css .sp-kick-shape
+  paintLit("lit", [washGround("HighlightedBackground", flashBrightness / 100)]);   // a card's line, washed at full
+  // the editor's line: its shape's faint fill (WASH_SHARE of the wash), in the accent or, a block's, in the keyword's
+  // colour; or, on the caret's line, that line's beam with no fill over it (BEAM, editor.js .cm-activeLine::before)
+  const faint = (flashBrightness / 100) * WASH_SHARE;
+  paintLit("soft", [washGround("HighlightedBackground", faint), washGround("KeywordForeground", faint), washGround("HighlightedBackground", BEAM)]);
+  paint("--flashFill", `rgba(${a.r}, ${a.g}, ${a.b}, ${faint})`);   // style.css .sp-flash-wash
+  paint("--flashFillBlock", `rgba(${k.r}, ${k.g}, ${k.b}, ${faint})`);
+  paintLit("kick", [washGround("HighlightedBackground", runAlpha())]);
 };
 /** Flash Brightness, a percent: the wash every flash lies in, Run's twice as strong. */
 export function setFlashBrightness(percent) {
@@ -244,8 +260,7 @@ export function setFlashBrightness(percent) {
 function apply() {
   const scheme = themes.schemes[state.scheme];
   rebuildHueSpread(scheme.colours);
-  const root = document.documentElement.style;
-  for (const key of Object.keys(scheme.colours)) root.setProperty(`--${key}`, css(key));
+  for (const key of Object.keys(scheme.colours)) paint(`--${key}`, css(key));
   // Native's derived roles (SonicPiTheme::softForeground … accentContrastText)
   const fg = colour("WindowForeground"), pane = colour("PaneBackground"), accent = colour("HighlightedBackground");
   const roles = {
@@ -253,7 +268,7 @@ function apply() {
     faintForeground: blend(fg, pane, 0.62), ghostForeground: blend(fg, pane, 0.82),
     subtleFill: blend(pane, fg, 0.07), accentTint: blend(pane, accent, 0.06),
     accentTintStrong: blend(pane, accent, 0.14), accentContrastText: contrastingText(accent),
-    tabSelectedText: contrastingText(colour("TabSelected")),
+    tabSelectedText: contrastingText(colour("TabSelected")), hoverContrastText: contrastingText(colour("HoverButton")),
     ...filledRoles({ hover: colour("HoverButton"), fg }),
     // a surface floating over the panels (the completion popup): a step towards the
     // foreground, a bigger one in the dark, where a shadow alone says nothing
@@ -316,16 +331,16 @@ function apply() {
   // scheme's is there already (#ededed on black, 17:1).
   roles.titleForeground = legible(colour("WindowForeground"), far, [ground, roles.surface1], 10);
   const sel = colour("SelectionBackground");
-  root.setProperty("--selectionWash", `rgba(${sel.r}, ${sel.g}, ${sel.b}, 0.4)`);
+  paint("--selectionWash", `rgba(${sel.r}, ${sel.g}, ${sel.b}, 0.4)`);
   derived = roles;
-  for (const [k, v] of Object.entries(roles)) root.setProperty(`--${k}`, cssColour(v));
+  for (const [k, v] of Object.entries(roles)) paint(`--${k}`, cssColour(v));
   paintFlashWash();
   const bg = colour("Background");
   document.documentElement.style.colorScheme = luma601(bg) < 128 ? "dark" : "light";
   document.documentElement.dataset.scheme = state.scheme;
   updateDocCss(scheme.doc);
   // what was just applied, for the next page's head to put back before it paints (app/src/index.html)
-  try { localStorage.setItem(VARS_KEY, JSON.stringify({ scheme: state.scheme, colorScheme: document.documentElement.style.colorScheme, vars: [...root].filter((k) => k.startsWith("--")).map((k) => [k, root.getPropertyValue(k)]) })); } catch {}
+  try { localStorage.setItem(VARS_KEY, JSON.stringify({ scheme: state.scheme, colorScheme: document.documentElement.style.colorScheme, vars: [...painted].map((k) => [k, document.documentElement.style.getPropertyValue(k)]) })); } catch {}
   for (const fn of listeners) fn(state);
 }
 

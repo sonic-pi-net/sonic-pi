@@ -2,12 +2,16 @@
 // Copyright (c) 2026 Sam Aaron
 // The border Run draws round the code it ran (run-kick.js): one shape round each run of lines with code, as a path
 // for an <svg>. Lines laid one under another make one shape that steps in and out where their ends differ, and each
-// corner is rounded, less where a step is short, so a short step is an S and not a notch.
+// corner that a cut down to the right fits (a top right, a bottom left, and the steps that turn the same way) is cut
+// off straight at 45 degrees, as the app's cut corners are, less where a step is short, so a short step is one slant
+// and not a notch. The other corners are square.
 
 // boxes: each line's code, in order, {left, top, width, height} (null for a line with no code, which ends a shape; a
 // line clear of the one above it starts another). Two lines meet half way across the gap between their boxes. `r`
-// rounds the corners, and `padX`, `padY` stand the shape off the code. Returns each shape's path (`d`) and its box.
-export function shapeOutlines(boxes, { r = 7, padX = 4, padY = 1 } = {}) {
+// is how much of each edge a corner's cut takes, and `padX`, `padY` stand the shape off the code. Returns each shape's path (`d`), the corners it
+// turns at (`corners`, cut or square, in the path's order) and its box.
+export const PAD_X = 7, PAD_Y = 4;   // px: how far a shape stands off the code, each side and above and below
+export function shapeOutlines(boxes, { r = 7, padX = PAD_X, padY = PAD_Y } = {}) {
   const groups = [];
   let g = [];
   for (const b of boxes) {
@@ -37,9 +41,13 @@ export function shapeOutlines(boxes, { r = 7, padX = 4, padY = 1 } = {}) {
       const k = Math.min(r, lin / 2, lout / 2);
       return { p, a: [p[0] - ((p[0] - a[0]) / lin) * k, p[1] - ((p[1] - a[1]) / lin) * k], b: [p[0] + ((c[0] - p[0]) / lout) * k, p[1] + ((c[1] - p[1]) / lout) * k] };
     });
-    let d = `M${f(cut[0].b[0])} ${f(cut[0].b[1])}`;
-    for (let i = 1; i <= n; i++) { const { p, a, b } = cut[i % n]; d += `L${f(a[0])} ${f(a[1])}Q${f(p[0])} ${f(p[1])} ${f(b[0])} ${f(b[1])}`; }
+    // one direction of slant only, the app's (down to the right, as a top right or bottom left corner is cut): a
+    // corner whose cut would lean the other way is left square
+    const turn = ({ p, a, b }) => ((b[0] - a[0]) * (b[1] - a[1]) > 0 ? [a, b] : [p]);
+    const first = turn(cut[0]);
+    let d = `M${f(first[first.length - 1][0])} ${f(first[first.length - 1][1])}`;
+    for (let i = 1; i <= n; i++) for (const q of turn(cut[i % n])) d += `L${f(q[0])} ${f(q[1])}`;
     const xs = corners.map((p) => p[0]), ys = corners.map((p) => p[1]);
-    return { d: d + "Z", left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
+    return { d: d + "Z", corners: [...corners.slice(1), corners[0]], left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
   });
 }

@@ -7,7 +7,7 @@
 // through command()).
 import { EditorState, StateField, StateEffect, RangeSet, ChangeSet, MapMode } from "@codemirror/state";
 import { icon } from "./icons.js";
-import { EditorView, ViewPlugin, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, Decoration, WidgetType, GutterMarker, gutterLineClass } from "@codemirror/view";
+import { EditorView, ViewPlugin, layer, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, Decoration, WidgetType, GutterMarker, gutterLineClass } from "@codemirror/view";
 import {
   history, historyKeymap, defaultKeymap, indentMore, indentLess, undo, redo, selectAll, transposeChars, moveLineUp, moveLineDown,
   cursorCharForward, cursorCharBackward, cursorLineDown, cursorLineUp, cursorLineBoundaryForward, cursorLineBoundaryBackward, cursorDocStart, cursorDocEnd, cursorGroupForward, cursorGroupBackward,
@@ -21,7 +21,7 @@ import { acceptCompletion, closeCompletion, completionKeymap, completionStatus, 
 import { highlighting } from "./highlight.js";
 import { FLASH_HOLD_MS, FLASH_FADE, codeSpan } from "./flash.js";
 import { runKick } from "./run-kick.js";
-import { flashFade } from "./flash-fade.js";
+import { flashFade, blockEndLine } from "./flash-fade.js";
 import { createDueQueue } from "./due-queue.js";
 import { createLitLines } from "./lit-lines.js";
 import { lookSpan, lookHold, lookLight } from "./look-spans.js";
@@ -79,6 +79,44 @@ const store = {
   set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
   remove: (k) => { try { localStorage.removeItem(k); } catch {} },
 };
+
+// The caret's line's guide: a rule under the line from the code's left edge to the caret, so the eye goes from the
+// line's number's block along the rule to the caret, and nothing is behind the words. One element, moved when the
+// caret or the layout does; none while there is a selection.
+// TRIAL: ?lead=b and ?lead=c show the other looks being weighed (style.css .sp-caret-lead); to go once one is chosen.
+const LEAD_LOOK = new URLSearchParams(globalThis.location?.search ?? "").get("lead") ?? "d";
+class CaretLead {
+  constructor(left, top, width, height) { this.left = left; this.top = top; this.width = width; this.height = height; }
+  eq(o) { return o.left === this.left && o.top === this.top && o.width === this.width && o.height === this.height; }
+  draw() { const el = document.createElement("div"); el.className = "sp-caret-lead"; el.dataset.look = LEAD_LOOK; el.setAttribute("aria-hidden", "true"); return this.place(el); }
+  update(el) { this.place(el); return true; }
+  place(el) { Object.assign(el.style, { left: `${this.left}px`, top: `${this.top}px`, width: `${this.width}px`, height: `${this.height}px` }); return el; }
+}
+const caretLead = layer({
+  above: false,
+  class: "sp-caret-lead-layer",
+  update: (u) => u.selectionSet || u.docChanged || u.geometryChanged || u.viewportChanged,
+  markers(view) {
+    const sel = view.state.selection.main;
+    if (!sel.empty) return [];
+    const at = view.coordsAtPos(sel.head, 1), block = view.lineBlockAt(sel.head);
+    if (!at) return [];
+    // the layer's own pixels: from the scroller's corner, scrolled with it, over the editor's scale (a pane's zoom)
+    const box = view.scrollDOM.getBoundingClientRect(), code = view.contentDOM.getBoundingClientRect();
+    const x = (c) => (c.left - box.left) / view.scaleX + view.scrollDOM.scrollLeft;
+    const top = Math.round(block.top + view.documentPadding.top), caret = x(at);
+    if (LEAD_LOOK === "d") {
+      // the line's code, boxed as a lit line's is (flash-fade.js: 11px off the code each side, 3px inside the line's
+      // top and bottom), and reaching to the caret where that is past the code
+      const line = view.state.doc.lineAt(sel.head), span = codeSpan(line.text);
+      const a = span && view.coordsAtPos(line.from + span[0], 1), z = span && view.coordsAtPos(line.from + span[1], -1);
+      const from = Math.min(caret, a ? x(a) : caret), to = Math.max(caret + 3, z ? x(z) : caret);
+      return [new CaretLead(Math.round(from) - 11, top + 3, Math.round(to - from) + 22, Math.round(block.height) - 6)];
+    }
+    const left = (code.left - box.left) / view.scaleX + view.scrollDOM.scrollLeft;
+    return [new CaretLead(Math.round(left), top, Math.max(0, Math.round(caret - left) + 3), Math.round(block.height))];   // 3: the caret's own width (.cm-cursor)
+  },
+});
 
 export function newlineAndIndent(view) {
   const { state } = view;
@@ -254,24 +292,140 @@ const litLine = Decoration.line({ class: "sp-lit" });
 // is lit in the code (look-spans.js) until the list gives that thread another: a step sequencer's running light. One light
 // for each thread reading a list (lookLight), the list known by where it opens. An edit puts them all out, as it does the lines' flashes: the next look lights again.
 // A list no longer looked at goes out too (lookHold): its light lasts a step and a half of the pace it was read at.
-const setLook = StateEffect.define();     // { light, from, to }
-const dropLook = StateEffect.define();    // light
+const addLookPlace = StateEffect.define();   // { id, from, to, text }
+const redrawLooks = StateEffect.define();
 const clearLooks = StateEffect.define();
+// A list's light does not snap from one element to the next: the element it leaves fades out over the trail's time
+// (lookTrailMs) while the next comes up. A hard switch, on a list read several times a second, strobed (Sam, 12 Dec 2026).
+//
+// Made to be near free at each read, so that it runs smoothly on a slow machine (a Raspberry Pi 3: Sam, 12 Dec 2026):
+// - The lights are not marks in the text but patches in a layer over it (lookLayer), as the lit lines' shapes are in
+//   theirs. A mark's coming and going had CodeMirror make its line's elements again at every read, and the browser
+//   restyle and lay the line out.
+// - A patch is made once for each place a list is read at (a "place": one element of a written list), the first time
+//   it is lit, and then stays, unseen, while the run goes on. The editor's state holds the places, not which is lit:
+//   so a list going round its elements changes nothing in the editor's state and nothing on the page.
+// - Lighting a place and leaving it are each one animation of its patch's opacity, which the browser runs on its
+//   compositor: no style, layout or paint, however many are fading. Each is started from the moment it happened
+//   (performance.now()), so a patch drawn again (the layout moved under it) carries on where it was.
+export const LOOK_TRAIL = { least: 0, most: 1000, step: 20, ms: 260 };   // List element trail: its range and default, in ms. 0: no trail, the light switches
+const LOOK_IN_MS = 90;        // a place comes up at an even rate, so how lit it is when its list moves on is plain to work out
+const LOOK_PLACES_MOST = 96;  // past this many, the places no light is on or fading from are forgotten (lookAt)
+let lookTrailMs = LOOK_TRAIL.ms;   // the preference (setLookTrail)
+let lookIds = 0;
+const lookFades = new Map();   // a place's id -> its light: { on: true, at } lit since `at`; { on: false, level, at, until } left at `at`, fading from `level` (0 to 1) to nothing by `until`
+const lookEls = new Map();     // a place's id -> its patches on the page (one, unless its element wraps)
+const lookInks = new Map();    // a place's id -> the colour its element is written in, read from the page once
+const lookBoxes = new Map();   // a place's id -> [{ box, text }], measured once and kept until the text or the layout changes
+// a patch shown as its place's light has it now
+const lookShow = (el, fade, now = performance.now()) => {
+  el.sp_fade?.cancel();
+  el.sp_fade = null;
+  if (!fade || (!fade.on && fade.until <= now)) return;   // unlit: at rest a patch is unseen (style.css .sp-look)
+  el.sp_fade = fade.on ? el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: LOOK_IN_MS, easing: "linear", fill: "forwards" })
+    : el.animate([{ opacity: fade.level }, { opacity: 0 }], { duration: fade.until - fade.at, easing: "linear", fill: "backwards" });
+  el.sp_fade.startTime = fade.at;
+};
+const lookPaint = (id) => {
+  const els = lookEls.get(id), fade = lookFades.get(id);
+  if (els) for (const el of els) { if (el.isConnected) lookShow(el, fade); else els.delete(el); }
+};
+/** A place lit at `at`. */
+const lookOn = (id, at) => { lookFades.set(id, { on: true, at }); lookPaint(id); };
+/** A place its list has left at `at`: it fades from as lit as it had come to be, at the trail's rate, so one left
+ *  half lit (a list read faster than a place comes up) does not jump to full first. */
+const lookOff = (id, at) => {
+  const lit = lookFades.get(id);
+  if (!lit?.on) return;
+  const level = Math.min(1, Math.max(0, (at - lit.at) / LOOK_IN_MS));
+  lookFades.set(id, { on: false, level, at, until: at + lookTrailMs * level });
+  lookPaint(id);
+};
+const NO_PLACES = [];
 const lookField = StateField.define({
-  create: () => Decoration.none,
-  update(set, tr) {
-    if (tr.docChanged && set.size) set = Decoration.none;
+  create: () => NO_PLACES,
+  update(places, tr) {
+    // an edit: each place follows its element, and one whose element was edited or deleted goes
+    if (tr.docChanged && places.length) places = places.flatMap((p) => {
+      if (tr.changes.touchesRange(p.from, p.to)) return [];
+      const from = tr.changes.mapPos(p.from, 1), to = tr.changes.mapPos(p.to, -1);
+      return from === p.from && to === p.to ? [p] : [{ ...p, from, to }];
+    });
     for (const e of tr.effects) {
-      if (e.is(clearLooks)) set = Decoration.none;
-      else if (e.is(dropLook)) set = set.update({ filter: (_f, _t, v) => v.spec.light !== e.value });
-      else if (e.is(setLook)) {
-        const { light, from, to } = e.value;
-        set = set.update({ filter: (_f, _t, v) => v.spec.light !== light, add: [Decoration.mark({ class: "cm-sp-look", light }).range(from, to)] });
-      }
+      if (e.is(clearLooks)) places = NO_PLACES;
+      else if (e.is(redrawLooks)) places = [...places];
+      else if (e.is(addLookPlace)) places = [...(places.length < LOOK_PLACES_MOST ? places : places.filter((p) => { const f = lookFades.get(p.id); return f && (f.on || f.until > performance.now()); })), e.value];
     }
-    return set;
+    return places.length ? places : NO_PLACES;
   },
-  provide: (f) => EditorView.decorations.from(f),
+});
+// A place's patch (style.css .sp-look): over its element's letters, with the element's own text in it for the inverted
+// look (Invert list elements), which shows it in the editor's ground on the colour the element is written in (`ink`).
+// A patch no longer wanted is made over as another (update), not thrown away and made again.
+class LookPatch {
+  constructor(id, box, ink, text) { this.id = id; this.box = box; this.ink = ink; this.text = text; }
+  eq(o) { return o.id === this.id && o.ink === this.ink && o.text === this.text && o.box.left === this.box.left && o.box.top === this.box.top && o.box.width === this.box.width && o.box.height === this.box.height; }
+  draw() {
+    const el = document.createElement("div");
+    el.className = "sp-look";
+    el.setAttribute("aria-hidden", "true");
+    return this.fill(el);
+  }
+  update(el) { this.fill(el); return true; }
+  fill(el) {
+    const { box } = this;
+    if (el.sp_id !== this.id) { lookEls.get(el.sp_id)?.delete(el); el.sp_id = this.id; if (!lookEls.has(this.id)) lookEls.set(this.id, new Set()); lookEls.get(this.id).add(el); }
+    if (el.textContent !== this.text) el.textContent = this.text;
+    if (el.sp_ink !== this.ink) el.style.setProperty("--look-ink", (el.sp_ink = this.ink));
+    Object.assign(el.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`, lineHeight: `${box.height}px` });
+    lookShow(el, lookFades.get(this.id));
+    return el;
+  }
+}
+const lookLayer = layer({
+  above: true,
+  class: "sp-look-layer",
+  update(u) {
+    if (u.docChanged) lookInks.clear();
+    if (u.docChanged || u.geometryChanged || u.viewportChanged) lookBoxes.clear();
+    return u.state.field(lookField) !== u.startState.field(lookField) || u.docChanged || u.geometryChanged || u.viewportChanged;
+  },
+  markers(view) {
+    const places = view.state.field(lookField);
+    if (!places.length) { lookEls.clear(); return []; }
+    const out = [];
+    let frame = null;   // the scroller's box, asked for only if a place has to be measured
+    // the layer's own pixels: from the scroller's corner, scrolled with it, over the editor's scale (a pane's zoom)
+    const boxOf = (a, b) => ({
+      left: Math.round((a.left - frame.left) / view.scaleX + view.scrollDOM.scrollLeft), top: Math.round((a.top - frame.top) / view.scaleY + view.scrollDOM.scrollTop),
+      width: Math.round((b.right - a.left) / view.scaleX), height: Math.round((a.bottom - a.top) / view.scaleY) });
+    const measure = (p) => {
+      const a = view.coordsAtPos(p.from, 1), b = view.coordsAtPos(p.to, -1), rows = [];
+      if (!a || !b) return rows;
+      frame ??= view.scrollDOM.getBoundingClientRect();
+      if (Math.abs(a.top - b.top) <= 1) return [{ box: boxOf(a, b), text: p.text }];
+      // wrapped: a patch a row, each with the letters on its row
+      let from = p.from, first = a;
+      for (let pos = p.from + 1; pos <= p.to; pos++) {
+        const c = pos < p.to ? view.coordsAtPos(pos, 1) : null;
+        if (c && Math.abs(c.top - first.top) <= 1) continue;
+        const last = view.coordsAtPos(pos, -1);
+        if (last && Math.abs(last.top - first.top) <= 1) rows.push({ box: boxOf(first, last), text: p.text.slice(from - p.from, pos - p.from) });
+        from = pos; first = c;
+      }
+      return rows;
+    };
+    for (const p of places) {
+      if (p.to < view.viewport.from || p.from > view.viewport.to) continue;
+      if (!lookBoxes.has(p.id)) lookBoxes.set(p.id, measure(p));
+      if (!lookInks.has(p.id)) {
+        const { node, offset } = view.domAtPos(p.from), at = node.nodeType === 1 ? node.childNodes[offset] ?? node : node;
+        lookInks.set(p.id, getComputedStyle(at.nodeType === 1 ? at : at.parentElement).color);
+      }
+      for (const { box, text } of lookBoxes.get(p.id)) out.push(new LookPatch(p.id, box, lookInks.get(p.id), text));
+    }
+    return out;
+  },
 });
 
 // ── Run: the code it ran flashes ─────────────────────────────────────────
@@ -418,7 +572,7 @@ function loopScopePlugin(hooks) {
         let st = this.states.get(slot);
         if (!st) this.states.set(slot, (st = new LoopScopeState()));
         const frame = hooks.scopeFrame?.(slot, scroll ? SCROLL_WINDOW : SWEEP_WINDOW + SWEEP_SEARCH) ?? null;
-        if (st.feed(frame, scroll) || !c.dataset.painted) { drawLoopScope(c, st, { scroll }); c.dataset.painted ||= "1"; }   // said once: a write is a change to the page, even of the same value
+        if (st.feed(frame, scroll) || !c.dataset.painted) { drawLoopScope(c, st, { scroll, tint: "KeywordForeground" }); c.dataset.painted ||= "1"; }   // said once: a write is a change to the page, even of the same value
       }
       for (const k of this.states.keys()) if (!seen.has(k)) this.states.delete(k);
     }
@@ -446,34 +600,41 @@ function guideLevels(doc, n) {
   return Math.max(0, Math.floor((indent - 1) / 2));
 }
 
-const guideDecos = new Map();
-function guideDeco(levels) {
-  if (!guideDecos.has(levels)) {
-    // one 1px gradient per level, each at its column: 6px is the line's own left padding
-    const images = Array(levels).fill("linear-gradient(var(--sp-guide), var(--sp-guide))").join(",");
-    const positions = Array.from({ length: levels }, (_, i) => `calc(6px + ${2 * (i + 1)}ch + 0.3ch) 0`).join(",");
-    guideDecos.set(levels, Decoration.line({ attributes: { style: `background-image:${images};background-position:${positions};background-size:1px 100%;background-repeat:no-repeat` } }));
-  }
-  return guideDecos.get(levels);
+// Drawn in a layer of their own behind the code, under the lit shapes' layer: each is 4px before its column, where a
+// lit block's line from its do to its end is drawn (flash-fade.js), so that line is this one lit and covers it. One
+// element for each unbroken stretch of a level's guide among the lines on screen.
+class Guide {
+  constructor(left, top, height) { this.left = left; this.top = top; this.height = height; }
+  eq(o) { return o.left === this.left && o.top === this.top && o.height === this.height; }
+  draw() { const el = document.createElement("div"); el.className = "sp-indent-guide"; el.setAttribute("aria-hidden", "true"); return this.place(el); }
+  update(el) { this.place(el); return true; }
+  place(el) { Object.assign(el.style, { left: `${this.left}px`, top: `${this.top}px`, height: `${this.height}px` }); return el; }
 }
-
-const indentGuides = ViewPlugin.fromClass(class {
-  constructor(view) { this.decorations = this.build(view); }
-  update(u) { if (u.docChanged || u.viewportChanged) this.decorations = this.build(u.view); }
-  build(view) {
-    const { doc } = view.state;
-    const ranges = [];
-    let last = 0;
+const indentGuides = layer({
+  above: false,
+  class: "sp-indent-guides",
+  update: (u) => u.docChanged || u.viewportChanged || u.geometryChanged,
+  markers(view) {
+    const { doc } = view.state, out = [], open = [];   // open[i]: the top of level i's guide as it runs, or null
+    const box = view.scrollDOM.getBoundingClientRect(), code = view.contentDOM.getBoundingClientRect();
+    const pad = parseFloat(getComputedStyle(view.contentDOM).getPropertyValue("--sp-line-pad")) || 6;   // the line's own left padding (style.css)
+    const x0 = (code.left - box.left) / view.scaleX + view.scrollDOM.scrollLeft + pad, ch = view.defaultCharacterWidth, top0 = view.documentPadding.top;
+    const close = (i, bottom) => { if (open[i] != null) out.push(new Guide(Math.round(x0 + 2 * (i + 1) * ch - 4.5), open[i], bottom - open[i])); open[i] = null; };
+    let last = 0, bottom = 0;
     for (const { from, to } of view.visibleRanges) {
       for (let n = Math.max(last + 1, doc.lineAt(from).number), end = doc.lineAt(to).number; n <= end; n++) {
-        const levels = guideLevels(doc, n);
-        if (levels > 0) ranges.push(guideDeco(Math.min(levels, 24)).range(doc.line(n).from));
+        const levels = Math.min(guideLevels(doc, n), 24), block = view.lineBlockAt(doc.line(n).from), top = Math.round(block.top + top0);
+        if (n !== last + 1) for (let i = 0; i < open.length; i++) close(i, bottom);   // lines folded or off screen between
+        for (let i = levels; i < open.length; i++) close(i, top);
+        for (let i = 0; i < levels; i++) open[i] ??= top;
+        bottom = Math.round(block.top + top0 + block.height);
         last = n;
       }
     }
-    return Decoration.set(ranges);
-  }
-}, { decorations: (p) => p.decorations });
+    for (let i = 0; i < open.length; i++) close(i, bottom);
+    return out;
+  },
+});
 
 // ── The editor's own toolbar, floating over the code as native's does ─────
 
@@ -657,20 +818,24 @@ function findPanel(view) {
 const v = (k) => `var(--${k})`;
 const editorTheme = EditorView.theme({
   "&": { color: v("DefaultForeground"), backgroundColor: v("Background"), height: "100%", fontSize: "var(--editor-font-size, 18px)" },
-  ".cm-scroller": { fontFamily: "var(--code-font)", lineHeight: "1.55" },
+  ".cm-scroller": { fontFamily: "var(--code-font)", lineHeight: "2" },   // room between lines for a lit line's border to stand off its code (kick-shape.js PAD_Y) clear of the next line's
   ".cm-content": { caretColor: v("CaretForeground"), paddingBottom: "40vh", paddingTop: "8px" },
   ".cm-cursor, .cm-dropCursor": { borderLeft: `3px solid ${v("CaretForeground")}` },
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground": { backgroundColor: v("selectionWash") },
-  // The caret line's colour, beneath what CodeMirror lays behind the code (the selection, a flash's wash: its layers,
-  // flash-fade.js): a line's own background is painted over them, and this one is opaque. While there is a selection
-  // it goes, leaving the selection alone on that line.
-  ".cm-activeLine": { position: "relative" },
-  ".cm-activeLine::before": { content: '""', position: "absolute", inset: "0", zIndex: "-10", backgroundColor: v("CaretLineBackground"), pointerEvents: "none" },
-  "&.sp-has-selection .cm-activeLine::before": { content: "none" },
-  // --sp-number-gap: the room before a line's number, where its flash's dot is (flash-fade.js, style.css)
-  ".cm-gutters": { backgroundColor: v("MarginBackground"), color: v("gutterText"), border: "none", "--sp-number-gap": "1.2em" },   // native's MarginForeground, legible (theme.js)
-  ".cm-lineNumbers .cm-gutterElement": { padding: "0 0.9em 0 var(--sp-number-gap)", fontStyle: "italic" },
-  ".cm-activeLineGutter": { backgroundColor: v("CaretLineBackground"), color: v("WindowForeground") },
+  // not CodeMirror's own pale blue: the caret's line is marked by its number's block and its guide (caretLead), and behind
+  // its words a faint even band in the text's own colour, edge to edge — never the accent, which is a sounding line's.
+  // The band is most of the way to solid, and over the lit shapes' layer (flash-fade.js): a lit line's border, or a
+  // block's bar, crossing the caret's line shows through it muted, not at full strength over the code being typed.
+  ".cm-activeLine": { backgroundColor: `color-mix(in srgb, color-mix(in srgb, ${v("WindowForeground")} 6%, ${v("Background")}) 62%, transparent)` },
+  // --sp-number-gap: the room before a line's number. --sp-slant: the room after it, where the caret's line's block
+  // ends in a point, an arrow into the line: two edges at 45 degrees as the app's cut corners are, meeting at half
+  // the line's height (so 1em deep, the scroller's line-height being 2em). The room's last --sp-band is left
+  // empty, and the line's beam starts after it, at the code's edge.
+  ".cm-gutters": { backgroundColor: v("MarginBackground"), color: v("gutterText"), border: "none", "--sp-number-gap": "0.7em", "--sp-slant": "1.5em", "--sp-band": "0.5em" },   // native's MarginForeground, legible (theme.js)
+  ".cm-lineNumbers .cm-gutterElement": { padding: "0 calc(var(--sp-slant) + 0.1em) 0 var(--sp-number-gap)", fontStyle: "italic" },
+  // The caret's line's number: a block in the accent across the gutter, its right end a point and its bottom left corner cut off as the
+  // strip's controls are (style.css --lk-cut), the number heavy in the accent's text colour.
+  ".cm-lineNumbers .cm-activeLineGutter": { backgroundColor: v("HighlightedBackground"), color: v("accentContrastText"), fontWeight: "800", clipPath: "polygon(0 0, calc(100% - var(--sp-slant)) 0, calc(100% - var(--sp-band)) 50%, calc(100% - var(--sp-slant)) 100%, 0.45em 100%, 0 calc(100% - 0.45em))" },
   "&.cm-focused .cm-matchingBracket": { color: v("MatchedBraceForeground"), backgroundColor: v("MatchedBraceBackground") },
   ".cm-searchMatch": { backgroundColor: v("accentTintStrong"), outline: `1px solid ${v("FindMatchBackground")}` },
   // the match the count says (3/5), where Enter goes on from: filled in the accent, the others only outlined
@@ -727,6 +892,8 @@ export function createEditor(mount, { api, hooks, workspace }) {
   let runFlash = { border: true, glow: false };   // Flash border on run, Flash glow on run
   const kicks = runKick({ active: (state) => state.field(kickField), look: () => runFlash });   // Run's flash on the code (run-kick.js)
   // lines -> what lit each ("sound", "control", "midi", "osc", "block": its dot's colour)
+  let heldNow = new Map();   // line -> what lit it: the lines kept lit, as they are now (setHeld)
+  const lookLit = new Map();   // a light (a list's) -> the place it is on (lookAt)
   const flash = (lines, options) => {
     for (const n of lines.keys()) litLines.flash(n, options);
     fades.hit(lines, performance.now());
@@ -789,12 +956,14 @@ export function createEditor(mount, { api, hooks, workspace }) {
     dropPreview(hooks),
     kicks.extension,   // Run's flash on the code (run-kick.js), under the line flashes' washes
     fades.washes,   // listed before the selection, so laid over it (CodeMirror's layers stack as they are listed)
+    caretLead,
+    indentGuides,   // after the lit shapes' layer, so under it: a lit block's line covers its guide
     drawSelection(),
     loopScopeField,
     loopScopePlugin(hooks),
     waitField,
-    fades.dots,   // in the gap before the line numbers (flash-fade.js)
     lineNumbers(),
+    fades.dots,   // after the line numbers: each mark is set from their right edge (flash-fade.js)
     highlightActiveLine(),
     highlightActiveLineGutter(),
     search({ createPanel: findPanel, top: true }),
@@ -803,15 +972,15 @@ export function createEditor(mount, { api, hooks, workspace }) {
     indentUnit.of("  "),
     EditorState.tabSize.of(2),
     highlighting,
-    indentGuides,
     editorTheme,
     errorLineField,
     flashField,
     lookField,
+    lookLayer,   // each lit element's patch, over the text
     kickField,
     completionExtensions(api, { ...hooks, registerNudge: (f) => { nudgeSlider = f; } }),
     EditorView.updateListener.of((u) => {
-      if (u.docChanged) litLines.clear();   // flashField has removed its lit lines for this edit (above), so empty litLines to match
+      if (u.docChanged) { litLines.clear(); heldNow = new Map(); }   // flashField has removed its lit lines for this edit (above), so empty litLines to match
       if (u.docChanged) { const key = keyOf(); for (const r of runs) if (r.key === key) r.changes = r.changes.compose(u.changes); }
       if (u.docChanged || u.viewportChanged || u.geometryChanged) toolbarCheck?.();
       if (u.docChanged || u.transactions.some((t) => t.isUserEvent("select.pointer"))) marking = false;   // an edit or a click lets go of the mark
@@ -893,9 +1062,10 @@ export function createEditor(mount, { api, hooks, workspace }) {
     store.set(LOG_KEY, String(smaller));
     applyLogSize();
   }
+  // the code's size is the editor's alone: none kept, the stylesheet's, whatever a page's head put on the root before
   const saved = parseInt(store.get(FONT_KEY) ?? "", 10);
   if (saved) setFontSize(saved);
-  else applyLogSize();
+  else { document.documentElement.style.removeProperty("--editor-font-size"); applyLogSize(); }
   globalThis.matchMedia?.("(max-width: 760px)").addEventListener("change", applyLogSize);
 
   // ── Native's editing commands, by their shortcut ids (./shortcuts.js) ──
@@ -1104,7 +1274,8 @@ export function createEditor(mount, { api, hooks, workspace }) {
     },
     clearError() { view.dispatch({ effects: setErrorLine.of(null) }); },
     /** The run's kick: the line numbers flare and thump like a beat (style.css), and the code it ran flashes
-     * (run-kick.js). Each Run starts it again, however fast they come. */
+     * (run-kick.js): all of it, as one shape under the lit lines' own, since all of it was run. Each Run starts it
+     * again, however fast they come. How the shape looks is the Flash style's (style.css). */
     flash() {
       clearTimeout(flashTimer);
       view.dom.classList.remove("sp-run-flash");
@@ -1128,30 +1299,59 @@ export function createEditor(mount, { api, hooks, workspace }) {
       }
       if (lines.size) flash(lines, { wash, dot });
     },
+    /** The lines to keep lit between their flashes: what each started is still going (main.js paintHeld,
+     *  alive-lines.js). `entries`: all of them, each time, [{ ran, line, by }], a line as its run's code had it; a
+     *  block's header brings the line its block ends on. Lines newly held light, without a flash; lines no longer
+     *  held fade out. */
+    setHeld(entries, { wash = true, dot = false } = {}) {
+      const now = new Map(), doc = view.state.doc;
+      for (const { ran, line, by } of entries) {
+        const run = ran != null ? runs.find((r) => r.id === ran && r.key === keyOf()) : null;
+        const n = run && !run.changes.empty ? lineNow(run, line) : line;
+        if (n == null || n < 1 || n > doc.lines) continue;
+        if (!now.has(n)) now.set(n, by);
+        const end = by === "block" || by === "fx" ? blockEndLine(doc, n) : 0;   // a live loop's header, a with_fx's: its end with it
+        if (end && !now.has(end)) now.set(end, by);
+      }
+      if (now.size === heldNow.size && [...now].every(([n, by]) => heldNow.get(n) === by)) return;
+      fades.hold(now);
+      for (const n of heldNow.keys()) if (!now.has(n)) litLines.release(n);
+      for (const n of now.keys()) if (!heldNow.has(n)) litLines.hold(n, { wash, dot });
+      heldNow = now;
+    },
     /** An element a written list gave (main.js lookAt), lit where it is written in the code as it ran, followed to
      *  where that is now. `look`: the record's places (look-spans.js lookSpan). */
     lookAt(look, ran = null) {
       const run = ran != null ? runs.find((r) => r.id === ran && r.key === keyOf()) : null;
       const code = run ? (run.code ??= run.doc.toString()) : view.state.doc.toString();
       const now = (pos, side) => (run && !run.changes.empty ? run.changes.mapPos(pos, side, MapMode.TrackDel) : pos);
-      const effects = [], s = lookSpan(code, look);
-      if (s) {
-        const list = now(s.list, 1), from = now(s.from, 1), to = now(s.to, -1);
-        if (list != null && from != null && to != null && from < to && to <= view.state.doc.length) effects.push(setLook.of({ light: lookLight(list, look), from, to }));
+      const s = lookSpan(code, look);
+      if (!s) return;
+      const list = now(s.list, 1), from = now(s.from, 1), to = now(s.to, -1);
+      if (list == null || from == null || to == null || from >= to || to > view.state.doc.length) return;
+      const light = lookLight(list, look), at = performance.now();
+      // the place: known already, or made now (the one change to the editor's state a place ever asks for)
+      let place = view.state.field(lookField).find((p) => p.from === from && p.to === to);
+      if (!place) view.dispatch({ effects: addLookPlace.of((place = { id: ++lookIds, from, to, text: view.state.sliceDoc(from, to) })) });
+      const was = lookLit.get(light);
+      if (was !== place.id) {
+        if (was != null) lookOff(was, at);
+        lookOn(place.id, at);
+        lookLit.set(light, place.id);
       }
-      if (effects.length) view.dispatch({ effects });
-      for (const { value: { light } } of effects) {
-        const read = lookHold(lookReads.get(light), performance.now());
-        lookReads.set(light, read);
-        flashWaits.after(read.hold, () => {
-          if (lookReads.get(light) !== read) return;   // read again since: that look holds it
-          lookReads.delete(light);
-          if (view.state.field(lookField).size) view.dispatch({ effects: dropLook.of(light) });
-        });
-      }
+      const read = lookHold(lookReads.get(light), at);
+      lookReads.set(light, read);
+      flashWaits.after(read.hold, () => {
+        if (lookReads.get(light) !== read) return;   // read again since: that look holds it
+        lookReads.delete(light);
+        lookOff(lookLit.get(light), performance.now());
+        lookLit.delete(light);
+      });
     },
     /** Every list's light out: the runs have stopped. */
-    clearLooks() { lookReads.clear(); if (view.state.field(lookField).size) view.dispatch({ effects: clearLooks.of(null) }); },
+    clearLooks() { lookReads.clear(); lookLit.clear(); lookFades.clear(); lookInks.clear(); lookBoxes.clear(); if (view.state.field(lookField).length) view.dispatch({ effects: clearLooks.of(null) }); },
+    /** The theme has changed: the colours the lit elements are written in are read again. */
+    lookColoursChanged() { lookInks.clear(); if (view.state.field(lookField).length) view.dispatch({ effects: redrawLooks.of(null) }); },
     /** A Run of the code as it is now (main.js play): its id, for the flashes of what it runs (flashLines). */
     ranCode() {
       runs.push({ id: ++runIds, key: keyOf(), doc: view.state.doc, changes: ChangeSet.empty(view.state.doc.length) });
@@ -1160,6 +1360,8 @@ export function createEditor(mount, { api, hooks, workspace }) {
     },
     /** Flash fade (main.js flashPrefs): how long a line's flash takes to fade after each sound, in ms. */
     setFlashFade(ms) { fadeMs = Math.max(FLASH_FADE.least, Number(ms) || FLASH_FADE.ms); },
+    /** List element trail (main.js flashPrefs): how long the element a list's light leaves takes to fade out, in ms. */
+    setLookTrail(ms) { const n = Number(ms); lookTrailMs = Number.isFinite(n) ? Math.min(LOOK_TRAIL.most, Math.max(LOOK_TRAIL.least, n)) : LOOK_TRAIL.ms; },
     /** Run's flash on the code (run-kick.js): with a border round it, and the border glowing. */
     setRunFlash({ border, glow }) { runFlash = { border: !!border, glow: !!glow }; },
     /** The live loops with a scope stream, drawn after their header lines: [{ name, slot }] (./loopscope.js). */

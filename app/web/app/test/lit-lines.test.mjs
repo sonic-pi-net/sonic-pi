@@ -164,3 +164,43 @@ test("flash() with other options on a lit line calls apply() to light the line a
   assert.deepEqual(applied[2]?.drops.map((d) => d.line), [1], "the line goes out 150 ms after the latest flash");
   assert.equal(applied[2].drops[0].id, applied[1].adds[0].id);
 });
+
+test("a held line stays lit past its flash's hold, and goes out one hold after it is released", () => {
+  const { lit, applied, advance, flush } = rig(150);
+  lit.flash(4);
+  lit.hold(4);
+  flush();
+  advance(1000);
+  assert.deepEqual(applied, [{ adds: [4], drops: [] }]);
+  lit.release(4);
+  advance(149);
+  assert.equal(applied.length, 1);
+  advance(1);
+  assert.deepEqual(applied[1], { adds: [], drops: [4] });
+});
+
+test("holding a line that is not lit lights it, once; a flash on it while held lights nothing more", () => {
+  const { lit, applied, advance, flush } = rig(150);
+  lit.hold(7);
+  flush();
+  lit.flash(7);
+  flush();
+  advance(500);
+  assert.deepEqual(applied, [{ adds: [7], drops: [] }]);
+  lit.release(7);
+  advance(150);
+  assert.deepEqual(applied[1], { adds: [], drops: [7] });
+});
+
+test("a line released and flashed again goes out one hold after the flash", () => {
+  const { lit, applied, advance, flush } = rig(150);
+  lit.hold(2);
+  flush();
+  lit.release(2);
+  advance(100);
+  lit.flash(2);
+  advance(149);
+  assert.equal(applied.length, 1);
+  advance(1);
+  assert.deepEqual(applied[1], { adds: [], drops: [2] });
+});

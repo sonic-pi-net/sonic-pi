@@ -119,8 +119,10 @@ export function sayHeard(canvas, state = null) {
   silencing.set(canvas, setTimeout(() => { silencing.delete(canvas); canvas.dataset.sound = "off"; }, SILENT_HOLD_MS));
 }
 
-/** Paints a scope's state into its canvas, as native paints: the panel, the midline, the trace as a filled body under a line. */
-export function drawLoopScope(canvas, state, { scroll = false } = {}) {
+/** Paints a scope's state into its canvas, as native paints: the panel, the midline, the trace as a filled body under a line.
+ *  `tint`: the scheme colour the signal warms the trace to. The Scope colour, or in the editor the colour a live loop's
+ *  lit border is drawn in, so the loop's header, its border and its scope are one thing (Sam, 12 Dec 2026). */
+export function drawLoopScope(canvas, state, { scroll = false, tint = "Scope" } = {}) {
   sayHeard(canvas, state);
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
@@ -133,7 +135,7 @@ export function drawLoopScope(canvas, state, { scroll = false } = {}) {
 
   // native's colours: the theme foreground faded right down until signal warms it to the Scope colour
   const quiet = { ...colour("Foreground"), a: 120 / 255 };
-  const wave = lerp(quiet, { ...colour("Scope"), a: 1 }, state.heat);
+  const wave = lerp(quiet, { ...colour(tint), a: 1 }, state.heat);
   const mid = h / 2, radius = 3;
 
   // no panel of its own: the trace sits on the line as the code does, over whatever the line shows (a running loop's

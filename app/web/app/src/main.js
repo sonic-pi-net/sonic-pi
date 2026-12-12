@@ -24,7 +24,7 @@ import { createDueQueue } from "./due-queue.js";
 import { LoopScopeState, sayHeard, drawLoopScope, SWEEP_WINDOW, SWEEP_SEARCH } from "./loopscope.js";
 import { Scope } from "./scope.js";
 import { CompletionAPI, synthAt } from "./completion/api.js";
-import { createEditor, NUM_BUFFERS, STARTER, FORMER_STARTERS, LOG_SMALLER } from "./editor.js";
+import { createEditor, NUM_BUFFERS, STARTER, FORMER_STARTERS, LOG_SMALLER, LOOK_TRAIL } from "./editor.js";
 import { dragInsert } from "./drop-preview.js";
 import { createWorkspace, NAME_MAX, DESCRIPTION_MAX } from "./workspace.js";
 import { createBufferTabs } from "./buffer-tabs.js";
@@ -58,6 +58,7 @@ import { origin, deepActive, shadowPane, eachShadowRoot } from "./shadow.js";
 import { userScrolling } from "./user-scroll.js";
 import { createLoadingStop } from "./loading-stop.js";
 import { icon } from "./icons.js";
+import { createAlive } from "./alive-lines.js";
 import { explainRecord, makeKnown } from "./friendly.js";
 import { createLicenceGate } from "./licence.js";
 import { createResizeGrip } from "./plugin-grip.js";
@@ -946,12 +947,21 @@ saveArmedSoon();                      // and as the page opens: its settings may
 const editorPrefs = { autoIndent: store.get("sp-auto-indent-on-run", true) };
 // native's flash settings: the code a sound came from washed as it plays, a dot by its number, and how strongly the
 // wash lies (settingswidget.cpp; flash.js)
-const flashPrefs = { code: store.get("sp-flash-code", true), gutter: store.get("sp-flash-gutter", true), brightness: store.get("sp-flash-brightness", FLASH_BRIGHTNESS), fade: store.get("sp-flash-fade", FLASH_FADE.ms),
+const flashPrefs = { code: store.get("sp-flash-code", true), gutter: store.get("sp-flash-gutter", true), rings: store.get("sp-flash-glow-code", false),   /* off unless asked for: Sam, 12 Dec 2026 (the earlier key, sp-flash-rings, came on by default and is left behind) */ run: store.get("sp-flash-run", true), brightness: store.get("sp-flash-brightness", FLASH_BRIGHTNESS), fade: store.get("sp-flash-fade", FLASH_FADE.ms),
   border: store.get("sp-flash-run-border", true), glow: store.get("sp-flash-run-glow", false),
-  look: store.get("sp-flash-look", true) };   // the element a written list gives, lit where it is written (lookAt)
+  look: store.get("sp-flash-look", true),
+  lookTrail: store.get("sp-flash-look-trail", LOOK_TRAIL.ms),   // List element trail: how long the element a list's light leaves takes to fade out, ms
+  lookInvert: store.get("sp-flash-look-invert", false),   // Invert list elements: a lit element in the text's colour with the ground's letters, not a box round it
+  style: store.get("sp-flash-style", "clockwork") };   // Flash style: "clockwork", dashed shapes that tick on each hit and stay lit while their sound or loop goes on; "standard", a plain wash that fades   // the element a written list gives, lit where it is written (lookAt)
 theme.setFlashBrightness(flashPrefs.brightness);
 editor.setFlashFade(flashPrefs.fade);
 editor.setRunFlash(flashPrefs);
+const applyFlashStyle = () => $("editor-mount").classList.toggle("flash-standard", flashPrefs.style === "standard");   // how each style looks is the stylesheet's
+applyFlashStyle();
+editor.setLookTrail(flashPrefs.lookTrail);
+theme.onChange(() => editor.lookColoursChanged());   // an inverted list element's ground is the colour it is written in
+$("editor-mount").classList.toggle("look-invert", flashPrefs.lookInvert);
+$("editor-mount").classList.toggle("flash-rings", flashPrefs.rings);   // the hit's ring round a lit shape (style.css)
 $("editor-mount").classList.toggle("flash-dots", flashPrefs.gutter);   // room for the dots in a narrow window (style.css)
 // native's Accessibility menu: "Speak Run and Stop" (announce.js) and "Reduce Animations"
 const a11yPrefs = { speakTransport: store.get("sp-speak-transport", true) };
@@ -959,7 +969,7 @@ setSpeakTransport(a11yPrefs.speakTransport);
 const reduceMotionMedia = window.matchMedia("(prefers-reduced-motion: reduce)");
 const motionPrefs = { reduce: store.get("sp-reduce-motion", null) ?? reduceMotionMedia.matches };
 // Run's flash on a card's code (ui/card.js kick), as on the editor's: its look (run-kick.js), none under Reduce animations
-const cardRunFlash = () => (motionPrefs.reduce ? null : { border: flashPrefs.border, glow: flashPrefs.glow });
+const cardRunFlash = () => (motionPrefs.reduce || !flashPrefs.run ? null : { border: flashPrefs.border, glow: flashPrefs.glow });   // Flash code on run, off: none
 // stills the scope (native's reduce_motion leaves it paused) and the run and line flashes; style.css stops the rest
 function setReduceMotion(on, chosen = false) {
   motionPrefs.reduce = on;
@@ -982,7 +992,7 @@ function flashRunButton() {
 async function run() {
   clearError();
   if (editorPrefs.autoIndent) editor.command("Align");
-  if (!motionPrefs.reduce) { editor.flash(); flashRunButton(); }
+  if (!motionPrefs.reduce) { if (flashPrefs.run) editor.flash(); flashRunButton(); }   // Flash code on run (the Run button's own flash stays: it says the press was taken)
   announce("Run started", false, Announcement.Transport);
   const job = await play(editor.getCode(), { buffer: editor.active });
   if (job != null && audioRestarted) { audioRestarted = false; setEngineStatus("running"); }
@@ -1526,6 +1536,7 @@ function onRecord(r, at, stale = false) {
   followLoop(r);
   if (!r.line || r.job == null) return;
   const deck = cardDecks().find((d) => d.owns(r.job) || d.starting);   // a run's first sound is recorded before play returns its job: the flash, due sched-ahead later, finds it known
+  if (!deck && !isLoopScope(r)) alive.note(r);   // a sound's or an fx's node, for its line's flash (alive-lines.js); not a loop's own scope, made on its header: the loop is held by its thread
   if (r.kind === "flash") return flashLine(r, deck);
   if (r.kind === "look") return lookAt(r, deck);
   if (deck) deck.record(r);   // a card's run: its strip draws the sound
@@ -1540,8 +1551,23 @@ function onRecord(r, at, stale = false) {
 // colour: a line lit by more than one thing at once (a block's header with a sound on it) takes the sound's, then
 // MIDI's or OSC's, then the block's.
 const flashes = createDueQueue();
+// The lines kept lit between their flashes: a sound's while it lasts, a with_fx's and a live loop's while they are
+// going (alive-lines.js). Looked at again on each frame while any is held, from the process table as it stands; the
+// editor is told all of the active buffer's each time, and changes only what has changed (editor.js setHeld).
+const alive = createAlive({ fields: PROCESS_FIELDS });
+let aliveFrame = 0;
+function paintHeld() {
+  aliveFrame = 0;
+  const on = session && flashPrefs.code && !motionPrefs.reduce && flashPrefs.style === "clockwork";   // the Standard style's flash fades out, as native's: nothing rests lit
+  if (!on) alive.clear();
+  const held = on ? alive.frame(session.processTable(), session.clockNow(), (uid) => session.threadName(uid)?.id ?? "") : [];
+  const mine = [];
+  for (const h of held) if ((jobBuffer.get(h.job) ?? startingBuffer) === editor.active) mine.push({ ran: jobRan.get(h.job) ?? startingRan, line: h.line, by: h.by });
+  editor.setHeld(mine, { wash: flashPrefs.code, dot: flashPrefs.gutter });
+  if (alive.size) aliveFrame = requestAnimationFrame(paintHeld);
+}
 const flashMoments = new Map();   // "job thread virtual time" -> the moment's lines (line -> what lit it), while it waits
-const FLASH_FIRST = { sound: 3, control: 3, midi: 2, osc: 2, block: 1 };
+const FLASH_FIRST = { sound: 3, control: 3, midi: 2, osc: 2, block: 1, fx: 1 };
 function flashLine(r, deck) {
   if (motionPrefs.reduce) return;
   if (deck ? !flashPrefs.code : !flashPrefs.code && !flashPrefs.gutter) return;
@@ -1555,7 +1581,12 @@ function flashLine(r, deck) {
   flashes.after(Math.max(0, (r.time - session.clockNow()) * 1000), () => {
     flashMoments.delete(key);
     if (deck) for (const line of lines.keys()) deck.flash(r.job, line);
-    else if (editor.active === buffer) editor.flashLines(lines, { wash: flashPrefs.code, dot: flashPrefs.gutter }, ran);
+    else if (editor.active === buffer) {
+      alive.begin(r.job, r.thread, r.t, lines, session.clockNow());
+      if (aliveFrame) cancelAnimationFrame(aliveFrame);
+      paintHeld();   // held before they flash, so each fades to its rest and not out
+      editor.flashLines(lines, { wash: flashPrefs.code, dot: flashPrefs.gutter }, ran);
+    }
   });
 }
 
@@ -3229,17 +3260,36 @@ function buildPrefs() {
   // the code's flashes: as it plays, and as it is run (Run, and a card's Play)
   h("Flash");
   // a list's element is lit with the code flash, so it has nothing to do without it
-  const lookRow = toggle("Flash list elements", flashPrefs.look, (on) => { flashPrefs.look = on; store.set("sp-flash-look", on); if (!on) clearLooks(); }, "When enabled, the element a list gives is lit in the code.", "pref-flash-look");
-  lookRow.firstChild.disabled = !flashPrefs.code;
-  box.appendChild(toggle("Flash code on sound trigger", flashPrefs.code, (on) => { flashPrefs.code = on; store.set("sp-flash-code", on); lookRow.firstChild.disabled = !on; }, "When enabled, the code that triggers a sound flashes.", "pref-flash-code"));
+  const lookRow = toggle("Flash list elements", flashPrefs.look, (on) => { flashPrefs.look = on; store.set("sp-flash-look", on); if (!on) clearLooks(); lookParts(); }, "When enabled, the element a list gives is lit in the code.", "pref-flash-look");
+  const invertRow = toggle("Invert list elements", flashPrefs.lookInvert, (on) => { flashPrefs.lookInvert = on; store.set("sp-flash-look-invert", on); $("editor-mount").classList.toggle("look-invert", on); }, "When enabled, the element a list gives is shown with its colours inverted, not with a box round it.", "pref-flash-look");
+  // the inverting is the lit element's look, so it has nothing to do without one
+  const lookParts = () => { lookRow.firstChild.disabled = !flashPrefs.code; invertRow.firstChild.disabled = !flashPrefs.code || !flashPrefs.look; };
+  lookParts();
+  // Clockwork or Standard: how a line looks as it flashes, and Run's flash with it
+  const styleRow = el("div", "pref-row");
+  styleRow.title = "How code looks as it flashes";
+  styleRow.append(el("span", "", "Flash style"), segmented([
+    ["clockwork", "Clockwork", null, "A dashed border that ticks round each time the code triggers a sound, and stays lit while the sound or loop is going."],
+    ["standard", "Standard", null, "A plain wash over the code that fades after each sound."],
+  ], flashPrefs.style, (s) => { flashPrefs.style = s; store.set("sp-flash-style", s); applyFlashStyle(); runParts(); if (aliveFrame) cancelAnimationFrame(aliveFrame); paintHeld(); }));
+  box.appendChild(styleRow);
+  box.appendChild(toggle("Flash code on sound trigger", flashPrefs.code, (on) => { flashPrefs.code = on; store.set("sp-flash-code", on); lookParts(); }, "When enabled, the code that triggers a sound flashes.", "pref-flash-code"));
   box.appendChild(lookRow);
-  box.appendChild(toggle("Flash gutter on sound trigger", flashPrefs.gutter, (on) => { flashPrefs.gutter = on; store.set("sp-flash-gutter", on); $("editor-mount").classList.toggle("flash-dots", on); }, "When enabled, a dot flashes next to the line that triggers a sound.", "pref-flash-gutter"));
+  box.appendChild(invertRow);
+  box.appendChild(slider("List element trail", { min: LOOK_TRAIL.least, max: LOOK_TRAIL.most, step: LOOK_TRAIL.step, value: flashPrefs.lookTrail, format: (v) => `${v} ms`, tip: "Drag or scroll to change how long a list element takes to fade after the list moves on.", onInput: (v) => { flashPrefs.lookTrail = v; store.set("sp-flash-look-trail", v); editor.setLookTrail(v); } }));
+  // (the gutter's own flash is gone, the flash being on the code: its row here with it)
+  box.appendChild(toggle("Flash glow on code", flashPrefs.rings, (on) => { flashPrefs.rings = on; store.set("sp-flash-glow-code", on); $("editor-mount").classList.toggle("flash-rings", on); }, "When enabled, code glows softly as it flashes: a line that triggers a sound, and a live_loop or with_fx block.", "pref-flash-rings"));
   box.appendChild(slider("Flash brightness", { min: 5, max: 100, value: flashPrefs.brightness, format: (v) => `${v}%`, tip: "Drag or scroll to change how bright the code flash is.", onInput: (v) => { flashPrefs.brightness = v; store.set("sp-flash-brightness", v); theme.setFlashBrightness(v); } }));
   box.appendChild(slider("Flash fade", { min: FLASH_FADE.least, max: FLASH_FADE.most, step: FLASH_FADE.step, value: flashPrefs.fade, format: (v) => `${v} ms`, tip: "Drag or scroll to change how long the code flash takes to fade.", onInput: (v) => { flashPrefs.fade = v; store.set("sp-flash-fade", v); editor.setFlashFade(v); } }));
   // the glow is the border's, so it has nothing to do without one
+  // the border and its glow are the run flash's, so they have nothing to do without it
+  // (and both are the Standard style's: Clockwork's run flash is a dashed outline, as its lit lines are)
+  const runParts = () => { const plain = flashPrefs.style === "standard"; borderRow.firstChild.disabled = !flashPrefs.run || !plain; glowRow.firstChild.disabled = !flashPrefs.run || !flashPrefs.border || !plain; };
+  box.appendChild(toggle("Flash code on run", flashPrefs.run, (on) => { flashPrefs.run = on; store.set("sp-flash-run", on); runParts(); }, "When enabled, the code you run flashes.", "pref-flash-run"));
   const glowRow = toggle("Flash glow on run", flashPrefs.glow, (on) => { flashPrefs.glow = on; store.set("sp-flash-run-glow", on); editor.setRunFlash(flashPrefs); }, "When enabled, the border round the code you run glows.", "pref-flash-glow");
-  glowRow.firstChild.disabled = !flashPrefs.border;
-  box.appendChild(toggle("Flash border on run", flashPrefs.border, (on) => { flashPrefs.border = on; store.set("sp-flash-run-border", on); editor.setRunFlash(flashPrefs); glowRow.firstChild.disabled = !on; }, "When enabled, a border flashes round the code you run.", "pref-flash-border"));
+  const borderRow = toggle("Flash border on run", flashPrefs.border, (on) => { flashPrefs.border = on; store.set("sp-flash-run-border", on); editor.setRunFlash(flashPrefs); runParts(); }, "When enabled, a border flashes round the code you run.", "pref-flash-border");
+  runParts();
+  box.appendChild(borderRow);
   box.appendChild(glowRow);
 
   // native's Studio > Synths and FX

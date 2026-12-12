@@ -4267,6 +4267,31 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       }
 
       {
+        // A visitor who once chose a bigger code size in the app. The page's saved colours (theme.js) used to hold it too,
+        // so every page put it back, and the plugin page's showcase drew its code at that size, in a frame where it is
+        // no one's to choose (11 December 2026). The showcase draws the app's own size, and the page saves colours only.
+        const stale = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+        stale.setDefaultTimeout(HANG);
+        await stale.goto(BASE + "support.html");
+        await stale.evaluate(() => {
+          const kept = JSON.parse(localStorage.getItem("sp-theme-vars") ?? "null") ?? { scheme: "dark", colorScheme: "dark", vars: [] };
+          localStorage.setItem("sp-theme-vars", JSON.stringify({ ...kept, vars: [...kept.vars, ["--editor-font-size", "31px"]] }));
+        });
+        await stale.goto(BASE + "plugin.html");
+        await stale.waitForFunction(() => document.querySelector(".showcase iframe")?.contentWindow?.document.getElementById("statusbar")?.textContent.trim().startsWith("running"));
+        const sized = await stale.evaluate(() => {
+          const w = document.querySelector(".showcase iframe").contentWindow;
+          let code = null;
+          for (const el of w.document.getElementById("main")?.querySelectorAll("*") ?? []) { const cm = el.shadowRoot?.querySelector(".cm-content"); if (cm) { code = w.getComputedStyle(cm).fontSize; break; } }
+          const saved = (JSON.parse(localStorage.getItem("sp-theme-vars") ?? "{}").vars ?? []).map(([k]) => k);
+          return { code, saved: saved.length, size: saved.includes("--editor-font-size"), accent: saved.includes("--HighlightedBackground") };
+        });
+        check("a code size kept among the saved colours reaches no page: the plugin page's showcase draws its code at the app's own size, and the page saves its colours and nothing else",
+          sized.code === "18px" && !sized.size && sized.accent, JSON.stringify(sized));
+        await stale.close();
+      }
+
+      {
         // The plugin page's opening: the app itself in a frame, playing a piece to be looked at (showcase.js, site.js
         // mountShowcase). Silent, with no press; nothing a person does to it reaches it; nothing of it is kept; the
         // page's own buttons say what it shows and whether it is heard.

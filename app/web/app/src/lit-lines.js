@@ -17,6 +17,7 @@
 export function createLitLines({ hold, now = () => performance.now(), after, soon = (fn) => queueMicrotask(fn), apply }) {
   const holdMs = typeof hold === "function" ? hold : () => hold;
   const lit = new Map();   // line -> { id, until, options: the options as JSON }
+  const held = new Set();  // lines kept lit whatever their flashes' holds say (hold, release)
   let ids = 0;
   let adds = [], drops = [], flushing = false;
   const flush = () => {
@@ -31,6 +32,7 @@ export function createLitLines({ hold, now = () => performance.now(), after, soo
   const check = (line, id) => {
     const entry = lit.get(line);
     if (!entry || entry.id !== id) return;   // clear() removed the line, or flash() lit it again after that
+    if (held.has(line)) return;              // kept lit: release() looks again
     const left = entry.until - now();
     if (left > 0) return after(left, () => check(line, id));
     lit.delete(line);
@@ -54,9 +56,31 @@ export function createLitLines({ hold, now = () => performance.now(), after, soo
       batch();
       after(ms, () => check(line, id));
     },
+    /** Keeps `line` lit until release(line), lighting it if it is not lit (or is lit with other options): what made
+     *  it sound is still going (editor.js setHeld). A flash on it meanwhile changes nothing here. */
+    hold(line, options = {}) {
+      held.add(line);
+      const entry = lit.get(line), same = JSON.stringify(options);
+      if (entry && entry.options === same) return;
+      const id = ++ids;
+      lit.set(line, { id, until: now(), options: same });
+      adds.push({ line, id, ...options });
+      batch();
+    },
+    /** A held line is no longer kept: it goes out one hold from now (the time its fade out takes), or from its latest
+     *  flash if that is later. */
+    release(line) {
+      if (!held.delete(line)) return;
+      const entry = lit.get(line);
+      if (!entry) return;
+      const ms = holdMs();
+      entry.until = Math.max(entry.until, now() + ms);
+      const { id } = entry;
+      after(ms, () => check(line, id));
+    },
     /** Empties the map of lit lines without calling apply(). editor.js calls it on a document change, when flashField
      *  has already removed its lit lines. */
-    clear() { lit.clear(); },
+    clear() { lit.clear(); held.clear(); },
     /** How many lines are lit. */
     get size() { return lit.size; },
   };

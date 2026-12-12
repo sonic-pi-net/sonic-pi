@@ -729,8 +729,8 @@ module SonicPi
         @sched.enter_fx(p, frame, node)
         if flashed
           line = @sched.line_of(p)
-          @sched.record_flash(p, line, "block")
-          @sched.record_flash(p, @sched.end_line_of(block, line), "block")
+          @sched.record_flash(p, line, "fx")
+          @sched.record_flash(p, @sched.end_line_of(block, line), "fx")
         end
         reps.times { res = block.arity == 0 ? block.call : block.call(node) }
       ensure
