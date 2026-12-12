@@ -31,6 +31,10 @@
 :root {
   /* two faces: the code face for code, logs and anything that lines up in columns; the prose face for everything else */
   --code-font: "Hack", "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  /* program code's letters (the editor, cards, docs examples) 1/18 em further apart than the font sets them, 1px at
+     18px: the same for every character, so the columns still line up, and more room for the light on a list element
+     (look-fade.js placeLookPatch) between the brackets and commas either side (Sam, 12 Dec 2026) */
+  --code-tracking: calc(1em / 18);
   --prose-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --editor-font-base: 18px;   /* the code's size as the stylesheet draws it */
   --log-font-base: var(--t-small);   /* the log's and the cues' as it draws them, before the zoom to the code's size (#log) */
@@ -1621,7 +1625,7 @@ body[data-drawer="logs"] #logs-pane { display: flex; }
 .sp-drop-slot:has(.sp-drop-title) { padding-top: 0.75em; }   /* room for the name on the top edge */
 .sp-drop { box-sizing: border-box; width: fit-content; max-width: calc(100% - 4px); border: 2px solid var(--HighlightedBackground); border-radius: var(--r-m); background: var(--accentTint); }
 .sp-drop-title { box-sizing: border-box; width: fit-content; max-width: calc(100% - 16px); margin: -0.72em 8px -0.28em; padding: 0 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background: var(--Background); color: var(--HighlightedBackground); font: 700 var(--t-small)/1.25 var(--prose-font); }
-.sp-drop-code { padding: 0.2em 14px 0.2em 4px; opacity: 0.78; }   /* 4px and the 2px line: the editor's own 6px before a line's text */
+.sp-drop-code { padding: 0.2em 14px 0.2em 4px; opacity: 0.78; letter-spacing: var(--code-tracking); }   /* 4px and the 2px line: the editor's own 6px before a line's text */
 .sp-drop-line { white-space: pre; }
 .sp-drop:not(:has(.sp-drop-title)) .sp-drop-code { min-width: 9em; }   /* files a browser tells the page nothing of: an empty slot, wide enough to be one */
 /* what has just landed: a wash that lets go of it, the one movement in the whole drag */
@@ -1748,6 +1752,7 @@ svg.sp-flash-wash[data-by="fx"] .sp-flash-body { stroke-dasharray: none; stroke-
 /* Snippets */
 pre.sp-code {
   margin: 0;
+  letter-spacing: var(--code-tracking);
   padding: 10px 12px;
   overflow: auto;
   font: var(--t-ui)/1.5 var(--code-font);

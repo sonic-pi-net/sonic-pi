@@ -42,8 +42,20 @@ export function fillLookPatch(el, text, ink) {
   if (el.sp_ink !== ink) el.style.setProperty("--look-ink", (el.sp_ink = ink));
   return el;
 }
-/** The patch over its element: `box`, in px, in the patch's parent's frame; its letters' line as tall. */
+// How far the patch reaches past its element's letters, as a fraction of their line's height, so its outline (inside
+// the patch, style.css .sp-look) stands clear of them. Sideways it reaches into the space between them and the
+// characters either side, the font's own and the code's letter-spacing (style.css --code-tracking), rounded down to a
+// device pixel: 2.5px at 18px on a 2x screen, 2px on a 1x one. Up and down there is far more room (the editor's lines
+// are twice the font's height apart), rounded to a device pixel.
+const ROOM_X = 0.115, ROOM_Y = 0.18;
+const devicePx = (v, round) => { const d = globalThis.devicePixelRatio || 1; return round(v * d) / d; };
+/** The patch over its element: `box`, in px, in the patch's parent's frame, the element's letters and their line's
+ *  height, and `track`, the code's letter-spacing (style.css --code-tracking), which a browser leaves after each letter,
+ *  the last one's inside the box. The patch is round the letters alone, wider and taller by ROOM_X and ROOM_Y on each
+ *  side and padded by as much, its own letters (shown when it is inverted) spaced as the code's, so they sit on the
+ *  element's. */
 export function placeLookPatch(el, box) {
-  Object.assign(el.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`, lineHeight: `${box.height}px` });
+  const track = box.track ?? 0, x = devicePx(box.height * ROOM_X, Math.floor), y = devicePx(box.height * ROOM_Y, Math.round);
+  Object.assign(el.style, { left: `${box.left - x}px`, top: `${box.top - y}px`, width: `${box.width - track + 2 * x}px`, height: `${box.height + 2 * y}px`, padding: `${y}px ${x}px`, lineHeight: `${box.height}px`, letterSpacing: `${track}px` });
   return el;
 }

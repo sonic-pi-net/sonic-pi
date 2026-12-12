@@ -744,7 +744,7 @@ export function createCard(o) {
       // in the font of the element's own letters (the body's is not the code's), in the colour they are written in;
       // inverted (Invert list elements, hooks.lookInvert) it shows them in the card's ground on that colour
       const written = getComputedStyle(range.startContainer.parentElement);
-      patch = { el: newLookPatch(), where: "", fade: null };
+      patch = { el: newLookPatch(), where: "", fade: null, track: parseFloat(written.letterSpacing) || 0 };
       patch.el.style.font = written.font;
       fillLookPatch(patch.el, letters, written.color);
       if (hooks.lookInvert?.()) patch.el.classList.add("sp-look-invert");
@@ -752,7 +752,7 @@ export function createCard(o) {
       patches.set(id, patch);
     }
     // where the element is now (the card may have been resized, zoomed or maximised since): written only if it has moved
-    const box = inBody().box(range.getBoundingClientRect()), where = `${box.left} ${box.top} ${box.width} ${box.height}`;
+    const box = { ...inBody().box(range.getBoundingClientRect()), track: patch.track }, where = `${box.left} ${box.top} ${box.width} ${box.height}`;
     if (patch.where !== where) { placeLookPatch(patch.el, box); patch.where = where; }
     const key = lookLight(s.list, places), trail = hooks.lookTrail?.() ?? LOOK_TRAIL.ms;
     let light = lights.get(key);

@@ -385,15 +385,15 @@ const lookLayer = layer({
     const places = view.state.field(lookField);
     if (!places.length) { lookEls.clear(); return []; }
     const out = [];
-    let frame = null;   // the scroller's box, asked for only if a place has to be measured
+    let frame = null, track = 0;   // the scroller's box and the code's letter-spacing, asked for only if a place has to be measured
     // the layer's own pixels: from the scroller's corner, scrolled with it, over the editor's scale (a pane's zoom)
     const boxOf = (a, b) => ({
       left: Math.round((a.left - frame.left) / view.scaleX + view.scrollDOM.scrollLeft), top: Math.round((a.top - frame.top) / view.scaleY + view.scrollDOM.scrollTop),
-      width: Math.round((b.right - a.left) / view.scaleX), height: Math.round((a.bottom - a.top) / view.scaleY) });
+      width: Math.round((b.right - a.left) / view.scaleX), height: Math.round((a.bottom - a.top) / view.scaleY), track });
     const measure = (p) => {
       const a = view.coordsAtPos(p.from, 1), b = view.coordsAtPos(p.to, -1), rows = [];
       if (!a || !b) return rows;
-      frame ??= view.scrollDOM.getBoundingClientRect();
+      if (!frame) { frame = view.scrollDOM.getBoundingClientRect(); track = parseFloat(getComputedStyle(view.contentDOM).letterSpacing) || 0; }
       if (Math.abs(a.top - b.top) <= 1) return [{ box: boxOf(a, b), text: p.text }];
       // wrapped: a patch a row, each with the letters on its row
       let from = p.from, first = a;
@@ -793,7 +793,7 @@ export const caretLine = [highlightActiveLine(), EditorView.theme({
 const editorTheme = EditorView.theme({
   "&": { color: v("DefaultForeground"), backgroundColor: v("Background"), height: "100%", fontSize: "var(--editor-font-size, 18px)" },
   ".cm-scroller": { fontFamily: "var(--code-font)", lineHeight: "2" },   // room between lines for a lit line's border to stand off its code (kick-shape.js PAD_Y) clear of the next line's
-  ".cm-content": { caretColor: v("CaretForeground"), paddingBottom: "40vh", paddingTop: "8px" },
+  ".cm-content": { caretColor: v("CaretForeground"), paddingBottom: "40vh", paddingTop: "8px", letterSpacing: "var(--code-tracking)" },
   ".cm-cursor, .cm-dropCursor": { borderLeft: `3px solid ${v("CaretForeground")}` },
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground": { backgroundColor: v("selectionWash") },
   // --sp-number-gap: the room before a line's number. --sp-slant: the room after it, where the caret's line's block
