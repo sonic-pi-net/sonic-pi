@@ -3,6 +3,9 @@
 // where a glyph stands for an action: never a typed character or a CSS shape. viewBox 0 0 24 24, a 2px round stroke.
 const PATHS = {
   x: '<path d="M18 6l-12 12"/><path d="M6 6l12 12"/>',
+  // a card out to fill its pane, and back to its place (ui/card.js)
+  maximize: '<path d="M4 8v-2a2 2 0 0 1 2 -2h2"/><path d="M4 16v2a2 2 0 0 0 2 2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M16 20h2a2 2 0 0 0 2 -2v-2"/>',
+  minimize: '<path d="M15 19v-2a2 2 0 0 1 2 -2h2"/><path d="M15 5v2a2 2 0 0 0 2 2h2"/><path d="M5 15h2a2 2 0 0 1 2 2v2"/><path d="M5 9h2a2 2 0 0 0 2 -2v-2"/>',
   "chevron-left": '<path d="M15 6l-6 6l6 6"/>',
   "chevron-right": '<path d="M9 6l6 6l-6 6"/>',
   "chevron-up": '<path d="M6 15l6 -6l6 6"/>',

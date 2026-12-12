@@ -371,14 +371,6 @@ function firstSentence(html) {
   const text = d.textContent.replace(/\s+/g, " ").trim();
   return /^.+?[.!?](?=\s|$)/.exec(text)?.[0] ?? text;
 }
-// the element a page scrolls in (the docs pane's content, a site page's body), or the window's
-function scrollerOf(node) {
-  for (let n = node.parentElement; n; n = n.parentElement) {
-    const o = getComputedStyle(n).overflowY;
-    if ((o === "auto" || o === "scroll") && n.scrollHeight > n.clientHeight) return n;
-  }
-  return document.scrollingElement ?? document.documentElement;
-}
 
 // the dials a first look needs (Basic): a synth's note, how long it rings and how loud (CORE), and the two of its own
 // its metadata names (gui.basic: native's SynthInfo GUI_BASIC, or a user synth's .json), else its first two; an FX's mix and its own
@@ -395,8 +387,8 @@ function basicOf(p, isFx, shown) {
   return { names: new Set([...core, ...spare]), spare: new Set(spare) };
 }
 
-export function createInstrument(p, isFx, hooks, deck, { fit = false, basic = true, place = "docs", heading = 1, open = null, insert = !open } = {}) {
-  // The synth is a code card (ui/card.js): its name and Basic switch in the card's bar with the card's actions, the
+export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "docs", heading = 1, open = null, insert = !open } = {}) {
+  // The synth is a code card (ui/card.js): its name in the card's bar with the card's actions (Maximise shows every dial), the
   // synth itself — its knobs and keys — the card's panel, the code they make the card's code, and the card's foot
   // (the words, Play and Stop with their rings, the strip of its sounds). `face` is the panel.
   const face = el("div", `pg-face${isFx ? " pg-fx" : ""}`);   // an FX's rack is a grid (style.css): few modules, no keys under them
@@ -443,73 +435,19 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, basic = tr
     groups.appendChild(box);
   }
 
-  // Basic or All: a toggle in the title's row, remembered for where the instrument is (the home page's, the docs pane's)
+  // Basic or All: the card's Maximise (ui/card.js). In its place on the page the synth is Basic, the dials a first look
+  // needs; maximised, out to fill its pane (the screen, on a phone), it is All of them.
   const { names: basicNames, spare } = basicOf(p, isFx, shown);
   for (const d of dials) if (spare.has(d.name)) d.root.classList.add("pg-spare");   // its own expressive controls: the secondary colour
-  const DIALS_KEY = `sp-dials-${place}`;
-  // a phone: the full set is a full screen of its own (a synth's panel is taller than the phone), so it always opens
-  // on Basic, the compact one, whatever was left last time
-  const pendingBar = [];   // the card's bar extras (the Basic switch), made before the card is
+  let showBasic = true;
   const phone = matchMedia("(max-width: 760px)");
-  let showBasic = (() => { if (phone.matches) return true; const v = store.get(DIALS_KEY); return v == null ? basic : v === "basic"; })();
-  const viewSwitch = button("pg-view", null, () => {
-    // the keys stay where they are on screen: the dials the switch brings in open upward, above them
-    const keysAt = keysWrap.getBoundingClientRect().top;
-    showBasic = !showBasic;
-    store.set(DIALS_KEY, showBasic ? "basic" : "all");
+  function maximised(on) {
+    showBasic = !on;
+    face.classList.toggle("fullscreen", on);
     paintView();
     placeRack();
-    // held only while the switch stays in view (a phone's panel is taller than its screen): else the switch, just
-    // pressed, stays where the finger left it, and the dials open under it
-    if (phone.matches) return fullScreen(!showBasic);   // a phone's full set: its own screen, nothing on the page to hold still
-    const sc = scrollerOf(face), view = sc === document.scrollingElement ? 0 : sc.getBoundingClientRect().top;
-    const hold = () => {
-      const moved = keysWrap.getBoundingClientRect().top - keysAt;
-      if (Math.abs(moved) > 0.5 && viewSwitch.getBoundingClientRect().top - moved >= view + 8) sc.scrollBy({ top: moved, behavior: "instant" });
-    };
-    hold();
-    requestAnimationFrame(hold);   // and again once the keys have re-fitted to their room
-    if (!showBasic) for (const d of dials) if (!basicNames.has(d.name)) { d.root.classList.remove("pg-in"); void d.root.offsetWidth; d.root.classList.add("pg-in"); }
-  });
-  // the full set as a screen of its own on a phone: the rack scrolls, the transport, display and keys stay at its foot;
-  // Basic (the switch, in its title) or Escape brings the compact synth back
-  let home = null;   // where the card sits on its page, while it is the screen (fullScreen)
-  function fullScreen(on) {
-    face.classList.toggle("fullscreen", on);
-    card.el.classList.toggle("fullscreen", on);   // the whole card, its foot's Play and Stop with it
-    // over everything while it is the screen: a page's layers (the site's overlay is one, at its own z-index) would
-    // otherwise keep their bars over it whatever its own z-index, so it goes into the top layer, as a popover does —
-    // still in its place in the page, its styles and its keys with it. A browser without popovers: out to the body.
-    if (card.el.showPopover) {
-      if (on && !card.el.matches(":popover-open")) { card.el.popover = "manual"; card.el.showPopover(); }
-      else if (!on && card.el.popover) { if (card.el.matches(":popover-open")) card.el.hidePopover(); card.el.removeAttribute("popover"); }
-    } else if (on && !home) { home = document.createComment("synth"); card.el.before(home); document.body.appendChild(card.el); }
-    else if (!on && home) { home.replaceWith(card.el); home = null; }
-    // the height of what shows (Safari's toolbar floats over the layout viewport's foot, and moves): the visual viewport's
-    const vv = window.visualViewport;
-    // a sheet on the foot of what shows, as tall as the synth needs and no taller than the screen
-    // (in the card's own pixels: a pane's zoom, the docs pane's, scales them)
-    const fitScreen = () => {
-      if (!vv) return;
-      const z = card.el.offsetWidth ? card.el.getBoundingClientRect().width / card.el.offsetWidth : 1;
-      card.el.style.maxHeight = `${vv.height / z}px`;
-      card.el.style.bottom = `${Math.max(0, window.innerHeight - vv.offsetTop - vv.height) / z}px`;
-    };
-    if (on) { fitScreen(); vv?.addEventListener("resize", fitScreen); vv?.addEventListener("scroll", fitScreen); card.fitScreen = fitScreen; }
-    else { vv?.removeEventListener("resize", card.fitScreen); vv?.removeEventListener("scroll", card.fitScreen); card.el.style.maxHeight = card.el.style.bottom = ""; }
-    document.documentElement.classList.toggle("pg-fullscreen", on);
-    placeRack();
-    if (on) viewSwitch.focus({ preventScroll: true });
-    else card.el.scrollIntoView({ block: "nearest" });
+    if (on) for (const d of dials) if (!basicNames.has(d.name)) { d.root.classList.remove("pg-in"); void d.root.offsetWidth; d.root.classList.add("pg-in"); }
   }
-  phone.addEventListener("change", () => { if (!phone.matches && face.classList.contains("fullscreen")) fullScreen(false); else if (phone.matches && !showBasic) fullScreen(true); });
-  viewSwitch.setAttribute("role", "switch");
-  // the two faces named side by side, the one showing lit (style.css): a switch that said "Basic" on and off left
-  // the other face to be guessed, and its title to say (which a touch screen never shows)
-  viewSwitch.title = "Show the basic opts or all of them";
-  viewSwitch.setAttribute("aria-label", "Basic");
-  for (const name of ["Basic", "All"]) { const half = el("span", "", name); half.setAttribute("aria-hidden", "true"); viewSwitch.append(half); }
-  pendingBar.push(viewSwitch);   // into the card's bar, after its name (the card is made once the program is)
   // Basic's line, in two regions of its own: the core three (what, how long, how loud), and the synth's own
   // expressive pair in the secondary colour. The dials move there and back (each remembers its row and place), so
   // a dial turned in one view is the same dial in the other.
@@ -555,8 +493,6 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, basic = tr
     // is made further down: paintView runs before it exists, and an FX with no knobs of its own reaches this operand
     basicLine.hidden = !showBasic || (coreRegion.hidden && spareRegion.hidden && !basicLine.querySelector(".pg-region-in"));
     groups.hidden = showBasic;
-    viewSwitch.classList.toggle("on", showBasic);
-    viewSwitch.setAttribute("aria-checked", String(showBasic));
     for (const d of dials) d.root.hidden = showBasic && !basicNames.has(d.name) && !UNIVERSAL.includes(d.name);
     for (const box of groups.querySelectorAll(":scope > .pg-group")) {   // the modules of knobs; In sits among them and has none
       for (const row of box.querySelectorAll(".pg-dials")) {
@@ -610,7 +546,7 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, basic = tr
     // buttons need copy and insert — without them a loop's scope is placed on the line and then fed nothing, which
     // draws as a flat line under a synth that is plainly playing
     hooks: { copy: hooks.copy, insert: hooks.insert, dragInsert: hooks.dragInsert, now: hooks.now, synthDefaults: hooks.synthDefaults, scopeFrame: hooks.scopeFrame, loopScopes: hooks.loopScopes },
-    panel: face, extra: pendingBar,
+    panel: face,
     // away from the editor (the home page), Open in Sonic Pi in place of Insert: the code into the editor, its sound going on
     // (neither on a page its reader is to stay on, the plugin's sales page: no editor to insert into, and no leaving)
     open: open && ((code) => open(code, demo.job)),
@@ -635,8 +571,8 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, basic = tr
   };
   card.onRun = () => whenLoaded(() => demo.onRun?.());
   card.onStop = () => demo.onStop?.();
-  card.el.addEventListener("keydown", (e) => { if (home) keyHandler(e); });   // out on the body (fullScreen): the page's own listener no longer hears it
-  card.el.addEventListener("keydown", (e) => { if (e.key === "Escape" && face.classList.contains("fullscreen")) { e.stopPropagation(); viewSwitch.click(); } });
+  card.onMaximise = maximised;
+  card.el.addEventListener("keydown", (e) => { if (card.lifted) keyHandler(e); });   // out of its page (ui/card.js fillScreen): the page's own listener no longer hears it
 
   // What the page's deck plays: the card's program, as a key or Play asks for it. Its own group (Stop fades it and
   // nothing else) and scope slot (the card's rings draw its sound); Play again runs it again. Space plays it too.

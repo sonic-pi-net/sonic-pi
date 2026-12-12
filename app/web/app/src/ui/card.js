@@ -32,7 +32,9 @@ import { FLASH_EASING, FLASH_HOLD_MS, codeSpan } from "../flash.js";
 import { cardKick } from "../run-kick.js";
 import { lookSpan, lookHold, lookLight } from "../look-spans.js";
 import { carry, carryNothing } from "../drop-preview.js";
-import { TRANSPORT, TRANSPORT_STOP, SIZE_LABELS, sizeOf } from "./card-html.js";
+import { TRANSPORT, TRANSPORT_STOP, SIZE_LABELS, MAX_LABELS, sizeOf } from "./card-html.js";
+
+const MAX_TIPS = { max: "Fill the pane with this card.", min: "Put this card back in its place." };
 
 // The classes CodeMirror puts on an editor in a root (its base theme's, the highlighter's): a still block wears
 // them too, so CodeMirror's own rules lay both out alike. Asked once per root, of a throwaway editor, which
@@ -300,6 +302,9 @@ function action(name, label, tip, onClick) {
  * @param o.root      the document or shadow root the card lives in (CodeMirror's styles go there)
  * @param o.wide      spans the grid
  * @param o.playable  false for a fragment that cannot run on its own: no play control
+ * Every card has Maximise in its bar: the card out to fill its pane (the window, on a phone or a page that scrolls
+ * as a whole), and back to its place — `maximise(on)`, `maximised`, and `onMaximise(on)` for a card with more to show
+ * when it has the room (the synth's every dial).
  * @param o.sizes     true for a card on a page: never taller than the screen, its code scrolling inside it, and a long
  *                    one shrunk to a few lines until its bar's button grows it (card-html.js; kept by the card's key)
  */
@@ -412,8 +417,10 @@ export function createCard(o) {
     buttons.drag.addEventListener("dragend", carryNothing);
   }
   if (open) buttons.open = action("open", "Open in Sonic Pi", "Open this card's code in the editor.", (ev) => { ev.stopPropagation(); open(code(), api.job); });
+  buttons.maximize = action("maximize", MAX_LABELS.max, MAX_TIPS.max, () => maximise(!max));
+  buttons.maximize.setAttribute("aria-pressed", "false");
   if (extra) head.append(...[extra].flat());
-  head.append(...["edit", "reset", "copy", "insert", "drag", "open"].map((k) => buttons[k]).filter(Boolean));
+  head.append(...["edit", "reset", "copy", "insert", "drag", "open", "maximize"].map((k) => buttons[k]).filter(Boolean));
   // on a page: kept to the screen, and a long one shrunk to a few lines until asked to grow (card-html.js)
   // on a page: kept to the screen, and a long one shrunk to a few lines, with a grip on the seam under its code
   // (card-html.js): pressed, the code opens to all of it and closes again; dragged, it is as tall as it is left.
@@ -692,8 +699,128 @@ export function createCard(o) {
     strip = createEventStrip(stripCanvas, { now: () => hooks.now?.() ?? null, defaults: (synth) => hooks.synthDefaults?.(synth) ?? null });
   };
 
+  // ── Maximise: the card out to fill its pane, and back to its place ──
+  // In a pane (the nearest box the card scrolls in: the quickstart pane, the docs pane's page) it fills that box where
+  // it is, the pane's scroll held under it: still under the app's own layers, its menus and tips. With no such box (a
+  // page that scrolls as a whole), and on a phone, it fills the window, from the top layer as a popover does: a page's
+  // bars have layers of their own that no z-index of the card's would be over. Escape, or the button again, puts it back.
+  const small = matchMedia("(max-width: 760px)");
+  const scaleOf = (e) => (e.offsetWidth ? e.getBoundingClientRect().width / e.offsetWidth : 1) || 1;   // a pane's or a page's zoom
+  const MAX_VARS = ["--max-x", "--max-y", "--max-w", "--max-h", "--max-foot"];
+  let max = null;   // while maximised: { fit(), undo(), lifted }
+  const paneOf = () => {
+    for (let n = art.parentNode; n; n = n.parentNode ?? n.host) {
+      if (n.nodeType !== 1 || n === document.body || n === document.documentElement) continue;
+      const o = getComputedStyle(n).overflowY;
+      if (o === "auto" || o === "scroll") return n;
+    }
+    return null;
+  };
+  function fillPane(pane) {
+    const was = { overflow: pane.style.overflow, position: pane.style.position, top: pane.scrollTop };
+    if (getComputedStyle(pane).position === "static") pane.style.position = "relative";
+    pane.style.overflow = "hidden";
+    // placed by where it lands: whichever box it is placed in (the pane, or a positioned box between), and wherever the
+    // pane is scrolled to, the card moves by what it is out by, in its own pixels
+    const fit = () => {
+      if (!art.isConnected) return maximise(false);
+      const p = pane.getBoundingClientRect();
+      if (!p.width || !p.height) return;   // the pane is put away: fitted again when it is back (the observer)
+      const ps = scaleOf(pane), z = scaleOf(art), at = art.getBoundingClientRect();
+      // under a bar the page keeps over the pane's top (the site's strip), which the pane tells of as its
+      // scroll-padding-top: the card starts below it
+      const bar = (parseFloat(getComputedStyle(pane).scrollPaddingTop) || 0) * ps;
+      const now = (v) => parseFloat(art.style.getPropertyValue(v)) || 0;
+      art.style.setProperty("--max-x", `${now("--max-x") + (p.left + pane.clientLeft * ps - at.left) / z}px`);
+      art.style.setProperty("--max-y", `${now("--max-y") + (p.top + pane.clientTop * ps + bar - at.top) / z}px`);
+      art.style.setProperty("--max-w", `${(pane.clientWidth * ps) / z}px`);
+      art.style.setProperty("--max-h", `${(pane.clientHeight * ps - bar) / z}px`);
+    };
+    const sized = new ResizeObserver(fit);
+    sized.observe(pane);
+    pane.addEventListener("scroll", fit);   // scrolled by something other than a hand (a focus, a link): the card stays over it
+    window.addEventListener("resize", fit);
+    return { fit, lifted: false, undo() {
+      sized.disconnect();
+      pane.removeEventListener("scroll", fit);
+      window.removeEventListener("resize", fit);
+      pane.style.overflow = was.overflow;
+      pane.style.position = was.position;
+      pane.scrollTop = was.top;
+    } };
+  }
+  function fillScreen() {
+    // a browser without popovers: out to the end of its root, over what is there
+    let home = null;
+    if (art.showPopover) { art.popover = "manual"; art.showPopover(); }
+    else { home = document.createComment("card"); art.before(home); (root === document ? document.body : root).appendChild(art); }
+    // the height of what shows (Safari's toolbar floats over the layout viewport's foot, and moves): the visual viewport's
+    const vv = window.visualViewport;
+    const fit = () => {
+      if (!art.isConnected) return maximise(false);
+      const z = scaleOf(art), y = vv?.offsetTop ?? 0, h = vv?.height ?? window.innerHeight;
+      art.style.setProperty("--max-y", `${y / z}px`);
+      art.style.setProperty("--max-h", `${h / z}px`);
+      art.style.setProperty("--max-foot", `${Math.max(0, window.innerHeight - y - h) / z}px`);
+    };
+    vv?.addEventListener("resize", fit);
+    vv?.addEventListener("scroll", fit);
+    window.addEventListener("resize", fit);
+    document.documentElement.classList.add("qs-max-open");   // the page behind holds still, its bars away (style.css)
+    return { fit, lifted: !!home, undo() {
+      vv?.removeEventListener("resize", fit);
+      vv?.removeEventListener("scroll", fit);
+      window.removeEventListener("resize", fit);
+      document.documentElement.classList.remove("qs-max-open");
+      if (home) home.replaceWith(art);
+      else { if (art.isConnected && art.matches(":popover-open")) art.hidePopover(); art.removeAttribute("popover"); }
+    } };
+  }
+  const unmax = () => maximise(false);   // the screen became a phone's, or stopped being one: back to its place, to be asked again
+  function maximise(on) {
+    on = !!on;
+    if (on === !!max) return;
+    if (on) {
+      const pane = small.matches ? null : paneOf();
+      art.classList.add("qs-max");
+      art.classList.toggle("qs-max-screen", !pane);
+      max = pane ? fillPane(pane) : fillScreen();
+      max.fit();
+      small.addEventListener("change", unmax);
+      window.addEventListener("keydown", escape, true);
+    } else {
+      small.removeEventListener("change", unmax);
+      window.removeEventListener("keydown", escape, true);
+      const { undo } = max;
+      max = null;
+      art.classList.remove("qs-max", "qs-max-screen");
+      for (const v of MAX_VARS) art.style.removeProperty(v);
+      undo();
+    }
+    const b = buttons.maximize, says = on ? "min" : "max";
+    b.setAttribute("aria-pressed", String(on));
+    b.setAttribute("aria-label", MAX_LABELS[says]);
+    b.title = MAX_TIPS[says];
+    b.querySelector("svg").innerHTML = paths(on ? "minimize" : "maximize");
+    api.onMaximise?.(on);
+    max?.fit();
+    if (!art.isConnected) return;
+    if (on) b.focus({ preventScroll: true }); else art.scrollIntoView({ block: "nearest" });
+  }
+  // Escape, from in the card or, while it is the window, from anywhere: heard first, on the window, before a page's own
+  // Escape (the app closes a site page with it)
+  const escape = (e) => {
+    if (e.key !== "Escape" || !(art.classList.contains("qs-max-screen") || e.composedPath().includes(art))) return;
+    e.stopPropagation();
+    maximise(false);
+    buttons.maximize.focus({ preventScroll: true });
+  };
+
   const api = {
     el: art, key, title,
+    maximise, onMaximise: null,
+    get maximised() { return !!max; },
+    get lifted() { return !!max?.lifted; },   // maximised, and moved out of its page to be (a browser without popovers): its page's listeners no longer hear it
     get rings() { return tp.rings; },
     onRun: null, onStop: null, onReset: null,   // the deck's (./deck.js)
     job: null,                                  // the run playing this card, while one is
@@ -718,7 +845,7 @@ export function createCard(o) {
     get editing() { return editing; },
     setEditing,
     /** Off the page: the rings and the strip stop drawing. */
-    detach() { tp.detach(); strip?.clear(); scopes.detach(); },
+    detach() { maximise(false); tp.detach(); strip?.clear(); scopes.detach(); },
   };
   return api;
 }

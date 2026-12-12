@@ -112,6 +112,9 @@ export function installTooltips(root = document.body) {
     tip.classList.toggle("interactive", !!parts.link);
     tip.classList.toggle("high-contrast", settings().scheme === "high_contrast");
     tip.hidden = false;
+    // in the top layer, over whatever else is there (a card that fills the window is: ui/card.js fillScreen), and
+    // shown after it, so above it
+    if (tip.showPopover) { tip.popover = "manual"; if (!tip.matches(":popover-open")) tip.showPopover(); }
     place(target.getBoundingClientRect(), pointerX);
     tip.classList.remove("in");
     void tip.offsetWidth;
@@ -146,6 +149,7 @@ export function installTooltips(root = document.body) {
     pending = null;
     byFocus = false;
     if (!tip.hidden) hiddenAt = performance.now();
+    if (tip.showPopover && tip.matches(":popover-open")) tip.hidePopover();
     tip.hidden = true;
     tip.classList.remove("in");
     anchor = null;

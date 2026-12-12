@@ -1191,8 +1191,8 @@ const insertDragChecks = async (browser) => {
 // ── An instrument's card on a narrow page: its controls given the room the card has ──
 // Nothing hangs out of the card or is cut short: every dial's name is whole, its number is under its ring (no ring
 // holds "10000", and a thumb on the ring hides what is in it), an FX's In row runs across the card with its switch
-// inside it, and its own dials and Out share a row that fills the card. The two faces are named, Basic | All, the
-// one showing lit, where a switch said "Basic" whether on or off.
+// inside it, and its own dials and Out share a row that fills the card. In its place the card is Basic; its bar's
+// Maximise (every card has it: ui/card.js) makes it the screen, with All its dials, and Minimise puts it back.
 // The page's server not reached as the editor first shows, and reached again after. A page of the site is over the
 // editor as the page loads, so the editor's runtime and its completion's data have not been fetched (main.js
 // wakeEditor); every request is then refused, as by a stopped server (the context's route), and the site page is
@@ -1352,18 +1352,17 @@ const cardChecks = async (browser) => {
   await openPane(pg, "docs");
   await pg.waitForFunction(() => window.sonicPi.docs(), null, { timeout: HANG });
   const faceLook = () => pg.evaluate(() => {
-    const face = document.querySelector(".pg-card.fullscreen .pg-face") ?? document.querySelector("#docs-pane .pg-face"), card = face.getBoundingClientRect(), shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+    const face = document.querySelector(".pg-card.qs-max .pg-face") ?? document.querySelector("#docs-pane .pg-face"), card = face.getBoundingClientRect(), shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
     const out = (sel) => [...face.querySelectorAll(sel)].filter(shown).filter((e) => { const r = e.getBoundingClientRect(); return r.left < card.left - 1 || r.right > card.right + 1; }).map((e) => e.className.split(" ")[0]);
     const dials = [...face.querySelectorAll(".dial")].filter(shown), row = (sel) => { const e = [...face.querySelectorAll(sel)].find(shown); const r = e?.getBoundingClientRect(); return r ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right } : null; };
-    const view = face.closest(".qs-card")?.querySelector(".pg-view") ?? document.querySelector(".pg-view");
-    for (const a of view?.getAnimations({ subtree: true }) ?? []) a.finish();   // Basic | All lit as it ends, not part way through changing
+    const view = face.closest(".qs-card")?.querySelector(".qs-card-maximize");
     return { basic: face.classList.contains("basic"), w: card.width, outside: out(".dial, .pg-region, .pg-universal, .pg-group, .pg-inputs, .pg-fx-on, .pg-keys, .pg-piano"),
       cut: dials.filter((d) => { const l = d.querySelector(".dial-label"); return l && l.scrollWidth > l.clientWidth + 1; }).map((d) => d.querySelector(".dial-label").textContent),
       cutNames: [...face.querySelectorAll(".pg-group-name, .pg-module-name")].filter(shown).filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent),
       inRing: dials.filter((d) => { const v = d.querySelector(".dial-val")?.getBoundingClientRect(), ring = d.querySelector("svg")?.getBoundingClientRect(); return v && ring && v.height > 0 && v.top < ring.bottom - 1; }).length, dials: dials.length,
       ring: dials[0] ? dials[0].querySelector("svg").getBoundingClientRect().width : 0,
       inRow: row(".pg-region-in"), own: row(".pg-region-spare, .pg-region-core"), outRow: row(".pg-universal"), padL: parseFloat(getComputedStyle(face).paddingLeft),
-      view: view && { names: [...view.querySelectorAll("span")].filter(shown).map((sp) => { const cs = getComputedStyle(sp); return `${sp.textContent}${cs.backgroundColor !== "rgba(0, 0, 0, 0)" ? "*" : ""}`; }), checked: view.getAttribute("aria-checked") } };
+      view: view && { says: view.getAttribute("aria-label"), pressed: view.getAttribute("aria-pressed"), screen: face.closest(".qs-card").classList.contains("qs-max-screen") } };
   });
   const whole = (f) => f.outside.length === 0 && f.cut.length === 0 && f.cutNames.length === 0 && f.inRing === 0 && f.dials > 0 && f.ring >= 38;
   const faces = {};
@@ -1379,19 +1378,21 @@ const cardChecks = async (browser) => {
     && Math.max(f.own.right, f.outRow.right) - Math.min(f.own.left, f.outRow.left) >= f.w - 2 * f.padL - 2;
   check("a phone, an FX's Basic face: In runs across the card; under it the effect's own dials and Out share a row, one height, that fills the card",
     ["echo", "bitcrusher", "autotuner"].every((k) => rowsFill(faces[k])), JSON.stringify(Object.fromEntries(["echo", "bitcrusher", "autotuner"].map((k) => [k, { w: faces[k].w, inRow: faces[k].inRow, own: faces[k].own, outRow: faces[k].outRow }]))));
-  // Basic | All: both faces named, the one showing lit; a press changes face, and All on a phone is a screen of its own
+  // Maximise: Basic in its place, All as a screen of its own, and back
   await pg.evaluate(() => window.sonicPi.docs().show("fx", "echo"));
   await settled(pg);
   const basic = await faceLook();
-  await pg.evaluate(() => document.querySelector("#docs-pane .pg-view").click());
+  await pg.evaluate(() => document.querySelector("#docs-pane .pg-card .qs-card-maximize").click());
   await pg.waitForSelector(".pg-face.fullscreen", { timeout: HANG }).catch(timedOut);
   await settled(pg);
   const all = await faceLook();
-  check("a phone, a card's faces: Basic | All, the one showing lit, and a press changes face", basic.view?.names.join(" ") === "Basic* All" && basic.view.checked === "true" && !all.basic && all.view?.names.join(" ") === "Basic All*" && all.view.checked === "false", JSON.stringify({ basic: basic.view, all: all.view }));
+  check("a phone, a card's faces: Basic in its place, and Maximise makes it the screen with All its dials", basic.basic && basic.view?.says === "Maximise" && basic.view.pressed === "false" && !all.basic && all.view?.says === "Minimise" && all.view.pressed === "true" && all.view.screen, JSON.stringify({ basic: basic.view, all: all.view }));
   check("a phone, an FX's All face: nothing hangs out of the screen, every group's and dial's name is whole, each number under its ring, and In runs across the top",
     whole(all) && !!all.inRow && all.inRow.right - all.inRow.left >= all.w - 2 * all.padL - 2, JSON.stringify({ outside: all.outside, cut: all.cut, cutNames: all.cutNames, inRing: all.inRing, dials: all.dials, w: all.w, inRow: all.inRow }));
-  await pg.evaluate(() => document.querySelector(".pg-view").click());
+  await pg.evaluate(() => document.querySelector(".pg-card.qs-max .qs-card-maximize").click());
   await settled(pg);
+  const back = await pg.evaluate(() => ({ max: document.querySelectorAll(".qs-max").length, basic: document.querySelector("#docs-pane .pg-face")?.classList.contains("basic"), page: document.documentElement.classList.contains("qs-max-open") }));
+  check("a phone, a maximised card: Minimise puts it back in its place, Basic", back.max === 0 && back.basic === true && !back.page, JSON.stringify(back));
   check("a phone, the cards: no uncaught errors on the page", errors.length === 0, errors.slice(0, 3).join(" | "));
   await ctx.close();
 };

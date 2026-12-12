@@ -18,7 +18,8 @@ export const TRANSPORT_STOP = `<svg viewBox="0 0 24 24" aria-hidden="true">
 
 const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
 const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ESC[c]);
-const LABELS = { edit: "Edit", reset: "Reset", copy: "Copy", open: "Open in Sonic Pi" };
+export const MAX_LABELS = { max: "Maximise", min: "Minimise" };   // the bar's last button: the card out to fill its pane, and back (./card.js)
+const LABELS = { edit: "Edit", reset: "Reset", copy: "Copy", open: "Open in Sonic Pi", maximize: MAX_LABELS.max };
 
 // A card on a page (`sizes`) is never taller than the screen it is on (card.css; the page's script says how tall that
 // is), and its code scrolls inside it. One with more code than SHRUNK_LINES starts shrunk to that many lines, with a
@@ -34,7 +35,7 @@ export function sizeOf(code, kept) {
 }
 /** The grip's markup, as it stands shrunk or grown: a tab with a chevron (the stylesheet turns it over, open). */
 export const sizeButton = (shrunk) => { const says = shrunk ? SIZE_LABELS.grow : SIZE_LABELS.shrink; return `<button class="qs-card-size" type="button" aria-expanded="${!shrunk}" aria-label="${says}" title="${says}">${icon("chevron-down", "")}</button>`; };
-const button = (name) => `<button class="qs-card-action qs-card-${name}" type="button" title="${LABELS[name]}" aria-label="${LABELS[name]}"${name === "edit" ? ' aria-pressed="false"' : ""}>${icon(name, "")}</button>`;
+const button = (name) => `<button class="qs-card-action qs-card-${name}" type="button" title="${LABELS[name]}" aria-label="${LABELS[name]}"${name === "edit" || name === "maximize" ? ' aria-pressed="false"' : ""}>${icon(name, "")}</button>`;
 
 /**
  * A card, as ./card.js makes it and shows it before it is played or edited.
@@ -52,7 +53,7 @@ export function cardHTML({ title, code, attrs = {}, id = null, blurb = "", wide 
   const cls = `qs-card sp-card${wide || lines.length > 40 ? " qs-wide" : ""}${playable ? "" : " qs-still"}${size ? ` qs-sizes${size.long ? " qs-long qs-shrunk" : ""}` : ""}`;
   const data = Object.entries(attrs).filter(([, v]) => v != null && v !== false).map(([k, v]) => (v === true ? ` data-${k}` : ` data-${k}="${esc(v)}"`)).join("");
   return `<section class="${cls}"${id ? ` id="${esc(id)}"` : ""}${data} role="group" aria-label="${esc(title)}">` +
-    `<header class="qs-card-head"><h${level} class="qs-card-title">${esc(title)}</h${level}>${["edit", "reset", "copy", ...(open ? ["open"] : [])].map(button).join("")}</header>` +
+    `<header class="qs-card-head"><h${level} class="qs-card-title">${esc(title)}</h${level}>${["edit", "reset", "copy", ...(open ? ["open"] : []), "maximize"].map(button).join("")}</header>` +
     `<div class="qs-card-body" tabindex="0" role="group" aria-label="${esc(title)}, code"><div class="cm-editor sp-code qs-static"><div class="cm-scroller"><div class="cm-content">` +
     lines.map((l) => `<div class="cm-line">${l || "<br>"}</div>`).join("") +
     `</div></div></div></div>` +

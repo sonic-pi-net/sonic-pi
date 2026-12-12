@@ -1051,6 +1051,7 @@ canvas[data-sound="off"] { opacity: 0; transition: opacity 3s ease-out; }
   pointer-events: none;
   opacity: 0;
 }
+.sp-tip:popover-open { inset: auto; margin: 0; overflow: visible; }   /* in the top layer while it shows (tooltip.js): the popover's own centring and clipping undone */
 .sp-tip.in { opacity: 1; transition: opacity 0.14s cubic-bezier(0.33, 1, 0.68, 1); }
 .sp-tip.interactive { pointer-events: auto; }   /* one with a link on it can be reached (tooltip.js) */
 .sp-tip-link { display: inline-block; margin-top: 8px; color: var(--HighlightedBackground); font-weight: 700; text-decoration: none; }
@@ -1634,7 +1635,6 @@ body.sp-carrying, body.sp-carrying *, :host([data-page~="sp-carrying"]) * { curs
 @container (max-width: 820px) {
   #docs-pane article.sp-doc > h1, #docs-pane .qs-card.pg-card .qs-card-title { position: absolute; width: 1px; height: 1px; max-width: none; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   #docs-pane .qs-card.pg-card .qs-card-head { justify-content: flex-end; }
-  #docs-pane .qs-card.pg-card > .qs-card-head > .pg-view { position: static; transform: none; margin: 0 auto 0 8px; }   /* where the name was, at the head's start */
   #docs-pane .opt-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
   #docs-pane .opt-card { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: baseline; padding: 7px 0; border: none; border-top: 1px solid var(--WindowBorder); border-radius: 0; cursor: pointer; }
   #docs-pane .opt-card .opt-default { overflow: hidden; font-size: var(--t-label); text-align: right; white-space: nowrap; text-overflow: ellipsis; }
@@ -1749,7 +1749,6 @@ body.reduce-motion .cm-editor.sp-run-flash .cm-lineNumbers .cm-gutterElement, :h
 /* Instrument pages: native's faceplate, program, transport and opts */
 .pg-face { padding: 14px 16px 16px; }   /* the synth: the card's panel (docs.js createInstrument), its groups the wells */
 .pg-title { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
-.pg-title .pg-view { margin-left: auto; }
 .pg-face [hidden] { display: none !important; }   /* the dials Basic leaves out, and their emptied groups */
 /* Basic: the five knobs on one line, in two regions of their own (docs.js paintView): the core three, and the synth's
    own pair in the secondary colour, each its well */
@@ -1760,19 +1759,19 @@ body.reduce-motion .cm-editor.sp-run-flash .cm-lineNumbers .cm-gutterElement, :h
 .dial.paired .dial-fill { stroke-dasharray: 3 3; }   /* tracking another dial (decay_level with sustain_level): its arc dashed until it is turned */
 .dial.pg-spare .dial-pointer { fill: var(--NumberForeground); }
 .dial.pg-spare.changed .dial-label { color: var(--NumberForeground); }
-/* a phone's full set: a screen of its own (docs.js fullScreen) — the rack scrolls, the transport, display and keys at its foot */
-.qs-card.pg-card.fullscreen { position: fixed; inset: 0; z-index: 600; margin: 0 !important; border-radius: 0; border: none;
-  padding-top: env(safe-area-inset-top, 0px); overflow: hidden; background: var(--PaneBackground); }
-.pg-card.fullscreen > .pg-face { flex: 1 1 auto; min-height: 0; padding: 10px; }
-.pg-card.fullscreen > .qs-card-body { flex: none; }   /* the code the knobs make, under the keys as on the page: the rack gives way first */
-.pg-card.fullscreen > .qs-card-foot { padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+/* the synth maximised (ui/card.js maximise; docs.js): its full set — the rack scrolls, the transport, display and keys at its foot */
+.pg-card.qs-max > .pg-face { flex: 1 1 auto; min-height: 0; padding: 10px; }
+.qs-card.pg-card.qs-max > .qs-card-body { flex: none; }
+/* in a pane, which may be shorter than the synth: all of it scrolls between the card's bar and its foot (a phone's, and a
+   window's, keep the keys still and scroll the rack: below) */
+.pg-card.qs-max:not(.qs-max-screen) > .pg-face { overflow-y: auto; overscroll-behavior: contain; }
+.pg-card.qs-max:not(.qs-max-screen) > .pg-face > :is(.pg-pad, .pg-deck, .pg-keys) { flex: none; overflow-y: visible; }   /* the code the knobs make, under the keys as on the page: the rack gives way first */
 .pg-face.fullscreen > .pg-pad { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .pg-face.fullscreen > .pg-pad > :is(.pg-modules, .pg-universal) { flex: 0 0 auto; }   /* the rack the height it needs, not a share of the screen (its modules still wrap to its width) */
 /* A plugin's page on its way to where its last window was left (index.html's head; main.js returnToPlace): covered, not
    hidden with visibility. Hidden while lines flash, WebKit does not draw the code's text again once it is shown. */
 html.returning::after { content: ""; position: fixed; inset: 0; z-index: 2147483647; background: var(--WindowBackground); }
-html.pg-fullscreen, html.pg-fullscreen body { overflow: hidden; }
-html.pg-fullscreen :is(#site-nav, #site-strip, #statusbar) { visibility: hidden; }   /* nothing of the page's over it */
+html.qs-max-open :is(#site-nav, #site-strip, #statusbar) { visibility: hidden; }   /* nothing of the page's over it */
 /* a synth, as a panel is laid out (docs.js createInstrument): the rack of modules on top — each a framed module, its
    name on a tab, the universal Out at its right end — then Play, Stop and the octaves beside the program's display, then
    the keys across the whole width; one gap between them all */
@@ -1823,13 +1822,11 @@ html.pg-fullscreen :is(#site-nav, #site-strip, #statusbar) { visibility: hidden;
 .pg-face > .pg-keys { display: block; }
 .pg-face > .pg-keys > .pg-piano { width: 100%; }
 @media (max-width: 760px) { .pg-deck-left { gap: 4px; } .pg-octaves { gap: 2px; } .pg-octaves kbd { display: none; } }
-.pg-title .pg-view { font-size: var(--t-small); }
 @keyframes pg-in { from { opacity: 0; transform: translateY(6px) scale(0.96); } }
 .dial.pg-in, .choice.pg-in { animation: pg-in 0.22s ease-out; }   /* the full set's dials arriving */
 @media (prefers-reduced-motion: reduce) { .dial.pg-in, .choice.pg-in { animation: none; } }
 body.reduce-motion :is(.dial, .choice).pg-in { animation: none; }
    /* Basic | All, at the row's end beside the kind */
-.pg-title .pg-view + .pg-kind { margin-left: 0; }
 :is(.docs-content .sp-doc, .home-synth) .pg-title .pg-name { margin: 0; padding: 0; border: none; text-decoration: none; font: 700 var(--t-heading) var(--prose-font); color: var(--Foreground); }
 /* the home page's live synth (info.js): the docs pane's instrument, kept from the site's own article styles — its
    centred text, its sections' spacing */
@@ -2568,19 +2565,6 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 .qs-card.pg-card { content-visibility: visible; }   /* measured as it lays out (docs.js placeRack): never skipped */
 .docs-content .qs-card.pg-card { margin: 12px 0 14px; }
 .home-synth .qs-card.pg-card { margin: 0; }
-/* the Basic switch in the card's bar: in the bar's contrast, as its actions are */
-.qs-card-head .pg-view { flex: none; margin: 0 6px 0 0; color: inherit; font-size: var(--t-small); }
-/* Basic | All: one button, its two faces named side by side and the one showing lit; a press changes face */
-.pg-view { display: inline-grid; grid-template-columns: 1fr 1fr; padding: 2px; border: none; border-radius: var(--r-pill); background: color-mix(in srgb, var(--WindowForeground) 12%, transparent); cursor: pointer; }
-.pg-view > span { padding: 2px 10px; border-radius: var(--r-pill); color: var(--mutedForeground); font: 700 var(--t-label)/1.4 var(--prose-font); letter-spacing: 0.06em; text-align: center; text-transform: uppercase; transition: background-color 0.2s, color 0.2s; }
-.pg-view.on > span:first-child, .pg-view:not(.on) > span:last-child { background: var(--HighlightedBackground); color: var(--accentContrastText); }
-.pg-view:focus-visible { outline: 2px solid var(--HoverButton); outline-offset: 2px; }
-/* in a card's head, which is the accent: the same in the head's own text colour */
-.qs-card-head .pg-view { background: color-mix(in srgb, var(--accentContrastText) 22%, transparent); }
-.qs-card-head .pg-view > span { color: color-mix(in srgb, var(--accentContrastText) 70%, transparent); }
-.qs-card-head .pg-view.on > span:first-child, .qs-card-head .pg-view:not(.on) > span:last-child { background: var(--accentContrastText); color: var(--HighlightedBackground); }
-.qs-card-head .pg-view:focus-visible { outline-color: var(--accentContrastText); }
-@media (prefers-reduced-motion: reduce) { .pg-view > span { transition: none; } }
 @media (max-width: 760px) { .pg-card .qs-blurb { display: none; } }   /* a phone: the page around it says what it is; the room is the controls' */
 .pg-deck-left:empty, .pg-deck-left:not(:has(> :not([hidden]))) { display: none; }   /* an FX with no keys hides its octave buttons: the empty box would still take the row's gap, and shift the rack */
 .pg-deck.rack-in > .pg-universal { flex: 0 0 auto; }   /* its own width while the row is tried (docs.js placeRack), so a row it overruns shows it */
@@ -2616,21 +2600,20 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
    own), and the Basic switch at the bar's centre, still as Reset comes and goes at its right */
 .qs-card.pg-card > .qs-card-head { position: relative; }
 .qs-card.pg-card .qs-card-title { max-width: calc(50% - 64px); margin: 0; padding: 0.55em 0; border: none; background: none; color: inherit; font: 700 var(--qs-title-size, var(--t-ui))/1.3 var(--prose-font); }
-.qs-card.pg-card > .qs-card-head > .pg-view { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; }
 .qs-card.pg-card .qs-card-title { margin-right: auto; }   /* the actions at the bar's right end, whatever the name's length */
 /* the phone's full set: the keys give up height before the rack does, and the rack scrolls in its own box, a bar down
    its side saying so (its dials take a drag to turn: the gaps and the bar scroll it) */
 .pg-face.fullscreen > .pg-pad { scrollbar-width: thin; scrollbar-gutter: stable; }
 .pg-face.fullscreen > .pg-pad::-webkit-scrollbar { width: 6px; }
-/* over everything of the page's (the site's nav and bar have their own layers), and as tall as what shows: set from the
-   visual viewport (docs.js fullScreen), not the layout viewport's inset, which runs under Safari's floating toolbar */
-.qs-card.pg-card.fullscreen { z-index: 100000; top: auto; bottom: 0; height: auto; max-height: 100%; border-radius: var(--r-m) var(--r-m) 0 0; }   /* a sheet at the screen's foot, as tall as it needs (docs.js fullScreen) */
-html.pg-fullscreen .sn-stop { visibility: hidden; }   /* the nav's stop shows itself while anything sounds: not over the synth */
-/* the full screen in the top layer (docs.js fullScreen): the popover's own box undone — its centring, its border and
-   padding, its fit-content size, its canvas colours */
-.qs-card.pg-card.fullscreen:popover-open { width: auto; max-width: none; margin: 0; border: none; padding: 0; inset: auto 0 0 0; color: var(--Foreground); background: var(--PaneBackground); overflow: hidden; }
-.qs-card.pg-card.fullscreen::backdrop { background: rgb(0 0 0 / 0.55); }   /* the page behind the sheet, dimmed */
-.pg-card.fullscreen > .pg-face { flex: 0 1 auto; }   /* its content's height; the rack scrolls when that is more than the screen */
+/* a phone's: a sheet at the screen's foot, as tall as the synth needs and no taller than what shows — set from the
+   visual viewport (ui/card.js fillScreen), not the layout viewport's inset, which runs under Safari's floating toolbar */
+@media (max-width: 760px) {
+  .qs-card.pg-card.qs-max.qs-max-screen { top: auto; bottom: var(--max-foot, 0px); height: auto; max-height: var(--max-h, 100%); border: none; border-radius: var(--r-m) var(--r-m) 0 0; background: var(--PaneBackground); }
+  .qs-card.pg-card.qs-max.qs-max-screen > .qs-card-head { padding-top: 0; }
+  .qs-card.pg-card.qs-max.qs-max-screen::backdrop { background: rgb(0 0 0 / 0.55); }   /* the page behind the sheet, dimmed */
+  .pg-card.qs-max.qs-max-screen > .pg-face { flex: 0 1 auto; }   /* its content's height; the rack scrolls when that is more than the screen */
+}
+html.qs-max-open .sn-stop { visibility: hidden; }   /* the nav's stop shows itself while anything sounds: not over the card */
 /* the quickstart pane's cards painted whatever the browser guesses of their place: content-visibility (card.css) skips
    a card it takes to be off screen, and under the pane's zoom it can take one in plain view to be (a dealt card left
    a blank box, its content skipped). A deck's handful of cards needs no skipping; the docs pane's hundreds keep it. */

@@ -26,6 +26,9 @@ Also theirs: `../fold.js` (the fold a submenu makes on a phone) and `../icons.js
   (`scripts/build-app.mjs` appends every `ui/*.css`). Both are the same file.
 - **The session talks to decks through one face**: `groups(live)`, `error(r)`, `flash(job, line)`, `record(r)`,
   `release(job)`, `owns(job)`, `stop()`, `playing` — `main.js` treats the docs pane, the quickstart pane and the site's pages alike.
+- **Every card maximises.** The last button in its bar takes the card out to fill its pane (the window, on a phone
+  or a page that scrolls as a whole) and puts it back; Escape does too. A card with more to show when it has the
+  room says so through `onMaximise` (the synth: its basic dials in its place, all of them maximised).
 - **A card's block is its editor, still.** The code at rest is drawn in CodeMirror's own tree of elements and token
   classes (`highlight.js` `renderLines`), and `card.css` lays out both by the same rules, so the Edit toggle moves
   nothing and the colours never differ.
