@@ -1543,7 +1543,7 @@ function onRecord(r, at, stale = false) {
   if (deck) deck.record(r);   // a card's run: its strip draws the sound
 }
 
-// A line the runtime lights as its sound plays (scheduler.rb record_flash), as native's code flash: in the editor, or
+// The lines a flash record lights as its sound plays (scheduler.rb record_flash), as native's code flash: in the editor, or
 // on the card whose run it is, at the moment it sounds, not when it was scheduled.
 // A card washes its code or nothing (it has no gutter); the editor its code, a dot by its number, or both.
 // Every flash waits on this one queue, which keeps a single timer pending however many flashes are due (due-queue.js).
@@ -1562,6 +1562,7 @@ function paintHeld() {
   const on = session && flashPrefs.code && !motionPrefs.reduce && flashPrefs.style === "clockwork";   // the Standard style's flash fades out, as native's: nothing rests lit
   if (!on) alive.clear();
   const held = on ? alive.frame(session.processTable(), session.clockNow(), (uid) => session.threadName(uid)?.id ?? "") : [];
+  held.sort((a, b) => (FLASH_FIRST[b.by] ?? 0) - (FLASH_FIRST[a.by] ?? 0));   // setHeld keeps each line's first entry: a line held by a sound and a loop gets the sound's dot colour, as in flashLine
   const mine = [], decks = cardDecks(), cards = [];   // the editor's, and the cards' (a card's run is no buffer's)
   for (const h of held) {
     if (decks.some((d) => d.owns(h.job))) cards.push(h);
@@ -1571,27 +1572,30 @@ function paintHeld() {
   for (const d of decks) d.setHeld(cards);   // each keeps its playing card's own
   if (alive.size) aliveFrame = requestAnimationFrame(paintHeld);
 }
-const flashMoments = new Map();   // "job thread virtual time" -> the moment's lines (line -> what lit it), while it waits
+const flashMoments = new Map();   // "job thread virtual time" -> the flash records for that time ({ line, lines, by }), while they wait
 const FLASH_FIRST = { sound: 3, control: 3, midi: 2, osc: 2, block: 1, fx: 1 };
 function flashLine(r, deck) {
   if (motionPrefs.reduce) return;
   if (deck ? !flashPrefs.code : !flashPrefs.code && !flashPrefs.gutter) return;
   const buffer = deck ? null : jobBuffer.get(r.job) ?? startingBuffer;
   if (!deck && (buffer == null || buffer !== editor.active)) return;
-  const key = `${r.job} ${r.thread} ${r.t}`, waiting = flashMoments.get(key);
-  if (waiting) { if ((FLASH_FIRST[r.by] ?? 0) > (FLASH_FIRST[waiting.get(r.line)] ?? 0)) waiting.set(r.line, r.by); return; }
-  const lines = new Map([[r.line, r.by]]), ran = deck ? null : jobRan.get(r.job) ?? startingRan;
-  flashMoments.set(key, lines);
+  const key = `${r.job} ${r.thread} ${r.t}`, waiting = flashMoments.get(key), lit = { line: r.line, lines: r.lines, by: r.by };
+  if (waiting) { waiting.push(lit); return; }
+  const moment = [lit], ran = deck ? null : jobRan.get(r.job) ?? startingRan;
+  flashMoments.set(key, moment);
   if (flashMoments.size > 4096) flashMoments.delete(flashMoments.keys().next().value);   // as many as the queue keeps
   flashes.after(Math.max(0, (r.time - session.clockNow()) * 1000), () => {
     flashMoments.delete(key);
+    // each line once, with the highest FLASH_FIRST of the records that light it
+    const lines = new Map();
+    for (const f of moment) for (const n of f.lines) if ((FLASH_FIRST[f.by] ?? 0) > (FLASH_FIRST[lines.get(n)] ?? -1)) lines.set(n, f.by);
     if (deck) {
-      alive.begin(r.job, r.thread, r.t, lines, session.clockNow());
+      alive.begin(r.job, r.thread, r.t, moment, session.clockNow());
       if (aliveFrame) cancelAnimationFrame(aliveFrame);
       paintHeld();   // held before they flash, as the editor's are
       deck.flashLines(r.job, lines);
     } else if (editor.active === buffer) {
-      alive.begin(r.job, r.thread, r.t, lines, session.clockNow());
+      alive.begin(r.job, r.thread, r.t, moment, session.clockNow());
       if (aliveFrame) cancelAnimationFrame(aliveFrame);
       paintHeld();   // held before they flash, so each fades to its rest and not out
       editor.flashLines(lines, { wash: flashPrefs.code, dot: flashPrefs.gutter }, ran);

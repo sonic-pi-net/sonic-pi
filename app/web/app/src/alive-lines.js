@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (c) 2026 Sam Aaron
-// Which lines of a run's code are alive: a sound's line while the sound lasts, a with_fx's header while its fx is
-// open, a live loop's header while the loop goes round. The editor keeps those lit between their flashes (main.js
-// paintHeld, editor.js setHeld), so a long pad holds its line and a hi-hat blinks.
-// Nothing new is asked of the runtime. A sound and an fx are nodes: the record of each (gui-stream.js "synth") says its
-// node and the line it was made on, and the process table has a row for the node until SuperSonic says it has ended
-// (scheduler.rb table_pass: the engine's /n_end). A live loop is a thread, with a row while it runs.
-// A line is first held at its flash's moment (begin), not when its sound was scheduled, which is a schedule-ahead
-// earlier.
+// Which lines of a run's code to keep lit between flashes: every line of a sound while it plays, a with_fx's header
+// and end while its fx is open, a live_loop's header and end while its thread runs. main.js paintHeld passes them to
+// editor.setHeld and to each card's, so a long pad stays lit and a hi-hat blinks.
+// Sounds and fx are nodes: each synth record (gui-stream.js "synth") has its node and line, and the process table has
+// a row for the node until SuperSonic reports that it ended (scheduler.rb table_pass: the engine's /n_end). A
+// live_loop is a thread, with a row while it runs. Each flash record (scheduler.rb record_flash) has the line of the
+// synth or fx records it goes with, and every line to light: begin finds the nodes by that line and holds all the
+// lines, so a sound written over several lines, recorded on its last, keeps all of them lit.
+// A hold starts at its flash's time (begin), not when its sound was scheduled, a schedule-ahead earlier.
 const KIND = { liveLoop: 2, fx: 6, synth: 7, sample: 8 }, DONE = 3;   // process-tree.js KIND, STATE (done, and after it error and stopped)
 const GRACE = 1;        // seconds a node or a thread may go without a row after its moment before it is given up
 const MOST = 4096;      // records kept waiting for their flash
@@ -16,7 +17,7 @@ const MOST = 4096;      // records kept waiting for their flash
 export function createAlive({ fields }) {
   const width = fields.length, KIND_AT = fields.indexOf("kind"), STATE_AT = fields.indexOf("state"), NODE_AT = fields.indexOf("node"), UID_AT = fields.indexOf("uid");
   const made = new Map();    // "job thread t line" -> the nodes made there, until that moment's flash
-  const holds = new Map();   // "n job line" -> { job, line, by, nodes: Map(node -> seen), since } | "t thread" -> { job, line, by, thread, seen, since }
+  const holds = new Map();   // "n job line" -> { job, lines, by, nodes: Map(node -> seen), since } | "t thread" -> { job, lines, by, thread, seen, since }
   const at = (job, thread, t, line) => `${job} ${thread} ${t} ${line}`;
   return {
     /** A record as it comes from the runtime: a synth's or an fx's is kept for its line's flash. */
@@ -26,24 +27,22 @@ export function createAlive({ fields }) {
       if (nodes) nodes.push(r.node); else made.set(key, [r.node]);
       if (made.size > MOST) made.delete(made.keys().next().value);
     },
-    /** The lines a thread lit at one moment (main.js flashLine), line -> what lit it, as they light; `now`, the
-     *  session's clock. A line with nodes of its own is held while any of them lasts. The least of the block lines,
-     *  when it has no node, is a live loop's header at the start of a round (a with_fx's header has its fx's node,
-     *  and comes before its own end and inside any loop's): held while the thread runs. */
-    begin(job, thread, t, lines, now) {
-      let least = Infinity, leastHasNode = false;
-      for (const [line, by] of lines) if (by === "block" && line < least) least = line;
-      for (const [line, by] of lines) {
+    /** The flash records a thread sent for one time (main.js flashLine), each { line, lines, by }, as they light;
+     *  `now`, the session's clock. A live_loop's ("block") holds its lines while its thread runs, from this round on:
+     *  it takes no nodes, so a sound on its line holds the line too, for as long as it plays. Any other holds its
+     *  lines until the last node made on its line at that time ends; with none (a control, a MIDI message), it holds
+     *  nothing. */
+    begin(job, thread, t, flashes, now) {
+      for (const { line, lines, by } of flashes) {
+        if (by === "block") { holds.set(`t ${thread}`, { job, lines, by, thread, seen: false, since: now }); continue; }
         const nodes = made.get(at(job, thread, t, line));
         if (!nodes) continue;
         made.delete(at(job, thread, t, line));
-        if (line === least) leastHasNode = true;
-        const key = `n ${job} ${line}`, hold = holds.get(key) ?? { job, line, by, nodes: new Map(), since: now };
+        const key = `n ${job} ${line}`, hold = holds.get(key) ?? { job, lines, by, nodes: new Map(), since: now };
         hold.since = now;
         for (const n of nodes) hold.nodes.set(n, false);
         holds.set(key, hold);
       }
-      if (least < Infinity && !leastHasNode) holds.set(`t ${thread}`, { job, line: least, by: "block", thread, seen: false, since: now });
     },
     /** The lines held now, [{ job, line, by }], from the process table as it stands (its rows, `fields` wide);
      *  idOf(uid), a thread's id as the records say it. What has ended is forgotten. */
@@ -64,7 +63,7 @@ export function createAlive({ fields }) {
           if (!h.nodes.size) { holds.delete(key); continue; }
         } else if (threads.has(h.thread)) h.seen = true;
         else if (h.seen || late(h)) { holds.delete(key); continue; }
-        out.push({ job: h.job, line: h.line, by: h.by });
+        for (const line of h.lines) out.push({ job: h.job, line, by: h.by });
       }
       return out;
     },

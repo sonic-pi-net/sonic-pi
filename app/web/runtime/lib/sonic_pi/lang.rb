@@ -347,7 +347,7 @@ module SonicPi
       # lights its own. Each time round its code is this Run's, whichever run started the loop's thread (another
       # buffer, another card): what it plays is this code's line, and this Run's (Process#code_job).
       ll_line = @sched.line_of(__p)
-      ll_end = @sched.end_line_of(block, ll_line)
+      ll_lines = @sched.block_lines(block, ll_line)
       ll_file = __p.file
       ll_job = __p.code_job
       raise ArgumentError, "Live loop block must only accept 0 or 1 args" unless block.arity == 0 || block.arity == 1
@@ -355,8 +355,7 @@ module SonicPi
         p = __p
         p.file = ll_file
         p.code_job = ll_job
-        @sched.record_flash(p, ll_line, "block")
-        @sched.record_flash(p, ll_end, "block")
+        @sched.record_flash(p, ll_line, ll_lines, "block")
         block.arity == 0 ? block.call : block.call(a)
       end
       existing = @sched.named_process(ll_name, __p.wall)
@@ -729,8 +728,7 @@ module SonicPi
         @sched.enter_fx(p, frame, node)
         if flashed
           line = @sched.line_of(p)
-          @sched.record_flash(p, line, "fx")
-          @sched.record_flash(p, @sched.end_line_of(block, line), "fx")
+          @sched.record_flash(p, line, @sched.block_lines(block, line), "fx")
         end
         reps.times { res = block.arity == 0 ? block.call : block.call(node) }
       ensure

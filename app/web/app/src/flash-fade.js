@@ -190,16 +190,11 @@ export function flashCore({ still, fadeMs, litLines }) {
     },
     /** The lines to keep lit between their flashes: what each started is still going (main.js paintHeld,
      *  alive-lines.js). `lines`: all of them, each time, line -> what lit it, in `doc` (its lines' text: doc.line(n).text);
-     *  a block's header brings the line its block ends on. Lines newly held light, without a flash, with `options` (the
-     *  editor's wash and dot); lines no longer held fade out. */
+     *  a block's end line comes with its header, from the runtime's flash record. Lines newly held light, without a
+     *  flash, with `options` (the editor's wash and dot); lines no longer held fade out. */
     keep(lines, doc, options = {}) {
       const now = new Map();
-      for (const [n, by] of lines) {
-        if (n < 1 || n > doc.lines) continue;
-        if (!now.has(n)) now.set(n, by);
-        const end = isBlock(by) ? blockEndLine(doc, n) : 0;   // a live loop's header, a with_fx's: its end with it
-        if (end && !now.has(end)) now.set(end, by);
-      }
+      for (const [n, by] of lines) if (n >= 1 && n <= doc.lines && !now.has(n)) now.set(n, by);
       if (now.size === held.size && [...now].every(([n, by]) => held.get(n) === by)) return;
       const was = new Map(held);
       this.hold(now);

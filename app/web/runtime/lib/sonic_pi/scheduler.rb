@@ -1578,19 +1578,23 @@ module SonicPi
     def live_time(p) = p.start + p.time + p.sched_ahead + @time_warp
     # the engine's output level as it last said (/sonic-pi/amp: [time, amp]): current_amp; [0.0, 1.0] until it does
     def amp = @amp || [0.0, 1.0]
-    # A line of the program lit as its sound plays, as native's __delayed_flash: the page washes it at the thread's
-    # moment, in the editor or on the card whose run it is (main.js onRecord). Live only: a trace keeps none, as the
-    # oracle's does not. `by` is what lit it, and the page colours its dot by that: "sound" (a synth, a chord, a
-    # sample), "control", "midi", "osc", "block" (a live_loop going round: its header and its end) or "fx" (a with_fx starting: its header and its end).
-    def record_flash(p, line, by)
-      Native.gui(:flash, p.uid, live_time(p), p.code_job, line, p.time.round(6), p.beat.round(6), by) if @live && line
+    # Send the page a flash record (main.js onRecord), which lights `lines` in the editor, or on the card that ran
+    # the code, at the thread's time, as native's __delayed_flash does. Live runs only: traces have no flash records,
+    # as the oracle's have none. One record per thing that flashes: a sound, a control, a MIDI or OSC message, a
+    # live_loop going round, a with_fx starting. `line` is line_of(p) as it runs, the same line its synth and fx
+    # records have; `lines` is every line to light, `line` included. alive-lines.js finds the nodes made on `line`
+    # at this time and keeps all of `lines` lit until they end, or, for a live_loop, while its thread runs. `by` sets
+    # the gutter dot's colour: "sound" (synth, chord, sample), "control", "midi", "osc", "block" (live_loop: header
+    # and end) or "fx" (with_fx: header and end).
+    def record_flash(p, line, lines, by)
+      Native.gui(:flash, p.uid, live_time(p), p.code_job, line, p.time.round(6), p.beat.round(6), by, lines) if @live && line
     end
 
-    # The line the thread is at, lit by `by`, with the rest of its statement: a sound written over several lines is
-    # at its last when it plays, and all of them are its code.
+    # Flash the statement the thread is at. A sound written over several lines runs on its last line (line_of), and
+    # statement_lines gives all of them.
     def flash_here(p, by)
       line = line_of(p)
-      statement_lines(p.file, line).each { |l| record_flash(p, l, by) } if line
+      record_flash(p, line, statement_lines(p.file, line), by) if line
     end
 
     # An element a written list gave as it was ticked, looked up or chosen from (ring.rb): `written`, the list's
@@ -1616,6 +1620,10 @@ module SonicPi
       last = SonicPi::Native.block_end_line(block)
       last && last > line ? last : nil
     end
+
+    # A block's header line and its end line, or just the header for a block on one line, for record_flash: live_loop
+    # sends them each time round, with_fx when it starts.
+    def block_lines(block, line) = [line, end_line_of(block, line)].compact
 
     attr_writer :amp
     # how far a thread's next sound is behind the host's clock, in seconds (negative: in good time), as native's

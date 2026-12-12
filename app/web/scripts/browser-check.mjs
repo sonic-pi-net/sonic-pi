@@ -2041,6 +2041,24 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     check("a live loop's header, its sound and its end light together in the editor, behind just their code, as native's; a puts never",
       litAsNative(editorLit, 5) && !editorLit.washed.includes(3), JSON.stringify(editorLit));
     await page.click("#btn-stop");
+    // A sound written over two lines stays lit on both lines while it plays, not just on its last line, where the
+    // runtime records it. main.js paintHeld calls editor.setHeld just before each flash, with the lines from the
+    // flash records (scheduler.rb record_flash). We read what setHeld gets at the run's first flash. amp: 0 keeps it
+    // silent; its node is in the process table all the same.
+    await flashQuiet(page);
+    await setCode("synth :beep, note: 60,\n  sustain: 4, amp: 0\nsleep 1");
+    const heldAtFlash = page.evaluate((hang) => new Promise((resolve) => {
+      const ed = window.sonicPi.editor, flash = ed.flashLines, hold = ed.setHeld;
+      let told = null;
+      const done = (v) => { clearTimeout(guard); ed.flashLines = flash; ed.setHeld = hold; resolve(v); };
+      const guard = setTimeout(() => done("hung"), hang);
+      ed.setHeld = function (entries, ...rest) { told = entries.map((e) => e.line).sort((a, b) => a - b).join(); return hold.call(this, entries, ...rest); };
+      ed.flashLines = function (...a) { const r = flash.apply(this, a); done(told); return r; };
+    }), HANG);
+    await page.click("#btn-run");
+    const heldLines = await heldAtFlash;
+    await page.click("#btn-stop");
+    check("a sound written over two lines stays lit on both lines while it plays, not just on its last", heldLines === "1,2", String(heldLines));
     // Flashed hard, the editor keeps one wash a lit line, each with one fade, the latest flash's (flash-fade.js: each
     // flash cancels the one before), and holds no Range the browser must keep up to date. The washes were once live
     // Ranges (CSS highlights), which the browser keeps up to date on every change to the page, and the thousands a

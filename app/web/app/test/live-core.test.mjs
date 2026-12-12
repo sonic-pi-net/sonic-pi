@@ -303,13 +303,25 @@ async function played(code, seconds) {
   assert.deepEqual(errors, [], "the program ran");
   return records;
 }
-const flashLines = (records) => records.filter((r) => r.kind === "flash").map((r) => r.line);
+const flashLines = (records) => records.filter((r) => r.kind === "flash").flatMap((r) => r.lines);
 // each moment something flashed, and the lines that flashed then, in order
 const flashesByTime = (records) => {
   const at = new Map();
-  for (const r of records.filter((x) => x.kind === "flash")) at.set(r.time, [...(at.get(r.time) ?? []), r.line].sort((a, b) => a - b));
+  for (const r of records.filter((x) => x.kind === "flash")) at.set(r.time, [...(at.get(r.time) ?? []), ...r.lines].sort((a, b) => a - b));
   return [...at.values()];
 };
+
+// The runtime sends one flash record per thing that flashes: a sound, a with_fx starting, a live_loop going round.
+// Its `line` is the line that thing's synth or fx record has, which alive-lines.js uses to find the nodes that keep
+// it lit; `lines` is every line to light. A sound written over several lines runs on its last line and lights all of
+// them; a block lights its header and its end.
+test("each flash record has the line of its synth or fx record, and every line to light", { skip, timeout: 10000 }, async () => {
+  const records = await played("with_fx :reverb do\n  play 60,\n    release: 0.2\nend\nlive_loop :a do\n  play 62\n  sleep 1\nend", 0.5);
+  const flashes = records.filter((r) => r.kind === "flash").map((r) => `${r.by} ${r.line} ${r.lines}`).sort();
+  assert.deepEqual(flashes, ["block 5 5,8", "fx 1 1,4", "sound 3 2,3", "sound 6 6"]);
+  const made = records.filter((r) => r.kind === "synth" && !/scope/.test(r.synth)).map((r) => r.line).sort();
+  assert.deepEqual(made, [1, 3, 6], "the synth and fx records are on the flash records' lines");
+});
 
 test("a sound flashes its line as it plays, a chord once", { skip, timeout: 10000 }, async () => {
   const records = await played("play 60\nsleep 0.5\nsample :bd_haus\nsleep 0.5\nsynth :dsaw, note: 50\nsleep 0.5\nplay chord(:e3, :minor)", 2);
