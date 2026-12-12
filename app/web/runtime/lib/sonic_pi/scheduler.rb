@@ -1908,6 +1908,45 @@ module SonicPi
       Native.n_set(now ? IMMEDIATE : audio_time(p), -1, MIXER_NODE, opts)
     end
 
+    # Volume and Drive from the host's dials, as native's reach its server (/mixer-output-volume, /mixer-drive): at
+    # once, held to the dials' ranges (Volume 0 to 1, Drive a gain of 0.25 to 4). A value that is no number changes
+    # nothing.
+    def host_volume=(v)
+      v = v.to_f
+      return unless v.finite?
+      @volume = v.clamp(0.0, 1.0)
+      mixer_set(nil, { "amp" => @volume }, true)
+    end
+
+    def host_drive=(gain)
+      gain = gain.to_f
+      return unless gain.finite?
+      @drive = gain.clamp(0.25, 4.0)
+      mixer_set(nil, { "pre_amp" => @drive }, true)
+    end
+
+    # The mixer's other controls from a program (set_mixer_control!). Unlike Volume and Drive they are not held for a
+    # studio made later, so the studio is made first if nothing has sounded yet: the controls then hold for the run's
+    # first sound.
+    def mixer_control(p, opts, now = false)
+      return unless @live
+      ensure_studio(now)
+      mixer_set(p, opts, now)
+    end
+
+    # The mixer's controls as it is made (reset_mixer!): native's defaults (runtime/data, from its MainMixer), but
+    # Volume and Drive where the dials and set_volume!/set_drive! left them, and not the two switches set_mixer_control!
+    # does not set (force_mono, invert_stereo: native's preferences). Native's sends all of its defaults, so Volume and
+    # Drive go back to 100% there, behind the dials.
+    MIXER_NOT_RESET = %i[force_mono invert_stereo amp pre_amp].freeze
+    def mixer_reset(p)
+      opts = {}
+      Data::MIXER.each { |k, v| opts[k.to_s] = v.to_f unless MIXER_NOT_RESET.include?(k) }
+      opts["amp"] = @volume.to_f
+      opts["pre_amp"] = @drive.to_f
+      mixer_control(p, opts)
+    end
+
     # The place in the engine of a thread's run, made before the run's first sound: its group, at the tail of the
     # epoch's, holding the group its sounds go in and then its basic_mixer, on a bus of its own. A thread's run is
     # the one it began in, wherever it has moved since, as a thread's job is natively.

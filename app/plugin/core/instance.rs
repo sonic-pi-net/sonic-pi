@@ -93,6 +93,8 @@ unsafe extern "C" {
     fn sp_midi_port() -> *const c_char;
     fn sp_instance_align_bars(instance: *mut RawInstance, on: c_int);
     fn sp_instance_time_warp(instance: *mut RawInstance, ms: f64);
+    fn sp_instance_volume(instance: *mut RawInstance, volume: f64);
+    fn sp_instance_drive(instance: *mut RawInstance, gain: f64);
     fn sp_instance_break_runtime(instance: *mut RawInstance);
     fn sp_instance_break_engine(instance: *mut RawInstance);
     fn sp_instance_run(instance: *mut RawInstance, code: *const c_char, group: c_int);
@@ -314,6 +316,18 @@ impl Instance {
     pub fn time_warp(&self, ms: f64) {
         // SAFETY: a live instance.
         unsafe { sp_instance_time_warp(self.as_ptr(), ms) };
+    }
+
+    /// Volume, 0 to 1: the studio's mixer after its limiter, at once.
+    pub fn volume(&self, volume: f64) {
+        // SAFETY: a live instance.
+        unsafe { sp_instance_volume(self.as_ptr(), volume) };
+    }
+
+    /// Drive, a gain into the limiter (1 leaves the mix as it is): the studio's mixer at once.
+    pub fn drive(&self, gain: f64) {
+        // SAFETY: a live instance.
+        unsafe { sp_instance_drive(self.as_ptr(), gain) };
     }
 
     /// For tests: makes the language runtime's module read outside its memory and trap (sp_instance_break_runtime).

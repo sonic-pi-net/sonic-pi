@@ -144,16 +144,32 @@
       <div class="pane-head"><span>Cues</span><button class="icon-btn" id="cue-clear" aria-label="Clear the cues">clear</button></div>
       <div id="cues" class="pane-body" role="region" aria-label="Cues" data-empty></div>
     </section>
-    <section id="link-section" class="pane" aria-label="Metronome and global time warp">
-      <div class="pane-head"><span>Metronome &amp; global time warp</span></div>
+    <section id="link-section" class="pane" aria-label="Metronome, drive, volume and global time warp">
+      <div class="pane-head"><span>Metronome, drive &amp; volume</span></div>
       <!-- native's SonicPiMetro. Joining a Link network and start/stop sync are native-only (SuperSonic
            ignores Link on the web), so those two buttons are not here; the tempo, tapping it and the
            time warp work, on the runtime's and SuperSonic's shared timeline. -->
       <div class="link-bar">
         <button type="button" id="lk-tap" class="lk-btn lk-square" data-tip-title="Tap tempo" title="Click repeatedly to the beat to set the BPM manually. Accuracy increases with every additional click.">Tap</button>
         <input id="lk-bpm" class="lk-field lk-scrub" value="120 bpm" aria-label="Metronome tempo" data-tip-title="Tempo (BPM)" title="Current tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 120.">
-        <input id="lk-warp-slider" class="lk-slider" type="range" min="-250" max="999" step="1" value="0" aria-label="Global time warp" data-tip-title="Global Time Warp" title="Slide to shift the phase of all triggered synths / FX and sent MIDI/OSC events. Negative values trigger everything earlier, positive values trigger things later. The unit is milliseconds.">
-        <input id="lk-warp" class="lk-field lk-ms lk-scrub" value="0 ms" aria-label="Global time warp in ms" data-tip-title="Global Time Warp" title="Adjust to shift the phase of all triggered synths / FX and sent MIDI/OSC events. Negative values trigger everything earlier, positive values trigger things later. Edit, drag or scroll to modify. Double click to reset to 0. The unit is milliseconds.">
+        <!-- Drive and Volume, native's Output (Settings), either side of the main limiter, in the order the sound passes them:
+             Drive, the gain into it, a block with its number; then Volume, the level after it, set on native's Level
+             meter itself (levels.js; a range input over it). Together at the strip's right end -->
+        <div id="lk-drive" class="lk-dial" role="slider" tabindex="0" aria-label="Drive" aria-valuemin="25" aria-valuemax="400" aria-valuenow="192" aria-valuetext="192%" data-tip-title="Drive" title="Drag up or down, or scroll, to change how hard the mix is driven into the main limiter. At 100% the mix is left untouched.&#10;&#10;Values above 100% make things louder and denser, at the cost of more limiting. Values below 100% create headroom for layering many sounds together."><span class="lk-dial-text">192</span><span class="lk-dial-text lk-on-fill" aria-hidden="true">192</span></div>
+        <div class="lk-level-col">
+          <canvas id="lk-levels" class="lk-levels" aria-hidden="true"></canvas>
+          <input id="lk-volume" class="lk-slider lk-volume" type="range" min="0" max="1000" step="1" value="1000" aria-label="Volume" aria-valuetext="100%" data-tip-title="Volume" title="Slide to change Sonic Pi's output volume. This is applied after the main limiter, so it changes how loud the output is without altering the mix.&#10;&#10;The meter shows the output level of the left and right channels. It reaches into the accent colour when the main limiter is reducing the level.">
+        </div>
+        <button type="button" id="lk-more" class="lk-more" aria-expanded="false" aria-controls="lk-warp-row" aria-label="Global Time Warp" title="Global Time Warp"><svg class="tb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg></button>
+      </div>
+      <!-- the global time warp, folded away until asked for (the arrow above), as native's metronome folds its Link Audio
+           streams: its own heading over its own controls -->
+      <div id="lk-warp-row" hidden>
+        <div class="pane-head"><span>Global time warp</span></div>
+        <div class="link-bar lk-warp-row">
+          <input id="lk-warp-slider" class="lk-slider" type="range" min="-250" max="999" step="1" value="0" aria-label="Global time warp" data-tip-title="Global Time Warp" title="Slide to shift the phase of all triggered synths / FX and sent MIDI/OSC events. Negative values trigger everything earlier, positive values trigger things later. The unit is milliseconds.">
+          <input id="lk-warp" class="lk-field lk-ms lk-scrub" value="0 ms" aria-label="Global time warp in ms" data-tip-title="Global Time Warp" title="Adjust to shift the phase of all triggered synths / FX and sent MIDI/OSC events. Negative values trigger everything earlier, positive values trigger things later. Edit, drag or scroll to modify. Double click to reset to 0. The unit is milliseconds.">
+        </div>
       </div>
     </section>
     <section id="prefs-pane" aria-label="Preferences"></section>

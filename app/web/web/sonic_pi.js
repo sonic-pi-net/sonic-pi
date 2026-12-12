@@ -690,6 +690,9 @@ export class LiveSession {
 
   /** The global time warp, in ms: every sound, OSC and MIDI message that much later (earlier when negative). */
   setTimeWarp(ms) { this.#core.setTimeWarp(ms); }
+  /** Volume, 0 to 1, and Drive, a gain into the limiter (1 leaves the mix as it is): the studio's mixer at once. */
+  setVolume(volume) { this.#core.setVolume(volume); }
+  setDrive(gain) { this.#core.setDrive(gain); }
   /** The page lost this many seconds: the schedule moves on by them. */
   hold(seconds) { this.#core.hold(seconds); }
 
@@ -920,6 +923,9 @@ export class WorkerSession {
 
   /** The global time warp, in ms: every sound, OSC and MIDI message that much later (earlier when negative). */
   setTimeWarp(ms) { this.#worker.postMessage({ type: "timeWarp", ms }); }
+  /** Volume, 0 to 1, and Drive, a gain into the limiter (1 leaves the mix as it is): the studio's mixer at once. */
+  setVolume(volume) { this.#worker.postMessage({ type: "volume", volume }); }
+  setDrive(gain) { this.#worker.postMessage({ type: "drive", gain }); }
   /** The page lost this many seconds: the schedule moves on by them. */
   hold(seconds) { this.#worker.postMessage({ type: "hold", seconds }); }
 
@@ -1132,6 +1138,9 @@ export class PluginSession {
   followLinkBpm(bpm) { this.linkBpm = bpm; }
   /** The global time warp, in ms: the plugin's runtime takes it, as the web's worker does. */
   setTimeWarp(ms) { this.#plugin.post({ t: "timeWarp", ms }); }
+  /** Volume and Drive: the plugin's runtime takes them, as the web's worker does. */
+  setVolume(volume) { this.#plugin.post({ t: "volume", volume }); }
+  setDrive(gain) { this.#plugin.post({ t: "drive", gain }); }
   hold() {}
 
   /** Seconds since the session's first run, for a record's time. */

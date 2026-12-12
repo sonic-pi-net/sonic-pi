@@ -787,6 +787,22 @@ void RuntimeHost::setTimeWarp(double ms)
     });
 }
 
+void RuntimeHost::setVolume(double volume)
+{
+    post([this, volume] {
+        sp_set_volume(volume);
+        drain();
+    });
+}
+
+void RuntimeHost::setDrive(double gain)
+{
+    post([this, gain] {
+        sp_set_drive(gain);
+        drain();
+    });
+}
+
 void RuntimeHost::hold(double seconds)
 {
     post([this, seconds] {

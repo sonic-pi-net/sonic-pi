@@ -90,6 +90,8 @@ unsafe extern "C" {
     fn sp_instance_run_as(instance: *mut RawInstance, code: *const c_char, group: c_int, label: *const c_char);
     fn sp_instance_stop(instance: *mut RawInstance, midi_all_notes_off: c_int);
     fn sp_instance_time_warp(instance: *mut RawInstance, ms: f64);
+    fn sp_instance_volume(instance: *mut RawInstance, volume: f64);
+    fn sp_instance_drive(instance: *mut RawInstance, gain: f64);
     fn sp_instance_stop_run(instance: *mut RawInstance, job: c_int, fade: f64);
     fn sp_instance_stop_group(instance: *mut RawInstance, group: c_int, fade: f64);
     fn sp_instance_group_under(instance: *mut RawInstance, group: c_int, parent: c_int);
@@ -748,6 +750,9 @@ fn page_message(id: u32, instance: *mut RawInstance, host: *mut c_void, mailbox:
             log(id, &format!("page sets the global time warp to {} ms", num("ms")));
             unsafe { sp_instance_time_warp(instance, num("ms")) }
         }
+        // Volume and Drive: not logged, as the warp is, since a drag sends one for every step
+        "volume" => unsafe { sp_instance_volume(instance, num("volume")) },
+        "drive" => unsafe { sp_instance_drive(instance, num("gain")) },
         "groupUnder" => unsafe { sp_instance_group_under(instance, int("group"), int("parent")) },
         // the test host's probe (probe.js) and anything else: kept in the log as it came
         _ => log(id, &format!("page {body}")),

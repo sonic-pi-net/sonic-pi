@@ -110,6 +110,10 @@ void sp_instance_align_bars(SpInstance* instance, int on);
 /* The global time warp, in milliseconds: every sound from then on is that much later, or, below 0, earlier: the
  * runtime's threads then run that much ahead of the audio. Any thread. */
 void sp_instance_time_warp(SpInstance* instance, double ms);
+/* Volume (0 to 1, after the main limiter) and Drive (a gain into it, 1 leaving the mix as it is), as the editor's strip
+ * sets them: the studio's mixer at once, and again on a runtime started again. Any thread. */
+void sp_instance_volume(SpInstance* instance, double volume);
+void sp_instance_drive(SpInstance* instance, double gain);
 /* For tests: makes the language runtime's module read outside its memory and trap, as a memory bug in mruby could.
  * RuntimeHost then boots a new runtime and calls runtimeStopped() (core/instance.cpp). Any thread. */
 void sp_instance_break_runtime(SpInstance* instance);

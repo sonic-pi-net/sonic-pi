@@ -14393,4 +14393,28 @@ FX = {
     midi_args: []
   }
 }
+MIXER = {
+  amp_slide: 0.02,
+  pre_amp_slide: 0.02,
+  hpf_slide: 0.02,
+  lpf_slide: 0.02,
+  pre_amp: 1,
+  pre_amp_slide_shape: 1,
+  pre_amp_slide_curve: 0,
+  amp: 6,
+  amp_slide_shape: 1,
+  amp_slide_curve: 0,
+  hpf: 0,
+  hpf_bypass: 0,
+  hpf_slide_shape: 1,
+  hpf_slide_curve: 0,
+  lpf: 135.5,
+  lpf_bypass: 0,
+  lpf_slide_shape: 1,
+  lpf_slide_curve: 0,
+  force_mono: 0,
+  invert_stereo: 0,
+  limiter_bypass: 0,
+  leak_dc_bypass: 0
+}
 end; end

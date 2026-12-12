@@ -1004,6 +1004,20 @@ SP_EXPORT double sp_sched_ahead(void) {
   return mrb_float_p(v) ? mrb_float(v) : mrb_integer_p(v) ? (double)mrb_integer(v) : 0.05;
 }
 
+// The host's Volume and Drive (its dials, native's /mixer-output-volume and /mixer-drive): the studio's mixer at once
+// (Live#volume=, #drive=). Each fills the outbox, so it empties it first, as every filling call does.
+static void set_mixer(const char *setter, double value, const char *what) {
+  if (!current) return;
+  mrb_state *mrb = current->mrb;
+  current->outbox.len = 0;
+  int ai = mrb_gc_arena_save(mrb);
+  mrb_funcall(mrb, live_module(mrb), setter, 1, mrb_float_value(mrb, value));
+  mrb_gc_arena_restore(mrb, ai);
+  if (mrb->exc) report_exception(mrb, what);
+}
+SP_EXPORT void sp_set_volume(double volume) { set_mixer("volume=", volume, "setting the volume"); }
+SP_EXPORT void sp_set_drive(double gain) { set_mixer("drive=", gain, "setting the drive"); }
+
 // The host lost this many seconds (a held page, suspended audio, a clock jump):
 // every pending event moves that much later, as a pause would.
 SP_EXPORT void sp_hold(double seconds) {

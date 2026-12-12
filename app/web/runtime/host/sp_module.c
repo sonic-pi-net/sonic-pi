@@ -505,6 +505,8 @@ void sp_gamepad(const char *address, const char *vals, double now) {
 double sp_set_time_warp(double seconds) { ENTER(0.0); return w2c_spm_sp_set_time_warp(M, seconds); }
 double sp_sched_ahead(void) { ENTER(0.05); return w2c_spm_sp_sched_ahead(M); }
 void sp_hold(double seconds) { ENTER(NOTHING); w2c_spm_sp_hold(M, seconds); }
+void sp_set_volume(double volume) { ENTER(NOTHING); w2c_spm_sp_set_volume(M, volume); }
+void sp_set_drive(double gain) { ENTER(NOTHING); w2c_spm_sp_set_drive(M, gain); }
 
 // Copies the table out of the module's memory into h->table. sp_process_table_len() then returns the length that
 // was range-checked here, not a value the module could change afterwards.

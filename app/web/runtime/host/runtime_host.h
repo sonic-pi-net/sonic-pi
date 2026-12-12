@@ -193,6 +193,10 @@ public:
     // to say). A program's link_sync waits for it; a change is the cue "/link/start" or "/link/stop".
     void setLinkPlaying(bool playing, std::optional<double> since);
     void setTimeWarp(double ms);
+    // Volume (0 to 1) and Drive (a gain, 1 leaving the mix as it is), as the page's strip sets them: the studio's
+    // mixer at once (sp_set_volume, sp_set_drive)
+    void setVolume(double volume);
+    void setDrive(double gain);
     void hold(double seconds);
     void engineLost();
     // A report from the engine about one of its nodes: /n_go, /n_end, /n_on, /n_off or /n_move, or

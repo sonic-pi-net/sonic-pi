@@ -512,6 +512,10 @@ struct SpInstance final : AssetLoader
         say(SP_SAYS_OWNER, said.data(), said.size());
     }
     std::atomic<double> warpMs{ 0.0 };       // the global time warp, as last set (sp_instance_time_warp)
+    // Volume and Drive as an editor last set them (sp_instance_volume, sp_instance_drive), for a runtime started again;
+    // below 0 while no editor has
+    std::atomic<double> volume{ -1.0 };
+    std::atomic<double> driveGain{ -1.0 };
     std::atomic<bool> alignBars{ true };     // the instance's beat follows its host's, and not its tempo alone
     std::atomic<bool> hostSaid{ false };     // a host has said its transport, and the runtime has taken it
 #ifdef SP_MIDI_OUTLETS
@@ -952,8 +956,8 @@ struct SpInstance final : AssetLoader
     // RuntimeHost::Deps::stopped callback, called on the runtime's thread after the host module trapped. `again` is
     // true if RuntimeHost booted a new runtime. The old runtime's runs are gone, so flush the engine's schedules and
     // free all its nodes (as Stop does, but with no fade), then send the user an error. For a new runtime, call
-    // engineLost() so that it creates its groups and mixer again, and set sched_ahead, the time warp and the host's
-    // tempo and play state on it. RuntimeHost has already logged the trap's reason to the Runtime tab (Deps::log).
+    // engineLost() so that it creates its groups and mixer again, and set sched_ahead, the time warp, Volume and Drive
+    // and the host's tempo and play state on it. RuntimeHost has already logged the trap's reason to the Runtime tab (Deps::log).
     void runtimeStopped(bool again)
     {
         engine.send(osc::Message("/clockwork/sched/flush").addStr("synth"));
@@ -970,6 +974,8 @@ struct SpInstance final : AssetLoader
         runtime.engineLost();
         postSchedAhead(ahead.load());
         runtime.setTimeWarp(warpMs.load());
+        if (const double v = volume.load(); v >= 0) runtime.setVolume(v);
+        if (const double g = driveGain.load(); g >= 0) runtime.setDrive(g);
         ClockworkClientClock c{};
         if (!engine.clock(c) || !(c.flags & SC_FLAG_HOST_TIMELINE)) { runtime.setLinkBpm(START_BPM); return; }
         runtime.setLinkGrid(c.bpm, c.beat_origin_ntp);
@@ -1728,6 +1734,20 @@ void sp_instance_time_warp(SpInstance* instance, double ms)
     if (!instance || !std::isfinite(ms)) return;
     instance->warpMs.store(ms);
     instance->runtime.setTimeWarp(ms);
+}
+
+void sp_instance_volume(SpInstance* instance, double volume)
+{
+    if (!instance || !std::isfinite(volume)) return;
+    instance->volume.store(std::clamp(volume, 0.0, 1.0));
+    instance->runtime.setVolume(volume);
+}
+
+void sp_instance_drive(SpInstance* instance, double gain)
+{
+    if (!instance || !std::isfinite(gain)) return;
+    instance->driveGain.store(std::clamp(gain, 0.25, 4.0));
+    instance->runtime.setDrive(gain);
 }
 
 void sp_instance_break_runtime(SpInstance* instance)

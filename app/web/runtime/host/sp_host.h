@@ -67,6 +67,10 @@ void sp_node_event(int kind, int id, double at);
 // off again.
 void sp_follow_node_reports(int on);
 double sp_set_time_warp(double seconds);
+// The host's Volume (0 to 1) and Drive (a gain, 1 leaving the mix as it is): the studio's mixer at once. Each fills
+// the outbox: drain it after.
+void sp_set_volume(double volume);
+void sp_set_drive(double gain);
 double sp_sched_ahead(void);
 void sp_hold(double seconds);
 const double *sp_process_table(double now);

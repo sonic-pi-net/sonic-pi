@@ -1346,6 +1346,96 @@ for (const spec of specs) {
     if (set.length !== 1 || set[0].msg[3] !== 0.25) t.problems.push(`the second set_volume! reached the mixer as ${JSON.stringify(set.map((x) => x.msg))}`);
   });
 
+  // The studio's mixer as native's has it: Volume (amp, after the limiter, at most 1) and Drive (pre_amp, the gain into
+  // it) set by the host's dials as native's reach its server (/mixer-output-volume, /mixer-drive: at once), and by
+  // code; set_mixer_control! and reset_mixer! changing its other controls.
+  const arg = (msg, name) => (msg.indexOf(name) > 0 ? msg[msg.indexOf(name) + 1] : undefined);
+  const near = (a, b) => typeof a === "number" && Math.abs(a - b) < 1e-6;
+  const mixerSets = () => timed().filter((x) => x.msg[0] === "/n_set" && x.msg[1] === 1002);
+  // each call empties the outbox first, as every filling call does: the host drains after each
+  const hostMixer = (t, volume, drive) => {
+    drainAt = t.now;
+    if (volume != null) { m._sp_set_volume(volume); drain(); }
+    if (drive != null) { m._sp_set_drive(drive); drain(); }
+  };
+  const hasHostMixer = (t) => (m._sp_set_volume && m._sp_set_drive) || (t.problems.push("the runtime has no sp_set_volume or sp_set_drive"), false);
+
+  scenario("set_volume! holds the volume to 1, as native's does: it is the fader after the limiter", (t) => {
+    t.run("set_volume! 3\nplay 60, release: 0.1\nsleep 0.5\nset_volume! -1", t.now, 0);
+    t.tickUntil(t.now + 2);
+    const mixer = timed().find((x) => x.msg[1] === "sonic-pi-mixer"), set = mixerSets();
+    if (!mixer || arg(mixer.msg, "amp") !== 1) t.problems.push(`the studio was made at amp ${mixer && arg(mixer.msg, "amp")}, not 1`);
+    if (set.length !== 1 || arg(set[0].msg, "amp") !== 0) t.problems.push(`set_volume! -1 reached the mixer as ${JSON.stringify(set.map((x) => x.msg))}`);
+  });
+
+  scenario("the host's Volume and Drive make the studio's mixer with them, and once it is made reach it at once", (t) => {
+    if (!hasHostMixer(t)) return;
+    hostMixer(t, 0.5, 1.92);
+    if (timed().length) t.problems.push(`${timed().length} messages went to the engine before anything played`);
+    t.run("play 60, release: 0.1", t.now, 0);
+    t.tickUntil(t.now + 1);
+    const mixer = timed().find((x) => x.msg[1] === "sonic-pi-mixer");
+    if (!mixer || arg(mixer.msg, "amp") !== 0.5 || !near(arg(mixer.msg, "pre_amp"), Math.fround(1.92))) t.problems.push(`the studio was made with ${mixer && JSON.stringify(mixer.msg.slice(5))}`);
+    hostMixer(t, 0.25, null);
+    hostMixer(t, null, 4);
+    const set = mixerSets();
+    if (set.length !== 2 || arg(set[0].msg, "amp") !== 0.25 || arg(set[1].msg, "pre_amp") !== 4) t.problems.push(`the host's changes reached the mixer as ${JSON.stringify(set.map((x) => x.msg))}`);
+    else if (set.some((x) => x.t !== mixer.t)) t.problems.push(`not at once: ${set.map((x) => x.t)} (immediate is ${mixer.t})`);
+  });
+
+  scenario("the host's Volume is held to 0..1 and its Drive to 0.25..4, the dials' ranges; a value that is no number changes nothing", (t) => {
+    if (!hasHostMixer(t)) return;
+    t.run("play 60, release: 0.1", t.now, 0);
+    t.tickUntil(t.now + 1);
+    hostMixer(t, 2, 10);
+    hostMixer(t, -1, 0.01);
+    hostMixer(t, NaN, NaN);
+    const got = mixerSets().map((x) => [arg(x.msg, "amp"), arg(x.msg, "pre_amp")].find((v) => v !== undefined));
+    if (JSON.stringify(got) !== JSON.stringify([1, 4, 0, 0.25])) t.problems.push(`the mixer was set to ${JSON.stringify(got)}, not [1,4,0,0.25]`);
+  });
+
+  scenario("code's set_drive! and set_volume! go over what the host set, at their thread's moment", (t) => {
+    if (!hasHostMixer(t)) return;
+    hostMixer(t, 0.5, 1.92);
+    t.run("play 60, release: 0.1\nsleep 0.5\nset_drive! 0.5\nset_volume! 0.75", t.now, 0);
+    t.tickUntil(t.now + 2);
+    const set = mixerSets();
+    if (set.length !== 2 || arg(set[0].msg, "pre_amp") !== 1 || arg(set[1].msg, "amp") !== 0.75) t.problems.push(`code reached the mixer as ${JSON.stringify(set.map((x) => x.msg))}`);
+  });
+
+  scenario("set_mixer_control! reaches the studio's mixer at its thread's moment, the studio made first if nothing has sounded", (t) => {
+    t.run("set_mixer_control! lpf: 30, lpf_slide: 2\nsleep 0.5\nset_mixer_control! hpf: 40, hpf_bypass: 1\nplay 60, release: 0.1", t.now, 0);
+    t.tickUntil(t.now + 2);
+    const all = timed(), made = all.findIndex((x) => x.msg[1] === "sonic-pi-mixer");
+    const set = all.map((x, i) => ({ ...x, i })).filter((x) => x.msg[0] === "/n_set" && x.msg[1] === 1002);
+    if (made < 0) { t.problems.push("no studio was made"); return; }
+    if (set.length !== 2) { t.problems.push(`${set.length} sets of the mixer: ${JSON.stringify(set.map((x) => x.msg))}`); return; }
+    if (set[0].i < made) t.problems.push("the mixer was set before it was made");
+    if (arg(set[0].msg, "lpf") !== 30 || arg(set[0].msg, "lpf_slide") !== 2) t.problems.push(`the first set was ${JSON.stringify(set[0].msg)}`);
+    if (arg(set[1].msg, "hpf") !== 40 || arg(set[1].msg, "hpf_bypass") !== 1) t.problems.push(`the second set was ${JSON.stringify(set[1].msg)}`);
+    if (!near(set[1].t - set[0].t, 0.5)) t.problems.push(`the second set came ${set[1].t - set[0].t} s after the first, not 0.5`);
+    if (set[0].t === all[made].t) t.problems.push("the first set went at once, not at its thread's moment");
+  });
+
+  scenario("set_mixer_control! with now: true reaches the mixer at once", (t) => {
+    t.run("play 60, release: 0.1\nset_mixer_control! lpf: 50, now: true", t.now, 0);
+    t.tickUntil(t.now + 1);
+    const mixer = timed().find((x) => x.msg[1] === "sonic-pi-mixer"), set = mixerSets();
+    if (set.length !== 1 || arg(set[0].msg, "lpf") !== 50 || arg(set[0].msg, "now") !== undefined) t.problems.push(`the mixer was set as ${JSON.stringify(set.map((x) => x.msg))}`);
+    else if (set[0].t !== mixer.t) t.problems.push("not at once");
+  });
+
+  scenario("reset_mixer! puts the mixer's controls back as it is made, and its Volume and Drive where the host and code left them", (t) => {
+    if (!hasHostMixer(t)) return;
+    hostMixer(t, 0.5, 2);
+    t.run("play 60, release: 0.1\nset_mixer_control! lpf: 30, hpf: 50, limiter_bypass: 1, amp: 0.1, pre_amp: 3\nset_volume! 0.75\nreset_mixer!", t.now, 0);
+    t.tickUntil(t.now + 1);
+    const set = mixerSets(), last = set[set.length - 1]?.msg ?? [];
+    const want = { lpf: 135.5, hpf: 0, lpf_bypass: 0, hpf_bypass: 0, limiter_bypass: 0, leak_dc_bypass: 0, amp: 0.75, pre_amp: 2 };
+    for (const [k, v] of Object.entries(want)) if (!near(arg(last, k), v)) t.problems.push(`reset_mixer! set ${k} to ${arg(last, k)}, not ${v}`);
+    for (const k of ["force_mono", "invert_stereo"]) if (arg(last, k) !== undefined) t.problems.push(`reset_mixer! set ${k}, which set_mixer_control! does not`);
+  });
+
   scenario("a group's stop leaves a bare sound of another group alone and fades its own", (t) => {
     t.run("play 60, sustain: 4, release: 1\n", t.now, 1);
     t.run("play 64, sustain: 4, release: 1\n", t.now, 2);

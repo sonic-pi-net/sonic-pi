@@ -284,6 +284,12 @@ export class LiveCore {
   /** The global time warp, in ms. */
   setTimeWarp(ms) { this.#runtime.module._sp_set_time_warp(ms / 1000); }
 
+  /** Volume, 0 to 1: the studio's mixer after its limiter, at once, as native's dial sets it (Scheduler#host_volume=). */
+  setVolume(volume) { this.#runtime.module._sp_set_volume(volume); this.#drain(); }
+
+  /** Drive, a gain into the limiter (1 leaves the mix as it is): the studio's mixer at once (Scheduler#host_drive=). */
+  setDrive(gain) { this.#runtime.module._sp_set_drive(gain); this.#drain(); }
+
   /** The host lost this many seconds: the schedule moves on by them (see tick). */
   hold(seconds) { if (seconds > 0) { this.#runtime.module._sp_hold(seconds); this.#lastNow = null; if (this.running) this.tick(); } }
 

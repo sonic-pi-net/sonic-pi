@@ -1283,6 +1283,59 @@ body.host-tempo #lk-bpm { cursor: default; pointer-events: none; border-color: c
 :is(.lk-slider, .pref-row input[type="range"]):is(:hover, :focus-visible)::-webkit-slider-thumb { background: var(--HoverButton); }
 :is(.lk-slider, .pref-row input[type="range"]):is(:hover, :focus-visible)::-moz-range-thumb { background: var(--HoverButton); }
 :is(.lk-slider, .pref-row input[type="range"]):focus { outline: none; }
+/* The strip's controls as one set: Tap, the tempo, Drive and Volume (and the time warp's field), each a box the same
+   height with two corners cut off (--lk-cut), its edge 2px all the way round. The edge is the box's border; the cut
+   takes the border's corner with it, so the edge across each cut is drawn as a background, a stripe 2px wide along the
+   cut, in the edge's colour (--edge). Tap is edged in the text's colour, the tempo and Drive in the accent; Volume has
+   no edge. Drive, the gain into the limiter, fills with the accent from the left as it rises (--pct, main.js: half
+   full at 100%, the mix untouched), its number over the fill. Volume, the level after the limiter, is the Level meter
+   itself (levels.js), its cells the whole of the box and cut with its corners, no edge round them: a range input lies
+   over it with no groove or handle of its own, and the meter draws the fader, so the fader is on the level it sets.
+   Drive and Volume at the strip's right end, in the order the sound passes them, the arrow after them */
+.link-bar {
+  --lk-cut: 8px;
+  --lk-cut-shape: polygon(0 0, calc(100% - var(--lk-cut)) 0, 100% var(--lk-cut), 100% 100%, var(--lk-cut) 100%, 0 calc(100% - var(--lk-cut)));
+  --lk-cut-edge: calc(var(--lk-cut) * 0.7071 + 2px);   /* from a corner to the inside of the stripe along its cut */
+}
+.link-bar :is(.lk-btn, .lk-field, .lk-dial, .lk-level-col) {
+  box-sizing: border-box; height: 32px; border: 2px solid var(--edge); border-radius: 0; clip-path: var(--lk-cut-shape);
+  background-image: linear-gradient(225deg, var(--edge) var(--lk-cut-edge), transparent 0), linear-gradient(45deg, var(--edge) var(--lk-cut-edge), transparent 0), var(--lk-fill, none);
+  background-position: top right, bottom left, center; background-size: calc(var(--lk-cut) + 4px) calc(var(--lk-cut) + 4px), calc(var(--lk-cut) + 4px) calc(var(--lk-cut) + 4px), 100% 100%;
+  background-repeat: no-repeat; background-origin: border-box;
+}
+.link-bar .lk-btn { --edge: var(--WindowForeground); }
+.link-bar .lk-level-col { border: none; background-image: none; }
+.link-bar :is(.lk-field, .lk-dial) { --edge: var(--HighlightedBackground); }
+.link-bar .lk-btn:hover { --edge: var(--HoverButton); }
+.link-bar .lk-btn.lk-flash { --edge: var(--HighlightedBackground); }
+body.host-tempo .link-bar #lk-bpm { --edge: color-mix(in srgb, var(--HighlightedBackground) 45%, transparent); }
+.link-bar .lk-field { padding-block: 0; }
+.link-bar .lk-btn { padding-block: 0; }
+.lk-dial { position: relative; flex: none; margin-left: auto; display: grid; place-items: center; width: 54px; --lk-fill: linear-gradient(to right, var(--edge) var(--pct, 50%), transparent 0); color: var(--WindowForeground); cursor: ns-resize; touch-action: none; outline: none; -webkit-user-select: none; user-select: none; }
+/* the number twice, one over the other: in the accent on the empty part, and in the accent's text colour cut to the
+   filled part, so it reads across the fill's edge in every theme */
+.lk-dial-text { position: absolute; inset: 0; display: grid; place-items: center start; padding-left: 7px; color: var(--edge); font-family: var(--prose-font); font-size: var(--t-ui); line-height: 1; pointer-events: none; }   /* the face and size of Tap and the tempo */
+.lk-dial-text.lk-on-fill { color: var(--accentContrastText); clip-path: inset(0 calc(100% - var(--pct, 50%)) 0 0); }
+.lk-dial.lk-typing .lk-dial-text { display: none; }
+.lk-dial-edit { position: absolute; inset: 0; margin: auto; width: 36px; height: 20px; padding: 0; border: none; border-radius: 0; background: var(--PaneBackground); color: var(--HighlightedBackground); font-family: var(--prose-font); font-size: var(--t-ui); text-align: center; }
+.link-bar .lk-dial:is(:hover, :focus-visible:not(.lk-by-pointer)) { --edge: var(--HoverButton); }   /* the focus a press gives it is not shown: only the keyboard's */
+.lk-level-col { position: relative; flex: 0 1 150px; min-width: 60px; max-width: 150px; }
+.lk-levels { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+/* the fader's travel is the whole meter (levels.js drawLevels); the meter draws the fader, so the slider's own handle
+   is not shown */
+.link-bar .lk-level-col .lk-volume { position: absolute; inset: 0; flex: none; width: 100%; min-width: 0; max-width: none; height: 100%; cursor: ew-resize; }
+.link-bar .lk-level-col .lk-volume::-webkit-slider-runnable-track { height: 100%; border: none; border-radius: 0; background: none; }
+.link-bar .lk-level-col .lk-volume::-moz-range-track { height: 100%; border: none; border-radius: 0; background: none; }
+.link-bar .lk-level-col .lk-volume::-webkit-slider-thumb { width: 1px; height: 100%; margin-top: 0; border-radius: 0; background: none; }
+.link-bar .lk-level-col .lk-volume::-moz-range-thumb { width: 1px; height: 100%; border-radius: 0; background: none; }
+.link-bar .lk-level-col .lk-volume:is(:hover, :focus-visible)::-webkit-slider-thumb { background: none; }
+.link-bar .lk-level-col .lk-volume:is(:hover, :focus-visible)::-moz-range-thumb { background: none; }
+/* the arrow that shows the global time warp's row, turned up while it shows */
+.lk-more { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: none; border-radius: var(--r-s); background: none; color: var(--mutedForeground); cursor: pointer; }
+.lk-more:hover, .lk-more:focus-visible { color: var(--HoverButton); outline: none; }
+.lk-more .tb-icon { width: 16px; height: 16px; transition: transform 0.2s ease; }
+.lk-more[aria-expanded="true"] .tb-icon { transform: rotate(180deg); }
+#lk-warp-row[hidden] { display: none; }
 
 /* The error card (main.js showError, friendly.js), under the editor as native's: one bordered card in the error's
    colour (a syntax error blue, one while running pink), what went wrong in words first, then the line with the place

@@ -143,6 +143,13 @@ module SonicPi
         @sched.time_warp = w.finite? ? w.clamp(Scheduler::TIME_WARP_MIN, Scheduler::TIME_WARP_MAX) : 0.0
       end
       def time_warp = @sched.time_warp
+      # the page's Volume (0 to 1) and Drive (a gain, 1 leaving the mix as it is): the studio's mixer at once
+      def volume=(v)
+        @sched.host_volume = v
+      end
+      def drive=(gain)
+        @sched.host_drive = gain
+      end
       # the host lost this much time: the schedule moves on by it
       def hold(seconds) = @sched.hold(seconds.to_f)
       def stop_all = @sched.stop_all

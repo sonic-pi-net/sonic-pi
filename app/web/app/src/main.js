@@ -19,6 +19,7 @@ const needEngineModule = () => {
 import { cardRings } from "./ui/card.js";
 import { createCodeKeyboard } from "./keyboard.js";
 import * as theme from "./theme.js";
+import { newLevels, stepLevels, drawLevels, windowPeaks, toDb, faderAt, gainAt, PRE_LIMITER_TAP } from "./levels.js";
 import { FLASH_BRIGHTNESS, FLASH_FADE } from "./flash.js";
 import { createDueQueue } from "./due-queue.js";
 import { LoopScopeState, sayHeard, drawLoopScope, SWEEP_WINDOW, SWEEP_SEARCH } from "./loopscope.js";
@@ -664,6 +665,9 @@ async function ensureSession() {
     // what the Link strip is set to (START_BPM, or what the player set before the engine booted); a session starts at 60
     if (linkState.bpm !== 60) session.setLinkBpm(linkState.bpm);
     if (linkState.warp) session.setTimeWarp(linkState.warp);
+    // and Volume and Drive as the strip has them (the runtime starts at 100% and 100%)
+    session.setVolume(volume / 100);
+    session.setDrive(drive / 100);
     // a silent showcase has no engine: nothing to read a scope, MIDI, a controller or metrics from
     if (!silentShowcase) {
       engineRef = engine;
@@ -673,6 +677,7 @@ async function ensureSession() {
       startGamepads();
       scope.attach(engine);
       attachNavScope(engine);
+      attachLevels(engine);
     }
     setEngineStatus("running");
     return session;
@@ -1519,6 +1524,7 @@ const cardDecks = () => [docs, quickstart, infoApi].filter(Boolean);
 function onRecord(r, at, stale = false) {
   if (r.kind === "synth") {
     navScope.wake?.();   // the bar's scope, resting in silence, draws the sound
+    levelsMeter.wake?.();   // and the strip's Levels meter
     soundAt = performance.now();
     if (!document.body.classList.contains("sounding")) refreshJobs();   // the first sound lights the stop now, not at the next status
     loadingStop?.sounding();   // and its comet gives way to its rings
@@ -1528,6 +1534,8 @@ function onRecord(r, at, stale = false) {
   if (stale) return;   // the past, after the page was held: kept above, painted nowhere (sonic_pi.js deliver)
   if (r.kind === "warning") return showError(r, { warning: true });   // an unknown opt's heads-up: the code plays on
   if (r.kind === "studio" && r.op === "link_bpm") setLinkBpm(r.value, true);      // a program's set_link_bpm!
+  if (r.kind === "studio" && r.op === "volume") setVolume(r.value * 100, true);   // a program's set_volume!: 0 to 1
+  if (r.kind === "studio" && r.op === "drive") setDrive(r.value * 100, true);     // a program's set_drive!: its gain
   if (r.kind === "load_example") return loadExample(r.name);
   if (r.kind === "cue") addCue(r.address, r.val, r.t);   // every cue as the runtime sends it (gui-stream.js): a live loop's each time round, cue's, set's
   if (isLoopScope(r)) {
@@ -2144,8 +2152,8 @@ function hostLeadsTempo() {
   bpmField.title = "The DAW's tempo. Change it in the DAW.";
   delete bpmField.dataset.tipTitle;
   const head = document.querySelector("#link-section .pane-head span");
-  if (head) head.textContent = "Tempo & global time warp";
-  $("link-section").setAttribute("aria-label", "The host's tempo, and the global time warp");
+  if (head) head.textContent = "Tempo, drive & volume";
+  $("link-section").setAttribute("aria-label", "The host's tempo, drive, volume and global time warp");
   tempoChip.title = $("link-section").getAttribute("aria-label");
 }
 // fromProgram: the tempo a program set (set_link_bpm!), which the runtime already has
@@ -2207,6 +2215,132 @@ const number = (text) => parseFloat(String(text).replace(/[^0-9.+-]/g, ""));
 scrubField(bpmField, { get: () => Math.round(linkState.bpm), set: (v) => { if (tempoIsHosts) paintBpm(); else setLinkBpm(v); }, reset: START_BPM, parse: number, repaint: paintBpm });
 scrubField(warpField, { get: () => linkState.warp, set: (v) => setTimeWarp(v), reset: 0, parse: number, repaint: paintWarp });
 warpSlider.addEventListener("input", () => setTimeWarp(Number(warpSlider.value)));
+
+// Drive and Volume, as native's Output (Settings), either side of the main limiter, in the order the sound passes them:
+// Drive, the block with its number, the gain into it, 25% to 400%, 100% leaving the mix untouched; Volume, the bar on
+// the Level meter, the level after it, 0 to 100%. As native's, every step reaches the runtime's mixer at once
+// (session.setVolume and setDrive, as native's /mixer-output-volume and /mixer-drive reach its server); a program's
+// set_volume! and set_drive! move them as they sound (onRecord), and are not sent back; and they are kept for the next
+// visit (native's prefs output-volume and drive-pct, 100 and 192 until set: native's Drive starts at 192%).
+const VOLUME = { least: 0, most: 100, rest: 100, key: "sp-output-volume" };
+const DRIVE = { least: 25, most: 400, rest: 192, key: "sp-drive-pct" };
+const keptPct = (range) => { const v = Number(store.get(range.key, range.rest)); return Number.isFinite(v) ? Math.round(Math.min(range.most, Math.max(range.least, v))) : range.rest; };
+const driveBlock = $("lk-drive"), driveTexts = driveBlock.querySelectorAll(".lk-dial-text"), volumeSlider = $("lk-volume");
+let volume = keptPct(VOLUME), drive = keptPct(DRIVE);
+// Volume's fader is on the meter, on the meter's scale (levels.js faderAt): the slider's value is its place along its
+// travel, in thousandths. A drag leaves the slider where the hand has it (fromSlider); the meter draws the fader.
+function paintVolume(fromSlider = false) {
+  if (!fromSlider) volumeSlider.value = String(Math.round(faderAt(volume / 100) * 1000));
+  requestAnimationFrame(() => paintLevels());
+  volumeSlider.setAttribute("aria-valuetext", `${volume}%`);
+}
+function paintDrive() {
+  // how full the block is: by ratio, so 100% (the mix untouched) is half full, 25% empty and 400% full
+  driveBlock.style.setProperty("--pct", `${(Math.log(drive / DRIVE.least) / Math.log(DRIVE.most / DRIVE.least)) * 100}%`);
+  for (const t of driveTexts) t.textContent = String(drive);   // the number alone, as native's dial; twice (style.css)
+  driveBlock.setAttribute("aria-valuenow", String(drive));
+  driveBlock.setAttribute("aria-valuetext", `${drive}%`);
+}
+// fromProgram: what a program set (set_volume!, set_drive!), which the runtime already has
+function setVolume(pct, fromProgram = false, fromSlider = false) {
+  const next = Math.round(Math.min(VOLUME.most, Math.max(VOLUME.least, pct)));
+  if (!Number.isFinite(next) || next === volume) return paintVolume(fromSlider);
+  volume = next;
+  paintVolume(fromSlider);
+  store.set(VOLUME.key, volume);
+  if (!fromProgram) session?.setVolume(volume / 100);
+}
+function setDrive(pct, fromProgram = false) {
+  const next = Math.round(Math.min(DRIVE.most, Math.max(DRIVE.least, pct)));
+  if (!Number.isFinite(next) || next === drive) return paintDrive();
+  drive = next;
+  paintDrive();
+  store.set(DRIVE.key, drive);
+  if (!fromProgram) session?.setDrive(drive / 100);
+}
+volumeSlider.addEventListener("input", () => setVolume(gainAt(Number(volumeSlider.value) / 1000) * 100, false, true));
+// Drive's block: dragged up (or to the right) it rises, down (or left) it falls, from where it was: its whole range in
+// 200px; Shift a tenth of that. The wheel and the arrow keys step it; a double-click types one.
+const DRIVE_PER_PX = (DRIVE.most - DRIVE.least) / 200;
+let turning = null;
+driveBlock.addEventListener("pointerdown", (e) => {
+  if (e.target.closest(".lk-dial-edit")) return;
+  e.preventDefault();
+  driveBlock.classList.add("lk-by-pointer");
+  driveBlock.focus();
+  driveBlock.setPointerCapture(e.pointerId);
+  turning = { x: e.clientX, y: e.clientY, carried: drive };
+});
+driveBlock.addEventListener("pointermove", (e) => {
+  if (!turning) return;
+  const moved = (e.clientX - turning.x) - (e.clientY - turning.y);
+  turning.x = e.clientX; turning.y = e.clientY;
+  turning.carried = Math.min(DRIVE.most, Math.max(DRIVE.least, turning.carried + moved * DRIVE_PER_PX * (e.shiftKey ? 0.1 : 1)));
+  setDrive(turning.carried);
+});
+const letGo = () => { turning = null; };
+driveBlock.addEventListener("blur", () => driveBlock.classList.remove("lk-by-pointer"));
+driveBlock.addEventListener("keydown", () => driveBlock.classList.remove("lk-by-pointer"));
+driveBlock.addEventListener("pointerup", letGo);
+driveBlock.addEventListener("pointercancel", letGo);
+driveBlock.addEventListener("wheel", (e) => { e.preventDefault(); setDrive(drive + (e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? 1 : 5)); }, { passive: false });
+driveBlock.addEventListener("keydown", (e) => {
+  const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key];
+  if (step) { e.preventDefault(); setDrive(drive + step); }
+  else if (e.key === "Home" || e.key === "End") { e.preventDefault(); setDrive(e.key === "Home" ? DRIVE.least : DRIVE.most); }
+});
+driveBlock.addEventListener("dblclick", () => {
+  if (driveBlock.querySelector(".lk-dial-edit")) return;
+  const edit = Object.assign(document.createElement("input"), { className: "lk-dial-edit", value: String(drive), inputMode: "numeric" });
+  edit.setAttribute("aria-label", "Drive in percent");
+  const done = (keep) => { if (keep) setDrive(Number(edit.value.replace(/[^0-9.]/g, "")) || drive); edit.remove(); driveBlock.classList.remove("lk-typing"); driveBlock.focus(); };
+  edit.addEventListener("keydown", (k) => { k.stopPropagation(); if (k.key === "Enter") done(true); else if (k.key === "Escape") done(false); });
+  edit.addEventListener("blur", () => { if (edit.isConnected) done(false); });
+  driveBlock.classList.add("lk-typing");
+  driveBlock.append(edit);
+  edit.focus();
+  edit.select();
+});
+paintVolume();
+paintDrive();
+// The Level meter above Drive (levels.js): the output's peak and, past its 0 dB line, how hard the main limiter is
+// cutting, read from what the mixer copies of its limiter's input. A window is new sound only when its write position
+// has moved (the engine writes its output's window on every block, silence too). Drawn while it shows, resting once
+// it has been out for half a second, as the bar's scope does; a sound wakes it (onRecord).
+const levelsMeter = { canvas: $("lk-levels"), st: newLevels(), engine: null, at: { out: null, pre: null }, last: 0, quiet: 0 };
+const freshPeaks = (win, key) => {
+  if (!win || win.writePosition === levelsMeter.at[key]) return null;
+  levelsMeter.at[key] = win.writePosition;
+  return windowPeaks(win);
+};
+function attachLevels(engine) {
+  const first = !levelsMeter.engine;
+  levelsMeter.engine = engine;
+  if (!first) return;   // the loop reads levelsMeter.engine as it stands: one loop, whatever engine
+  const loop = animateWhileShown(levelsMeter.canvas, (t) => {
+    const e = levelsMeter.engine, ms = levelsMeter.last ? t - levelsMeter.last : 0;
+    levelsMeter.last = t;
+    const out = freshPeaks(e.getDeviceScope(0, 1024), "out"), pre = freshPeaks(e.getTap?.(PRE_LIMITER_TAP, 1024), "pre");
+    const lit = stepLevels(levelsMeter.st, out, pre, ms, toDb(volume / 100));   // Volume, after the limiter, lowers the ceiling the output is held at
+    paintLevels();
+    levelsMeter.quiet = lit ? 0 : levelsMeter.quiet + 1;
+    if (levelsMeter.quiet > 30) { loop.rest(); levelsMeter.last = 0; }
+  });
+  levelsMeter.wake = () => { levelsMeter.quiet = 0; loop.wake(); };
+}
+// the meter is Volume's whole box, so it is drawn from the start, unlit, before there is an engine to read: once the
+// page is laid out, and again when its colours or its width change
+const paintLevels = () => drawLevels(levelsMeter.canvas, levelsMeter.st, { level: theme.css("Scope_2"), hot: theme.css("HighlightedBackground"), off: theme.css("WindowForeground"), fader: theme.css("WindowForeground") }, Number(volumeSlider.value) / 1000);
+requestAnimationFrame(paintLevels);
+theme.onChange(paintLevels);
+new ResizeObserver(paintLevels).observe(levelsMeter.canvas);
+// the global time warp's row, shown and folded away again by the arrow at the strip's end
+const warpMore = $("lk-more"), warpRow = $("lk-warp-row");
+warpMore.addEventListener("click", () => {
+  const open = warpMore.getAttribute("aria-expanded") !== "true";
+  warpMore.setAttribute("aria-expanded", String(open));
+  warpRow.hidden = !open;
+});
 
 // Tap tempo, as native's SonicPiMetro::tapTempo: once three taps are evenly
 // spaced (within 30 ms, then 50 ms) the tempo is their average; a tap out of

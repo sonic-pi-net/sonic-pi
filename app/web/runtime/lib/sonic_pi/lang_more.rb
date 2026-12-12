@@ -1471,9 +1471,10 @@ module SonicPi
 
     # ── The studio ────────────────────────────────────────────────────────
 
+    # Volume, the fader after the limiter: at most 1, as native's (studio.rb set_volume), so it cannot undo the ceiling
     def set_volume!(vol, now = false, silent = false)
       vol = 0.0 if vol < 0
-      vol = 5.0 if vol > 5
+      vol = 1.0 if vol > 1
       @sched.volume = vol.to_f
       @sched.mixer_set(__p, { "amp" => vol.to_f }, now)
       @sched.rt_record(__p, { kind: "studio", op: "volume", value: vol.to_f })
@@ -1489,13 +1490,23 @@ module SonicPi
       nil
     end
 
+    # The studio's mixer's controls (native's studio.rb mixer_control): each opt as it is, as a number, at the thread's
+    # moment, or at once with now: (true, or a number other than 0). Native means the same, but sends at once either
+    # way: its now: defaults to 0, and Ruby's 0 is true.
     def set_mixer_control!(opts)
-      @sched.rt_record(__p, { kind: "studio", op: "mixer", value: __recorded_args(resolve_synth_opts_hash_or_array(opts)) })
+      args_h = resolve_synth_opts_hash_or_array(opts)
+      @sched.rt_record(__p, { kind: "studio", op: "mixer", value: __recorded_args(args_h) })
+      now = args_h[:now]
+      controls = {}
+      args_h.each { |k, v| controls[k.to_s] = v.to_f unless k == :now }
+      @sched.mixer_control(__p, controls, now.is_a?(Numeric) ? now != 0 : !!now)
       nil
     end
 
+    # The mixer's controls back as it is made (Scheduler#mixer_reset), at the thread's moment
     def reset_mixer!
       @sched.rt_record(__p, { kind: "studio", op: "mixer_reset" })
+      @sched.mixer_reset(__p)
       nil
     end
 
