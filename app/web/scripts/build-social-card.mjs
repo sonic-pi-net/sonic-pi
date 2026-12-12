@@ -402,10 +402,9 @@ async function captureShowcase(browser) {
   const page = await ctx.newPage();
   await page.goto(BASE + "plugin.html");
   const frame = await (await page.waitForSelector(".showcase iframe")).contentFrame();
-  await frame.waitForSelector("body.showcase.sounding", { timeout: 30000 });
+  await frame.waitForSelector("body.showcased.sounding", { timeout: 30000 });
   await page.waitForTimeout(SETTLE_MS);
   await page.addStyleTag({ content: ".showcase { border: 0 !important; border-radius: 0 !important; } .showcase-sound { display: none !important; }" });
-  await frame.addStyleTag({ content: "body.showcase { border: 0 !important; border-radius: 0 !important; }" });
   await page.waitForTimeout(300);
   const png = await page.locator(".showcase").screenshot();
   await ctx.close();

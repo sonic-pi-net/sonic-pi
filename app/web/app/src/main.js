@@ -3676,7 +3676,7 @@ if (showcase) {
   const show = (name) => { const [pane, view] = SHOWCASE_VIEWS[name] ?? SHOWCASE_VIEWS.processes; setPanel(pane); if (view) insight.show(view); };
   window.spShowcase = { show, keep: showcase.keep };
   showcase.kept((key, text) => { if (key === theme.KEPT_KEYS[0]) theme.take(text); });   // the framing page's colours, when they change
-  document.body.classList.add("showcase");   // a picture: no status bar (style.css)
+  document.body.classList.add("showcased");   // a picture: no status bar (style.css). Not "showcase", the frame's own name on the page round it (site.css .showcase): its rules matched this body too, a second edge inside the frame
   if (showcase.plugin) dressAsPlugin(document);   // a picture of the plugin: its bar
   show(showcase.view);
   run();

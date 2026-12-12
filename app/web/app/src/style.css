@@ -1396,7 +1396,7 @@ body.reduce-motion .scheme-btn:hover { transform: none; }
 /* .seg: the switch (shared.css) */
 
 /* ── Status bar ── */
-body.showcase #statusbar { display: none; }   /* the app framed as a picture (showcase.js) */
+body.showcased #statusbar { display: none; }   /* the app framed as a picture (showcase.js) */
 #statusbar {
   flex-shrink: 0;
   display: flex;
