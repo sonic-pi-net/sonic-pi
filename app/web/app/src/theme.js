@@ -216,8 +216,11 @@ export function set(changes) {
 
 // how strongly a flash washes its line: native's Flash Brightness, a percent (main.js flashPrefs)
 let flashBrightness = FLASH_BRIGHTNESS;
-// Run's flash (run-kick.js): twice Flash Brightness, up to the accent itself, so Run lands harder than a sound
-const runAlpha = () => Math.min(1, (2 * flashBrightness) / 100);
+// Run's flash (run-kick.js): twice Flash Brightness, so Run lands harder than a sound, up to RUN_MOST of the accent:
+// its outline is the accent itself, and a wash at full was the outline's colour, the outline lost in it (Sam, 12 Dec
+// 2026: "just hard pink to the border" at a Flash Brightness of 50% and over)
+const RUN_MOST = 0.7;
+const runAlpha = () => Math.min(RUN_MOST, (2 * flashBrightness) / 100);
 // The code's colours on a lit line, as --lit-<key> (a sound's flash: style.css .sp-lit) and --kick-<key> (Run's: style.css
 // sp-ink): each of the code's colours moved just far enough to read on the line's wash, towards black or white,
 // whichever reads better there. A colour that already reads stays as it is, and one that is the accent's own (a

@@ -958,6 +958,8 @@ theme.setFlashBrightness(flashPrefs.brightness);
 editor.setFlashFade(flashPrefs.fade);
 editor.setRunFlash(flashPrefs);
 const applyFlashStyle = () => $("editor-mount").classList.toggle("flash-standard", flashPrefs.style === "standard");   // how each style looks is the stylesheet's
+// TRIAL (12 Dec 2026): ?runwash=accent, Run's wash in the accent, not the text's grey (style.css .sp-kick-shape)
+if (new URLSearchParams(location.search).get("runwash") === "accent") $("editor-mount").classList.add("run-wash-accent");
 applyFlashStyle();
 editor.setLookTrail(flashPrefs.lookTrail);
 theme.onChange(() => editor.lookColoursChanged());   // an inverted list element's ground is the colour it is written in

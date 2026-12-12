@@ -8,8 +8,10 @@
 
 // boxes: each line's code, in order, {left, top, width, height} (null for a line with no code, which ends a shape; a
 // line clear of the one above it starts another). Two lines meet half way across the gap between their boxes. `r`
-// is how much of each edge a corner's cut takes, and `padX`, `padY` stand the shape off the code. Returns each shape's path (`d`), the corners it
-// turns at (`corners`, cut or square, in the path's order) and its box.
+// is how much of each edge a corner's cut takes, and `padX`, `padY` stand the shape off the code; a box's `inL` and
+// `inR`, if it has them, draw its left and right sides in by so much from padX, while which lines are one shape is
+// still said by the boxes themselves (selection-shapes.js: a side that stops inside a line's code). Returns each
+// shape's path (`d`), the corners it turns at (`corners`, cut or square, in the path's order) and its box.
 export const PAD_X = 7, PAD_Y = 4;   // px: how far a shape stands off the code, each side and above and below
 export function shapeOutlines(boxes, { r = 7, padX = PAD_X, padY = PAD_Y } = {}) {
   const groups = [];
@@ -21,7 +23,7 @@ export function shapeOutlines(boxes, { r = 7, padX = PAD_X, padY = PAD_Y } = {})
   }
   if (g.length) groups.push(g);
   return groups.map((rows) => {
-    const x0 = rows.map((b) => b.left - padX), x1 = rows.map((b) => b.left + b.width + padX);
+    const x0 = rows.map((b) => b.left - padX + (b.inL ?? 0)), x1 = rows.map((b) => b.left + b.width + padX - (b.inR ?? 0));
     const edge = rows.slice(0, -1).map((b, i) => (b.top + b.height + rows[i + 1].top) / 2);
     const top = rows[0].top - padY, bottom = rows[rows.length - 1].top + rows[rows.length - 1].height + padY;
     const pts = [[x0[0], top], [x1[0], top]];

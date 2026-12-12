@@ -3,7 +3,7 @@
 // Which lit lines are one shape (src/flash-fade.js litShapes): the editor's layer and a card draw from the same list.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { litShapes, blockEndLine, flashCore } from "../src/flash-fade.js";
+import { litShapes, runOutlines, litBoxes, blockEndLine, flashCore } from "../src/flash-fade.js";
 
 const CODE = ["live_loop :drums do", "  sample :bd_haus", "  sample :sn_dub", "  sleep 1", "  play 60", "end"];
 const doc = { lines: CODE.length, line: (n) => ({ text: CODE[n - 1] }) };
@@ -71,4 +71,38 @@ test("on a smaller line its measures are scaled: the shape stands off its code a
   assert.equal(full.left, 20 - 11);   // the code at column 2, the shape PAD_X off it
   assert.equal(half.left, 20 - 5.5);
   assert.ok(half.top < full.top && half.bottom > full.bottom, "less of the line's GAP is left at top and bottom");
+});
+
+// Run's flash and the selection, in the shapes the code is lit in (src/flash-fade.js runOutlines): over the lines they
+// light up, a lit line's outline is its lit shape's, and the lines not lit are one shape round them.
+const ALL = [1, 2, 3, 4, 5, 6];
+const endOf = (by) => (n) => { const m = blockEndLine(doc, n); return m && by.has(m) && by.get(m) === by.get(n) ? m : 0; };
+const runOver = (by, lit = [...by.keys()]) => runOutlines({ lines: ALL, lit, byOf: (n) => by.get(n), rowsOf, endOf: endOf(by) });
+const litOver = (by) => litShapes({ lines: [...by.keys()].sort((a, b) => a - b), byOf: (n) => by.get(n), rowsOf, endOf: endOf(by) }).map((s) => s.o.d);
+
+test("with nothing lit, the lines are one shape round them all, as Run's flash has always been", () => {
+  assert.equal(runOver(new Map()).length, 1);
+});
+
+test("a lit line takes its lit shape's own outline, path for path, and parts the lines not lit either side of it", () => {
+  const by = new Map([[3, "sound"]]), run = runOver(by);
+  assert.equal(run.length, 3, "lines 1 and 2, line 3, lines 4 to 6");
+  assert.ok(run.some((o) => o.d === litOver(by)[0]), "line 3's outline is its lit shape's");
+});
+
+test("a lit block takes its block's shape, its do, its bar and its end, as one path, as the lit shapes draw it", () => {
+  const by = new Map([[1, "block"], [6, "block"], [2, "sound"]]), run = runOver(by).map((o) => o.d);
+  for (const d of litOver(by)) assert.ok(run.includes(d), d);
+});
+
+test("a do lit up in its lit shape whose end is not takes the do's own shape, not the block's", () => {
+  // the selection: the end line only partly selected, so not one to take its lit shape
+  const by = new Map([[1, "block"], [6, "block"]]), run = runOver(by, [1]);
+  assert.equal(run[0].d, litOver(new Map([[1, "block"]]))[0], "the do's outline alone");
+  assert.equal(run.length, 2, "the do, and lines 2 to 6 not in their lit shapes as one");
+});
+
+test("a row's inset is carried to its first box's left side and its last box's right, scaled, not taken off the boxes", () => {
+  const [b] = litBoxes({ ...rowsOf(2), inset: [8, 0] }, 0.5);
+  assert.deepEqual([b.left, b.width, b.inL, b.inR], [20, 150, 4, 0]);   // "sample :bd_haus" at column 2, its box whole
 });

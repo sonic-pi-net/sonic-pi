@@ -38,3 +38,9 @@ test("a corner is cut by less where a step is short, so the step is one slant an
   assert.match(s.d, /L110 18L112 20L112 20L114 22/);
   assert.doesNotMatch(s.d, /[QCA]/);   // no curve anywhere
 });
+
+test("a box's inL and inR draw its sides in from padX, while which lines are one shape is said by the boxes themselves", () => {
+  const [s] = shapeOutlines([{ ...box(10, 0, 100), inL: 3 }, { ...box(110, 24, 40), inR: 5 }], { r: 6, padX: 4, padY: 0 });
+  assert.deepEqual([s.left, s.right], [10 - 4 + 3, 150 + 4 - 5]);
+  assert.equal(shapeOutlines([{ ...box(10, 0, 100), inR: 50 }, box(110, 24, 40)], { padX: 4 }).length, 1, "the boxes touch: one shape, though the first is drawn in");
+});

@@ -23,14 +23,15 @@ import { EditorSelection, MapMode, RangeSet, StateEffect } from "@codemirror/sta
 import { FLASH_EASING, codeSpan } from "./flash.js";
 import { shapeOutlines } from "./kick-shape.js";
 
-// A lit shape stands PAD_X px off its code at each side, more than Run's border does (kick-shape.js), for a lit shape
-// stays, where Run's border comes and goes. Above and below it fills its line less GAP / 2 at each: two shapes on
-// neighbouring lines are always GAP apart and never overlap. Its corners are cut CUT px. These, its edge's width and
-// its dashes are a line of LINE_REF px's, the editor's at its default size; on another line all of them are scaled
-// by its height over LINE_REF (k), so a card's shapes, on smaller code, have the editor's proportions and do not
-// crowd their code (Sam, 12 Dec 2026).
+// A lit shape stands PAD_X px off its code at each side, and Run's flash and the selection are drawn in the lit
+// shapes themselves (runOutlines), so they are one outline. Above and below it fills its line less GAP / 2 at each:
+// two shapes on neighbouring lines are always GAP apart and never overlap. Its corners are cut CUT px. These, its
+// edge's width and its dashes are a line of LINE_REF px's, the editor's at its default size; on another line all of
+// them are scaled by its height over LINE_REF (k), so a card's shapes, on smaller code, have the editor's proportions
+// and do not crowd their code (Sam, 12 Dec 2026).
 export const LINE_REF = 36;
-const PAD_X = 11, GAP = 6, CUT = 7;
+export const PAD_X = 11;   // px, on a line of LINE_REF (selection-shapes.js draws in from it)
+const GAP = 6, CUT = 7;
 /** How far in from a lit block's left edge its bar from do to end runs, on a line of k: the indent guides stand there,
  *  so the bar covers the guide it is drawn over (indent-guides.js). */
 export const barInset = (k) => (PAD_X - CUT) * k;
@@ -208,7 +209,8 @@ export function flashCore({ still, fadeMs, litLines }) {
       for (const els of shown.values()) for (const el of els) {
         if (!el.sp_edge || !el.isConnected || el.sp_ran === at) continue;
         el.sp_ran = at;   // a shape of several lines once
-        const k = el.sp_k ?? 1, on = { stroke: ink, strokeDasharray: `${14 * k}px ${6 * k}px` };
+        // a with_fx's solid edge stays solid: dashed, it read as a sound's for the moment
+        const k = el.sp_k ?? 1, on = el.dataset.by === "fx" ? { stroke: ink } : { stroke: ink, strokeDasharray: `${14 * k}px ${6 * k}px` };
         el.sp_run?.cancel();
         el.sp_run = el.sp_edge.animate([{ ...on, offset: 0 }, { ...on, offset: 0.55, easing: "ease-out" }, {}], { duration: RUN_EDGE_MS });
         el.sp_run.startTime = at;
@@ -253,6 +255,31 @@ export function flashCore({ still, fadeMs, litLines }) {
   };
 }
 
+/** A line's code's boxes as a lit shape stands them, on a line of k: on whole pixels, the first reaching up and the
+ *  last down to GAP / 2 inside the line's own top and bottom. `row`: the line as litShapes' rowsOf gives it, null
+ *  (or no boxes) for a line of no code, which gives null; its `inset`, [left, right] px on a line of LINE_REF if it
+ *  has one, draws its sides in by so much, where it stops inside its line's code (selection-shapes.js). */
+export function litBoxes(row, k = 1) {
+  if (!row?.boxes.length) return null;
+  const boxes = row.boxes.map((o) => { const left = Math.round(o.left), top = Math.round(o.top); return { left, top, width: Math.round(o.left + o.width) - left, height: Math.round(o.top + o.height) - top }; });
+  const top = Math.round(row.top + (GAP * k) / 2), bottom = Math.round(row.bottom - (GAP * k) / 2), a = boxes[0], z = boxes[boxes.length - 1];
+  a.height += a.top - top; a.top = top;
+  z.height = bottom - z.top;
+  if (row.inset) { const [l, r] = row.inset.map((v) => Math.round(v * k)); a.inL = l; z.inR = r; }   // its outline's sides, not its box (kick-shape.js)
+  return boxes;
+}
+
+/** The editor's line n as the lit shapes measure it (litShapes rowsOf): its code's boxes, one a row for a wrapped
+ *  line, and the line's own top and bottom, in its layers' pixels; null for a line of no code. `range`, [from, to] in
+ *  the document, measures that part of the line in place of its code (selection-shapes.js); null if it is empty. */
+export function editorRow(view, n, range = null) {
+  const line = view.state.doc.line(n), span = range ? [range[0] - line.from, range[1] - line.from] : codeSpan(line.text);
+  if (!span || span[1] <= span[0]) return null;
+  const boxes = RectangleMarker.forRange(view, "", EditorSelection.range(line.from + span[0], line.from + span[1]));
+  const block = view.lineBlockAt(line.from), pad = view.documentPadding.top;   // a line block's top is from the document's top, which is the content's padding below the layer's
+  return { boxes, top: block.top + pad, bottom: block.top + pad + block.height };
+}
+
 /**
  * The lit lines' shapes, as outlines: which lines are one shape, and each shape's path. Pure of where they are drawn.
  * @param lines   the lit lines to draw, in order
@@ -267,17 +294,7 @@ export function flashCore({ still, fadeMs, litLines }) {
 export function litShapes({ lines, byOf, rowsOf, endOf, k = 1, apart = new Set() }) {
   const out = [], joined = new Set();   // joined: the ends a do above has been joined to
   const padX = PAD_X * k, r = CUT * k;
-  // a line's code's boxes on whole pixels, the first reaching up and the last down to GAP / 2 inside the line's own
-  // top and bottom
-  const boxesOf = (n) => {
-    const row = rowsOf(n);
-    if (!row?.boxes.length) return null;
-    const boxes = row.boxes.map((o) => { const left = Math.round(o.left), top = Math.round(o.top); return { left, top, width: Math.round(o.left + o.width) - left, height: Math.round(o.top + o.height) - top }; });
-    const top = Math.round(row.top + (GAP * k) / 2), bottom = Math.round(row.bottom - (GAP * k) / 2), a = boxes[0], z = boxes[boxes.length - 1];
-    a.height += a.top - top; a.top = top;
-    z.height = bottom - z.top;
-    return boxes;
-  };
+  const boxesOf = (n) => litBoxes(rowsOf(n), k);
   // the boxes' outlines as shapes, each with its rings: the same boxes outlined further out
   const shapes = (boxes, n, kind, also = []) => {
     const further = RINGS.map((g) => shapeOutlines(boxes, { r, padX: padX + g * k, padY: g * k }));
@@ -314,14 +331,31 @@ export function litShapes({ lines, byOf, rowsOf, endOf, k = 1, apart = new Set()
   return out;
 }
 
+const RUN = "run";   // what a line not lit is lit by, to runOutlines: all the same, so a run of them is one shape
+
+/** Run's flash and the selection (run-kick.js, selection-shapes.js), in the shapes the code is lit in now: each lit
+ *  line in the shape litShapes gives it, the same outline, so their edges are the lit shapes' edges and nothing of
+ *  theirs shows a few px off under them (Sam, 12 Dec 2026: "geometrically equivalent"); each run of lines not lit,
+ *  one shape round them, as all the code is when nothing is lit. litShapes's arguments, with `lines` all the lines
+ *  lit up and `lit` those of them in their lit shapes; `endOf` and `apart` are asked only of those. Returns the
+ *  outlines. */
+export function runOutlines({ lines, lit, byOf, rowsOf, endOf, k = 1, apart = new Set() }) {
+  const on = new Set(lit);
+  return litShapes({
+    lines, byOf: (n) => (on.has(n) ? byOf(n) : RUN), rowsOf, endOf: (n) => { const m = on.has(n) ? endOf(n) : 0; return on.has(m) ? m : 0; }, k,
+    apart: { has: (n) => on.has(n) && apart.has(n) },
+  }).map((s) => s.o);
+}
+
 /**
  * The fade, in the editor.
  * @param lit     lit(state): the lit lines, line -> { wash, dot } (editor.js flashField)
  * @param still   still(): Reduce animations is on
  * @param fadeMs  fadeMs(): Flash fade, in ms
- * @returns {{ washes, dots, hit, regroup, keep, runEdge }} washes and dots, the extensions (dots just before the line
- *   numbers); hit(lines, at), lines that sounded at `at` (performance.now()), line -> what lit it: their fades started
- *   again, and true if the shapes are to be drawn again, by a transaction with regroup's effect
+ * @returns {{ washes, dots, hit, regroup, keep, runEdge, outlines, shapesChanged }} washes and dots, the extensions
+ *   (dots just before the line numbers); hit(lines, at), lines that sounded at `at` (performance.now()), line -> what
+ *   lit it: their fades started again, and true if the shapes are to be drawn again, by a transaction with regroup's
+ *   effect
  */
 export function flashFade({ lit, still, fadeMs, litLines }) {
   const core = flashCore({ still, fadeMs, litLines });
@@ -329,6 +363,8 @@ export function flashFade({ lit, still, fadeMs, litLines }) {
   const { hits, shown, held, ticked, byOf, show } = core;
   // the line of the `end` that closes the block opened on line n, if it is lit by the block as well; else 0
   const blockEnd = (doc, n, lines) => { const m = blockEndLine(doc, n); return m && lines.get(m)?.wash && byOf(m) === byOf(n) ? m : 0; };
+  // the lines drawn lit (washes, below), in order
+  const litList = (doc, lines) => [...lines].filter(([n, f]) => f.wash && n >= 1 && n <= doc.lines).map(([n]) => n).sort((a, b) => a - b);
   // A lit line's shape, or a block's (markers, below): one outline of kick-shape.js's, as Run's border is drawn, in an
   // <svg> over its box: the editor's own ground, so what is behind the code there (the caret's line's beam) does not
   // show through it, then its faint fill and its edge (style.css .sp-flash-wash). `kind`: "block" for a block's do,
@@ -383,18 +419,8 @@ export function flashFade({ lit, still, fadeMs, litLines }) {
     },
     markers(view) {
       const doc = view.state.doc, lines = lit(view.state);
-      const pad = view.documentPadding.top;   // a line block's top is from the document's top, which is the content's padding below the layer's
-      // a line's code's boxes, one a row for a wrapped line, and the line's own top and bottom
-      const codeRows = (n) => {
-        const line = doc.line(n), span = codeSpan(line.text);
-        if (!span) return null;
-        const boxes = RectangleMarker.forRange(view, "", EditorSelection.range(line.from + span[0], line.from + span[1]));
-        const block = view.lineBlockAt(line.from);
-        return { boxes, top: block.top + pad, bottom: block.top + pad + block.height };
-      };
       return litShapes({
-        lines: [...lines].filter(([n, f]) => f.wash && n >= 1 && n <= doc.lines).map(([n]) => n).sort((a, b) => a - b),
-        byOf, rowsOf: codeRows, endOf: (n) => blockEnd(doc, n, lines), k: view.defaultLineHeight / LINE_REF, apart: core.apart,
+        lines: litList(doc, lines), byOf, rowsOf: (n) => editorRow(view, n), endOf: (n) => blockEnd(doc, n, lines), k: view.defaultLineHeight / LINE_REF, apart: core.apart,
       }).map((s) => new Shape(s));
     },
   });
@@ -421,5 +447,20 @@ export function flashFade({ lit, still, fadeMs, litLines }) {
     },
   });
 
-  return { washes, dots, hit: core.hit, regroup, keep: (lines, doc, options) => core.keep(lines, doc, options), runEdge: (ink) => core.runEdge(ink) };
+  return {
+    washes, dots, hit: core.hit, regroup, keep: (lines, doc, options) => core.keep(lines, doc, options), runEdge: (ink) => core.runEdge(ink),
+    /** Outlines over the editor's lines, the lit ones in their lit shapes (runOutlines): Run's flash's (run-kick.js),
+     *  over the lines in view, and the selection's (selection-shapes.js). `lines`, those lit up; `rowsOf`, how each is
+     *  measured (editorRow); `whole`, those that may take their lit shape, if not all of them. */
+    outlines(view, { lines = null, rowsOf = (n) => editorRow(view, n), whole = null } = {}) {
+      const doc = view.state.doc, now = lit(view.state), all = lines ?? [];
+      if (!lines) for (let n = doc.lineAt(view.viewport.from).number, last = doc.lineAt(view.viewport.to).number; n <= last; n++) all.push(n);
+      return runOutlines({
+        lines: all, lit: litList(doc, now).filter((n) => !whole || whole.has(n)), byOf, rowsOf, endOf: (n) => blockEnd(doc, n, now),
+        k: view.defaultLineHeight / LINE_REF, apart: core.apart,
+      });
+    },
+    /** The lit shapes may have changed in update `u`: lines lit or gone out, or regrouped (washes' update). */
+    shapesChanged: (u) => lit(u.state) !== lit(u.startState) || u.transactions.some((tr) => tr.effects.some((e) => e.is(regroup))),
+  };
 }

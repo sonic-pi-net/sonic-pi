@@ -22,6 +22,7 @@ import { highlighting } from "./highlight.js";
 import { FLASH_HOLD_MS, FLASH_FADE, codeSpan } from "./flash.js";
 import { runKick } from "./run-kick.js";
 import { flashFade, LINE_REF } from "./flash-fade.js";
+import { selectionShapes } from "./selection-shapes.js";
 import { createDueQueue } from "./due-queue.js";
 import { createLitLines } from "./lit-lines.js";
 import { lookSpan, lookHold, lookLight } from "./look-spans.js";
@@ -859,7 +860,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
   let fadeMs = FLASH_FADE.ms;   // Flash fade: a hit's fade, from as it sounds to gone
   const fades = flashFade({ lit: (state) => state.field(flashField).lines, still, fadeMs: () => fadeMs, litLines });
   let runFlash = { border: true, glow: false };   // Flash border on run, Flash glow on run
-  const kicks = runKick({ active: (state) => state.field(kickField), look: () => runFlash });   // Run's flash on the code (run-kick.js)
+  const kicks = runKick({ active: (state) => state.field(kickField), look: () => runFlash, outlines: (view) => fades.outlines(view), changed: (u) => fades.shapesChanged(u) });   // Run's flash on the code (run-kick.js)
   // lines -> what lit each ("sound", "control", "midi", "osc", "block": its dot's colour)
   const lookLit = new Map();   // a light (a list's) -> the place it is on (lookAt)
   const flash = (lines, options) => {
@@ -926,7 +927,8 @@ export function createEditor(mount, { api, hooks, workspace }) {
     fades.washes,   // listed before the selection, so laid over it (CodeMirror's layers stack as they are listed)
     caretLead,
     indentGuides,   // after the lit shapes' layer, so under it: a lit block's line covers its guide
-    drawSelection(),
+    selectionShapes({ outlines: (view, o) => fades.outlines(view, o), changed: (u) => fades.shapesChanged(u) }),   // the selection as shapes (selection-shapes.js), under the lit shapes
+    drawSelection(),   // the caret, and the browser's own selection kept hidden: its rectangles are not shown (style.css)
     loopScopeField,
     loopScopePlugin(hooks),
     waitField,
@@ -1246,7 +1248,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
      * again, however fast they come. How the shape looks is the Flash style's (style.css). */
     /** Run's flash on the code; `edges`, the Clockwork style's: every lit shape's edge flashes with it (flash-fade.js runEdge). */
     flash({ edges = false } = {}) {
-      if (edges) fades.runEdge(getComputedStyle(view.dom).getPropertyValue("--WindowForeground").trim());
+      if (edges) { const css = getComputedStyle(view.dom); fades.runEdge((css.getPropertyValue("--run-ink") || css.getPropertyValue("--WindowForeground")).trim()); }   // --run-ink: the trial's (style.css ?runwash)
       clearTimeout(flashTimer);
       view.dom.classList.remove("sp-run-flash");
       void view.dom.offsetWidth;
