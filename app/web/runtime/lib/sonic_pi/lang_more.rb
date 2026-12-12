@@ -1333,7 +1333,7 @@ module SonicPi
     # the engine's output level, as it last reported it (native's studio.amp: [time, amp], and [0.0, 1.0] before)
     def current_amp = @sched.amp
     # with_fx in a thread of its own, so the block's time is not the caller's
-    def with_afx(fx_name, *args, &block) = in_thread { __with_fx(fx_name, args, false, &block) }
+    def with_afx(fx_name, *args, &block) = __thread { __with_fx(fx_name, args, false, &block) }
 
     def use_timing_warnings(v, &block)
       raise "use_timing_warnings does not work with a do/end block. Perhaps you meant with_timing_warnings" if block

@@ -52,8 +52,11 @@ const ATTACK_MS = 110;
 // again at each drawing, the dashes of three samples in a loop lurched out of time with the loop's own (12 Dec 2026).
 const DASH_PERIOD = 20, DASH_STEP = 5, DASH_MS = 80;   // on a line of LINE_REF: scaled by k (dashes, below)
 const RUN_EDGE_MS = 600;
-// a block's: a live loop's ("block") or a with_fx's ("fx"), which differ in how they are drawn only (style.css)
-const isBlock = (by) => by === "block" || by === "fx";
+// a block's: a live loop's ("block"), a with_fx's ("fx") or an in_thread's ("thread"), which differ in how they are
+// drawn only (style.css). A live loop's edge is dashes, ticked on each round; a with_fx's and an in_thread's, open for
+// as long as their block lasts with no rounds to tick, a solid line.
+const isBlock = (by) => by === "block" || by === "fx" || by === "thread";
+const isSolid = (by) => by === "fx" || by === "thread";
 const fade = (to, ms) => [{ opacity: to, easing: "cubic-bezier(0.3, 0, 0.3, 1)" }, { opacity: 1, offset: Math.min(0.4, ATTACK_MS / ms), easing: FLASH_EASING }, { opacity: to }];
 
 /** The line a block opened on `n` ends on: the next line at its indent, when that starts with `end`. 0 if `n` opens
@@ -131,7 +134,7 @@ export function flashCore({ still, fadeMs, litLines }) {
     // a held shape stays as bright as it rests, its edge's dashes saying the hit. A with_fx's edge is a solid line
     // (style.css), with no dashes to move: it comes up and falls back to its rest, or one inside a live loop, started
     // again on every round, showed nothing at all as the loop went round
-    if (!to || !el.sp_edge || el.dataset.by === "fx") el.animate(fade(to, ms), { duration: ms, fill: to ? "both" : "backwards" }).startTime = at;
+    if (!to || !el.sp_edge || isSolid(el.dataset.by)) el.animate(fade(to, ms), { duration: ms, fill: to ? "both" : "backwards" }).startTime = at;
     else level(el, to);
     if (el.sp_edge) { tick(Number(el.dataset.line), at); dashes(el); }
     (el.sp_rings ?? []).forEach((ring) => {   // a shape's (shapeEl, below)
@@ -209,8 +212,8 @@ export function flashCore({ still, fadeMs, litLines }) {
       for (const els of shown.values()) for (const el of els) {
         if (!el.sp_edge || !el.isConnected || el.sp_ran === at) continue;
         el.sp_ran = at;   // a shape of several lines once
-        // a with_fx's solid edge stays solid: dashed, it read as a sound's for the moment
-        const k = el.sp_k ?? 1, on = el.dataset.by === "fx" ? { stroke: ink } : { stroke: ink, strokeDasharray: `${14 * k}px ${6 * k}px` };
+        // a solid edge (a with_fx's, an in_thread's) stays solid: dashed, it read as a sound's for the moment
+        const k = el.sp_k ?? 1, on = isSolid(el.dataset.by) ? { stroke: ink } : { stroke: ink, strokeDasharray: `${14 * k}px ${6 * k}px` };
         el.sp_run?.cancel();
         el.sp_run = el.sp_edge.animate([{ ...on, offset: 0 }, { ...on, offset: 0.55, easing: "ease-out" }, {}], { duration: RUN_EDGE_MS });
         el.sp_run.startTime = at;

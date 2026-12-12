@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { createAlive } from "../src/alive-lines.js";
 
 const FIELDS = ["uid", "kind", "state", "node"];
-const KIND = { liveLoop: 2, fx: 6, synth: 7 };
+const KIND = { liveLoop: 2, named: 3, thread: 4, fx: 6, synth: 7 };
 const table = (...rows) => Float64Array.from(rows.flatMap((r) => [r.uid ?? 0, r.kind, r.state ?? 0, r.node ?? -1]));
 const idOf = (uid) => `thread-${uid}`;
 const held = (a, rows, now) => a.frame(table(...rows), now, idOf).map((h) => `${h.job}:${h.line}:${h.by}`).sort();
@@ -59,9 +59,19 @@ test("a node that never has a row is given up a second after its moment", () => 
   assert.deepEqual(held(a, [], 11.1), []);
 });
 
-test("a control or MIDI flash has no node, so its line is not held", () => {
+test("a control's line is held while the sound it controls plays, a sound made earlier on another line, and let go when it ends", () => {
   const a = createAlive({ fields: FIELDS });
-  a.begin(1, "thread-5", 0, [lit("control", 4), lit("midi", 5)], 10);
+  a.note(synth(100, 3));
+  a.begin(1, "thread-5", 0, [lit("sound", 3)], 10);
+  a.note({ ...synth(100, 6, { t: 0.5 }), kind: "control" });   // gui-stream.js "control": the node it is aimed at
+  a.begin(1, "thread-5", 0.5, [lit("control", 6)], 10.5);
+  assert.deepEqual(held(a, [{ kind: KIND.synth, node: 100 }], 10.6), ["1:3:sound", "1:6:control"]);
+  assert.deepEqual(held(a, [{ kind: KIND.synth, node: 100, state: 3 }], 12), []);
+});
+
+test("a MIDI flash has no node, so its line is not held", () => {
+  const a = createAlive({ fields: FIELDS });
+  a.begin(1, "thread-5", 0, [lit("midi", 5)], 10);
   assert.deepEqual(held(a, [], 10.1), []);
 });
 
@@ -79,6 +89,14 @@ test("holds a live_loop's header and end while its thread runs", () => {
   assert.deepEqual(held(a, [{ uid: 5, kind: KIND.liveLoop, state: 1 }], 10.1), ["1:1:block", "1:9:block"]);
   assert.deepEqual(held(a, [{ uid: 5, kind: KIND.liveLoop, state: 2 }], 30), ["1:1:block", "1:9:block"]);
   assert.deepEqual(held(a, [{ uid: 5, kind: KIND.liveLoop, state: 5 }], 30.1), [], "stopped");
+});
+
+test("holds an in_thread's header and end while its thread runs, named or not", () => {
+  const a = createAlive({ fields: FIELDS });
+  a.begin(1, "thread-6", 0, [lit("thread", 2, [2, 5])], 10);
+  assert.deepEqual(held(a, [{ uid: 6, kind: KIND.thread, state: 1 }], 10.1), ["1:2:thread", "1:5:thread"]);
+  assert.deepEqual(held(a, [{ uid: 6, kind: KIND.named, state: 2 }], 20), ["1:2:thread", "1:5:thread"], "one given a name: (process-tree.js KIND)");
+  assert.deepEqual(held(a, [{ uid: 6, kind: KIND.thread, state: 3 }], 20.1), [], "done");
 });
 
 test("a live_loop on one line with a sound on it: its thread keeps the line held after the sound ends", () => {

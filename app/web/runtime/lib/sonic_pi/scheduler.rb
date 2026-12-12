@@ -1581,11 +1581,11 @@ module SonicPi
     # Send the page a flash record (main.js onRecord), which lights `lines` in the editor, or on the card that ran
     # the code, at the thread's time, as native's __delayed_flash does. Live runs only: traces have no flash records,
     # as the oracle's have none. One record per thing that flashes: a sound, a control, a MIDI or OSC message, a
-    # live_loop going round, a with_fx starting. `line` is line_of(p) as it runs, the same line its synth and fx
-    # records have; `lines` is every line to light, `line` included. alive-lines.js finds the nodes made on `line`
-    # at this time and keeps all of `lines` lit until they end, or, for a live_loop, while its thread runs. `by` sets
-    # the gutter dot's colour: "sound" (synth, chord, sample), "control", "midi", "osc", "block" (live_loop: header
-    # and end) or "fx" (with_fx: header and end).
+    # live_loop going round, a with_fx or an in_thread starting. `line` is line_of(p) as it runs, the same line its
+    # synth and fx records have; `lines` is every line to light, `line` included. alive-lines.js finds the nodes made
+    # on `line` at this time and keeps all of `lines` lit until they end, or, for a live_loop or an in_thread, while
+    # its thread runs. `by` sets the gutter dot's colour: "sound" (synth, chord, sample), "control", "midi", "osc",
+    # "block" (live_loop: header and end), "fx" (with_fx: header and end) or "thread" (in_thread: header and end).
     def record_flash(p, line, lines, by)
       Native.gui(:flash, p.uid, live_time(p), p.code_job, line, p.time.round(6), p.beat.round(6), by, lines) if @live && line
     end

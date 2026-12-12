@@ -261,7 +261,7 @@ module SonicPi
       params ||= times
       params_size = params.size
       times.each_with_index do |t, idx|
-        in_thread do
+        __thread do
           sleep t
           case block.arity
           when 0 then block.call
@@ -276,7 +276,21 @@ module SonicPi
 
     # ── Threads ───────────────────────────────────────────────────────────
 
+    # The program's in_thread: its thread lights the block's header and end as it starts, after any delay: or sync:,
+    # and the page keeps them lit while the thread runs (alive-lines.js), as a live_loop's are while it goes round.
     def in_thread(*opts, &block)
+      line = @sched.line_of(__p)
+      lines = line && block && @sched.block_lines(block, line)
+      return __thread(*opts, &block) unless lines
+      __thread(*opts) do
+        @sched.record_flash(__p, line, lines, "thread")
+        block.call
+      end
+    end
+
+    # A thread the runtime starts for a verb of its own (at, live_loop, with_afx, a sample's loading), which lights
+    # nothing of its own: the verb that started it lights what it does.
+    def __thread(*opts, &block)
       args_h = resolve_synth_opts_hash_or_array(opts)
       delay = args_h[:delay]
       raise ArgumentError, "in_thread's delay: opt must be a number, got #{delay.inspect}" if delay && !delay.is_a?(Numeric)
@@ -323,7 +337,7 @@ module SonicPi
       name = name.to_sym
       if args_h[:override] || !__user_methods.include?(name)
         define(name) { :undefined }
-        in_thread(internal: true) do   # the runtime's, not the program's: a view folds it into its parent
+        __thread(internal: true) do   # the runtime's, not the program's: a view folds it into its parent
           val = block.call
           define(name) { val }
         end
@@ -364,7 +378,7 @@ module SonicPi
         @sched.move_loop(existing, __p)         # and into the with_fx it is run from
       end
       scope_num = @sched.scope_slot(ll_name)
-      in_thread(name: ll_name, delay: delay, sync: sync_sym, sync_bpm: sync_bpm_sym, defer: true) do
+      __thread(name: ll_name, delay: delay, sync: sync_sym, sync_bpm: sync_bpm_sym, defer: true) do
         res = args_h.key?(:init) ? args_h[:init] : 0
         use_random_seed args_h[:seed] if args_h[:seed]
         run_loop = lambda do
@@ -816,7 +830,7 @@ module SonicPi
       args_h[:note] = __resolve_note(n, args_h)
       res_node = __trigger_inst(sn_sym, args_h, info)
       if blk
-        in_thread(internal: true) { blk.call(res_node) }
+        __thread(internal: true) { blk.call(res_node) }
       end
       res_node
     end
@@ -1326,9 +1340,9 @@ module SonicPi
         # Sonic Pi loads a new sample in a thread of its own and plays it
         # from there; the thread's path is part of what programs can see.
         res_node = nil
-        in_thread(internal: true) { res_node = __trigger_sampler(path, args_h) }   # the runtime's: a view folds it into its parent
+        __thread(internal: true) { res_node = __trigger_sampler(path, args_h) }   # the runtime's: a view folds it into its parent
       end
-      in_thread(internal: true) { blk.call(res_node) } if blk
+      __thread(internal: true) { blk.call(res_node) } if blk
       res_node
     end
 

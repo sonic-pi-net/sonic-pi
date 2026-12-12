@@ -1659,17 +1659,18 @@ body.sp-carrying, body.sp-carrying *, :host([data-page~="sp-carrying"]) * { curs
 .sp-caret-lead[data-look="d"] { --e: 4px; --c: calc(7px + (var(--e) - 2px) * 0.4142); --a: var(--HighlightedBackground); box-sizing: content-box; margin: calc(-1 * var(--e)); border: var(--e) solid var(--a); clip-path: polygon(0 0, calc(100% - var(--c)) 0, 100% var(--c), 100% 100%, var(--c) 100%, 0 calc(100% - var(--c))); background-origin: border-box; background-repeat: no-repeat; background-image: linear-gradient(225deg, var(--a) calc(var(--c) * 0.7071 + var(--e)), transparent 0), linear-gradient(45deg, var(--a) calc(var(--c) * 0.7071 + var(--e)), transparent 0); }   /* the line's code in a lit line's own shape, its edge solid and drawn outwards from the box's inside (editor.js caretLead), the cut corners' stripes as wide; the cuts grow with the edge so its inside stays parallel */
 .sp-caret-lead[data-look="c"] { border-bottom: 0; background: color-mix(in srgb, var(--HighlightedBackground) 12%, transparent); }
 svg.sp-flash-wash { --edge: var(--HighlightedBackground); --fill: var(--flashFill); position: absolute; overflow: visible; opacity: 0; pointer-events: none; will-change: opacity; }   /* will-change: a layer of its own for as long as it is lit. A shape resting lit (held) is not being animated, and without this it was painted into the layer its neighbours fade in and drawn again with them at every hit: 68 ms of raster a second against 23 (Chromium trace at 2x, 12 Dec 2026) */
-svg.sp-flash-wash[data-by="block"] { --edge: var(--KeywordForeground); --fill: var(--flashFillBlock, var(--flashFill)); }
+svg.sp-flash-wash:is([data-by="block"], [data-by="thread"]) { --edge: var(--KeywordForeground); --fill: var(--flashFillBlock, var(--flashFill)); }
 svg.sp-flash-wash:is([data-by="midi"], [data-by="osc"]) { --edge: var(--NumberForeground); }
 /* a with_fx's: not a live loop's look. A loop goes round and its dashes tick; an fx is on for as long as its block
    lasts, so its line is unbroken, and in the colour numbers are written in, not the loop's (Sam, 12 Dec 2026: told
-   apart by the bar's colour alone they looked like a mistake) */
+   apart by the bar's colour alone they looked like a mistake). An in_thread's is a thread's, as a live loop's is, so in
+   the loop's colour; it does not go round, so its line is unbroken, as a with_fx's is (Sam, 12 Dec 2026) */
 svg.sp-flash-wash[data-by="fx"] { --edge: var(--NumberForeground); --fill: color-mix(in srgb, var(--NumberForeground) 9%, transparent); }
-svg.sp-flash-wash[data-by="fx"] .sp-flash-body { stroke-dasharray: none; stroke-width: calc(1.5px * var(--k, 1)); }
+svg.sp-flash-wash:is([data-by="fx"], [data-by="thread"]) .sp-flash-body { stroke-dasharray: none; stroke-width: calc(1.5px * var(--k, 1)); }
 /* Flash style, Standard (main.js): a lit line is a plain wash at Flash brightness that fades, with no edge and so no
    dashes to tick. The editor's by its host's class, a card's by its body's (ui/card.js flashLines) */
 :host(#editor-mount.flash-standard) svg.sp-flash-wash, .flash-standard > svg.sp-flash-wash { --fill: var(--flashWash); }
-:host(#editor-mount.flash-standard) svg.sp-flash-wash:is([data-by="block"], [data-by="fx"]), .flash-standard > svg.sp-flash-wash:is([data-by="block"], [data-by="fx"]) { --fill: var(--flashWashBlock, var(--flashWash)); }
+:host(#editor-mount.flash-standard) svg.sp-flash-wash:is([data-by="block"], [data-by="fx"], [data-by="thread"]), .flash-standard > svg.sp-flash-wash:is([data-by="block"], [data-by="fx"], [data-by="thread"]) { --fill: var(--flashWashBlock, var(--flashWash)); }
 :host(#editor-mount.flash-standard) .sp-flash-wash .sp-flash-body, .flash-standard > .sp-flash-wash .sp-flash-body { stroke: none; }
 .sp-flash-wash path { stroke-linejoin: miter; }
 /* --k: the shape's line's height over the editor's at its default size (flash-fade.js LINE_REF): its edge and dashes

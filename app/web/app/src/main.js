@@ -1575,7 +1575,7 @@ function paintHeld() {
   if (alive.size) aliveFrame = requestAnimationFrame(paintHeld);
 }
 const flashMoments = new Map();   // "job thread virtual time" -> the flash records for that time ({ line, lines, by }), while they wait
-const FLASH_FIRST = { sound: 3, control: 3, midi: 2, osc: 2, block: 1, fx: 1 };
+const FLASH_FIRST = { sound: 3, control: 3, midi: 2, osc: 2, block: 1, fx: 1, thread: 1 };
 function flashLine(r, deck) {
   if (motionPrefs.reduce) return;
   if (deck ? !flashPrefs.code : !flashPrefs.code && !flashPrefs.gutter) return;
