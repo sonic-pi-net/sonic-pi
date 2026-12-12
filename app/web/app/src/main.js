@@ -3583,9 +3583,11 @@ document.addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && !e
 document.addEventListener("keydown", (e) => {
   if (e.isComposing || e.keyCode === 229) return;
   if (e.defaultPrevented && !((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "r")) return;
-  if (infoOpen()) return;     // the Info card is up: its cards have their own keys
   const hit = keys.match(e);
   if (!hit) return;
+  // the Info card is up (the site's pages): its cards have their own keys, but Stop stops everything wherever the focus
+  // is, as it does here. A card played from its Run button kept playing: only its code took the key (Sam, 12 Dec)
+  if (infoOpen() && !hit.ids.includes("Stop")) return;
   if (keys.hostKeeps(hit.chord)) return;   // a plugin's host keeps it (its Cmd-S saves the project)
   const began = origin(e);   // inside the editor's shadow root, not its mount (shadow.js)
   const target = began instanceof Element ? began : null;

@@ -4675,6 +4675,28 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         await fp.close();
       }
 
+      if (name === "chromium") {   // the card plays its own code, which sounds: Chromium alone is muted
+        // Cmd-. on a site page stops what plays wherever the focus is, as it does in the app (main.js: the app's keys
+        // stand aside for the site's pages, but not Stop). A card played from its Run button kept playing: the focus was
+        // on the button, and only a card's own code took the key (Sam, 12 Dec).
+        const sp = await browser.newPage({ ...HTTPS, viewport: { width: 1440, height: 900 } });
+        sp.setDefaultTimeout(HANG);
+        await sp.goto(BASE + "examples.html");
+        const card = sp.locator(".qs-card.flip-front");
+        const stopped = {};
+        for (const where of ["button", "page"]) {
+          await card.locator(".qs-run:not(.qs-stop)").click();
+          stopped[where] = { played: await sp.waitForFunction((c) => c.classList.contains("playing"), await card.elementHandle(), { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; }) };
+          if (where === "page") await sp.evaluate(() => document.activeElement?.blur());   // a click on nothing in particular
+          await sp.keyboard.press("Meta+Period");
+          stopped[where].stopped = await sp.waitForFunction((c) => !c.classList.contains("playing"), await card.elementHandle(), { timeout: 5000 }).then(() => true, () => false);
+          if (!stopped[where].stopped) await card.locator(".qs-run:not(.qs-stop)").click();
+        }
+        check("Cmd-. on a site page stops a card played from its Run button, and with the focus on the page",
+          stopped.button?.played && stopped.button.stopped && stopped.page?.played && stopped.page.stopped, JSON.stringify(stopped));
+        await sp.close();
+      }
+
       const site = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
       site.setDefaultTimeout(HANG);
       const siteErrors = [];
