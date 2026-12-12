@@ -18,11 +18,11 @@
 // so a pane sets its own (style.css, site.css).
 import { EditorView, keymap, Decoration } from "@codemirror/view";
 import { EditorState, Prec } from "@codemirror/state";
-import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, indentLess } from "@codemirror/commands";
 import { indentUnit } from "@codemirror/language";
 import { highlighting } from "../highlight.js";
 import { renderLines } from "../highlight.js";
-import { loopScopeField, setLoopScopes, loopScopeCanvas } from "../editor.js";
+import { loopScopeField, setLoopScopes, loopScopeCanvas, newlineAndIndent, indentLinesToDepth, reindentBuffer } from "../editor.js";
 import { LoopScopeState, drawLoopScope, SCROLL_WINDOW, SWEEP_WINDOW, SWEEP_SEARCH } from "../loopscope.js";
 import { css, colour, blend, cssColour } from "../theme.js";
 import { createEventStrip } from "./strip.js";
@@ -487,6 +487,9 @@ export function createCard(o) {
   body.setAttribute("aria-label", `${title}, code`);
   const scopes = cardLoopScopes(body, hooks);
   let view = null;
+  // Play, from its button or its key: the code being edited is aligned first when the editor's is on Run
+  // (hooks.autoIndent: Preferences, Auto-indent on run), then the flash and the run
+  const played = () => { if (view && editing && hooks.autoIndent?.()) reindentBuffer(view); kick(); api.onRun?.(); };
   const editor = () => {
     if (view) return view;
     view = new EditorView({
@@ -495,7 +498,8 @@ export function createCard(o) {
         extensions: [
           history(), indentUnit.of("  "), highlighting, loopScopeField,   // the platform's own caret: it is right under a pane's zoom, where a drawn one can go astray
           hanging,
-          keymap.of([{ key: "Mod-Enter", run: () => (kick(), api.onRun?.(), true) }, { key: "Mod-.", run: () => (api.onStop?.(), true) }, indentWithTab, ...defaultKeymap, ...historyKeymap]),
+          // the editor's own indenting (../editor.js): Enter starts the new line at its block's depth, Tab puts the line there
+          keymap.of([{ key: "Mod-Enter", run: () => (played(), true) }, { key: "Mod-.", run: () => (api.onStop?.(), true) }, { key: "Enter", run: newlineAndIndent }, { key: "Tab", run: indentLinesToDepth }, { key: "Shift-Tab", run: indentLess }, ...defaultKeymap, ...historyKeymap]),
           EditorView.updateListener.of((u) => { if (u.docChanged) changed(); }),
         ],
       }),
@@ -682,7 +686,7 @@ export function createCard(o) {
     for (const line of String(text ?? "").split("\n")) { out.appendChild(el("div", "qs-out-line", line)); }
     while (out.children.length > OUT_LINES) out.firstChild.remove();
   };
-  const tp = createTransport({ onRun: () => { kick(); api.onRun?.(); }, onStop: () => api.onStop?.(), onPress });
+  const tp = createTransport({ onRun: () => played(), onStop: () => api.onStop?.(), onPress });
   const transport = tp.el;
   foot.append(main, transport);
   if (!playable) { transport.hidden = true; art.classList.add("qs-still"); }   // a fragment, not a program: no transport

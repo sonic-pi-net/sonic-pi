@@ -101,7 +101,7 @@ export function newlineAndIndent(view) {
 }
 
 /** Native's Alt+M: every line re-indented by its block depth. */
-function reindentBuffer(view) {
+export function reindentBuffer(view) {
   const { doc } = view.state;
   const lines = doc.toString().split("\n");
   const { indents } = blockIndents(lines);
@@ -118,7 +118,7 @@ function reindentBuffer(view) {
 
 /** Tab, as native's: the current line (or every line the selection touches) put at its block depth, not a tab added.
  * A caret in the line's leading space goes to the start of its code; a line already right opens the completions. */
-function indentLinesToDepth(view) {
+export function indentLinesToDepth(view) {
   const { state } = view, { doc } = state;
   const { indents } = blockIndents(doc.toString().split("\n"));
   const changes = [];
