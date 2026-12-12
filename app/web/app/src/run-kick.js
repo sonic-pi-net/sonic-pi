@@ -18,7 +18,8 @@ export const KICK_MS = 600;   // the flash's length; style.css's sp-ink, the let
 const FADE = [{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }];   // held a moment, then fading
 const NS = "http://www.w3.org/2000/svg";
 
-// A flash's look, as the preferences have it: { border, glow }. border: the shape outlined; glow: the outline glowing.
+// A flash's look, as the preferences have it: { border, glow, plain }. border: the shape outlined; glow: the outline
+// glowing; plain: the Clockwork style's, a fill in the text's own colour with no edge, the letters left as they are.
 
 /**
  * The flash for lines' code, to lay behind it, fading from `at` (performance.now()): an <svg>, or null for no code.
@@ -32,7 +33,7 @@ export function kickLights(boxes, at, look) {
   const pad = 2, left = Math.min(...outlines.map((o) => o.left)) - pad, top = Math.min(...outlines.map((o) => o.top)) - pad;
   const width = Math.max(...outlines.map((o) => o.right)) - left + pad, height = Math.max(...outlines.map((o) => o.bottom)) - top + pad;
   const svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("class", ["sp-kick-shape", look.border && "sp-kick-border", look.border && look.glow && "sp-kick-glow"].filter(Boolean).join(" "));
+  svg.setAttribute("class", ["sp-kick-shape", look.plain && "sp-kick-plain", !look.plain && look.border && "sp-kick-border", !look.plain && look.border && look.glow && "sp-kick-glow"].filter(Boolean).join(" "));
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("viewBox", `${left} ${top} ${width} ${height}`);
   Object.assign(svg.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
@@ -108,6 +109,7 @@ export function cardKick(body, boxes, code, look, before = []) {
   if (!lit) return [];
   body.append(lit);
   code.classList.remove("sp-kick-ink");
+  if (look.plain) return [lit];   // the letters are recoloured to read on the accent's wash: there is none
   void code.offsetWidth;   // the letters' animation starts again
   code.classList.add("sp-kick-ink");
   return [lit];

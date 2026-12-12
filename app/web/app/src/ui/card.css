@@ -26,10 +26,10 @@
 /* the body: the still block, or the editor that takes its place — one tree of elements either way (highlight.js
    renderLines draws the block as CodeMirror draws the editor), laid out by these rules alone. CodeMirror's own
    theme lands after this with two-class selectors, so these carry three or four and say everything that sizes. */
-.qs-card-body { position: relative; isolation: isolate; flex: 1 1 auto; min-height: 0; padding: 6px 8px; overflow: auto; font-size: var(--qs-code-size, var(--t-ui)); }   /* the code's one scroll container, both ways: a thin bar along the bottom for a long line, down the side only when the card cannot grow */
-.qs-card .qs-card-body .cm-editor { position: relative; z-index: 1; display: flex; flex-direction: column; box-sizing: border-box; margin: 0; padding: 0; border: none; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; font-family: var(--code-font); font-size: inherit; line-height: 1.5; color: var(--Foreground); }
+.qs-card-body { position: relative; isolation: isolate; flex: 1 1 auto; min-height: 0; padding: 6px 8px 6px calc(15em / 18); overflow: auto; font-size: var(--qs-code-size, var(--t-ui)); }   /* the code's one scroll container, both ways: a thin bar along the bottom for a long line, down the side only when the card cannot grow */
+.qs-card .qs-card-body .cm-editor { position: relative; z-index: 1; display: flex; flex-direction: column; box-sizing: border-box; margin: 0; padding: 0; border: none; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; font-family: var(--code-font); font-size: inherit; line-height: 2; color: var(--Foreground); }
 .qs-card .qs-card-body .cm-editor.cm-focused, .qs-card .qs-card-body .cm-content:focus, .qs-card .qs-card-body .cm-content:focus-visible { outline: none; }
-.qs-card .qs-card-body .cm-editor .cm-scroller { display: flex; align-items: flex-start; position: relative; height: auto; margin: 0; padding: 0; font-family: var(--code-font); font-size: inherit; line-height: 1.5; overflow: visible; }   /* no scroll container of its own: the body scrolls the code both ways, so no bar can ever stand inside the code and size the block and the editor apart (as a browser with bars that take room would) */
+.qs-card .qs-card-body .cm-editor .cm-scroller { display: flex; align-items: flex-start; position: relative; height: auto; margin: 0; padding: 0; font-family: var(--code-font); font-size: inherit; line-height: 2; overflow: visible; }   /* line-height: the editor's, room for a lit line's shape to stand off its code clear of the next line's (editor.js). No scroll container of its own: the body scrolls the code both ways, so no bar can ever stand inside the code and size the block and the editor apart (as a browser with bars that take room would) */
 .qs-card .qs-card-body .cm-editor .cm-content { display: block; flex-grow: 2; flex-shrink: 0; box-sizing: border-box; margin: 0; padding: 6px 8px; min-height: 3em; white-space: pre; word-wrap: normal; outline: none; caret-color: var(--HighlightedBackground); }
 .qs-card .qs-card-body .cm-editor .cm-line { display: block; margin: 0; padding: 0; }
 .qs-card .qs-card-body .cm-editor.qs-static { cursor: default; }
@@ -48,13 +48,12 @@
 .qs-card-body .sp-def { color: var(--FunctionMethodNameForeground); }
 .qs-card-body .sp-ivar { color: var(--InstanceVariableForeground); }
 .qs-card-body .sp-const { color: var(--ClassNameForeground); }
-/* the lines a sound came from: a wash laid behind each one's code, over the block or the editor, its flash animated
-   from card.js flash. Behind the code, as the editor's: the body a stacking context, the washes at its floor, the code
-   over them */
-.qs-line-flash { position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 0; pointer-events: none; }
-/* the element a list last gave (card.js look): placed and shown by its animation. Its fill lets through what it lies
-   on, so the code reads whichever of the two is drawn over the other */
-.qs-look { position: absolute; top: 0; left: 0; width: 0; height: 0; opacity: 0; z-index: 0; pointer-events: none; background-color: color-mix(in srgb, var(--HighlightedBackground) 14%, transparent); box-shadow: 0 0 0 1.5px var(--HighlightedBackground); border-radius: 2px; }
+/* the code as the editor's (style.css): the body a stacking context, at its floor the indentation guides
+   (card.js drawGuides) and the lit lines' shapes (card.js clockDraw), the code over them, and over that the list
+   elements' patches (card.js look). The shapes' ground is the card's */
+.qs-card-body { --sp-ground: var(--accentTint); }
+.qs-card-body > svg.sp-flash-wash { z-index: 0; }
+.qs-card-body > .sp-look { z-index: 2; }
 
 /* the footer: the blurb and the way out, the error strip, the scope that plays */
 .qs-card-foot { position: relative; isolation: isolate; display: flex; align-items: center; gap: 12px; margin: 0; padding: 8px 14px; background: var(--accentTintStrong); }   /* isolated: the strip goes behind what is in it, not behind the card */
@@ -149,7 +148,7 @@ body.reduce-motion .qs-transport.busy .qs-scope-play::after { opacity: 1 !import
 .qs-card.qs-sizes { max-height: var(--card-most, calc(100dvh - 9rem)); }
 .qs-card.qs-sizes > .qs-card-head, .qs-card.qs-sizes > .qs-card-foot { flex: none; }
 .qs-card.qs-sizes .qs-card-body { overscroll-behavior-y: auto; }
-.qs-card.qs-sizes.qs-shrunk .qs-card-body { max-height: calc(12 * 1.5em + 12px); }   /* SHRUNK_LINES lines of code, and the body's padding */
+.qs-card.qs-sizes.qs-shrunk .qs-card-body { max-height: calc(12 * 2em + 12px); }   /* SHRUNK_LINES lines of code, and the body's padding */
 /* the grip on the seam between a long card's code and its footer: a tab the footer raises into the code, in the
    footer's own colour, with a chevron that says which way it goes. While there is more code than shows, the footer
    casts a shadow up onto it: the code runs on under the footer. Under the pointer the tab stands a little taller and

@@ -22,15 +22,20 @@ import { defaultKeymap, history, historyKeymap, indentLess } from "@codemirror/c
 import { indentUnit } from "@codemirror/language";
 import { highlighting } from "../highlight.js";
 import { renderLines } from "../highlight.js";
-import { loopScopeField, setLoopScopes, loopScopeCanvas, newlineAndIndent, indentLinesToDepth, reindentBuffer } from "../editor.js";
-import { LoopScopeState, drawLoopScope, SCROLL_WINDOW, SWEEP_WINDOW, SWEEP_SEARCH } from "../loopscope.js";
+import { loopScopeField, setLoopScopes, loopScopeCanvas, newlineAndIndent, indentLinesToDepth, reindentBuffer, caretLine } from "../editor.js";
+import { LoopScopeState, drawLoopScope, SCROLL_WINDOW, SWEEP_WINDOW, SWEEP_SEARCH, LOOP_SCOPE_TINT } from "../loopscope.js";
 import { css, colour, blend, cssColour } from "../theme.js";
 import { createEventStrip } from "./strip.js";
 import { loopName } from "../loop-name.js";
 import { hangColumn, keepSpans } from "../hang.js";
-import { FLASH_EASING, FLASH_HOLD_MS, codeSpan } from "../flash.js";
+import { FLASH_HOLD_MS, codeSpan } from "../flash.js";
 import { cardKick } from "../run-kick.js";
+import { flashCore, litShapes, blockEndLine, LINE_REF } from "../flash-fade.js";
+import { guideRuns } from "../indent-guides.js";
+import { createLitLines } from "../lit-lines.js";
+import { createDueQueue } from "../due-queue.js";
 import { lookSpan, lookHold, lookLight } from "../look-spans.js";
+import { LOOK_TRAIL, lookLevel, lookFadeIn, lookFadeOut, newLookPatch, fillLookPatch, placeLookPatch } from "../look-fade.js";
 import { carry, carryNothing } from "../drop-preview.js";
 import { TRANSPORT, TRANSPORT_STOP, SIZE_LABELS, MAX_LABELS, sizeOf } from "./card-html.js";
 
@@ -111,8 +116,8 @@ const RING = { radius: 0.42, step: 0.12, swing: 0.04, stroke: 0.028, idle: 0.22,
 // A row's code as a range of its text: its first character to its last (../flash.js codeSpan). One Range, set to
 // each row asked about: a live Range is kept up to date by the browser on every change to the page, so one made
 // for every flash and left to the collector taxed every change until it went (editor.js codeRange).
-let probe = null, rowProbe = null;   // rowProbe: the same for rowsOf, set to each text node of a row in turn
-// every card's lit lines' code (createCard's litFor): StaticRanges, which cost nothing once made
+let probe = null, rowProbe = null;   // rowProbe: the same for textRows, set to each text node of a row in turn
+// every card's lit lines' code (createCard's clockDraw): StaticRanges, which cost nothing once made
 const litText = typeof CSS !== "undefined" && CSS.highlights && typeof Highlight === "function" ? new Highlight() : null;
 if (litText) CSS.highlights.set("sp-lit", litText);
 function codeRange(row) {
@@ -344,7 +349,7 @@ function cardLoopScopes(body, hooks) {
       let st = states.get(slot);
       if (!st) states.set(slot, (st = new LoopScopeState()));
       const frame = hooks.scopeFrame?.(slot, scroll ? SCROLL_WINDOW : SWEEP_WINDOW + SWEEP_SEARCH) ?? null;
-      if (st.feed(frame, scroll) || !c.dataset.painted) { drawLoopScope(c, st, { scroll }); c.dataset.painted ||= "1"; }   // said once: a write is a change to the page, even of the same value
+      if (st.feed(frame, scroll) || !c.dataset.painted) { drawLoopScope(c, st, { scroll, tint: LOOP_SCOPE_TINT }); c.dataset.painted ||= "1"; }   // said once: a write is a change to the page, even of the same value
     }
   }
   return {
@@ -498,6 +503,7 @@ export function createCard(o) {
         extensions: [
           history(), indentUnit.of("  "), highlighting, loopScopeField,   // the platform's own caret: it is right under a pane's zoom, where a drawn one can go astray
           hanging,
+          caretLine,   // the caret's line's band, as the editor's
           // the editor's own indenting (../editor.js): Enter starts the new line at its block's depth, Tab puts the line there
           keymap.of([{ key: "Mod-Enter", run: () => (played(), true) }, { key: "Mod-.", run: () => (api.onStop?.(), true) }, { key: "Enter", run: newlineAndIndent }, { key: "Tab", run: indentLinesToDepth }, { key: "Shift-Tab", run: indentLess }, ...defaultKeymap, ...historyKeymap]),
           EditorView.updateListener.of((u) => { if (u.docChanged) changed(); }),
@@ -518,6 +524,7 @@ export function createCard(o) {
     if (view) view.dom.remove();   // off the page while the block shows (CodeMirror's own display: flex !important beats hidden); the view lives on
     body.appendChild(block);
     scopes.paint({ block });
+    queueMicrotask(() => redraw());   // its guides, and its lit lines, on the block's lines
   };
   const setEditing = (on) => {
     if (on === editing) return;
@@ -525,7 +532,7 @@ export function createCard(o) {
     art.classList.toggle("editing", on);
     buttons.edit?.classList.toggle("on", on);
     buttons.edit?.setAttribute("aria-pressed", String(on));
-    if (on) { block?.remove(); block = null; const v = editor(); if (!v.dom.isConnected) body.appendChild(v.dom); scopes.paint({ view: v }); v.focus(); }
+    if (on) { block?.remove(); block = null; const v = editor(); if (!v.dom.isConnected) body.appendChild(v.dom); scopes.paint({ view: v }); v.focus(); queueMicrotask(() => redraw()); }
     else showBlock();
   };
   if (buttons.edit || still) showBlock(); else scopes.paint({ view: editor() });   // no edit toggle: the editor from the start (a still card: the block only)
@@ -533,6 +540,9 @@ export function createCard(o) {
   const setCode = (t) => { text = t; fitSize(t); if (view) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: t } }); if (!editing && (buttons.edit || still)) { block?.remove(); showBlock(); } else if (!view) editor(); };
   let saveTimer = 0;
   function changed() {
+    unlook();   // the lights' patches are where the elements were
+    unlight();  // and the lit lines' shapes where the lines were
+    queueMicrotask(() => redraw());   // the guides, on the lines as they are now
     const edited = code() !== original;
     art.classList.toggle("edited", edited);
     if (!storeKey) return;
@@ -541,17 +551,13 @@ export function createCard(o) {
   }
   if (saved != null && saved !== original) art.classList.add("edited");
 
-  // the lines a sound came from flash, as the editor's do (../flash.js, ../flash-fade.js): a wash laid behind each
-  // line's code, over the block or the editor alike, fading over Flash fade from its latest flash (hooks.flashFade) on
-  // the editor's curve, or held FLASH_HOLD_MS with Reduce animations on (a fade of 0). Animated (Web Animations),
-  // never added, taken out or restyled as it plays: a playing card changes nothing in the page, where a page-wide
-  // watcher (an ad blocker's) would hear every note (../shadow.js). One a line, laid ready with the code; a line an
-  // edit adds gets its own the first time it flashes.
-  const washes = [];
-  const layWashes = (n) => {
-    while (washes.length < n) { const w = el("div", "qs-line-flash"); w.setAttribute("aria-hidden", "true"); body.appendChild(w); washes.push(w); }
-  };
-  layWashes(code().split("\n").length);
+  // The lines a sound came from light as the editor's do, by the editor's own code (../flash-fade.js flashCore,
+  // litShapes): a shape round each lit line's code, in either Flash style (hooks.flashStyle; main.js), Clockwork's
+  // with its edge's dashes ticking on each hit, a live loop's and a with_fx's round their block, and what is still
+  // going kept lit between its hits (setHeld). A shape's element is made the first time its shape is lit and then
+  // left in the body, unseen, for the next time: lit, rested and ticked by animations alone, so once each shape has
+  // been lit a playing card changes nothing in the page, where a page-wide watcher (an ad blocker's) would hear every
+  // note (../shadow.js). All gone when the card stops or its code is edited (unlight).
   // a line's row, in the editor while the card is being edited and in the block otherwise
   const rowAt = (line) => {
     if (view && editing) {
@@ -561,94 +567,170 @@ export function createCard(o) {
     }
     return block?.isConnected ? block.querySelectorAll(".cm-line")[line - 1] ?? null : null;
   };
-  // a Range's place in the body, in the body's own pixels and scrolled with it: where it is on screen, over the
-  // body's scale there (a pane's or a page's zoom). Summed offsets would do the same in one engine and not in
-  // another: how offsetTop meets CSS zoom differs between Safari's versions, and in one of them the wash would land
-  // half a line off.
-  const placeOf = (range) => {
-    const b = body.getBoundingClientRect(), r = range.getBoundingClientRect();
+  // A rect's place in the body, in the body's own pixels and scrolled with it: where it is on screen, over the body's
+  // scale there (a pane's or a page's zoom). Summed offsets would do the same in one engine and not in another: how
+  // offsetTop meets CSS zoom differs between Safari's versions, and in one of them a shape would land half a line off.
+  const inBody = () => {
+    const b = body.getBoundingClientRect();
     const sx = body.offsetWidth ? b.width / body.offsetWidth : 1, sy = body.offsetHeight ? b.height / body.offsetHeight : 1;
-    return {
-      left: `${(r.left - b.left) / sx - body.clientLeft + body.scrollLeft}px`, width: `${r.width / sx}px`,
-      top: `${(r.top - b.top) / sy - body.clientTop + body.scrollTop}px`, height: `${r.height / sy}px`,
-    };
+    const x = (v) => (v - b.left) / sx - body.clientLeft + body.scrollLeft, y = (v) => (v - b.top) / sy - body.clientTop + body.scrollTop;
+    return { x, y, box: (r) => ({ left: x(r.left), top: y(r.top), width: r.width / sx, height: r.height / sy }) };
   };
-  // A wrapped line's code (card.css .flip), as the shape to cut its wash to: each row from its first character to its
-  // last, a row reaching down to the next, so the wash is on the code and not on the room a hanging row leaves beside
-  // it. A clip-path in pixels from the wash's corner (placeOf's box); "none" for a line on one row. The rows are
-  // read a text node at a time: the range's rects give one box for an element wholly inside it, and an option kept
-  // with its value (.sp-keep, an inline-block) that is wider than the card wraps inside that one box.
-  const rowsOf = (line, range) => {
+  // A range of a row's text, as the rows it is on, first to last: each from its first character to its last that is
+  // not a space (a wrapped row ends with the space it wrapped at, which would stand its shape off further than an
+  // unwrapped line's). Read a word at a time: the range's rects give one box for an element wholly inside it, and an
+  // option kept with its value (.sp-keep, an inline-block) that is wider than the card wraps inside that one box.
+  const textRows = (line, range) => {
     const rows = [], text = (rowProbe ??= document.createRange()), walk = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
     let inside = false;
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       inside ||= n === range.startContainer;
       if (!inside) continue;
-      text.setStart(n, n === range.startContainer ? range.startOffset : 0);
-      text.setEnd(n, n === range.endContainer ? range.endOffset : n.data.length);
-      for (const r of text.getClientRects()) {
-        if (!r.width) continue;
-        const row = rows.find((o) => r.top < o.bottom - 1 && r.bottom > o.top + 1);   // level with a row found: part of it
-        if (row) { row.left = Math.min(row.left, r.left); row.right = Math.max(row.right, r.right); row.top = Math.min(row.top, r.top); row.bottom = Math.max(row.bottom, r.bottom); }
-        else rows.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+      const from = n === range.startContainer ? range.startOffset : 0, to = n === range.endContainer ? range.endOffset : n.data.length;
+      for (const word of n.data.slice(from, to).matchAll(/\S+/g)) {
+        text.setStart(n, from + word.index);
+        text.setEnd(n, from + word.index + word[0].length);
+        for (const r of text.getClientRects()) {
+          if (!r.width) continue;
+          const row = rows.find((o) => r.top < o.bottom - 1 && r.bottom > o.top + 1);   // level with a row found: part of it
+          if (row) { row.left = Math.min(row.left, r.left); row.right = Math.max(row.right, r.right); row.top = Math.min(row.top, r.top); row.bottom = Math.max(row.bottom, r.bottom); }
+          else rows.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+        }
       }
       if (n === range.endContainer) break;
     }
-    if (rows.length < 2) return "none";
-    rows.sort((a, b) => a.top - b.top);
-    rows.forEach((row, i) => { if (rows[i + 1]) row.bottom = rows[i + 1].top; });
-    const b = body.getBoundingClientRect(), box = range.getBoundingClientRect();
-    const sx = body.offsetWidth ? b.width / body.offsetWidth : 1, sy = body.offsetHeight ? b.height / body.offsetHeight : 1;
-    const at = (x, y) => `${+((x - box.left) / sx).toFixed(2)}px ${+((y - box.top) / sy).toFixed(2)}px`;
-    const down = rows.flatMap((r) => [at(r.right, r.top), at(r.right, r.bottom)]);
-    const up = rows.reverse().flatMap((r) => [at(r.left, r.bottom), at(r.left, r.top)]);
-    return `polygon(${[...down, ...up].join(", ")})`;
+    return rows.sort((a, b) => a.top - b.top);
   };
-  // A lit line's code in its lit colours, as the editor's (style.css ::highlight(sp-lit)): a highlight, painted over
-  // the text and never put into it, so the page still does not change. Each lit line's range is in it until its
-  // wash has faded.
-  const litRanges = new Map();   // line -> its range in litText
-  const litFor = (line, range, ms) => {
+  // the code's lines, as the shared code reads a document's
+  const docOf = () => { const lines = code().split("\n"); return { lines: lines.length, line: (n) => ({ text: lines[n - 1] ?? "" }) }; };
+  // the lines' height over the editor's (../flash-fade.js LINE_REF): a card's shapes and guides are the editor's, scaled
+  const lineScale = (row) => (parseFloat(getComputedStyle(row).lineHeight) || LINE_REF) / LINE_REF;
+
+  const clockWaits = createDueQueue();
+  const clockLines = createLitLines({
+    hold: () => hooks.flashFade?.() || FLASH_HOLD_MS,
+    after: (ms, fn) => clockWaits.after(ms, fn),
+    apply: (adds, drops) => { for (const a of adds) clockLit.add(a.line); for (const d of drops) clockLit.delete(d.line); clockDraw(); },
+  });
+  const clock = flashCore({ still: () => false, fadeMs: () => hooks.flashFade?.() || FLASH_HOLD_MS, litLines: clockLines });   // Reduce animations: a card is sent no flash at all (main.js flashLine)
+  const clockLit = new Set();      // the lines lit now
+  const clockEls = new Map();      // a shape's line, kind and path -> its element
+  let clockDrawn = new Set();      // the elements of the shapes lit now
+  const litRanges = new Map();     // a lit line -> its code's range in litText: its letters in their lit colours
+  let standard = false;            // the Standard style's look on the body (style.css .flash-standard)
+  // line n's code's rows, and the line's own top and bottom, in the body's pixels
+  const clockRows = (n, at) => {
+    const row = rowAt(n), range = row && codeRange(row);
+    if (!range) return null;
+    const line = at.box(row.getBoundingClientRect());
+    const boxes = textRows(row, range).map((o) => ({ left: at.x(o.left), top: at.y(o.top), width: at.x(o.right) - at.x(o.left), height: at.y(o.bottom) - at.y(o.top) }));
+    return { boxes, top: line.top, bottom: line.top + line.height };
+  };
+  // the lit lines drawn as they are now: their shapes, and their letters in their lit colours (style.css
+  // ::highlight(sp-lit)), a highlight painted over the text and never put into it
+  function clockDraw() {
+    const doc = docOf(), now = new Set(), at = inBody(), first = rowAt(1);
+    const shapes = first ? litShapes({
+      lines: [...clockLit].filter((n) => n >= 1 && n <= doc.lines).sort((a, b) => a - b), byOf: clock.byOf, rowsOf: (n) => clockRows(n, at),
+      endOf: (n) => { const m = blockEndLine(doc, n); return m && clockLit.has(m) && clock.byOf(m) === clock.byOf(n) ? m : 0; },
+      k: lineScale(first),
+    }) : [];
+    for (const s of shapes) {
+      const key = `${s.line} ${s.kind} ${s.k} ${s.o.d}`;
+      let shape = clockEls.get(key);
+      if (!shape) { shape = clock.shapeEl(hooks.flashRings?.() ? s : { ...s, rings: [] }); body.appendChild(shape); clockEls.set(key, shape); }   // its glow only with Flash rings on, as the editor's
+      now.add(shape);
+      if (clockDrawn.has(shape)) continue;
+      clock.show(s.line, shape);
+      for (const n of s.also) { if (!clock.shown.has(n)) clock.shown.set(n, new Set()); clock.shown.get(n).add(shape); }
+    }
+    for (const shape of clockDrawn) if (!now.has(shape)) clock.drop(shape);
+    clockDrawn = now;
+    if (!clockLit.size) { clock.hits.clear(); clock.ticked.clear(); }   // all gone out
     if (!litText) return;
-    const was = litRanges.get(line);
-    if (was) { litText.delete(was.range); clearTimeout(was.timer); }
-    const lit = { range: new StaticRange(range), timer: 0 };
-    litText.add(lit.range);
-    lit.timer = setTimeout(() => { litText.delete(lit.range); if (litRanges.get(line) === lit) litRanges.delete(line); }, ms);
-    litRanges.set(line, lit);
-  };
-  function flash(line) {
-    const row = rowAt(line), code = row && codeRange(row);
-    if (!code) return;
-    const at = { ...placeOf(code), clipPath: rowsOf(row, code) };
-    layWashes(line);
-    const wash = washes[line - 1], lit = getComputedStyle(body).getPropertyValue("--flashWash");
-    for (const a of wash.getAnimations()) a.cancel();   // lit again: from its brightest
-    const fadeMs = hooks.flashFade?.() ?? 0;
-    if (fadeMs > 0) wash.animate([{ ...at, backgroundColor: lit }, { ...at, backgroundColor: "transparent" }], { duration: fadeMs, easing: FLASH_EASING });   // the editor's curve
-    else wash.animate([{ ...at, backgroundColor: lit }, { ...at, backgroundColor: lit }], { duration: FLASH_HOLD_MS });
-    litFor(line, code, fadeMs > 0 ? fadeMs : FLASH_HOLD_MS);
+    for (const [n, range] of litRanges) if (!clockLit.has(n)) { litText.delete(range); litRanges.delete(n); }
+    for (const n of clockLit) {
+      const row = rowAt(n), range = row && codeRange(row), was = litRanges.get(n);
+      if (was && range && was.startContainer === range.startContainer && was.startOffset === range.startOffset && was.endContainer === range.endContainer && was.endOffset === range.endOffset) continue;
+      if (was) { litText.delete(was); litRanges.delete(n); }
+      if (range) { const lit = new StaticRange(range); litText.add(lit); litRanges.set(n, lit); }
+    }
   }
+  function unlight() {
+    for (const shape of clockEls.values()) shape.remove();
+    clockEls.clear();
+    clockDrawn = new Set();
+    clockLit.clear();
+    clockLines.clear();
+    clock.reset();
+    for (const range of litRanges.values()) litText?.delete(range);
+    litRanges.clear();
+  }
+  /** The lines that sounded at one moment, line -> what lit it: lit together, and fading as one. */
+  function flashLines(lines) {
+    const s = (hooks.flashStyle?.() ?? "clockwork") === "standard";
+    if (s !== standard) body.classList.toggle("flash-standard", (standard = s));   // said once, as the style changes
+    for (const n of lines.keys()) clockLines.flash(n);
+    clock.hit(lines, performance.now());
+  }
+  /** The lines to keep lit between their flashes, line -> what lit it, all of them each time (the deck's setHeld). */
+  function setHeld(lines) { clock.keep(lines, docOf()); }
+
+  // The indentation guides, as the editor's (../indent-guides.js): elements of their own behind the code and under
+  // the lit shapes, worked out again only when the code is drawn again or the body changes size (its long lines may
+  // wrap differently), never as the card plays.
+  const guides = [];
+  function drawGuides() {
+    const doc = docOf(), at = inBody(), rows = [];
+    let x0 = null, ch = 0, k = 1;
+    for (let n = 1; n <= doc.lines; n++) {
+      const row = rowAt(n);
+      if (!row) continue;
+      const box = at.box(row.getBoundingClientRect());
+      rows.push({ n, top: Math.round(box.top), bottom: Math.round(box.top + box.height) });
+      const text = doc.line(n).text;
+      if (x0 == null && text.trim()) {   // where column 0 is, and a character's width: from the first line of code on one row
+        const whole = textRange(row, [0, text.length]), rects = whole && [...whole.getClientRects()].filter((r) => r.width);
+        if (rects?.length === 1) { x0 = at.x(rects[0].left); ch = at.box(rects[0]).width / text.length; k = lineScale(row); }
+      }
+    }
+    const runs = x0 == null || !body.clientWidth ? [] : guideRuns(rows, doc, { x0, ch, k });
+    while (guides.length > runs.length) guides.pop().remove();
+    while (guides.length < runs.length) { const g = el("div", "sp-indent-guide"); g.setAttribute("aria-hidden", "true"); body.insertBefore(g, body.firstChild); guides.push(g); }   // first: under the shapes
+    runs.forEach((r, i) => {
+      const g = guides[i], s = `${r.left}px ${r.top}px ${r.height}px`;
+      if (g.sp_at !== s) { Object.assign(g.style, { left: `${r.left}px`, top: `${r.top}px`, height: `${r.height}px` }); g.sp_at = s; }   // written only as it moves
+    });
+  }
+  // the code drawn again (the block, the editor, a new size): its guides, and its lit lines' shapes where they are now
+  const redraw = () => { if (!body.clientWidth) return; drawGuides(); if (clockLit.size) clockDraw(); };
+  if (typeof ResizeObserver === "function") new ResizeObserver(redraw).observe(body);
+  document.fonts?.ready.then(redraw);   // the code's font in: its characters' width
 
   // Play flashes the card's code, as Run does the editor's (../run-kick.js): laid in the body as Play is pressed, and
-  // left there, faded out, until the next
+  // left there, faded out, until the next. In the Clockwork style the lit shapes' edges flash with it, as the editor's
+  // do (../flash-fade.js runEdge).
   let kicked = [];
   function kick() {
-    const n = code().split("\n").length, boxes = [];
+    const n = code().split("\n").length, boxes = [], at = inBody();
     for (let i = 1; i <= n; i++) {
       const row = rowAt(i), range = row && codeRange(row);
-      if (!range) { boxes.push(null); continue; }
-      const at = placeOf(range);
-      boxes.push({ left: parseFloat(at.left), top: parseFloat(at.top), width: parseFloat(at.width), height: parseFloat(at.height) });
+      boxes.push(range ? at.box(range.getBoundingClientRect()) : null);
     }
-    kicked = cardKick(body, boxes, view && editing ? view.dom : block, hooks.runFlash?.() ?? null, kicked);
+    const look = hooks.runFlash?.() ?? null;
+    kicked = cardKick(body, boxes, view && editing ? view.dom : block, look, kicked);
+    if (look?.plain) clock.runEdge(getComputedStyle(body).getPropertyValue("--WindowForeground").trim());
   }
 
   // the element a list last gave, lit where the list is written (../look-spans.js) until it gives another, as the
-  // editor's is (editor.js lookField). One light for each thread reading a list (lookLight); held by an animation, as a
-  // wash is, so a playing card still changes nothing in the page: one as long as the light lasts (lookHold), so a
-  // list read no more goes out. All out when the card stops.
-  const lights = new Map();   // a light's key (lookLight) -> its light
+  // editor's is (editor.js lookLayer), by the same patch and fades (../look-fade.js): it comes up over a moment, and
+  // the element its list leaves fades out over the List element trail (hooks.lookTrail). One light for each thread
+  // reading a list (lookLight). A patch is made the first time its element is lit and then left in place, unseen, so a
+  // card going round a list still changes nothing in the page, its lights being animations of those patches' opacity
+  // and no more. A light lasts as long as its list is read (lookHold) and goes out by itself. All gone when the card
+  // stops, or its code is edited.
+  const lights = new Map();    // a light's key (lookLight) -> { patch: the one it is on, at: since when, read }
+  const patches = new Map();   // an element's place and text -> { el, where, fade }
   function look(places) {
     const text = code();
     const s = lookSpan(text, places);
@@ -656,16 +738,37 @@ export function createCard(o) {
     const start = text.lastIndexOf("\n", s.from - 1) + 1, row = rowAt(text.slice(0, start).split("\n").length);
     const range = row && textRange(row, [s.from - start, s.to - start]);
     if (!range) return;
-    const key = lookLight(s.list, places);
+    const letters = text.slice(s.from, s.to), id = `${s.from} ${s.to} ${letters}`, now = performance.now();
+    let patch = patches.get(id);
+    if (!patch) {
+      // in the font of the element's own letters (the body's is not the code's), in the colour they are written in;
+      // inverted (Invert list elements, hooks.lookInvert) it shows them in the card's ground on that colour
+      const written = getComputedStyle(range.startContainer.parentElement);
+      patch = { el: newLookPatch(), where: "", fade: null };
+      patch.el.style.font = written.font;
+      fillLookPatch(patch.el, letters, written.color);
+      if (hooks.lookInvert?.()) patch.el.classList.add("sp-look-invert");
+      body.appendChild(patch.el);
+      patches.set(id, patch);
+    }
+    // where the element is now (the card may have been resized, zoomed or maximised since): written only if it has moved
+    const box = inBody().box(range.getBoundingClientRect()), where = `${box.left} ${box.top} ${box.width} ${box.height}`;
+    if (patch.where !== where) { placeLookPatch(patch.el, box); patch.where = where; }
+    const key = lookLight(s.list, places), trail = hooks.lookTrail?.() ?? LOOK_TRAIL.ms;
     let light = lights.get(key);
-    if (!light) { light = { box: el("div", "qs-look"), read: undefined }; light.box.setAttribute("aria-hidden", "true"); body.appendChild(light.box); lights.set(key, light); }
-    for (const a of light.box.getAnimations()) a.cancel();
-    light.read = lookHold(light.read, performance.now());
-    const at = { ...placeOf(range), opacity: 1 };
-    light.box.animate([at, at], { duration: light.read.hold });   // out by itself when the list is read no more
+    if (!light) lights.set(key, (light = { patch: null, at: now, read: undefined }));
+    if (light.patch !== patch) {
+      if (light.patch) { light.patch.fade?.cancel(); light.patch.fade = lookFadeOut(light.patch.el, lookLevel(light.at, now), now, trail); }
+      light.patch = patch;
+      light.at = now;
+    }
+    light.read = lookHold(light.read, now);
+    patch.fade?.cancel();
+    patch.fade = lookFadeIn(patch.el, light.at, now - light.at + light.read.hold, trail);   // out by itself when the list is read no more
   }
   function unlook() {
-    for (const light of lights.values()) light.box.remove();
+    for (const patch of patches.values()) patch.el.remove();
+    patches.clear();
     lights.clear();
   }
 
@@ -828,13 +931,13 @@ export function createCard(o) {
     get rings() { return tp.rings; },
     onRun: null, onStop: null, onReset: null,   // the deck's (./deck.js)
     job: null,                                  // the run playing this card, while one is
-    code, setCode, flash, look,
+    code, setCode, flashLines, setHeld, look,
     get edited() { return code() !== original; },
     /** Playing or not: the border, the rings (readFrame gives the card's scope stream), Stop live; Play stays Play — pressed again, the code runs again. */
     setPlaying(on, readFrame = null) {
       art.classList.toggle("playing", on);
       tp.setPlaying(on, readFrame);
-      if (on) { live(); strip.start(); } else { strip?.stop(hooks.now?.() ?? null); scopes.clear(); unlook(); }   // stopped: its loops' scopes go with it
+      if (on) { live(); strip.start(); } else { strip?.stop(hooks.now?.() ?? null); scopes.clear(); unlook(); unlight(); }   // stopped: its loops' scopes go with it
     },
     /** A record of the card's run: its strip draws the sound; what the program puts shows under the blurb. */
     record(r) { live(); strip.record(r); scopes.record(r); if (r.kind === "output") puts(r.text); },

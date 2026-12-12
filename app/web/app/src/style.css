@@ -358,7 +358,7 @@ body.zen #sidebar, body.zen #panel-divider { display: none; }
   pointer-events: none;      /* the gaps between the chips are the code's: a click there reaches it */
 }
 #editor-foot > * { pointer-events: auto; }
-:host(#editor-mount) .cm-content { --sp-line-pad: 15px; }
+:host(#editor-mount) .cm-content { --sp-line-pad: calc(15em / 18); }   /* 15px on the editor's default 18px, and scaled with its code size, as the lit shapes are (flash-fade.js LINE_REF); a card's code has the same room (ui/card.css .qs-card-body) */
 :host(#editor-mount) .cm-line { padding-left: var(--sp-line-pad); }   /* room at the left for a lit shape's edge, which stands 11px off its code (flash-fade.js PAD_X): at CodeMirror's own 6px a line at the margin had its shape's left edge cut off */
 :host(#editor-mount) .cm-content { padding-bottom: var(--editor-foot-h, 48px); }   /* the room under the code for the foot */
 #error-strip:not([hidden]) { margin-bottom: var(--editor-foot-h, 48px); }   /* the strip, when shown, sits above the foot, not under it */
@@ -1628,18 +1628,20 @@ svg.sp-flash-wash:is([data-by="midi"], [data-by="osc"]) { --edge: var(--NumberFo
    lasts, so its line is unbroken, and in the colour numbers are written in, not the loop's (Sam, 12 Dec 2026: told
    apart by the bar's colour alone they looked like a mistake) */
 svg.sp-flash-wash[data-by="fx"] { --edge: var(--NumberForeground); --fill: color-mix(in srgb, var(--NumberForeground) 9%, transparent); }
-svg.sp-flash-wash[data-by="fx"] .sp-flash-body { stroke-dasharray: none; stroke-width: 1.5px; }
-/* Flash style, Standard (main.js): a lit line is a plain wash at Flash brightness that fades, with no edge and so no dashes to tick */
-:host(#editor-mount.flash-standard) svg.sp-flash-wash { --fill: var(--flashWash); }
-:host(#editor-mount.flash-standard) svg.sp-flash-wash:is([data-by="block"], [data-by="fx"]) { --fill: var(--flashWashBlock, var(--flashWash)); }
-:host(#editor-mount.flash-standard) .sp-flash-wash .sp-flash-body { stroke: none; }
+svg.sp-flash-wash[data-by="fx"] .sp-flash-body { stroke-dasharray: none; stroke-width: calc(1.5px * var(--k, 1)); }
+/* Flash style, Standard (main.js): a lit line is a plain wash at Flash brightness that fades, with no edge and so no
+   dashes to tick. The editor's by its host's class, a card's by its body's (ui/card.js flashLines) */
+:host(#editor-mount.flash-standard) svg.sp-flash-wash, .flash-standard > svg.sp-flash-wash { --fill: var(--flashWash); }
+:host(#editor-mount.flash-standard) svg.sp-flash-wash:is([data-by="block"], [data-by="fx"]), .flash-standard > svg.sp-flash-wash:is([data-by="block"], [data-by="fx"]) { --fill: var(--flashWashBlock, var(--flashWash)); }
+:host(#editor-mount.flash-standard) .sp-flash-wash .sp-flash-body, .flash-standard > .sp-flash-wash .sp-flash-body { stroke: none; }
 .sp-flash-wash path { stroke-linejoin: miter; }
-.sp-flash-wash .sp-flash-ground { fill: var(--Background); stroke: var(--Background); stroke-width: 2px; }   /* its stroke: under a block's line, the indent guide that line is drawn over */
-.sp-flash-wash .sp-flash-body { fill: var(--fill); stroke: var(--edge); stroke-width: 2px; stroke-dasharray: 14px 6px; }   /* dashes, 20px a dash and its gap: each hit ticks them one step round the shape (flash-fade.js DASH_PERIOD) */
+/* --k: the shape's line's height over the editor's at its default size (flash-fade.js LINE_REF): its edge and dashes
+   scaled with it. --sp-ground: what the code is written on (the editor's ground; a card's, ui/card.css) */
+.sp-flash-wash .sp-flash-ground { fill: var(--sp-ground, var(--Background)); stroke: var(--sp-ground, var(--Background)); stroke-width: calc(2px * var(--k, 1)); }   /* its stroke: under a block's line, the indent guide that line is drawn over */
+.sp-flash-wash .sp-flash-body { fill: var(--fill); stroke: var(--edge); stroke-width: calc(2px * var(--k, 1)); stroke-dasharray: calc(14px * var(--k, 1)) calc(6px * var(--k, 1)); }   /* dashes, 20px a dash and its gap: each hit ticks them one step round the shape (flash-fade.js DASH_PERIOD) */
 .sp-flash-wash .sp-flash-ring { fill: none; stroke: var(--edge); stroke-linejoin: round; opacity: 0; }   /* a band of the glow, its width its own (flash-fade.js): faint, one over another */
 :host(#editor-mount:not(.flash-rings)) .sp-flash-ring { display: none; }   /* the preference (main.js Flash rings) */
-/* the element a list last gave (editor.js lookField): a step sequencer's running light, its fill as a card's is
-   (ui/card.css .qs-look) */
+/* the element a list last gave (editor.js lookLayer, ui/card.js look): a step sequencer's running light */
 /* What is lit is a patch in a layer over the text (editor.js lookLayer), so its coming up and its fading out are the
    patch's opacity alone, from each one's own moment, and the text is never touched. The element a list's light has
    left fades out over the List element trail, not off at once. The patch has the element's text in it, unseen here.
@@ -1650,7 +1652,7 @@ svg.sp-flash-wash[data-by="fx"] .sp-flash-body { stroke-dasharray: none; stroke-
    the patch shows its text in the editor's ground, on the colour the element is written in (--look-ink: a string's,
    a number's, a symbol's) mixed down towards the editor's ground. At full strength and snapped on, an element read
    eight times a second (a list chosen from in a loop of sleep 0.125) strobed (Sam, 12 Dec 2026). */
-:host(#editor-mount.look-invert) .sp-look { --ground: color-mix(in srgb, var(--look-ink, var(--WindowForeground)) 62%, var(--Background)); color: var(--Background); background-color: var(--ground); box-shadow: none; }
+:host(#editor-mount.look-invert) .sp-look, .sp-look.sp-look-invert { --ground: color-mix(in srgb, var(--look-ink, var(--WindowForeground)) 62%, var(--Background)); color: var(--Background); background-color: var(--ground); box-shadow: none; }
 .cm-gutters .cm-gutter.sp-flash-dots { width: 0; overflow: visible; }
 .sp-flash-dots .cm-gutterElement { position: relative; }
 /* The room after a line's number (--sp-slant, editor.js): the caret's line's block ends in a point in it, an arrow
@@ -1659,7 +1661,7 @@ svg.sp-flash-wash[data-by="fx"] .sp-flash-body { stroke-dasharray: none; stroke-
    (the marks' gutter, flash-fade.js, draws nothing) */
 .sp-flash-dot-mark { display: none; }
 /* indentation guides, as native's QScintilla draws them inside blocks */
-.cm-editor { --sp-guide: color-mix(in srgb, var(--IndentationGuidesForeground) 45%, transparent); }
+.cm-editor, .qs-card-body { --sp-guide: color-mix(in srgb, var(--IndentationGuidesForeground) 45%, transparent); }   /* a card's guides are in its body (ui/card.js drawGuides) */
 
 /* ── Docs ── */
 .docs { flex-direction: column; }
@@ -1742,8 +1744,8 @@ pre.sp-code {
 /* a line a sound came from, while it is lit: its code in its lit colours. The editor's by a class on the line
    (editor.js flashField), in its shadow root; a card's by a highlight (ui/card.js litFor), as a playing card changes
    nothing in the page. Each piece of the code takes its own --lit from where it is */
-.cm-line.sp-lit, .cm-line.sp-lit span { color: var(--soft); }   /* the editor's wash is faint (theme.js soft) */
-::highlight(sp-lit) { color: var(--lit); }
+.cm-line.sp-lit, .cm-line.sp-lit span { color: var(--soft); }   /* the lit shape's fill is faint (theme.js soft) */
+::highlight(sp-lit) { color: var(--soft); }
 
 /* Editor states */
 /* the run's kick (editor.js flash): the line numbers flare to the accent and snap back from a little larger with an
@@ -1776,11 +1778,8 @@ body.reduce-motion .cm-editor.sp-run-flash .cm-lineNumbers .cm-gutterElement, :h
    every lit border, a few px off, as a second one (Sam, 12 Dec 2026). Flash border on run and Flash glow on run are
    the Standard style's. */
 :host(#editor-mount:not(.flash-standard)) .sp-kick-shape { filter: none; }
-:host(#editor-mount:not(.flash-standard)) .sp-kick-shape path { fill: color-mix(in srgb, var(--WindowForeground) 16%, transparent); stroke: none; }
-/* and on Run every lit shape's edge goes to that same colour with it, then eases back to its own: the loops, the fx
-   and the sounding lines all say the one thing, that the whole code was run (Sam, 12 Dec 2026) */
-@keyframes sp-run-edge { 0%, 55% { stroke: var(--WindowForeground); stroke-dasharray: 14px 6px; } }
-:host(#editor-mount:not(.flash-standard)) .cm-editor.sp-run-flash .sp-flash-wash .sp-flash-body { animation: sp-run-edge 600ms ease-out; }
+:host(#editor-mount:not(.flash-standard)) .sp-kick-shape path, .sp-kick-plain path { fill: color-mix(in srgb, var(--WindowForeground) 16%, transparent); stroke: none; }   /* .sp-kick-plain: a card's, in that style (run-kick.js) */
+/* and on Run every lit shape's edge goes to that same colour with it, then eases back to its own (flash-fade.js runEdge) */
 .sp-kick-glow { filter: drop-shadow(0 0 4px var(--HighlightedBackground)) drop-shadow(0 0 10px color-mix(in srgb, var(--HighlightedBackground) 60%, transparent)); }
 @keyframes sp-ink { 0%, 30% { color: var(--kick); animation-timing-function: step-start; } }
 :host(#editor-mount.flash-standard) .cm-editor.sp-run-flash :is(.cm-line, .cm-line span), .sp-kick-ink :is(.cm-line, .cm-line span) { animation: sp-ink 600ms; }   /* the letters read on Run's wash: the Standard style's, and a card's (Clockwork's Run has no wash to read on) */
@@ -2277,9 +2276,9 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
 @media (hover: hover) { .qs-next-card:hover { border-color: var(--HighlightedBackground); background: color-mix(in srgb, var(--HighlightedBackground) 12%, transparent); } }   /* the tile lights; nothing in it moves (a nudged disc would sit off-centre over its words) */
 /* one card to a page (a phone): the cards stack, and the tile is a slim bar under the card — the way on in view */
 .qs-track.qs-single { grid-auto-flow: row; grid-auto-columns: 100%; gap: 10px; }
-/* every card's code the height the deck's longest program needs (quickstart.js --deck-lines: 1.5em a line, and the
+/* every card's code the height the deck's longest program needs (quickstart.js --deck-lines: 2em a line, a card's line-height, and the
    body's and the code's padding), so dealing a card never resizes the ones beside it */
-.qs .qs-card-body { flex: none; min-height: calc(var(--deck-lines, 1) * 1.5em + 24px); }
+.qs .qs-card-body { flex: none; min-height: calc(var(--deck-lines, 1) * 2em + 24px); }
 .qs .qs-card-foot { flex: 1 1 auto; }   /* the foot takes what is left: the code areas one height, the feet line up in a row */
 .qs-pager[hidden], .qs-bar[hidden], .qs-decks[hidden], .qs-decks > button[hidden] { display: none; }
 /* in a deck: its carousel where the chips were (quickstart.js): out to the decks, the deck's name, its pages */

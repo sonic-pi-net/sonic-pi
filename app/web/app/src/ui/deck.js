@@ -11,7 +11,7 @@
 //   const deck = createDeck({ play, stopRun, scopeFrame }, host);
 //   const deck = createDeck({ …, kept }, host, where);   // a plugin's: its runs are labelled, for a page made again to take back
 //   deck.add(card);            // and deck.detach() before the cards are replaced: a playing one is adopted back by its key
-//   deck.runs(live); deck.error(r, explain); deck.flash(job, line); deck.record(r); deck.release(job); deck.owns(job)   // from the session (main.js)
+//   deck.runs(live); deck.error(r, explain); deck.flashLines(job, lines); deck.setHeld(held); deck.record(r); deck.release(job); deck.owns(job)   // from the session (main.js)
 const SLOTS = 8;   // scope slots the cards share, below the live loops' (10 up), as native's cards have
 // wrapped() puts a card's code inside with_fx :scope_out, so the card's rings draw only that card's sound. Leading
 // use_real_time and use_debug false lines stay above the with_fx line: the scope_out is created 0.5 s ahead
@@ -157,8 +157,21 @@ export function createDeck(hooks, host = null, where = hooks.where ?? null) {
       const shown = line >= 1 && line <= code.split("\n").length && !/\bline \d/.test(headline) ? ` (line ${line})` : "";
       playing.card.setError(`${headline}${shown}`);
     },
-    /** A sound of this job's, from this line: the playing card flashes it. */
-    flash(job, line) { if (owns(job) && line > WRAP_LINES) playing.card.flash(line - WRAP_LINES); },
+    /** The lines of this job's that sounded at one moment, line -> what lit it: the playing card lights them. */
+    flashLines(job, lines) {
+      if (!owns(job)) return;
+      const mine = new Map();
+      for (const [line, by] of lines) if (line > WRAP_LINES) mine.set(line - WRAP_LINES, by);
+      if (mine.size) playing.card.flashLines(mine);
+    },
+    /** The lines kept lit between their flashes (main.js paintHeld), [{ job, line, by }], all of them each time: the
+     *  playing card keeps its own. */
+    setHeld(entries) {
+      if (!playing) return;
+      const mine = new Map();
+      for (const { job, line, by } of entries) if (owns(job) && line > WRAP_LINES && !mine.has(line - WRAP_LINES)) mine.set(line - WRAP_LINES, by);
+      playing.card.setHeld(mine);
+    },
     /** An element a written list gave (main.js lookAt; `look`: the record's places): the playing card lights it. */
     look(job, look) {
       if (!owns(job) || look.line <= WRAP_LINES) return;

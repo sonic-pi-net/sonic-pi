@@ -226,11 +226,13 @@ const flashQuiet = (pg) => pg.waitForFunction(() => {
 }, null, { timeout: HANG }).catch(timedOut);
 // The lines lit as a program plays, watched for `moments` of them, not for an amount of time. A moment is the lines a
 // thread lit at one virtual time (a loop's header, its sound and its end): main.js flashLine gives them to the editor
-// in one call (editor.js flashLines), or starts a card's washes for them in one task (ui/card.js flash). Two frames
-// after each moment, once it has been drawn, what is lit is read: the lines washed (`moments`, one entry each), every
-// line washed or dotted, and whether each wash lies behind just its line's code (its indent and the room past its end
-// left unlit), and whether its code is in its lit colours (`inked`: the editor's line has its sp-lit class, a card's
-// code is in the sp-lit highlight); on a card, each wash's fade, its animation's own length. With `sounds` instead, the watch lasts until
+// in one call (editor.js flashLines), or to a card's deck (quickstart.js flashLines). Two frames after each moment,
+// once it has been drawn, what is lit is read: the lines lit (`moments`, one entry each), every line lit or dotted,
+// and whether each lit shape lies round just its lines' code (flash-fade.js: it stands PAD_X off the code at each
+// side, scaled with the line, so its indent and the room past its end are left unlit), and whether its code is in its
+// lit colours (`inked`: the editor's line has its sp-lit class, a card's code is in the sp-lit highlight); on a card,
+// the length of each fade its shapes start (a held shape's rest, an animation of no length, is no fade). With
+// `sounds` instead, the watch lasts until
 // the program has sent that many more sounds, for a watch that expects nothing to light (which has no moments to
 // count), and says whether any flash was queued meanwhile. Start it after flashQuiet(), so no other run's flashes are
 // still to come. A watch that reaches HANG says so in `hung`.
@@ -239,8 +241,8 @@ const flashWatch = (pg, where, { moments = 3, sounds = 0 } = {}) => pg.evaluate(
   const scope = () => editor ? document.querySelector("#editor-mount").shadowRoot
     : [...document.querySelectorAll("#quickstart-pane .qs-card:not(.qs-intro)")].find((c) => c.textContent.includes("live_loop"));
   const rowsOf = (s) => [...s.querySelectorAll(editor ? ".cm-content > .cm-line" : ".qs-card-body .cm-line")];
-  const washesOf = (s) => editor ? [...s.querySelectorAll(".sp-flash-washes > .sp-flash-wash")]
-    : [...s.querySelectorAll(".qs-line-flash")].filter((w) => w.getAnimations().some((a) => a.playState === "running"));
+  // the lit shapes: the editor's, in their layer while their lines are lit; a card's, left in its body unseen when out
+  const shapesOf = (s) => [...s.querySelectorAll(editor ? ".sp-flash-washes > svg.sp-flash-wash" : ".qs-card-body > svg.sp-flash-wash")].filter((w) => +getComputedStyle(w).opacity > 0.01);
   // a row's code on screen: its first character to its last
   const codeRect = (row) => {
     const text = row.textContent, from = text.search(/\S/), to = text.trimEnd().length;
@@ -258,26 +260,31 @@ const flashWatch = (pg, where, { moments = 3, sounds = 0 } = {}) => pg.evaluate(
   const lit = [], washed = new Set(), dotted = new Set(), holds = new Set();
   let hugs = true, inked = true, count = 0, queued = false, done = false;
   const litText = () => [...(CSS.highlights?.get("sp-lit") ?? [])];
-  // what is lit now: each wash's line found by where it lies, and checked against that line's code
+  // what is lit now: each shape's lines (the lines it is round, and a block's end, where its bottom is), each shape
+  // checked against its lines' code
   const look = () => {
     const s = scope(), now = new Map();
     if (s) {
       const rows = rowsOf(s);
-      for (const w of washesOf(s)) {
-        const r = w.getBoundingClientRect(), mid = (r.top + r.bottom) / 2;
-        const n = rows.findIndex((row) => { const b = row.getBoundingClientRect(); return mid >= b.top && mid < b.bottom; });
-        if (n < 0 || r.width === 0) continue;
-        const was = now.get(n + 1);
-        now.set(n + 1, { left: Math.min(r.left, was?.left ?? Infinity), right: Math.max(r.right, was?.right ?? -Infinity), row: rows[n] });
-        if (!editor) for (const a of w.getAnimations()) holds.add(Math.round(a.effect.getComputedTiming().duration));
+      for (const w of shapesOf(s)) {
+        const r = w.getBoundingClientRect();
+        if (r.width === 0) continue;
+        const lines = [...(w.sp_lines ?? [Number(w.dataset.line)])];
+        if (w.classList.contains("sp-flash-block")) {   // a do and its end, joined: the end is the line its bottom is on
+          const end = rows.findIndex((row) => { const b = row.getBoundingClientRect(); return r.bottom - 4 >= b.top && r.bottom - 4 < b.bottom; });
+          if (end >= 0) lines.push(end + 1);
+        }
+        const codes = lines.map((n) => rows[n - 1] && codeRect(rows[n - 1])).filter(Boolean);
+        const row = rows[lines[0] - 1], k = row ? parseFloat(getComputedStyle(row).lineHeight) / 36 : 1, off = 11 * k + 1;   // flash-fade.js PAD_X and LINE_REF, and the shape's 1px of room
+        const left = Math.min(...codes.map((c) => c.left)), right = Math.max(...codes.map((c) => c.right));
+        if (codes.length !== lines.length || Math.abs(r.left - (left - off)) > 3 || Math.abs(r.right - (right + off)) > 3) hugs = false;
+        for (const n of lines) if (rows[n - 1]) now.set(n, rows[n - 1]);
       }
       if (editor) for (const d of s.querySelectorAll(".sp-flash-dot-mark")) dotted.add(Number(d.dataset.line));
     }
-    for (const [line, w] of now) {
+    for (const [line, row] of now) {
       washed.add(line);
-      const code = codeRect(w.row);
-      if (!code || w.left < code.left - 2 || w.right > code.right + 2 || w.right - w.left < (code.right - code.left) * 0.9) hugs = false;
-      if (!(editor ? w.row.classList.contains("sp-lit") : litText().some((r) => w.row.contains(r.startContainer)))) inked = false;
+      if (!(editor ? row.classList.contains("sp-lit") : litText().some((r) => row.contains(r.startContainer)))) inked = false;
     }
     return [...now.keys()].sort((a, b) => a - b).join();
   };
@@ -302,15 +309,17 @@ const flashWatch = (pg, where, { moments = 3, sounds = 0 } = {}) => pg.evaluate(
     ed.flashLines = function (...a) { const r = was.apply(this, a); moment(); return r; };
     unhook = () => { ed.flashLines = was; };
   } else {
-    // a card's washes, each started on its own (ui/card.js flash): those started in one task are one moment
-    const was = Element.prototype.animate;
-    let open = false;
-    Element.prototype.animate = function (...a) {
-      const r = was.apply(this, a);
-      if (this.classList?.contains("qs-line-flash") && !open) { open = true; queueMicrotask(() => { open = false; moment(); }); }
+    // a card's lit lines, given its deck a moment at a time (main.js flashLine)
+    const qs = window.sonicPi.quickstart(), was = qs.flashLines;
+    qs.flashLines = function (...a) { const r = was.apply(this, a); moment(); return r; };
+    // and each fade its shapes start, by its own length
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (frames, opts) {
+      const r = animate.call(this, frames, opts), ms = typeof opts === "number" ? opts : opts?.duration;
+      if (this.classList?.contains("sp-flash-wash") && ms > 1) holds.add(Math.round(ms));
       return r;
     };
-    unhook = () => { Element.prototype.animate = was; };
+    unhook = () => { qs.flashLines = was; Element.prototype.animate = animate; };
   }
   if (sounds) {
     const sent = () => window.sonicPi.session.bridge.sent, from = sent();
@@ -324,8 +333,8 @@ const flashWatch = (pg, where, { moments = 3, sounds = 0 } = {}) => pg.evaluate(
   }
 }), { where, moments, sounds, hang: HANG });
 // lit as native's code flash: in every moment a loop's header, its sound and its end at once (lines 1, 2 and `end`)
-// and no other line, each behind just its code and its code in its lit colours (so a symbol in the accent does not
-// vanish into the accent's wash); on a card each wash fading over `fade` ms, by its animation's own length. How long the editor's stay lit is the fake-clock check's (below, "how a flash lights and fades").
+// and no other line, each round just its code and its code in its lit colours (so a symbol in the accent does not
+// vanish into the accent's wash); on a card each fade over `fade` ms, by its animation's own length. How long the editor's stay lit is the fake-clock check's (below, "how a flash lights and fades").
 const litAsNative = (w, end, fade) => !w.hung && w.moments.length > 0 && w.moments.every((m) => m === `1,2,${end}`) && w.hugs && w.inked
   && (fade == null || (w.holds.length > 0 && w.holds.every((d) => d === fade)));
 // What a Run lights (main.js run): the editor's gutter (editor.js flash: sp-run-flash), its code (run-kick.js: a
@@ -3306,8 +3315,13 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await loopCard.locator(".qs-transport button").nth(1).click().catch(() => {});
     await qp.close();
     check("a quickstart card's live loop has its scope on its line while it plays", /^live_loop :\w+ do/.test(loopScope ?? ""), String(loopScope));
-    check("a quickstart card lights its loop's header, its sound and its end together, behind just their code, fading over Flash fade as the editor does, and so it does as it is edited",
-      litAsNative(cardLit, 4, FLASH_FADE.ms) && litAsNative(editedLit, 4, FLASH_FADE.ms), JSON.stringify({ cardLit, editedLit }));
+    // In the Clockwork style a playing loop's lines are held lit (alive-lines.js), and a hit on a held line ticks its
+    // edge and leaves its brightness where it rests: a watch can go by with no fade started at all. Any that is
+    // started is Flash fade long; how a lit line fades over time is the editor's fake-clock check's, by the same code
+    // (flash-fade.js flashCore).
+    const cardFades = [...(cardLit.holds ?? []), ...(editedLit.holds ?? [])];
+    check("a quickstart card lights its loop's header, its sound and its end together, round just their code, as the editor does, any fade over Flash fade, and so it does as it is edited",
+      litAsNative(cardLit, 4) && litAsNative(editedLit, 4) && cardFades.every((d) => d === FLASH_FADE.ms), JSON.stringify({ cardLit, editedLit }));
     check("the page stays still as a quickstart card's live loop plays, and as it is edited playing", still(heardCard) && editing && still(heardEdited), JSON.stringify({ heard: heardCard, editing, heardEdited }));
 
     // themes: the bar's palette, not the preferences
@@ -4522,10 +4536,11 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         // argument (hang.js), its first row starts where an unwrapped line indented the same does, and no row ends at
         // an option's key with the value on the next, in the still block and in the editor alike. Ocean Waves at a
         // phone's width: "s = synth [", indented by four, wraps, its first argument ten characters on from its start,
-        // with nine options after it; "sleep rrand(4, 8)", indented the same, does not. Played, that line's wash is
-        // cut to its rows (card.js rowsOf): a corner for each end of each row, the first row from where the wash
-        // starts and the last from the first argument's column. At 320 wide an option is wider than the card and
-        // wraps inside itself (.sp-keep is one box over those rows): the wash is cut to those rows too.
+        // with nine options after it; "sleep rrand(4, 8)", indented the same, does not. Played, that line's lit shape
+        // follows its rows (card.js clockRows, flash-fade.js litShapes): on each row it stands off that row's first
+        // character and its last as a shape stands off its code, and no further, so the room a hanging row leaves at
+        // its left is unlit. At 320 wide an option is wider than the card and wraps inside itself (.sp-keep is one box
+        // over those rows): the shape follows those rows too.
         const wr = await browser.newPage({ ...HTTPS, viewport: { width: 390, height: 844 } });
         wr.setDefaultTimeout(HANG);
         await wr.goto(BASE + "examples.html#example-ocean");
@@ -4558,30 +4573,46 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           const split = [...kept.values()].filter((tops) => tops.size > 1).length, nth = [...line.parentElement.children].indexOf(line);
           return { rows: lefts.length, indent, left: +code.toFixed(2), char: +char.toFixed(2), hang: lefts.slice(1).map((left) => +((left - code) / char).toFixed(2)), cut, split, nth };
         };
-        // the corners' x of a line's wash (a wash a line, in the lines' order), once it is a shape of `corners` corners, or of any number
-        const washOf = async (m, corners = 0) => wr.waitForFunction(([card, nth, corners]) => {
-          const clip = getComputedStyle(card.querySelectorAll(".qs-line-flash")[nth]).clipPath;
-          const xs = clip.startsWith("polygon") ? clip.match(/-?[\d.]+px -?[\d.]+px/g).map((point) => parseFloat(point)) : null;
-          return xs && (!corners || xs.length === corners) ? xs : null;
-        }, [await ocean.elementHandle(), m.nth, corners], { timeout: HANG }).then((h) => h.jsonValue(), (e) => { timedOut(e); return null; });
+        // whether line nth's lit shape follows its rows, once it is lit: { rows, follows }. On each row of its code (its
+        // characters but spaces, read one at a time), at the row's middle, the shape is filled just outside the row's
+        // first character and its last, and not beyond where it stands off them (flash-fade.js PAD_X, scaled with the
+        // line)
+        const shapeOf = async (m) => wr.waitForFunction(([card, nth]) => {
+          const line = card.querySelectorAll(".cm-content .cm-line")[nth];
+          const svg = [...card.querySelectorAll(".qs-card-body > svg.sp-flash-wash")].find((w) => (w.sp_lines ?? []).includes(nth + 1) && +getComputedStyle(w).opacity > 0.01);
+          if (!line || !svg) return null;
+          const rows = [], walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+          for (let node; (node = walker.nextNode());) {
+            for (let i = 0; i < node.data.length; i++) {
+              if (node.data[i] === " ") continue;
+              const range = document.createRange(); range.setStart(node, i); range.setEnd(node, i + 1);
+              const b = range.getClientRects()[0];
+              if (!b) continue;
+              const row = rows.find((o) => b.top < o.bottom - 1 && b.bottom > o.top + 1);
+              if (row) { row.left = Math.min(row.left, b.left); row.right = Math.max(row.right, b.right); } else rows.push({ left: b.left, right: b.right, top: b.top, bottom: b.bottom });
+            }
+          }
+          const off = 11 * (parseFloat(getComputedStyle(line).lineHeight) / 36), body = svg.querySelector(".sp-flash-body"), to = svg.getScreenCTM().inverse();
+          const filled = (x, y) => body.isPointInFill(new DOMPoint(x, y).matrixTransform(to));
+          const follows = rows.every((r) => { const y = (r.top + r.bottom) / 2; return filled(r.left - off / 2, y) && !filled(r.left - off - 3, y) && filled(r.right + off / 2, y) && !filled(r.right + off + 3, y); });
+          return { rows: rows.length, follows };
+        }, [await ocean.elementHandle(), m.nth], { timeout: HANG }).then((h) => h.jsonValue(), (e) => { timedOut(e); return null; });
         if (wrapped.there) {
           const line = (within, text) => ocean.locator(`${within} .cm-line`, { hasText: text }).evaluate(rowsOf);
           wrapped.still = [await line(".qs-static", "s = synth"), await line(".qs-static", "sleep rrand")];
           await ocean.locator(".qs-card-edit").click();
           wrapped.editor = [await line(".cm-content[contenteditable=true]", "s = synth"), await line(".cm-content[contenteditable=true]", "sleep rrand")];
           await ocean.locator(".qs-run:not(.qs-stop)").click();
-          wrapped.wash = await washOf(wrapped.editor[0]);
-          // narrower: the line's next wash, cut to the rows it has now (the one before has the wider card's fewer)
+          wrapped.wash = await shapeOf(wrapped.editor[0]);
+          // narrower: the line's shape, drawn again on the rows it has now (the card's body changed size)
           await wr.setViewportSize({ width: 320, height: 844 });
           wrapped.narrow = await line(".cm-content[contenteditable=true]", "s = synth");
-          wrapped.narrowWash = (await washOf(wrapped.narrow, 4 * wrapped.narrow.rows))?.length ?? null;
+          wrapped.narrowWash = await shapeOf(wrapped.narrow);
         }
-        // the corners go down the rows' right ends and back up their left ends: the last row's left end is the first
-        // corner after the right ends, the first row's the last corner of all
-        const cutToRows = ([m] = [], wash) => !!m && !!wash && wash.length === 4 * m.rows && wash.at(-1) === 0 && Math.abs(wash[2 * m.rows] - 10 * m.char) < 2;
+        const cutToRows = ([m] = [], shape) => !!m && !!shape && shape.follows && shape.rows === m.rows;
         const hangs = ([m, beside] = []) => !!m && !!beside && m.rows > 1 && m.indent === 4 && m.hang.every((h) => Math.abs(h - 10) < 0.25) && m.cut === 0 && beside.rows === 1 && Math.abs(m.left - beside.left) < 0.5;
-        check("a card's wrapped line starts where an unwrapped one does, carries on under its call's first argument and keeps each option with its value, as a block and while it is edited, and its wash is cut to its rows, an option's that wraps inside itself too",
-          wrapped.there && hangs(wrapped.still) && hangs(wrapped.editor) && cutToRows(wrapped.editor, wrapped.wash) && wrapped.narrow?.split > 0 && wrapped.narrowWash === 4 * wrapped.narrow.rows, JSON.stringify(wrapped));
+        check("a card's wrapped line starts where an unwrapped one does, carries on under its call's first argument and keeps each option with its value, as a block and while it is edited, and its lit shape follows its rows, an option's that wraps inside itself too",
+          wrapped.there && hangs(wrapped.still) && hangs(wrapped.editor) && cutToRows(wrapped.editor, wrapped.wash) && wrapped.narrow?.split > 0 && cutToRows([wrapped.narrow], wrapped.narrowWash), JSON.stringify(wrapped));
         await wr.close();
       }
 

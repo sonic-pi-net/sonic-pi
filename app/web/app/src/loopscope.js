@@ -119,6 +119,10 @@ export function sayHeard(canvas, state = null) {
   silencing.set(canvas, setTimeout(() => { silencing.delete(canvas); canvas.dataset.sound = "off"; }, SILENT_HOLD_MS));
 }
 
+// A live loop's own scope is in the loop's colour, as its lit border is (style.css .sp-flash-wash[data-by="block"]):
+// the editor's and a card's alike. The bar's scope is the theme's Scope colour.
+export const LOOP_SCOPE_TINT = "KeywordForeground";
+
 /** Paints a scope's state into its canvas, as native paints: the panel, the midline, the trace as a filled body under a line.
  *  `tint`: the scheme colour the signal warms the trace to. The Scope colour, or in the editor the colour a live loop's
  *  lit border is drawn in, so the loop's header, its border and its scope are one thing (Sam, 12 Dec 2026). */

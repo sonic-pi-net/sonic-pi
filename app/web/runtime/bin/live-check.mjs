@@ -1174,6 +1174,19 @@ for (const spec of specs) {
     if (rows().some((row) => row.kind === 6 && row.state < 3)) t.problems.push("the fx block is still open");
   });
 
+  // An fx's free time is known once its last sound's end is, often as its block ends, and the free comes its
+  // kill_delay later (an echo's: its decay, 2 s). Its row said freed from the moment the time was known, and the
+  // editor, which keeps a with_fx's line lit while its row is live (src/alive-lines.js), put an echo inside a live
+  // loop out on every round while its tail still sounded (2026-12-12).
+  scenario("an fx's row says freed when its free's time has come, not when that time is first known", (t) => {
+    t.run("with_fx :echo do\n  play 60, release: 0.1\nend\n", t.now, 0);
+    const fx = () => { const tb = table(t.now); for (let i = 0; i + FIELDS <= tb.length; i += FIELDS) if (tb[i + KIND] === 6) return tb[i + STATE]; return null; };
+    t.tickUntil(t.now + 1.5);   // its block and its note long over, its free still to come
+    if (fx() !== 1) t.problems.push(`the echo's row 1.5 s in, its block over and its tail sounding: state ${fx()}, not 1 (waiting)`);
+    t.tickUntil(t.now + 2.5);   // past its free
+    if (fx() != null && fx() !== 3) t.problems.push(`the echo's row once it is freed: state ${fx()}, not 3 or gone`);
+  });
+
   scenario("the table shows the groups as nodes: a run hangs from its group, a group from its parent, live until nothing of it is", (t) => {
     m._sp_group_under(21, 20);
     t.run(LOOP, t.now, 21);

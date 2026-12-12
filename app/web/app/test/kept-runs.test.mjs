@@ -9,7 +9,7 @@ import { bufferRuns, cardRuns, scopesDue, BUFFER_GROUP, CARDS_GROUP } from "../s
 
 const fakeCard = (key, code = "play 60") => {
   const c = { key, job: null, playing: false, errors: [], flashed: [], el: { querySelector: () => ({ textContent: "" }) },
-    code: () => code, setError(e) { c.errors.push(e); }, setBooting() {}, clearOutput() {}, setPlaying(on) { c.playing = on; }, flash(line) { c.flashed.push(line); }, detach() {} };
+    code: () => code, setError(e) { c.errors.push(e); }, setBooting() {}, clearOutput() {}, setPlaying(on) { c.playing = on; }, flashLines(lines) { c.flashed.push(...lines.keys()); }, setHeld(lines) { c.held = [...lines]; }, detach() {} };
   return c;
 };
 // An instance, as far as a deck knows one: it numbers the runs, keeps each one's label, and says which are live.
@@ -55,8 +55,10 @@ test("a deck made again takes a card back as playing once the instance says its 
   assert.equal(other.playing, false);
   assert.equal(card.job, 7);
   assert.equal(deck.owns(7), true);
-  deck.flash(7, 3);
-  assert.deepEqual(card.flashed, [2], "the card's own line, less the wrap's");
+  deck.flashLines(7, new Map([[3, "sound"], [1, "sound"]]));
+  assert.deepEqual(card.flashed, [2], "the card's own line, less the wrap's, and none of the wrap's");
+  deck.setHeld([{ job: 7, line: 3, by: "block" }, { job: 99, line: 4, by: "sound" }]);
+  assert.deepEqual(card.held, [[2, "block"]], "the lines it holds are its own run's, less the wrap's");
   card.onStop();
   assert.deepEqual(i.stopped, [7]);
   assert.equal(card.playing, false);

@@ -24,7 +24,8 @@ import { createDueQueue } from "./due-queue.js";
 import { LoopScopeState, sayHeard, drawLoopScope, SWEEP_WINDOW, SWEEP_SEARCH } from "./loopscope.js";
 import { Scope } from "./scope.js";
 import { CompletionAPI, synthAt } from "./completion/api.js";
-import { createEditor, NUM_BUFFERS, STARTER, FORMER_STARTERS, LOG_SMALLER, LOOK_TRAIL } from "./editor.js";
+import { createEditor, NUM_BUFFERS, STARTER, FORMER_STARTERS, LOG_SMALLER } from "./editor.js";
+import { LOOK_TRAIL } from "./look-fade.js";
 import { dragInsert } from "./drop-preview.js";
 import { createWorkspace, NAME_MAX, DESCRIPTION_MAX } from "./workspace.js";
 import { createBufferTabs } from "./buffer-tabs.js";
@@ -969,7 +970,7 @@ setSpeakTransport(a11yPrefs.speakTransport);
 const reduceMotionMedia = window.matchMedia("(prefers-reduced-motion: reduce)");
 const motionPrefs = { reduce: store.get("sp-reduce-motion", null) ?? reduceMotionMedia.matches };
 // Run's flash on a card's code (ui/card.js kick), as on the editor's: its look (run-kick.js), none under Reduce animations
-const cardRunFlash = () => (motionPrefs.reduce || !flashPrefs.run ? null : { border: flashPrefs.border, glow: flashPrefs.glow });   // Flash code on run, off: none
+const cardRunFlash = () => (motionPrefs.reduce || !flashPrefs.run ? null : { border: flashPrefs.border, glow: flashPrefs.glow, plain: flashPrefs.style === "clockwork" });   // Flash code on run, off: none
 // stills the scope (native's reduce_motion leaves it paused) and the run and line flashes; style.css stops the rest
 function setReduceMotion(on, chosen = false) {
   motionPrefs.reduce = on;
@@ -992,7 +993,7 @@ function flashRunButton() {
 async function run() {
   clearError();
   if (editorPrefs.autoIndent) editor.command("Align");
-  if (!motionPrefs.reduce) { if (flashPrefs.run) editor.flash(); flashRunButton(); }   // Flash code on run (the Run button's own flash stays: it says the press was taken)
+  if (!motionPrefs.reduce) { if (flashPrefs.run) editor.flash({ edges: flashPrefs.style === "clockwork" }); flashRunButton(); }   // Flash code on run (the Run button's own flash stays: it says the press was taken)
   announce("Run started", false, Announcement.Transport);
   const job = await play(editor.getCode(), { buffer: editor.active });
   if (job != null && audioRestarted) { audioRestarted = false; setEngineStatus("running"); }
@@ -1536,7 +1537,7 @@ function onRecord(r, at, stale = false) {
   followLoop(r);
   if (!r.line || r.job == null) return;
   const deck = cardDecks().find((d) => d.owns(r.job) || d.starting);   // a run's first sound is recorded before play returns its job: the flash, due sched-ahead later, finds it known
-  if (!deck && !isLoopScope(r)) alive.note(r);   // a sound's or an fx's node, for its line's flash (alive-lines.js); not a loop's own scope, made on its header: the loop is held by its thread
+  if (!isLoopScope(r)) alive.note(r);   // a sound's or an fx's node, for its line's flash (alive-lines.js), the editor's or a card's; not a loop's own scope, made on its header: the loop is held by its thread
   if (r.kind === "flash") return flashLine(r, deck);
   if (r.kind === "look") return lookAt(r, deck);
   if (deck) deck.record(r);   // a card's run: its strip draws the sound
@@ -1561,9 +1562,13 @@ function paintHeld() {
   const on = session && flashPrefs.code && !motionPrefs.reduce && flashPrefs.style === "clockwork";   // the Standard style's flash fades out, as native's: nothing rests lit
   if (!on) alive.clear();
   const held = on ? alive.frame(session.processTable(), session.clockNow(), (uid) => session.threadName(uid)?.id ?? "") : [];
-  const mine = [];
-  for (const h of held) if ((jobBuffer.get(h.job) ?? startingBuffer) === editor.active) mine.push({ ran: jobRan.get(h.job) ?? startingRan, line: h.line, by: h.by });
+  const mine = [], decks = cardDecks(), cards = [];   // the editor's, and the cards' (a card's run is no buffer's)
+  for (const h of held) {
+    if (decks.some((d) => d.owns(h.job))) cards.push(h);
+    else if ((jobBuffer.get(h.job) ?? startingBuffer) === editor.active) mine.push({ ran: jobRan.get(h.job) ?? startingRan, line: h.line, by: h.by });
+  }
   editor.setHeld(mine, { wash: flashPrefs.code, dot: flashPrefs.gutter });
+  for (const d of decks) d.setHeld(cards);   // each keeps its playing card's own
   if (alive.size) aliveFrame = requestAnimationFrame(paintHeld);
 }
 const flashMoments = new Map();   // "job thread virtual time" -> the moment's lines (line -> what lit it), while it waits
@@ -1580,8 +1585,12 @@ function flashLine(r, deck) {
   if (flashMoments.size > 4096) flashMoments.delete(flashMoments.keys().next().value);   // as many as the queue keeps
   flashes.after(Math.max(0, (r.time - session.clockNow()) * 1000), () => {
     flashMoments.delete(key);
-    if (deck) for (const line of lines.keys()) deck.flash(r.job, line);
-    else if (editor.active === buffer) {
+    if (deck) {
+      alive.begin(r.job, r.thread, r.t, lines, session.clockNow());
+      if (aliveFrame) cancelAnimationFrame(aliveFrame);
+      paintHeld();   // held before they flash, as the editor's are
+      deck.flashLines(r.job, lines);
+    } else if (editor.active === buffer) {
       alive.begin(r.job, r.thread, r.t, lines, session.clockNow());
       if (aliveFrame) cancelAnimationFrame(aliveFrame);
       paintHeld();   // held before they flash, so each fades to its rest and not out
@@ -1692,7 +1701,9 @@ const paneHooks = {
   // started for it, if it has not been)
   loopScopes: () => loopScopePrefs,   // a card's loop scopes (ui/card.js): the preferences' Show and Scroll
   flashFade: () => (motionPrefs.reduce ? 0 : flashPrefs.fade),   // a card's line flash: as the editor's (ui/card.js flash)
-  runFlash: cardRunFlash,   // a card's Play: Run's flash, as the editor's (ui/card.js kick)
+  lookTrail: () => flashPrefs.lookTrail, lookInvert: () => flashPrefs.lookInvert,   // and its lists' lights (ui/card.js look)
+  flashStyle: () => flashPrefs.style, flashRings: () => flashPrefs.rings,
+  runFlash: cardRunFlash, autoIndent: () => editorPrefs.autoIndent,   // a card's Play: Run's flash, as the editor's (ui/card.js kick)
   synthReady: (key) => !!session?.bridge?.synthDefReady(`sonic-pi-${key}`),
   loadSynth: async (key) => (await ensureSession()).bridge?.synthDef(`sonic-pi-${key}`),
 };
@@ -2510,7 +2521,9 @@ function ensureInfo() {
     scopeFrame,
     loopScopes: () => loopScopePrefs,   // the site's cards' loop scopes, as the preferences say
     flashFade: () => (motionPrefs.reduce ? 0 : flashPrefs.fade),   // and their line flashes, as the editor's
-    runFlash: cardRunFlash,   // and Play's flash, as Run's
+    lookTrail: () => flashPrefs.lookTrail, lookInvert: () => flashPrefs.lookInvert,   // and their lists' lights
+    flashStyle: () => flashPrefs.style, flashRings: () => flashPrefs.rings,
+    runFlash: cardRunFlash, autoIndent: () => editorPrefs.autoIndent,   // and Play's flash, as Run's
     now: () => session?.clockNow() ?? null,
     synthDefaults: (synth) => synthOpts.get(synth.replace(/^sonic-pi-/, "")) ?? null,
     open: openFromInfo,

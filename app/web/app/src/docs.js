@@ -587,7 +587,7 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
       return isFx ? programFor(null, { live: true }) : `use_real_time\n${programFor(null, { live: true })}`;   // logged as Play always has been
     },
     setPlaying: (on, readFrame) => card.setPlaying(on, readFrame),
-    setBooting: (on) => card.setBooting(on), setError: (m) => card.setError(m), clearOutput: () => card.clearOutput(), flash() {},
+    setBooting: (on) => card.setBooting(on), setError: (m) => card.setError(m), clearOutput: () => card.clearOutput(), flashLines() {}, setHeld() {},
     record: (r) => card.record(r),
     detach: () => card.detach(),
   };
@@ -1070,7 +1070,7 @@ export function createDocs(root, ref, hooks) {
       }
     },
     error: (r, explain) => deck.error(r, explain),
-    flash: (job, line) => deck.flash(job, line),
+    flashLines: (job, lines) => deck.flashLines(job, lines), setHeld: (entries) => deck.setHeld(entries),
     look: (job, look) => deck.look(job, look),
     release: (job) => deck.release(job),
     get playing() { return deck.playing; },

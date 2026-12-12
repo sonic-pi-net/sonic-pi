@@ -24,9 +24,16 @@ import { FLASH_EASING, codeSpan } from "./flash.js";
 import { shapeOutlines } from "./kick-shape.js";
 
 // A lit shape stands PAD_X px off its code at each side, more than Run's border does (kick-shape.js), for a lit shape
-// stays, where Run's border comes and goes. Above and below it fills its line less GAP / 2 at each, whatever the
-// font and the line spacing are: two shapes on neighbouring lines are always GAP apart and never overlap.
-const PAD_X = 11, GAP = 6;
+// stays, where Run's border comes and goes. Above and below it fills its line less GAP / 2 at each: two shapes on
+// neighbouring lines are always GAP apart and never overlap. Its corners are cut CUT px. These, its edge's width and
+// its dashes are a line of LINE_REF px's, the editor's at its default size; on another line all of them are scaled
+// by its height over LINE_REF (k), so a card's shapes, on smaller code, have the editor's proportions and do not
+// crowd their code (Sam, 12 Dec 2026).
+export const LINE_REF = 36;
+const PAD_X = 11, GAP = 6, CUT = 7;
+/** How far in from a lit block's left edge its bar from do to end runs, on a line of k: the indent guides stand there,
+ *  so the bar covers the guide it is drawn over (indent-guides.js). */
+export const barInset = (k) => (PAD_X - CUT) * k;
 
 // A held line (hold, below: what it started is still going) fades to REST and stays there, not out.
 const REST = 0.5;
@@ -42,7 +49,10 @@ const ATTACK_MS = 110;
 // sound together, not one each, and a shape drawn again (a line beside it lit or went out, so its outline changed)
 // has its dashes where they were, moving only if its tick is still under way. Counted per line that sounded, and
 // again at each drawing, the dashes of three samples in a loop lurched out of time with the loop's own (12 Dec 2026).
-const DASH_PERIOD = 20, DASH_STEP = 5, DASH_MS = 80;
+const DASH_PERIOD = 20, DASH_STEP = 5, DASH_MS = 80;   // on a line of LINE_REF: scaled by k (dashes, below)
+const RUN_EDGE_MS = 600;
+// a block's: a live loop's ("block") or a with_fx's ("fx"), which differ in how they are drawn only (style.css)
+const isBlock = (by) => by === "block" || by === "fx";
 const fade = (to, ms) => [{ opacity: to, easing: "cubic-bezier(0.3, 0, 0.3, 1)" }, { opacity: 1, offset: Math.min(0.4, ATTACK_MS / ms), easing: FLASH_EASING }, { opacity: to }];
 
 /** The line a block opened on `n` ends on: the next line at its indent, when that starts with `end`. 0 if `n` opens
@@ -68,14 +78,14 @@ const RINGS = GLOW_WIDTHS.map(() => 0);   // each band on the shape's own outlin
 const RING_LIT = [{ opacity: 0, easing: "ease-out" }, { opacity: 0.09, offset: 0.3, easing: "ease-in-out" }, { opacity: 0 }];
 
 /**
- * The fade.
- * @param lit     lit(state): the lit lines, line -> { wash, dot } (editor.js flashField)
+ * What lights, rests and ticks a lit line's elements, whoever draws them: the editor's layers (flashFade, below) and
+ * a card's shapes (ui/card.js). Animations only: an element's style is never written as it plays, so a card, which
+ * is in the page and not in a shadow root, changes nothing there (shadow.js).
  * @param still   still(): Reduce animations is on
  * @param fadeMs  fadeMs(): Flash fade, in ms
- * @returns {{ washes, dots, hit, hold }} washes and dots, the extensions (dots just before the line numbers); hit(lines, at),
- *   lines that sounded at `at` (performance.now()), line -> what lit it: their fades started again
+ * @param litLines  the lit lines' tracker (lit-lines.js), which keep() holds lines in
  */
-export function flashFade({ lit, still, fadeMs }) {
+export function flashCore({ still, fadeMs, litLines }) {
   const hits = new Map();    // line -> { at: when it last sounded, by: what lit it ("sound", "block", "midi", ...) }
   const shown = new Map();   // line -> Set of its washes and its dot, as drawn
   const held = new Map();    // line -> what lit it: the lines kept lit between their flashes (hold)
@@ -91,14 +101,18 @@ export function flashFade({ lit, still, fadeMs }) {
   const dashes = (el) => {
     const t = ticked.get(Number(el.dataset.line));
     if (!t) return;
-    for (const a of el.sp_edge.getAnimations()) a.cancel();
-    el.sp_edge.style.strokeDashoffset = `${-(t.to % DASH_PERIOD)}px`;   // the same place a whole period on: where it rests
-    if (performance.now() < t.at + DASH_MS) el.sp_edge.animate([{ strokeDashoffset: `${-t.from}px` }, { strokeDashoffset: `${-t.to}px` }], { duration: DASH_MS, easing: "linear", fill: "backwards" }).startTime = t.at;   // backwards: lit already for a hit later in the frame
+    const k = el.sp_k ?? 1;
+    el.sp_tick?.cancel();
+    // both ways: at its start for a hit still to come, and left where it ends, which is where it rests
+    el.sp_tick = el.sp_edge.animate([{ strokeDashoffset: `${-t.from * k}px` }, { strokeDashoffset: `${-t.to * k}px` }], { duration: DASH_MS, easing: "linear", fill: "both" });
+    el.sp_tick.startTime = t.at;
   };
   const byOf = (n) => hits.get(n)?.by ?? held.get(n) ?? "sound";
   // an element rests lit while any line it is the shape of is held (a Shape's lines; a dot's one)
   const resting = (el) => (el.sp_lines ?? [Number(el.dataset.line)]).some((n) => held.has(n));
-  const rest = (el) => { for (const a of el.getAnimations()) a.cancel(); el.style.opacity = still() ? "1" : String(REST); };
+  // an element left at a level: an animation that has ended there, not its style written
+  const level = (el, v) => { el.animate([{ opacity: v }, { opacity: v }], { duration: 1, fill: "forwards" }); };
+  const rest = (el) => { for (const a of el.getAnimations()) a.cancel(); level(el, still() ? 1 : REST); };
 
   /** A wash or a dot lit from `at`: fading on Flash fade's curve, or held (Reduce animations). Each hit starts a fade
    *  of its own, the one before cancelled. Moving a running fade's start instead left a line hit again while lit dark
@@ -106,13 +120,16 @@ export function flashFade({ lit, still, fadeMs }) {
    *  (performance.now()'s): a line's wash and dot at the same moment, whenever each was made. */
   const light = (el, at) => {
     for (const a of el.getAnimations()) a.cancel();
-    if (still()) { if (el.style.opacity !== "1") el.style.opacity = "1"; return; }
-    const to = resting(el) ? REST : 0;
-    if (to) el.style.opacity = String(to); else if (el.style.opacity) el.style.removeProperty("opacity");   // at rest it is out (style.css), or held at REST
+    if (still()) return level(el, 1);
+    const to = resting(el) ? REST : 0;   // at rest it is out (style.css), or held at REST
     const ms = fadeMs();
-    if (!to || !el.sp_edge) el.animate(fade(to, ms), { duration: ms, fill: "backwards" }).startTime = at;   // a held shape stays as bright as it rests: its edge says the hit
+    // a held shape stays as bright as it rests, its edge's dashes saying the hit. A with_fx's edge is a solid line
+    // (style.css), with no dashes to move: it comes up and falls back to its rest, or one inside a live loop, started
+    // again on every round, showed nothing at all as the loop went round
+    if (!to || !el.sp_edge || el.dataset.by === "fx") el.animate(fade(to, ms), { duration: ms, fill: to ? "both" : "backwards" }).startTime = at;
+    else level(el, to);
     if (el.sp_edge) { tick(Number(el.dataset.line), at); dashes(el); }
-    (el.sp_rings ?? []).forEach((ring) => {   // a shape's (Shape, below)
+    (el.sp_rings ?? []).forEach((ring) => {   // a shape's (shapeEl, below)
       for (const a of ring.getAnimations()) a.cancel();
       ring.animate(RING_LIT, { duration: GLOW_MS }).startTime = at;
     });
@@ -122,46 +139,195 @@ export function flashFade({ lit, still, fadeMs }) {
     const hit = (el.sp_lines ?? [n]).map((m) => hits.get(m)).reduce((a, b) => (b && (!a || b.at > a.at) ? b : a), undefined);
     if (!shown.has(n)) shown.set(n, new Set());
     shown.get(n).add(el);
-    el.dataset.line = n;
-    el.dataset.by = byOf(n);
+    if (el.dataset.line !== String(n)) el.dataset.line = n;   // said only as they change: an element shown again says nothing new
+    if (el.dataset.by !== byOf(n)) el.dataset.by = byOf(n);
     if (el.sp_edge) dashes(el);   // where its line's dashes were left
     if (!hit && resting(el)) rest(el);   // lit by being held, not by a hit (an edit put its line out and it is held still): no flash
     else light(el, hit?.at ?? performance.now());
     return el;
   };
 
+  const NS = "http://www.w3.org/2000/svg";
+  return {
+    hits, shown, held, ticked, byOf, show,
+    /** A shape's element (litShapes's): an <svg> over its box, with the ground behind it, so what is behind the code
+     *  there does not show through, then its faint fill and its edge (style.css .sp-flash-wash). Not yet lit: show. */
+    shapeEl({ o, line, kind, rings, also, k = 1 }) {
+      const pad = 1, left = o.left - pad, top = o.top - pad, width = o.right - o.left + 2 * pad, height = o.bottom - o.top + 2 * pad;
+      const svg = document.createElementNS(NS, "svg");
+      svg.setAttribute("class", `sp-flash-wash${kind ? ` sp-flash-${kind}` : ""}`);
+      svg.setAttribute("aria-hidden", "true");
+      svg.sp_lines = [line, ...also];
+      svg.sp_k = k;
+      svg.style.setProperty("--k", k);   // its edge's width and dashes (style.css .sp-flash-body)
+      svg.setAttribute("viewBox", `${left} ${top} ${width} ${height}`);
+      Object.assign(svg.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+      const path = (name, d = o.d) => { const p = document.createElementNS(NS, "path"); p.setAttribute("class", name); p.setAttribute("d", d); svg.append(p); return p; };
+      svg.sp_rings = rings.map((d, i) => { const p = path("sp-flash-ring", d); p.style.strokeWidth = `${GLOW_WIDTHS[i] * k}px`; return p; });   // under the shape: its glow
+      path("sp-flash-ground");
+      svg.sp_edge = path("sp-flash-body");
+      return svg;
+    },
+    /** An element no longer drawn, though still in the page (a card's, kept for when its shape is lit again): out,
+     *  and no longer its lines'. */
+    drop(el) {
+      for (const a of el.getAnimations()) a.cancel();
+      for (const n of el.sp_lines ?? [Number(el.dataset.line)]) shown.get(n)?.delete(el);
+    },
+    /** Nothing lit, held or ticked: its code has changed, or stopped. */
+    reset() { hits.clear(); shown.clear(); held.clear(); ticked.clear(); },
+    /** The lines to keep lit between their flashes: what each started is still going (main.js paintHeld,
+     *  alive-lines.js). `lines`: all of them, each time, line -> what lit it, in `doc` (its lines' text: doc.line(n).text);
+     *  a block's header brings the line its block ends on. Lines newly held light, without a flash, with `options` (the
+     *  editor's wash and dot); lines no longer held fade out. */
+    keep(lines, doc, options = {}) {
+      const now = new Map();
+      for (const [n, by] of lines) {
+        if (n < 1 || n > doc.lines) continue;
+        if (!now.has(n)) now.set(n, by);
+        const end = isBlock(by) ? blockEndLine(doc, n) : 0;   // a live loop's header, a with_fx's: its end with it
+        if (end && !now.has(end)) now.set(end, by);
+      }
+      if (now.size === held.size && [...now].every(([n, by]) => held.get(n) === by)) return;
+      const was = new Map(held);
+      this.hold(now);
+      for (const n of was.keys()) if (!now.has(n)) litLines.release(n);
+      for (const n of now.keys()) if (!was.has(n)) litLines.hold(n, options);
+    },
+    /** Run: every lit shape's edge goes to the text's colour, dashed, and eases back to its own, so the loops, the fx
+     *  and the sounding lines all say the one thing, that the whole code was run (Sam, 12 Dec 2026). `ink`: the
+     *  colour, as the theme has it now. An animation of each edge, so a card changes nothing in the page. */
+    runEdge(ink, at = performance.now()) {
+      for (const els of shown.values()) for (const el of els) {
+        if (!el.sp_edge || !el.isConnected || el.sp_ran === at) continue;
+        el.sp_ran = at;   // a shape of several lines once
+        const k = el.sp_k ?? 1, on = { stroke: ink, strokeDasharray: `${14 * k}px ${6 * k}px` };
+        el.sp_run?.cancel();
+        el.sp_run = el.sp_edge.animate([{ ...on, offset: 0 }, { ...on, offset: 0.55, easing: "ease-out" }, {}], { duration: RUN_EDGE_MS });
+        el.sp_run.startTime = at;
+      }
+    },
+    /** The lines kept lit between their flashes, line -> what lit it (editor.js setHeld): each rests at REST where it
+     *  would have gone out, and one no longer held fades out from there. A fade under way is started again from its
+     *  hit, so that it ends where the line now rests. */
+    hold(next) {
+      const changed = [];
+      for (const n of held.keys()) if (!next.has(n)) changed.push(n);
+      for (const n of next.keys()) if (!held.has(n)) changed.push(n);
+      held.clear();
+      for (const [n, by] of next) held.set(n, by);
+      for (const n of changed) {
+        for (const el of shown.get(n) ?? []) {
+          if (!el.isConnected || still()) continue;   // Reduce animations: lit in full for as long as its line is
+          const fading = el.getAnimations().some((a) => a.playState === "running");
+          if (fading) light(el, hits.get(n)?.at ?? performance.now());
+          else if (resting(el)) rest(el);
+          else { for (const a of el.getAnimations()) a.cancel(); el.animate([{ opacity: REST }, { opacity: 0 }], { duration: fadeMs(), easing: FLASH_EASING }); }
+        }
+      }
+    },
+    hit(lines, at) {
+      for (const [n, by] of lines) {
+        hits.set(n, { at, by });
+        const els = shown.get(n);
+        for (const el of els ?? []) {
+          if (!el.isConnected) { els.delete(el); continue; }   // a wash CodeMirror has taken away
+          if (el.dataset.by !== by) el.dataset.by = by;
+          light(el, at);
+        }
+      }
+    },
+  };
+}
+
+/**
+ * The lit lines' shapes, as outlines: which lines are one shape, and each shape's path. Pure of where they are drawn.
+ * @param lines   the lit lines to draw, in order
+ * @param byOf    byOf(n): what lit line n
+ * @param rowsOf  rowsOf(n): line n as it is drawn, { boxes: its code's, one a row (a wrapped line has several), top,
+ *                bottom: the line's own }, or null for a line of no code
+ * @param endOf   endOf(n): the line a block opened on n ends on, if that is lit with it; else 0
+ * @param k       the lines' height over LINE_REF: the shapes' measures are scaled by it
+ * @returns [{ o: the outline (kick-shape.js), line, kind: "block" or "", rings: its glow's paths, also: its other lines, k }]
+ */
+export function litShapes({ lines, byOf, rowsOf, endOf, k = 1 }) {
+  const out = [], joined = new Set();   // joined: the ends a do above has been joined to
+  const padX = PAD_X * k, r = CUT * k;
+  // a line's code's boxes on whole pixels, the first reaching up and the last down to GAP / 2 inside the line's own
+  // top and bottom
+  const boxesOf = (n) => {
+    const row = rowsOf(n);
+    if (!row?.boxes.length) return null;
+    const boxes = row.boxes.map((o) => { const left = Math.round(o.left), top = Math.round(o.top); return { left, top, width: Math.round(o.left + o.width) - left, height: Math.round(o.top + o.height) - top }; });
+    const top = Math.round(row.top + (GAP * k) / 2), bottom = Math.round(row.bottom - (GAP * k) / 2), a = boxes[0], z = boxes[boxes.length - 1];
+    a.height += a.top - top; a.top = top;
+    z.height = bottom - z.top;
+    return boxes;
+  };
+  // the boxes' outlines as shapes, each with its rings: the same boxes outlined further out
+  const shapes = (boxes, n, kind, also = []) => {
+    const further = RINGS.map((g) => shapeOutlines(boxes, { r, padX: padX + g * k, padY: g * k }));
+    shapeOutlines(boxes, { r, padX, padY: 0 }).forEach((o, i, all) => out.push({ o, line: n, kind, rings: further.map((os) => (os.length === all.length ? os[i].d : "")).filter(Boolean), also, k }));
+  };
+  // Lit lines one after another, lit by the same kind of thing, are one shape, as Run's border is one round the
+  // lines it ran: with nothing between them to wait at they sounded together, and a box each, overlapping, was a
+  // muddle. A block's do and end stay their own shape.
+  let run = null;   // { boxes, first, last, by }
+  const flush = () => { if (run) shapes(run.boxes, run.first, "", run.also); run = null; };
+  for (const n of lines) {
+    const boxes = boxesOf(n);
+    if (!boxes) continue;
+    // A block's do and its end, lit at the same moment, are one shape: the do's outline, the end's, and one line
+    // between them down the block's left, as a block is drawn in Scratch. The line leaves the do where its bottom
+    // left corner's cut meets its bottom edge, so the cut turns into it, and lands on the end's top edge. The end
+    // is the next line at the do's indent that starts with `end`; the shape is the do line's, so it fades with it.
+    const end = isBlock(byOf(n)) && boxes.length === 1 ? endOf(n) : 0;
+    const endBoxes = end ? boxesOf(end) ?? [] : [];
+    if (endBoxes.length === 1) {
+      const [o1] = shapeOutlines(boxes, { r, padX, padY: 0 }), [o2] = shapeOutlines(endBoxes, { r, padX, padY: 0 });
+      const x = o1.left + Math.min(r, (o1.bottom - o1.top) / 2);   // where the cut meets the bottom edge (kick-shape.js r)
+      const o = { d: `${o1.d}M${x} ${o1.bottom}L${x} ${o2.top}${o2.d}`, left: Math.min(o1.left, o2.left), top: o1.top, right: Math.max(o1.right, o2.right), bottom: o2.bottom };
+      flush();
+      out.push({ o, line: n, kind: "block", rings: [], also: [], k });
+      joined.add(end);
+    } else if (!joined.has(n)) {
+      const by = byOf(n);
+      if (run && run.last === n - 1 && run.by === by) { run.boxes.push(...boxes); run.also.push(n); run.last = n; }
+      else { flush(); run = { boxes, first: n, last: n, by, also: [] }; }
+    }
+  }
+  flush();
+  return out;
+}
+
+/**
+ * The fade, in the editor.
+ * @param lit     lit(state): the lit lines, line -> { wash, dot } (editor.js flashField)
+ * @param still   still(): Reduce animations is on
+ * @param fadeMs  fadeMs(): Flash fade, in ms
+ * @returns {{ washes, dots, hit, hold }} washes and dots, the extensions (dots just before the line numbers); hit(lines, at),
+ *   lines that sounded at `at` (performance.now()), line -> what lit it: their fades started again
+ */
+export function flashFade({ lit, still, fadeMs, litLines }) {
+  const core = flashCore({ still, fadeMs, litLines });
+  const { hits, shown, held, ticked, byOf, show } = core;
   // the line of the `end` that closes the block opened on line n, if it is lit by the block as well; else 0
-  // a block's: a live loop's ("block") or a with_fx's ("fx"), which differ in how they are drawn only (style.css)
-  const isBlock = (by) => by === "block" || by === "fx";
   const blockEnd = (doc, n, lines) => { const m = blockEndLine(doc, n); return m && lines.get(m)?.wash && byOf(m) === byOf(n) ? m : 0; };
   // A lit line's shape, or a block's (markers, below): one outline of kick-shape.js's, as Run's border is drawn, in an
   // <svg> over its box: the editor's own ground, so what is behind the code there (the caret's line's beam) does not
   // show through it, then its faint fill and its edge (style.css .sp-flash-wash). `kind`: "block" for a block's do,
   // bar and end. Its element is kept only for the same line, kind and outline.
-  const NS = "http://www.w3.org/2000/svg";
   class Shape {
     // rings: the outline further out, as path data. also: the other lines it is the shape of (a run of lit lines), each
     // of whose hits lights it as its own line's do
     // A shape on the caret's line, or crossing it (a block's bar, a run of lines), is drawn whole: the line's own band
     // lies over it there (editor.js's theme, .cm-activeLine), so it shows through muted where the caret is working.
-    constructor(outline, line, kind = "", rings = [], also = []) { this.o = outline; this.line = line; this.kind = kind; this.rings = rings; this.also = also; }
-    same(other) { return other instanceof Shape && other.line === this.line && other.kind === this.kind && other.o.d === this.o.d; }
+    // s: the shape, as litShapes gives it
+    constructor(s) { this.s = s; this.line = s.line; this.also = s.also; }
+    same(other) { return other instanceof Shape && other.line === this.line && other.s.kind === this.s.kind && other.s.o.d === this.s.o.d && other.s.k === this.s.k; }
     shownFor(el) { for (const n of this.also) { if (!shown.has(n)) shown.set(n, new Set()); shown.get(n).add(el); } return el; }
     eq(other) { return this.same(other); }
-    draw() {
-      const { o } = this, pad = 1, left = o.left - pad, top = o.top - pad, width = o.right - o.left + 2 * pad, height = o.bottom - o.top + 2 * pad;
-      const svg = document.createElementNS(NS, "svg");
-      svg.setAttribute("class", `sp-flash-wash${this.kind ? ` sp-flash-${this.kind}` : ""}`);
-      svg.setAttribute("aria-hidden", "true");
-      svg.sp_lines = [this.line, ...this.also];
-      svg.setAttribute("viewBox", `${left} ${top} ${width} ${height}`);
-      Object.assign(svg.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
-      const path = (name, d = o.d) => { const p = document.createElementNS(NS, "path"); p.setAttribute("class", name); p.setAttribute("d", d); svg.append(p); return p; };
-      svg.sp_rings = this.rings.map((d, i) => { const p = path("sp-flash-ring", d); p.style.strokeWidth = `${GLOW_WIDTHS[i]}px`; return p; });   // under the shape: its glow
-      path("sp-flash-ground");
-      svg.sp_edge = path("sp-flash-body");
-      return this.shownFor(show(this.line, svg));
-    }
+    draw() { return this.shownFor(show(this.line, core.shapeEl(this.s))); }
     // kept: lit now if it is not among the line's shown (the line went out and was hit again before this draw: the
     // layer's update, below)
     update(el, prev) {
@@ -191,55 +357,20 @@ export function flashFade({ lit, still, fadeMs }) {
       return true;
     },
     markers(view) {
-      const doc = view.state.doc, out = [], joined = new Set();   // joined: the ends a do above has been joined to
+      const doc = view.state.doc, lines = lit(view.state);
       const pad = view.documentPadding.top;   // a line block's top is from the document's top, which is the content's padding below the layer's
-      // the boxes' outlines as shapes, each with its rings: the same boxes outlined further out
-      const shapes = (boxes, n, kind, also = []) => {
-        const further = RINGS.map((g) => shapeOutlines(boxes, { padX: PAD_X + g, padY: g }));
-        shapeOutlines(boxes, { padX: PAD_X, padY: 0 }).forEach((o, i, all) => out.push(new Shape(o, n, kind, further.map((os) => (os.length === all.length ? os[i].d : "")).filter(Boolean), also)));
-      };
-      // a line's code's boxes (one a row, for a wrapped line) on whole pixels, the first reaching up and the last
-      // down to GAP / 2 inside the line's own top and bottom
-      const rowsOf = (line, span) => {
-        const boxes = RectangleMarker.forRange(view, "", EditorSelection.range(line.from + span[0], line.from + span[1])).map((o) => { const left = Math.round(o.left), top = Math.round(o.top); return { left, top, width: Math.round(o.left + o.width) - left, height: Math.round(o.top + o.height) - top }; });
-        if (!boxes.length) return boxes;
-        const block = view.lineBlockAt(line.from), top = Math.round(block.top + pad) + GAP / 2, bottom = Math.round(block.top + pad + block.height) - GAP / 2;
-        const a = boxes[0], z = boxes[boxes.length - 1];
-        a.height += a.top - top; a.top = top;
-        z.height = bottom - z.top;
-        return boxes;
-      };
-      // Lit lines one after another, lit by the same kind of thing, are one shape, as Run's border is one round the
-      // lines it ran: with nothing between them to wait at they sounded together, and a box each, overlapping, was a
-      // muddle. A block's do and end stay their own shape.
-      let run = null;   // { boxes, first, last, by }
-      const flush = () => { if (run) shapes(run.boxes, run.first, "", run.also); run = null; };
-      for (const [n, f] of [...lit(view.state)].sort((a, b) => a[0] - b[0])) {
-        if (!f.wash || n < 1 || n > doc.lines) continue;
+      // a line's code's boxes, one a row for a wrapped line, and the line's own top and bottom
+      const codeRows = (n) => {
         const line = doc.line(n), span = codeSpan(line.text);
-        if (!span) continue;
-        const boxes = rowsOf(line, span);
-        // A block's do and its end, lit at the same moment, are one shape: the do's outline, the end's, and one line
-        // between them down the block's left, as a block is drawn in Scratch. The line leaves the do where its bottom
-        // left corner's cut meets its bottom edge, so the cut turns into it, and lands on the end's top edge. The end
-        // is the next line at the do's indent that starts with `end`; the shape is the do line's, so it fades with it.
-        const end = isBlock(byOf(n)) && boxes.length === 1 ? blockEnd(doc, n, lit(view.state)) : 0;
-        const endBoxes = end ? rowsOf(doc.line(end), codeSpan(doc.line(end).text)) : [];
-        if (endBoxes.length === 1) {
-          const [o1] = shapeOutlines(boxes, { padX: PAD_X, padY: 0 }), [o2] = shapeOutlines(endBoxes, { padX: PAD_X, padY: 0 });
-          const x = o1.left + Math.min(7, (o1.bottom - o1.top) / 2);   // 7: the cut's size (kick-shape.js r)
-          const o = { d: `${o1.d}M${x} ${o1.bottom}L${x} ${o2.top}${o2.d}`, left: Math.min(o1.left, o2.left), top: o1.top, right: Math.max(o1.right, o2.right), bottom: o2.bottom };
-          flush();
-          out.push(new Shape(o, n, "block"));
-          joined.add(end);
-        } else if (!joined.has(n)) {
-          const by = byOf(n);
-          if (run && run.last === n - 1 && run.by === by) { run.boxes.push(...boxes); run.also.push(n); run.last = n; }
-          else { flush(); run = { boxes, first: n, last: n, by, also: [] }; }
-        }
-      }
-      flush();
-      return out;
+        if (!span) return null;
+        const boxes = RectangleMarker.forRange(view, "", EditorSelection.range(line.from + span[0], line.from + span[1]));
+        const block = view.lineBlockAt(line.from);
+        return { boxes, top: block.top + pad, bottom: block.top + pad + block.height };
+      };
+      return litShapes({
+        lines: [...lines].filter(([n, f]) => f.wash && n >= 1 && n <= doc.lines).map(([n]) => n).sort((a, b) => a - b),
+        byOf, rowsOf: codeRows, endOf: (n) => blockEnd(doc, n, lines), k: view.defaultLineHeight / LINE_REF,
+      }).map((s) => new Shape(s));
     },
   });
 
@@ -265,38 +396,5 @@ export function flashFade({ lit, still, fadeMs }) {
     },
   });
 
-  return {
-    washes,
-    dots,
-    /** The lines kept lit between their flashes, line -> what lit it (editor.js setHeld): each rests at REST where it
-     *  would have gone out, and one no longer held fades out from there. A fade under way is started again from its
-     *  hit, so that it ends where the line now rests. */
-    hold(next) {
-      const changed = [];
-      for (const n of held.keys()) if (!next.has(n)) changed.push(n);
-      for (const n of next.keys()) if (!held.has(n)) changed.push(n);
-      held.clear();
-      for (const [n, by] of next) held.set(n, by);
-      for (const n of changed) {
-        for (const el of shown.get(n) ?? []) {
-          if (!el.isConnected || still()) continue;   // Reduce animations: lit in full for as long as its line is
-          const fading = el.getAnimations().some((a) => a.playState === "running");
-          if (fading) light(el, hits.get(n)?.at ?? performance.now());
-          else if (resting(el)) rest(el);
-          else { el.style.removeProperty("opacity"); el.animate([{ opacity: REST }, { opacity: 0 }], { duration: fadeMs(), easing: FLASH_EASING }); }
-        }
-      }
-    },
-    hit(lines, at) {
-      for (const [n, by] of lines) {
-        hits.set(n, { at, by });
-        const els = shown.get(n);
-        for (const el of els ?? []) {
-          if (!el.isConnected) { els.delete(el); continue; }   // a wash CodeMirror has taken away
-          if (el.dataset.by !== by) el.dataset.by = by;
-          light(el, at);
-        }
-      }
-    },
-  };
+  return { washes, dots, hit: core.hit, keep: (lines, doc, options) => core.keep(lines, doc, options), runEdge: (ink) => core.runEdge(ink) };
 }

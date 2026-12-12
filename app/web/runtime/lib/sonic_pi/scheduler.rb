@@ -1110,6 +1110,9 @@ module SonicPi
       end
       # A with_fx block: running (0), its block ended and waiting on its
       # threads and sounds (1), freed (3). node: its fx, whose record names it.
+      # Its free's time is known as soon as its last sound's end is, often as its block ends and seconds before the
+      # free (its kill_delay): it is freed once that time has come, not once it is known. Marked freed at once, an
+      # echo inside a live loop went out in the editor (alive-lines.js) while its tail still sounded.
       i = 0
       n = fxs.size
       while i < n
@@ -1118,7 +1121,7 @@ module SonicPi
         i += 1
         next unless f.uid && keep[f.owner.uid] && !f.scope
         o = f.owner
-        state = freed ? 3 : f.block_end ? 1 : 0
+        state = freed && freed <= now ? 3 : f.block_end ? 1 : 0
         rows.push(f.uid, f.hang, o.path[0], KIND_FX, state, f.line || -1, -1.0, 0.0, 0.0,
                   f.opened_at, f.members.size, 0, freed || -1.0, f.node ? f.node.id : -1, o.group)
       end
