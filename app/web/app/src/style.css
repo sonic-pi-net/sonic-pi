@@ -388,8 +388,8 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
 /* the ten digits as one solid capsule, like the chips beside it: each digit's own pill is the pane's colour, which
    over the code the foot floats on is no pill at all, and the code read between the numbers. Solid, not frosted:
    a blur of the code's bright text behind came out as milky smears wherever there was text, and nothing elsewhere */
-#buffer-tabs:not(.jam-on) .buffer-tabs-list { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px)); padding: 0 6px; background: color-mix(in srgb, var(--Background) 90%, transparent); }   /* a box of its own here (elsewhere display: contents, above): the capsule needs one; jam's square pads are frosted each */
-#buffer-tabs:not(.jam-on) .buffer-tab:not(.active):not(:hover)::before { background: transparent; }   /* one surface: a digit's own pill would be a box in the box; the active buffer alone keeps its accent */
+#buffer-tabs:not(.jam-on) .buffer-tabs-list { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px)); padding: 0 8px; background: color-mix(in srgb, var(--Background) 90%, transparent); }   /* a box of its own here (elsewhere display: contents, above): the capsule needs one; jam's square pads are frosted each. Its ends 8px: a number's box stands 6.5px past the number either side, and 1.5px more keeps the end boxes clear of the row's cut corners, which shaved their own corners thin */
+#buffer-tabs:not(.jam-on) .buffer-tab:not(.active):not(:hover)::before { background-color: transparent; }   /* one surface: a digit's own pill would be a box in the box; the active buffer alone keeps its accent */
 /* sets have a colour of their own, everywhere they show (the chip, the list, the Share panel's set): the theme's
    second colour, numbers' in the code and native's second swatch, where a buffer has the accent */
 :root { --set-colour: var(--NumberForeground); }
@@ -460,18 +460,19 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
 .sv-delete.armed { border-color: var(--danger); background: var(--danger); color: var(--accentContrastText); }
 #sets-menu :is(button, .sv-input):focus-visible { outline: 2px solid var(--set-colour); outline-offset: 1px; }
 .buffer-tab-sep { padding: 0 2px; color: var(--WindowBorder); font: 300 var(--t-small) var(--code-font); pointer-events: none; user-select: none; }
-.buffer-tab { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; flex: 1 1 34px; min-width: 0; padding: 7px 4px; border: none; background: none; color: var(--faintText); font: 700 var(--t-ui)/1 var(--code-font); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: font-size 0.25s ease 0.1s, padding 0.25s ease 0.1s; }
+.buffer-tab { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; flex: 1 1 34px; min-width: 0; padding: 7px 4px; border: none; background: none; color: var(--faintText); font: 700 var(--t-ui)/1 var(--code-font); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color 0.18s, font-size 0.25s ease 0.1s, padding 0.25s ease 0.1s; }
 .buffer-tab.has-code { color: var(--softForeground); }
-.buffer-tab::before { content: ""; position: absolute; z-index: -1; top: 50%; left: 50%; --cut: 7px; width: 30px; height: 26px; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); background: var(--PaneBackground); transform: translate(-50%, -50%); transition: width 0.25s ease, height 0.25s ease 0.25s, background 0.15s, border-color 0.12s, transform 0.05s ease-out; }
+.buffer-tab::before { content: ""; position: absolute; z-index: -1; top: 50%; left: 50%; --cut: 7px; width: 30px; height: 26px; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); --edge: transparent; background-color: var(--PaneBackground); background-image: linear-gradient(225deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0), linear-gradient(45deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0); background-position: top right, bottom left; background-size: calc(var(--cut) + 3px) calc(var(--cut) + 3px); background-repeat: no-repeat; background-origin: border-box; transform: translate(-50%, -50%); box-sizing: border-box; border: 1px solid var(--edge); transition: width 0.25s ease, height 0.25s ease 0.25s, background 0.18s, border-color 0.18s, transform 0.05s ease-out; }   /* its edge, carried across each cut corner as a stripe, is always there as SET's and JAM's is, unseen until a hover colours it: laid out only on hover, the stripes slid in from the box's top left */
 .buffer-tab:active::before { transform: translate(-50%, -50%) scale(0.9); }
 .buffer-tab:focus-visible { outline: none; }
 .buffer-tab:focus-visible { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }   /* its box is cut to shape, which would cut a ring round it away */
-.buffer-tab:not(.active):focus-visible::before { background: var(--accentTint); }
+.buffer-tab:not(.active):focus-visible::before { background-color: var(--accentTint); }
 .buffer-tab.active, .buffer-tab.active:hover { color: var(--accentContrastText); }
-.buffer-tab.active::before { background: var(--HighlightedBackground); }
+.buffer-tab.active::before { background-color: var(--HighlightedBackground); }
+/* a buffer's hover, as SET's and JAM's (.set-chip, .jam-toggle, below): the digit and its box's edge in the hover colour */
 @media (hover: hover) {
-  .buffer-tab:hover { color: var(--Foreground); }
-  .buffer-tab:not(.active):hover::before { background: var(--accentTint); }
+  .buffer-tab:not(.active):hover { color: var(--HoverButton); }
+  .buffer-tab:not(.active):hover::before { --edge: var(--HoverButton); background-color: transparent; }
 }
 /* the jam toggle: a quiet pill, filled and glowing when on */
 /* SET and JAM, the row's two ends: one box, two corners cut off as the metronome's controls are (its edge across each
