@@ -633,7 +633,7 @@ export function createCard(o) {
     const shapes = first ? litShapes({
       lines: [...clockLit].filter((n) => n >= 1 && n <= doc.lines).sort((a, b) => a - b), byOf: clock.byOf, rowsOf: (n) => clockRows(n, at),
       endOf: (n) => { const m = blockEndLine(doc, n); return m && clockLit.has(m) && clock.byOf(m) === clock.byOf(n) ? m : 0; },
-      k: lineScale(first),
+      k: lineScale(first), apart: clock.apart,
     }) : [];
     for (const s of shapes) {
       const key = `${s.line} ${s.kind} ${s.k} ${s.o.d}`;
@@ -671,7 +671,7 @@ export function createCard(o) {
     const s = (hooks.flashStyle?.() ?? "clockwork") === "standard";
     if (s !== standard) body.classList.toggle("flash-standard", (standard = s));   // said once, as the style changes
     for (const n of lines.keys()) clockLines.flash(n);
-    clock.hit(lines, performance.now());
+    if (clock.hit(lines, performance.now())) clockDraw();   // lines that sounded apart: a shape each
   }
   /** The lines to keep lit between their flashes, line -> what lit it, all of them each time (the deck's setHeld). */
   function setHeld(lines) { clock.keep(lines, docOf()); }

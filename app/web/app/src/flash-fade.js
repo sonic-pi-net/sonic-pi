@@ -19,7 +19,7 @@
 // Each wash and dot says its line (data-line) and what lit it (data-by).
 // With Reduce animations on, a lit line is at its brightest for as long as it is lit (native's hold).
 import { GutterMarker, RectangleMarker, gutter, layer } from "@codemirror/view";
-import { EditorSelection, RangeSet } from "@codemirror/state";
+import { EditorSelection, MapMode, RangeSet, StateEffect } from "@codemirror/state";
 import { FLASH_EASING, codeSpan } from "./flash.js";
 import { shapeOutlines } from "./kick-shape.js";
 
@@ -89,6 +89,10 @@ export function flashCore({ still, fadeMs, litLines }) {
   const hits = new Map();    // line -> { at: when it last sounded, by: what lit it ("sound", "block", "midi", ...) }
   const shown = new Map();   // line -> Set of its washes and its dot, as drawn
   const held = new Map();    // line -> what lit it: the lines kept lit between their flashes (hold)
+  // n: lines n - 1 and n have sounded at different moments, so are never one shape (litShapes). Marked as the moments
+  // come (hit), and kept until the code changes: three drum lines played on different steps, drawn as one shape
+  // while all three were lit, made it jump to a new outline in a rhythm of its own on every step (Sam, 12 Dec 2026)
+  const apart = new Set();
   const ticked = new Map();  // a shape's first line -> its dashes' last tick, { from, to, at }: px round the shape, and the moment it was for. Kept by line, so a shape drawn again has its dashes where they were
   // a shape's dashes moved one step on for the moment `at`: once, whichever of its lines sounded then, however often it is asked
   const tick = (line, at) => {
@@ -175,7 +179,15 @@ export function flashCore({ still, fadeMs, litLines }) {
       for (const n of el.sp_lines ?? [Number(el.dataset.line)]) shown.get(n)?.delete(el);
     },
     /** Nothing lit, held or ticked: its code has changed, or stopped. */
-    reset() { hits.clear(); shown.clear(); held.clear(); ticked.clear(); },
+    reset() { hits.clear(); shown.clear(); held.clear(); ticked.clear(); apart.clear(); },
+    apart,
+    /** The code edited: the marks of which lines have sounded apart (hit) go with their lines. `map(n)`: line n's
+     *  number now, or 0 if it was taken out. */
+    moved(map) {
+      const was = [...apart];
+      apart.clear();
+      for (const n of was) { const m = map(n); if (m) apart.add(m); }
+    },
     /** The lines to keep lit between their flashes: what each started is still going (main.js paintHeld,
      *  alive-lines.js). `lines`: all of them, each time, line -> what lit it, in `doc` (its lines' text: doc.line(n).text);
      *  a block's header brings the line its block ends on. Lines newly held light, without a flash, with `options` (the
@@ -226,7 +238,12 @@ export function flashCore({ still, fadeMs, litLines }) {
         }
       }
     },
+    /** The lines that sounded at one moment, `at` (performance.now()), line -> what lit it: lit again. True if this is
+     *  the first moment a line has sounded without its neighbour (apart): the shapes are to be worked out again. */
     hit(lines, at) {
+      let parted = false;
+      const part = (n) => { if (!apart.has(n)) { apart.add(n); parted = true; } };
+      for (const n of lines.keys()) { if (!lines.has(n - 1)) part(n); if (!lines.has(n + 1)) part(n + 1); }
       for (const [n, by] of lines) {
         hits.set(n, { at, by });
         const els = shown.get(n);
@@ -236,6 +253,7 @@ export function flashCore({ still, fadeMs, litLines }) {
           light(el, at);
         }
       }
+      return parted;
     },
   };
 }
@@ -248,9 +266,10 @@ export function flashCore({ still, fadeMs, litLines }) {
  *                bottom: the line's own }, or null for a line of no code
  * @param endOf   endOf(n): the line a block opened on n ends on, if that is lit with it; else 0
  * @param k       the lines' height over LINE_REF: the shapes' measures are scaled by it
+ * @param apart   n: lines n - 1 and n have sounded at different moments (flashCore apart), so are not one shape
  * @returns [{ o: the outline (kick-shape.js), line, kind: "block" or "", rings: its glow's paths, also: its other lines, k }]
  */
-export function litShapes({ lines, byOf, rowsOf, endOf, k = 1 }) {
+export function litShapes({ lines, byOf, rowsOf, endOf, k = 1, apart = new Set() }) {
   const out = [], joined = new Set();   // joined: the ends a do above has been joined to
   const padX = PAD_X * k, r = CUT * k;
   // a line's code's boxes on whole pixels, the first reaching up and the last down to GAP / 2 inside the line's own
@@ -269,9 +288,9 @@ export function litShapes({ lines, byOf, rowsOf, endOf, k = 1 }) {
     const further = RINGS.map((g) => shapeOutlines(boxes, { r, padX: padX + g * k, padY: g * k }));
     shapeOutlines(boxes, { r, padX, padY: 0 }).forEach((o, i, all) => out.push({ o, line: n, kind, rings: further.map((os) => (os.length === all.length ? os[i].d : "")).filter(Boolean), also, k }));
   };
-  // Lit lines one after another, lit by the same kind of thing, are one shape, as Run's border is one round the
-  // lines it ran: with nothing between them to wait at they sounded together, and a box each, overlapping, was a
-  // muddle. A block's do and end stay their own shape.
+  // Lit lines one after another, lit by the same kind of thing and only ever sounded together (a chord written a
+  // note a line), are one shape, as Run's border is one round the lines it ran. Lines that have sounded at different
+  // moments are a shape each, each lit as it sounds. A block's do and end stay their own shape.
   let run = null;   // { boxes, first, last, by }
   const flush = () => { if (run) shapes(run.boxes, run.first, "", run.also); run = null; };
   for (const n of lines) {
@@ -292,7 +311,7 @@ export function litShapes({ lines, byOf, rowsOf, endOf, k = 1 }) {
       joined.add(end);
     } else if (!joined.has(n)) {
       const by = byOf(n);
-      if (run && run.last === n - 1 && run.by === by) { run.boxes.push(...boxes); run.also.push(n); run.last = n; }
+      if (run && run.last === n - 1 && run.by === by && !apart.has(n)) { run.boxes.push(...boxes); run.also.push(n); run.last = n; }
       else { flush(); run = { boxes, first: n, last: n, by, also: [] }; }
     }
   }
@@ -305,11 +324,13 @@ export function litShapes({ lines, byOf, rowsOf, endOf, k = 1 }) {
  * @param lit     lit(state): the lit lines, line -> { wash, dot } (editor.js flashField)
  * @param still   still(): Reduce animations is on
  * @param fadeMs  fadeMs(): Flash fade, in ms
- * @returns {{ washes, dots, hit, hold }} washes and dots, the extensions (dots just before the line numbers); hit(lines, at),
- *   lines that sounded at `at` (performance.now()), line -> what lit it: their fades started again
+ * @returns {{ washes, dots, hit, regroup, keep, runEdge }} washes and dots, the extensions (dots just before the line
+ *   numbers); hit(lines, at), lines that sounded at `at` (performance.now()), line -> what lit it: their fades started
+ *   again, and true if the shapes are to be drawn again, by a transaction with regroup's effect
  */
 export function flashFade({ lit, still, fadeMs, litLines }) {
   const core = flashCore({ still, fadeMs, litLines });
+  const regroup = StateEffect.define();   // the lines that are one shape have changed (core.hit): the shapes drawn again
   const { hits, shown, held, ticked, byOf, show } = core;
   // the line of the `end` that closes the block opened on line n, if it is lit by the block as well; else 0
   const blockEnd = (doc, n, lines) => { const m = blockEndLine(doc, n); return m && lines.get(m)?.wash && byOf(m) === byOf(n) ? m : 0; };
@@ -341,7 +362,16 @@ export function flashFade({ lit, still, fadeMs, litLines }) {
     above: false,
     class: "sp-flash-washes",
     update(u) {
+      if (u.docChanged && core.apart.size) {   // which lines sounded apart, carried to where the lines are now
+        const was = u.startState.doc;
+        core.moved((n) => {
+          if (n < 1 || n > was.lines) return 0;
+          const at = u.changes.mapPos(was.line(n).from, 1, MapMode.TrackDel);
+          return at == null ? 0 : u.state.doc.lineAt(at).number;
+        });
+      }
       const lines = lit(u.state);
+      if (u.transactions.some((tr) => tr.effects.some((e) => e.is(regroup)))) return true;
       if (lines === lit(u.startState)) return false;   // nothing lit or gone out: the shapes stand as they are
       // A line gone out keeps the elements that are still on the page: they are not taken away until the layer is
       // next drawn, and a line hit again before then gets these same elements back (update, below), with no draw to
@@ -369,7 +399,7 @@ export function flashFade({ lit, still, fadeMs, litLines }) {
       };
       return litShapes({
         lines: [...lines].filter(([n, f]) => f.wash && n >= 1 && n <= doc.lines).map(([n]) => n).sort((a, b) => a - b),
-        byOf, rowsOf: codeRows, endOf: (n) => blockEnd(doc, n, lines), k: view.defaultLineHeight / LINE_REF,
+        byOf, rowsOf: codeRows, endOf: (n) => blockEnd(doc, n, lines), k: view.defaultLineHeight / LINE_REF, apart: core.apart,
       }).map((s) => new Shape(s));
     },
   });
@@ -396,5 +426,5 @@ export function flashFade({ lit, still, fadeMs, litLines }) {
     },
   });
 
-  return { washes, dots, hit: core.hit, keep: (lines, doc, options) => core.keep(lines, doc, options), runEdge: (ink) => core.runEdge(ink) };
+  return { washes, dots, hit: core.hit, regroup, keep: (lines, doc, options) => core.keep(lines, doc, options), runEdge: (ink) => core.runEdge(ink) };
 }

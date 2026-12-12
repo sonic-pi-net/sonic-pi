@@ -864,7 +864,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
   const lookLit = new Map();   // a light (a list's) -> the place it is on (lookAt)
   const flash = (lines, options) => {
     for (const n of lines.keys()) litLines.flash(n, options);
-    fades.hit(lines, performance.now());
+    if (fades.hit(lines, performance.now())) view.dispatch({ effects: fades.regroup.of(null) });   // lines that sounded apart: a shape each
   };
 
   // native's "Line: 20,  Position: 11": the caret's line, and its column from 1
