@@ -4645,6 +4645,36 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         await zm.close();
       }
 
+      {
+        // An example picked from the list (code.html#examples at 1440 x 900, where the column flips): the list lights
+        // the picked example and stays on it while the column glides there (flip.js). It lit the pick, then the card
+        // the glide started from, then each card it passed, then the pick again (Sam, 12 Dec).
+        const fp = await browser.newPage({ ...HTTPS, viewport: { width: 1440, height: 900 } });
+        fp.setDefaultTimeout(HANG);
+        await fp.goto(BASE + "code.html#examples");
+        const at = (nth) => fp.waitForFunction((nth) => {
+          const t = document.querySelector(".qs-levels.flip"), c = t?.querySelector(".qs-card.flip-front");
+          if (!c || [...t.querySelectorAll(".qs-card")].indexOf(c) !== nth) return false;
+          return Math.abs(c.getBoundingClientRect().top - t.getBoundingClientRect().top - parseFloat(getComputedStyle(t).paddingTop)) < 2;
+        }, nth, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
+        const picked = { start: await at(0) };
+        const item = fp.locator(".ic-side .docs-item[data-key]:visible").nth(12);
+        picked.key = await item.getAttribute("data-key");
+        // the lit item, every frame from just before the click until the card is at the column's top
+        await fp.evaluate(() => {
+          const lit = [];
+          window.__lit = lit;
+          const look = () => { const k = document.querySelector(".ic-side .docs-item.active")?.dataset.key ?? null; if (lit.at(-1) !== k) lit.push(k); if (!window.__litDone) requestAnimationFrame(look); };
+          look();
+        });
+        await item.click();
+        picked.landed = await at(12);
+        picked.lit = await fp.evaluate(() => { window.__litDone = true; return window.__lit; });
+        check("an example picked from the list is the one lit while the column goes to it",
+          picked.start && picked.landed && picked.lit.length === 2 && picked.lit[1] === picked.key, JSON.stringify(picked));
+        await fp.close();
+      }
+
       const site = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
       site.setDefaultTimeout(HANG);
       const siteErrors = [];

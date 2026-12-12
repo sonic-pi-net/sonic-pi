@@ -60,7 +60,11 @@ export function createFlip(track, { levels, card, title, onChange = null, onJump
   // scroll before the ResizeObserver's callback), and the card nearest the top is not the one that was on show.
   let width = 0;
   const resized = () => track.clientWidth !== width;
-  function settle() { if (on() && !resized()) paint(front()); }
+  // A turn of ours under way (place, below, gliding): the card it goes to is the one on show, and the list lit with it,
+  // until the column is still. Each card the glide passed came to the front for a frame, so the list lit the card it
+  // started from, then each card on the way, then the one picked (Sam, 12 Dec); the line still follows the column.
+  let going = false;
+  function settle() { going = false; if (on() && !resized()) paint(front()); }
   // how far down the column has turned, in cards: a fraction as a scroll moves it, so the line follows the finger
   function turned() {
     const a = card(keys[0]), b = card(keys[1]);
@@ -71,7 +75,7 @@ export function createFlip(track, { levels, card, title, onChange = null, onJump
   let raf = 0;
   track.addEventListener("scroll", () => {
     clearTimeout(still); still = setTimeout(settle, 180);   // no scrollend in every Safari: quiet for a moment is still
-    if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (on() && !resized()) { pb.fill(turned()); paint(front()); } });
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (on() && !resized()) { pb.fill(turned()); if (!going) paint(front()); } });
   }, { passive: true });
   track.addEventListener("scrollend", () => { clearTimeout(still); settle(); });
 
@@ -88,6 +92,8 @@ export function createFlip(track, { levels, card, title, onChange = null, onJump
       const back = () => { clearTimeout(unsnap); track.style.scrollSnapType = ""; track.removeEventListener("scrollend", back); };
       track.addEventListener("scrollend", back);
       unsnap = setTimeout(back, 900);
+      going = true;
+      clearTimeout(still); still = setTimeout(settle, 180);   // the card already at the top: no scroll, so nothing else ends it
     }
     // the browser's own reckoning of where the card is: under the pages' zoom Safari and Chrome disagree about the
     // units a sum of ours would be in (in Safari it would land cards a third of a screen off). The column is the only scroller
