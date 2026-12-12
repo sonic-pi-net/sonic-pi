@@ -11,6 +11,7 @@
 // explainRecord(r, { code, prefix, wrap }, known) takes an error record from web/gui-stream.js, converts its line and
 // column to a position in `code`, and calls explainError. main.js showError and ui/deck.js error() both call it.
 import { loopName } from "./loop-name.js";
+import { DO } from "./indent.js";
 
 export function makeKnown(completion) {
   const entries = completion.entries ?? {};
@@ -63,6 +64,13 @@ function bare(line) {
   return out;
 }
 
+// the word do (indent.js DO: a number may run straight into it), anywhere and where it ends a line and opens a block
+const DO_WORD = new RegExp(DO);
+const DO_AT_END = new RegExp(String.raw`${DO}(\s*\|[^|]*\|)?\s*$`);
+const TOKENS = new RegExp(String.raw`[()[\]{}]|${DO}|\bend\b`, "g");
+const FROM_DO = new RegExp(String.raw`\s*${DO}.*$`);
+const ENDS_IN_DO_OR_END = new RegExp(String.raw`(?:${DO}|\bend)\s*$`);
+
 const indentOf = (s) => /^\s*/.exec(s)[0];
 const OPENERS = /^(if|unless|while|until|case|begin|def|class|module)\b/;
 const PAIRS = { "(": ")", "[": "]", "{": "}" };
@@ -76,8 +84,8 @@ function openings(lines) {
     // if, def and the like open a block only where they start a line (play 60 if x does not)
     const m = start >= 0 ? OPENERS.exec(s.slice(start)) : null;
     if (m) stack.push({ kind: m[0], line: i + 1, col: start, text: raw.trim() });
-    const re = /[()[\]{}]|\b(do|end)\b/g;
-    for (let m; (m = re.exec(s)); ) {
+    TOKENS.lastIndex = 0;
+    for (let m; (m = TOKENS.exec(s)); ) {
       const t = m[0];
       if (t === "do") stack.push({ kind: "do", line: i + 1, col: m.index, text: raw.trim() });
       else if (t === "end") {
@@ -204,16 +212,16 @@ function explainSyntax(raw, code, line, col, known) {
     let found = null;
     lines.forEach((raw, i) => {
       const s = bare(raw);
-      if (!/\bdo(\s*\|[^|]*\|)?\s*$/.test(s.trimEnd()) && !OPENERS.test(s.trim())) return;
+      if (!DO_AT_END.test(s.trimEnd()) && !OPENERS.test(s.trim())) return;
       const ind = indentOf(raw).length;
       for (let n = i + 2; n <= lines.length; n++) {
         const t = lines[n - 1];
         if (!t.trim()) continue;
         if (indentOf(t).length > ind) continue;
-        if (!/^(end|else|elsif|when|rescue|ensure)\b/.test(t.trim())) found = { kind: "do", line: i + 1, col: Math.max(0, s.search(/\bdo\b/)), text: raw.trim() };
+        if (!/^(end|else|elsif|when|rescue|ensure)\b/.test(t.trim())) found = { kind: "do", line: i + 1, col: Math.max(0, s.search(DO_WORD)), text: raw.trim() };
         return;
       }
-      found = { kind: "do", line: i + 1, col: Math.max(0, s.search(/\bdo\b/)), text: raw.trim() };
+      found = { kind: "do", line: i + 1, col: Math.max(0, s.search(DO_WORD)), text: raw.trim() };
     });
     return found;
   };
@@ -227,7 +235,7 @@ function explainSyntax(raw, code, line, col, known) {
       if (indentOf(s).length > ind.length) last = n; else break;
     }
     const fn = firstFn(B);
-    const what = block.kind === "do" ? (fn ? `\`${B.trim().replace(/\s+do\b.*$/, "")}\`` : "this block") : `this \`${block.kind}\``;
+    const what = block.kind === "do" ? (fn ? `\`${B.trim().replace(FROM_DO, "")}\`` : "this block") : `this \`${block.kind}\``;
     return {
       headline: `${what[0].toUpperCase()}${what.slice(1)} on line ${block.line} has no \`end\` to finish it.`,
       hint: "Every `do` needs an `end` to show where its block stops.",
@@ -314,7 +322,7 @@ function explainSyntax(raw, code, line, col, known) {
   }
 
   // two values with no comma between them: play :c4 :e4
-  if (/unexpected (integer|float|local variable or method|symbol|string|':'|constant)/.test(msg) && /[\w)\]"']\s+$/.test(before) && !/\b(do|end)\s*$/.test(before)) {
+  if (/unexpected (integer|float|local variable or method|symbol|string|':'|constant)/.test(msg) && /[\w)\]"']\s+$/.test(before) && !ENDS_IN_DO_OR_END.test(before)) {
     const gap = /\s*$/.exec(before)[0].length;
     return here(`Two values in a row need a comma between them: add a \`,\` before \`${tok === ":" ? L.slice(c0).split(/[\s,)]/)[0] : tok}\`.`, {
       fix: { line, from: c0 - gap, to: c0 - gap, insert: ",", label: "Add the comma" },

@@ -7,9 +7,11 @@ const stripLine = (text) => text
   .trim();
 
 const OPENS_AT_START = /^(if|unless|while|until|case|def|begin|class|module|for)\b/;
-// Ruby ends a number at `do`, so `mix: 0.24do` opens a block: the number is matched with it, as no word boundary sits between them
-const NUMBER = /\d[\d_]*(?:\.\d[\d_]*)?(?:e[+-]?\d+)?/.source;
-const OPENS_AT_END = new RegExp(String.raw`(\b(?:${NUMBER})?do\s*(\|[^|]*\|)?|\{\s*(\|[^|]*\|)?|=\s*(if|unless|case|begin)\b.*)$`);
+// The word do, as a regexp's source. Ruby ends a number at `do`, so `mix: 0.24do` opens a block though no word boundary
+// sits between the two: the number is looked back over, so a match starts at the do itself.
+const NUMBER = /\b\d[\d_]*(?:\.\d[\d_]*)?(?:e[+-]?\d+)?/.source;
+export const DO = String.raw`(?:\b|(?<=${NUMBER}))do\b`;
+const OPENS_AT_END = new RegExp(String.raw`(${DO}\s*(\|[^|]*\|)?|\{\s*(\|[^|]*\|)?|=\s*(if|unless|case|begin)\b.*)$`);
 const DEDENTS = /^(end\b|\}|else\b|elsif\b|when\b|in\b|rescue\b|ensure\b)/;
 const CLOSES = /^(end\b|\})/;
 
