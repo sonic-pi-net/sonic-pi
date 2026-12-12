@@ -1736,8 +1736,11 @@ function placeSidebar(which) {
 //   a phone's width  → the scope, log and cues are the sidebar's on a wide screen: that pane closes
 const PANES = ["quickstart", "docs", "output", "insight", "debug", "logs"];
 const isPane = (p) => PANES.includes(p);
-let lastPanel = store.get("sp-panel-last", "quickstart");        // what the divider's chevron brings back
-let lastPane = store.get("sp-last-pane", "quickstart");          // what the help button opens
+// What was kept may name a pane this page no longer has ("site", the Info card's, once one of the rail's): the help
+// button then opened nothing, and the rail with Docs on it never showed. Only a pane of today's is taken.
+const keptPane = (key) => { const kept = store.get(key, "quickstart"); return isPane(kept) || (key === "sp-panel-last" && kept === "prefs") ? kept : "quickstart"; };
+let lastPanel = keptPane("sp-panel-last");        // what the divider's chevron brings back
+let lastPane = keptPane("sp-last-pane");          // what the help button opens
 
 function setPanel(next) {
   if (next === "output" && !phoneMedia.matches) next = "";   // a wide screen has the sidebar in view already
