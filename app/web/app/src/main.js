@@ -2090,7 +2090,11 @@ const bpmField = $("lk-bpm"), warpField = $("lk-warp"), warpSlider = $("lk-warp-
 // by the tempo, which is in the buffers' row (buffer-tabs.js's place for it; style.css). A wide page has the metronome
 // in view in the side column, and no tempo in the row.
 const tempoChip = Object.assign(document.createElement("button"), { type: "button", className: "tempo-chip", title: $("link-section").getAttribute("aria-label") });
-tempoChip.textContent = bpmField.value;   // the tempo the page starts with (index.html), until paintBpm says another
+// It reads as a control and not as a label: the sliders it opens, drawn, before the tempo. The tempo is its own
+// element, so a change of tempo writes that alone.
+tempoChip.innerHTML = icon("adjustments");
+const tempoText = tempoChip.appendChild(document.createElement("span"));
+tempoText.textContent = bpmField.value;   // the tempo the page starts with (index.html), until paintBpm says another
 tempoChip.setAttribute("aria-controls", "link-section");
 tempoChip.setAttribute("aria-pressed", "false");
 tempoChip.addEventListener("click", () => tempoChip.setAttribute("aria-pressed", String(document.body.classList.toggle("metro-open"))));
@@ -2113,7 +2117,7 @@ const paint = (field, text) => {
 const paintBpm = () => {
   const tempo = `${+linkState.bpm.toFixed(2)} bpm`;
   paint(bpmField, tempo);
-  if (tempoChip.textContent !== tempo) tempoChip.textContent = tempo;   // said only as it changes: a write is a change to the page
+  if (tempoText.textContent !== tempo) tempoText.textContent = tempo;   // said only as it changes: a write is a change to the page
 };
 const paintWarp = () => {
   paint(warpField, `${linkState.warp > 0 ? "+" : ""}${linkState.warp} ms`);

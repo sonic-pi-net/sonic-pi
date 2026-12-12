@@ -465,6 +465,8 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
 /* A narrow page's tempo, after JAM (main.js tempoChip): the row's pill, as wide as its words, in the metronome's own
    colour and the code's font; filled while the metronome it opens is showing. A wide page has the metronome in view. */
 .tempo-chip { display: none; width: auto; margin-left: 4px; padding: 0 7px; color: var(--HighlightedBackground); font-family: var(--code-font); letter-spacing: -0.02em; text-transform: none; }
+.tempo-chip { gap: 5px; }
+.tempo-chip .tb-icon { flex: none; width: 15px; height: 15px; }
 .tempo-chip[aria-pressed="true"] { border-color: var(--HighlightedBackground); background: var(--HighlightedBackground); color: var(--accentContrastText); }
 /* A plugin's: a buffer armed for its host's transport (buffer-tabs.js). Over each tab an arm light, as a DAW's track
    has: the capsule a grid of two rows, the lights over the numbers, a column for each tab and each bar between. */
