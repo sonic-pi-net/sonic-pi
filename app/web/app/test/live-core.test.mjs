@@ -369,6 +369,20 @@ test("a written list read by tick, look or choose says which of its written elem
   for (const [line, el] of got) assert.ok((line === 3 ? [":pulse", ":beep"] : ["70", "90", "100"]).includes(el), el);
 });
 
+// play_pattern_timed (and play_pattern, which calls it) plays a list one note at a time, so each note lights in the
+// written list as it plays, the same way tick lights an element. A written list of times lights its elements too. A
+// list the code works out, such as a chord, has no written position and lights nothing.
+test("play_pattern_timed lights each note of a written list as it plays it, and each time of a written list of times", { skip, timeout: 10000 }, async () => {
+  const code = "play_pattern_timed [:e3, :g3, :b3], 0.25, release: 0.1";
+  const records = await played(code, 1);
+  assert.deepEqual(looks(code, records), [[1, ":e3"], [1, ":g3"], [1, ":b3"]]);
+  const sounds = records.filter((r) => r.kind === "synth" && r.line === 1).map((r) => r.time);
+  assert.deepEqual(records.filter((r) => r.kind === "look").map((r) => r.time), sounds, "each look at the time its note plays");
+  assert.deepEqual(await looked("play_pattern_timed [60, 62, 64], [0.25, 0.5]", 1.5), [[1, "60"], [1, "0.25"], [1, "62"], [1, "0.5"], [1, "64"], [1, "0.25"]]);
+  assert.deepEqual(await looked("play_pattern (ring 60, 62), release: 0.1", 2.5), [[1, "60"], [1, "62"]]);
+  assert.deepEqual(await looked("play_pattern_timed chord(:e3, :minor), 0.25", 1), []);
+});
+
 test("a ring or knit written with spaces inside its bracket", { skip, timeout: 10000 }, async () => {
   assert.deepEqual(await looked("play ( ring 60, 62, 64).tick\nplay (  knit 61, 2, 64, 1 ).look", 0.5), [[1, "60"], [2, "61"]]);
 });

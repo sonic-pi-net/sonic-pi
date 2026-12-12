@@ -832,12 +832,16 @@ module SonicPi
 
     def play_pattern_timed(notes, times, *args)
       if is_list_like?(times)
-        t = times.to_a.ring
+        # As rings, a written list of notes or times keeps its position in the code (written.rb), and Ring#__looked
+        # lights each element there as it is played, the same way tick does
+        notes = notes.ring
+        t = times.ring
         opts = args.last.is_a?(Hash) ? args.last : {}
         explicit_length = opts.key?(:sustain) || opts.key?(:duration)
         match_total = !explicit_length && [:attack, :decay, :release, :attack_level, :decay_level, :sustain_level, :env_curve].any? { |o| opts.key?(o) }
-        notes.each_with_index do |n, idx|
-          duration = t[idx]
+        notes.size.times do |idx|
+          n = notes.__looked(idx)
+          duration = t.__looked(idx)
           kwargs = opts.dup
           kwargs.each { |k, v| kwargs[k] = v.to_a.ring[idx] if is_list_like?(v) }
           if match_total
