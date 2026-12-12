@@ -404,7 +404,7 @@ async function captureShowcase(browser) {
   const frame = await (await page.waitForSelector(".showcase iframe")).contentFrame();
   await frame.waitForSelector("body.showcased.sounding", { timeout: 30000 });
   await page.waitForTimeout(SETTLE_MS);
-  await page.addStyleTag({ content: ".showcase { border: 0 !important; border-radius: 0 !important; } .showcase-sound { display: none !important; }" });
+  await page.addStyleTag({ content: ".showcase { border: 0 !important; border-radius: 0 !important; clip-path: none !important; } .showcase::after, .showcase-sound { display: none !important; }" });
   await page.waitForTimeout(300);
   const png = await page.locator(".showcase").screenshot();
   await ctx.close();

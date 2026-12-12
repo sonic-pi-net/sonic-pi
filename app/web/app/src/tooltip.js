@@ -21,7 +21,8 @@
 // that only repeats the body is dropped.
 import { settings } from "./theme.js";
 
-const HOVER_DELAY = 500, FOCUS_DELAY = 650, WARM_WINDOW = 300, GAP = 4, MARGIN = 6, CARET_W = 14, CARET_H = 7, RADIUS = 8;
+// CARET: the caret's width and height, to one side of its point; CUT: the box's cut corners (style.css .sp-tip --caret, --tip-cut)
+const HOVER_DELAY = 500, FOCUS_DELAY = 650, WARM_WINDOW = 300, GAP = 4, MARGIN = 6, CARET = 10, CUT = 10;
 const CHORD = /^(?:[⌃⌥⇧⌘↩⌫⌦⎋⇥↑↓←→⇞⇟↖↘]+\S*|(?:Ctrl|Alt|Shift|Meta|Cmd|Win)(?:\+\S+)+|F\d{1,2}|Esc|Enter|Space|Tab)$/;
 
 // The text a control shows, used as its tooltip's heading. It skips parts that are hidden, only for a screen reader,
@@ -131,9 +132,10 @@ export function installTooltips(root = document.body) {
     const wide = r.width > w * 1.5 && px != null && px >= r.left && px <= r.right;
     const cx = wide ? px : r.left + r.width / 2;
     let left = Math.round(Math.max(MARGIN, Math.min(cx - w / 2, vw - w - MARGIN)));
-    const below = r.bottom + GAP + CARET_H + h <= vh - MARGIN || r.top - GAP - CARET_H - h < MARGIN;
-    const top = Math.round(below ? r.bottom + GAP + CARET_H : r.top - GAP - CARET_H - h);
-    const caret = Math.round(Math.max(RADIUS + CARET_W / 2, Math.min(cx - left, w - RADIUS - CARET_W / 2)));
+    const below = r.bottom + GAP + CARET + h <= vh - MARGIN || r.top - GAP - CARET - h < MARGIN;
+    const top = Math.round(below ? r.bottom + GAP + CARET : r.top - GAP - CARET - h);
+    // the point, clear of the cut corners: the caret runs right of it on top (below), left of it underneath (above)
+    const caret = Math.round(Math.max(CUT + CARET, Math.min(cx - left, w - CUT - CARET)));
     tip.style.left = `${left}px`;
     tip.style.top = `${top}px`;
     tip.style.setProperty("--caret-x", `${caret}px`);

@@ -12,7 +12,10 @@
 .docs-item.docs-chapter:first-child, .docs-group + .docs-item.docs-chapter:first-of-type { margin-top: 0; }
 .docs-item:hover { color: var(--HoverButton); }
 .docs-item.absent { color: var(--ghostForeground); }
-.docs-item.active { background: var(--HighlightedBackground); color: var(--accentContrastText); }
+/* the current one filled, cut across two corners as the home page's cards are (a games menu's pick): the fill is a
+   layer behind the item, cut, so a focus ring round the item is not cut with it */
+.docs-item.active { position: relative; isolation: isolate; border-radius: 0; background: none; color: var(--accentContrastText); }
+.docs-item.active::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--HighlightedBackground); clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px)); }
 /* an item's icon, from the app's set (Tabler, the toolbar's glyphs, the app's own mark): muted until the item is lit */
 .docs-item .tb-icon { width: 18px; height: 18px; margin-right: 8px; vertical-align: -4px; color: var(--mutedForeground); }
 .docs-item .sp-glyph { display: inline-block; width: 18px; height: 18px; margin-right: 8px; vertical-align: -4px; background: var(--mutedForeground); -webkit-mask-image: var(--icon); -webkit-mask-position: center; -webkit-mask-size: contain; -webkit-mask-repeat: no-repeat; mask-image: var(--icon); mask-position: center; mask-size: contain; mask-repeat: no-repeat; }

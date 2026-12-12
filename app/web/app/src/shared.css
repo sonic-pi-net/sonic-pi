@@ -18,15 +18,18 @@ button, a, [role="button"], .hg-button, label, summary { touch-action: manipulat
      .sp-mini-btn  a button that does something (play, insert, copy, clear)
      .ic-tab       the top bar's chips
    so a row of views is never mistaken for a list to pick from or a thing to press. */
-.seg { display: inline-flex; flex-wrap: nowrap; gap: 0; max-width: 100%; padding: 2px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--WindowForeground) 12%, transparent); }
+/* a switch between views: a tray with two corners cut off, as the app's chosen things are (the left list's item, the
+   buffers' number), the chosen view a block in the accent cut the same way inside it. Cut to shape, neither can have
+   a ring or a shadow round it: the view with the keyboard's focus is underlined */
+.seg { display: inline-flex; flex-wrap: nowrap; gap: 0; max-width: 100%; padding: 2px; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px)); background: color-mix(in srgb, var(--WindowForeground) 12%, transparent); }
 .seg button {
-  min-width: 44px; padding: 3px 11px; border: none; border-radius: var(--r-pill); background: none; color: var(--mutedForeground);
+  min-width: 44px; padding: 3px 11px; border: none; clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px)); background: none; color: var(--mutedForeground);
   font: 700 var(--t-label)/1.4 var(--prose-font); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; cursor: pointer;
   transition: background-color 0.2s, color 0.2s;
 }
 @media (hover: hover) { .seg button:not(.active):hover { color: var(--WindowForeground); } }
-.seg button:focus-visible { outline: 2px solid var(--HoverButton); outline-offset: 1px; }
-.seg button.active { background: var(--HighlightedBackground); color: var(--accentContrastText); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
+.seg button:focus-visible { outline: none; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.seg button.active { background: var(--HighlightedBackground); color: var(--accentContrastText); }
 @media (hover: hover) { .seg button.active:hover { background: var(--filledHover); color: var(--filledHoverText); } }
 .seg button.active:active { background: var(--PressedButton); color: var(--accentContrastText); }
 @media (prefers-reduced-motion: reduce) { .seg button { transition: none; } }
@@ -177,3 +180,44 @@ mark.hit.current { background: var(--FindCurrentMatchBackground, var(--Highlight
   width: 1.15em;
   height: 1.15em;
 }
+
+/* ── Two corners cut off: About and the site's pages ──
+   As the app's chosen things are (style.css #theme-menu): each cut to shape at its top right and bottom
+   left, --cut from the corner. One with an edge has it drawn on across each cut, a background in the edge's colour
+   (--e) as wide as the edge (--w), and --e follows the edge as it is hovered or pressed. A frame whose picture would
+   cover that background has it on an ::after over the picture. A ring round one (a hover's, a focus's, a shadow) is
+   cut away with the corners: its fill or its edge says it instead. Help and learning keep their round corners, as the
+   cards and the videos do: a button in a card, or on the Learn, Support or tutorial pages, is not cut (Sam, 12 Dec). */
+:is(#info-about :is(.info-versions, .info-panel, .info-dl a), .plugin-formats li, .site-body .button:not(:is(.qs-card, .course-card, #learn-content, #support-content, #tutorial-content) *), .hero-support, .dl-rows, .dl-chiptag, .dl-go, .os-stats > div, .os-ways a, .plugin-roles li, .showcase, .showcase-sound span, .hero-still, .plugin-shot, .plugin-supersonic, .highlights img) {   /* each its own --cut, below: one set here would outweigh them */
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+}
+:is(#info-about :is(.info-panel, .info-dl a:not(.info-main)), .plugin-formats li, .site-body .button:not(:is(.qs-card, .course-card, #learn-content, #support-content, #tutorial-content) *):is(.way-outline, .quiet, .thanks-copy), .hero-support, .dl-rows, .dl-chiptag, .dl-go, .os-stats > div, .os-ways a, .plugin-roles li),
+:is(.showcase, .hero-still, .plugin-shot, .highlights a)::after {
+  background-image: linear-gradient(225deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0), linear-gradient(45deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0);
+  background-origin: border-box;
+}
+:is(.showcase, .hero-still, .plugin-shot) { position: relative; }
+:is(.showcase, .hero-still, .plugin-shot)::after { content: ""; position: absolute; inset: calc(-1 * var(--w)); pointer-events: none; }
+/* a press photo's edge: over the photo, cut as the photo is */
+.highlights a { --cut: 10px; --e: var(--WindowBorder); --w: 1px; position: relative; }
+.highlights a::after { content: ""; position: absolute; top: 0; left: 0; width: 100%; aspect-ratio: 480 / 354; pointer-events: none; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
+.highlights img { --cut: 10px; }
+#info-about .info-versions { --cut: 10px; }
+#info-about .info-panel { --cut: 12px; }   /* its edge: style.css .info-panel */
+.info-dl a { --cut: 8px; --e: var(--Button); --w: 2px; }
+.info-dl a:is(:hover, :focus-visible) { --e: var(--HoverButton); }
+.plugin-formats li { --cut: 7px; --e: var(--HighlightedBackground, #ff1493); --w: 2px; }
+.site-body .button { --cut: 9px; --e: var(--Button); --w: 2px; }
+@media (hover: hover) { .site-body .button:is(.way-outline, .quiet, .thanks-copy):hover { --e: var(--HoverButton); } }
+.site-body .button:is(.way-outline, .quiet, .thanks-copy):focus-visible { --e: var(--HoverButton); }
+.site-body .button.thanks-copy.copied { --e: var(--HighlightedBackground); }
+.hero-support { --cut: 9px; --e: var(--Button); --w: 2px; }
+.hero-support:is(:hover, :focus-visible) { --e: var(--HoverButton); }
+:is(.dl-rows, .os-stats > div, .plugin-roles li) { --cut: 12px; --e: var(--WindowBorder); --w: 1px; }
+.dl-chiptag { --cut: 6px; --e: var(--WindowBorder); --w: 1.5px; }
+:is(.dl-go, .os-ways a) { --cut: 7px; --e: var(--HighlightedBackground); --w: 1.5px; }
+:is(.showcase, .plugin-shot) { --cut: 14px; --e: currentColor; --w: 2px; }
+.hero-still { --cut: 14px; --e: var(--softForeground); --w: 2px; }
+.showcase-sound span { --cut: 7px; }
+.plugin-supersonic { --cut: 12px; }

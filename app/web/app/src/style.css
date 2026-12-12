@@ -197,6 +197,17 @@ body.scope-line:not(.info-open, .no-scope) #site-nav .ic-tabs { flex: 0 1 auto; 
 #site-nav.folded .sn-theme .tb-icon { width: 15px; height: 15px; }
 /* its menu: the picker's surface, hung from the button's right edge */
 #theme-menu { position: fixed; z-index: 400; top: var(--picker-top, 60px); right: var(--menu-right, 12px); width: min(360px, calc(100vw - 24px)); max-height: calc(100dvh - var(--picker-top, 60px) - 24px); overflow: auto; padding: 12px 14px; box-sizing: border-box; background: var(--pop-bg); border: var(--pop-border); border-radius: var(--r-m); box-shadow: var(--pop-shadow); color: var(--WindowForeground); font: var(--t-ui) var(--prose-font); }
+/* the menu and what is in it, two corners cut off as the app's chosen things are: each cut to shape, its edge drawn on
+   across the cuts (the menu's by its own background; a tile's and a button's by an ::after over it, for a tile's
+   ground is its theme's and a button's changes as it is hovered) */
+#theme-menu { --cut: 12px; --e: var(--Button); --w: 2px; border-radius: 0; background-color: var(--pop-bg); background-image: linear-gradient(225deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0), linear-gradient(45deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0); background-origin: border-box; background-attachment: scroll; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
+:is(#theme-menu :is(.scheme-btn, .tm-reset), .round-btn.dialog-close) { position: relative; border-radius: 0; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
+:is(#theme-menu :is(.scheme-btn, .tm-reset), .round-btn.dialog-close)::after { content: ""; position: absolute; inset: calc(-1 * var(--b, 1px)); pointer-events: none; border: 0 solid var(--e); background-image: linear-gradient(225deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0), linear-gradient(45deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0); background-origin: border-box; }
+#theme-menu .scheme-btn { --cut: 10px; --w: 1px; --e: color-mix(in srgb, var(--card-border, var(--WindowBorder)) 60%, transparent); }
+/* the chosen theme: an edge in the accent inside the tile (a ring outside it would be cut away) */
+#theme-menu .scheme-btn.active { outline: none; }
+#theme-menu .scheme-btn.active::after { --e: var(--HighlightedBackground); --w: 3px; border-width: 3px; }
+#theme-menu .tm-reset { --cut: 7px; --w: 2px; --b: 2px; --e: var(--Button); }
 #theme-menu .tm-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }   /* the title, and the close at the right (as .sm-top) */
 #theme-menu .tm-title { margin: 0; }
 #theme-menu .scheme-grid { margin-bottom: 10px; }
@@ -373,7 +384,7 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
 /* the ten digits as one solid capsule, like the chips beside it: each digit's own pill is the pane's colour, which
    over the code the foot floats on is no pill at all, and the code read between the numbers. Solid, not frosted:
    a blur of the code's bright text behind came out as milky smears wherever there was text, and nothing elsewhere */
-#buffer-tabs:not(.jam-on) .buffer-tabs-list { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; border-radius: var(--r-pill); padding: 0 6px; background: color-mix(in srgb, var(--Background) 90%, transparent); }   /* a box of its own here (elsewhere display: contents, above): the capsule needs one; jam's square pads are frosted each */
+#buffer-tabs:not(.jam-on) .buffer-tabs-list { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px)); padding: 0 6px; background: color-mix(in srgb, var(--Background) 90%, transparent); }   /* a box of its own here (elsewhere display: contents, above): the capsule needs one; jam's square pads are frosted each */
 #buffer-tabs:not(.jam-on) .buffer-tab:not(.active):not(:hover)::before { background: transparent; }   /* one surface: a digit's own pill would be a box in the box; the active buffer alone keeps its accent */
 /* sets have a colour of their own, everywhere they show (the chip, the list, the Share panel's set): the theme's
    second colour, numbers' in the code and native's second swatch, where a buffer has the accent */
@@ -383,7 +394,7 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
 .set-slot, .tempo-slot { display: contents; }   /* the chip's place in the tab row, and the tempo's (buffer-tabs.js): each lays out as one of the row's own */
 /* the set showing, named, before the tabs once there is more than one set: it opens the list of sets (main.js paintSetChip) */
 .set-chip { margin-right: 10px; }   /* the row's two ends: SET and JAM a pair, one size and weight (below) */
-.set-chip[aria-expanded="true"], .set-chip:focus-visible { border-color: var(--set-colour); color: var(--WindowForeground); outline: none; }
+.set-chip[aria-expanded="true"], .set-chip:focus-visible { --edge: var(--set-colour); color: var(--WindowForeground); outline: none; }
 #sets-menu.up { top: auto; bottom: var(--picker-bottom); max-height: calc(100dvh - var(--picker-bottom) - 24px); }   /* opened over its chip */
 /* the sets: each named, how many buffers have code and when it was last used, its first line; rename, and delete for any not showing */
 /* The sets' popover (sets-view.js): views, as a menu that goes deeper does. The list: the set showing, a card in the
@@ -445,12 +456,13 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
 .sv-delete.armed { border-color: var(--danger); background: var(--danger); color: var(--accentContrastText); }
 #sets-menu :is(button, .sv-input):focus-visible { outline: 2px solid var(--set-colour); outline-offset: 1px; }
 .buffer-tab-sep { padding: 0 2px; color: var(--WindowBorder); font: 300 var(--t-small) var(--code-font); pointer-events: none; user-select: none; }
-.buffer-tab { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; flex: 1 1 34px; min-width: 0; padding: 7px 4px; border: none; background: none; color: var(--faintText); font: var(--t-ui)/1 var(--code-font); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: font-size 0.25s ease 0.1s, padding 0.25s ease 0.1s; }
+.buffer-tab { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; flex: 1 1 34px; min-width: 0; padding: 7px 4px; border: none; background: none; color: var(--faintText); font: 700 var(--t-ui)/1 var(--code-font); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: font-size 0.25s ease 0.1s, padding 0.25s ease 0.1s; }
 .buffer-tab.has-code { color: var(--softForeground); }
-.buffer-tab::before { content: ""; position: absolute; z-index: -1; top: 50%; left: 50%; width: 30px; height: 26px; border-radius: var(--r-s); background: var(--PaneBackground); transform: translate(-50%, -50%); transition: width 0.25s ease, height 0.25s ease 0.25s, background 0.15s, border-color 0.12s, transform 0.05s ease-out; }
+.buffer-tab::before { content: ""; position: absolute; z-index: -1; top: 50%; left: 50%; --cut: 7px; width: 30px; height: 26px; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); background: var(--PaneBackground); transform: translate(-50%, -50%); transition: width 0.25s ease, height 0.25s ease 0.25s, background 0.15s, border-color 0.12s, transform 0.05s ease-out; }
 .buffer-tab:active::before { transform: translate(-50%, -50%) scale(0.9); }
 .buffer-tab:focus-visible { outline: none; }
-.buffer-tab:focus-visible::before { outline: 2px solid var(--HighlightedBackground); outline-offset: 1px; }
+.buffer-tab:focus-visible { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }   /* its box is cut to shape, which would cut a ring round it away */
+.buffer-tab:not(.active):focus-visible::before { background: var(--accentTint); }
 .buffer-tab.active, .buffer-tab.active:hover { color: var(--accentContrastText); }
 .buffer-tab.active::before { background: var(--HighlightedBackground); }
 @media (hover: hover) {
@@ -458,16 +470,17 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
   .buffer-tab:not(.active):hover::before { background: var(--accentTint); }
 }
 /* the jam toggle: a quiet pill, filled and glowing when on */
-/* SET and JAM, the row's two ends: one pill, the same size in every layout and state (a width that holds JAM's grid
+/* SET and JAM, the row's two ends: one box, two corners cut off as the metronome's controls are (its edge across each
+   cut drawn as a background in the edge's colour, --edge), the same size in every layout and state (a width that holds JAM's grid
    mark too), the same words' weight; what they say apart is only their colour: SET's the sets', JAM's the accent */
-:is(.set-chip, .jam-toggle, .tempo-chip) { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 64px; height: 26px; margin-block: -3px; padding: 0 8px; border: 1px solid var(--WindowBorder); border-radius: var(--r-pill); background: color-mix(in srgb, var(--Background) 90%, transparent); color: var(--mutedForeground); font: 600 var(--t-label)/1 var(--prose-font); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background 0.18s, color 0.18s, border-color 0.18s; }
+:is(.set-chip, .jam-toggle, .tempo-chip) { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 64px; height: 26px; margin-block: -3px; padding: 0 8px; --edge: var(--WindowBorder); --cut: 7px; border: 1px solid var(--edge); border-radius: 0; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); background-color: color-mix(in srgb, var(--Background) 90%, transparent); background-image: linear-gradient(225deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0), linear-gradient(45deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0); background-position: top right, bottom left; background-size: calc(var(--cut) + 3px) calc(var(--cut) + 3px); background-repeat: no-repeat; background-origin: border-box; color: var(--mutedForeground); font: 600 var(--t-label)/1 var(--prose-font); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background 0.18s, color 0.18s, border-color 0.18s; }
 .jam-toggle { margin-left: 10px; }
 /* A narrow page's tempo, after JAM (main.js tempoChip): the row's pill, as wide as its words, in the metronome's own
    colour and the code's font; filled while the metronome it opens is showing. A wide page has the metronome in view. */
 .tempo-chip { display: none; width: auto; margin-left: 4px; padding: 0 7px; color: var(--HighlightedBackground); font-family: var(--code-font); letter-spacing: -0.02em; text-transform: none; }
 .tempo-chip { gap: 5px; }
 .tempo-chip .tb-icon { flex: none; width: 15px; height: 15px; }
-.tempo-chip[aria-pressed="true"] { border-color: var(--HighlightedBackground); background: var(--HighlightedBackground); color: var(--accentContrastText); }
+.tempo-chip[aria-pressed="true"] { --edge: var(--HighlightedBackground); background-color: var(--HighlightedBackground); color: var(--accentContrastText); }
 /* A plugin's: a buffer armed for its host's transport (buffer-tabs.js). Over each tab an arm light, as a DAW's track
    has: the capsule a grid of two rows, the lights over the numbers, a column for each tab and each bar between. */
 #buffer-tabs.armable:not(.jam-on) .buffer-tabs-list { display: grid; grid-auto-flow: column; grid-template-rows: 14px auto; grid-auto-columns: minmax(0, 1fr) auto; padding-top: 3px; border-radius: var(--r-m); }
@@ -487,21 +500,22 @@ body.reduce-motion #buffer-tabs.host-playing .buffer-arm[aria-pressed="true"]::b
 #buffer-tabs.jam-on .buffer-tab.armed::after { content: ""; position: absolute; top: calc(50% - 20px); right: calc(50% - 20px); width: 7px; height: 7px; border-radius: 50%; background: var(--HighlightedBackground); }
 #buffer-tabs.jam-on .buffer-tab.armed.active::after { background: var(--accentContrastText); }
 /* jam on: the pair in the accent together, framing the pads; the set's list open, a shade brighter */
-:is(.jam-toggle.on, #buffer-tabs.jam-on .set-chip) { border-color: var(--HighlightedBackground); background: var(--HighlightedBackground); color: var(--accentContrastText); }
+:is(.jam-toggle.on, #buffer-tabs.jam-on .set-chip) { --edge: var(--HighlightedBackground); background-color: var(--HighlightedBackground); color: var(--accentContrastText); }
 #buffer-tabs.jam-on .set-chip[aria-expanded="true"] { filter: brightness(1.12); }
 #buffer-tabs.jam-on .set-chip:focus-visible { outline: 2px solid var(--HighlightedBackground); outline-offset: 2px; }   /* the keyboard's ring, outside the fill */
-@media (hover: hover) { :is(#buffer-tabs:not(.jam-on) .set-chip, .jam-toggle:not(.on)):hover { border-color: var(--HoverButton); color: var(--HoverButton); } }   /* the pair's hover, one */
+@media (hover: hover) { :is(#buffer-tabs:not(.jam-on) .set-chip, .jam-toggle:not(.on)):hover { --edge: var(--HoverButton); color: var(--HoverButton); } }   /* the pair's hover, one */
 /* the mode picker: run | show | exec, only while jam is on */
-.jam-modes { display: none; overflow: hidden; border: 1px solid var(--HighlightedBackground); border-radius: var(--r-s); background: color-mix(in srgb, var(--Background) 90%, transparent); }   /* solid, as the chips beside it */
+.jam-modes { --cut: 7px; --edge: var(--HighlightedBackground); display: none; overflow: hidden; border: 1px solid var(--edge); clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); background-color: color-mix(in srgb, var(--Background) 90%, transparent); background-image: linear-gradient(225deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0), linear-gradient(45deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0); background-position: top right, bottom left; background-size: calc(var(--cut) + 3px) calc(var(--cut) + 3px); background-repeat: no-repeat; background-origin: border-box; }   /* solid, as the chips beside it */
 #buffer-tabs.jam-on .jam-modes { display: inline-flex; }
 .jam-mode { min-width: 40px; padding: 5px 8px; border: none; border-right: 1px solid var(--HighlightedBackground); background: none; color: var(--HighlightedBackground); font: 600 var(--t-label)/1 var(--prose-font); letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; }
 .jam-mode:last-child { border-right: none; }
 .jam-mode.on { background: var(--HighlightedBackground); color: var(--accentContrastText); }
 /* jam on: drum pads — big, bordered, the active one filled, a flash on every hit */
-#buffer-tabs.jam-on .buffer-tab { flex: none; width: 58px; padding: 26px 0; color: var(--HighlightedBackground); font: 500 var(--t-heading)/1 var(--code-font); }   /* square pads */
+#buffer-tabs.jam-on .buffer-tab { flex: none; width: 58px; padding: 26px 0; color: var(--HighlightedBackground); font: 700 var(--t-heading)/1 var(--code-font); }   /* square pads */
 #buffer-tabs.jam-on .buffer-tab.active { color: var(--accentContrastText); }
-#buffer-tabs.jam-on .buffer-tab::before { width: min(52px, calc(100% - 6px)); height: auto; aspect-ratio: 1; border: 2px solid var(--HighlightedBackground); border-radius: var(--r-m); background: color-mix(in srgb, var(--Background) 90%, transparent);   /* solid, as the chips: the pad floats on the code */ box-sizing: border-box; }
-#buffer-tabs.jam-on .buffer-tab.active::before { background: var(--HighlightedBackground); }
+/* a pad: two corners cut off, its 2px edge drawn across each cut as a background (the chips' way) */
+#buffer-tabs.jam-on .buffer-tab::before { --cut: 12px; --edge: var(--HighlightedBackground); width: min(52px, calc(100% - 6px)); height: auto; aspect-ratio: 1; border: 2px solid var(--edge); background-color: color-mix(in srgb, var(--Background) 90%, transparent);   /* solid, as the chips: the pad floats on the code */ background-image: linear-gradient(225deg, var(--edge) calc(var(--cut) * 0.7071 + 2px), transparent 0), linear-gradient(45deg, var(--edge) calc(var(--cut) * 0.7071 + 2px), transparent 0); background-position: top right, bottom left; background-size: calc(var(--cut) + 4px) calc(var(--cut) + 4px); background-repeat: no-repeat; background-origin: border-box; box-sizing: border-box; }
+#buffer-tabs.jam-on .buffer-tab.active::before { background-color: var(--HighlightedBackground); }
 #buffer-tabs.jam-on .buffer-tab-sep { display: none; }
 /* jam on: the row a grid, the modes right against the pads, no room between (buffer-tabs.js puts them in the row). Two
    shapes. Jam's row: the modes over the pads, the chip and JAM either side of the pads. Jam's grid (JAM's third step),
@@ -525,8 +539,8 @@ body.reduce-motion #buffer-tabs.host-playing .buffer-arm[aria-pressed="true"]::b
 #buffer-tabs.jam-grid .buffer-tab { width: 72px; padding: 0; aspect-ratio: 1; font-size: var(--t-title); }
 #buffer-tabs.jam-grid .buffer-tab::before { width: 100%; }
 .jam-toggle .jam-grid-glyph { width: 12px; height: 12px; margin-left: 3px; vertical-align: -1px; fill: none; stroke: currentColor; stroke-width: 2.4; }
-@keyframes pad-flash { 0%, 100% { background: var(--HighlightedBackground); } 40% { background: var(--Foreground); } }
-@keyframes pad-flash-outline { 0%, 100% { background: transparent; } 40% { background: var(--HighlightedBackground); } }
+@keyframes pad-flash { 0%, 100% { background-color: var(--HighlightedBackground); } 40% { background-color: var(--Foreground); } }
+@keyframes pad-flash-outline { 0%, 100% { background-color: transparent; } 40% { background-color: var(--HighlightedBackground); } }
 #buffer-tabs.jam-on .buffer-tab.active.tab-tapped::before { animation: pad-flash 0.28s ease-out; }
 #buffer-tabs.jam-on .buffer-tab.tab-tapped:not(.active)::before { animation: pad-flash-outline 0.2s ease-out; }
 @media (prefers-reduced-motion: reduce) { #buffer-tabs.jam-on .buffer-tab.tab-tapped::before { animation: none; } }
@@ -782,7 +796,7 @@ body.kbd-open #info-card { bottom: var(--kbd-h, 250px); }   /* a site page's car
 .info-col > .info-panel { flex: 1 0 auto; }
 .info-panel .plugin-formats { justify-content: center; margin: 0; padding: 0; font-size: var(--t-label); }   /* under its button, on the button's centre line */
 .info-panel .plugin-formats li { margin: 0; }
-.info-panel { display: flex; flex-direction: column; gap: 10px; padding: 14px 18px 16px; border: 1px solid color-mix(in srgb, var(--Foreground) 22%, transparent); border-radius: var(--r-m); }
+.info-panel { --e: color-mix(in srgb, var(--Foreground) 22%, var(--dialog-surface, var(--PaneBackground))); --w: 1px; display: flex; flex-direction: column; gap: 10px; padding: 14px 18px 16px; border: 1px solid var(--e); border-radius: var(--r-m); }   /* its edge solid, not see-through: the edge drawn across a cut (below) lies on it at each end, and two see-through edges laid one on the other would show darker there */
 .info-panel h4 { margin: 0; font: 700 var(--t-heading)/1.2 var(--prose-font); letter-spacing: -0.015em; color: var(--HighlightedBackground); }
 .info-panel strong { font-weight: 700; color: var(--second); }   /* the words to see, in the second colour, as the site's */
 .info-panel p { margin: 0; text-wrap: pretty; font-size: var(--t-ui); line-height: 1.5; color: var(--softForeground); }
@@ -790,7 +804,9 @@ body.kbd-open #info-card { bottom: var(--kbd-h, 250px); }   /* a site page's car
 .info-panel .info-dl { margin-top: auto; }   /* at the panel's foot, however tall its column */
 .info-panel .info-dl > a { flex: 1 0 auto; gap: 4px; padding-inline: 4px; }   /* a little tighter inside: the three platforms share one line where they can */
 .info-dl a { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; padding: 7px 8px; border: 2px solid var(--Button); border-radius: var(--r-m); color: var(--WindowForeground); font-size: var(--t-small); font-weight: 600; text-decoration: none; white-space: nowrap; }
-.info-dl a:hover, .info-dl a:focus-visible { border-color: var(--HoverButton); color: var(--HoverButton); outline: none; }
+/* under the pointer it fills with the hover colour, its words in whichever of black and white reads on that: the hover
+   colour as the words' own, on the card's ground, could not be read in a theme whose hover colour is a light one */
+.info-dl a:hover, .info-dl a:focus-visible { border-color: var(--HoverButton); background: var(--HoverButton); color: var(--hoverContrastText); outline: none; }
 .info-dl .tb-icon { flex: 0 0 18px; width: 18px; height: 18px; color: var(--mutedForeground); }   /* a fixed basis: WebKit shrinks a flex item's svg to nothing otherwise */
 .info-dl a:hover .tb-icon, .info-dl a:focus-visible .tb-icon { color: inherit; }
 .info-dl .info-support .tb-icon { color: var(--HighlightedBackground); }
@@ -865,6 +881,9 @@ body.focus-mode #main { grid-template-columns: 1fr 0 0 !important; grid-template
 .round-btn.dialog-close { flex: none; width: 30px; height: 30px; border: 1.5px solid color-mix(in srgb, var(--Foreground) 55%, transparent); color: var(--Foreground); }
 .round-btn.dialog-close svg { width: 18px; height: 18px; }
 .round-btn.dialog-close:hover, .round-btn.dialog-close:focus-visible { border-color: var(--HighlightedBackground); background: var(--accentTint); color: var(--HighlightedBackground); outline: none; }
+/* cut as the theme menu's things are (above): its edge across each cut in --e, which goes with its border */
+.round-btn.dialog-close { --cut: 7px; --w: 1.5px; --b: 1.5px; --e: color-mix(in srgb, var(--Foreground) 55%, transparent); }
+.round-btn.dialog-close:is(:hover, :focus-visible) { --e: var(--HighlightedBackground); }
 .sc-done { min-width: 5.5em; }
 .sc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 0 22px 10px; }
 .sc-bar[hidden] { display: none; }
@@ -1035,7 +1054,7 @@ canvas[data-sound="off"] { opacity: 0; transition: opacity 3s ease-out; }
 @media (max-width: 760px) { .cm-panels.cm-panels-top { top: 8px; right: 8px; } .sp-find { width: calc(100vw - 32px); } }
 
 /* ── Tooltips (tooltip.js): native's SonicPiToolTip ──
- * A neutral bubble in the divider colour with a caret at the control, the body
+ * A neutral box in the divider colour, two corners cut off, with a caret at the control, the body
  * a little muted under an optional bold title, and the shortcut as a chip —
  * the one spot of theme colour. High contrast: the tooltip palette, a strong border. */
 .sp-tip {
@@ -1046,11 +1065,17 @@ canvas[data-sound="off"] { opacity: 0; transition: opacity 3s ease-out; }
   z-index: 400;
   max-width: 356px;
   padding: 10px 13px;
-  border: 1px solid var(--tip-border);
-  border-radius: var(--r-m);
-  background: var(--tip-bg);
+  /* two corners cut off, as the app's chosen things are: the box cut to shape (with room left above and below it for
+     the caret, which is outside the box), and its border drawn on across each cut by a corner of the background */
+  --tip-cut: 10px; --tip-edge: 1px; --tip-cut-edge: calc(var(--tip-cut) * 0.7071 + var(--tip-edge));
+  --caret: 10px;   /* its width and height; tooltip.js CARET and CUT are this and --tip-cut */
+  border: var(--tip-edge) solid var(--tip-border);
+  border-radius: 0;
+  background-color: var(--tip-bg);
+  background-image: linear-gradient(225deg, var(--tip-border) var(--tip-cut-edge), transparent 0), linear-gradient(45deg, var(--tip-border) var(--tip-cut-edge), transparent 0);
+  background-origin: border-box;
+  clip-path: polygon(0 -13px, calc(100% - var(--tip-cut)) -13px, calc(100% - var(--tip-cut)) 0, 100% var(--tip-cut), 100% calc(100% + 13px), var(--tip-cut) calc(100% + 13px), var(--tip-cut) 100%, 0 calc(100% - var(--tip-cut)));
   color: var(--tip-fg);
-  box-shadow: var(--pop-shadow);
   font: var(--t-small)/1.18 var(--prose-font);
   pointer-events: none;
   opacity: 0;
@@ -1061,7 +1086,7 @@ canvas[data-sound="off"] { opacity: 0; transition: opacity 3s ease-out; }
 .sp-tip-link { display: inline-block; margin-top: 8px; color: var(--HighlightedBackground); font-weight: 700; text-decoration: none; }
 .sp-tip-link:hover, .sp-tip-link:focus-visible { text-decoration: underline; }
 .sp-tip-chip + .sp-tip-link { margin-left: 10px; }
-.sp-tip.high-contrast { --tip-bg: var(--ToolTipBase); --tip-border: var(--tip-fg); border-width: 2px; box-shadow: none; }
+.sp-tip.high-contrast { --tip-bg: var(--ToolTipBase); --tip-border: var(--tip-fg); --tip-edge: 2px; }
 .sp-tip-title { margin-bottom: 5px; font-size: var(--t-ui); font-weight: 700; }   /* a control's name, one step up from the body as native draws it */
 .sp-tip-body { color: color-mix(in srgb, var(--tip-fg) 78%, var(--tip-bg)); white-space: pre-line; }
 .sp-tip.high-contrast .sp-tip-body { color: var(--tip-fg); }
@@ -1077,24 +1102,24 @@ canvas[data-sound="off"] { opacity: 0; transition: opacity 3s ease-out; }
   white-space: nowrap;
 }
 .sp-tip.high-contrast .sp-tip-chip { border-color: var(--tip-fg); color: var(--tip-fg); }
-/* the caret: a square turned through 45°, clipped to its outer half — and a little past the
-   diagonal, so it paints over the bubble's border where the two meet and reads as one shape */
-.sp-tip::before {
+/* the caret: one side straight up from the bubble to the point, the other the app's 45 degree slant back down to it
+   (never the slant's mirror). ::before is the edge's colour, ::after the ground over it, the same triangle moved in
+   by the edge's width, so it also covers the bubble's edge under the caret and the two read as one shape */
+.sp-tip::before, .sp-tip::after {
   content: "";
   position: absolute;
-  left: calc(var(--caret-x, 20px) - 7px);
-  top: -7px;
-  width: 12px;
-  height: 12px;
-  border-top: 1px solid var(--tip-border);   /* two sides of a square, turned: the caret */
-  border-left: 1px solid var(--tip-border);
-  background: var(--tip-bg);
-  transform: rotate(45deg);
-  transform-origin: 50% 50%;
-  clip-path: polygon(-2px -2px, calc(100% + 6px) -2px, -2px calc(100% + 6px));
+  left: calc(var(--caret-x, 20px) - var(--tip-edge));
+  top: calc(-1 * var(--caret) - var(--tip-edge));
+  width: var(--caret);
+  height: var(--caret);
+  background: var(--tip-border);
+  clip-path: polygon(0 0, 100% 100%, 0 100%);
 }
-.sp-tip.above::before { top: auto; bottom: -7px; transform: rotate(225deg); }
-.sp-tip.high-contrast::before { border-width: 2px; }
+.sp-tip::after { background: var(--tip-bg); translate: var(--tip-edge) calc(var(--tip-edge) * 2.414); }
+/* above its control, the caret under the box. Two selectors, not .above:is(::before, ::after): :is() takes no
+   pseudo-elements, and a browser drops such a rule whole, the caret left on top pointing away from the control */
+.sp-tip.above::before, .sp-tip.above::after { top: auto; bottom: calc(-1 * var(--caret) - var(--tip-edge)); left: calc(var(--caret-x, 20px) - var(--caret) + var(--tip-edge)); clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.sp-tip.above::after { translate: calc(-1 * var(--tip-edge)) calc(var(--tip-edge) * -2.414); }
 
 /* The editor's own toolbar, floating top right as native's does */
 .sp-edit-toolbar {
@@ -1422,7 +1447,10 @@ body[data-drawer="docs"] #drawer, body[data-drawer="quickstart"] #drawer, body[d
    the pane's background, each tab on the theme's Tab colour; the glyph 65% of the side, a tabler 2px round stroke in TabText; the selected
    tab filled with TabSelected, its glyph in the contrasting text */
 #drawer-rail { display: flex; flex-direction: column; justify-content: flex-start; flex-shrink: 0; width: 34px; background: var(--PaneBackground); }
-#drawer-rail button { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: none; background: var(--Tab); color: var(--TabText); cursor: pointer; }
+/* the tabs hang from the divider over them: its colour in every theme, their glyphs in the text's, and under the last a
+   tail with its bottom left corner cut off, as the app's chosen things are */
+#drawer-rail button { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: none; background: var(--WindowBorder); color: color-mix(in srgb, var(--Foreground) 80%, var(--WindowBorder)); cursor: pointer; }
+#drawer-rail::after { content: ""; flex: none; height: 12px; background: var(--WindowBorder); clip-path: polygon(0 0, 100% 0, 100% 100%, 12px 100%); }
 #drawer-rail svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }   /* the glyph a little over half the tab's side */
 #drawer-rail button.on { background: var(--TabSelected); color: var(--tabSelectedText); }
 /* the help panel full size (main.js setPanelFull): the code's room is the panel's; up has nowhere further to go */
@@ -1451,7 +1479,9 @@ body[data-drawer="debug"] #debug-pane { display: flex; flex-direction: column; g
    wrapped when its number grew made its panel a line taller and moved every panel below it */
 clockwork-metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
 clockwork-metrics[hidden] { display: none; }
-.ssm-panel { padding: 8px 10px 10px; border: 1px solid var(--WindowBorder); border-radius: var(--r-m); background: var(--surface1); font: var(--t-small) var(--prose-font); color: var(--Foreground); }
+/* a panel has two corners cut off, as the app's chosen things are: cut to shape, its border drawn on across each cut
+   by a corner of the background */
+.ssm-panel { --cut: 10px; --cut-edge: calc(var(--cut) * 0.7071 + 1px); padding: 8px 10px 10px; border: 1px solid var(--WindowBorder); border-radius: 0; background-color: var(--surface1); background-image: linear-gradient(225deg, var(--WindowBorder) var(--cut-edge), transparent 0), linear-gradient(45deg, var(--WindowBorder) var(--cut-edge), transparent 0); background-origin: border-box; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); font: var(--t-small) var(--prose-font); color: var(--Foreground); }
 .ssm-title { margin: 0 0 6px; color: var(--HighlightedBackground); font: 700 var(--t-label) var(--prose-font); letter-spacing: 0.1em; text-transform: uppercase; }
 .ssm-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; white-space: nowrap; }
 .ssm-label { color: var(--softForeground); }
@@ -1465,7 +1495,7 @@ clockwork-metrics[hidden] { display: none; }
 .ssm-bar { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
 .ssm-bar-label, .ssm-bar-value { width: 24px; color: var(--mutedForeground); font: var(--t-label) var(--code-font, ui-monospace, monospace); }
 .ssm-bar-value { width: 30px; text-align: right; }
-.ssm-bar-track { position: relative; flex: 1; height: 4px; overflow: hidden; border-radius: var(--r-pill); background: var(--surface3); }
+.ssm-bar-track { position: relative; flex: 1; height: 4px; overflow: hidden; border-radius: 0; background: var(--surface3); }
 .ssm-bar-fill { height: 100%; background: var(--HighlightedBackground); transition: width 0.3s; }
 .ssm-bar-peak { position: absolute; top: 0; left: 0; width: 2px; height: 100%; background: var(--WindowForeground); }
 body[data-drawer="logs"] #logs-pane { display: flex; }
@@ -1932,8 +1962,8 @@ body.reduce-motion :is(.dial, .choice).pg-in { animation: none; }
 .pg-choices { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 6px; width: 0; min-width: 100%; }   /* the choices under the dials (docs.js choice), as wide as the dials make the group and no wider: their chips wrap */
 .pg-group:not(:has(.pg-dials)) .pg-choices { width: auto; }
 /* a card's choice: the switch, its values as the code says them, wrapping where there are many (so its corners are a card's, not a pill's) */
-.choice .seg { flex-wrap: wrap; justify-content: center; border-radius: var(--r-m); }
-.choice .seg button { min-width: 0; padding: 2px 8px; border-radius: var(--r-s); font: 600 var(--t-small) var(--code-font); letter-spacing: 0; text-transform: none; }
+.choice .seg { flex-wrap: wrap; justify-content: center; }
+.choice .seg button { min-width: 0; padding: 2px 8px; font: 600 var(--t-small) var(--code-font); letter-spacing: 0; text-transform: none; }
 .choice .dial-label { text-align: center; }
 /* the chips beside what they set, not under a line of their own: the label leads, they wrap after it */
 .pg-face.pg-fx .choice:not(.choice-toggle) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; }
@@ -2028,6 +2058,23 @@ body.reduce-motion .sp-mini-btn.loading::after { animation: qs-busy-show 0.2s ea
 .sp-piano { touch-action: none; user-select: none; -webkit-user-select: none; }   /* a finger drawn across the keys plays them, not scrolls */
 .sp-key-label { position: absolute; bottom: 2px; left: 0; right: 0; font: var(--t-label) var(--code-font); color: #555; text-align: center; pointer-events: none; }
 .sp-key-black .sp-key-label { color: #bbb; bottom: 3px; }
+/* The completion box and its docs pane are one shape with two corners cut off, as the app's chosen things are: its top
+   right and its bottom left. Which of the two has which corner goes by where the pane is (beside the list, under it,
+   over it, or inside it on a small screen): --tr and --bl are a corner's cut, 0 for a corner the other has. The pane
+   is the list's child but lies outside its box, so the list is cut by a shape that takes only its own two corners
+   away and leaves everything else, the pane too. Each has its edge drawn on across its cuts by a pseudo-element over it (the
+   pane's is its ::before: its ::after is its resize grip). */
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete, .cm-editor .cm-tooltip.cm-tooltip-autocomplete > .cm-completionInfo { --tr: 12px; --bl: 12px; border-radius: 0 !important; }
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul { border-radius: 0 !important; }
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete:has(> :is(.cm-completionInfo-right, .sp-cinfo-over)) { --tr: 0px; }
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete:has(> :is(.cm-completionInfo-left, .sp-cinfo-under)) { --bl: 0px; }
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > .cm-completionInfo:is(.cm-completionInfo-right, .sp-cinfo-over) { --bl: 0px; }
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > .cm-completionInfo:is(.cm-completionInfo-left, .sp-cinfo-under) { --tr: 0px; }
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete:has(> .sp-cinfo-inline) { --tr: 12px; --bl: 12px; }
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > .cm-completionInfo.sp-cinfo-inline { --tr: 0px; --bl: 0px; }
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete { clip-path: polygon(evenodd, -4000px -4000px, 4000px -4000px, 4000px 4000px, -4000px 4000px, -4000px -4000px, 0 calc(100% - var(--bl)), var(--bl) 100%, 0 100%, 0 calc(100% - var(--bl)), -4000px -4000px, calc(100% - var(--tr)) 0, 100% var(--tr), 100% 0, calc(100% - var(--tr)) 0, -4000px -4000px); }
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > .cm-completionInfo { clip-path: polygon(0 0, calc(100% - var(--tr)) 0, 100% var(--tr), 100% 100%, var(--bl) 100%, 0 calc(100% - var(--bl))); }
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete::after, .cm-editor .cm-tooltip.cm-tooltip-autocomplete > .cm-completionInfo::before { content: ""; position: absolute; inset: -2px; z-index: 3; pointer-events: none; background: linear-gradient(225deg, var(--Button) calc(var(--tr) * 0.7071 + 2px), transparent 0) top right / 50% 50% no-repeat, linear-gradient(45deg, var(--Button) calc(var(--bl) * 0.7071 + 2px), transparent 0) bottom left / 50% 50% no-repeat; }
 /* the instrument page's keyboard, in the theme's colours as native's is (theme.js keyWhite …, TutPiano) */
 .sp-piano-large { height: var(--key-h, 78px); margin: 0; }
 .sp-piano-large .sp-key-white { height: var(--key-h, 78px); background: var(--keyWhite); border-color: var(--keyEdge); }
@@ -2044,6 +2091,9 @@ body.reduce-motion .sp-mini-btn.loading::after { animation: qs-busy-show 0.2s ea
 body.info-open > .cm-tooltip, body.info-open #main .cm-tooltip, :host([data-page~="info-open"]) .cm-tooltip { display: none !important; }   /* the editor's popups stay under the site's pages */
 body:is(.dialog-open, .audio-paused) .cm-tooltip, :host(:is([data-page~="dialog-open"], [data-page~="audio-paused"])) .cm-tooltip { display: none !important; }   /* and under the dialogs (main.js showDialog), and the card that asks for a tap to resume the sound (resumeCard) */
 .cm-tooltip { background: var(--pop-bg) !important; color: var(--Foreground); border: var(--pop-border) !important; border-radius: var(--r-m); box-shadow: var(--pop-shadow); }
+/* every other popup of the editor's (a number's slider, a word's docs): two corners cut off, its edge drawn on across
+   the cuts, as the completion box is */
+.cm-tooltip:not(.cm-tooltip-autocomplete, .cm-completionInfo) { --cut: 8px; border-radius: 0; background-image: linear-gradient(225deg, var(--Button) calc(var(--cut) * 0.7071 + 2px), transparent 0), linear-gradient(45deg, var(--Button) calc(var(--cut) * 0.7071 + 2px), transparent 0) !important; background-origin: border-box !important; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
 /* the completion box frosted, as the site's strip and lists are: the code shows faintly through, blurred */
 .cm-editor .cm-tooltip.cm-tooltip-autocomplete { background: transparent !important; }   /* the frost is its halves' own: a frosted box inside a frosted box blurs nothing */
 .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul, .cm-editor .cm-tooltip.cm-tooltip-autocomplete > .cm-completionInfo, .cm-editor .cm-tooltip.cm-tooltip-autocomplete > .sp-cpiano { background: color-mix(in srgb, var(--Background) 86%, transparent) !important; -webkit-backdrop-filter: blur(24px) saturate(1.2); backdrop-filter: blur(24px) saturate(1.2); }
@@ -2187,8 +2237,8 @@ li[aria-selected] .cm-completionDetail { color: inherit; opacity: 0.8; }
 .sp-ac-title { flex: 1 1 0; min-width: 0; overflow: hidden; contain: inline-size; color: var(--HighlightedBackground); font: italic 400 max(var(--t-small), calc(0.65 * var(--editor-font-size, 18px)))/1.3 var(--prose-font); white-space: nowrap; text-overflow: ellipsis; }
 .cm-editor[data-ac="small"] .sp-ac-foot { order: 10; padding: 4px 5px 4px 8px; border-top: 1px solid var(--WindowBorder); border-bottom: none; }   /* last, whatever CodeMirror adds after it; the summary in line with the rows' badges (their 8px) */
 /* the switch: a track, its two halves the same width, and a thumb that slides under the chosen one */
-.sp-ac-switch { position: relative; flex: none; display: grid; grid-template-columns: 1fr 1fr; padding: 2px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--Foreground) 12%, transparent); }
-.sp-ac-switch i { position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc(50% - 2px); border-radius: var(--r-pill); background: var(--HighlightedBackground); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); transition: transform 0.26s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.sp-ac-switch { position: relative; flex: none; display: grid; grid-template-columns: 1fr 1fr; padding: 2px; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px)); background: color-mix(in srgb, var(--Foreground) 12%, transparent); }
+.sp-ac-switch i { position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc(50% - 2px); clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px)); background: var(--HighlightedBackground); transition: transform 0.26s cubic-bezier(0.3, 1.4, 0.5, 1); }
 .sp-ac-docs .sp-ac-switch i { transform: translateX(100%); }
 .sp-ac-switch button { position: relative; z-index: 1; min-width: 44px; padding: 3px 10px; border: none; background: none; color: color-mix(in srgb, var(--Foreground) 72%, transparent); font: 700 var(--t-label)/1.4 var(--prose-font); letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; transition: color 0.2s; }
 .sp-ac-switch button[aria-pressed="true"] { color: var(--accentContrastText); }
@@ -2401,7 +2451,7 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   body.kbd-open #editor-foot { display: none; }
   #buffer-tabs, .buffer-tabs-row { width: 100%; }
   .buffer-tab { flex: 1 1 20px; padding: 10px 0; font-size: var(--t-ui); }   /* a width to start from: the ten on the line under the break, not one squeezed beside it */
-  .buffer-tab::before { width: min(26px, 100%); height: 24px; }
+  .buffer-tab::before { --cut: 5px; width: min(26px, 100%); height: 24px; }
   .buffer-tab-sep { flex: none; padding: 0; }
   .jam-toggle { margin-left: 6px; }
   /* the set and JAM either side of the buffers, all on one line: a line saved under the code (jam's layouts, below,
