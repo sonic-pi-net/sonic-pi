@@ -110,11 +110,16 @@ const caretLead = layer({
     const top = Math.round(block.top + view.documentPadding.top), caret = x(at);
     if (LEAD_LOOK === "d") {
       // the line's code, boxed as a lit line's is (flash-fade.js: 11px off the code each side, 3px inside the line's
-      // top and bottom), and reaching to the caret where that is past the code
+      // top and bottom), and reaching to the caret where that is past the code. The place given is the box's inside,
+      // 2px in from that: its edge is drawn outwards from there (style.css), so its width leaves the code's room, and
+      // over a lit line it covers the lit shape's edge, corners and all, with none of it showing inside or out. The
+      // caret is measured by the character before it: at a header's end, after it comes the loop scope's widget, whose
+      // margin the caret's own side would count.
       const line = view.state.doc.lineAt(sel.head), span = codeSpan(line.text);
+      const before = sel.head > line.from ? view.coordsAtPos(sel.head, -1) : null, here = before ? x(before) : caret;
       const a = span && view.coordsAtPos(line.from + span[0], 1), z = span && view.coordsAtPos(line.from + span[1], -1);
-      const from = Math.min(caret, a ? x(a) : caret), to = Math.max(caret + 3, z ? x(z) : caret);
-      return [new CaretLead(Math.round(from) - 11, top + 3, Math.round(to - from) + 22, Math.round(block.height) - 6)];
+      const from = Math.min(here, a ? x(a) : here), to = Math.max(here, z ? x(z) : here);
+      return [new CaretLead(Math.round(from) - 9, top + 5, Math.round(to - from) + 18, Math.round(block.height) - 10)];
     }
     const left = (code.left - box.left) / view.scaleX + view.scrollDOM.scrollLeft;
     return [new CaretLead(Math.round(left), top, Math.max(0, Math.round(caret - left) + 3), Math.round(block.height))];   // 3: the caret's own width (.cm-cursor)
@@ -924,8 +929,8 @@ export function createEditor(mount, { api, hooks, workspace }) {
     // go: a set among the files opens as a set, a Sonic Pi link (#code=) opens as the link does (./drop-preview.js)
     dropPreview(hooks),
     kicks.extension,   // Run's flash on the code (run-kick.js), under the line flashes' washes
-    fades.washes,   // listed before the selection, so laid over it (CodeMirror's layers stack as they are listed)
-    caretLead,
+    caretLead,   // over the lit shapes: its edge covers a lit line's (CodeMirror's layers stack as they are listed)
+    fades.washes,   // listed before the selection, so laid over it
     indentGuides,   // after the lit shapes' layer, so under it: a lit block's line covers its guide
     selectionShapes({ outlines: (view, o) => fades.outlines(view, o), changed: (u) => fades.shapesChanged(u) }),   // the selection as shapes (selection-shapes.js), under the lit shapes
     drawSelection(),   // the caret, and the browser's own selection kept hidden: its rectangles are not shown (style.css)
