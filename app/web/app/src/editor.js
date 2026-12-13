@@ -258,12 +258,11 @@ const errorLineField = StateField.define({
 const errorGutter = new (class extends GutterMarker { elementClass = "cm-sp-error-gutter"; })();
 
 // ── Live: the lines a sound came from ────────────────────────────────────
-// Each lit behind its code, a dot by its number, or both, as native's code flash and gutter flash (./flash.js): a flash
-// on a line already lit holds it on from then, and one with other settings lights it again with them (lit-lines.js).
-// A lit line's wash and dot fade after each of its sounds, without this field (flash-fade.js): it hears only of a
-// line lighting and going out. The line numbers mark a line with a dot (sp-flash-dot); flash-fade.js draws it.
+// Each lit behind its code, as native's code flash (./flash.js): a flash on a line already lit holds it on from then
+// (lit-lines.js). A lit line's wash fades after each of its sounds, without this field (flash-fade.js): it hears only
+// of a line lighting and going out.
 
-export const addFlash = StateEffect.define();   // { line, id, wash, dot }
+export const addFlash = StateEffect.define();   // { line, id }
 export const dropFlash = StateEffect.define();  // { line, id }: the line goes out, unless a later flash lit it again
 
 export const flashField = StateField.define({
@@ -278,20 +277,12 @@ export const flashField = StateField.define({
       else if (e.is(dropFlash) && lines.get(e.value.line)?.id === e.value.id) { edit(); lines.delete(e.value.line); }
     }
     if (!changed) return value;
-    const doc = tr.state.doc, dots = [], lit = [];
-    for (const [n, { dot, wash }] of lines) {
-      if (n < 1 || n > doc.lines) continue;
-      if (dot) dots.push(flashDot.range(doc.line(n).from));
-      if (wash) lit.push(litLine.range(doc.line(n).from));
-    }
-    return { lines, dots: RangeSet.of(dots, true), lit: Decoration.set(lit, true) };
+    const doc = tr.state.doc, lit = [];
+    for (const n of lines.keys()) if (n >= 1 && n <= doc.lines) lit.push(litLine.range(doc.line(n).from));
+    return { lines, lit: Decoration.set(lit, true) };
   },
-  provide: (f) => [
-    gutterLineClass.from(f, (value) => value.dots ?? RangeSet.empty),
-    EditorView.decorations.from(f, (value) => value.lit ?? Decoration.none),   // a washed line's code in its lit colours (style.css .sp-lit)
-  ],
+  provide: (f) => EditorView.decorations.from(f, (value) => value.lit ?? Decoration.none),   // a lit line's code in its lit colours (style.css .sp-lit)
 });
-const flashDot = new (class extends GutterMarker { elementClass = "sp-flash-dot"; })();
 const litLine = Decoration.line({ class: "sp-lit" });
 
 // ── Looks: the element a list last gave, lit where the list is written ────
@@ -860,15 +851,14 @@ export function createEditor(mount, { api, hooks, workspace }) {
     return at == null ? null : view.state.doc.lineAt(at).number;
   };
 
-  // each lit line's wash and dot, fading after its sound (flash-fade.js)
+  // each lit line's wash, fading after its sound (flash-fade.js)
   let fadeMs = FLASH_FADE.ms;   // Flash fade: a hit's fade, from as it sounds to gone
   const fades = flashFade({ lit: (state) => state.field(flashField).lines, still, fadeMs: () => fadeMs, litLines });
   let runFlash = { border: true, glow: false, plain: false };   // Flash border on run, Flash glow on run, Bright flash on run (off: plain)
   const kicks = runKick({ active: (state) => state.field(kickField), look: () => runFlash, outlines: (view) => fades.outlines(view), changed: (u) => fades.shapesChanged(u) });   // Run's flash on the code (run-kick.js)
-  // lines -> what lit each ("sound", "control", "midi", "osc", "block": its dot's colour)
   const lookLit = new Map();   // a light (a list's) -> the place it is on (lookAt)
-  const flash = (lines, options) => {
-    for (const n of lines.keys()) litLines.flash(n, options);
+  const flash = (lines) => {
+    for (const n of lines.keys()) litLines.flash(n);
     if (fades.hit(lines, performance.now())) view.dispatch({ effects: fades.regroup.of(null) });   // lines that sounded apart: a shape each
   };
 
@@ -937,7 +927,6 @@ export function createEditor(mount, { api, hooks, workspace }) {
     loopScopePlugin(hooks),
     waitField,
     lineNumbers(),
-    fades.dots,   // after the line numbers: each mark is set from their right edge (flash-fade.js)
     caretLine,
     highlightActiveLineGutter(),
     search({ createPanel: findPanel, top: true }),
@@ -1220,7 +1209,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
       const first = here ? line.number : line.number + 1, count = body.split("\n").length;
       view.dispatch({ changes: change, selection: { anchor: here ? pos + body.length + 1 : line.to + 1 + body.length }, scrollIntoView: true, userEvent: "input" });
       view.focus();
-      flash(new Map(Array.from({ length: count }, (_, i) => [first + i, "sound"])), { wash: true, dot: false });
+      flash(new Map(Array.from({ length: count }, (_, i) => [first + i, "sound"])));
     },
     /** The error's line lit, and where on it (from, to: columns) underlined; the view goes to it. */
     markError(line, from, to) {
@@ -1263,31 +1252,31 @@ export function createEditor(mount, { api, hooks, workspace }) {
       view.dispatch({ effects: kickCode.of(id) });
       flashTimer = setTimeout(() => { view.dom.classList.remove("sp-run-flash"); view.dispatch({ effects: dropKick.of(id) }); }, kicks.ms());
     },
-    /** A line flashes, as native's code flash (./flash.js): its code washed, a dot by its number, or both, fading
-     *  together after the hit (flashField). */
-    flashLine(line, { wash = true, dot = false, by = "sound" } = {}) { flash(new Map([[line, by]]), { wash, dot }); },
-    /** Lines that sounded at one moment (main.js flashLine), line -> what lit it: lit together and fading as one. */
-    flashLines(lines, { wash = true, dot = false } = {}, ran = null) {
+    /** A line flashes, as native's code flash (./flash.js): its code washed, fading after the hit (flashField). */
+    flashLine(line, by = "sound") { flash(new Map([[line, by]])); },
+    /** Lines that sounded at one moment (main.js flashLine), line -> what lit it: lit together and fading as one.
+     *  `ran`: the run they are from, so lines moved by an edit since are followed (lineNow). */
+    flashLines(lines, ran = null) {
       const run = ran != null ? runs.find((r) => r.id === ran && r.key === keyOf()) : null;
       if (run && !run.changes.empty) {   // its lines where they are now (lineNow), the first kind kept where two meet
         const now = new Map();
         for (const [n, by] of lines) { const m = lineNow(run, n); if (m != null && !now.has(m)) now.set(m, by); }
         lines = now;
       }
-      if (lines.size) flash(lines, { wash, dot });
+      if (lines.size) flash(lines);
     },
     /** The lines to keep lit between their flashes: what each started is still going (main.js paintHeld,
      *  alive-lines.js). `entries`: all of them, each time, [{ ran, line, by }], a line as its run's code had it; a
      *  block's header brings the line its block ends on. Lines newly held light, without a flash; lines no longer
      *  held fade out. */
-    setHeld(entries, { wash = true, dot = false } = {}) {
+    setHeld(entries) {
       const lines = new Map();
       for (const { ran, line, by } of entries) {
         const run = ran != null ? runs.find((r) => r.id === ran && r.key === keyOf()) : null;
         const n = run && !run.changes.empty ? lineNow(run, line) : line;
         if (n != null && !lines.has(n)) lines.set(n, by);
       }
-      fades.keep(lines, view.state.doc, { wash, dot });   // a card's are kept by the same (ui/card.js)
+      fades.keep(lines, view.state.doc);   // a card's are kept by the same (ui/card.js)
     },
     /** An element a written list gave (main.js lookAt), lit where it is written in the code as it ran, followed to
      *  where that is now. `look`: the record's places (look-spans.js lookSpan). */

@@ -222,12 +222,12 @@ const codeStillness = async (pg, act = async () => {}) => {
 const flashQuiet = (pg) => pg.waitForFunction(() => {
   const root = document.querySelector("#editor-mount").shadowRoot;
   return !document.body.classList.contains("sounding") && window.sonicPi.flashesWaiting === 0
-    && !root.querySelector(".sp-flash-wash, .sp-flash-dot-mark");
+    && !root.querySelector(".sp-flash-wash");
 }, null, { timeout: HANG }).catch(timedOut);
 // The lines lit as a program plays, watched for `moments` of them, not for an amount of time. A moment is the lines a
 // thread lit at one virtual time (a loop's header, its sound and its end): main.js flashLine gives them to the editor
 // in one call (editor.js flashLines), or to a card's deck (quickstart.js flashLines). Two frames after each moment,
-// once it has been drawn, what is lit is read: the lines lit (`moments`, one entry each), every line lit or dotted,
+// once it has been drawn, what is lit is read: the lines lit (`moments`, one entry each), every line lit,
 // and whether each lit shape lies round just its lines' code (flash-fade.js: it stands PAD_X off the code at each
 // side, scaled with the line, so its indent and the room past its end are left unlit), and whether its code is in its
 // lit colours (`inked`: the editor's line has its sp-lit class, a card's code is in the sp-lit highlight); on a card,
@@ -257,7 +257,7 @@ const flashWatch = (pg, where, { moments = 3, sounds = 0 } = {}) => pg.evaluate(
     }
     return set === 3 ? r.getBoundingClientRect() : null;
   };
-  const lit = [], washed = new Set(), dotted = new Set(), holds = new Set();
+  const lit = [], washed = new Set(), holds = new Set();
   let hugs = true, inked = true, count = 0, queued = false, done = false;
   const litText = () => [...(CSS.highlights?.get("sp-lit") ?? [])];
   // what is lit now: each shape's lines (the lines it is round, and a block's end, where its bottom is), each shape
@@ -280,7 +280,6 @@ const flashWatch = (pg, where, { moments = 3, sounds = 0 } = {}) => pg.evaluate(
         if (codes.length !== lines.length || Math.abs(r.left - (left - off)) > 3 || Math.abs(r.right - (right + off)) > 3) hugs = false;
         for (const n of lines) if (rows[n - 1]) now.set(n, rows[n - 1]);
       }
-      if (editor) for (const d of s.querySelectorAll(".sp-flash-dot-mark")) dotted.add(Number(d.dataset.line));
     }
     for (const [line, row] of now) {
       washed.add(line);
@@ -294,7 +293,7 @@ const flashWatch = (pg, where, { moments = 3, sounds = 0 } = {}) => pg.evaluate(
     done = true;
     clearTimeout(guard);
     unhook();
-    resolve({ moments: lit, washed: sorted(washed), dotted: sorted(dotted), hugs, inked, ...(!editor && { holds: sorted(holds) }), ...(sounds && { queued }), ...(hung && { hung }) });
+    resolve({ moments: lit, washed: sorted(washed), hugs, inked, ...(!editor && { holds: sorted(holds) }), ...(sounds && { queued }), ...(hung && { hung }) });
   };
   const guard = setTimeout(() => finish(true), hang);
   const drawn = (then) => requestAnimationFrame(() => requestAnimationFrame(then));
@@ -2214,63 +2213,45 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     });
     check("Clear empties the log and the cues", paneCleared.every((c) => c.rows === 0 && c.empty), JSON.stringify(paneCleared));
     await setCode(paneCodeWas);
-    // native's three flash settings, the web's too (settingswidget.cpp; main.js flashPrefs): Flash code off lights no
-    // line, Flash gutter on puts a dot by each line that sounds, Flash Brightness at 100% washes in the accent itself
+    // native's flash settings, the web's too (settingswidget.cpp; main.js flashPrefs)
     const prefsShut = await openPrefs(page);
     const prefSwitch = (words) => page.locator("#prefs-pane button.switch", { hasText: words });
     const brightness = page.locator('#prefs-pane input[aria-label="Flash brightness"]');
     const setBrightness = (v) => brightness.evaluate((i, v) => { i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); }, v);
-    const hasFlashPrefs = (await prefSwitch("Flash code on sound trigger").count()) === 1 && (await prefSwitch("Flash gutter on sound trigger").count()) === 1 && (await brightness.count()) === 1;
-    let codeOff = null, dots = null, wash = null;
-    // a switch set as asked, whatever it was (Flash gutter is on by default, Flash code too), and what it was
-    const turn = async (words, on) => { const s = prefSwitch(words), was = (await s.getAttribute("aria-checked")) === "true"; if (was !== on) await s.click(); return was; };
-    // A loop that goes round every 20 ms flashes its header and its end (lines 1 and 5) again before either has gone
-    // out, so both stay lit for as long as it plays. Flash code switched off and Flash gutter switched on while it
-    // plays must change those two lines: lit-lines.js lights a line again when a flash has other settings than the
-    // ones the line is lit with.
-    // It starts from Flash code on and Flash gutter off, set here whatever they were (the gutter is on by default),
-    // and switches once both lines are lit with a wash and no dot: the dots that then come to lines 1 and 5 can only
-    // be from flashes with the new settings, so they show both lines have been lit again.
-    let relit = null;
+    const codeSwitch = prefSwitch("Flash code on sound trigger");
+    const hasFlashPrefs = (await codeSwitch.count()) === 1 && (await brightness.count()) === 1;
+    // Flash code off, as native's: switched off as a loop plays, the lines the loop keeps lit go out (main.js paintHeld
+    // lets go of them) and no more light (flashLine). Once nothing is lit and no flash waits, the loop's next SOUNDS
+    // sounds light no line and queue no flash. Switched on again, its next three times round light its header, its
+    // sound and its end, so the watch is seen to see them. It starts from Flash code on, whatever it was, and is left
+    // as it was.
+    let codeOff = null, codeOn = null;
     if (hasFlashPrefs) {
-      const codeWas = await turn("Flash code on sound trigger", true), gutterWas = await turn("Flash gutter on sound trigger", false);
+      const codeWas = (await codeSwitch.getAttribute("aria-checked")) === "true";
+      if (!codeWas) await codeSwitch.click();
       await flashQuiet(page);
-      await setCode("live_loop :fill do\n  cue :fill, tick\n  puts look\n  sleep 0.02\nend");
+      await setCode("live_loop :off do\n  play 60, release: 0.05\n  sleep 0.25\nend");
       await page.click("#btn-run");
-      await page.waitForFunction(() => {
-        const washed = !!document.querySelector("#editor-mount").shadowRoot.querySelector(".sp-flash-wash");
-        return washed && !document.querySelector("#editor-mount").shadowRoot.querySelector(".cm-lineNumbers .cm-gutterElement.sp-flash-dot");
-      }, null, { timeout: HANG }).catch(timedOut);
-      await turn("Flash code on sound trigger", false);
-      await turn("Flash gutter on sound trigger", true);
-      // two times round with the new settings, each read once drawn (flashWatch): every flash from here has them
-      // (main.js flashLine reads them as it lights its lines)
-      const after = await flashWatch(page, "editor", { moments: 2 });
-      relit = { dots: after.dotted.join(), washed: after.washed, ...(after.hung && { hung: true }) };
+      await page.waitForFunction(() => !!document.querySelector("#editor-mount").shadowRoot.querySelector(".sp-flash-wash"), null, { timeout: HANG }).catch(timedOut);
+      await codeSwitch.click();
+      await page.waitForFunction(() => window.sonicPi.flashesWaiting === 0 && !document.querySelector("#editor-mount").shadowRoot.querySelector(".sp-flash-wash"), null, { timeout: HANG }).catch(timedOut);
+      codeOff = await flashWatch(page, "editor", { sounds: SOUNDS });
+      await codeSwitch.click();
+      codeOn = await flashWatch(page, "editor");
       await page.click("#btn-stop");
-      await turn("Flash code on sound trigger", codeWas);   // back as they were before this check
-      await turn("Flash gutter on sound trigger", gutterWas);
-      await page.evaluate(() => { for (const id of ["log-clear", "cue-clear"]) document.getElementById(id).click(); });
+      if (!codeWas) await codeSwitch.click();
       await setCode(paneCodeWas);
     }
-    check("a Flash setting changed while a fast loop plays reaches the lines it keeps lit", hasFlashPrefs && relit.dots === "1,5" && relit.washed.length === 0, JSON.stringify(relit));
+    check("Flash code, as native's: switched off as a loop plays, the lines it keeps lit go out and its next sounds light none; switched on again, they light",
+      !prefsShut && hasFlashPrefs && !codeOff?.hung && !codeOff?.queued && codeOff?.washed.length === 0 && litAsNative(codeOn, 4), JSON.stringify({ prefsShut, hasFlashPrefs, codeOff, codeOn }));
+    // Flash Brightness at 100%, as native's: a sound's wash is the accent itself (theme.js --flashWash)
+    let wash = null;
     if (hasFlashPrefs) {
-      const codeWas = await turn("Flash code on sound trigger", false), gutterWas = await turn("Flash gutter on sound trigger", true);
       await setBrightness(100);
       wash = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--flashWash").trim());
-      // Lines 1, 2 and 5 flash together as the loop goes round, watched once the loop stopped above has no flash
-      // still to come
-      await flashQuiet(page);
-      await page.click("#btn-run");
-      codeOff = await flashWatch(page, "editor");
-      dots = codeOff.dotted.join();
-      await page.click("#btn-stop");
-      await turn("Flash code on sound trigger", codeWas);   // back as they were
-      await turn("Flash gutter on sound trigger", gutterWas);
       await setBrightness(35);
     }
-    check("the flash settings, as native's: Flash code off lights no line, Flash gutter on dots each line that sounds, Flash Brightness at 100% washes in the accent itself",
-      !prefsShut && hasFlashPrefs && !codeOff?.hung && codeOff?.washed.length === 0 && dots === "1,2,5" && /,\s*1\)$/.test(wash ?? ""), JSON.stringify({ prefsShut, hasFlashPrefs, codeOff, dots, wash }));
+    check("Flash Brightness at 100%, as native's: a sound's wash is the accent itself", hasFlashPrefs && /,\s*1\)$/.test(wash ?? ""), JSON.stringify({ wash }));
     // A lit line's code reads on its wash (theme.js paintLit), in every scheme, at Flash Brightness 100%, where a sound's
     // wash is the accent itself and Run's too (twice the brightness, up to the accent): a symbol drawn in the accent
     // would vanish into it. Each piece of the code, and the line's own text, at 4.5:1 or better against the line's
@@ -2323,53 +2304,53 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     }
     check("a lit line's code reads on its wash in every scheme at Flash Brightness 100%, a sound's and Run's: nothing vanishes into the accent",
       !!litReads && Object.keys(litReads).length > 0 && Object.values(litReads).every((s) => s.sound.what && s.sound.least >= 4.5 && s.run.least >= 4.5 && s.held > 0), JSON.stringify(litReads));
-    // Flash fade (main.js flashPrefs.fade): a line's wash and its dot fade together after its sound, the browser fading
-    // each (flash-fade.js): one fade each, of opacity alone, as long as the slider says, on the same curve and from the
-    // same moment, read from the fades themselves once drawn; each then set to the same points of its fade, as bright
-    // as the other at each, from full to nothing. How long a line stays lit, and that nothing in the editor changes as
-    // it fades, is the check on a clock of its own below ("how a flash lights and fades").
+    // Flash fade (main.js flashPrefs.fade): after a sound its line's wash comes up from where it rests to full, then
+    // fades to nothing, the browser fading it (flash-fade.js): one fade, of opacity alone, as long as the slider says,
+    // read from the fade itself once drawn, then set to points along it. How long a line stays lit, and that nothing in
+    // the editor changes as it fades, is the check on a clock of its own below ("how a flash lights and fades").
     const fadeSlider = page.locator('#prefs-pane input[aria-label="Flash fade"]');
-    let fade = null, dotColours = null, followed = null;
+    let fade = null, edges = null, followed = null;
     if ((await fadeSlider.count()) === 1) {
       const codeWas = await page.evaluate(() => window.sonicPi.editor.getCode());
       await flashQuiet(page);
       await setCode("live_loop :fade do\n  play 60\n  sleep 1\nend");
       const setFade = (v) => fadeSlider.evaluate((i, v) => { i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); }, v);
-      await setFade(500);   // not the default, so the fades' length is the slider's doing
+      await setFade(500);   // not the default, so the fade's length is the slider's doing
       fade = await page.evaluate(() => new Promise((resolve) => {
         const ed = window.sonicPi.editor, dom = ed.view.dom;
-        ed.flashLine(2, { wash: true, dot: true });
+        ed.flashLine(2);
         // read once the editor has drawn the flash: its update comes in a task of its own (lit-lines.js), and asks
         // CodeMirror for the frame that lays the wash
         requestAnimationFrame(() => requestAnimationFrame(() => {
-          const els = ["sp-flash-wash", "sp-flash-dot-mark"].map((kind) => dom.querySelector(`.${kind}[data-line="2"]`));
-          if (!els.every(Boolean)) return resolve({ drawn: els.map(Boolean) });
-          const anims = els.map((el) => el.getAnimations());
-          const fades = anims.map((as) => as.map((a) => ({ of: [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((p) => !["offset", "computedOffset", "easing", "composite"].includes(p)).join(), ms: a.effect.getTiming().duration, easing: a.effect.getTiming().easing, start: a.startTime })));
-          // each at the same points of its fade, in hundredths of full: the animations are the page's own, set by hand
-          // only here, at the end, and finished after
-          const steps = anims.every((as) => as.length === 1) ? [0, 0.25, 0.5, 0.75, 0.99].map((f) => anims.map(([a]) => {
-            a.pause();
-            a.currentTime = f * a.effect.getTiming().duration;
-            return Math.round(100 * Number(getComputedStyle(a.effect.target).opacity));
-          })) : null;
-          for (const as of anims) for (const a of as) a.finish();
-          resolve({ fades, steps });
+          const el = dom.querySelector('.sp-flash-washes > .sp-flash-wash[data-line="2"]');
+          if (!el) return resolve({ drawn: false });
+          const as = el.getAnimations();
+          const fades = as.map((a) => ({ of: [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((p) => !["offset", "computedOffset", "easing", "composite"].includes(p)).join(), ms: a.effect.getTiming().duration }));
+          if (as.length !== 1) return resolve({ fades });
+          // in hundredths of full: at its start, where it is brightest (its keyframe at full), and at points from there
+          // to its end. The animation is the page's own, set by hand only here, at the end, and finished after
+          const [a] = as, ms = a.effect.getTiming().duration;
+          const peak = a.effect.getKeyframes().find((k) => Number(k.opacity) === 1)?.computedOffset;
+          const at = (f) => { a.pause(); a.currentTime = f * ms; return Math.round(100 * Number(getComputedStyle(el).opacity)); };
+          const steps = peak == null ? null : [0, peak, (2 * peak + 1) / 3, (peak + 2) / 3, 0.99].map(at);
+          a.finish();
+          resolve({ fades, peak, steps });
         }));
       }));
-      // each dot in the colour of what lit its line (style.css .sp-flash-dot-mark), against the theme's colour
-      await setFade(2000);
-      dotColours = await page.evaluate(() => new Promise((resolve) => {
+      // each lit shape's edge in the colour of what lit its line (style.css svg.sp-flash-wash[data-by]), against the
+      // theme's colour: four lines lit at once by four kinds of thing, a shape each (litShapes joins only lines lit by
+      // the same kind, and the do's end here is lit by another)
+      edges = await page.evaluate(() => new Promise((resolve) => {
         const ed = window.sonicPi.editor, view = ed.view;
-        ed.flashLines(new Map([[1, "block"], [2, "sound"], [3, "midi"], [4, "control"]]), { wash: true, dot: true });
-        requestAnimationFrame(() => {
-          const drawn = [1, 2, 3, 4].map((n) => { const d = view.dom.querySelector(`.sp-flash-dot-mark[data-line="${n}"]`); return d && getComputedStyle(d).backgroundColor; });
+        ed.flashLines(new Map([[1, "block"], [2, "sound"], [3, "midi"], [4, "control"]]));
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          const drawn = [1, 2, 3, 4].map((n) => { const e = view.dom.querySelector(`.sp-flash-washes > .sp-flash-wash[data-line="${n}"] .sp-flash-body`); return e && getComputedStyle(e).stroke; });
           const probe = view.dom.appendChild(document.createElement("i"));
           const theme = (name) => { probe.style.backgroundColor = `var(${name})`; return getComputedStyle(probe).backgroundColor; };
           const want = ["--KeywordForeground", "--HighlightedBackground", "--NumberForeground", "--HighlightedBackground"].map(theme);
           probe.remove();
           resolve({ drawn, want });
-        });
+        }));
       }));
       await setFade(FLASH_FADE.ms);   // back to the default
       // A line's flash follows its line through the edits made since the run (editor.js ranCode, flashLines): a line
@@ -2388,21 +2369,20 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       followed = { movedDown: movedDown.hung ? "hung" : movedDown.washed, lineOut: lineOut.hung ? "hung" : lineOut.washed };
       await setCode(codeWas);
     }
-    check("the gutter's dots in the colour of what lit their lines: a block's as its do and end, a sound's and a control's the accent, MIDI's as numbers",
-      !!dotColours && dotColours.drawn.every((c, i) => c === dotColours.want[i]) && new Set(dotColours.want).size === 3, JSON.stringify(dotColours));
+    check("each lit shape's edge in the colour of what lit its line: a block's as keywords, a sound's and a control's the accent, MIDI's as numbers",
+      !!edges && edges.drawn.every((c, i) => c === edges.want[i]) && new Set(edges.want).size === 3, JSON.stringify(edges));
     check("a playing loop's lines light where they are after an edit: moved down by a line put in above, and a line taken out lights nothing",
       !!followed && String(followed.movedDown) === "2,3,5" && String(followed.lineOut) === "2,4", JSON.stringify(followed));
-    const oneFadeEach = fade?.fades?.length === 2 && fade.fades.every((f) => f.length === 1 && f[0].of === "opacity" && f[0].ms === 500)
-      && fade.fades[0][0].start === fade.fades[1][0].start && fade.fades[0][0].easing === fade.fades[1][0].easing;
-    check("Flash fade: after a sound its line's wash and dot fade together, the browser fading each as long as Flash fade says, on the same curve from the same moment, as bright as each other at every point of it, from full to nothing",
-      oneFadeEach && !!fade.steps && fade.steps.every(([w, d], i) => w === d && (i === 0 || w <= fade.steps[i - 1][0])) && fade.steps[0][0] >= 95 && fade.steps.at(-1)[0] <= 10,
-      JSON.stringify(fade));
+    const steps = fade?.steps;
+    check("Flash fade: after a sound its line's wash comes up to full and fades to nothing, the browser fading it once, as long as Flash fade says",
+      fade?.fades?.length === 1 && fade.fades[0].of === "opacity" && fade.fades[0].ms === 500 && fade.peak > 0 && fade.peak < 1
+        && !!steps && steps[0] <= 5 && steps[1] >= 95 && steps.slice(2).every((s, i) => s <= steps[i + 1]) && steps.at(-1) <= 10, JSON.stringify(fade));
     // How a flash lights and fades, on a page of its own on Playwright's fake clock (frame-timed checks): every timer,
     // frame and performance.now() there moves only as the check steps it, 16 ms a frame, so how long a line stays lit
     // is exact on any machine. Lines 1, 2 and 5 lit at one moment, as main.js flashLine gives a live loop's header, its
-    // sound and its end to the editor (editor.js flashLines): lit together from the first frame, each wash behind just
-    // its code, each wash and dot one fade of opacity as long as Flash fade (700 ms) from that moment; lit on every
-    // frame until Flash fade has passed, and gone by the frame after (lit-lines.js puts a line out Flash fade after its
+    // sound and its end to the editor (editor.js flashLines): lit together from the first frame, the header and its
+    // end one shape (litShapes), each shape one fade of opacity as long as Flash fade (700 ms) from that moment; lit on
+    // every frame until Flash fade has passed, and gone by the frame after (lit-lines.js puts a line out Flash fade after its
     // latest flash; CodeMirror takes its wash away on the next frame); and nothing in the editor changing while they
     // fade (a fade stepped by hand had the code painted again on every frame, 2026-12-08). The page is in a context of
     // its own: Playwright's clock is the context's, and installed in this page's context it would hold every page in
@@ -2437,27 +2417,21 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           return fade;
         };
         window.__hit = performance.now();
-        ed.flashLines(new Map([[1, "block"], [2, "sound"], [5, "block"]]), { wash: true, dot: true });
+        ed.flashLines(new Map([[1, "block"], [2, "sound"], [5, "block"]]));
       }, FADE);
-      // one frame's look: ms since the hit, the lines washed and dotted, and on the first frame lit, each wash and dot's
-      // fades (those it was given and still has: not cancelled) and whether each wash lies behind just its code; the
-      // editor watched for changes from that frame on
+      // one frame's look: ms since the hit, the shapes lit (each by its line, a block's do and end marked b), and on
+      // the first frame lit, each shape's fades (those it was given and still has: not cancelled); the editor watched
+      // for changes from that frame on. Where each shape lies is flashWatch's (litAsNative)
       const look = () => fp.evaluate(() => {
         const ed = window.sonicPi.editor, root = document.querySelector("#editor-mount").shadowRoot;
         const at = Math.round(performance.now() - window.__hit);
-        const washes = [...root.querySelectorAll(".sp-flash-washes > .sp-flash-wash")], dots = [...root.querySelectorAll(".sp-flash-dot-mark")];
-        const lines = (els) => [...new Set(els.map((e) => Number(e.dataset.line)))].sort((a, b) => a - b).join();
-        const out = { at, washed: lines(washes), dotted: lines(dots), changes: window.__changes };
+        const washes = [...root.querySelectorAll(".sp-flash-washes > .sp-flash-wash")];
+        const out = { at, washed: washes.map((w) => `${w.dataset.line}${w.classList.contains("sp-flash-block") ? "b" : ""}`).sort().join(), changes: window.__changes };
         if (washes.length && !window.__watching) {
           window.__watching = true;
           window.__changeWatch.observe(ed.view.dom, { subtree: true, childList: true, attributes: true, characterData: true });
-          out.fades = [...washes, ...dots].map((el) => (window.__fades.get(el) ?? []).filter((a) => a.playState !== "idle").map((a) => ({   // idle: cancelled
+          out.fades = washes.map((el) => (window.__fades.get(el) ?? []).filter((a) => a.playState !== "idle").map((a) => ({   // idle: cancelled
              of: [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((p) => !["offset", "computedOffset", "easing", "composite"].includes(p)).join(), ms: a.effect.getTiming().duration, from: a.startTime - window.__hit })));
-          out.hugs = washes.every((w) => {
-            const line = ed.view.state.doc.line(Number(w.dataset.line)), text = line.text, from = text.search(/\S/), to = text.trimEnd().length;
-            const a = ed.view.coordsAtPos(line.from + from), b = ed.view.coordsAtPos(line.from + to), r = w.getBoundingClientRect();
-            return a && b && Math.abs(r.left - a.left) <= 2 && Math.abs(r.right - b.left) <= 2;
-          });
         }
         return out;
       });
@@ -2466,10 +2440,10 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await fctx.close();
       const lit = frames.filter((f) => f.at < FADE), out = frames.filter((f) => f.at >= FADE + FRAME);
       const first = frames.find((f) => f.fades), lastLit = lit.at(-1);
-      const fadesRight = !!first && first.fades.length === 6 && first.fades.every((f) => f.length === 1 && f[0].of === "opacity" && f[0].ms === FADE && f[0].from === 0);
-      check("how a flash lights and fades, on a clock of its own: a loop's header, its sound and its end lit together from the first frame, behind just their code, each faded once over Flash fade from its sound, lit on every frame until then and gone by the next, nothing in the editor changing meanwhile",
-        frames[0] === first && first.hugs && fadesRight && lit.every((f) => f.washed === "1,2,5" && f.dotted === "1,2,5") && out.length > 0 && out.every((f) => f.washed === "" && f.dotted === "") && lastLit.changes === 0,
-        JSON.stringify({ first, lastLit, firstOut: out[0], frames: frames.map((f) => `${f.at}:${f.washed}|${f.dotted}`).join(" ") }));
+      const fadesRight = !!first && first.fades.length === 2 && first.fades.every((f) => f.length === 1 && f[0].of === "opacity" && f[0].ms === FADE && f[0].from === 0);
+      check("how a flash lights and fades, on a clock of its own: a loop's header and its end (one shape) and its sound lit together from the first frame, each shape faded once over Flash fade from its sound, lit on every frame until then and gone by the next, nothing in the editor changing meanwhile",
+        frames[0] === first && fadesRight && lit.every((f) => f.washed === "1b,2") && out.length > 0 && out.every((f) => f.washed === "") && lastLit.changes === 0,
+        JSON.stringify({ first, lastLit, firstOut: out[0], frames: frames.map((f) => `${f.at}:${f.washed}`).join(" ") }));
     }
     // Run on the next beat (main.js runOnBeat, run-prefix.js), the web's own and a plugin's: off, as it starts, a
     // buffer's run starts at once, wherever that is in the beat; on, it starts on the session's next beat, as `link 1`
@@ -2561,7 +2535,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     }
     check("Reduce animations, as native's: no line lights as it plays, and a Run lights nothing (without it, the gutter, the code and the Run button)",
       hasMotion && runMoving === "code,gutter,run button" && runStill === "" && !playStill?.hung && !playStill?.queued && playStill?.moments.length === 0
-        && !stillLines.some((n) => playStill?.washed.includes(n) || playStill?.dotted.includes(n))
+        && !stillLines.some((n) => playStill?.washed.includes(n))
         && !playMoving?.hung && stillLines.every((n) => playMoving?.washed.includes(n)), JSON.stringify({ hasMotion, runMoving, runStill, playStill, playMoving }));
     // live lines, the threads view, and more of the runtime's verbs
     await setCode("live_loop :kick do\n  sample :bd_haus\n  sleep 0.5\nend\nlive_loop :bass do\n  use_synth :tb303; use_sched_ahead_time 1\n  play rrand_i(40, 52), release: 0.2\n  sleep 0.25\nend");   // the bass a second ahead: notes on the roll still to sound when Stop is pressed (the default lead is too short to be sure of one)
@@ -3507,7 +3481,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         await flashQuiet(gp);
         await gp.waitForFunction(() => {
           const cm = document.querySelector("#editor-mount").shadowRoot.querySelector(".cm-editor");
-          return !cm.classList.contains("sp-run-flash") && !cm.querySelector(".sp-flash-dot") && !window.sonicPi.statusMessageShowing
+          return !cm.classList.contains("sp-run-flash") && !window.sonicPi.statusMessageShowing
             && !document.querySelector(".sp-tip:not([hidden])") && !(window.sonicPi.session.status().runs ?? []).length;
         }, null, { timeout: HANG }).catch(timedOut);
         const first = await census();

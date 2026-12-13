@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (c) 2026 Sam Aaron
-// A line's flash fading after its sound (editor.js flashLine; main.js flashPrefs): its wash behind the code and its
-// dot in the gutter, at their brightest as the line sounds and fading together over Flash fade, a hit on a line still
-// fading starting it again. Each is an element whose opacity the browser fades (Web Animations), started at its
-// line's latest hit, so a wash and its dot never part, and the lines that sounded at one moment fade as one.
+// A line's flash fading after its sound (editor.js flashLine; main.js flashPrefs): its wash behind the code, at its
+// brightest as the line sounds and fading over Flash fade, a hit on a line still fading starting it again. Each is an
+// element whose opacity the browser fades (Web Animations), started at its line's latest hit, so the lines that
+// sounded at one moment fade as one.
 // Nothing here runs as a flash fades. The browser fades an element's opacity on its own (its compositor), without
 // painting the code again. Stepped by hand on each frame, as CSS highlights in 16 steps, each step had the browser
 // paint the lit lines' text again: five times the raster work of the flash before it, and a playing piece stuttered
@@ -14,12 +14,10 @@
 // The wash: in a layer behind the code (CodeMirror's, as the selection is), from the code's first character to its
 // last, as tall as its text. The caret's line's band lies over the layers (editor.js's theme), so a wash shows
 // through it, muted.
-// The dot: the line's number again, lit in the colour of what lit its line, in a gutter of no width after the line
-// numbers, over the number; on the caret's line, the band after its block filled (style.css .sp-flash-dot-mark). The line numbers still mark the line (sp-flash-dot) for what reads it.
-// Each wash and dot says its line (data-line) and what lit it (data-by).
+// Each wash says its line (data-line) and what lit it (data-by).
 // With Reduce animations on, a lit line is at its brightest for as long as it is lit (native's hold).
-import { GutterMarker, RectangleMarker, gutter, layer } from "@codemirror/view";
-import { EditorSelection, MapMode, RangeSet, StateEffect } from "@codemirror/state";
+import { RectangleMarker, layer } from "@codemirror/view";
+import { EditorSelection, MapMode, StateEffect } from "@codemirror/state";
 import { FLASH_EASING, codeSpan } from "./flash.js";
 import { shapeOutlines } from "./kick-shape.js";
 
@@ -99,7 +97,7 @@ const RING_LIT = [{ opacity: 0, easing: "ease-out" }, { opacity: 0.09, offset: 0
  */
 export function flashCore({ still, fadeMs, litLines }) {
   const hits = new Map();    // line -> { at: when it last sounded, by: what lit it ("sound", "block", "midi", ...) }
-  const shown = new Map();   // line -> Set of its washes and its dot, as drawn
+  const shown = new Map();   // line -> Set of its washes, as drawn
   const held = new Map();    // line -> what lit it: the lines kept lit between their flashes (hold)
   // n: lines n - 1 and n have sounded at different moments, so are never one shape (litShapes). Marked as the moments
   // come (hit), and kept until the code changes: three drum lines played on different steps, drawn as one shape
@@ -126,16 +124,16 @@ export function flashCore({ still, fadeMs, litLines }) {
   const byOf = (n) => hits.get(n)?.by ?? held.get(n) ?? "sound";
   // an element's last hit: a shape's, the latest of its lines' (a run of lines is lit by whichever of them sounded)
   const lastHit = (el, n = Number(el.dataset.line)) => (el.sp_lines ?? [n]).map((m) => hits.get(m)).reduce((a, b) => (b && (!a || b.at > a.at) ? b : a), undefined);
-  // an element rests lit while any line it is the shape of is held (a Shape's lines; a dot's one)
+  // an element rests lit while any line it is the shape of is held
   const resting = (el) => (el.sp_lines ?? [Number(el.dataset.line)]).some((n) => held.has(n));
   // an element left at a level: an animation that has ended there, not its style written
   const level = (el, v) => { el.animate([{ opacity: v }, { opacity: v }], { duration: 1, fill: "forwards" }); };
   const rest = (el) => { for (const a of el.getAnimations()) a.cancel(); level(el, still() ? 1 : REST); };
 
-  /** A wash or a dot lit from `at`: fading on Flash fade's curve, or held (Reduce animations). Each hit starts a fade
-   *  of its own, the one before cancelled. Moving a running fade's start instead left a line hit again while lit dark
-   *  on a Mac's screen, though not in a headless browser (2026-12-08). Started at `at`, on the document's timeline
-   *  (performance.now()'s): a line's wash and dot at the same moment, whenever each was made. */
+  /** A wash lit from `at`: fading on Flash fade's curve, or held (Reduce animations). Each hit starts a fade of its
+   *  own, the one before cancelled. Moving a running fade's start instead left a line hit again while lit dark on a
+   *  Mac's screen, though not in a headless browser (2026-12-08). Started at `at`, on the document's timeline
+   *  (performance.now()'s): the washes of one moment together, whenever each was made. */
   const light = (el, at) => {
     for (const a of el.getAnimations()) a.cancel();
     if (still()) return level(el, 1);
@@ -204,15 +202,15 @@ export function flashCore({ still, fadeMs, litLines }) {
     /** The lines to keep lit between their flashes: what each started is still going (main.js paintHeld,
      *  alive-lines.js). `lines`: all of them, each time, line -> what lit it, in `doc` (its lines' text: doc.line(n).text);
      *  a block's end line comes with its header, from the runtime's flash record. Lines newly held light, without a
-     *  flash, with `options` (the editor's wash and dot); lines no longer held fade out. */
-    keep(lines, doc, options = {}) {
+     *  flash; lines no longer held fade out. */
+    keep(lines, doc) {
       const now = new Map();
       for (const [n, by] of lines) if (n >= 1 && n <= doc.lines && !now.has(n)) now.set(n, by);
       if (now.size === held.size && [...now].every(([n, by]) => held.get(n) === by)) return;
       const was = new Map(held);
       this.hold(now);
       for (const n of was.keys()) if (!now.has(n)) litLines.release(n);
-      for (const n of now.keys()) if (!was.has(n)) litLines.hold(n, options);
+      for (const n of now.keys()) if (!was.has(n)) litLines.hold(n);
     },
     /** Run: every lit shape's edge goes to the text's colour, dashed, and eases back to its own, so the loops, the fx
      *  and the sounding lines all say the one thing, that the whole code was run (Sam, 12 Dec 2026). `ink`: the
@@ -413,22 +411,21 @@ export const guideBox = (g) => ({ left: g.x - g.k, top: g.top, width: 2 * g.k, h
 
 /**
  * The fade, in the editor.
- * @param lit     lit(state): the lit lines, line -> { wash, dot } (editor.js flashField)
+ * @param lit     lit(state): the lit lines, line -> { id } (editor.js flashField)
  * @param still   still(): Reduce animations is on
  * @param fadeMs  fadeMs(): Flash fade, in ms
- * @returns {{ washes, dots, hit, regroup, keep, runEdge, outlines, shapesChanged }} washes and dots, the extensions
- *   (dots just before the line numbers); hit(lines, at), lines that sounded at `at` (performance.now()), line -> what
- *   lit it: their fades started again, and true if the shapes are to be drawn again, by a transaction with regroup's
- *   effect
+ * @returns {{ washes, hit, regroup, keep, runEdge, outlines, shapesChanged }} washes, the extension; hit(lines, at),
+ *   lines that sounded at `at` (performance.now()), line -> what lit it: their fades started again, and true if the
+ *   shapes are to be drawn again, by a transaction with regroup's effect
  */
 export function flashFade({ lit, still, fadeMs, litLines }) {
   const core = flashCore({ still, fadeMs, litLines });
   const regroup = StateEffect.define();   // the lines that are one shape have changed (core.hit): the shapes drawn again
   const { hits, shown, held, ticked, byOf, show } = core;
   // the line of the `end` that closes the block opened on line n, if it is lit by the block as well; else 0
-  const blockEnd = (doc, n, lines) => { const m = blockEndLine(doc, n); return m && lines.get(m)?.wash && byOf(m) === byOf(n) ? m : 0; };
+  const blockEnd = (doc, n, lines) => { const m = blockEndLine(doc, n); return m && lines.has(m) && byOf(m) === byOf(n) ? m : 0; };
   // the lines drawn lit (washes, below), in order
-  const litList = (doc, lines) => [...lines].filter(([n, f]) => f.wash && n >= 1 && n <= doc.lines).map(([n]) => n).sort((a, b) => a - b);
+  const litList = (doc, lines) => [...lines.keys()].filter((n) => n >= 1 && n <= doc.lines).sort((a, b) => a - b);
   // A lit line's shape, or a block's (markers, below): one outline of kick-shape.js's, as Run's border is drawn, in an
   // <svg> over its box: the editor's own ground, so what is behind the code there (the caret's line's beam) does not
   // show through it, then its faint fill and its edge (style.css .sp-flash-wash). `kind`: "block" for a block's do,
@@ -489,30 +486,8 @@ export function flashFade({ lit, still, fadeMs, litLines }) {
     },
   });
 
-  // a line's dot: a marker of its own, so a gutter element CodeMirror passes on to another line takes that line's dot
-  class Dot extends GutterMarker {
-    constructor(line) { super(); this.line = line; }
-    eq(other) { return other.line === this.line; }
-    toDOM() { const el = document.createElement("i"); el.className = "sp-flash-dot-mark"; el.textContent = String(this.line); el.setAttribute("aria-hidden", "true"); return show(this.line, el); }   // the line's number, lit (style.css)
-    destroy(el) { shown.get(this.line)?.delete(el); }
-  }
-  let dotsFor = null, dotSet = RangeSet.empty;   // made again only when the lit lines change
-  const dots = gutter({
-    class: "sp-flash-dots",
-    markers(view) {
-      const lines = lit(view.state);
-      if (lines !== dotsFor) {
-        const doc = view.state.doc, marks = [];
-        for (const [n, f] of [...lines].sort((a, b) => a[0] - b[0])) if (f.dot && n >= 1 && n <= doc.lines) marks.push(new Dot(n).range(doc.line(n).from));
-        dotsFor = lines;
-        dotSet = RangeSet.of(marks);
-      }
-      return dotSet;
-    },
-  });
-
   return {
-    washes, dots, hit: core.hit, regroup, keep: (lines, doc, options) => core.keep(lines, doc, options), runEdge: (ink) => core.runEdge(ink),
+    washes, hit: core.hit, regroup, keep: (lines, doc) => core.keep(lines, doc), runEdge: (ink) => core.runEdge(ink),
     /** Outlines over the editor's lines, the lit ones in their lit shapes (runOutlines): Run's flash's (run-kick.js),
      *  over the lines in view, and the selection's (selection-shapes.js). `lines`, those lit up; `rowsOf`, how each is
      *  measured (editorRow); `whole`, those that may take their lit shape, if not all of them. */

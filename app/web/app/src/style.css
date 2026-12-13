@@ -1802,13 +1802,6 @@ svg.sp-flash-wash:is([data-by="fx"], [data-by="thread"]) .sp-flash-body { stroke
    a number's, a symbol's) mixed down towards the editor's ground. At full strength and snapped on, an element read
    eight times a second (a list chosen from in a loop of sleep 0.125) strobed (Sam, 12 Dec 2026). */
 :host(#editor-mount.look-invert) .sp-look, .sp-look.sp-look-invert { --ground: color-mix(in srgb, var(--look-ink, var(--WindowForeground)) 62%, var(--Background)); color: var(--Background); background-color: var(--ground); box-shadow: none; }
-.cm-gutters .cm-gutter.sp-flash-dots { width: 0; overflow: visible; }
-.sp-flash-dots .cm-gutterElement { position: relative; }
-/* The room after a line's number (--sp-slant, editor.js): the caret's line's block ends in a point in it, an arrow
-   into the line, and the room's last --sp-band is left empty. The line's beam starts at the code's own left edge,
-   straight up and down: an arrow, a space, an upright. Nothing in the gutter flashes: a line's flash is on its code
-   (the marks' gutter, flash-fade.js, draws nothing) */
-.sp-flash-dot-mark { display: none; }
 
 /* ── Docs ── */
 .docs { flex-direction: column; }
@@ -2606,12 +2599,10 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   #buffer-tabs.jam-on .buffer-tab::before { width: 100%; }
   /* the margin: the desktop's room around the line numbers (editor.js's theme) is a tenth of a phone's width */
   /* there is no room here for the slant after the number (a line's height wide, and the band): the caret's line's
-     block has the app's small cut corners instead, at the same 45 degrees, and its beam starts with the code. No
-     line has a flash mark in the gutter */
+     block has the app's small cut corners instead, at the same 45 degrees, and its beam starts with the code */
   :host(#editor-mount) .cm-gutters { --sp-number-gap: 0.45em; --sp-slant: 0.4em; }
   :host(#editor-mount) .cm-lineNumbers .cm-gutterElement { padding-right: var(--sp-slant); }
   :host(#editor-mount) .cm-lineNumbers .cm-activeLineGutter { clip-path: polygon(0 0, calc(100% - 0.45em) 0, 100% 0.45em, 100% 100%, 0.45em 100%, 0 calc(100% - 0.45em)); }
-  /* with Flash gutter on, room before the number for its dot at its full size (flash-fade.js) */
   /* where the error card would squeeze the code (the code keyboard up, a drawer open, the panels folded away), the
      one-line strip under the editor stands in for it */
   body:is(.kbd-open, .panel-open) #error-strip:not([hidden]) { display: flex; }

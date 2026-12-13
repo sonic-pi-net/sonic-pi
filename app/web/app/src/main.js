@@ -951,9 +951,9 @@ saveArmedSoon();                      // and as the page opens: its settings may
 
 // native's auto-indent on run (on by default): the buffer is re-indented before it is read
 const editorPrefs = { autoIndent: store.get("sp-auto-indent-on-run", true) };
-// native's flash settings: the code a sound came from washed as it plays, a dot by its number, and how strongly the
-// wash lies (settingswidget.cpp; flash.js)
-const flashPrefs = { code: store.get("sp-flash-code", true), gutter: store.get("sp-flash-gutter", true), rings: store.get("sp-flash-glow-code", false),   /* off unless asked for: Sam, 12 Dec 2026 (the earlier key, sp-flash-rings, came on by default and is left behind) */ run: store.get("sp-flash-run", true), brightness: store.get("sp-flash-brightness", FLASH_BRIGHTNESS), fade: store.get("sp-flash-fade", FLASH_FADE.ms),
+// native's flash settings: the code a sound came from washed as it plays, and how strongly the wash lies
+// (settingswidget.cpp; flash.js)
+const flashPrefs = { code: store.get("sp-flash-code", true), rings: store.get("sp-flash-glow-code", false),   /* off unless asked for: Sam, 12 Dec 2026 (the earlier key, sp-flash-rings, came on by default and is left behind) */ run: store.get("sp-flash-run", true), brightness: store.get("sp-flash-brightness", FLASH_BRIGHTNESS), fade: store.get("sp-flash-fade", FLASH_FADE.ms),
   bright: store.get("sp-flash-run-bright", true), border: store.get("sp-flash-run-border", true), glow: store.get("sp-flash-run-glow", false),
   look: store.get("sp-flash-look", true),
   lookTrail: store.get("sp-flash-look-trail", LOOK_TRAIL.ms),   // List element trail: how long the element a list's light leaves takes to fade out, ms
@@ -968,7 +968,6 @@ editor.setLookTrail(flashPrefs.lookTrail);
 theme.onChange(() => editor.lookColoursChanged());   // an inverted list element's ground is the colour it is written in
 $("editor-mount").classList.toggle("look-invert", flashPrefs.lookInvert);
 $("editor-mount").classList.toggle("flash-rings", flashPrefs.rings);   // the hit's ring round a lit shape (style.css)
-$("editor-mount").classList.toggle("flash-dots", flashPrefs.gutter);   // room for the dots in a narrow window (style.css)
 // native's Accessibility menu: "Speak Run and Stop" (announce.js) and "Reduce Animations"
 const a11yPrefs = { speakTransport: store.get("sp-speak-transport", true) };
 setSpeakTransport(a11yPrefs.speakTransport);
@@ -1553,10 +1552,9 @@ function onRecord(r, at, stale = false) {
 
 // The lines a flash record lights as its sound plays (scheduler.rb record_flash), as native's code flash: in the editor, or
 // on the card whose run it is, at the moment it sounds, not when it was scheduled.
-// A card washes its code or nothing (it has no gutter); the editor its code, a dot by its number, or both.
 // Every flash waits on this one queue, which keeps a single timer pending however many flashes are due (due-queue.js).
 // The lines a thread lit at one virtual time (a loop's header and its end, and the sounds it made then) are one
-// moment, on one timer: they light together, in one call, and fade as one. Each line with what lit it, for its dot's
+// moment, on one timer: they light together, in one call, and fade as one. Each line with what lit it, for its shape's
 // colour: a line lit by more than one thing at once (a block's header with a sound on it) takes the sound's, then
 // MIDI's or OSC's, then the block's.
 const flashes = createDueQueue();
@@ -1570,13 +1568,13 @@ function paintHeld() {
   const on = session && flashPrefs.code && !motionPrefs.reduce && flashPrefs.style === "clockwork";   // the Standard style's flash fades out, as native's: nothing rests lit
   if (!on) alive.clear();
   const held = on ? alive.frame(session.processTable(), session.clockNow(), (uid) => session.threadName(uid)?.id ?? "") : [];
-  held.sort((a, b) => (FLASH_FIRST[b.by] ?? 0) - (FLASH_FIRST[a.by] ?? 0));   // setHeld keeps each line's first entry: a line held by a sound and a loop gets the sound's dot colour, as in flashLine
+  held.sort((a, b) => (FLASH_FIRST[b.by] ?? 0) - (FLASH_FIRST[a.by] ?? 0));   // setHeld keeps each line's first entry: a line held by a sound and a loop gets the sound's colour, as in flashLine
   const mine = [], decks = cardDecks(), cards = [];   // the editor's, and the cards' (a card's run is no buffer's)
   for (const h of held) {
     if (decks.some((d) => d.owns(h.job))) cards.push(h);
     else if ((jobBuffer.get(h.job) ?? startingBuffer) === editor.active) mine.push({ ran: jobRan.get(h.job) ?? startingRan, line: h.line, by: h.by });
   }
-  editor.setHeld(mine, { wash: flashPrefs.code, dot: flashPrefs.gutter });
+  editor.setHeld(mine);
   for (const d of decks) d.setHeld(cards);   // each keeps its playing card's own
   if (alive.size) aliveFrame = requestAnimationFrame(paintHeld);
 }
@@ -1584,7 +1582,7 @@ const flashMoments = new Map();   // "job thread virtual time" -> the flash reco
 const FLASH_FIRST = { sound: 3, control: 3, midi: 2, osc: 2, block: 1, fx: 1, thread: 1 };
 function flashLine(r, deck) {
   if (motionPrefs.reduce) return;
-  if (deck ? !flashPrefs.code : !flashPrefs.code && !flashPrefs.gutter) return;
+  if (!flashPrefs.code) return;
   const buffer = deck ? null : jobBuffer.get(r.job) ?? startingBuffer;
   if (!deck && (buffer == null || buffer !== editor.active)) return;
   const key = `${r.job} ${r.thread} ${r.t}`, waiting = flashMoments.get(key), lit = { line: r.line, lines: r.lines, by: r.by };
@@ -1606,7 +1604,7 @@ function flashLine(r, deck) {
       alive.begin(r.job, r.thread, r.t, moment, session.clockNow());
       if (aliveFrame) cancelAnimationFrame(aliveFrame);
       paintHeld();   // held before they flash, so each fades to its rest and not out
-      editor.flashLines(lines, { wash: flashPrefs.code, dot: flashPrefs.gutter }, ran);
+      editor.flashLines(lines, ran);
     }
   });
 }
