@@ -2196,7 +2196,10 @@ body.reduce-motion .sp-mini-btn.loading::after { animation: qs-busy-show 0.2s ea
 .cm-editor .cm-tooltip.cm-tooltip-autocomplete > .cm-completionInfo:is(.cm-completionInfo-left, .sp-cinfo-under) { --tr: 0px; }
 .cm-editor .cm-tooltip.cm-tooltip-autocomplete:has(> .sp-cinfo-inline) { --tr: 12px; --bl: 12px; }
 .cm-editor .cm-tooltip.cm-tooltip-autocomplete > .cm-completionInfo.sp-cinfo-inline { --tr: 0px; --bl: 0px; }
-.cm-editor .cm-tooltip.cm-tooltip-autocomplete { clip-path: polygon(evenodd, -4000px -4000px, 4000px -4000px, 4000px 4000px, -4000px 4000px, -4000px -4000px, 0 calc(100% - var(--bl)), var(--bl) 100%, 0 100%, 0 calc(100% - var(--bl)), -4000px -4000px, calc(100% - var(--tr)) 0, 100% var(--tr), 100% 0, calc(100% - var(--tr)) 0, -4000px -4000px); }
+/* each cut a triangle reaching 4px past the box's two edges, its long side the cut's 45 degree line: a triangle whose
+   short sides lay on the edges themselves left a hairline of the border along one of them where the box sat at a
+   fraction of a pixel (Sam, 13 Dec 2026: "some sort of drawing error in the bottom left of the autocomplete") */
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete { clip-path: polygon(evenodd, -4000px -4000px, 4000px -4000px, 4000px 4000px, -4000px 4000px, -4000px -4000px, -4px calc(100% - var(--bl) - 4px), calc(var(--bl) + 4px) calc(100% + 4px), -4px calc(100% + 4px), -4px calc(100% - var(--bl) - 4px), -4000px -4000px, calc(100% - var(--tr) - 4px) -4px, calc(100% + 4px) calc(var(--tr) + 4px), calc(100% + 4px) -4px, calc(100% - var(--tr) - 4px) -4px, -4000px -4000px); }
 .cm-editor .cm-tooltip.cm-tooltip-autocomplete > .cm-completionInfo { clip-path: polygon(0 0, calc(100% - var(--tr)) 0, 100% var(--tr), 100% 100%, var(--bl) 100%, 0 calc(100% - var(--bl))); }
 .cm-editor .cm-tooltip.cm-tooltip-autocomplete::after, .cm-editor .cm-tooltip.cm-tooltip-autocomplete > .cm-completionInfo::before { content: ""; position: absolute; inset: -2px; z-index: 3; pointer-events: none; background: linear-gradient(225deg, var(--Button) calc(var(--tr) * 0.7071 + 2px), transparent 0) top right / 50% 50% no-repeat, linear-gradient(45deg, var(--Button) calc(var(--bl) * 0.7071 + 2px), transparent 0) bottom left / 50% 50% no-repeat; }
 .sp-piano-large { margin: 0; }   /* the instrument page's: its room's own padding round it */
