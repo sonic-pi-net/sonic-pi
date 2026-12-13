@@ -84,7 +84,6 @@ export function blockEndLine(doc, n) {
 // shape's edge and falls away from it, with no line or hard edge of its own. It comes up and goes over GLOW_MS, all
 // the bands as one. Opacity alone.
 const GLOW_WIDTHS = [5, 10, 16, 22], GLOW_MS = 900;
-const RINGS = GLOW_WIDTHS.map(() => 0);   // each band on the shape's own outline
 const RING_LIT = [{ opacity: 0, easing: "ease-out" }, { opacity: 0.09, offset: 0.3, easing: "ease-in-out" }, { opacity: 0 }];
 
 /**
@@ -167,7 +166,7 @@ export function flashCore({ still, fadeMs, litLines }) {
     hits, shown, held, ticked, byOf, show,
     /** A shape's element (litShapes's): an <svg> over its box, with the ground behind it, so what is behind the code
      *  there does not show through, then its faint fill and its edge (style.css .sp-flash-wash). Not yet lit: show. */
-    shapeEl({ o, line, kind, rings, also, k = 1 }) {
+    shapeEl({ o, line, kind, glow, also, k = 1 }) {
       const pad = 1, left = o.left - pad, top = o.top - pad, width = o.right - o.left + 2 * pad, height = o.bottom - o.top + 2 * pad;
       const svg = document.createElementNS(NS, "svg");
       svg.setAttribute("class", `sp-flash-wash${kind ? ` sp-flash-${kind}` : ""}`);
@@ -178,7 +177,7 @@ export function flashCore({ still, fadeMs, litLines }) {
       svg.setAttribute("viewBox", `${left} ${top} ${width} ${height}`);
       Object.assign(svg.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
       const path = (name, d = o.d) => { const p = document.createElementNS(NS, "path"); p.setAttribute("class", name); p.setAttribute("d", d); svg.append(p); return p; };
-      svg.sp_rings = rings.map((d, i) => { const p = path("sp-flash-ring", d); p.style.strokeWidth = `${GLOW_WIDTHS[i] * k}px`; return p; });   // under the shape: its glow
+      svg.sp_rings = glow ? GLOW_WIDTHS.map((w) => { const p = path("sp-flash-ring"); p.style.strokeWidth = `${w * k}px`; return p; }) : [];   // under the shape: its glow, on its own outline
       path("sp-flash-ground");
       svg.sp_edge = path("sp-flash-body");
       return svg;
@@ -319,16 +318,16 @@ function blockBar(rows, endBoxes, k) {
  * @param lastOf  lastOf(n): the last line of the statement n starts, its do's (statementEnd); n, if not given
  * @param k       the lines' height over LINE_REF: the shapes' measures are scaled by it
  * @param apart   n: lines n - 1 and n have sounded at different moments (flashCore apart), so are not one shape
- * @returns [{ o: the outline (kick-shape.js), line, kind: "block" or "", rings: its glow's paths, also: its other lines, k }]
+ * @returns [{ o: the outline (kick-shape.js), line, kind: "block" or "", glow: whether it takes the glow (a block does
+ *   not), also: its other lines, k }]
  */
 export function litShapes({ lines, byOf, rowsOf, endOf, lastOf = (n) => n, k = 1, apart = new Set() }) {
   const out = [], joined = new Set(), lit = new Set(lines);   // joined: the lines a block above has taken in (its call's, its end)
   const padX = PAD_X * k, r = CUT * k;
   const boxesOf = (n) => litBoxes(rowsOf(n), k);
-  // the boxes' outlines as shapes, each with its rings: the same boxes outlined further out
+  // the boxes' outlines as shapes, each taking the glow (drawn on its own outline: shapeEl)
   const shapes = (boxes, n, kind, also = []) => {
-    const further = RINGS.map((g) => shapeOutlines(boxes, { r, padX: padX + g * k, padY: g * k }));
-    shapeOutlines(boxes, { r, padX, padY: 0 }).forEach((o, i, all) => out.push({ o, line: n, kind, rings: further.map((os) => (os.length === all.length ? os[i].d : "")).filter(Boolean), also, k }));
+    for (const o of shapeOutlines(boxes, { r, padX, padY: 0 })) out.push({ o, line: n, kind, glow: true, also, k });
   };
   // Lit lines one after another, lit by the same kind of thing and only ever sounded together (a chord written a
   // note a line), are one shape, as Run's border is one round the lines it ran. Lines that have sounded at different
@@ -354,7 +353,7 @@ export function litShapes({ lines, byOf, rowsOf, endOf, lastOf = (n) => n, k = 1
       const o = { d: `${o1.d}M${x} ${y}L${x} ${o2.top}${o2.d}`, left: Math.min(o1.left, o2.left), top: o1.top, right: Math.max(o1.right, o2.right), bottom: o2.bottom };
       const also = Array.from({ length: last - n }, (_, i) => n + 1 + i);
       flush();
-      out.push({ o, line: n, kind: "block", rings: [], also, k });
+      out.push({ o, line: n, kind: "block", glow: false, also, k });
       for (const m of [...also, end]) joined.add(m);
     } else {
       if (run && run.last === n - 1 && run.by === by && !apart.has(n)) { run.boxes.push(...boxes); run.also.push(n); run.last = n; }
@@ -412,13 +411,14 @@ export const guideBox = (g) => ({ left: g.x - g.k, top: g.top, width: 2 * g.k, h
 /**
  * The fade, in the editor.
  * @param lit     lit(state): the lit lines, line -> { id } (editor.js flashField)
+ * @param glow    glow(): Flash glow on code is on: a lit shape is drawn with its glow (shapeEl)
  * @param still   still(): Reduce animations is on
  * @param fadeMs  fadeMs(): Flash fade, in ms
  * @returns {{ washes, hit, regroup, keep, runEdge, outlines, shapesChanged }} washes, the extension; hit(lines, at),
  *   lines that sounded at `at` (performance.now()), line -> what lit it: their fades started again, and true if the
  *   shapes are to be drawn again, by a transaction with regroup's effect
  */
-export function flashFade({ lit, still, fadeMs, litLines }) {
+export function flashFade({ lit, still, fadeMs, litLines, glow = () => false }) {
   const core = flashCore({ still, fadeMs, litLines });
   const regroup = StateEffect.define();   // the lines that are one shape have changed (core.hit): the shapes drawn again
   const { hits, shown, held, ticked, byOf, show } = core;
@@ -429,15 +429,14 @@ export function flashFade({ lit, still, fadeMs, litLines }) {
   // A lit line's shape, or a block's (markers, below): one outline of kick-shape.js's, as Run's border is drawn, in an
   // <svg> over its box: the editor's own ground, so what is behind the code there (the caret's line's beam) does not
   // show through it, then its faint fill and its edge (style.css .sp-flash-wash). `kind`: "block" for a block's do,
-  // bar and end. Its element is kept only for the same line, kind and outline.
+  // bar and end. Its element is kept only for the same line, kind, outline and glow.
   class Shape {
-    // rings: the outline further out, as path data. also: the other lines it is the shape of (a run of lit lines), each
-    // of whose hits lights it as its own line's do
+    // also: the other lines it is the shape of (a run of lit lines), each of whose hits lights it as its own line's do
     // A shape on the caret's line, or crossing it (a block's bar, a run of lines), is drawn whole: the line's own band
     // lies over it there (editor.js's theme, .cm-activeLine), so it shows through muted where the caret is working.
     // s: the shape, as litShapes gives it
     constructor(s) { this.s = s; this.line = s.line; this.also = s.also; }
-    same(other) { return other instanceof Shape && other.line === this.line && other.s.kind === this.s.kind && other.s.o.d === this.s.o.d && other.s.k === this.s.k; }
+    same(other) { return other instanceof Shape && other.line === this.line && other.s.kind === this.s.kind && other.s.o.d === this.s.o.d && other.s.k === this.s.k && other.s.glow === this.s.glow; }
     shownFor(el) { for (const n of this.also) { if (!shown.has(n)) shown.set(n, new Set()); shown.get(n).add(el); } return el; }
     eq(other) { return this.same(other); }
     draw() { return this.shownFor(show(this.line, core.shapeEl(this.s))); }
@@ -482,7 +481,7 @@ export function flashFade({ lit, still, fadeMs, litLines }) {
       const doc = view.state.doc, lines = lit(view.state);
       return litShapes({
         lines: litList(doc, lines), byOf, rowsOf: (n) => editorRow(view, n), endOf: (n) => blockEnd(doc, n, lines), lastOf: (n) => statementEnd(doc, n), k: view.defaultLineHeight / LINE_REF, apart: core.apart,
-      }).map((s) => new Shape(s));
+      }).map((s) => new Shape(glow() ? s : { ...s, glow: false }));
     },
   });
 

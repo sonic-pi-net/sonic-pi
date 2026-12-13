@@ -665,7 +665,7 @@ export function createCard(o) {
     for (const s of shapes) {
       const key = `${s.line} ${s.kind} ${s.k} ${s.o.d}`;
       let shape = clockEls.get(key);
-      if (!shape) { shape = clock.shapeEl(hooks.flashRings?.() ? s : { ...s, rings: [] }); body.appendChild(shape); clockEls.set(key, shape); }   // its glow only with Flash rings on, as the editor's
+      if (!shape) { shape = clock.shapeEl(hooks.flashRings?.() ? s : { ...s, glow: false }); body.appendChild(shape); clockEls.set(key, shape); }   // its glow only with Flash glow on code on, as the editor's
       now.add(shape);
       if (clockDrawn.has(shape)) continue;
       clock.show(s.line, shape);

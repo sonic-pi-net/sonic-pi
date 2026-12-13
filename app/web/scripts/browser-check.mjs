@@ -2255,6 +2255,37 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await setBrightness(35);
     }
     check("Flash Brightness at 100%, as native's: a sound's wash is the accent itself", hasFlashPrefs && /,\s*1\)$/.test(wash ?? ""), JSON.stringify({ wash }));
+    // Flash glow on code (main.js flashPrefs.rings): off, a lit shape is drawn with no glow; switched on, the shapes lit
+    // then are drawn again with it, its bands on the shape's own outline (flash-fade.js shapeEl), and a block's without.
+    // The lines are held lit (editor.setHeld), as a playing loop holds its own, so they stay lit however long the
+    // switch takes; each look two frames on, once the editor has drawn. Started once no other run's flash is still to
+    // come (flashQuiet): the run stopped above goes on lighting its lines until its last flash has come
+    const glowSwitch = prefSwitch("Flash glow on code");
+    let glow = null;
+    if ((await glowSwitch.count()) === 1) {
+      const glowWas = (await glowSwitch.getAttribute("aria-checked")) === "true";
+      if (glowWas) await glowSwitch.click();
+      await flashQuiet(page);
+      const shapes = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => {
+        const all = [...document.querySelector("#editor-mount").shadowRoot.querySelectorAll(".sp-flash-washes > svg.sp-flash-wash")];
+        resolve(all.map((w) => {
+          const d = w.querySelector(".sp-flash-body").getAttribute("d"), bands = [...w.querySelectorAll(".sp-flash-ring")];
+          return { line: w.dataset.line, by: w.dataset.by, block: w.classList.contains("sp-flash-block"), bands: bands.length, own: bands.every((b) => b.getAttribute("d") === d) };
+        }));
+      }))));
+      await setCode("live_loop :glow do\n  play 60\n  sleep 1\nend");
+      await page.evaluate(() => window.sonicPi.editor.setHeld([{ ran: null, line: 1, by: "block" }, { ran: null, line: 2, by: "sound" }, { ran: null, line: 4, by: "block" }]));
+      const off = await shapes();
+      await glowSwitch.click();
+      const on = await shapes();
+      await page.evaluate(() => window.sonicPi.editor.setHeld([]));
+      if (!glowWas) await glowSwitch.click();
+      await setCode(paneCodeWas);
+      glow = { off, on };
+    }
+    check("Flash glow on code: off, a lit shape has no glow; switched on, the lit shapes are drawn again with it, on each one's own outline, and a block's without",
+      !!glow && glow.off.length === 2 && glow.off.every((w) => w.bands === 0) && glow.on.length === 2 && glow.on.some((w) => w.block)
+        && glow.on.every((w) => (w.block ? w.bands === 0 : w.bands === 4 && w.own)), JSON.stringify(glow));
     // A lit line's code reads on its wash (theme.js paintLit), in every scheme and both Flash styles, at Flash Brightness
     // 100%, where a sound's wash is the accent itself, a block's the keyword's colour, and Run's the accent too (twice
     // the brightness, up to RUN_MOST): a symbol drawn in the accent would vanish into it. Each piece of the code, and

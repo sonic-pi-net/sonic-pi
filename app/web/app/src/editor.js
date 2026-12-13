@@ -853,7 +853,8 @@ export function createEditor(mount, { api, hooks, workspace }) {
 
   // each lit line's wash, fading after its sound (flash-fade.js)
   let fadeMs = FLASH_FADE.ms;   // Flash fade: a hit's fade, from as it sounds to gone
-  const fades = flashFade({ lit: (state) => state.field(flashField).lines, still, fadeMs: () => fadeMs, litLines });
+  let glow = false;   // Flash glow on code (main.js flashPrefs.rings)
+  const fades = flashFade({ lit: (state) => state.field(flashField).lines, still, fadeMs: () => fadeMs, litLines, glow: () => glow });
   let runFlash = { border: true, glow: false, plain: false };   // Flash border on run, Flash glow on run, Bright flash on run (off: plain)
   const kicks = runKick({ active: (state) => state.field(kickField), look: () => runFlash, outlines: (view) => fades.outlines(view), changed: (u) => fades.shapesChanged(u) });   // Run's flash on the code (run-kick.js)
   const lookLit = new Map();   // a light (a list's) -> the place it is on (lookAt)
@@ -1251,6 +1252,12 @@ export function createEditor(mount, { api, hooks, workspace }) {
       const id = ++kickSeq;
       view.dispatch({ effects: kickCode.of(id) });
       flashTimer = setTimeout(() => { view.dom.classList.remove("sp-run-flash"); view.dispatch({ effects: dropKick.of(id) }); }, kicks.ms());
+    },
+    /** Flash glow on code: a lit shape drawn with its glow, or without. The shapes lit now are drawn again. */
+    setFlashGlow(on) {
+      if (on === glow) return;
+      glow = on;
+      view.dispatch({ effects: fades.regroup.of(null) });
     },
     /** A line flashes, as native's code flash (./flash.js): its code washed, fading after the hit (flashField). */
     flashLine(line, by = "sound") { flash(new Map([[line, by]])); },

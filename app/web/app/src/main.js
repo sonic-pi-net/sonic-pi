@@ -967,7 +967,7 @@ applyFlashStyle();
 editor.setLookTrail(flashPrefs.lookTrail);
 theme.onChange(() => editor.lookColoursChanged());   // an inverted list element's ground is the colour it is written in
 $("editor-mount").classList.toggle("look-invert", flashPrefs.lookInvert);
-$("editor-mount").classList.toggle("flash-rings", flashPrefs.rings);   // the hit's ring round a lit shape (style.css)
+editor.setFlashGlow(flashPrefs.rings);   // the hit's glow round a lit shape (flash-fade.js)
 // native's Accessibility menu: "Speak Run and Stop" (announce.js) and "Reduce Animations"
 const a11yPrefs = { speakTransport: store.get("sp-speak-transport", true) };
 setSpeakTransport(a11yPrefs.speakTransport);
@@ -3458,7 +3458,7 @@ function buildPrefs() {
   box.appendChild(invertRow);
   box.appendChild(slider("List element trail", { min: LOOK_TRAIL.least, max: LOOK_TRAIL.most, step: LOOK_TRAIL.step, value: flashPrefs.lookTrail, format: (v) => `${v} ms`, tip: "Drag or scroll to change how long a list element takes to fade after the list moves on.", onInput: (v) => { flashPrefs.lookTrail = v; store.set("sp-flash-look-trail", v); editor.setLookTrail(v); } }));
   // (the gutter's own flash is gone, the flash being on the code: its row here with it)
-  box.appendChild(toggle("Flash glow on code", flashPrefs.rings, (on) => { flashPrefs.rings = on; store.set("sp-flash-glow-code", on); $("editor-mount").classList.toggle("flash-rings", on); }, "When enabled, code glows softly as it flashes: a line that triggers a sound, and a live_loop or with_fx block.", "pref-flash-rings"));
+  box.appendChild(toggle("Flash glow on code", flashPrefs.rings, (on) => { flashPrefs.rings = on; store.set("sp-flash-glow-code", on); editor.setFlashGlow(on); }, "When enabled, code glows softly as it flashes: a line that triggers a sound, and a live_loop or with_fx block.", "pref-flash-rings"));
   box.appendChild(slider("Flash brightness", { min: 5, max: 100, value: flashPrefs.brightness, format: (v) => `${v}%`, tip: "Drag or scroll to change how bright the code flash is.", onInput: (v) => { flashPrefs.brightness = v; store.set("sp-flash-brightness", v); theme.setFlashBrightness(v); } }));
   box.appendChild(slider("Flash fade", { min: FLASH_FADE.least, max: FLASH_FADE.most, step: FLASH_FADE.step, value: flashPrefs.fade, format: (v) => `${v} ms`, tip: "Drag or scroll to change how long the code flash takes to fade.", onInput: (v) => { flashPrefs.fade = v; store.set("sp-flash-fade", v); editor.setFlashFade(v); } }));
   // the glow is the border's, so it has nothing to do without one

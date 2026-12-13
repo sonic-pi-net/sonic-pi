@@ -1756,8 +1756,8 @@ body.sp-carrying, body.sp-carrying *, :host([data-page~="sp-carrying"]) * { curs
    left corners cut off), as an <svg>: a thin edge in the colour of what lit the line and a faint fill, so the code
    keeps a near clean ground. A block's do and its end lit together are one shape with the bar that joins them, in the
    colour its do and end are written in, over the editor's own ground (so the caret's line's beam, which it crosses,
-   does not show through it). On the caret's line the beam is the fill, and the wash is its edge alone. Each hit pings:
-   rings round the shape, its outline further out, lit one after another (flash-fade.js) */
+   does not show through it). On the caret's line the beam is the fill, and the wash is its edge alone. With Flash glow
+   on code, each hit lights a glow round the shape, on its own outline (flash-fade.js) */
 /* The caret's line's guide (editor.js caretLead): a rule under the line, from the code's left edge to the caret's foot.
    TRIAL looks: b carries on faintly to the editor's right edge; c is a faint fill up to the caret and no rule. */
 /* The blocks' guides (editor.js blockGuideLayer, ui/card.js drawGuides): each block's line from its do to its end, the
@@ -1789,7 +1789,6 @@ svg.sp-flash-wash:is([data-by="fx"], [data-by="thread"]) .sp-flash-body { stroke
 .sp-flash-wash .sp-flash-ground { fill: var(--sp-ground, var(--Background)); stroke: var(--sp-ground, var(--Background)); stroke-width: calc(2px * var(--k, 1)); }   /* its stroke: under the shape's edge and a block's line, so what is behind them (a block's guide, a selection) does not show through either */
 .sp-flash-wash .sp-flash-body { fill: var(--fill); stroke: var(--edge); stroke-width: calc(2px * var(--k, 1)); stroke-dasharray: calc(14px * var(--k, 1)) calc(6px * var(--k, 1)); }   /* dashes, 20px a dash and its gap: each hit ticks them one step round the shape (flash-fade.js DASH_PERIOD) */
 .sp-flash-wash .sp-flash-ring { fill: none; stroke: var(--edge); stroke-linejoin: round; opacity: 0; }   /* a band of the glow, its width its own (flash-fade.js): faint, one over another */
-:host(#editor-mount:not(.flash-rings)) .sp-flash-ring { display: none; }   /* the preference (main.js Flash rings) */
 /* the element a list last gave (editor.js lookLayer, ui/card.js look): a step sequencer's running light */
 /* What is lit is a patch in a layer over the text (editor.js lookLayer), so its coming up and its fading out are the
    patch's opacity alone, from each one's own moment, and the text is never touched. The element a list's light has
