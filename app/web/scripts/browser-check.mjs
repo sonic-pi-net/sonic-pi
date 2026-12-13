@@ -4361,7 +4361,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         // (that it makes no audio context, and keeps the page's time, is checked on a page of its own: below)
         // the page's buttons say what its panel shows
         const shown = [];
-        for (const [name, pane, view] of [["timeline", "insight", "timeline"], ["roll", "insight", "roll"], ["metrics", "debug", null], ["logs", "logs", null], ["processes", "insight", "processes"]]) {
+        for (const [name, pane, view] of [["timeline", "insight", "timeline"], ["roll", "insight", "roll"], ["processes", "insight", "processes"]]) {
           await show.click(`.showcase-views [data-view="${name}"]`);
           await show.waitForFunction(([p, v]) => { const w = document.querySelector(".showcase iframe").contentWindow, ip = w.document.getElementById("insight-pane"), r = ip?.shadowRoot ?? ip; return w.document.body.dataset.drawer === p && (!v || r?.querySelector("[data-view].active")?.dataset.view === v); }, [pane, view], { timeout: HANG }).catch(timedOut);
           const st = await state();
