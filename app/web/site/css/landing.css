@@ -1457,10 +1457,6 @@ iframe {
 @media (prefers-reduced-motion: reduce) {
   .site-body .button.plugin-buy:hover { transform: none; }
 }
-/* the sale on the home page, above the plugin's rows (home.html #get-plugin) */
-#get-plugin .plugin-top-offer {
-  margin-bottom: 1.5em;
-}
 
 #buy .plugin-small {
   margin: 0;
@@ -1498,7 +1494,7 @@ iframe {
   margin: 1.8em 0 0;
 }
 /* under the button: the DAWs it plays in and the formats it comes as, small, a line of facts rather than more to read */
-#plugin .plugin-top-facts {   /* the #id: site.css sets every p in a header (.ic-main header p) */
+#plugin .plugin-top-facts, #get-plugin .plugin-top-facts {   /* the #ids: site.css sets every p in a header (.ic-main header p); the home page's Plugin section has the same line under its button */
   max-width: none;
   margin: 1em 0 0;
   color: var(--mutedForeground);

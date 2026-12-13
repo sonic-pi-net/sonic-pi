@@ -336,21 +336,17 @@
           {{icon plug-connected class="dl-glyph dl-platform" label="Plugin"}}
           <div><h2 class="sec-title">Plugin</h2><p>Sonic Pi Plugin puts a whole live coding studio on a track in your DAW.</p></div>
         </header>
+        <!-- The way to the plugin's own page, which has the buttons that buy it: nothing here goes to the checkout.
+             Under the button, as under the plugin page's: the DAWs it is for, and a chip for each format holding the
+             systems it comes for. -->
         <div class="plugin-top-offer">
-            <div class="hero-launch"><a class="button medium plugin-buy" href="{{checkout}}">Buy Sonic Pi Plugin<span class="plugin-price">{{price}}</span></a></div>
+            <div class="hero-launch"><a class="button medium" href="plugin.html">Explore Sonic Pi Plugin</a></div>
         </div>
-        <div class="dl-rows">
-          <a class="dl-row main" href="plugin.html">
-            <span class="dl-chiptag">VST3</span>
-            <span class="dl-what"><strong>VST3</strong><span class="dl-meta">macOS and Windows</span></span>
-            <span class="dl-go">Learn more{{icon chevron-right class="dl-mark"}}</span>
-          </a>
-          <a class="dl-row" href="plugin.html">
-            <span class="dl-chiptag">AUv2</span>
-            <span class="dl-what"><strong>Audio Unit v2</strong><span class="dl-meta">macOS</span></span>
-            <span class="dl-go">Learn more{{icon chevron-right class="dl-mark"}}</span>
-          </a>
-        </div>
+        <p class="plugin-top-facts">For Ableton&nbsp;Live, Logic&nbsp;Pro, GarageBand, REAPER and other DAWs.</p>
+        <ul class="plugin-formats" aria-label="Formats and systems">
+          <li title="VST3 for macOS and Windows"><span class="fmt">VST3</span><span class="oses">{{icon brand-apple}}{{icon brand-windows}}<span class="sr-only">for macOS and Windows</span></span></li>
+          <li title="Audio Unit for macOS"><span class="fmt">Audio Unit</span><span class="oses">{{icon brand-apple}}<span class="sr-only">for macOS</span></span></li>
+        </ul>
       </article>
     </div>
     <div class="wrapper style1 ic-open-source">
