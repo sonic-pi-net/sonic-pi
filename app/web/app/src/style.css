@@ -2062,11 +2062,13 @@ body.reduce-motion :is(.dial, .choice).pg-in { animation: none; }
 .pg-dials { display: grid; grid-template-columns: repeat(var(--cols, 3), 68px); gap: 4px 6px; }
 .dial { position: relative; text-align: center; cursor: ns-resize; user-select: none; touch-action: none; outline: none; border-radius: var(--r-s); padding: 2px 0; }
 .dial:focus-visible { background: color-mix(in srgb, var(--Foreground) 7%, transparent); }   /* the dial the arrows turn: a faint wash */
-.dial svg { width: 48px; height: 48px; display: block; margin: 0 auto; }
+/* the value in the ring at the small size, the number turned read before its name (Sam, 13 Dec 2026, "fix the fonts
+   for readability and structure"): the ring 60px, so a value of five characters (-0.75) is clear of its arc */
+.dial svg { width: 60px; height: 60px; display: block; margin: 0 auto; }
 .dial-track { fill: none; stroke: var(--surface3); stroke-width: 3; stroke-linecap: round; }
 .dial-fill { fill: none; stroke: var(--HighlightedBackground); stroke-width: 3.5; stroke-linecap: round; }
 .dial-pointer { fill: var(--HighlightedBackground); stroke: var(--PaneBackground); stroke-width: 1.5; }
-.dial-val { position: absolute; left: 0; right: 0; top: 20px; font: var(--t-label)/1.1 var(--code-font); color: var(--Foreground); pointer-events: none; }
+.dial-val { position: absolute; left: 0; right: 0; top: 25px; font: var(--t-small)/1.1 var(--code-font); color: var(--Foreground); pointer-events: none; }
 /* a ship's console: every label one line, small, uppercase and spaced in the code face — a panel's heights never
    depend on a long name (docs.js dial; its tip shows the name whole, large) */
 .dial-label { margin-top: 3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 600 var(--t-label)/1.2 var(--code-font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--mutedForeground); }
@@ -2811,7 +2813,7 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 /* the synth card's bar: its name in the bar's contrast whatever heading it is (the docs page's h1 has a style of its
    own), and the Basic switch at the bar's centre, still as Reset comes and goes at its right */
 .qs-card.pg-card > .qs-card-head { position: relative; }
-.qs-card.pg-card .qs-card-title { max-width: calc(50% - 64px); margin: 0; padding: 0.55em 0; border: none; background: none; color: inherit; font: 700 var(--qs-title-size, var(--t-ui))/1.3 var(--prose-font); }
+.qs-card.pg-card .qs-card-title { max-width: calc(50% - 64px); margin: 0; padding: 0.4em 0; border: none; background: none; color: inherit; font: 700 var(--t-lead)/1.3 var(--prose-font); }   /* the page's subject: the lead size, over the body's words and code (15px) */
 .qs-card.pg-card .qs-card-title { margin-right: auto; }   /* the actions at the bar's right end, whatever the name's length */
 /* the phone's full set: the keys give up height before the rack does, and the rack scrolls in its own box, a bar down
    its side saying so (its dials take a drag to turn: the gaps and the bar scroll it) */
