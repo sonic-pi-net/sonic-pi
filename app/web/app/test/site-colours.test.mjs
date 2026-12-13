@@ -53,8 +53,8 @@ test("the site's styles take their colours from the theme, but for the few liste
   const MEANT = {
     "../../site/css/landing.css": [
       // the plugin's own licence screen has this heart in this pink whatever the theme (app/src/style.css .licence-mark)
-      ".thanks-heart: #ff2d92",
-      ".thanks-heart: rgba(255, 45, 146, 0.6)",
+      ".site-heart: #ff2d92",
+      ".site-heart: rgba(255, 45, 146, 0.6)",
       // the forum's screenshot, lit in the forum's own green
       "#in_thread_img: rgba(0, 255, 0, 0.67)",
     ],

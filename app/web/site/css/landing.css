@@ -732,11 +732,6 @@ pre {
   box-shadow: 0px 0px 30px 0px rgba(0, 255, 0, 0.67);
 }
 
-.sponsor-tier-community {
-  height: 120px;
-  border-radius: var(--r-m);
-}
-
 .sponsor-tier-gold-wide {
   width: 220px;
   border-radius: var(--r-m);
@@ -925,21 +920,22 @@ iframe {
   padding-left: 1.3em;
   list-style: disc;
 }
-/* the page a buyer lands on: Sonic Pi's heart, as the plugin thanks with it (app/src/style.css .licence-heart) */
-.thanks-heart {
+/* Sonic Pi's heart, as the plugin thanks with it (app/src/style.css .licence-heart): over the page a buyer lands on,
+   and over the Support page's ask */
+.site-heart {
   width: 132px;
   margin-block: 0 28px;
   margin-inline: var(--align-inset);
   color: #ff2d92;
   filter: drop-shadow(0 0 30px rgba(255, 45, 146, 0.6));
-  animation: thanks-beat 0.9s ease-out;
+  animation: heart-beat 0.9s ease-out;
 }
-.thanks-heart svg {
+.site-heart svg {
   display: block;
   width: 100%;
   height: auto;
 }
-@keyframes thanks-beat {
+@keyframes heart-beat {
   0% { transform: scale(1); }
   25% { transform: scale(1.28); }
   45% { transform: scale(0.96); }
@@ -947,7 +943,7 @@ iframe {
   100% { transform: scale(1); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .thanks-heart { animation: none; }
+  .site-heart { animation: none; }
 }
 /* a page to be read at a glance by someone who has just paid: the lead's size throughout, on a reading measure */
 .thanks h3 {

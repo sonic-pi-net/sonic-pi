@@ -1,6 +1,7 @@
     <div class="wrapper style4">
       <article id="communitysponsors" class="container small" data-icon="gift">
         <header>
+          <div class="site-heart" aria-hidden="true">{{icon heart set="filled"}}</div>
           <h1 class="sec-title">Sonic Pi needs you</h1>
           <p>Sonic Pi is <strong>free</strong>, and always will be.</p>
         </header>
@@ -11,36 +12,17 @@
           <p class="funding-sign">&mdash; <a href="https://sam.aaron.name">Sam Aaron</a></p>
         </div>
 
-        <div class="row">
-          <div class="u6">
-            <section>
-              <a
-                href="https://patreon.com/samaaron"
-                rel="noopener"
-                target="_blank"
-              >
-                <span class="patreon-word sponsor-tier-community" role="img" aria-label="Patreon">{{icon brand-patreon}}<span>Patreon</span></span>
-                <p class="button">Support via Patreon</p>
-              </a>
-            </section>
-          </div>
-
-          <div class="u6">
-            <section>
-              <a
-                href="https://github.com/sponsors/samaaron"
-                rel="noopener"
-                target="_blank"
-              >
-                <img
-                  src="site/media/sponsors/github-sponsors.png"
-                  class="sponsor-tier-community"
-                  alt="GitHub Sponsors"
-                />
-                <p class="button">Support via GitHub Sponsors</p>
-              </a>
-            </section>
-          </div>
+        <!-- The two ways to give, side by side (on a phone one above the other): a card each, all one link, the service's
+             mark over its button. -->
+        <div class="support-ways">
+          <a class="support-way" href="https://patreon.com/samaaron" rel="noopener" target="_blank">
+            <span class="support-stage"><span class="patreon-word" role="img" aria-label="Patreon">{{icon brand-patreon}}<span>Patreon</span></span></span>
+            <span class="button">Support via Patreon</span>
+          </a>
+          <a class="support-way" href="https://github.com/sponsors/samaaron" rel="noopener" target="_blank">
+            <span class="support-stage"><img src="site/media/sponsors/github-sponsors.png" width="718" height="479" alt="GitHub Sponsors" /></span>
+            <span class="button">Support via GitHub Sponsors</span>
+          </a>
         </div>
       </article>
     </div>
