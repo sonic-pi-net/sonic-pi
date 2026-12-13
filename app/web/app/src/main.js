@@ -2157,7 +2157,7 @@ function hostLeadsTempo() {
   bpmField.readOnly = true;
   bpmField.tabIndex = -1;
   bpmField.setAttribute("aria-label", "The host's tempo");
-  bpmField.title = "Your DAW's tempo. Sonic Pi automatically syncs to your DAW's tempo. Use your DAW's controls to change the tempo.";
+  bpmField.title = "Sonic Pi automatically syncs to your DAW's tempo. Use your DAW's controls to change the tempo.";
   delete bpmField.dataset.tipTitle;
   const head = document.querySelector("#link-section .pane-head span");
   if (head) head.textContent = "Tempo, drive & volume";

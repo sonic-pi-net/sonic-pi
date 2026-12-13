@@ -1432,7 +1432,7 @@ const hostTempoChecks = async (browser) => {
     const f = document.getElementById("lk-bpm");
     f.readOnly = true;
     f.tabIndex = -1;
-    f.title = "Your DAW's tempo. Sonic Pi automatically syncs to your DAW's tempo. Use your DAW's controls to change the tempo.";
+    f.title = "Sonic Pi automatically syncs to your DAW's tempo. Use your DAW's controls to change the tempo.";
     delete f.dataset.tipTitle;
     return f.value;
   });
