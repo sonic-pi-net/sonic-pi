@@ -116,6 +116,8 @@ export function flashCore({ still, fadeMs, litLines }) {
     el.sp_tick.startTime = t.at;
   };
   const byOf = (n) => hits.get(n)?.by ?? held.get(n) ?? "sound";
+  // an element's last hit: a shape's, the latest of its lines' (a run of lines is lit by whichever of them sounded)
+  const lastHit = (el, n = Number(el.dataset.line)) => (el.sp_lines ?? [n]).map((m) => hits.get(m)).reduce((a, b) => (b && (!a || b.at > a.at) ? b : a), undefined);
   // an element rests lit while any line it is the shape of is held (a Shape's lines; a dot's one)
   const resting = (el) => (el.sp_lines ?? [Number(el.dataset.line)]).some((n) => held.has(n));
   // an element left at a level: an animation that has ended there, not its style written
@@ -143,8 +145,7 @@ export function flashCore({ still, fadeMs, litLines }) {
     });
   };
   const show = (n, el) => {
-    // its last hit: a shape's, the latest of its lines' (a run of lines is lit by whichever of them sounded)
-    const hit = (el.sp_lines ?? [n]).map((m) => hits.get(m)).reduce((a, b) => (b && (!a || b.at > a.at) ? b : a), undefined);
+    const hit = lastHit(el, n);
     if (!shown.has(n)) shown.set(n, new Set());
     shown.get(n).add(el);
     if (el.dataset.line !== String(n)) el.dataset.line = n;   // said only as they change: an element shown again says nothing new
@@ -228,14 +229,16 @@ export function flashCore({ still, fadeMs, litLines }) {
       for (const n of next.keys()) if (!held.has(n)) changed.push(n);
       held.clear();
       for (const [n, by] of next) held.set(n, by);
-      for (const n of changed) {
-        for (const el of shown.get(n) ?? []) {
-          if (!el.isConnected || still()) continue;   // Reduce animations: lit in full for as long as its line is
-          const fading = el.getAnimations().some((a) => a.playState === "running");
-          if (fading) light(el, hits.get(n)?.at ?? performance.now());
-          else if (resting(el)) rest(el);
-          else { for (const a of el.getAnimations()) a.cancel(); el.animate([{ opacity: REST }, { opacity: 0 }], { duration: fadeMs(), easing: FLASH_EASING }); }
-        }
+      // each element once: a shape of several lines is shown for each of them, and seen again for its next line it
+      // took the fade out it had just been given for a fade under way, and lit up to full from its hit (13 Dec 2026)
+      const els = new Set();
+      for (const n of changed) for (const el of shown.get(n) ?? []) els.add(el);
+      for (const el of els) {
+        if (!el.isConnected || still()) continue;   // Reduce animations: lit in full for as long as its line is
+        const fading = el.getAnimations().some((a) => a.playState === "running");
+        if (fading) light(el, lastHit(el)?.at ?? performance.now());
+        else if (resting(el)) rest(el);
+        else { for (const a of el.getAnimations()) a.cancel(); el.animate([{ opacity: REST }, { opacity: 0 }], { duration: fadeMs(), easing: FLASH_EASING }); }
       }
     },
     /** The lines that sounded at one moment, `at` (performance.now()), line -> what lit it: lit again. True if this is
