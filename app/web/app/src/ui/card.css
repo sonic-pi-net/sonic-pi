@@ -121,8 +121,9 @@
    call's first argument, hang.js), as a call carried over lines is written, and no further in than half the pane's
    width. That limit is in cqw, which the padding and the indent measure alike: a percentage is of the card's width
    for the padding and of the line's content width for the indent, and the first row would start to the right of
-   where the line does */
-.flip .qs-card .qs-card-body .cm-editor .cm-line { --hang-by: min(calc(var(--hang, 2) * 1ch), 50cqw); padding-left: var(--hang-by); text-indent: calc(-1 * var(--hang-by)); }
+   where the line does. A column is a character and the code's tracking after it (style.css --code-tracking): in 1ch
+   alone, the rows after the first started a character short of the argument */
+.flip .qs-card .qs-card-body .cm-editor .cm-line { --hang-by: min(calc(var(--hang, 2) * (1ch + var(--code-tracking, 0px))), 50cqw); padding-left: var(--hang-by); text-indent: calc(-1 * var(--hang-by)); }
 /* an option with its value (card.js hangLines, hanging): a box, so it goes to the next row whole where this row has
    no room for it, and wraps inside itself only where it is wider than a row. The indent is the line's, not the box's */
 .flip .qs-card .qs-card-body .cm-editor .sp-keep { display: inline-block; max-width: 100%; text-indent: 0; vertical-align: top; }
