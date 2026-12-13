@@ -32,13 +32,15 @@ export function hideSlider(view) {
 
 // The popup has two shapes, by the room the editor has (popupShape, below, says which on the editor: data-ac):
 //
-//   roomy   the editor at least ROOMY wide and tall: the chosen word's docs beside the list, as native's one box —
-//           no taller than half the editor, its docs no wider than 45% of it, so code is in view around it
-//   small   a phone, a short editor over an open panel, a window zoomed in: the list alone, five rows, with a head
+//   roomy   the editor at least ROOMY wide: the chosen word's docs beside the list, as native's one box — no taller
+//           than half the window, so it has room on one side of its line or the other, whatever the editor's height
+//           (over a panel open under a short editor: Sam, 13 Dec 2026), its docs no wider than 45% of the editor
+//   small   a phone, a narrow editor, a window zoomed in: the list alone, five rows, with a head
 //           over it — a List | Docs switch and the chosen word's summary. Docs shows the word's docs in the list's
 //           place; they never cover the code unasked. Kept to the editor's own box, so it runs under neither the
 //           docked keyboard (keyboard.js) nor the panel below.
-const ROOMY = { width: 700, height: 440 };
+const ROOMY = { width: 700 };
+const windowHeight = (view) => view.dom.ownerDocument.documentElement.clientHeight;
 const small = (view) => view.dom.dataset.ac === "small";
 const INFO_MARGIN = 8;
 const PANE_MAX = 470;   // the tallest the docs are, where the editor has more than twice that
@@ -64,7 +66,7 @@ function positionInfo(view, list, option, info, space, tooltip) {
   const listH = list.bottom - list.top, listW = list.right - list.left;
   const scaleY = listH / tooltip.offsetHeight, scaleX = listW / tooltip.offsetWidth;
   const infoW = info.right - info.left, infoH = info.bottom - info.top;
-  const paneMax = Math.min(PANE_MAX, view.dom.clientHeight / 2);
+  const paneMax = Math.min(PANE_MAX, windowHeight(view) / 2);
   const widest = view.dom.hasAttribute("data-ac-sized") ? parseFloat(view.dom.style.getPropertyValue("--ac-info-w")) || 400 : 400;
   // CodeMirror's own placement (autocomplete's defaultPositionInfo, which it does not export):
   // beside the list on whichever side has the room, else narrow, under or over the selected row
@@ -362,8 +364,8 @@ const notePiano = ViewPlugin.fromClass(class {
 
 // The popup's shape and what follows from it (the two shapes are described at the head of this file).
 //
-// Its shape is said on the editor (data-ac) from the editor's own size, with the greatest number of rows the roomy
-// list shows (--ac-rows: half the editor's height at most, whole rows) and the docs' greatest width (--ac-info-w).
+// Its shape is said on the editor (data-ac) from the editor's own width, with the greatest number of rows the roomy
+// list shows (--ac-rows: half the window's height at most, whole rows) and the docs' greatest width (--ac-info-w).
 //
 // The small popup's head: a List | Docs switch and the chosen word's title. Docs puts the word's docs where the list
 // was, as wide as there is room for to the right of where the box already stands and no taller than the room on the
@@ -424,9 +426,9 @@ const popupShape = ViewPlugin.fromClass(class {
   }
   tip() { return this.view.dom.querySelector(".cm-tooltip-autocomplete"); }
   measure() {
-    const dom = this.view.dom, w = dom.clientWidth, h = dom.clientHeight;
-    if (!w || !h) return;
-    const shape = w >= ROOMY.width && h >= ROOMY.height ? "roomy" : "small";
+    const dom = this.view.dom, w = dom.clientWidth, h = windowHeight(this.view);
+    if (!w || !dom.clientHeight) return;
+    const shape = w >= ROOMY.width ? "roomy" : "small";
     const row = parseFloat(getComputedStyle(dom).fontSize) * 1.3 + 10;   // a roomy row: the code's line and its padding (style.css)
     const within = (n, lo, hi) => Math.max(lo, Math.min(n, Math.max(lo, hi))), kept = shape === "roomy" ? this.size : null;
     const rows = String(kept ? within(kept.rows, SIZED.rows, Math.floor(h * SIZED.ofHeight / row)) : Math.max(3, Math.floor(Math.min(PANE_MAX, h / 2) / row)));

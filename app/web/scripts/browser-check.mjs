@@ -472,7 +472,7 @@ const acLook = (pg) => pg.evaluate(() => {
     titleBox: rect(title), sw: rect(tip.querySelector(".sp-ac-switch")), views: [...tip.querySelectorAll(".sp-ac-switch button")].map((b) => `${b.textContent}${b.getAttribute("aria-pressed") === "true" ? "*" : ""}`), title: line(title),
     info: rect(info), paneText: info?.textContent.slice(0, 160) ?? null, paneTitle: line(paneTitle), usage: rect(usage) ? { size: getComputedStyle(usage).fontSize, h: usage.getBoundingClientRect().height } : null, words: rect(info?.querySelector(".sp-cinfo-doc")) ? info.querySelector(".sp-cinfo-doc").textContent.trim().length : 0,
     buttons: [...(info?.querySelectorAll("button") ?? [])].filter((b) => rect(b)).map((b) => b.textContent),
-    mount: rect(document.getElementById("editor-mount")), dock: rect(document.getElementById("input-dock")), vw: innerWidth, focused: view.hasFocus,
+    mount: rect(document.getElementById("editor-mount")), dock: rect(document.getElementById("input-dock")), vw: innerWidth, vh: innerHeight, focused: view.hasFocus,
   };
 });
 const near = (a, b, by = 1) => Math.abs(a - b) <= by;
@@ -714,7 +714,7 @@ const layoutChecks = async (browser) => {
       JSON.stringify({ first: { grip: first.grip, divider: first.divider, side: first.side?.left, pressed: first.pressed }, shut: { grip: shut.grip, divider: shut.divider, side: !!shut.side, editorRight: shut.editor?.right, main: shut.main?.right, pressed: shut.pressed }, kept: { side: !!kept.side }, prefs, back: { side: back.side?.left, pressed: back.pressed } }));
     // The completion popup with room: the word's docs beside the list as one box, the same box for every row of a
     // list (its place, its size, the docs' title and usage each one line, the usage one size whatever its length),
-    // no taller than half the editor and its docs no wider than 45% of it, the list whole rows; no switch needed.
+    // no taller than half the window and its docs no wider than 45% of the editor, the list whole rows; no switch needed.
     {
       const walk = async (code, n) => {
         const listed = await acOpen(pg, code), looks = [await acLook(pg)];
@@ -724,16 +724,16 @@ const layoutChecks = async (browser) => {
       const fns = await walk("play", 4), samples = await walk("sample :bd_", 6);
       const all = [...fns.looks, ...samples.looks];
       const beside = (l) => !!l?.info && !!l.box && (near(l.info.left, l.box.right, 3) || near(l.info.right, l.box.left, 3)) && near(l.info.top, l.box.top, 3) && near(l.info.bottom, l.box.bottom, 3);
-      const bounded = (l) => !!l?.box && l.box.h <= l.mount.h / 2 + 1 && l.info.w <= 0.45 * l.mount.w + 1 && l.info.w <= 481 && l.shown === l.whole && l.box.top >= l.mount.top && l.info.right <= l.vw;
+      const bounded = (l) => !!l?.box && l.box.h <= l.vh / 2 + 1 && l.info.w <= 0.45 * l.mount.w + 1 && l.info.w <= 481 && l.shown === l.whole && l.box.top >= l.mount.top && l.info.right <= l.vw;
       const steady = (looks) => looks.every((l) => sameBox(l?.box, looks[0]?.box, 0.5) && sameBox(l?.info, looks[0]?.info, 0.5));
       const oneLine = (l) => !!l?.paneTitle && l.paneTitle.oneLine && l.paneTitle.italic && /^[^A-Z]/.test(l.paneTitle.says);
       const usages = [...new Set(fns.looks.map((l) => l?.usage && `${l.usage.size} ${Math.round(l.usage.h)}`))];
-      check("a wide page: the docs stand beside the completion list as one box, the same for every row (place, size, a one-line title and usage of one size), no taller than half the editor, the docs no wider than 45% of it, with no switch",
+      check("a wide page: the docs stand beside the completion list as one box, the same for every row (place, size, a one-line title and usage of one size), no taller than half the window, the docs no wider than 45% of the editor, with no switch",
         fns.listed && samples.listed && all.every((l) => beside(l) && bounded(l) && oneLine(l) && !l.head) && steady(fns.looks) && steady(samples.looks) && usages.length === 1 && !!fns.looks[0]?.usage && new Set(all.map((l) => l.paneText)).size === all.length,
         JSON.stringify({ beside: all.map(beside), bounded: all.map(bounded), oneLine: all.map(oneLine), heads: all.filter((l) => l?.head).length, steady: [steady(fns.looks), steady(samples.looks)], usages, box: all[0]?.box, info: all[0]?.info, mount: all[0]?.mount, titles: all.map((l) => l?.paneTitle?.says) }));
       // The docs' outer bottom corner is a grip. Dragged, the docs' width and the box's height follow it: the box in
-      // whole rows, still one box with the docs beside the list, no taller than half the editor and the docs no wider
-      // than 60% of it, the code keeping the keys. The size is kept for the next popup and the next visit; a double
+      // whole rows, still one box with the docs beside the list, no taller than half the window and the docs no wider
+      // than 60% of the editor, the code keeping the keys. The size is kept for the next popup and the next visit; a double
       // click on the grip gives the popup back the size it works out for itself.
       {
         const cornerOf = (l) => ({ x: l.info.left >= l.box.right - 3 ? l.info.right - 4 : l.info.left + 4, y: l.info.bottom - 4, out: l.info.left >= l.box.right - 3 ? 1 : -1 });
@@ -748,12 +748,25 @@ const layoutChecks = async (browser) => {
         const c = cornerOf(huge); await pg.mouse.dblclick(c.x, c.y); await twoFrames(pg); await twoFrames(pg);
         const reset = await acLook(pg), forgotten = await kept();
         const rowsOf = (l) => l.box.h / l.rowH;
-        check("a wide page: the docs' corner drags the completion popup to a size (whole rows, one box, half the editor at most, the docs 60% of it at most), which is kept; a double click there gives it back its own",
+        check("a wide page: the docs' corner drags the completion popup to a size (whole rows, one box, half the window at most, the docs 60% of the editor at most), which is kept; a double click there gives it back its own",
           /resize/.test(cursor ?? "") && !!dragged && near(dragged.info.w, own.info.w + 90, 2) && dragged.box.h < own.box.h - 30 && near(dragged.box.h % dragged.rowH, 0, 3) && beside(dragged) && dragged.focused && dragged.selected === own.selected
             && !!stored && again.every((l) => sameBox(l.box, dragged.box, 1) && near(l.info.w, dragged.info.w, 1) && beside(l))
-            && beside(huge) && huge.box.h <= huge.mount.h / 2 + 1 && huge.box.h > dragged.box.h && huge.info.w <= 0.6 * huge.mount.w + 1 && huge.info.w > dragged.info.w && huge.info.right <= huge.vw
+            && beside(huge) && huge.box.h <= huge.vh / 2 + 1 && huge.box.h > dragged.box.h && huge.info.w <= 0.6 * huge.mount.w + 1 && huge.info.w > dragged.info.w && huge.info.right <= huge.vw
             && sameBox(reset.box, own.box, 1) && near(reset.info.w, own.info.w, 1) && forgotten == null,
-          JSON.stringify({ cursor, own: { box: own.box, info: own.info, rowH: own.rowH }, dragged: dragged && { box: dragged.box, info: dragged.info, beside: beside(dragged), focused: dragged.focused }, stored, again: again.map((l) => [l.box.h, l.info.w]), huge: { h: huge.box.h, w: huge.info.w, half: huge.mount.h / 2, most: 0.6 * huge.mount.w }, reset: { box: reset.box, w: reset.info.w }, forgotten }));
+          JSON.stringify({ cursor, own: { box: own.box, info: own.info, rowH: own.rowH }, dragged: dragged && { box: dragged.box, info: dragged.info, beside: beside(dragged), focused: dragged.focused }, stored, again: again.map((l) => [l.box.h, l.info.w]), huge: { h: huge.box.h, w: huge.info.w, half: huge.vh / 2, most: 0.6 * huge.mount.w }, reset: { box: reset.box, w: reset.info.w }, forgotten }));
+      }
+      // A panel open under the code leaves the editor short (under 440px here) but still wide: the docs stand beside
+      // the list as they do over a tall editor, the box no taller than half the window (Sam, 13 Dec 2026: "odd that this
+      // is deemed too big to show the docs in the autocomplete by default")
+      {
+        if (!(await pg.evaluate(() => !!document.body.dataset.drawer))) { await tap(pg, "#btn-help"); await settled(pg); }
+        const short = (await walk("play", 1)).looks[0];
+        const shape = await pg.evaluate(() => window.sonicPi.editor.view.dom.dataset.ac);
+        check("a wide page, a panel open under the code: the completion docs still stand beside the list, no taller than half the window",
+          shape === "roomy" && !!short && short.mount.h < 440 && beside(short) && bounded(short) && !short.head,
+          JSON.stringify({ shape, box: short?.box, info: short?.info, mount: short?.mount, vh: short?.vh, head: !!short?.head }));
+        await pg.keyboard.press("Escape");
+        if (await pg.evaluate(() => !!document.body.dataset.drawer)) { await tap(pg, "#btn-help"); await settled(pg); }
       }
       // One highlight, the pointer's or the keys', whichever moved last. A row the pointer moves onto is lit, alone,
       // and its docs follow; an arrow key moves the highlight from there, the pointer ignored until it moves again; a

@@ -2201,9 +2201,12 @@ body:is(.dialog-open, .audio-paused) .cm-tooltip, :host(:is([data-page~="dialog-
 /* every other popup of the editor's (a number's slider, a word's docs): two corners cut off, its edge drawn on across
    the cuts, as the completion box is */
 .cm-tooltip:not(.cm-tooltip-autocomplete, .cm-completionInfo) { --cut: 8px; border-radius: 0; background-image: linear-gradient(225deg, var(--Button) calc(var(--cut) * 0.7071 + 2px), transparent 0), linear-gradient(45deg, var(--Button) calc(var(--cut) * 0.7071 + 2px), transparent 0) !important; background-origin: border-box !important; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
-/* the completion box frosted, as the site's strip and lists are: the code shows faintly through, blurred */
-.cm-editor .cm-tooltip.cm-tooltip-autocomplete { background: transparent !important; }   /* the frost is its halves' own: a frosted box inside a frosted box blurs nothing */
-.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul, .cm-editor .cm-tooltip.cm-tooltip-autocomplete > .cm-completionInfo, .cm-editor .cm-tooltip.cm-tooltip-autocomplete > .sp-cpiano { background: color-mix(in srgb, var(--Background) 86%, transparent) !important; -webkit-backdrop-filter: blur(24px) saturate(1.2); backdrop-filter: blur(24px) saturate(1.2); }
+/* the completion box's halves solid, the scheme's ground. They had been frosted, as the site's strip is, but the frost
+   never drew: the box's clip-path (its cut corners, above) makes it a backdrop root, so a half's backdrop-filter sees
+   nothing of the code behind the box, and the code showed through sharp, behind the docs' pictures as well (Sam,
+   13 Dec 2026: "what's going on here") */
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete { background: transparent !important; }   /* its halves' own grounds, so the cut corners stay open */
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul, .cm-editor .cm-tooltip.cm-tooltip-autocomplete > .cm-completionInfo, .cm-editor .cm-tooltip.cm-tooltip-autocomplete > .sp-cpiano { background: var(--Background) !important; }
 .cm-editor .cm-tooltip.cm-tooltip-autocomplete { display: flex; flex-direction: column; }
 .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul { flex: 1 1 auto; border-radius: inherit; }   /* the list's frost the whole height of the box, when the pane beside it is the taller */
 /* the list and its detail pane one box, as native's: side by side, the same height; CodeMirror places the pane on the
@@ -2303,7 +2306,7 @@ li[aria-selected] .cm-completionDetail { color: inherit; opacity: 0.8; }
 .sp-rangebar i { position: absolute; top: -4px; width: 3px; height: 12px; margin-left: -1px; background: var(--HighlightedBackground); }
 /* ── The popup's two shapes, by the room the editor has (completion/cm.js popupShape says which: data-ac) ── */
 /* Roomy: the docs beside the list, one box that is the same for every row of a list. The box has a least height (so
-   a short list's docs have room) and the list a greatest, in whole rows (--ac-rows: half the editor's height at
+   a short list's docs have room) and the list a greatest, in whole rows (--ac-rows: half the window's height at
    most); the docs are no wider than 45% of the editor (--ac-info-w). The docs' layout is fixed: the usage one line,
    fading out at its end when long; the words fading out at the pane's foot, where they scroll; no scrollbar strips. */
 .cm-editor[data-ac="roomy"] .cm-tooltip.cm-tooltip-autocomplete:has(> ul > li:nth-child(3)) { min-height: min(240px, calc(var(--ac-rows, 8) * (var(--editor-font-size, 18px) * 1.3 + 10px))); }   /* but a list of a row or two: its docs go under it (cm.js positionInfo) */
@@ -2335,7 +2338,7 @@ li[aria-selected] .cm-completionDetail { color: inherit; opacity: 0.8; }
 .cm-editor[data-ac="small"] .cm-tooltip.cm-tooltip-autocomplete > ul { flex: none; min-width: 0; max-height: calc(5 * (1.3em + 8px)); scrollbar-width: none; }
 .cm-editor[data-ac="small"] .cm-tooltip.cm-tooltip-autocomplete > ul::-webkit-scrollbar, .cm-editor[data-ac="small"] .sp-cinfo-scroll::-webkit-scrollbar { display: none; }
 .cm-editor[data-ac="small"] .cm-tooltip.cm-tooltip-autocomplete > ul > li { padding: 4px 16px 4px 8px; }
-.cm-editor[data-ac="small"] .sp-ac-foot { display: flex; flex: none; align-items: center; gap: 10px; padding: 5px 10px; border-bottom: 1px solid var(--WindowBorder); background: color-mix(in srgb, var(--Background) 86%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.2); backdrop-filter: blur(24px) saturate(1.2); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cm-editor[data-ac="small"] .sp-ac-foot { display: flex; flex: none; align-items: center; gap: 10px; padding: 5px 10px; border-bottom: 1px solid var(--WindowBorder); background: var(--Background); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 /* the summary: the foot's row up to the switch at its end, in the summary's accent and italics (as a docs page leads with it), not
    bold, sized from the code's size as the rows are (the Code size preference), a third smaller; it never widens the box (contain) */
 .sp-ac-title { flex: 1 1 0; min-width: 0; overflow: hidden; contain: inline-size; color: var(--HighlightedBackground); font: italic 400 max(var(--t-small), calc(0.65 * var(--editor-font-size, 18px)))/1.3 var(--prose-font); white-space: nowrap; text-overflow: ellipsis; }
