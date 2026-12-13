@@ -98,8 +98,9 @@ const el = (tag, cls, text) => {
 
 // In its shadow root (shadow.js). Hidden until its pane is opened, and again once it is closed (setPanel): what is
 // said meanwhile waits in memory and is drawn when the pane shows, so a closed pane adds nothing to the document
-// however long a session runs.
-const logs = createLogs(shadowPane($("logs-pane")), ["GUI", "Runtime", "Host", "SuperSonic"], { shown: false });
+// however long a session runs. SuperSonic first, the GUI last: the engine, then what feeds it, then the page (Sam, 13 Dec
+// 2026; native's are GUI first).
+const logs = createLogs(shadowPane($("logs-pane")), ["SuperSonic", "Host", "Runtime", "GUI"], { shown: false });
 // What happened to the audio (audio-trail.js), kept on every page; and what the page before this one kept, when its
 // audio would not come back and Restart Sonic Pi reloaded it: its trail and its logs' last lines, shown here
 const audioTrail = createAudioTrail();
