@@ -187,19 +187,20 @@ mark.hit.current { background: var(--FindCurrentMatchBackground, var(--Highlight
    (--e) as wide as the edge (--w), and --e follows the edge as it is hovered or pressed. A frame whose picture would
    cover that background has it on an ::after over the picture. A ring round one (a hover's, a focus's, a shadow) is
    cut away with the corners: its fill or its edge says it instead. Help and learning keep their round corners, as the
-   cards and the videos do: a button in a card, or on the Learn or tutorial pages, is not cut (Sam, 12 Dec). The
+   cards and the videos do: a button in a card, or on the Learn or tutorial pages, is not cut (Sam, 12 Dec).
+   So do the app shown live on the home page (site.css .showcase) and its still, .hero-still (Sam, 13 Dec). The
    Support page's buttons are cut, as its two cards are (Sam, 13 Dec). */
-:is(#info-about :is(.info-versions, .info-panel, .info-dl a), .plugin-formats li, .site-body .button:not(:is(.qs-card, .course-card, #learn-content, #tutorial-content) *), .hero-support, .dl-rows, .dl-chiptag, .dl-go, .os-stats > div, .os-ways a, .plugin-roles li, .support-way, .showcase, .showcase-sound span, .hero-still, .plugin-shot, .plugin-supersonic, .highlights img) {   /* each its own --cut, below: one set here would outweigh them */
+:is(#info-about :is(.info-versions, .info-panel, .info-dl a), .plugin-formats li, .site-body .button:not(:is(.qs-card, .course-card, #learn-content, #tutorial-content) *), .hero-support, .dl-rows, .dl-chiptag, .dl-go, .os-stats > div, .os-ways a, .plugin-roles li, .support-way, .showcase-sound span, .plugin-shot, .plugin-supersonic, .highlights img) {   /* each its own --cut, below: one set here would outweigh them */
   border-radius: 0;
   clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
 }
 :is(#info-about :is(.info-panel, .info-dl a:not(.info-main)), .plugin-formats li, .site-body .button:not(:is(.qs-card, .course-card, #learn-content, #tutorial-content) *):is(.way-outline, .quiet, .thanks-copy), .hero-support, .dl-rows, .dl-chiptag, .dl-go, .os-stats > div, .os-ways a, .plugin-roles li, .support-way),
-:is(.showcase, .hero-still, .plugin-shot, .highlights a)::after {
+:is(.plugin-shot, .highlights a)::after {
   background-image: linear-gradient(225deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0), linear-gradient(45deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0);
   background-origin: border-box;
 }
-:is(.showcase, .hero-still, .plugin-shot) { position: relative; }
-:is(.showcase, .hero-still, .plugin-shot)::after { content: ""; position: absolute; inset: calc(-1 * var(--w)); pointer-events: none; }
+.plugin-shot { position: relative; }
+.plugin-shot::after { content: ""; position: absolute; inset: calc(-1 * var(--w)); pointer-events: none; }
 /* a press photo's edge: over the photo, cut as the photo is */
 .highlights a { --cut: 10px; --e: var(--WindowBorder); --w: 1px; position: relative; }
 .highlights a::after { content: ""; position: absolute; top: 0; left: 0; width: 100%; aspect-ratio: 480 / 354; pointer-events: none; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
@@ -218,7 +219,6 @@ mark.hit.current { background: var(--FindCurrentMatchBackground, var(--Highlight
 :is(.dl-rows, .os-stats > div, .plugin-roles li, .support-way) { --cut: 12px; --e: var(--WindowBorder); --w: 1px; }
 .dl-chiptag { --cut: 6px; --e: var(--WindowBorder); --w: 1.5px; }
 :is(.dl-go, .os-ways a) { --cut: 7px; --e: var(--HighlightedBackground); --w: 1.5px; }
-:is(.showcase, .plugin-shot) { --cut: 14px; --e: currentColor; --w: 2px; }
-.hero-still { --cut: 14px; --e: var(--softForeground); --w: 2px; }
+.plugin-shot { --cut: 14px; --e: currentColor; --w: 2px; }
 .showcase-sound span { --cut: 7px; }
 .plugin-supersonic { --cut: 12px; }
