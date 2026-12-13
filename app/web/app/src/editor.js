@@ -33,6 +33,7 @@ import { LoopScopeState, drawLoopScope, sayHeard, SWEEP_WINDOW, SWEEP_SEARCH, SC
 import { animateWhileShown } from "./ui/shown.js";
 import { shadowFor } from "./shadow.js";
 import { dropPreview } from "./drop-preview.js";
+import { loopHeaderLine, scopeLineAfter } from "./loop-scope-place.js";
 
 export const NUM_BUFFERS = 10;   // the most a set can have (workspace.js MAX_BUFFERS); each set its own number
 // the first buffer on a first visit (workspace.js puts it there): notes to hear, change and hear again — short lines,
@@ -511,21 +512,18 @@ class LoopScopeWidget extends WidgetType {
   ignoreEvent() { return true; }
 }
 
-// the loop's header: its live_loop :name line
-function loopHeaderLine(doc, name) {
-  const re = new RegExp("^\\s*live_loop\\s+:" + name.replace(/[^\w]/g, "\\$&") + "\\b");
-  for (let i = 1; i <= doc.lines; i++) if (re.test(doc.line(i).text)) return doc.line(i);
-  return null;
-}
-
 export const loopScopeField = StateField.define({
   create: () => Decoration.none,
   update(deco, tr) {
     // An edit keeps each scope on its own line, at its end: mapped as a widget after its line's last character is, a
-    // Return there would take it to the new line, and anything typed there would go in before it.
+    // Return there would take it to the new line, and anything typed there would go in before it. An edit that takes
+    // its place away puts it on its loop's header in the new code, or nowhere (loop-scope-place.js).
     if (tr.docChanged && deco.size) {
       const kept = [], doc = tr.state.doc;
-      for (const it = deco.iter(); it.value; it.next()) kept.push(it.value.range(doc.lineAt(tr.changes.mapPos(it.from, -1)).to));
+      for (const it = deco.iter(); it.value; it.next()) {
+        const line = scopeLineAfter(tr.changes, doc, it.from, it.value.spec.widget.name);
+        if (line) kept.push(it.value.range(line.to));
+      }
       deco = Decoration.set(kept, true);
     }
     for (const e of tr.effects) {
