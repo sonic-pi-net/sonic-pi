@@ -294,6 +294,23 @@ export function editorRow(view, n, range = null) {
   return { boxes, top: block.top + pad, bottom: block.top + pad + block.height };
 }
 
+/** A block's line down its left from its do to its end, on a line of k: the line a lit block draws (litShapes) and
+ *  the block's guide where it is not lit (blockGuides), worked out here alone so the two are always the same line.
+ *  `rows` the do's boxes (litBoxes), every row of its call; `endBoxes` the end's. It leaves the do where its bottom
+ *  left corner's cut meets its bottom edge, below the rows from the first that reach as far left as it (a call's
+ *  lines step in under its options), and lands on the end's top edge. { x, top, bottom, o1, o2: the do's and the
+ *  end's outlines }, or null where either is not one shape. */
+function blockBar(rows, endBoxes, k) {
+  const padX = PAD_X * k, r = CUT * k;
+  const dos = endBoxes?.length === 1 ? shapeOutlines(rows, { r, padX, padY: 0 }) : [];
+  if (dos.length !== 1) return null;
+  const [o1] = dos, [o2] = shapeOutlines(endBoxes, { r, padX, padY: 0 }), side = rows[0].left - padX;
+  let j = 0;
+  while (j + 1 < rows.length && rows[j + 1].left - padX <= side + r) j++;
+  const top = j + 1 < rows.length ? (rows[j].top + rows[j].height + rows[j + 1].top) / 2 : o1.bottom;   // the rows' edge, as kick-shape.js meets them
+  return { x: side + Math.min(r, (top - o1.top) / 2), top, bottom: o2.top, o1, o2 };   // x: where the cut meets the bottom edge (kick-shape.js r)
+}
+
 /**
  * The lit lines' shapes, as outlines: which lines are one shape, and each shape's path. Pure of where they are drawn.
  * @param lines   the lit lines to draw, in order
@@ -325,24 +342,17 @@ export function litShapes({ lines, byOf, rowsOf, endOf, lastOf = (n) => n, k = 1
     const boxes = boxesOf(n);
     if (!boxes) continue;
     // A block's do and its end, lit at the same moment, are one shape: the do's outline, the end's, and one line
-    // between them down the block's left, as a block is drawn in Scratch. The line leaves the do where its bottom
-    // left corner's cut meets its bottom edge, so the cut turns into it, and lands on the end's top edge. The end
-    // is the next line at the do's indent that starts with `end`; the shape is the do line's, so it fades with it.
-    // The do may be more than a row: its line wrapped, or a call whose options go on over more lines, its do on the
-    // last, all of them lit with it and in its shape. The line down then leaves from the bottom of the rows from the
-    // first that reach as far left as it: where a call's lines step in under its options, from the first's bottom.
-    // Joined only from a do on one row, a do wrapped onto more on a phone had no line down (Sam, 13 Dec 2026).
+    // between them down the block's left (blockBar), as a block is drawn in Scratch, the do's cut turning into it.
+    // The end is the next line at the do's indent that starts with `end`; the shape is the do line's, so it fades
+    // with it. The do may be more than a row: its line wrapped, or a call whose options go on over more lines, its do
+    // on the last, all of them lit with it and in its shape. Joined only from a do on one row, a do wrapped onto more
+    // on a phone had no line down (Sam, 13 Dec 2026).
     const by = byOf(n), end = isBlock(by) ? endOf(n) : 0, last = end ? lastOf(n) : n;
     let rows = boxes;
     for (let m = n + 1; m <= last && rows; m++) rows = lit.has(m) && byOf(m) === by ? [...rows, ...(boxesOf(m) ?? [])] : null;
-    const endBoxes = end && rows ? boxesOf(end) ?? [] : [];
-    const dos = endBoxes.length === 1 ? shapeOutlines(rows, { r, padX, padY: 0 }) : [];
-    if (dos.length === 1) {
-      const [o1] = dos, [o2] = shapeOutlines(endBoxes, { r, padX, padY: 0 }), side = rows[0].left - padX;
-      let j = 0;
-      while (j + 1 < rows.length && rows[j + 1].left - padX <= side + r) j++;
-      const y = j + 1 < rows.length ? (rows[j].top + rows[j].height + rows[j + 1].top) / 2 : o1.bottom;   // the rows' edge, as kick-shape.js meets them
-      const x = side + Math.min(r, (y - o1.top) / 2);   // where the cut meets the bottom edge (kick-shape.js r)
+    const bar = end && rows ? blockBar(rows, boxesOf(end), k) : null;
+    if (bar) {
+      const { o1, o2, x, top: y } = bar;
       const o = { d: `${o1.d}M${x} ${y}L${x} ${o2.top}${o2.d}`, left: Math.min(o1.left, o2.left), top: o1.top, right: Math.max(o1.right, o2.right), bottom: o2.bottom };
       const also = Array.from({ length: last - n }, (_, i) => n + 1 + i);
       flush();
@@ -372,6 +382,34 @@ export function runOutlines({ lines, lit, byOf, rowsOf, endOf, lastOf, k = 1, ap
     apart: { has: (n) => on.has(n) && apart.has(n) },
   }).map((s) => s.o);
 }
+
+/**
+ * The blocks' guides: each block's line from its do to its end, the line its lit shape draws (blockBar), so a block
+ * lit lays its line over its guide exactly and the two never look a little different (Sam, 13 Dec 2026). One a
+ * block, from its first line: a call's later lines, its do on the last, are its first line's block.
+ * @param doc     the code, as blockEndLine reads it
+ * @param from    the first line drawn: the blocks that end before it are left out
+ * @param to      the last line drawn: the blocks that start after it are left out
+ * @param rowsOf  litShapes's rowsOf, for the blocks' first lines, their calls' lines and their ends
+ * @param k       the lines' height over LINE_REF
+ * @returns [{ line, end, x, top, bottom, k }]: the line's middle, and where it starts and stops
+ */
+export function blockGuides({ doc, from = 1, to = doc.lines, rowsOf, k = 1 }) {
+  const out = [];
+  for (let n = 1; n <= to; n++) {
+    if (n > 1 && CONTINUED.test(doc.line(n - 1).text)) continue;
+    const end = blockEndLine(doc, n);
+    if (!end || end < from) continue;
+    const rows = [];
+    for (let m = n, last = statementEnd(doc, n); m <= last; m++) rows.push(...(litBoxes(rowsOf(m), k) ?? []));
+    const bar = rows.length ? blockBar(rows, litBoxes(rowsOf(end), k), k) : null;
+    if (bar) out.push({ line: n, end, x: bar.x, top: bar.top, bottom: bar.bottom, k });
+  }
+  return out;
+}
+/** A guide's box (blockGuides): as wide as a lit block's line is drawn (style.css .sp-flash-body, 2px on a line of
+ *  LINE_REF), its middle on the line's. */
+export const guideBox = (g) => ({ left: g.x - g.k, top: g.top, width: 2 * g.k, height: g.bottom - g.top });
 
 /**
  * The fade, in the editor.

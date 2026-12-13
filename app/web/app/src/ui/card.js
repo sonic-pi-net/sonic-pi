@@ -30,7 +30,7 @@ import { loopName } from "../loop-name.js";
 import { hangColumn, keepSpans } from "../hang.js";
 import { FLASH_HOLD_MS, codeSpan } from "../flash.js";
 import { cardKick } from "../run-kick.js";
-import { flashCore, litShapes, runOutlines, blockEndLine, statementEnd, LINE_REF } from "../flash-fade.js";
+import { flashCore, litShapes, runOutlines, blockEndLine, statementEnd, blockGuides, guideBox, LINE_REF } from "../flash-fade.js";
 import { createLitLines } from "../lit-lines.js";
 import { createDueQueue } from "../due-queue.js";
 import { lookSpan, lookHold, lookLight } from "../look-spans.js";
@@ -548,7 +548,7 @@ export function createCard(o) {
     if (view) view.dom.remove();   // off the page while the block shows (CodeMirror's own display: flex !important beats hidden); the view lives on
     body.appendChild(block);
     scopes.paint({ block });
-    queueMicrotask(() => redraw());   // its lit lines, on the block's lines
+    queueMicrotask(() => redraw());   // its lit lines, on the block's lines, and its guides gone
   };
   const setEditing = (on) => {
     if (on === editing) return;
@@ -567,7 +567,7 @@ export function createCard(o) {
   function changed() {
     unlook();   // the lights' patches are where the elements were
     unlight();  // and the lit lines' shapes where the lines were
-    queueMicrotask(() => redraw());   // the lit lines, on the lines as they are now
+    queueMicrotask(() => redraw());   // the guides and the lit lines, on the lines as they are now
     const edited = code() !== original;
     art.classList.toggle("edited", edited);
     if (!storeKey) return;
@@ -703,8 +703,24 @@ export function createCard(o) {
   /** The lines to keep lit between their flashes, line -> what lit it, all of them each time (the deck's setHeld). */
   function setHeld(lines) { clock.keep(lines, docOf()); }
 
-  // the code drawn again (the block, the editor, a new size): its lit lines' shapes where they are now
-  const redraw = () => { if (!body.clientWidth) return; if (clockLit.size) clockDraw(); };
+  // The blocks' guides, as the editor's (../flash-fade.js blockGuides): each block's line from its do to its end, the
+  // line its lit shape draws, an element of its own behind the code and under the lit shapes. Only while its code is
+  // being edited (its editor on the page): beside code shown to be read and played they were lines that said nothing
+  // (Sam, 13 Dec 2026). Worked out again only when the code is drawn again or the body changes size (its long lines
+  // may wrap differently), never as the card plays; hidden with the preference off (style.css .no-guides).
+  const guides = [];
+  function drawGuides() {
+    const at = inBody(), first = editing && view?.dom.isConnected ? rowAt(1) : null;
+    const boxes = first ? blockGuides({ doc: docOf(), rowsOf: (n) => clockRows(n, at), k: lineScale(first) }).map(guideBox) : [];
+    while (guides.length > boxes.length) guides.pop().remove();
+    while (guides.length < boxes.length) { const g = el("div", "sp-block-guide"); g.setAttribute("aria-hidden", "true"); body.insertBefore(g, body.firstChild); guides.push(g); }   // first: under the shapes
+    boxes.forEach((b, i) => {
+      const g = guides[i], where = `${b.left} ${b.top} ${b.width} ${b.height}`;
+      if (g.sp_at !== where) { Object.assign(g.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` }); g.sp_at = where; }   // written only as it moves
+    });
+  }
+  // the code drawn again (the block, the editor, a new size): its guides, and its lit lines' shapes where they are now
+  const redraw = () => { if (!body.clientWidth) return; drawGuides(); if (clockLit.size) clockDraw(); };
   if (typeof ResizeObserver === "function") new ResizeObserver(redraw).observe(body);
   document.fonts?.ready.then(redraw);   // the code's font in: its characters' width
 

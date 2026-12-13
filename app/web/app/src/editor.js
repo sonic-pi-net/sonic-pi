@@ -21,7 +21,7 @@ import { acceptCompletion, closeCompletion, completionKeymap, completionStatus, 
 import { highlighting } from "./highlight.js";
 import { FLASH_HOLD_MS, FLASH_FADE, codeSpan } from "./flash.js";
 import { runKick } from "./run-kick.js";
-import { flashFade } from "./flash-fade.js";
+import { flashFade, editorRow, blockGuides, guideBox, LINE_REF } from "./flash-fade.js";
 import { selectionShapes } from "./selection-shapes.js";
 import { createDueQueue } from "./due-queue.js";
 import { createLitLines } from "./lit-lines.js";
@@ -576,6 +576,37 @@ function loopScopePlugin(hooks) {
   });
 }
 
+// The blocks' guides (flash-fade.js blockGuides): each block's line from its do to its end, the line its lit shape
+// draws, in a layer behind the code and under the lit shapes' layer, whose ground covers a guide under a lit block's
+// line. A do or an end out of the lines CodeMirror has drawn (a long block, scrolled) has no boxes to measure: its row
+// is the height map's, its code's left its indent from a drawn line's column 0. Hidden with the preference off
+// (style.css .no-guides).
+class Guide {
+  constructor(box) { this.box = box; }
+  eq(o) { return ["left", "top", "width", "height"].every((p) => o.box[p] === this.box[p]); }
+  draw() { const el = document.createElement("div"); el.className = "sp-block-guide"; el.setAttribute("aria-hidden", "true"); return this.place(el); }
+  update(el) { this.place(el); return true; }
+  place(el) { const { left, top, width, height } = this.box; Object.assign(el.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` }); return el; }
+}
+const blockGuideLayer = layer({
+  above: false,
+  class: "sp-block-guides",
+  update: (u) => u.docChanged || u.viewportChanged || u.geometryChanged,
+  markers(view) {
+    const { doc } = view.state, first = doc.lineAt(view.viewport.from).number, last = doc.lineAt(view.viewport.to).number;
+    const ch = view.defaultCharacterWidth, indent = (n) => /^\s*/.exec(doc.line(n).text)[0].length;
+    let x0 = null;   // column 0's left, from the first drawn line of code
+    const rowOf = (n) => {
+      if (n >= first && n <= last) return editorRow(view, n);
+      for (let m = first; m <= last && x0 == null; m++) { const row = editorRow(view, m); if (row?.boxes.length) x0 = row.boxes[0].left - indent(m) * ch; }
+      if (x0 == null) return null;
+      const block = view.lineBlockAt(doc.line(n).from), top = block.top + view.documentPadding.top, code = doc.line(n).text.trim().length;
+      return { boxes: [{ left: x0 + indent(n) * ch, top, width: Math.max(1, code) * ch, height: block.height }], top, bottom: top + block.height };
+    };
+    return blockGuides({ doc, from: first, to: last, rowsOf: rowOf, k: view.defaultLineHeight / LINE_REF }).map((g) => new Guide(guideBox(g)));
+  },
+});
+
 // ── The editor's own toolbar, floating over the code as native's does ─────
 
 // native's editor toolbar glyphs (editortoolbar.cpp, tablericons.h): Tabler's arrow-back-up, arrow-forward-up,
@@ -899,6 +930,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
     kicks.extension,   // Run's flash on the code (run-kick.js), under the line flashes' washes
     caretLead,   // over the lit shapes: its edge covers a lit line's (CodeMirror's layers stack as they are listed)
     fades.washes,   // listed before the selection, so laid over it
+    blockGuideLayer,   // after the lit shapes' layer, so under it: a lit block's line covers its guide
     selectionShapes({ outlines: (view, o) => fades.outlines(view, o), changed: (u) => fades.shapesChanged(u) }),   // the selection as shapes (selection-shapes.js), under the lit shapes
     drawSelection(),   // the caret, and the browser's own selection kept hidden: its rectangles are not shown (style.css)
     loopScopeField,

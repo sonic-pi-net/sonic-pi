@@ -1748,6 +1748,11 @@ body.sp-carrying, body.sp-carrying *, :host([data-page~="sp-carrying"]) * { curs
    rings round the shape, its outline further out, lit one after another (flash-fade.js) */
 /* The caret's line's guide (editor.js caretLead): a rule under the line, from the code's left edge to the caret's foot.
    TRIAL looks: b carries on faintly to the editor's right edge; c is a faint fill up to the caret and no rule. */
+/* The blocks' guides (editor.js blockGuideLayer, ui/card.js drawGuides): each block's line from its do to its end, the
+   line its lit shape draws (flash-fade.js blockGuides), faint in the code's own colour; lit, its line covers it.
+   Shown unless the preference is off (main.js, Show block guides) */
+.sp-block-guide { position: absolute; background: color-mix(in srgb, currentColor 20%, transparent); pointer-events: none; }
+body.no-guides .sp-block-guide, :host([data-page~="no-guides"]) .sp-block-guide { display: none; }
 .sp-caret-lead { position: absolute; box-sizing: border-box; pointer-events: none; border-bottom: 2px solid var(--HighlightedBackground); }
 .sp-caret-lead[data-look="b"]::after { content: ""; position: absolute; left: 100%; bottom: -2px; width: 100vw; height: 2px; background: color-mix(in srgb, var(--HighlightedBackground) 22%, transparent); }
 .sp-caret-lead[data-look="d"] { --e: 4px; --c: calc(7px + (var(--e) - 2px) * 0.4142); --a: var(--HighlightedBackground); box-sizing: content-box; margin: calc(-1 * var(--e)); border: var(--e) solid var(--a); clip-path: polygon(0 0, calc(100% - var(--c)) 0, 100% var(--c), 100% 100%, var(--c) 100%, 0 calc(100% - var(--c))); background-origin: border-box; background-repeat: no-repeat; background-image: linear-gradient(225deg, var(--a) calc(var(--c) * 0.7071 + var(--e)), transparent 0), linear-gradient(45deg, var(--a) calc(var(--c) * 0.7071 + var(--e)), transparent 0); }   /* the line's code in a lit line's own shape, its edge solid and drawn outwards from the box's inside (editor.js caretLead), the cut corners' stripes as wide; the cuts grow with the edge so its inside stays parallel */
@@ -1769,7 +1774,7 @@ svg.sp-flash-wash:is([data-by="fx"], [data-by="thread"]) .sp-flash-body { stroke
 .sp-flash-wash path { stroke-linejoin: miter; }
 /* --k: the shape's line's height over the editor's at its default size (flash-fade.js LINE_REF): its edge and dashes
    scaled with it. --sp-ground: what the code is written on (the editor's ground; a card's, ui/card.css) */
-.sp-flash-wash .sp-flash-ground { fill: var(--sp-ground, var(--Background)); stroke: var(--sp-ground, var(--Background)); stroke-width: calc(2px * var(--k, 1)); }   /* its stroke: under the shape's edge and a block's line, so what is behind them (a selection) does not show through either */
+.sp-flash-wash .sp-flash-ground { fill: var(--sp-ground, var(--Background)); stroke: var(--sp-ground, var(--Background)); stroke-width: calc(2px * var(--k, 1)); }   /* its stroke: under the shape's edge and a block's line, so what is behind them (a block's guide, a selection) does not show through either */
 .sp-flash-wash .sp-flash-body { fill: var(--fill); stroke: var(--edge); stroke-width: calc(2px * var(--k, 1)); stroke-dasharray: calc(14px * var(--k, 1)) calc(6px * var(--k, 1)); }   /* dashes, 20px a dash and its gap: each hit ticks them one step round the shape (flash-fade.js DASH_PERIOD) */
 .sp-flash-wash .sp-flash-ring { fill: none; stroke: var(--edge); stroke-linejoin: round; opacity: 0; }   /* a band of the glow, its width its own (flash-fade.js): faint, one over another */
 :host(#editor-mount:not(.flash-rings)) .sp-flash-ring { display: none; }   /* the preference (main.js Flash rings) */

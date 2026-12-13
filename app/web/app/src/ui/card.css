@@ -49,9 +49,9 @@
 .qs-card-body .sp-def { color: var(--FunctionMethodNameForeground); }
 .qs-card-body .sp-ivar { color: var(--InstanceVariableForeground); }
 .qs-card-body .sp-const { color: var(--ClassNameForeground); }
-/* the code as the editor's (style.css): the body a stacking context, at its floor the lit lines' shapes (card.js
-   clockDraw), the code over them, and over that the list elements' patches (card.js look). The shapes' ground is the
-   card's */
+/* the code as the editor's (style.css): the body a stacking context, at its floor the blocks' guides (card.js
+   drawGuides) and the lit lines' shapes (card.js clockDraw), the code over them, and over that the list elements'
+   patches (card.js look). The shapes' ground is the card's */
 .qs-card-body { --sp-ground: var(--accentTint); }
 .qs-card-body > svg.sp-flash-wash { z-index: 0; }
 .qs-card-body > .sp-look { z-index: 2; }

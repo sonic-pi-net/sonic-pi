@@ -3,7 +3,7 @@
 // Which lit lines are one shape (src/flash-fade.js litShapes): the editor's layer and a card draw from the same list.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { litShapes, runOutlines, litBoxes, blockEndLine, statementEnd, flashCore } from "../src/flash-fade.js";
+import { litShapes, runOutlines, litBoxes, blockEndLine, statementEnd, flashCore, blockGuides, guideBox } from "../src/flash-fade.js";
 
 const CODE = ["live_loop :drums do", "  sample :bd_haus", "  sample :sn_dub", "  sleep 1", "  play 60", "end"];
 const doc = { lines: CODE.length, line: (n) => ({ text: CODE[n - 1] }) };
@@ -101,18 +101,19 @@ test("a block whose call's lines are not all lit with it is not joined", () => {
   assert.deepEqual(all.map((s) => s.kind), ["", "", ""]);
 });
 
+// the with_fx on one line, wrapped onto three rows as on a phone, the rows after the first hung under its first
+// option; each line after it a row of its own
+const WRAP = ["live_loop :wobble do", "  with_fx :wobble, phase: 2, cutoff_min: 50, cutoff_max: 110 do", "    synth :dsaw", "    sleep 4", "  end", "end"];
+const wrapDoc = { lines: WRAP.length, line: (n) => ({ text: WRAP[n - 1] }) };
+const WRAP_TOPS = [0, 20, 80, 100, 120, 140];
+const wrapRows = (n) => n === 2
+  ? { boxes: [{ left: 20, top: 20, width: 260, height: 20 }, { left: 150, top: 40, width: 150, height: 20 }, { left: 150, top: 60, width: 170, height: 20 }], top: 20, bottom: 80 }
+  : { boxes: [{ left: WRAP[n - 1].search(/\S/) * 10, top: WRAP_TOPS[n - 1], width: 100, height: 20 }], top: WRAP_TOPS[n - 1], bottom: WRAP_TOPS[n - 1] + 20 };
+
 test("a block whose do line wraps onto more rows is one shape: a line down the block's left from its first row to its end", () => {
-  // the with_fx on one line, wrapped onto three rows as on a phone, the rows after the first hung under its first
-  // option; each line after it a row of its own
-  const WRAP = ["live_loop :wobble do", "  with_fx :wobble, phase: 2, cutoff_min: 50, cutoff_max: 110 do", "    synth :dsaw", "    sleep 4", "  end", "end"];
-  const wrapDoc = { lines: WRAP.length, line: (n) => ({ text: WRAP[n - 1] }) };
-  const tops = [0, 20, 80, 100, 120, 140];
-  const rowsOf = (n) => n === 2
-    ? { boxes: [{ left: 20, top: 20, width: 260, height: 20 }, { left: 150, top: 40, width: 150, height: 20 }, { left: 150, top: 60, width: 170, height: 20 }], top: 20, bottom: 80 }
-    : { boxes: [{ left: WRAP[n - 1].search(/\S/) * 10, top: tops[n - 1], width: 100, height: 20 }], top: tops[n - 1], bottom: tops[n - 1] + 20 };
   const by = new Map([[2, "fx"], [3, "sound"], [5, "fx"]]);
   const all = litShapes({
-    lines: [...by.keys()], byOf: (n) => by.get(n), rowsOf, lastOf: (n) => statementEnd(wrapDoc, n),
+    lines: [...by.keys()], byOf: (n) => by.get(n), rowsOf: wrapRows, lastOf: (n) => statementEnd(wrapDoc, n),
     endOf: (n) => { const m = blockEndLine(wrapDoc, n); return m && by.get(m) === by.get(n) ? m : 0; },
   });
   assert.deepEqual(all.map((s) => ({ line: s.line, kind: s.kind, also: s.also })), [{ line: 2, kind: "block", also: [] }, { line: 3, kind: "", also: [] }]);
@@ -121,6 +122,38 @@ test("a block whose do line wraps onto more rows is one shape: a line down the b
   assert.equal(Number(bar[1]), 20 - 11 + 7, "a cut in from the shape's left side, its first row's");
   assert.ok(Number(bar[2]) > 36 && Number(bar[2]) <= 40, `from the first row's bottom edge: ${bar[2]}`);
   assert.ok(Number(bar[3]) >= 120 && Number(bar[3]) <= 124, `to the end's top: ${bar[3]}`);
+});
+
+// A block's guide (blockGuides) is the line its lit shape draws from its do to its end: the same x, top and bottom.
+const litBar = (shape) => { const m = /M(-?[\d.]+) (-?[\d.]+)L\1 (-?[\d.]+)/.exec(shape.o.d); return m && { x: Number(m[1]), top: Number(m[2]), bottom: Number(m[3]) }; };
+const blockLit = ({ doc: d, rowsOf: rows, lines, by = "fx" }) => litShapes({ lines, byOf: () => by, rowsOf: rows, lastOf: (n) => statementEnd(d, n), endOf: (n) => blockEndLine(d, n) }).find((s) => s.kind === "block");
+const guideOf = (guides, line) => { const g = guides.find((o) => o.line === line); return g && { x: g.x, top: g.top, bottom: g.bottom }; };
+
+test("a block's guide is the line its lit shape draws, exactly: a do on one row", () => {
+  const guides = blockGuides({ doc, rowsOf });
+  assert.deepEqual(guides.map((g) => [g.line, g.end]), [[1, 6]]);
+  assert.deepEqual(guideOf(guides, 1), litBar(blockLit({ doc, rowsOf, lines: [1, 6], by: "block" })));
+});
+
+test("a block's guide is the line its lit shape draws, exactly: a call over several lines, its do on the last", () => {
+  const guides = blockGuides({ doc: fxDoc, rowsOf: fxRows });
+  assert.deepEqual(guides.map((g) => [g.line, g.end]), [[1, 8], [2, 7]], "one a block, from its first line: none from the call's later lines");
+  assert.deepEqual(guideOf(guides, 2), litBar(blockLit({ doc: fxDoc, rowsOf: fxRows, lines: [2, 3, 4, 7] })));
+});
+
+test("a block's guide is the line its lit shape draws, exactly: a do wrapped onto three rows", () => {
+  const guides = blockGuides({ doc: wrapDoc, rowsOf: wrapRows });
+  assert.deepEqual(guideOf(guides, 2), litBar(blockLit({ doc: wrapDoc, rowsOf: wrapRows, lines: [2, 5] })));
+});
+
+test("only the blocks over the lines drawn have guides", () => {
+  assert.deepEqual(blockGuides({ doc: fxDoc, rowsOf: fxRows, from: 8 }).map((g) => g.line), [1], "the with_fx ends before line 8");
+  assert.deepEqual(blockGuides({ doc: fxDoc, rowsOf: fxRows, to: 1 }).map((g) => g.line), [1], "the with_fx starts after line 1");
+});
+
+test("a guide is as wide as a lit block's line, its middle on the line's", () => {
+  assert.deepEqual(guideBox({ x: 16, top: 40, bottom: 120, k: 1 }), { left: 15, top: 40, width: 2, height: 80 });
+  assert.deepEqual(guideBox({ x: 16, top: 40, bottom: 120, k: 0.5 }), { left: 15.5, top: 40, width: 1, height: 80 });
 });
 
 test("on a smaller line its measures are scaled: the shape stands off its code and from the next by less", () => {
