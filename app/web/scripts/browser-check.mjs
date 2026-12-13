@@ -732,6 +732,29 @@ const layoutChecks = async (browser) => {
       check("the caret's line's outline leaves a character's room after the caret at a line's end, an empty line's too; inside the code it ends 9px past the code",
         roomy(empty) && roomy(end) && !!inside && near(inside.right, 13, 1.5), JSON.stringify({ empty, end, inside }));
     }
+    // A list element's patch (editor.js lookLayer) that the caret is at the start or end of keeps its tint but not its
+    // outline, which is on the caret's own edge and in its colour and hid the caret (Sam, 13 Dec 2026: "it's pretty
+    // much impossible to find the cursor in this situation"); the others keep theirs. Two elements of a list lit as a
+    // run's looks light them (main.js lookAt), with nothing running.
+    {
+      const was = await pg.evaluate(() => window.sonicPi.editor.getCode());
+      await pg.evaluate(() => {
+        const ed = window.sonicPi.editor;
+        ed.setCode("play [60, 64].tick");
+        ed.lookAt({ line: 1, col: 5, from: [1, 6], to: [1, 8] });
+        ed.lookAt({ line: 1, col: 5, from: [1, 10], to: [1, 12] });
+      });
+      const outlines = async (pos) => {
+        await pg.evaluate((pos) => { const v = window.sonicPi.editor.view; v.focus(); v.dispatch({ selection: { anchor: pos } }); }, pos);
+        await twoFrames(pg);
+        return pg.evaluate(() => Object.fromEntries([...window.sonicPi.editor.view.root.querySelectorAll(".sp-look")].map((el) => [el.textContent, getComputedStyle(el).boxShadow !== "none"])));
+      };
+      const before60 = await outlines(6), after64 = await outlines(12), away = await outlines(0);
+      await pg.evaluate((c) => { const ed = window.sonicPi.editor; ed.clearLooks(); ed.setCode(c); }, was);
+      check("a lit list element's box loses its outline while the caret is at its start or end, so the caret shows; the other elements keep theirs",
+        before60["60"] === false && before60["64"] === true && after64["60"] === true && after64["64"] === false && away["60"] === true && away["64"] === true,
+        JSON.stringify({ before60, after64, away }));
+    }
     // The completion popup with room: the word's docs beside the list as one box, the same box for every row of a
     // list (its place, its size, the docs' title and usage each one line, the usage one size whatever its length),
     // no taller than half the window and its docs no wider than 45% of the editor, the list whole rows; no switch needed.

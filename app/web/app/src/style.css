@@ -1800,6 +1800,10 @@ svg.sp-flash-wash:is([data-by="fx"], [data-by="thread"]) .sp-flash-body { stroke
    left fades out over the List element trail, not off at once. The patch has the element's text in it, unseen here.
    At rest a patch is unseen (opacity 0) and is no layer of its own: only one that is lit or fading is. */
 .sp-look-layer { pointer-events: none; }
+/* a patch the caret is at the start or end of, without its outline, its tint kept: the outline is on the caret's own
+   edge and in its colour, and hid it (editor.js lookLayer; Sam, 13 Dec 2026: "it's pretty much impossible to find the
+   cursor in this situation") */
+.sp-look.sp-look-at-caret { box-shadow: none; }
 .sp-look { position: absolute; box-sizing: border-box; overflow: hidden; white-space: pre; border-radius: 2px; opacity: 0; color: transparent; -webkit-user-select: none; user-select: none; background-color: color-mix(in srgb, var(--HighlightedBackground) 14%, transparent); box-shadow: inset 0 0 0 1.5px var(--HighlightedBackground); }   /* the outline inside the patch: outside, it ran over the commas either side and into the next element's */
 /* Invert list elements (main.js): the lit element's ground and letters change places, as reverse video, with no box:
    the patch shows its text in the editor's ground, on the colour the element is written in (--look-ink: a string's,

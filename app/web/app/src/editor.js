@@ -361,14 +361,15 @@ const lookField = StateField.define({
 // look (Invert list elements), which shows it in the editor's ground on the colour the element is written in (`ink`).
 // A patch no longer wanted is made over as another (update), not thrown away and made again.
 class LookPatch {
-  constructor(id, box, ink, text) { this.id = id; this.box = box; this.ink = ink; this.text = text; }
-  eq(o) { return o.id === this.id && o.ink === this.ink && o.text === this.text && o.box.left === this.box.left && o.box.top === this.box.top && o.box.width === this.box.width && o.box.height === this.box.height; }
+  constructor(id, box, ink, text, caret) { this.id = id; this.box = box; this.ink = ink; this.text = text; this.caret = caret; }
+  eq(o) { return o.id === this.id && o.ink === this.ink && o.text === this.text && o.caret === this.caret && o.box.left === this.box.left && o.box.top === this.box.top && o.box.width === this.box.width && o.box.height === this.box.height; }
   draw() { return this.fill(newLookPatch()); }   // a card's patches are the same (ui/card.js look)
   update(el) { this.fill(el); return true; }
   fill(el) {
     const { box } = this;
     if (el.sp_id !== this.id) { lookEls.get(el.sp_id)?.delete(el); el.sp_id = this.id; if (!lookEls.has(this.id)) lookEls.set(this.id, new Set()); lookEls.get(this.id).add(el); }
     placeLookPatch(fillLookPatch(el, this.text, this.ink), box);
+    el.classList.toggle("sp-look-at-caret", this.caret);   // its outline left off (style.css)
     lookShow(el, lookFades.get(this.id));
     return el;
   }
@@ -379,11 +380,15 @@ const lookLayer = layer({
   update(u) {
     if (u.docChanged) lookInks.clear();
     if (u.docChanged || u.geometryChanged || u.viewportChanged) lookBoxes.clear();
-    return u.state.field(lookField) !== u.startState.field(lookField) || u.docChanged || u.geometryChanged || u.viewportChanged;
+    return u.state.field(lookField) !== u.startState.field(lookField) || u.docChanged || u.geometryChanged || u.viewportChanged || (u.selectionSet && u.state.field(lookField).length > 0);
   },
   markers(view) {
     const places = view.state.field(lookField);
     if (!places.length) { lookEls.clear(); return []; }
+    // a place the caret is at the start or end of: its patch's outline, on the caret's own edge and in its colour,
+    // hid the caret (Sam, 13 Dec 2026: "it's pretty much impossible to find the cursor in this situation")
+    const carets = view.state.selection.ranges.filter((r) => r.empty).map((r) => r.head);
+    const atCaret = (p) => carets.some((h) => h === p.from || h === p.to);
     const out = [];
     let frame = null, track = 0;   // the scroller's box and the code's letter-spacing, asked for only if a place has to be measured
     // the layer's own pixels: from the scroller's corner, scrolled with it, over the editor's scale (a pane's zoom)
@@ -413,7 +418,7 @@ const lookLayer = layer({
         const { node, offset } = view.domAtPos(p.from), at = node.nodeType === 1 ? node.childNodes[offset] ?? node : node;
         lookInks.set(p.id, getComputedStyle(at.nodeType === 1 ? at : at.parentElement).color);
       }
-      for (const { box, text } of lookBoxes.get(p.id)) out.push(new LookPatch(p.id, box, lookInks.get(p.id), text));
+      for (const { box, text } of lookBoxes.get(p.id)) out.push(new LookPatch(p.id, box, lookInks.get(p.id), text, atCaret(p)));
     }
     return out;
   },
