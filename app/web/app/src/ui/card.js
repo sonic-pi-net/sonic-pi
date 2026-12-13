@@ -137,6 +137,31 @@ function textRange(row, span) {
   return set === 3 ? range : null;
 }
 
+/** The letters `span` of a row's `text` a row at a time as they are drawn, for a long line wraps: [{ text, rect }],
+ *  each its letters on one row, the space the row breaks at left off, rect their box on the screen. As the editor's
+ *  list element patches (editor.js lookLayer): one box round letters on two rows covered both rows end to end. */
+function rowPieces(row, span, text) {
+  const whole = textRange(row, span);
+  if (!whole) return [];
+  const rects = [...whole.getClientRects()].filter((r) => r.width);
+  if (rects.every((r) => Math.abs(r.top - rects[0].top) <= 1)) return [{ text: text.slice(...span), rect: whole.getBoundingClientRect() }];
+  const out = [], piece = (from, to) => {
+    while (from < to && text[from] === " ") from++;
+    while (to > from && text[to - 1] === " ") to--;
+    const r = from < to && textRange(row, [from, to]);
+    if (r) out.push({ text: text.slice(from, to), rect: r.getBoundingClientRect() });
+  };
+  let from = span[0], top = null;
+  for (let i = span[0]; i < span[1]; i++) {
+    if (text[i] === " ") continue;   // a space at a break may be drawn at either row's end
+    const t = textRange(row, [i, i + 1]).getBoundingClientRect().top;
+    if (top != null && Math.abs(t - top) > 1) { piece(from, i); from = i; }
+    top = t;
+  }
+  piece(from, span[1]);
+  return out;
+}
+
 /**
  * The card's rings: the waveform wrapped around a circle on each transport control — the left channel round
  * Play, the right round Stop — each radius swinging with the signal. Idle rings settle back to faint circles,
@@ -529,6 +554,7 @@ export function createCard(o) {
   const setEditing = (on) => {
     if (on === editing) return;
     editing = on;
+    unlook();   // the lights' patches stood where the elements were in the code shown before: the next lights them where they are
     art.classList.toggle("editing", on);
     buttons.edit?.classList.toggle("on", on);
     buttons.edit?.setAttribute("aria-pressed", String(on));
@@ -730,7 +756,8 @@ export function createCard(o) {
   // and no more. A light lasts as long as its list is read (lookHold) and goes out by itself. All gone when the card
   // stops, or its code is edited.
   const lights = new Map();    // a light's key (lookLight) -> { patch: the one it is on, at: since when, read }
-  const patches = new Map();   // an element's place and text -> { el, where, fade }
+  const patches = new Map();   // an element's place and text -> { els: a patch a row it is drawn on, where, fades }
+  const fadePatch = (patch, fade) => { patch.fades.forEach((f) => f.cancel()); patch.fades = patch.els.map(fade); };
   function look(places) {
     const text = code();
     const s = lookSpan(text, places);
@@ -744,30 +771,38 @@ export function createCard(o) {
       // in the font of the element's own letters (the body's is not the code's), in the colour they are written in;
       // inverted (Invert list elements, hooks.lookInvert) it shows them in the card's ground on that colour
       const written = getComputedStyle(range.startContainer.parentElement);
-      patch = { el: newLookPatch(), where: "", fade: null, track: parseFloat(written.letterSpacing) || 0 };
-      patch.el.style.font = written.font;
-      fillLookPatch(patch.el, letters, written.color);
-      if (hooks.lookInvert?.()) patch.el.classList.add("sp-look-invert");
-      body.appendChild(patch.el);
+      patch = { els: [], where: "", fades: [], track: parseFloat(written.letterSpacing) || 0, font: written.font, ink: written.color };
       patches.set(id, patch);
     }
-    // where the element is now (the card may have been resized, zoomed or maximised since): written only if it has moved
-    const box = { ...inBody().box(range.getBoundingClientRect()), track: patch.track }, where = `${box.left} ${box.top} ${box.width} ${box.height}`;
-    if (patch.where !== where) { placeLookPatch(patch.el, box); patch.where = where; }
+    // where the element is now (the card may have been resized, zoomed or maximised since), a patch a row where it
+    // wraps, each over its row's letters: written only if it has moved
+    const at = inBody(), pieces = rowPieces(row, [s.from - start, s.to - start], text.slice(start, text.indexOf("\n", start) + 1 || undefined));
+    const boxes = pieces.map((p) => ({ ...at.box(p.rect), track: patch.track })), where = boxes.map((b) => `${b.left} ${b.top} ${b.width} ${b.height}`).join(" ");
+    if (patch.where !== where) {
+      while (patch.els.length > pieces.length) patch.els.pop().remove();
+      while (patch.els.length < pieces.length) {
+        const el = newLookPatch();
+        el.style.font = patch.font;
+        if (hooks.lookInvert?.()) el.classList.add("sp-look-invert");
+        body.appendChild(el);
+        patch.els.push(el);
+      }
+      pieces.forEach((p, i) => placeLookPatch(fillLookPatch(patch.els[i], p.text, patch.ink), boxes[i]));
+      patch.where = where;
+    }
     const key = lookLight(s.list, places), trail = hooks.lookTrail?.() ?? LOOK_TRAIL.ms;
     let light = lights.get(key);
     if (!light) lights.set(key, (light = { patch: null, at: now, read: undefined }));
     if (light.patch !== patch) {
-      if (light.patch) { light.patch.fade?.cancel(); light.patch.fade = lookFadeOut(light.patch.el, lookLevel(light.at, now), now, trail); }
+      if (light.patch) { const level = lookLevel(light.at, now); fadePatch(light.patch, (el) => lookFadeOut(el, level, now, trail)); }
       light.patch = patch;
       light.at = now;
     }
     light.read = lookHold(light.read, now);
-    patch.fade?.cancel();
-    patch.fade = lookFadeIn(patch.el, light.at, now - light.at + light.read.hold, trail);   // out by itself when the list is read no more
+    fadePatch(patch, (el) => lookFadeIn(el, light.at, now - light.at + light.read.hold, trail));   // out by itself when the list is read no more
   }
   function unlook() {
-    for (const patch of patches.values()) patch.el.remove();
+    for (const patch of patches.values()) patch.els.forEach((el) => el.remove());
     patches.clear();
     lights.clear();
   }
