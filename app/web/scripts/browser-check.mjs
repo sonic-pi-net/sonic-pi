@@ -510,25 +510,34 @@ const layoutChecks = async (browser) => {
         foot.position === "static" && foot.footH > 20 && foot.footTop >= foot.codeBottom - 0.5 && foot.caretBottom !== null && foot.caretBottom <= foot.codeBottom + 0.5 && foot.pad <= 12, JSON.stringify(foot));
     }
     if (await pg.evaluate(() => !!document.body.dataset.drawer)) { await tap(pg, "#btn-help"); await settled(pg); }
-    // the tempo in the buffers' row; a tap opens the metronome under the code, where a new tempo can be set, and shuts it
+    // the toggle in the buffers' row, named for the strip it shows, the metronome, drive and volume, with no words of
+    // its own, its face the strip's Level meter in small (eight cells across, read along its top row); a tap shows the
+    // strip under the code, where a new tempo can be set, and hides it
     const metro = () => pg.evaluate(() => {
       const rect = (el) => { const r = el?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right } : null; };
-      const chip = document.querySelector("#buffer-tabs .tempo-chip");
-      return { chip: rect(chip), says: chip?.textContent ?? null, pressed: chip?.getAttribute("aria-pressed") ?? null, field: document.getElementById("lk-bpm").value, strip: rect(document.getElementById("link-section")), bpm: rect(document.getElementById("lk-bpm")),
+      const chip = document.querySelector("#buffer-tabs .metro-toggle"), face = chip?.querySelector("canvas");
+      const cells = (() => {
+        if (!face?.width) return null;
+        const row = face.getContext("2d").getImageData(0, Math.floor(face.height * 0.2), face.width, 1).data;
+        let n = 0, on = false;
+        for (let i = 3; i < row.length; i += 4) { if (row[i] > 0 && !on) n++; on = row[i] > 0; }
+        return n;
+      })();
+      return { chip: rect(chip), cells, says: chip?.textContent.trim() ?? null, name: chip?.getAttribute("aria-label") ?? null, heading: document.querySelector("#link-section .pane-head span")?.textContent ?? null, pressed: chip?.getAttribute("aria-pressed") ?? null, field: document.getElementById("lk-bpm").value, strip: rect(document.getElementById("link-section")), bpm: rect(document.getElementById("lk-bpm")),
         foot: rect(document.getElementById("editor-foot")), column: rect(document.getElementById("editor-column")), vw: innerWidth };
     });
     const shut = await metro();
-    if (shut.chip) await tap(pg, "#buffer-tabs .tempo-chip");
+    if (shut.chip) await tap(pg, "#buffer-tabs .metro-toggle");
     const open = await metro();
     if (open.bpm) { await pg.fill("#lk-bpm", "90"); await pg.keyboard.press("Enter"); }
-    const set = await until(async () => { const m = await metro(); return m.says === "90 bpm" && m; }, pg) || await metro();
-    if (set.chip) await tap(pg, "#buffer-tabs .tempo-chip");
+    const set = await until(async () => { const m = await metro(); return m.field === "90 bpm" && m; }, pg) || await metro();
+    if (set.chip) await tap(pg, "#buffer-tabs .metro-toggle");
     const again = await metro();
-    check(`${where}: the tempo is in the buffers' row, and a tap on it opens the metronome under the code and shuts it again`,
-      !!shut.chip && shut.says === shut.field && shut.pressed === "false" && !shut.strip && shut.chip.right <= shut.vw + 0.5
+    check(`${where}: a toggle in the buffers' row, named for the metronome, drive and volume, its face a level meter, shows them under the code and hides them again`,
+      !!shut.chip && !shut.says && shut.cells === 8 && !!shut.name && shut.name === shut.heading && shut.pressed === "false" && !shut.strip && shut.chip.right <= shut.vw + 0.5
         && !!open.strip && !!open.bpm && open.pressed === "true" && open.strip.top >= open.foot.bottom - 1 && open.strip.bottom <= open.column.bottom + 0.5 && open.strip.right <= open.vw + 0.5
-        && set.says === "90 bpm" && !again.strip && again.pressed === "false",
-      JSON.stringify({ shut: { chip: !!shut.chip, says: shut.says, field: shut.field, strip: !!shut.strip }, open: { strip: open.strip, foot: open.foot?.bottom, pressed: open.pressed }, set: set.says, again: { strip: !!again.strip, pressed: again.pressed } }));
+        && set.field === "90 bpm" && !again.strip && again.pressed === "false",
+      JSON.stringify({ shut: { chip: !!shut.chip, cells: shut.cells, says: shut.says, name: shut.name, heading: shut.heading, strip: !!shut.strip }, open: { strip: open.strip, foot: open.foot?.bottom, pressed: open.pressed }, set: set.field, again: { strip: !!again.strip, pressed: again.pressed } }));
     // a scope for the scope button: in the top bar's spare room when the bar is folded, a strip under the toolbar when
     // it is not; the button turns it off and on; it is there only while it has sound to show, its room kept
     for (const folded of [true, false]) {
@@ -670,20 +679,20 @@ const layoutChecks = async (browser) => {
     check(`${where}: no uncaught errors on the page`, errors.length === 0, errors.slice(0, 3).join(" | "));
     await ctx.close();
   }
-  // A wide page: the metronome stays in the side column with no tempo in the buffers' row, the top bar's scope faded
+  // A wide page: the metronome stays in the side column with no toggle for it in the buffers' row, the top bar's scope faded
   // with nothing sounding (as every scope is: loopscope.js sayHeard), and the side column hides and comes back from a
   // grip on its divider, as the bottom panel does from its own.
   {
     const { ctx, pg, errors } = await appPage(browser, { viewport: { width: 1440, height: 900 } });
     const look = () => pg.evaluate(() => {
       const rect = (el) => { const r = el?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom } : null; };
-      return { chip: rect(document.querySelector("#buffer-tabs .tempo-chip")), metro: rect(document.getElementById("link-section")), metroIn: document.getElementById("link-section").parentElement.id, side: rect(document.getElementById("sidebar")),
+      return { chip: rect(document.querySelector("#buffer-tabs .metro-toggle")), metro: rect(document.getElementById("link-section")), metroIn: document.getElementById("link-section").parentElement.id, side: rect(document.getElementById("sidebar")),
         editor: rect(document.getElementById("editor-column")), grip: rect(document.getElementById("side-grip")), divider: rect(document.getElementById("panel-divider")), main: rect(document.getElementById("main")), scopeOpacity: getComputedStyle(document.querySelector(".sn-scope")).opacity,
         pressed: document.getElementById("side-grip")?.getAttribute("aria-expanded") ?? null };
     });
     const onDivider = (l) => !!l.grip && !!l.divider && (l.grip.left + l.grip.right) / 2 >= l.divider.left - 1 && (l.grip.left + l.grip.right) / 2 <= l.divider.right + 1 && l.grip.right <= l.main.right + 1;
     const first = await look();
-    check("a wide page: the metronome is in the side column, with no tempo in the buffers' row, and the top bar's scope faded with nothing sounding",
+    check("a wide page: the metronome is in the side column, with no toggle for it in the buffers' row, and the top bar's scope faded with nothing sounding",
       !first.chip && !!first.metro && first.metroIn === "sidebar" && first.scopeOpacity === "0", JSON.stringify({ chip: first.chip, metro: !!first.metro, metroIn: first.metroIn, scopeOpacity: first.scopeOpacity }));
     if (first.grip) await tap(pg, "#side-grip");
     await settled(pg);

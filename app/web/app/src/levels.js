@@ -80,34 +80,41 @@ export function stepLevels(st, out, pre, ms, ceilingDb = 0) {
 /**
  * The meter on a canvas, sized by its CSS box: two rows of cells, as native's, with Volume's fader on it. The fader
  * stands where the output can reach at most (the limiter's ceiling, less what Volume takes off), so the level's cells
- * end at it; the cells just past it light in the hot colour by how hard the limiter is cutting. A cell not lit is a
- * faint neutral, in every theme. The fader is taller than the rows, top to bottom of the box.
+ * end at it; the cells just short of it light in the hot colour by how hard the limiter is cutting, the last of them
+ * whenever it cuts at all. A cell not lit is a faint neutral, in every theme. The fader is taller than the rows, top
+ * to bottom of the box.
  * @param colours { level, hot, off, fader } as CSS colours
  * @param fader where the fader is along its travel, 0 to 1 (faderAt)
+ * @param look the cells' width and the gap between them, how strong an unlit cell is, and whether the fader is drawn:
+ *   the narrow page's toggle for the strip has the meter in small, without it (main.js metroMeter)
  */
-export function drawLevels(canvas, st, { level, hot, off, fader: faderColour }, fader = 1) {
+export function drawLevels(canvas, st, { level, hot, off, fader: faderColour }, fader = 1, { cellW = 3, cellGap = 1.5, offAlpha = 0.18, faderBar = true } = {}) {
   const dpr = globalThis.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
   if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
   const ctx = canvas.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  const edge = Math.round(h * 0.16), rows = h - 2 * edge, gap = Math.max(1, Math.round(rows * 0.2)), barH = (rows - gap) / 2, cellW = 3, cellGap = 1.5;
+  // the rows short of the box's top and bottom, for the fader to stand taller; without it, the whole height
+  const edge = faderBar ? Math.round(h * 0.16) : 0, rows = h - 2 * edge, gap = Math.max(1, Math.round(rows * 0.2)), barH = (rows - gap) / 2;
   const cells = Math.max(1, Math.floor((w + cellGap) / (cellW + cellGap)));
   // The fader's travel is the whole run, and Volume full is its far end. The output never passes the fader, so the
   // overdrive is shown under it: the cells up to the fader turn hot, further back the harder the limiter works (as
-  // many as the overdrive had past 0 dB when the run ended at WALL).
+  // many as the overdrive had past 0 dB when the run ended at WALL). The last cell short of the fader is hot whenever
+  // the limiter cuts at all (OVER_LEAST_DB): a run of few cells, the toggle's, would show a light cut with none.
   const ceiling = Math.min(1, Math.max(0, fader)), hotFrom = st.over > 0 ? ceiling - Math.min(1, st.over / OVER_MOST_DB) * (1 - WALL) : Infinity;
+  const lastIn = Math.floor(ceiling * cells - 0.5);
   for (let ch = 0; ch < 2; ch++) {
     const top = edge + ch * (barH + gap), lit = Math.min(ceiling, dbToFrac(st.peak[ch]) / WALL);
     for (let i = 0; i < cells; i++) {
-      const frac = (i + 0.5) / cells, past = frac > ceiling, isHot = !past && frac > hotFrom, on = isHot || (!past && st.peak[ch] > FLOOR_DB && frac <= lit);
+      const frac = (i + 0.5) / cells, past = frac > ceiling, isHot = !past && (frac > hotFrom || (st.over > 0 && i === lastIn)), on = isHot || (!past && st.peak[ch] > FLOOR_DB && frac <= lit);
       ctx.fillStyle = on ? (isHot ? hot : level) : off;
-      ctx.globalAlpha = on ? 1 : past ? 0.08 : 0.18;   // past the fader, its travel still to go: fainter
+      ctx.globalAlpha = on ? 1 : past ? (offAlpha * 0.08) / 0.18 : offAlpha;   // past the fader, its travel still to go: fainter (0.08 in the strip)
       ctx.fillRect(i * (cellW + cellGap), top, cellW, barH);
     }
   }
   ctx.globalAlpha = 1;
+  if (!faderBar) return;
   ctx.fillStyle = faderColour;
   ctx.fillRect(Math.min(w - 4, Math.max(0, ceiling * w - 4)), 0, 4, h);   // its right edge on the level it sets: at full, the run's end
 }

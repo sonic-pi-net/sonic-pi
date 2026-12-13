@@ -2100,19 +2100,32 @@ theme.onChange(() => { if (!scope.running) scope.drawSilent(); });
 const START_BPM = 120;
 const linkState = { bpm: START_BPM, warp: 0 };
 const bpmField = $("lk-bpm"), warpField = $("lk-warp"), warpSlider = $("lk-warp-slider");
-// A narrow page has no side column for the metronome to stand in. There it is a strip under the code, opened and shut
-// by the tempo, which is in the buffers' row (buffer-tabs.js's place for it; style.css). A wide page has the metronome
-// in view in the side column, and no tempo in the row.
-const tempoChip = Object.assign(document.createElement("button"), { type: "button", className: "tempo-chip", title: $("link-section").getAttribute("aria-label") });
-// It reads as a control and not as a label: the sliders it opens, drawn, before the tempo. The tempo is its own
-// element, so a change of tempo writes that alone.
-tempoChip.innerHTML = icon("adjustments");
-const tempoText = tempoChip.appendChild(document.createElement("span"));
-tempoText.textContent = bpmField.value;   // the tempo the page starts with (index.html), until paintBpm says another
-tempoChip.setAttribute("aria-controls", "link-section");
-tempoChip.setAttribute("aria-pressed", "false");
-tempoChip.addEventListener("click", () => tempoChip.setAttribute("aria-pressed", String(document.body.classList.toggle("metro-open"))));
-document.querySelector("#buffer-tabs .tempo-slot").append(tempoChip);
+// A narrow page has no side column for the metronome, drive and volume to stand in. There they are a strip under the
+// code, shown and hidden by a toggle in the buffers' row (buffer-tabs.js's place for it; style.css), named for the
+// strip, its face the strip's Level meter in small (levels.js, drawn with it below): it said the tempo once, and read
+// as the tempo's alone, and the icons tried read as cheesy (Sam, 13 Dec 2026). A wide page has the strip in view in
+// the side column, and no toggle in the row.
+const metroToggle = Object.assign(document.createElement("button"), { type: "button", className: "metro-toggle" });
+const metroMeter = Object.assign(document.createElement("canvas"), { className: "metro-meter" });
+metroMeter.setAttribute("aria-hidden", "true");
+metroToggle.append(metroMeter);
+metroToggle.setAttribute("aria-controls", "link-section");
+metroToggle.setAttribute("aria-pressed", "false");
+// its colour, for its meter: read again only as it changes (a press, its hover come or gone, the theme), not each frame
+let metroInk = "";
+const reinkMetro = () => { metroInk = ""; paintLevels(); };
+metroToggle.addEventListener("click", () => { metroToggle.setAttribute("aria-pressed", String(document.body.classList.toggle("metro-open"))); reinkMetro(); });
+metroToggle.addEventListener("transitionend", reinkMetro);
+document.querySelector("#buffer-tabs .metro-slot").append(metroToggle);
+// named as the toolbar's toggles are (index.html #btn-scope): the strip's heading its name, "Show" it in its tip's
+// heading, and what it shows and hides its tip. Again when the plugin names the strip for its host's tempo
+const nameMetroToggle = () => {
+  const strip = $("link-section"), name = strip.querySelector(".pane-head span").textContent, says = strip.getAttribute("aria-label");
+  metroToggle.setAttribute("aria-label", name);
+  metroToggle.dataset.tipTitle = `Show ${name.replace(/(^|\s)(\p{L})/gu, (_, gap, c) => gap + c.toUpperCase())}`;
+  metroToggle.title = `Toggle visibility of ${says[0].toLowerCase()}${says.slice(1)}`;
+};
+nameMetroToggle();
 const placeMetro = () => {
   const strip = $("link-section"), home = phoneMedia.matches ? $("editor-column") : sidebar;
   if (strip.parentElement === home) return;
@@ -2128,11 +2141,7 @@ const paint = (field, text) => {
   field.value = text;
   if (document.activeElement === field) field.select();
 };
-const paintBpm = () => {
-  const tempo = `${+linkState.bpm.toFixed(2)} bpm`;
-  paint(bpmField, tempo);
-  if (tempoText.textContent !== tempo) tempoText.textContent = tempo;   // said only as it changes: a write is a change to the page
-};
+const paintBpm = () => paint(bpmField, `${+linkState.bpm.toFixed(2)} bpm`);
 const paintWarp = () => {
   paint(warpField, `${linkState.warp > 0 ? "+" : ""}${linkState.warp} ms`);
   warpSlider.value = String(linkState.warp);
@@ -2154,7 +2163,7 @@ function hostLeadsTempo() {
   const head = document.querySelector("#link-section .pane-head span");
   if (head) head.textContent = "Tempo, drive & volume";
   $("link-section").setAttribute("aria-label", "The host's tempo, drive, volume and global time warp");
-  tempoChip.title = $("link-section").getAttribute("aria-label");
+  nameMetroToggle();
 }
 // fromProgram: the tempo a program set (set_link_bpm!), which the runtime already has
 function setLinkBpm(bpm, fromProgram = false) {
@@ -2306,7 +2315,8 @@ paintDrive();
 // The Level meter above Drive (levels.js): the output's peak and, past its 0 dB line, how hard the main limiter is
 // cutting, read from what the mixer copies of its limiter's input. A window is new sound only when its write position
 // has moved (the engine writes its output's window on every block, silence too). Drawn while it shows, resting once
-// it has been out for half a second, as the bar's scope does; a sound wakes it (onRecord).
+// it has been out for half a second, as the bar's scope does; a sound wakes it (onRecord). The narrow page's toggle for
+// the strip has it in small (metroMeter), drawn by the same steps while either shows.
 const levelsMeter = { canvas: $("lk-levels"), st: newLevels(), engine: null, at: { out: null, pre: null }, last: 0, quiet: 0 };
 const freshPeaks = (win, key) => {
   if (!win || win.writePosition === levelsMeter.at[key]) return null;
@@ -2317,23 +2327,34 @@ function attachLevels(engine) {
   const first = !levelsMeter.engine;
   levelsMeter.engine = engine;
   if (!first) return;   // the loop reads levelsMeter.engine as it stands: one loop, whatever engine
-  const loop = animateWhileShown(levelsMeter.canvas, (t) => {
+  const step = (t) => {
+    if (t === levelsMeter.last) return;   // both shown: one step a frame
     const e = levelsMeter.engine, ms = levelsMeter.last ? t - levelsMeter.last : 0;
     levelsMeter.last = t;
     const out = freshPeaks(e.getDeviceScope(0, 1024), "out"), pre = freshPeaks(e.getTap?.(PRE_LIMITER_TAP, 1024), "pre");
     const lit = stepLevels(levelsMeter.st, out, pre, ms, toDb(volume / 100));   // Volume, after the limiter, lowers the ceiling the output is held at
     paintLevels();
     levelsMeter.quiet = lit ? 0 : levelsMeter.quiet + 1;
-    if (levelsMeter.quiet > 30) { loop.rest(); levelsMeter.last = 0; }
-  });
-  levelsMeter.wake = () => { levelsMeter.quiet = 0; loop.wake(); };
+    if (levelsMeter.quiet > 30) { loops.forEach((l) => l.rest()); levelsMeter.last = 0; }
+  };
+  const loops = [levelsMeter.canvas, metroMeter].map((c) => animateWhileShown(c, step));
+  levelsMeter.wake = () => { levelsMeter.quiet = 0; loops.forEach((l) => l.wake()); };
 }
 // the meter is Volume's whole box, so it is drawn from the start, unlit, before there is an engine to read: once the
-// page is laid out, and again when its colours or its width change
-const paintLevels = () => drawLevels(levelsMeter.canvas, levelsMeter.st, { level: theme.css("Scope_2"), hot: theme.css("HighlightedBackground"), off: theme.css("WindowForeground"), fader: theme.css("WindowForeground") }, Number(volumeSlider.value) / 1000);
+// page is laid out, and again when its colours or its width change. The toggle's is in the toggle's own colour, its
+// unlit cells less faint (they are its face in silence), and in that colour lit too while the toggle is filled.
+const paintLevels = () => {
+  const fader = Number(volumeSlider.value) / 1000, level = theme.css("Scope_2"), hot = theme.css("HighlightedBackground");
+  drawLevels(levelsMeter.canvas, levelsMeter.st, { level, hot, off: theme.css("WindowForeground"), fader: theme.css("WindowForeground") }, fader);
+  if (!metroMeter.clientWidth) return;
+  const own = (metroInk ||= getComputedStyle(metroToggle).color), filled = metroToggle.getAttribute("aria-pressed") === "true";
+  drawLevels(metroMeter, levelsMeter.st, filled ? { level: own, hot: own, off: own } : { level, hot, off: own }, fader, { cellW: 2, cellGap: 1, offAlpha: 0.4, faderBar: false });
+};
 requestAnimationFrame(paintLevels);
-theme.onChange(paintLevels);
-new ResizeObserver(paintLevels).observe(levelsMeter.canvas);
+theme.onChange(reinkMetro);
+const levelsResized = new ResizeObserver(paintLevels);
+levelsResized.observe(levelsMeter.canvas);
+levelsResized.observe(metroMeter);
 // the global time warp's row, shown and folded away again by the arrow at the strip's end
 const warpMore = $("lk-more"), warpRow = $("lk-warp-row");
 warpMore.addEventListener("click", () => {

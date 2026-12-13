@@ -33,7 +33,7 @@ export function createBufferTabs({ root, workspace, title, onPick, store, transp
     b.addEventListener("click", () => { jam.mode = id; store.set("sp-jam-mode", id); paint(); });
     modes.append(b);
   }
-  const row = el("div", "buffer-tabs-row"), slot = el("span", "set-slot"), list = el("div", "buffer-tabs-list"), tempo = el("span", "tempo-slot");
+  const row = el("div", "buffer-tabs-row"), slot = el("span", "set-slot"), list = el("div", "buffer-tabs-list"), metro = el("span", "metro-slot");
   list.setAttribute("role", "tablist");
   list.setAttribute("aria-label", "Buffers");
   const toggle = el("button", "jam-toggle");
@@ -41,8 +41,8 @@ export function createBufferTabs({ root, workspace, title, onPick, store, transp
   toggle.addEventListener("click", () => { jam.layout = JAM_LAYOUTS[(JAM_LAYOUTS.indexOf(jam.layout) + 1) % JAM_LAYOUTS.length]; store.set("sp-jam", jam.layout); paint(); });
   // the tablist holds tabs alone; the chip, the modes (shown with jam on) and JAM beside it. One row, so jam's layouts
   // put the modes right against the pads (style.css): over them, or on the line of the chip and JAM. After JAM, the
-  // place of a narrow page's tempo (main.js tempoChip)
-  row.append(slot, modes, list, toggle, tempo);
+  // place of a narrow page's toggle for the metronome, drive and volume (main.js metroToggle)
+  row.append(slot, modes, list, toggle, metro);
   root.replaceChildren(row);
   root.setAttribute("aria-label", "Buffers");
 

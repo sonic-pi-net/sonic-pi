@@ -395,7 +395,7 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
 :root { --set-colour: var(--NumberForeground); }
 /* the danger colour, for what cannot be brought back (ui/ask-twice.js): the error's, as the error pane's */
 :root { --danger: var(--MarkerBackground, var(--HighlightedBackground)); }
-.set-slot, .tempo-slot { display: contents; }   /* the chip's place in the tab row, and the tempo's (buffer-tabs.js): each lays out as one of the row's own */
+.set-slot, .metro-slot { display: contents; }   /* the chip's place in the tab row, and the metronome toggle's (buffer-tabs.js): each lays out as one of the row's own */
 /* the set showing, named, before the tabs once there is more than one set: it opens the list of sets (main.js paintSetChip) */
 .set-chip { margin-right: 10px; }   /* the row's two ends: SET and JAM a pair, one size and weight (below) */
 .set-chip[aria-expanded="true"], .set-chip:focus-visible { --edge: var(--set-colour); color: var(--WindowForeground); outline: none; }
@@ -483,15 +483,15 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
    the corners at the exact place, and the cut shaved the edge and its corner stripes. The button keeps a clear 1px
    border so that its words sit where they did. It has no focus ring: with nothing clipping the button now, a ring
    would show square, and the clip cut every ring away before. SET's edge takes the sets' colour when it has the focus */
-:is(.set-chip, .jam-toggle, .tempo-chip) { position: relative; isolation: isolate; flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 64px; height: 26px; margin-block: -3px; padding: 0 8px; --edge: var(--WindowBorder); --fill: color-mix(in srgb, var(--Background) 90%, transparent); --cut: 7px; border: 1px solid transparent; border-radius: 0; outline: none; background: none; color: var(--mutedForeground); font: 600 var(--t-label)/1 var(--prose-font); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color 0.18s; }
-:is(.set-chip, .jam-toggle, .tempo-chip)::before { content: ""; position: absolute; inset: -1px; z-index: -1; box-sizing: border-box; border: 1px solid var(--edge); clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); background-color: var(--fill); background-image: linear-gradient(225deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0), linear-gradient(45deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0); background-position: top right, bottom left; background-size: calc(var(--cut) + 3px) calc(var(--cut) + 3px); background-repeat: no-repeat; background-origin: border-box; pointer-events: none; will-change: transform; transition: background 0.18s, border-color 0.18s; }   /* inset -1px: over the button's clear border too */
+:is(.set-chip, .jam-toggle, .metro-toggle) { position: relative; isolation: isolate; flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 64px; height: 26px; margin-block: -3px; padding: 0 8px; --edge: var(--WindowBorder); --fill: color-mix(in srgb, var(--Background) 90%, transparent); --cut: 7px; border: 1px solid transparent; border-radius: 0; outline: none; background: none; color: var(--mutedForeground); font: 600 var(--t-label)/1 var(--prose-font); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color 0.18s; }
+:is(.set-chip, .jam-toggle, .metro-toggle)::before { content: ""; position: absolute; inset: -1px; z-index: -1; box-sizing: border-box; border: 1px solid var(--edge); clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); background-color: var(--fill); background-image: linear-gradient(225deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0), linear-gradient(45deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0); background-position: top right, bottom left; background-size: calc(var(--cut) + 3px) calc(var(--cut) + 3px); background-repeat: no-repeat; background-origin: border-box; pointer-events: none; will-change: transform; transition: background 0.18s, border-color 0.18s; }   /* inset -1px: over the button's clear border too */
 .jam-toggle { margin-left: 10px; }
-/* A narrow page's tempo, after JAM (main.js tempoChip): the row's pill, as wide as its words, in the metronome's own
-   colour and the code's font; filled while the metronome it opens is showing. A wide page has the metronome in view. */
-.tempo-chip { display: none; width: auto; margin-left: 4px; padding: 0 7px; color: var(--HighlightedBackground); font-family: var(--code-font); letter-spacing: -0.02em; text-transform: none; }
-.tempo-chip { gap: 5px; }
-.tempo-chip .tb-icon { flex: none; width: 15px; height: 15px; }
-.tempo-chip[aria-pressed="true"] { --edge: var(--HighlightedBackground); --fill: var(--HighlightedBackground); color: var(--accentContrastText); }
+/* A narrow page's toggle for the metronome, drive and volume, after JAM (main.js metroToggle): the strip's Level meter
+   in small, its unlit cells in the words' grey; a box, a buffer number's size, round it only when hovered, as round a
+   number, and filled while the strip is showing, as the open buffer's is. A wide page has the strip in view. */
+.metro-toggle { display: none; width: 30px; margin-left: 4px; padding: 0; --edge: transparent; --fill: transparent; }
+.metro-toggle .metro-meter { display: block; flex: none; width: 23px; height: 13px; }
+.metro-toggle[aria-pressed="true"] { --edge: var(--HighlightedBackground); --fill: var(--HighlightedBackground); color: var(--accentContrastText); }
 /* A plugin's: a buffer armed for its host's transport (buffer-tabs.js). Over each tab an arm light, as a DAW's track
    has: the capsule a grid of two rows, the lights over the numbers, a column for each tab and each bar between. */
 #buffer-tabs.armable:not(.jam-on) .buffer-tabs-list { display: grid; grid-auto-flow: column; grid-template-rows: 14px auto; grid-auto-columns: minmax(0, 1fr) auto; padding-top: 3px; border-radius: var(--r-m); }
@@ -513,7 +513,7 @@ body.reduce-motion #buffer-tabs.host-playing .buffer-arm[aria-pressed="true"]::b
 /* jam on: the pair in the accent together, framing the pads; the set's list open, a shade brighter */
 :is(.jam-toggle.on, #buffer-tabs.jam-on .set-chip) { --edge: var(--HighlightedBackground); --fill: var(--HighlightedBackground); color: var(--accentContrastText); }
 #buffer-tabs.jam-on .set-chip[aria-expanded="true"] { filter: brightness(1.12); }
-@media (hover: hover) { :is(#buffer-tabs:not(.jam-on) .set-chip, .jam-toggle:not(.on)):hover { --edge: var(--HoverButton); color: var(--HoverButton); } }   /* the pair's hover, one */
+@media (hover: hover) { :is(#buffer-tabs:not(.jam-on) .set-chip, .jam-toggle:not(.on), .metro-toggle:not([aria-pressed="true"])):hover { --edge: var(--HoverButton); color: var(--HoverButton); } }   /* the row's buttons' hover, one */
 /* the mode picker: run | show | exec, only while jam is on */
 .jam-modes { --cut: 7px; --edge: var(--HighlightedBackground); display: none; overflow: hidden; border: 1px solid var(--edge); clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); background-color: color-mix(in srgb, var(--Background) 90%, transparent); background-image: linear-gradient(225deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0), linear-gradient(45deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0); background-position: top right, bottom left; background-size: calc(var(--cut) + 3px) calc(var(--cut) + 3px); background-repeat: no-repeat; background-origin: border-box; }   /* solid, as the chips beside it */
 #buffer-tabs.jam-on .jam-modes { display: inline-flex; }
@@ -2510,13 +2510,14 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   .cue-t { display: inline; flex: 0 0 5.5ch; text-align: right; color: var(--faintText); }
   .cue-path { border-radius: var(--r-s); padding: 1px 8px; text-indent: 0; flex: 0 1 auto; width: auto; }   /* phone rows are one line: no indent and no fixed width */
   .cue-data { display: none; }
-  /* the metronome: a strip under the buffers' row, opened and shut by the tempo in that row (main.js placeMetro puts
-     it under the code here; tempoChip). The tempo is the row's last pill, there unless the metronome is turned off. */
+  /* the metronome, drive and volume: a strip under the buffers' row, shown and hidden by the toggle in that row
+     (main.js placeMetro puts it under the code here; metroToggle), the row's last button, there unless the metronome
+     is turned off. */
   #link-section { display: none; }
   body.metro-open:not(.no-metro, .kbd-open, .focus-mode) #link-section { display: flex; flex: none; border-top: 1px solid var(--WindowBorder); background: var(--PaneBackground); }
   #link-section .pane-head { display: none; }
   .link-bar { padding: 5px 12px 6px; }
-  body:not(.no-metro) .tempo-chip { display: inline-flex; }
+  body:not(.no-metro) .metro-toggle { display: inline-flex; }
 
   /* the editor: touch brings its own undo, copy and paste */
   .sp-edit-toolbar { display: none; }
@@ -2542,10 +2543,12 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
     .buffer-tabs-row { flex-wrap: wrap; row-gap: 6px; }
     .buffer-tabs-row .set-chip { order: -3; margin-right: auto; }
     .buffer-tabs-row .jam-toggle { order: -2; margin-left: auto; }
-    .buffer-tabs-row .tempo-chip { order: -2; }   /* after JAM, on its line */
-    #buffer-tabs.jam-on .tempo-chip { display: none; }   /* jam's line has the set, the modes and JAM across it: no room here for a fourth */
+    .buffer-tabs-row .metro-toggle { order: -2; }   /* after JAM, on its line */
     .buffer-tabs-row::before { content: ""; order: -1; flex-basis: 100%; height: 0; }   /* the line break under them */
   }
+  /* jam's line has the set, the modes and JAM across it: under 390px wide no room for the toggle too (at 360 it was on
+     the modes' edge, and text drawn wider would cover it at 375) */
+  @media (max-width: 389px) { #buffer-tabs.jam-on .metro-toggle { display: none; } }
   /* jam's row: the pads the width of the screen, one row, squares; its grid, two rows of them (below), wider */
   #buffer-tabs.jam-on .buffer-tabs-row { width: 100%; grid-template-columns: repeat(var(--pads), minmax(0, 1fr)); column-gap: 4px; row-gap: var(--line-gap); --line-gap: 6px; }
   #buffer-tabs.jam-grid .buffer-tabs-row { grid-template-columns: repeat(var(--pad-cols), minmax(0, 1fr)); column-gap: 6px; }
@@ -2553,7 +2556,7 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   #buffer-tabs.jam-on .set-chip { justify-self: start; }
   #buffer-tabs.jam-on .jam-modes { justify-self: center; }
   #buffer-tabs.jam-on .jam-toggle { justify-self: end; }
-  #buffer-tabs.jam-on .tempo-chip { grid-row: 1; grid-column: 1 / -1; justify-self: end; height: 26px; margin: 0 70px 0 0; }   /* beside JAM, which is 64px wide at the line's end */
+  #buffer-tabs.jam-on .metro-toggle { grid-row: 1; grid-column: 1 / -1; justify-self: end; height: 26px; margin: 0 70px 0 0; }   /* beside JAM, which is 64px wide at the line's end */
   #buffer-tabs.jam-on .jam-mode { height: 100%; }
   #buffer-tabs.jam-on .buffer-tab, #buffer-tabs.jam-on:not(.jam-grid) .buffer-tab { width: auto; padding: 0; aspect-ratio: 1; font-size: var(--t-lead); }
   #buffer-tabs.jam-grid .buffer-tab { font-size: var(--t-title); }

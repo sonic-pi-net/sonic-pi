@@ -6,7 +6,6 @@ const PATHS = {
   // a card out to fill its pane, and back to its place (ui/card.js)
   maximize: '<path d="M4 8v-2a2 2 0 0 1 2 -2h2"/><path d="M4 16v2a2 2 0 0 0 2 2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M16 20h2a2 2 0 0 0 2 -2v-2"/>',
   minimize: '<path d="M15 19v-2a2 2 0 0 1 2 -2h2"/><path d="M15 5v2a2 2 0 0 0 2 2h2"/><path d="M5 15h2a2 2 0 0 1 2 2v2"/><path d="M5 9h2a2 2 0 0 0 2 -2v-2"/>',
-  "adjustments": '<path d="M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 6h8"/><path d="M16 6h4"/><path d="M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 12h2"/><path d="M10 12h10"/><path d="M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 18h11"/><path d="M19 18h1"/>',   // tabler's adjustments-horizontal: a narrow page's controls (main.js tempoChip)
   "chevron-left": '<path d="M15 6l-6 6l6 6"/>',
   "chevron-right": '<path d="M9 6l6 6l-6 6"/>',
   "chevron-up": '<path d="M6 15l6 -6l6 6"/>',
