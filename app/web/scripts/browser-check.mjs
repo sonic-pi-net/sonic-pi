@@ -848,11 +848,12 @@ const layoutChecks = async (browser) => {
   }
 };
 // ── The panes' controls, said once ──
-// Three controls that used to share one look, each now its own: a switch chooses one of several views (a track, the
-// chosen one a filled pill — the docs' tabs, Log | Cues, Metrics | Messages, the Threads views, the Info pages, the
-// preferences' choices, and the completion list's List | Docs); a toggle beside a switch is the same height and lit
-// while on (Pause); a picker is a field (the docs' list of pages). And the Debug pane on a narrow page shows its
-// numbers and its messages one at a time, so each has the whole pane.
+// Three controls that used to share one look, each now its own: a switch chooses one of several views (a track cut
+// across two corners, the chosen one a filled block cut the same way inside it, shared.css .seg — the docs' tabs,
+// Log | Cues, Metrics | Messages, the Threads views, the Info pages, the preferences' choices, and the completion
+// list's List | Docs); a toggle beside a switch is the same height and lit while on (Pause); a picker is a field (the
+// docs' list of pages). And the Debug pane on a narrow page shows its numbers and its messages one at a time, so each
+// has the whole pane.
 const openPane = async (pg, name) => {
   if ((await pg.evaluate(() => document.body.dataset.drawer)) !== name) await pg.evaluate((n) => document.querySelector(`#drawer-rail [data-drawer="${n}"]`).click(), name);
   await settled(pg);
@@ -864,11 +865,11 @@ const switchesShown = (pg) => pg.evaluate(() => {
   walk(document);
   return found.filter((seg) => seg.getBoundingClientRect().height > 0 && seg.querySelector("button")).map((seg) => {
     const cs = getComputedStyle(seg), r = seg.getBoundingClientRect(), buttons = [...seg.querySelectorAll(":scope > button")].filter((b) => b.getBoundingClientRect().width > 0);
-    return { name: seg.className.replace(/\bseg\b/, "").trim() || seg.parentElement.id || seg.parentElement.className, track: !clear(cs.backgroundColor), round: parseFloat(cs.borderTopLeftRadius) >= r.height / 2 - 1 || seg.matches(".choice .seg"), h: Math.round(r.height * 2) / 2,
-      buttons: buttons.map((b) => { const bs = getComputedStyle(b), on = b.classList.contains("active"); return { on, filled: !clear(bs.backgroundColor), border: parseFloat(bs.borderTopWidth), size: bs.fontSize, h: Math.round(b.getBoundingClientRect().height * 2) / 2 }; }) };
+    return { name: seg.className.replace(/\bseg\b/, "").trim() || seg.parentElement.id || seg.parentElement.className, track: !clear(cs.backgroundColor), cut: cs.clipPath.startsWith("polygon"), h: Math.round(r.height * 2) / 2,
+      buttons: buttons.map((b) => { const bs = getComputedStyle(b), on = b.classList.contains("active"); return { on, filled: !clear(bs.backgroundColor), cut: bs.clipPath.startsWith("polygon"), border: parseFloat(bs.borderTopWidth), size: bs.fontSize, h: Math.round(b.getBoundingClientRect().height * 2) / 2 }; }) };
   });
 });
-const oneSwitch = (segs) => segs.length > 0 && segs.every((g) => g.track && g.round && g.buttons.every((b) => b.border === 0 && b.filled === b.on));
+const oneSwitch = (segs) => segs.length > 0 && segs.every((g) => g.track && g.cut && g.buttons.every((b) => b.cut && b.border === 0 && b.filled === b.on));
 const paneChecks = async (browser) => {
   for (const [where, opts] of [["a phone", { ...devices["iPhone 15"] }], ["a wide page", { viewport: { width: 1440, height: 900 } }]]) {
     const { ctx, pg, errors } = await appPage(browser, opts);
@@ -893,7 +894,7 @@ const paneChecks = async (browser) => {
     const sizes = [...new Set(tabs.filter(Boolean).flatMap((g) => g.buttons.map((b) => b.size)))], heights = [...new Set(tabs.filter(Boolean).filter((g) => !/prefs|seg-glyphs/.test(g.name)).flatMap((g) => g.buttons.map((b) => b.h)))];
     check(`${where}: every row of tabs is the one switch — a track, its buttons with no borders, the chosen one alone filled — and all of them one size`,
       tabs.every(Boolean) && oneSwitch(tabs) && tabs.every((g) => g.buttons.filter((b) => b.on).length === 1) && sizes.length === 1 && heights.length === 1,
-      JSON.stringify({ sizes, heights, tabs: tabs.map((g) => g && { name: g.name, track: g.track, round: g.round, buttons: g.buttons.map((b) => `${b.on ? "*" : ""}${b.filled ? "f" : ""}${b.border}`).join(" ") }) }));
+      JSON.stringify({ sizes, heights, tabs: tabs.map((g) => g && { name: g.name, track: g.track, cut: g.cut, buttons: g.buttons.map((b) => `${b.on ? "*" : ""}${b.filled ? "f" : ""}${b.border}`).join(" ") }) }));
     // Pause: a toggle beside the Threads views, their height, lit only while it holds; Clear is not a switch at all, a
     // quiet icon (no outline, no fill, no words: its name in its tooltip)
     await openPane(pg, "insight");
@@ -917,10 +918,10 @@ const paneChecks = async (browser) => {
         const pane = document.getElementById("docs-pane"), fold = [...pane.querySelectorAll(".ic-fold")].find((f) => f.getBoundingClientRect().width > 0), tab = pane.querySelector(".docs-tabs button");
         if (!fold) return null;
         const cs = getComputedStyle(fold), r = fold.getBoundingClientRect(), bar = fold.parentElement.getBoundingClientRect(), icon = fold.querySelector("svg, .tb-icon")?.getBoundingClientRect();
-        return { border: parseFloat(cs.borderTopWidth), radius: parseFloat(cs.borderTopLeftRadius), w: r.width, bar: bar.width, pad: parseFloat(getComputedStyle(fold.parentElement).paddingLeft) * 2, chevronAtEnd: !!icon && r.right - icon.right < 16, tabRadius: parseFloat(getComputedStyle(tab).borderTopLeftRadius) };
+        return { border: parseFloat(cs.borderTopWidth), radius: parseFloat(cs.borderTopLeftRadius), w: r.width, bar: bar.width, pad: parseFloat(getComputedStyle(fold.parentElement).paddingLeft) * 2, chevronAtEnd: !!icon && r.right - icon.right < 16, cut: cs.clipPath.startsWith("polygon"), tabCut: getComputedStyle(tab).clipPath.startsWith("polygon") };
       });
       check(`${where}: the docs' picker is a field — bordered, square-cornered, the pane's width, its chevron at its end — and not another tab`,
-        !!picker && picker.border >= 1 && picker.radius <= 5 && picker.tabRadius > picker.radius && picker.w >= picker.bar - picker.pad - 2 && picker.chevronAtEnd, JSON.stringify(picker));
+        !!picker && picker.border >= 1 && picker.radius <= 5 && picker.tabCut && !picker.cut && picker.w >= picker.bar - picker.pad - 2 && picker.chevronAtEnd, JSON.stringify(picker));
     }
     // Debug: on a narrow page the numbers and the messages one at a time, each with the pane; both at once on a wide one
     await openPane(pg, "debug");
@@ -3692,6 +3693,13 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await fp.evaluate((paths) => { window.__sonicPiPlugin = { dragging: paths }; }, paths);
       const step = await lineHeight();
       let y = await dragTo(6, { enter: true });
+      // the walk starts with the pointer on the slot's middle, where the slot is held (drop-preview.js landingAt): from
+      // there each line of travel lands on a gap, half a line from the edges between gaps, whatever the slot's height.
+      // From a line's top, the slot's height decided how near an edge the pointer started: six samples' slot started it
+      // 0.43px past one, within STICK, where the slot rightly holds for a step, and every step after landed the same
+      await slotNow(y);   // the code's glide finished: the slot stands where it stays
+      y = await fp.evaluate(() => { const r = window.sonicPi.editor.view.contentDOM.querySelector(".sp-drop-slot").getBoundingClientRect(); return (r.top + r.bottom) / 2; });
+      await dragAt(["dragover"], y);
       const trail = [(await slotNow(y))];
       for (const way of [1, -1]) for (let i = 0; i < 10; i++) { y += way * step; await dragAt(["dragover"], y); trail.push(await slotNow(y)); }
       const moves = trail.slice(1).map((s, i) => s.line - trail[i].line);
@@ -4723,11 +4731,11 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           await card.locator(".qs-run:not(.qs-stop)").click();
           stopped[where] = { played: await sp.waitForFunction((c) => c.classList.contains("playing"), await card.elementHandle(), { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; }) };
           if (where === "page") await sp.evaluate(() => document.activeElement?.blur());   // a click on nothing in particular
-          await sp.keyboard.press("Meta+Period");
-          stopped[where].stopped = await sp.waitForFunction((c) => !c.classList.contains("playing"), await card.elementHandle(), { timeout: 5000 }).then(() => true, () => false);
+          await sp.keyboard.press(process.platform === "darwin" ? "Meta+Period" : "Control+Period");   // Stop: Cmd-. on a Mac, Ctrl-. elsewhere (shortcuts.js Native+.)
+          stopped[where].stopped = await sp.waitForFunction((c) => !c.classList.contains("playing"), await card.elementHandle(), { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
           if (!stopped[where].stopped) await card.locator(".qs-run:not(.qs-stop)").click();
         }
-        check("Cmd-. on a site page stops a card played from its Run button, and with the focus on the page",
+        check("Stop's key (Cmd-. on a Mac) on a site page stops a card played from its Run button, and with the focus on the page",
           stopped.button?.played && stopped.button.stopped && stopped.page?.played && stopped.page.stopped, JSON.stringify(stopped));
         await sp.close();
       }
