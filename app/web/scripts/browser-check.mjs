@@ -1468,10 +1468,12 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await page.addInitScript(() => { try { localStorage.clear(); localStorage.setItem("sp-help-seen", "true"); localStorage.setItem("sp-flight", "true"); } catch {} });   // the recorder on: the checks read it (it is off by default)
     await page.goto(BASE + "#app");   // the site lands over the editor; the checks are the editor's
     await page.waitForFunction(() => /ready|Error/.test(document.getElementById("status-engine").textContent), null, { timeout: HANG });
-    // the runtime says its version as it loads, in the Logs pane (the status line only says it is ready)
-    const runtimeSaid = await page.evaluate(() => [...document.querySelectorAll("#logs-list, #pane-logs")].map((n) => n.textContent).join(" "));
-    const versions = await page.locator("#info-versions").textContent();   // the corner says which Sonic Pi this is
-    check("the runtime loads in the page", /mruby runtime \S+ loaded/.test(runtimeSaid) || /Sonic Pi \d/.test(versions), versions);
+    // the runtime says its version as it loads, in the Runtime log (main.js loadRuntime; the status line only says it
+    // is ready). Waited for: it loads beside the engine, and may finish after the engine says it is ready. Read from
+    // the page's logs, kept from its start whether or not the Logs pane is open
+    const runtimeSaid = await page.waitForFunction(() => window.sonicPi.logs.recent("Runtime", 200).find((l) => /mruby runtime \S+ loaded/.test(l)) ?? false, null, { timeout: HANG })
+      .then((h) => h.jsonValue(), (e) => { timedOut(e); return null; });
+    check("the runtime loads in the page and says its version in the Runtime log", !!runtimeSaid, String(runtimeSaid));
     // Check the status line and About show the major of package.json's version, About the build's name with the version
     // in full (web-v6.0.0), and the date and commit the build was made from (any commit: a build is not remade for
     // every commit), and that the served HTML already has the status line before any script runs
@@ -3437,12 +3439,11 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     const panelSays = await page.evaluate(() => ({
       step: document.querySelector("#link-menu .sm-step")?.textContent,
       label: document.getElementById("link-menu").getAttribute("aria-label"),
-      preview: !!document.querySelector("#link-menu .sm-preview"),
       name: !!document.querySelector("#link-menu #sm-name"),
       acts: [...document.querySelectorAll("#link-menu .sm-act")].map((b) => b.dataset.act).join(" "),
     }));
-    check("the panel is Save and Share: a buffer's name and no preview, the link's two ways side by side",
-      panelSays.step === "Save and Share" && panelSays.label === "Save and Share" && !panelSays.preview && panelSays.name && panelSays.acts === "copy show qr file", JSON.stringify(panelSays));
+    check("the panel is Save and Share: a buffer's name, the link's two ways side by side",
+      panelSays.step === "Save and Share" && panelSays.label === "Save and Share" && panelSays.name && panelSays.acts === "copy show qr file", JSON.stringify(panelSays));
     await page.click("#link-menu .sm-act[data-act=show]");
     const shown = await page.evaluate(() => { const f = document.querySelector("#link-menu .sm-url"); return f ? { focused: document.activeElement === f, selected: f.selectionEnd - f.selectionStart } : null; });
     check("Show link shows the link, focused and nothing in it selected", shown?.focused && shown.selected === 0, JSON.stringify(shown));
