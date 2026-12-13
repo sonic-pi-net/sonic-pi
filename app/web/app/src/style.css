@@ -297,8 +297,11 @@ body.sounding #site-nav .sn-stop::before { border-color: color-mix(in srgb, var(
 .sm-save.primary, .sm-save.primary:hover { border-color: var(--HighlightedBackground); background: var(--HighlightedBackground); color: var(--accentContrastText); }
 .sm-save.primary:hover { filter: brightness(1.08); }
 /* where there is no status bar (a phone, focus mode) a message floats: one line, centred under the toolbar, over the
-   editor's top (main.js toast) — out of the toolbar's row, which on a phone scrolls and has no room for it */
+   editor's top (main.js toast) — out of the toolbar's row, which on a phone scrolls and has no room for it. Two
+   corners cut off, as SET's and JAM's (a pill was too round: Sam, 13 Dec 2026): its fill a layer under its words,
+   cut to shape, and its shadow a drop shadow, which follows the cut, where a box's would be cut away with it */
 .toast {
+  --cut: 7px;
   position: fixed;
   top: var(--toast-top, 60px);
   left: 50%;
@@ -307,15 +310,14 @@ body.sounding #site-nav .sn-stop::before { border-color: color-mix(in srgb, var(
   max-width: calc(100vw - 32px);
   overflow: hidden;
   padding: 6px 14px;
-  border-radius: var(--r-pill);
-  background: var(--HighlightedBackground);
   color: var(--accentContrastText);
   font-size: var(--t-small);
   white-space: nowrap;
   text-overflow: ellipsis;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+  filter: drop-shadow(0 4px 7px rgba(0, 0, 0, 0.3));
   pointer-events: none;
 }
+.toast::before { content: ""; position: absolute; inset: 0; z-index: -1; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); background: var(--HighlightedBackground); }
 
 /* ── Main grid ── */
 /* The bottom panel's height, the grid's alone: registered so that it is not inherited, and written on #main (here, and
