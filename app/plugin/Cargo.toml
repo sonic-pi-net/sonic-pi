@@ -37,7 +37,7 @@ sonic-pi-licence = { path = "licence" }
 # stops the page in the plugin's web view connecting outside the bundle: a separate crate so that its test, which
 # creates a real web view, builds and runs in CI without the engine (lockdown/Cargo.toml)
 sonic-pi-lockdown = { path = "lockdown" }
-wry = "0.57"
+wry = "0.58"
 serde_json = "1"
 # The engine, in this process and sandboxed. Clockwork and the scsynth guest are compiled to WebAssembly and
 # translated to C by wasm2c (the engine module: scripts/engine-module.sh). clockwork-sys builds SuperSonic's CMake

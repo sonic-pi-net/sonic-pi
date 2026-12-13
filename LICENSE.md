@@ -338,7 +338,7 @@ Sonic Pi includes the components below.
 - **webview2-com-sys** 0.39.1 · [MIT](#t-mit) · plugin on Windows
 - **windows-version** 0.1.7 · [MIT](#t-mit) (of MIT OR Apache-2.0) · plugin on Windows<br>Copyright (c) Microsoft Corporation.
 - **writeable** 0.6.4 · [Unicode-3.0](#t-unicode-3-0) · plugin on macOS<br>Copyright © 2020-2024 Unicode, Inc.
-- **wry** 0.57.1 · [MIT](#t-mit) (of Apache-2.0 OR MIT)<br>Copyright (c) 2020-2023 Ngo Iok Ui &amp; Tauri Programme within The Commons Conservancy
+- **wry** 0.58.2 · [MIT](#t-mit) (of Apache-2.0 OR MIT)<br>Copyright (c) 2020-2023 Ngo Iok Ui &amp; Tauri Programme within The Commons Conservancy
 - **yoke** 0.8.4 · [Unicode-3.0](#t-unicode-3-0) · plugin on macOS<br>Copyright © 2020-2024 Unicode, Inc.
 - **zerofrom** 0.1.8 · [Unicode-3.0](#t-unicode-3-0) · plugin on macOS<br>Copyright © 2020-2024 Unicode, Inc.
 - **zerotrie** 0.2.5 · [Unicode-3.0](#t-unicode-3-0) · plugin on macOS<br>Copyright © 2020-2024 Unicode, Inc.
