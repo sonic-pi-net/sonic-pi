@@ -21,12 +21,11 @@ import { acceptCompletion, closeCompletion, completionKeymap, completionStatus, 
 import { highlighting } from "./highlight.js";
 import { FLASH_HOLD_MS, FLASH_FADE, codeSpan } from "./flash.js";
 import { runKick } from "./run-kick.js";
-import { flashFade, LINE_REF } from "./flash-fade.js";
+import { flashFade } from "./flash-fade.js";
 import { selectionShapes } from "./selection-shapes.js";
 import { createDueQueue } from "./due-queue.js";
 import { createLitLines } from "./lit-lines.js";
 import { lookSpan, lookHold, lookLight } from "./look-spans.js";
-import { guideRuns } from "./indent-guides.js";
 import { LOOK_TRAIL, lookLevel, lookFadeIn, lookFadeOut, newLookPatch, fillLookPatch, placeLookPatch } from "./look-fade.js";
 import { completionExtensions, completionDocText, hideSlider, moveCompletion, toggleCompletionDocs, setDocsKey } from "./completion/cm.js";
 import { announce, Announcement } from "./announce.js";
@@ -577,37 +576,6 @@ function loopScopePlugin(hooks) {
   });
 }
 
-// Drawn in a layer of their own behind the code, under the lit shapes' layer: each is 4px before its column, where a
-// lit block's line from its do to its end is drawn (flash-fade.js), so that line is this one lit and covers it. One
-// element for each unbroken stretch of a level's guide among the lines on screen.
-class Guide {
-  constructor(left, top, height) { this.left = left; this.top = top; this.height = height; }
-  eq(o) { return o.left === this.left && o.top === this.top && o.height === this.height; }
-  draw() { const el = document.createElement("div"); el.className = "sp-indent-guide"; el.setAttribute("aria-hidden", "true"); return this.place(el); }
-  update(el) { this.place(el); return true; }
-  place(el) { Object.assign(el.style, { left: `${this.left}px`, top: `${this.top}px`, height: `${this.height}px` }); return el; }
-}
-const indentGuides = layer({
-  above: false,
-  class: "sp-indent-guides",
-  update: (u) => u.docChanged || u.viewportChanged || u.geometryChanged,
-  markers(view) {
-    const { doc } = view.state, rows = [];
-    const box = view.scrollDOM.getBoundingClientRect(), code = view.contentDOM.getBoundingClientRect(), top0 = view.documentPadding.top;
-    const pad = parseFloat(getComputedStyle(view.contentDOM.querySelector(".cm-line") ?? view.contentDOM).paddingLeft) || 0;   // the line's own left padding (style.css --sp-line-pad)
-    const x0 = (code.left - box.left) / view.scaleX + view.scrollDOM.scrollLeft + pad;
-    let last = 0;
-    for (const { from, to } of view.visibleRanges) {
-      for (let n = Math.max(last + 1, doc.lineAt(from).number), end = doc.lineAt(to).number; n <= end; n++) {
-        const block = view.lineBlockAt(doc.line(n).from);
-        rows.push({ n, top: Math.round(block.top + top0), bottom: Math.round(block.top + top0 + block.height) });
-        last = n;
-      }
-    }
-    return guideRuns(rows, doc, { x0, ch: view.defaultCharacterWidth, k: view.defaultLineHeight / LINE_REF }).map((g) => new Guide(g.left, g.top, g.height));
-  },
-});
-
 // ── The editor's own toolbar, floating over the code as native's does ─────
 
 // native's editor toolbar glyphs (editortoolbar.cpp, tablericons.h): Tabler's arrow-back-up, arrow-forward-up,
@@ -931,7 +899,6 @@ export function createEditor(mount, { api, hooks, workspace }) {
     kicks.extension,   // Run's flash on the code (run-kick.js), under the line flashes' washes
     caretLead,   // over the lit shapes: its edge covers a lit line's (CodeMirror's layers stack as they are listed)
     fades.washes,   // listed before the selection, so laid over it
-    indentGuides,   // after the lit shapes' layer, so under it: a lit block's line covers its guide
     selectionShapes({ outlines: (view, o) => fades.outlines(view, o), changed: (u) => fades.shapesChanged(u) }),   // the selection as shapes (selection-shapes.js), under the lit shapes
     drawSelection(),   // the caret, and the browser's own selection kept hidden: its rectangles are not shown (style.css)
     loopScopeField,

@@ -1748,7 +1748,6 @@ body.sp-carrying, body.sp-carrying *, :host([data-page~="sp-carrying"]) * { curs
    rings round the shape, its outline further out, lit one after another (flash-fade.js) */
 /* The caret's line's guide (editor.js caretLead): a rule under the line, from the code's left edge to the caret's foot.
    TRIAL looks: b carries on faintly to the editor's right edge; c is a faint fill up to the caret and no rule. */
-.sp-indent-guide { position: absolute; width: 1px; background: var(--sp-guide); pointer-events: none; }   /* editor.js indentGuides */
 .sp-caret-lead { position: absolute; box-sizing: border-box; pointer-events: none; border-bottom: 2px solid var(--HighlightedBackground); }
 .sp-caret-lead[data-look="b"]::after { content: ""; position: absolute; left: 100%; bottom: -2px; width: 100vw; height: 2px; background: color-mix(in srgb, var(--HighlightedBackground) 22%, transparent); }
 .sp-caret-lead[data-look="d"] { --e: 4px; --c: calc(7px + (var(--e) - 2px) * 0.4142); --a: var(--HighlightedBackground); box-sizing: content-box; margin: calc(-1 * var(--e)); border: var(--e) solid var(--a); clip-path: polygon(0 0, calc(100% - var(--c)) 0, 100% var(--c), 100% 100%, var(--c) 100%, 0 calc(100% - var(--c))); background-origin: border-box; background-repeat: no-repeat; background-image: linear-gradient(225deg, var(--a) calc(var(--c) * 0.7071 + var(--e)), transparent 0), linear-gradient(45deg, var(--a) calc(var(--c) * 0.7071 + var(--e)), transparent 0); }   /* the line's code in a lit line's own shape, its edge solid and drawn outwards from the box's inside (editor.js caretLead), the cut corners' stripes as wide; the cuts grow with the edge so its inside stays parallel */
@@ -1770,7 +1769,7 @@ svg.sp-flash-wash:is([data-by="fx"], [data-by="thread"]) .sp-flash-body { stroke
 .sp-flash-wash path { stroke-linejoin: miter; }
 /* --k: the shape's line's height over the editor's at its default size (flash-fade.js LINE_REF): its edge and dashes
    scaled with it. --sp-ground: what the code is written on (the editor's ground; a card's, ui/card.css) */
-.sp-flash-wash .sp-flash-ground { fill: var(--sp-ground, var(--Background)); stroke: var(--sp-ground, var(--Background)); stroke-width: calc(2px * var(--k, 1)); }   /* its stroke: under a block's line, the indent guide that line is drawn over */
+.sp-flash-wash .sp-flash-ground { fill: var(--sp-ground, var(--Background)); stroke: var(--sp-ground, var(--Background)); stroke-width: calc(2px * var(--k, 1)); }   /* its stroke: under the shape's edge and a block's line, so what is behind them (a selection) does not show through either */
 .sp-flash-wash .sp-flash-body { fill: var(--fill); stroke: var(--edge); stroke-width: calc(2px * var(--k, 1)); stroke-dasharray: calc(14px * var(--k, 1)) calc(6px * var(--k, 1)); }   /* dashes, 20px a dash and its gap: each hit ticks them one step round the shape (flash-fade.js DASH_PERIOD) */
 .sp-flash-wash .sp-flash-ring { fill: none; stroke: var(--edge); stroke-linejoin: round; opacity: 0; }   /* a band of the glow, its width its own (flash-fade.js): faint, one over another */
 :host(#editor-mount:not(.flash-rings)) .sp-flash-ring { display: none; }   /* the preference (main.js Flash rings) */
@@ -1793,8 +1792,6 @@ svg.sp-flash-wash:is([data-by="fx"], [data-by="thread"]) .sp-flash-body { stroke
    straight up and down: an arrow, a space, an upright. Nothing in the gutter flashes: a line's flash is on its code
    (the marks' gutter, flash-fade.js, draws nothing) */
 .sp-flash-dot-mark { display: none; }
-/* indentation guides, as native's QScintilla draws them inside blocks */
-.cm-editor, .qs-card-body { --sp-guide: color-mix(in srgb, var(--IndentationGuidesForeground) 45%, transparent); }   /* a card's guides are in its body (ui/card.js drawGuides) */
 
 /* ── Docs ── */
 .docs { flex-direction: column; }

@@ -32,9 +32,6 @@ import { shapeOutlines } from "./kick-shape.js";
 export const LINE_REF = 36;
 export const PAD_X = 11;   // px, on a line of LINE_REF (selection-shapes.js draws in from it)
 const GAP = 6, CUT = 7;
-/** How far in from a lit block's left edge its bar from do to end runs, on a line of k: the indent guides stand there,
- *  so the bar covers the guide it is drawn over (indent-guides.js). */
-export const barInset = (k) => (PAD_X - CUT) * k;
 
 // A held line (hold, below: what it started is still going) fades to REST and stays there, not out.
 const REST = 0.5;
