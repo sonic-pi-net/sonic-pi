@@ -1946,14 +1946,21 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // Its number the caret's line's mark (editor.js --sp-mark), outlined in the error's colour: the caret's block's own
     // shape, its edge 2px of the error's colour round the gutter's ground, the number in that colour; the caret on
     // another line, filled (Sam, 13 Dec 2026: an arrow of another shape under the caret's block did not go with it).
+    // The ground is the theme's gutter colour itself, read on an element of its own: the gutter's background is
+    // tinted by Run's flash for 280 ms (style.css sp-cell-kick), and the error can come before that has faded, as
+    // it did on CI's runners every time (13 Dec 2026).
     const errorMark = await page.evaluate(() => {
       const view = window.sonicPi.editor.view;
       view.dispatch({ selection: { anchor: 0 } });
       const root = view.root, mark = root.querySelector(".cm-gutterElement.cm-sp-error-gutter"), caret = root.querySelector(".cm-lineNumbers .cm-activeLineGutter");
       if (!mark || !caret || mark === caret) return null;
       const css = getComputedStyle(mark), edge = getComputedStyle(mark, "::before"), inside = getComputedStyle(mark, "::after");
+      const probe = root.querySelector(".cm-gutters").appendChild(document.createElement("div"));
+      probe.style.background = "var(--MarginBackground)";
+      const ground = getComputedStyle(probe).backgroundColor;
+      probe.remove();
       return { fill: css.backgroundColor, number: css.color, edge: edge.backgroundColor, shape: edge.clipPath, caretShape: getComputedStyle(caret).clipPath,
-        inset: inside.top, inside: inside.backgroundColor, ground: getComputedStyle(root.querySelector(".cm-gutters")).backgroundColor };
+        inset: inside.top, inside: inside.backgroundColor, ground };
     });
     check("the error's line number is the caret's line's mark outlined in the error's colour: the caret's block's shape, a 2px edge round the gutter's ground, the number in the edge's colour",
       !!errorMark && errorMark.fill === "rgba(0, 0, 0, 0)" && errorMark.edge === errorMark.number && errorMark.shape === errorMark.caretShape && errorMark.shape.startsWith("polygon")
