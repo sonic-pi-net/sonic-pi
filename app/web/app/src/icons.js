@@ -45,6 +45,7 @@ const PATHS = {
   "pref-run-beat": '<path d="M4 5v14l12 -7l-12 -7"/><path d="M20 5l0 14"/>',
   "pref-context": '<path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 9h.01"/><path d="M11 12h1v4h1"/>',
   "pref-block-guides": '<path d="M5 4v16"/><path d="M9 6h11"/><path d="M12 12h8"/><path d="M9 18h11"/>',   // a block's guide down the left of its lines
+  "pref-line-outline": '<path d="M3 8h15l3 3v5h-15l-3 -3z"/><path d="M7 12h8"/>',   // a line of code in the caret's line's outline, two corners cut
   "pref-metro": '<path d="M14.153 8.188l-.72 -3.236a2.493 2.493 0 0 0 -4.867 0l-3.025 13.614a2 2 0 0 0 1.952 2.434h7.014a2 2 0 0 0 1.952 -2.434l-.524 -2.357m-4.935 1.791l9 -13"/><path d="M19 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/>',
   "pref-loop-scopes": '<path d="M3 12h4.5l1.5 -6l4 12l2 -9l1.5 3h4.5"/>',
   "pref-loop-scroll": '<path d="M7 7l5 5l-5 5"/><path d="M13 7l5 5l-5 5"/>',

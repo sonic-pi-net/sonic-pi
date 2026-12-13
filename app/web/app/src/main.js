@@ -2062,6 +2062,8 @@ document.body.classList.toggle("no-metro", !store.get("sp-metro-shown", true));
 document.body.classList.toggle("no-caret-pos", !store.get("sp-caret-pos-shown", false));
 // the blocks' guides, in the editor and a card's (style.css .sp-block-guide), shown unless turned off
 document.body.classList.toggle("no-guides", !store.get("sp-block-guides", true));
+// the caret's line's outline (style.css .sp-caret-lead), in the accent unless asked for in grey
+document.body.classList.toggle("grey-line", !store.get("sp-line-outline-accent", true));
 const paintScopeShown = () => $("btn-scope").classList.toggle("on", !document.body.classList.contains("no-scope"));
 document.body.classList.toggle("no-scope", !store.get("sp-scope-shown", true));
 paintScopeShown();
@@ -3439,6 +3441,7 @@ function buildPrefs() {
   box.appendChild(toggle("Run on the next beat", runOnBeat.on, (on) => { runOnBeat.on = on; store.set("sp-run-on-beat", on); saveArmedSoon(); }, "Run code quantised to the next beat.", "pref-run-beat"));
   box.appendChild(toggle("Show code context", !document.body.classList.contains("no-caret-pos"), (on) => { document.body.classList.toggle("no-caret-pos", !on); store.set("sp-caret-pos-shown", on); }, "When enabled, Sonic Pi's editor will show a pane which will display context-specific information for the code such as the current line and position of the cursor.", "pref-context"));
   box.appendChild(toggle("Show block guides", !document.body.classList.contains("no-guides"), (on) => { document.body.classList.toggle("no-guides", !on); store.set("sp-block-guides", on); }, "When enabled, a faint line runs down the left of each do ... end block, where the block's own line is drawn as it plays.", "pref-block-guides"));
+  box.appendChild(toggle("Colour the current line", !document.body.classList.contains("grey-line"), (on) => { document.body.classList.toggle("grey-line", !on); store.set("sp-line-outline-accent", on); }, "When enabled, the outline around the line with the cursor is drawn in the theme's accent colour. When disabled, it is drawn in grey.", "pref-line-outline"));
   box.appendChild(toggle("Show metronome controls", !document.body.classList.contains("no-metro"), (on) => { document.body.classList.toggle("no-metro", !on); store.set("sp-metro-shown", on); }, "Toggle visibility of the metronome controls.", "pref-metro"));
   box.appendChild(toggle("Show live loop scopes", loopScopePrefs.show, (on) => { loopScopePrefs.show = on; store.set("sp-loop-scopes", on); paintLoopScopes(); }, "When enabled, each live loop shows a small scope next to its code.", "pref-loop-scopes"));
   box.appendChild(toggle("Scrolling live loop scopes", loopScopePrefs.scroll, (on) => { loopScopePrefs.scroll = on; store.set("sp-loop-scope-scroll", on); }, "When enabled, live loop scopes scroll like a strip chart.", "pref-loop-scroll"));
