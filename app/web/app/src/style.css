@@ -481,11 +481,14 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
    The box is a ::before behind the words, filled with --fill, in a layer of its own as a buffer number's box is. Cut
    on the button itself, at the fractions of a pixel the row puts it at, Chrome drew the edge on whole pixels but cut
    the corners at the exact place, and the cut shaved the edge and its corner stripes. The button keeps a clear 1px
-   border so that its words sit where they did. It has no focus ring: with nothing clipping the button now, a ring
-   would show square, and the clip cut every ring away before. SET's edge takes the sets' colour when it has the focus */
+   border so that its words sit where they did. The keyboard's focus underlines its word, as it does a buffer number's
+   beside it (.buffer-tab) and a switch's (shared.css .seg): a ring round its box would show square. The meter, with no
+   word, has a bar under it, the same weight and gap. SET's edge also takes the sets' colour when it has the focus */
 :is(.set-chip, .jam-toggle, .metro-toggle) { position: relative; isolation: isolate; flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 64px; height: 26px; margin-block: -3px; padding: 0 8px; --edge: var(--WindowBorder); --fill: color-mix(in srgb, var(--Background) 90%, transparent); --cut: 7px; border: 1px solid transparent; border-radius: 0; outline: none; background: none; color: var(--mutedForeground); font: 600 var(--t-label)/1 var(--prose-font); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color 0.18s; }
-:is(.set-chip, .jam-toggle, .metro-toggle)::before { content: ""; position: absolute; inset: -1px; z-index: -1; box-sizing: border-box; border: 1px solid var(--edge); clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); background-color: var(--fill); background-image: linear-gradient(225deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0), linear-gradient(45deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0); background-position: top right, bottom left; background-size: calc(var(--cut) + 3px) calc(var(--cut) + 3px); background-repeat: no-repeat; background-origin: border-box; pointer-events: none; will-change: transform; transition: background 0.18s, border-color 0.18s; }   /* inset -1px: over the button's clear border too */
+:is(.set-chip, .jam-toggle, .metro-toggle, .jam-modes)::before { content: ""; position: absolute; inset: -1px; z-index: -1; box-sizing: border-box; border: 1px solid var(--edge); clip-path: polygon(-1px -1px, calc(100% - var(--cut) - 1px) -1px, calc(100% + 1px) calc(var(--cut) + 1px), calc(100% + 1px) calc(100% + 1px), calc(var(--cut) + 1px) calc(100% + 1px), -1px calc(100% - var(--cut) - 1px)); background-color: var(--fill); background-image: linear-gradient(225deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0), linear-gradient(45deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0); background-position: top right, bottom left; background-size: calc(var(--cut) + 3px) calc(var(--cut) + 3px); background-repeat: no-repeat; background-origin: border-box; pointer-events: none; will-change: transform; transition: background 0.18s, border-color 0.18s; }   /* inset -1px: over the button's clear border too; cut a pixel past each straight side, as a dialog's (.sc-dialog::after) */
 .jam-toggle { margin-left: 10px; }
+:is(.set-chip, .jam-toggle):focus-visible { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.metro-toggle:focus-visible::after { content: ""; position: absolute; inset-inline: 0; top: calc(50% + 9px); width: 23px; height: 2px; margin-inline: auto; background: currentColor; }   /* 3px under the 13px meter */
 /* A narrow page's toggle for the metronome, drive and volume, after JAM (main.js metroToggle): the strip's Level meter
    in small, its unlit cells in the words' grey; a box, a buffer number's size, round it only when hovered, as round a
    number, and filled while the strip is showing, as the open buffer's is. A wide page has the strip in view. */
@@ -514,11 +517,18 @@ body.reduce-motion #buffer-tabs.host-playing .buffer-arm[aria-pressed="true"]::b
 :is(.jam-toggle.on, #buffer-tabs.jam-on .set-chip) { --edge: var(--HighlightedBackground); --fill: var(--HighlightedBackground); color: var(--accentContrastText); }
 #buffer-tabs.jam-on .set-chip[aria-expanded="true"] { filter: brightness(1.12); }
 @media (hover: hover) { :is(#buffer-tabs:not(.jam-on) .set-chip, .jam-toggle:not(.on), .metro-toggle:not([aria-pressed="true"])):hover { --edge: var(--HoverButton); color: var(--HoverButton); } }   /* the row's buttons' hover, one */
-/* the mode picker: run | show | exec, only while jam is on */
-.jam-modes { --cut: 7px; --edge: var(--HighlightedBackground); display: none; overflow: hidden; border: 1px solid var(--edge); clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); background-color: color-mix(in srgb, var(--Background) 90%, transparent); background-image: linear-gradient(225deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0), linear-gradient(45deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0); background-position: top right, bottom left; background-size: calc(var(--cut) + 3px) calc(var(--cut) + 3px); background-repeat: no-repeat; background-origin: border-box; }   /* solid, as the chips beside it */
+/* the mode picker: run | show | exec, only while jam is on. Its box is SET's and JAM's (above), solid as theirs: cut on
+   the picker itself, Chrome drew its sides at half their width where the row put it at a fraction of a pixel. With the
+   picker no longer clipping its buttons, the end ones are cut at their outer corners to meet the box's cut (2px in:
+   the clear border, and the cut line a pixel further in on each axis), and the keyboard's focus underlines a button's
+   word as a switch's (shared.css .seg) does, where a ring would show square (13 Dec 2026) */
+.jam-modes { position: relative; isolation: isolate; --cut: 7px; --edge: var(--HighlightedBackground); --fill: color-mix(in srgb, var(--Background) 90%, transparent); display: none; border: 1px solid transparent; }
 #buffer-tabs.jam-on .jam-modes { display: inline-flex; }
 .jam-mode { min-width: 40px; padding: 5px 8px; border: none; border-right: 1px solid var(--HighlightedBackground); background: none; color: var(--HighlightedBackground); font: 600 var(--t-label)/1 var(--prose-font); letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; }
 .jam-mode:last-child { border-right: none; }
+.jam-mode:first-child { clip-path: polygon(0 0, 100% 0, 100% 100%, calc(var(--cut) - 2px) 100%, 0 calc(100% - var(--cut) + 2px)); }
+.jam-mode:last-child { clip-path: polygon(0 0, calc(100% - var(--cut) + 2px) 0, 100% calc(var(--cut) - 2px), 100% 100%, 0 100%); }
+.jam-mode:focus-visible { outline: none; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .jam-mode.on { background: var(--HighlightedBackground); color: var(--accentContrastText); }
 /* jam on: drum pads — big, bordered, the active one filled, a flash on every hit */
 #buffer-tabs.jam-on .buffer-tab { flex: none; width: 58px; padding: 26px 0; color: var(--HighlightedBackground); font: 700 var(--t-heading)/1 var(--code-font); }   /* square pads */
