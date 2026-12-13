@@ -4,6 +4,7 @@
 // have (tracks, plugins, Link audio peers). Fed by web/data/completion.json
 // and the reference pages, generated from the language oracle.
 import { lineToContext, resolveArgKind, resolveFnOpts, atOptKeySlot } from "./context.js";
+import { docHTML } from "../synth-meta.js";
 
 // Native keeps these lists by hand; so does this.
 const CHORDS = ["'1'", "'5'", "'+5'", "'m+5'", ":sus2", ":sus4", "'6'", ":m6", "'7sus2'", "'7sus4'", "'7-5'", ":halfdiminished", "'7+5'", "'m7+5'", "'9'", ":m9", "'m7+9'", ":maj9", "'9sus4'", "'9-5'", "'6*9'", "'m6*9'", "'7-9'", "'m7-9'", "'7-10'", "'7+9'", "'7-11'", "'7-13'", "'9+5'", "'m9+5'", "'7+5-9'", "'m7+5-9'", "'11'", ":m11", ":maj11", "'11+'", "'m11+'", "'13'", ":m13", ":maj13", ":add2", ":add4", ":add9", ":add11", ":add13", ":madd2", ":madd4", ":madd9", ":madd11", ":madd13", ":major", ":maj", ":M", ":minor", ":min", ":m", ":major7", ":maj7", ":dom7", "'7'", ":M7", ":minor7", ":min7", ":m7", ":minor_major7", "'mM7'", "'mmaj7'", ":augmented", ":a", ":diminished", ":dim", ":i", ":diminished7", ":dim7", ":i7", ":halfdim", "'m7b5'", "'m7-5'"];
@@ -166,7 +167,7 @@ export class CompletionAPI {
     this.entries[name] = { summary: page.title, doc: page.doc_html };
     for (const o of page.opts) {
       const at = this.key(name, `${o.name}:`);
-      if (o.doc) this.ownerDocs.set(at, `<p>${o.doc}</p>`);
+      if (o.doc) this.ownerDocs.set(at, docHTML(o.doc));
       if (typeof o.min === "number" && typeof o.max === "number") this.ownerRanges.set(at, makeRange(o.min, o.max, typeof o.default === "number" ? o.default : o.min));
       if (Array.isArray(o.options)) this.ownerOptions.set(at, o.options);
     }

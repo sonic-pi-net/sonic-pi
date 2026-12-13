@@ -7,8 +7,9 @@
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const title = (key) => key.split(/[_-]/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
-// its words: paragraphs at blank lines, `code` as code; a metadata file's doc is plain text with that much markdown
-const docHTML = (doc) => String(doc ?? "").trim().split(/\n\s*\n/).filter(Boolean).map((p) => `<p>${esc(p).replace(/`([^`]+)`/g, "<code>$1</code>")}</p>`).join("");
+// its words: paragraphs at blank lines, `code` as code; a metadata file's doc is plain text with that much markdown.
+// The completion shows an opt's doc with it too (completion/api.js addSynth).
+export const docHTML = (doc) => String(doc ?? "").trim().split(/\n\s*\n/).filter(Boolean).map((p) => `<p>${esc(p).replace(/`([^`]+)`/g, "<code>$1</code>")}</p>`).join("");
 
 /** A synth's metadata → its reference page (the shape web/data/reference/synths.json has). */
 export function pageFromMeta(meta, url) {

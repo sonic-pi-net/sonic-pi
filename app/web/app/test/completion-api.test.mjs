@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { CompletionAPI } from "../src/completion/api.js";
+import { pageFromMeta } from "../src/synth-meta.js";
 import { lineToContext, resolveArgKind, resolveFnOpts, atOptKeySlot, fuzzyMatch } from "../src/completion/context.js";
 
 const data = (p) => JSON.parse(fs.readFileSync(new URL(`../../web/data/${p}`, import.meta.url), "utf8"));
@@ -199,6 +200,13 @@ test("completing an opt name shows that synth's docs, not another owner's", () =
   assert.ok(!depth.doc.includes("Flange"));
   assert.ok(named(api.completionsFor(["with_fx", ":tremolo", "dep"]), "depth:").doc.includes("Tremolo depth"));
   assert.ok(named(api.completionsFor(["with_fx", ":flanger", "dep"]), "depth:").doc.includes("Flange depth"));
+});
+
+test("a loaded synth's opt docs show as their text, with `code` as code, never as markup", () => {
+  const own = new CompletionAPI(completion, { lang: [], synths: [], fx: [], samples: [] });
+  own.addSynth(pageFromMeta({ name: "mine", opts: { cutoff: { doc: "Try `70`. <img src=x onerror=alert(1)> & up" } } }, "mine.json"));
+  assert.equal(named(own.completionsFor(["synth", ":mine", "cut"]), "cutoff:").doc,
+    "<p>Try <code>70</code>. &lt;img src=x onerror=alert(1)&gt; &amp; up</p>");
 });
 
 // ── scintilla_api's contexts, over the real data ──
