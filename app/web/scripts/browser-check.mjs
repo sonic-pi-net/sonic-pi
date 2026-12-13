@@ -404,7 +404,8 @@ const ENGINES = (process.env.CHECK_ENGINES ?? "chromium,webkit").split(",");
 const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
 // CHECK_ONLY=panes runs the panes' controls checks alone, CHECK_ONLY=docs the docs pane's (Insert dragged too),
 // CHECK_ONLY=cards the instrument cards', CHECK_ONLY=server the lost server's, CHECK_ONLY=reopen a plugin's window's
-// that reopens on a page of the site, CHECK_ONLY=corner the status bar's right end, and CHECK_ONLY=layout runs the
+// that reopens on a page of the site, CHECK_ONLY=corner the status bar's right end, CHECK_ONLY=tempo a plugin's tempo
+// field when its host says the tempo, and CHECK_ONLY=layout runs the
 // layout checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide window's), without the rest
 // of the run.
 const ONLY = process.env.CHECK_ONLY ?? "";
@@ -1415,6 +1416,40 @@ const cornerChecks = async (browser) => {
     await ctx.close();
   }
 };
+// The tempo field in a plugin whose host says the tempo: read, not written. Pointed at, its tip says where the tempo is
+// changed; a click, a double click, a drag or a scroll on it leaves the tempo as it was and puts no caret in it. It let
+// no pointer through at first (pointer-events: none), so its tip never showed (Sam, 13 December 2026). The page's own
+// session can't start here (it needs the plugin's engine), so the field is put as main.js's hostLeadsTempo leaves it.
+const hostTempoChecks = async (browser) => {
+  const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1440, height: 900 } });
+  ctx.setDefaultTimeout(HANG);
+  await asPlugin(ctx, "");
+  const pg = await ctx.newPage();
+  await pg.goto(BASE + "code.html");
+  await pg.waitForSelector("#lk-bpm", { state: "visible" });
+  const said = await pg.evaluate(() => {
+    document.body.classList.add("host-tempo");
+    const f = document.getElementById("lk-bpm");
+    f.readOnly = true;
+    f.tabIndex = -1;
+    f.title = "Your DAW's tempo. Sonic Pi automatically syncs to your DAW's tempo. Use your DAW's controls to change the tempo.";
+    delete f.dataset.tipTitle;
+    return f.value;
+  });
+  const box = await pg.locator("#lk-bpm").boundingBox();
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await pg.mouse.move(x, y);
+  const tipped = await pg.waitForFunction(() => /Use your DAW's controls to change the tempo/.test(document.querySelector(".sp-tip.in")?.textContent ?? ""), null, { timeout: HANG }).then(() => true, (e) => void timedOut(e));
+  check("in a plugin whose host says the tempo, the tempo field's tip shows as it is pointed at, and says to change the tempo in the DAW", !!tipped);
+  const after = [];
+  const look = async (what) => after.push(await pg.evaluate((what) => { const f = document.getElementById("lk-bpm"); return { what, value: f.value, caret: document.activeElement === f }; }, what));
+  await pg.mouse.click(x, y); await look("click");
+  await pg.mouse.dblclick(x, y); await look("double click");
+  await pg.mouse.move(x, y); await pg.mouse.down(); await pg.mouse.move(x, y - 40, { steps: 4 }); await pg.mouse.up(); await look("drag");
+  await pg.mouse.move(x, y); await pg.mouse.wheel(0, -100); await look("scroll");
+  check("…and a click, a double click, a drag or a scroll on it leaves the tempo as it was, with no caret in the field", after.every((a) => a.value === said && !a.caret), JSON.stringify({ said, after }));
+  await ctx.close();
+};
 const cardChecks = async (browser) => {
   const { ctx, pg, errors } = await appPage(browser, { ...devices["iPhone 15"] });
   await openPane(pg, "docs");
@@ -1493,6 +1528,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (ONLY === "server") { await lostServerChecks(browser); continue; }
     if (ONLY === "reopen") { await reopenChecks(browser); continue; }
     if (ONLY === "corner") { await cornerChecks(browser); continue; }
+    if (ONLY === "tempo") { await hostTempoChecks(browser); continue; }
     // ── the app ──
     const page = await browser.newPage({ ...HTTPS, viewport: { width: 1400, height: 900 } });
     page.setDefaultTimeout(HANG);   // its clicks, gotos and locators wait on the one hang guard
@@ -5441,6 +5477,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await lostServerChecks(browser);
     await reopenChecks(browser);
     await cornerChecks(browser);
+    await hostTempoChecks(browser);
   } finally {
     await browser.close();
   }

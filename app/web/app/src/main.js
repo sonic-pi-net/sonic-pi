@@ -2156,7 +2156,7 @@ function hostLeadsTempo() {
   bpmField.readOnly = true;
   bpmField.tabIndex = -1;
   bpmField.setAttribute("aria-label", "The host's tempo");
-  bpmField.title = "The DAW's tempo. Change it in the DAW.";
+  bpmField.title = "Your DAW's tempo. Sonic Pi automatically syncs to your DAW's tempo. Use your DAW's controls to change the tempo.";
   delete bpmField.dataset.tipTitle;
   const head = document.querySelector("#link-section .pane-head span");
   if (head) head.textContent = "Tempo, drive & volume";
@@ -2186,8 +2186,11 @@ function setTimeWarp(ms) {
 // A field that scrubs as native's do: drag up or down a step every 2px, the
 // wheel and the arrow keys a step, Return sets what was typed, Escape puts it
 // back, a double-click resets it. A tap or click without a drag edits the text.
+// A read-only field (the plugin's tempo, when its host says it: hostLeadsTempo) is shown, not set: it takes the pointer
+// for its tip, and a press, a drag, a scroll or a double click on it does nothing, a press not even put a caret in it.
 function scrubField(field, { get, set, reset, parse, repaint }) {
   field.addEventListener("pointerdown", (e) => {
+    if (field.readOnly) { e.preventDefault(); return; }
     if (document.activeElement === field) return;
     const y0 = e.clientY, v0 = get();
     let dragged = false;
@@ -2207,7 +2210,7 @@ function scrubField(field, { get, set, reset, parse, repaint }) {
     e.preventDefault();                               // no focus yet: a drag is not an edit
     field.addEventListener("pointerup", () => { if (!dragged) { field.focus(); field.select(); } }, { once: true });
   });
-  field.addEventListener("wheel", (e) => { e.preventDefault(); set(get() + (e.deltaY < 0 ? 1 : -1)); }, { passive: false });
+  field.addEventListener("wheel", (e) => { if (field.readOnly) return; e.preventDefault(); set(get() + (e.deltaY < 0 ? 1 : -1)); }, { passive: false });
   field.addEventListener("keydown", (e) => {
     if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); set(get() + (e.key === "ArrowUp" ? 1 : -1)); }
     else if (e.key === "Enter") { e.preventDefault(); set(parse(field.value)); field.blur(); }
@@ -2216,7 +2219,7 @@ function scrubField(field, { get, set, reset, parse, repaint }) {
   field.addEventListener("input", () => { field.dataset.edited = "1"; });
   field.addEventListener("blur", () => { delete field.dataset.edited; repaint(); });
   field.addEventListener("change", () => set(parse(field.value)));
-  field.addEventListener("dblclick", (e) => { e.preventDefault(); set(reset); field.blur(); });
+  field.addEventListener("dblclick", (e) => { e.preventDefault(); if (!field.readOnly) set(reset); field.blur(); });
 }
 const number = (text) => parseFloat(String(text).replace(/[^0-9.+-]/g, ""));
 scrubField(bpmField, { get: () => Math.round(linkState.bpm), set: (v) => { if (tempoIsHosts) paintBpm(); else setLinkBpm(v); }, reset: START_BPM, parse: number, repaint: paintBpm });
