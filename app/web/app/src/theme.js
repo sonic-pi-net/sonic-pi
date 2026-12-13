@@ -18,8 +18,8 @@ let derived = {};   // the roles apply() computes from the scheme (softForegroun
 // The variables the theme paints on the page's root, and only those are saved for the next page (apply). The root holds
 // others that are not colours: the code's size (editor.js), the keyboard's height. Saved with the colours, the code's
 // size came back on every page, a showcase's frame too, where it is no one's to choose (11 December 2026).
-const painted = new Set();
-const paint = (name, value) => { painted.add(name); document.documentElement.style.setProperty(name, value); };
+const painted = new Map();   // name → value: what is on the root now
+const paint = (name, value) => { painted.set(name, value); document.documentElement.style.setProperty(name, value); };
 const listeners = new Set();
 
 // ── Colours ───────────────────────────────────────────────────────────────
@@ -344,9 +344,13 @@ function apply() {
   const bg = colour("Background");
   document.documentElement.style.colorScheme = luma601(bg) < 128 ? "dark" : "light";
   document.documentElement.dataset.scheme = state.scheme;
+  // the colour over the page at the top of a phone's screen, for a browser that reads theme-color: the bar's ground
+  // (style.css #site-nav). Safari 26 reads none, and takes it from the bar itself
+  const themeColor = painted.get("--WindowBackground");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themeColor);
   updateDocCss(scheme.doc);
   // what was just applied, for the next page's head to put back before it paints (app/src/index.html)
-  try { localStorage.setItem(VARS_KEY, JSON.stringify({ scheme: state.scheme, colorScheme: document.documentElement.style.colorScheme, vars: [...painted].map((k) => [k, document.documentElement.style.getPropertyValue(k)]) })); } catch {}
+  try { localStorage.setItem(VARS_KEY, JSON.stringify({ scheme: state.scheme, colorScheme: document.documentElement.style.colorScheme, themeColor, vars: [...painted] })); } catch {}
   for (const fn of listeners) fn(state);
 }
 

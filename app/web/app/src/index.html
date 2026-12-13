@@ -27,9 +27,10 @@
   if (typeof window.__sonicPiPluginPlace === "string" && !/^code\.html(#|$)/.test(window.__sonicPiPluginPlace)) document.documentElement.classList.add("returning");
   // The saved editor size before the editor draws, so it doesn't jump.
   try { var px = parseInt(localStorage.getItem("sp-font-size"), 10); if (px >= 8 && px <= 40) document.documentElement.style.setProperty("--editor-font-size", px + "px"); } catch (e) {}
-  // The theme last applied (theme.js saves it), before the first paint: a chosen theme does not flash the default.
+  // The theme last applied (theme.js saves it), before the first paint: a chosen theme does not flash the default,
+  // and the browser's colour over the page's top (theme-color) is the scheme's from the start.
   // A first visit has none, and paints in the default app.css carries.
-  try { var t = JSON.parse(localStorage.getItem("sp-theme-vars")), r = document.documentElement; if (t && t.vars) { for (var i = 0; i < t.vars.length; i++) r.style.setProperty(t.vars[i][0], t.vars[i][1]); r.style.colorScheme = t.colorScheme; r.dataset.scheme = t.scheme; } } catch (e) {}
+  try { var t = JSON.parse(localStorage.getItem("sp-theme-vars")), r = document.documentElement; if (t && t.vars) { for (var i = 0; i < t.vars.length; i++) r.style.setProperty(t.vars[i][0], t.vars[i][1]); r.style.colorScheme = t.colorScheme; r.dataset.scheme = t.scheme; if (t.themeColor) document.querySelector('meta[name="theme-color"]').setAttribute("content", t.themeColor); } } catch (e) {}
 </script>
 </head>
 <body>

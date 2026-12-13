@@ -846,6 +846,56 @@ const layoutChecks = async (browser) => {
     check("a wide page: no uncaught errors on the page", errors.length === 0, errors.slice(0, 3).join(" | "));
     await ctx.close();
   }
+  // The colour over the page at the top of a phone's screen, behind its status bar. Safari 26 takes it from the page:
+  // from the element at the middle of the page's top edge it walks out to the first fixed or sticky element as wide as
+  // the page (90% or more) and takes the first background on the way that is as wide and over 10px tall (WebKit,
+  // LocalFrameView fixedContainerEdges); with none it chooses its own (the Dark scheme's pink over Mild Dark, 13 Dec
+  // 2026). Other browsers read <meta name="theme-color">. Both are to be the bar's ground, the scheme's
+  // WindowBackground, in every scheme, on a site page and in the app; and theme-color is the scheme's before the
+  // page's script runs (index.html's head, from the colours theme.js saved).
+  {
+    const ctx = await browser.newContext({ ...HTTPS, ...devices["iPhone 15"] });
+    await ctx.addInitScript(() => { try { localStorage.setItem("sp-help-seen", "true"); } catch {} });
+    const pg = await ctx.newPage();
+    pg.setDefaultTimeout(HANG);
+    // the colours as the page computes them, so a meta's "#1e1e1e" and a style's "rgb(30, 30, 30)" compare
+    const readTop = () => pg.evaluate(() => {
+      const norm = (c) => { const p = document.createElement("i"); p.style.color = c; document.body.append(p); const v = getComputedStyle(p).color; p.remove(); return v; };
+      const w = innerWidth, clear = (c) => c === "rgba(0, 0, 0, 0)" || c === "transparent";
+      let colour = null, edge = null;
+      for (let e = document.elementFromPoint(w / 2, 2); e; e = e.parentElement) {
+        const cs = getComputedStyle(e), r = e.getBoundingClientRect(), wide = r.width >= 0.9 * w && r.height > 10;
+        if (wide && !colour && !clear(cs.backgroundColor)) colour = cs.backgroundColor;
+        if (wide && (cs.position === "fixed" || cs.position === "sticky")) { edge = e.id || e.tagName.toLowerCase(); break; }
+      }
+      return {
+        edge, safari: edge ? colour : null,
+        meta: norm(document.querySelector('meta[name="theme-color"]').content),
+        want: norm(getComputedStyle(document.documentElement).getPropertyValue("--WindowBackground").trim()),
+      };
+    });
+    const wrong = [];
+    for (const where of ["examples.html", "#app"]) {
+      await pg.goto(BASE + where);
+      await pg.waitForFunction(() => !!window.sonicPi?.theme);
+      for (const id of await pg.evaluate(() => window.sonicPi.theme.schemes().map((s) => s.id))) {
+        await pg.evaluate((scheme) => window.sonicPi.theme.set({ scheme }), id);
+        const top = await readTop();
+        if (top.safari !== top.want || top.meta !== top.want) wrong.push(`${where} ${id}: ${JSON.stringify(top)}`);
+      }
+    }
+    check("a phone, every scheme, a site page and the app: the colour over the page's top (Safari's, from the bar fixed or sticky at the top edge; theme-color, other browsers') is the bar's own ground",
+      wrong.length === 0, wrong.slice(0, 3).join(" | "));
+    // the next page, before its script: Light chosen, the page's own script kept from it (its head alone puts back what
+    // theme.js saved)
+    await pg.evaluate(() => window.sonicPi.theme.set({ scheme: "light" }));
+    await pg.route("**/app.js*", (route) => route.abort());
+    await pg.goto(BASE + "examples.html");
+    const early = await pg.evaluate(() => ({ script: !!window.sonicPi, meta: document.querySelector('meta[name="theme-color"]').content, want: document.documentElement.style.getPropertyValue("--WindowBackground") }));
+    check("a page's head, before its script runs, puts back the scheme's theme-color with its colours (Light: no black bar over a white page)",
+      !early.script && !!early.want && early.meta === early.want, JSON.stringify(early));
+    await ctx.close();
+  }
 };
 // ── The panes' controls, said once ──
 // Three controls that used to share one look, each now its own: a switch chooses one of several views (a track cut

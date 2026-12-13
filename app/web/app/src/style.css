@@ -129,8 +129,11 @@ body.reduce-motion #btn-help.hinting::before { animation: none; transform: scale
    app. The page scrolls in the card; its width queries are container queries on it (build-site.mjs), so narrow, it
    lays out as on a phone. */
 /* the website's bar: sonic-pi.net's nav across the top of the app, in the app's theme — the window's own colours, a
-   rule under it, the current tab the accent */
-#site-nav { position: relative; display: flex; align-items: center; gap: 4px; height: calc(38px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); background: var(--WindowBackground); color: var(--WindowForeground); border-bottom: 1px solid var(--WindowBorder); font-family: var(--prose-font); flex-shrink: 0; }
+   rule under it, the current tab the accent. Sticky at the top, though it never moves (the page scrolls in a pane of
+   its own): Safari 26 colours the top of a phone's screen, behind its status bar, from a fixed or sticky element
+   across the page's top edge, taking its ground (WebKit LocalFrameView fixedContainerEdges); with none it chose a
+   colour of its own. Other browsers read theme-color, the same ground (theme.js). */
+#site-nav { position: sticky; top: 0; display: flex; align-items: center; gap: 4px; height: calc(38px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); background: var(--WindowBackground); color: var(--WindowForeground); border-bottom: 1px solid var(--WindowBorder); font-family: var(--prose-font); flex-shrink: 0; }
 .sn-brand { margin-right: 0; color: var(--HighlightedBackground); font: 700 var(--t-ui) var(--prose-font); text-decoration: none; white-space: nowrap; }
 .sn-scope { flex: 1 1 0; min-width: 0; height: 18px; margin: 0 12px 0 16px; display: none; }   /* the app's, after the tabs: the pages have Try it! there */
 /* the bar's thin scope: the Line kind of scope (below), and a phone's only scope (further below); never while the scopes are off */

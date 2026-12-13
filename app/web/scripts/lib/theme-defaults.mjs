@@ -11,7 +11,7 @@ export async function themeDefaultsCSS(root) {
   const vars = new Map();
   const style = { setProperty: (k, v) => vars.set(k, v), colorScheme: "" };
   const stub = {
-    document: { documentElement: { style, dataset: {} }, head: { appendChild() {} }, createElement: () => ({ isConnected: true }) },
+    document: { documentElement: { style, dataset: {} }, head: { appendChild() {} }, createElement: () => ({ isConnected: true }), querySelector: () => null },
     localStorage: { getItem: () => null, setItem() {} },
     location: { href: "http://build/" },
     fetch: async (url) => {
