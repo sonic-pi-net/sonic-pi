@@ -244,13 +244,13 @@ export class CompletionAPI {
     }
     const names = this.updateAutoCompletionList(context);
     const isChord = this.lastKind === "chord", isScale = this.lastKind === "scale";
-    let tonic = 60;
+    let tonic = 60, tonicName = null;
     if (isChord || isScale) {
       const fnIdx = context.lastIndexOf(isChord ? "chord" : "scale");
       for (let i = fnIdx + 1; fnIdx >= 0 && i < context.length - 1; ++i) {
         if (!context[i]) continue;
         const m = tonicToMidi(context[i]);
-        if (m >= 0) tonic = m;
+        if (m >= 0) { tonic = m; tonicName = context[i]; }   // its name as written (:cs4), for the clock's note names
         break;
       }
     }
@@ -261,7 +261,7 @@ export class CompletionAPI {
       if (item.kind === "opt" && (!item.summary || item.summary === n)) item.summary = optSummary(item.doc);
       if (isChord || isScale) {
         const table = (isChord ? this.chordIntervals : this.scaleIntervals)[bareName(n)];
-        if (table && table.length) { item.intervals = table; item.note = tonic; }
+        if (table && table.length) { item.intervals = table; item.note = tonic; item.tonicName = tonicName; if (isChord) item.chord = bareName(n); }
       }
       return item;
     });

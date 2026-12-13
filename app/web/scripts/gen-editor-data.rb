@@ -499,7 +499,9 @@ scale_intervals = {}
 SonicPi::Scale::SCALE.keys.each do |k|
   next if scale_intervals.key?(k.to_s)
   offs = (SonicPi::Scale.new(0, k).to_a rescue nil)
-  scale_intervals[k.to_s] = offs.map(&:round) if offs && !offs.empty?
+  # to four places, not rounded: a makam's notes fall between the semitones (yegah's third 3.8491), and rounded the
+  # completion docs drew and played them a semitone grid they are not on (13 Dec 2026); a whole semitone stays an integer
+  scale_intervals[k.to_s] = offs.map { |x| r = x.round(4); r == r.round ? r.round : r } if offs && !offs.empty?
 end
 
 fn_info = {}

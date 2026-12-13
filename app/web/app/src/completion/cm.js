@@ -15,6 +15,7 @@ import { synthAt } from "./api.js";
 import { renderCode } from "../highlight.js";
 
 import { piano, noteName, BLACK } from "../ui/piano.js";   // the one keyboard, swept as well as pressed
+import { pitchClock, stepPattern } from "../ui/theory.js";
 import { icon } from "../icons.js";
 export { piano, noteName };
 
@@ -172,7 +173,7 @@ function detailFor(it, hooks) {
     root.appendChild(card);
   }
   const actions = el("div", "sp-cinfo-actions");
-  if (it.kind === "note" && it.intervals) {
+  if (it.kind === "note" && it.intervals?.every(Number.isInteger)) {   // a makam's notes are between the keys: the note's own docs
     const tonic = it.note;
     const notes = it.intervals.map((i) => tonic + i);
     root.appendChild(piano({ from: tonic - (tonic % 12), to: Math.max(tonic - (tonic % 12) + 23, Math.max(...notes) + (11 - (Math.max(...notes) % 12))), lit: new Set(notes), root: tonic, onKey: (n) => hooks.playNote?.(n) }));
@@ -183,7 +184,14 @@ function detailFor(it, hooks) {
     const tonic = it.note ?? 60;
     const notes = it.intervals.map((i) => tonic + i);
     const top = Math.max(...notes);
-    root.appendChild(piano({ from: tonic - (tonic % 12), to: Math.max(tonic - (tonic % 12) + 23, top + (11 - (top % 12))), lit: new Set(notes), root: tonic, onKey: (n) => hooks.playNote?.(n) }));
+    // its pictures: the pitch-class clock first, its notes named from the tonic as the code gives it (a chord's by its
+    // degrees), the step pattern beside it, the keyboard under them (ui/theory.js). A makam's notes fall between the
+    // semitones: its steps are commas, which the docs say, and the keyboard, which has none of its notes, is left out.
+    const figure = el("div", "sp-theory"), between = it.intervals.some((i) => i !== Math.round(i));
+    figure.append(pitchClock(it.intervals, { size: 128, tonic, name: it.tonicName, chord: it.kind === "chord" ? it.chord ?? "" : null }), stepPattern(it.intervals, { width: 160, height: 128 }));
+    root.appendChild(figure);
+    if (between) root.appendChild(el("div", "sp-docs-label", "Steps in commas, 53 to an octave"));
+    else root.appendChild(piano({ from: tonic - (tonic % 12), to: Math.max(tonic - (tonic % 12) + 23, top + (11 - (top % 12))), lit: new Set(notes), root: tonic, onKey: (n) => hooks.playNote?.(n), keyWidth: 20, keyHeight: 60 }));
     actions.appendChild(miniButton(it.kind === "chord" ? "▶ Play chord" : "▶ Play scale", () => (it.kind === "chord" ? hooks.playChord : hooks.playScale)?.(notes)));
   } else if (it.kind === "synth") {
     // its keys are how it is heard: pressed, or swept across
@@ -278,6 +286,15 @@ export function rowAnnouncement(completion, at, total) {
 // Each row's kind as native's icon: λ for a function, and one for each other kind
 const KIND_ICON = { fn: "λ", opt: ":", optval: "=", range: "↔", note: "♪", synth: "∿", fx: "≈", sample: "▸", chord: "♫", scale: "♫", tuning: "♮", example: "✎", port: "⇄", cue: "⚑" };
 const KIND_LABEL = { fn: "function", opt: "opt", optval: "value", range: "range", note: "note", synth: "synth", fx: "fx", sample: "sample", chord: "chord", scale: "scale", tuning: "tuning", example: "example", port: "MIDI port", cue: "cue" };
+// a scale's or a chord's badge is its own pitch-class clock (ui/theory.js), the shape its notes make, in place of a
+// musical note (Sam, 13 Dec 2026, "swap out the awful music note glyph, and do something much more interesting in
+// that space"); every other kind its character
+const kindBadge = (c) => {
+  const clock = (c.type === "scale" || c.type === "chord") && c.data?.intervals?.length;
+  const badge = el("span", `sp-kind-icon k-${c.type}${clock ? " k-clock" : ""}`, clock ? null : KIND_ICON[c.type] ?? "·");
+  if (clock) badge.append(pitchClock(c.data.intervals));
+  return Object.assign(badge, { title: KIND_LABEL[c.type] ?? "", ariaHidden: "true" });
+};
 
 // Native's note list: a keyboard under the rows, in the popup itself (completionpopup.cpp NotePiano). An octave from a
 // C to the next (native's is two: Sam, 13 Dec 2026, "maybe too many keys being displayed at once"; one has room for
@@ -877,7 +894,7 @@ export function completionExtensions(api, hooks = {}) {
       maxRenderedOptions: 150,
       // after the label in the row, so its text still starts with the name; drawn first
       addToOptions: [
-        { render: (c) => (c.type === "note" ? null : Object.assign(el("span", `sp-kind-icon k-${c.type}`, KIND_ICON[c.type] ?? "·"), { title: KIND_LABEL[c.type] ?? "", ariaHidden: "true" })), position: 90 },   // a note's row is its number and its name: the keyboard under the list says "note"
+        { render: (c) => (c.type === "note" ? null : kindBadge(c)), position: 90 },   // a note's row is its number and its name: the keyboard under the list says "note"
       ],
       optionClass: (c) => `sp-opt-${c.type}${c.type !== "note" ? "" : c.label.startsWith(":") ? " sp-by-name" : /^\d+$/.test(c.label) && c.label % 12 === 0 ? " sp-octave" : ""}`,
       positionInfo,

@@ -2262,6 +2262,11 @@ li[aria-selected] .cm-completionDetail { color: inherit; opacity: 0.8; }
 .sp-kind-icon.k-synth, .sp-kind-icon.k-fx, .sp-kind-icon.k-sample { color: var(--SymbolForeground); background: color-mix(in srgb, var(--SymbolForeground) 22%, var(--Background)); }
 .sp-kind-icon.k-note, .sp-kind-icon.k-range, .sp-kind-icon.k-chord, .sp-kind-icon.k-scale { color: var(--NumberForeground); background: color-mix(in srgb, var(--NumberForeground) 22%, var(--Background)); }
 .sp-kind-icon.k-opt, .sp-kind-icon.k-optval { color: var(--KeywordForeground); background: color-mix(in srgb, var(--KeywordForeground) 20%, var(--Background)); }
+/* a scale's or chord's badge, its pitch-class clock (ui/theory.js): no tinted square behind it, the shape in the accent
+   as the docs' clock is; in the chosen row, in the row's own text colour */
+.sp-kind-icon.k-clock { background: none; color: var(--HighlightedBackground); }
+.sp-kind-icon.k-clock svg { width: 100%; height: 100%; overflow: visible; }
+li[aria-selected] .sp-kind-icon.k-clock, li.sp-ac-point .sp-kind-icon.k-clock { color: inherit; }
 .sp-opt-synth .cm-completionLabel, .sp-opt-fx .cm-completionLabel, .sp-opt-sample .cm-completionLabel { color: var(--SymbolForeground); }
 .sp-opt-range .cm-completionLabel { color: var(--NumberForeground); }
 /* a note's row: the number it inserts, then its name as the code writes it (a symbol, in the code's symbol colour);
@@ -2309,6 +2314,26 @@ li[aria-selected] .cm-completionDetail { color: inherit; opacity: 0.8; }
 .sp-doc pre:not(.sp-code) code { font: inherit; color: inherit; background: none; white-space: pre; }
 
 .sp-cinfo-scroll, .sp-doc { min-width: 0; }
+/* A scale's or chord's pictures (completion/cm.js detailFor, ui/theory.js): the pitch-class clock the focus, the step
+   pattern beside it, the keyboard under them in the keys' larger tiles. One accent, as the keyboard's: the tonic
+   solid, the other notes tinted. */
+.sp-theory { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; margin: 2px 0 16px; color: var(--HighlightedBackground); }   /* a narrow pane (the small popup's): the stair under the clock */
+.sp-clock { display: block; overflow: visible; }
+.sp-clock-named { flex: none; width: 128px; height: 128px; }
+.sp-clock-shape { fill: color-mix(in srgb, currentColor 22%, transparent); stroke: currentColor; stroke-width: 1.25px; stroke-linejoin: miter; vector-effect: non-scaling-stroke; }
+.sp-clock-named .sp-clock-shape { stroke-width: 2px; }
+.sp-clock-place { fill: color-mix(in srgb, currentColor 45%, transparent); }
+.sp-clock-place.lit { fill: currentColor; }
+.sp-clock-name { fill: var(--mutedForeground); font: var(--t-small) var(--code-font); }
+.sp-clock-name.tonic { fill: currentColor; font-weight: 700; }
+.sp-steps { flex: 0 1 160px; min-width: 140px; height: 128px; overflow: visible; }
+.sp-step { fill: color-mix(in srgb, currentColor 45%, var(--keyWhite)); }
+.sp-step.tonic { fill: currentColor; }
+.sp-step-size { fill: var(--mutedForeground); font: var(--t-small) var(--code-font); }
+.sp-theory + .sp-piano .sp-key { --gap: 2px; --cut: 6px; }
+/* a label in the docs (what a makam's steps count, what a note's pictures are): the dials' (a ship's console's:
+   small, uppercase, spaced) */
+.sp-docs-label { margin: 8px 0 3px; font: 600 var(--t-label)/1.2 var(--code-font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--mutedForeground); }
 
 .cm-completionInfo .sp-cinfo-doc { font: var(--t-ui)/1.6 var(--prose-font); color: var(--Foreground); background: none; }
 .cm-completionInfo .sp-cinfo-doc p { margin: 4px 0 10px; }
@@ -2324,6 +2349,7 @@ li[aria-selected] .cm-completionDetail { color: inherit; opacity: 0.8; }
    most); the docs are no wider than 45% of the editor (--ac-info-w). The docs' layout is fixed: the usage one line,
    fading out at its end when long; the words fading out at the pane's foot, where they scroll; no scrollbar strips. */
 .cm-editor[data-ac="roomy"] .cm-tooltip.cm-tooltip-autocomplete:has(> ul > li:nth-child(3)) { min-height: min(240px, calc(var(--ac-rows, 8) * (var(--editor-font-size, 18px) * 1.3 + 10px))); }   /* but a list of a row or two: its docs go under it (cm.js positionInfo) */
+.cm-editor[data-ac="roomy"]:not([data-ac-sized]) .cm-tooltip.cm-tooltip-autocomplete:has(> ul > li:nth-child(3)):has(> ul > li:is(.sp-opt-scale, .sp-opt-chord)) { min-height: min(340px, calc(var(--ac-rows, 8) * (var(--editor-font-size, 18px) * 1.3 + 10px))); }   /* a scale's or chord's docs: its clock, stair and keyboard (cm.js detailFor) in view together, half the window at most still */
 .cm-editor[data-ac="roomy"] .cm-tooltip.cm-tooltip-autocomplete > ul { min-width: 0; max-height: calc(var(--ac-rows, 8) * (1.3em + 10px)); scrollbar-width: none; }
 .cm-editor[data-ac="roomy"] .cm-tooltip.cm-tooltip-autocomplete > ul::-webkit-scrollbar, .cm-editor[data-ac="roomy"] .sp-cinfo-scroll::-webkit-scrollbar { display: none; }
 .cm-editor[data-ac="roomy"] .cm-tooltip.cm-tooltip-autocomplete > ul > li { padding-right: 20px; }
