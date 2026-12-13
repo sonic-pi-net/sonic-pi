@@ -2832,10 +2832,11 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
    its side saying so (its dials take a drag to turn: the gaps and the bar scroll it) */
 .pg-face.fullscreen > .pg-pad { scrollbar-width: thin; scrollbar-gutter: stable; }
 .pg-face.fullscreen > .pg-pad::-webkit-scrollbar { width: 6px; }
-/* a phone's: a sheet at the screen's foot, as tall as the synth needs and no taller than what shows — set from the
-   visual viewport (ui/card.js fillScreen), not the layout viewport's inset, which runs under Safari's floating toolbar */
+/* a phone's: a sheet at the screen's foot, as tall as the synth needs and no taller than what shows (ui/card.css) — set
+   from the visual viewport (ui/card.js fillScreen), not the layout viewport's inset, which runs under Safari's floating
+   toolbar */
 @media (max-width: 760px) {
-  .qs-card.pg-card.qs-max.qs-max-screen { top: auto; bottom: var(--max-foot, 0px); height: auto; max-height: var(--max-h, 100%); border: none; border-radius: var(--r-m) var(--r-m) 0 0; background: var(--PaneBackground); }
+  .qs-card.pg-card.qs-max.qs-max-screen { top: auto; bottom: var(--max-foot, 0px); height: auto; border: none; border-radius: var(--r-m) var(--r-m) 0 0; background: var(--PaneBackground); }
   .qs-card.pg-card.qs-max.qs-max-screen > .qs-card-head { padding-top: 0; }
   .qs-card.pg-card.qs-max.qs-max-screen::backdrop { background: rgb(0 0 0 / 0.55); }   /* the page behind the sheet, dimmed */
   .pg-card.qs-max.qs-max-screen > .pg-face { flex: 0 1 auto; }   /* its content's height; the rack scrolls when that is more than the screen */

@@ -169,9 +169,11 @@ body.reduce-motion .qs-card.qs-sizes .qs-card-body, body.reduce-motion .qs-card-
 
 /* ── A card maximised (card.js maximise): out to fill its pane, its code all the room between its bar and its foot.
    In a pane it lies over the pane's own box, placed and sized from card.js (--max-x/y/w/h); with no pane to fill, and
-   on a phone, it is the window's, in the top layer (.qs-max-screen), as tall as what shows (--max-y, --max-h). The
-   tint it wears in the page is laid on the pane's colour here: nothing of the page behind shows through. */
-.qs-card.qs-max { position: absolute; z-index: 50; box-sizing: border-box; left: var(--max-x, 0px); top: var(--max-y, 0px); width: var(--max-w, 100%); height: var(--max-h, 100%); max-width: none !important; max-height: none !important; margin: 0 !important; border-radius: 0; content-visibility: visible; background: linear-gradient(var(--accentTint), var(--accentTint)), var(--PaneBackground); color: var(--Foreground); }
+   on a phone, it is the window's, in the top layer (.qs-max-screen), as tall as what shows (--max-y, --max-h). Never
+   taller than that, whatever its own height (a phone's sheet is its content's): taller, its bar and its Minimise
+   went off the screen's top, out of a phone's reach (13 Dec 2026). The tint it wears in the page is laid on the
+   pane's colour here: nothing of the page behind shows through. */
+.qs-card.qs-max { position: absolute; z-index: 50; box-sizing: border-box; left: var(--max-x, 0px); top: var(--max-y, 0px); width: var(--max-w, 100%); height: var(--max-h, 100%); max-width: none !important; max-height: var(--max-h, 100%) !important; margin: 0 !important; border-radius: 0; content-visibility: visible; background: linear-gradient(var(--accentTint), var(--accentTint)), var(--PaneBackground); color: var(--Foreground); }
 .qs-card.qs-max > .qs-card-head, .qs-card.qs-max > .qs-card-foot { flex: none; }
 .qs-card.qs-max > .qs-card-body { flex: 1 1 auto; max-height: none !important; overscroll-behavior: contain; }   /* all its code (a page's card shrunk to a few lines has a height of its own set: .qs-sizes) */
 .qs-card.qs-max > .qs-card-size { display: none; }
