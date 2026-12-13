@@ -3490,24 +3490,26 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (other >= 0) await page.locator(".scheme-btn").nth(other).click();
     const after = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     check("choosing a native scheme in the bar's palette repaints the page", other >= 0 && before !== after, `${before} → ${after}`);
-    // a keyboard's keys stand out in every scheme, as native's do (TutPiano, keyColours): the instrument pages' and the
-    // completion popup's, their edges and black keys at WCAG's 3:1 for what tells a control apart, against the white keys
+    // a keyboard's keys stand out in every scheme: the instrument pages' and the completion popup's. Each key a tile
+    // (style.css .sp-key: a black key drawn by its ::before, a white key's fill by its ::after over its edge), its black
+    // keys at WCAG's 3:1 against its white keys, for what tells
+    // one control from the next, and the darker of the two, as on a piano: in a dark scheme they had been the lighter,
+    // and the keyboard read inverted (Sam, 13 Dec 2026)
     const unseenKeys = await page.evaluate(() => {
       const t = window.sonicPi.theme, was = t.settings().scheme;
       const host = document.createElement("div");
       host.innerHTML = '<div class="sp-piano sp-piano-large"><button class="sp-key sp-key-white"><span class="sp-key-label">a</span></button><button class="sp-key sp-key-black"><span class="sp-key-label">w</span></button></div>'
         + '<div class="sp-cpiano"><div class="sp-piano"><button class="sp-key sp-key-white"></button><button class="sp-key sp-key-black"></button></div></div>';
       document.body.append(host);
-      const out = [];
+      const out = [], fill = (k) => t.parseColour(getComputedStyle(k, k.classList.contains("sp-key-white") ? "::after" : "::before").backgroundColor), BLACK = { r: 0, g: 0, b: 0, a: 1 };
       for (const { id } of t.schemes()) {
         t.set({ scheme: id });
         for (const [name, sel] of [["instrument", ".sp-piano-large"], ["popup", ".sp-cpiano"]]) {
-          const w = getComputedStyle(host.querySelector(`${sel} .sp-key-white`)), b = getComputedStyle(host.querySelector(`${sel} .sp-key-black`));
-          const white = t.parseColour(w.backgroundColor), blackFill = t.parseColour(b.backgroundColor);
-          const edge = t.contrastRatio(t.parseColour(w.borderTopColor), white), black = t.contrastRatio(blackFill, white);
-          if (edge < 3 || black < 3) out.push(`${id} ${name}: edges ${edge.toFixed(2)}, black keys ${black.toFixed(2)}`);
+          const white = fill(host.querySelector(`${sel} .sp-key-white`)), blackFill = fill(host.querySelector(`${sel} .sp-key-black`));
+          const black = t.contrastRatio(blackFill, white), darker = t.contrastRatio(blackFill, BLACK) < t.contrastRatio(white, BLACK);
+          if (black < 3 || !darker) out.push(`${id} ${name}: black keys ${black.toFixed(2)} from the white${darker ? "" : ", and the lighter"}`);
           // the instrument's keys carry the QWERTY letters that play them: text, so 4.5:1 on their key
-          const labels = [...host.querySelectorAll(`${sel} .sp-key-label`)].map((l) => t.contrastRatio(t.parseColour(getComputedStyle(l).color), t.parseColour(getComputedStyle(l.parentElement).backgroundColor)));
+          const labels = [...host.querySelectorAll(`${sel} .sp-key-label`)].map((l) => t.contrastRatio(t.parseColour(getComputedStyle(l).color), fill(l.parentElement)));
           if (labels.some((r) => r < 4.5)) out.push(`${id} ${name}: letters ${labels.map((r) => r.toFixed(2)).join(", ")}`);
         }
       }
@@ -3515,7 +3517,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       t.set({ scheme: was });
       return out;
     });
-    check("a keyboard's keys can be seen in every colour scheme, on the instrument pages and in the completion popup", unseenKeys.length === 0, unseenKeys.join(" | "));
+    check("a keyboard's keys can be seen in every colour scheme, on the instrument pages and in the completion popup, the black keys the darker", unseenKeys.length === 0, unseenKeys.join(" | "));
     // A control's outline (--Button: every chip and tab, every popup's border, the home page's App and Plugin) can be
     // seen in every scheme: WCAG's 3:1 for what tells a control apart, on every ground it sits on, the page's bands
     // and a popup's. Native colours Signal's and Phosphor's buttons as their ground, so taken as it is the outline

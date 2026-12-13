@@ -2142,17 +2142,35 @@ body.reduce-motion .opt-card.tip-landed { animation: none; border-color: var(--H
 body.reduce-motion .sp-mini-btn.loading::after { animation: qs-busy-show 0.2s ease-out 0.15s forwards; border-color: color-mix(in srgb, var(--HighlightedBackground) 60%, transparent); }
 .sample-row pre.sp-code { flex: 1 1 0; min-width: 0; margin: 0; padding: 0; overflow: hidden; background: transparent; text-overflow: ellipsis; }
 
-/* Pianos */
-.sp-piano { position: relative; height: 46px; flex-shrink: 0; margin: 6px 0; }
-.sp-key { position: absolute; top: 0; padding: 0; cursor: pointer; border-radius: 0 0 var(--r-s) var(--r-s); }
-.sp-key-white { width: 14px; height: 46px; background: #f2f2f2; border: 1px solid #777; }
-.sp-key-black { width: 9px; height: 28px; background: #1b1b1b; border: 1px solid #000; z-index: 1; }
-.sp-key.lit { background: var(--HighlightedBackground); }
-.sp-key.root { background: var(--HoverButton); }
-.sp-key:active, .sp-key.down { filter: brightness(0.8); }   /* pressed, or swept onto (ui/piano.js) */
-.sp-piano { touch-action: none; user-select: none; -webkit-user-select: none; }   /* a finger drawn across the keys plays them, not scrolls */
-.sp-key-label { position: absolute; bottom: 2px; left: 0; right: 0; font: var(--t-label) var(--code-font); color: #555; text-align: center; pointer-events: none; }
-.sp-key-black .sp-key-label { color: #bbb; bottom: 3px; }
+/* The one keyboard (ui/piano.js): the instrument pages', the home page's synth's, the completion popup's (a scale, a
+   chord, a synth to play) and the note list's. In the app's slanted style (Sam, 13 Dec 2026): each key a tile of its
+   own with the ground between them, its bottom left corner cut at the app's 45 degrees (--cut, the gutter's mark), the
+   keyboard upright (Sam tried it leaning as the gutter's numbers do, and chose upright). The theme's key colours (theme.js keyWhite …):
+   the black keys the darker in every scheme. One accent for what is lit: a key played, or the one note chosen, solid;
+   a scale's, a chord's or the list's other notes tinted with it. The key drawn by its ::before, so the button is the
+   key's whole room and the gaps play as well; --fill its colour. A white key's ::before is its edge (--edge, the theme's
+   keyWhiteEdge: a grey a step darker in a light scheme, its own colour in a dark one) and its ::after its fill, 1px in;
+   lit, chosen, pressed, in the list or hovered, it is the fill all through. */
+.sp-piano { position: relative; flex-shrink: 0; height: var(--key-h); margin: 6px 0; touch-action: none; user-select: none; -webkit-user-select: none; }   /* a finger drawn across the keys plays them, not scrolls */
+.sp-key { --gap: 1px; --cut: 4px; --fill: var(--keyWhite); position: absolute; top: 0; z-index: 0; height: var(--key-h); padding: 0; border: none; border-radius: 0; background: none; cursor: pointer; }
+.sp-key-black { --fill: var(--keyBlack); z-index: 2; height: calc(var(--key-h) * 0.62); }
+.sp-piano-large .sp-key, .sp-cpiano .sp-key { --gap: 2px; --cut: 8px; }
+.sp-key::before, .sp-key-black::after { content: ""; position: absolute; top: 0; bottom: 0; clip-path: polygon(0 0, 100% 0, 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
+.sp-key::before { z-index: -1; left: var(--gap); right: var(--gap); background: var(--fill); }
+.sp-key-black::before { left: 0; right: 0; }
+.sp-key-white { --edge: var(--keyWhiteEdge); }
+.sp-key-white:is(.lit, .root, .down, .in-list) { --edge: var(--fill); }
+.sp-key-white::before { background: var(--edge); }
+.sp-key-white::after { content: ""; position: absolute; z-index: -1; top: 1px; bottom: 1px; left: calc(var(--gap) + 1px); right: calc(var(--gap) + 1px); background: var(--fill); clip-path: polygon(0 0, 100% 0, 100% 100%, calc(var(--cut) - 0.59px) 100%, 0 calc(100% - var(--cut) + 0.59px)); }   /* the cut 1px in along its 45 degrees */
+.sp-key-black::after { z-index: -2; left: calc(-1 * var(--gap)); right: calc(-1 * var(--gap)); bottom: calc(-1 * var(--gap)); background: var(--Background); }   /* the ground round a black key, between it and the white keys */
+.sp-key.lit { --fill: color-mix(in srgb, var(--HighlightedBackground) 45%, var(--keyWhite)); }
+.sp-key-black.lit { --fill: color-mix(in srgb, var(--HighlightedBackground) 45%, var(--keyBlack)); }
+.sp-key.root, .sp-key.down { --fill: var(--HighlightedBackground); }   /* the note chosen; a key pressed, or swept onto (ui/piano.js) */
+@media (hover: hover) { .sp-key:not(.root, .down, .lit, .in-list):hover { --fill: color-mix(in srgb, var(--HighlightedBackground) 30%, var(--keyWhite)); --edge: var(--fill); } .sp-key-black:not(.root, .down, .lit, .in-list):hover { --fill: color-mix(in srgb, var(--HighlightedBackground) 30%, var(--keyBlack)); } }
+.sp-key-label { position: absolute; bottom: 4px; left: 0; right: 0; font: var(--t-label) var(--code-font); color: var(--keyWhiteLabel); text-align: center; pointer-events: none; }
+.sp-key-black .sp-key-label { color: var(--keyBlackLabel); }
+.sp-key:is(.root, .down) .sp-key-label { color: var(--accentContrastText); }
+.sp-piano-large .sp-key-label { bottom: 8px; font-size: var(--t-small); }
 /* The completion box and its docs pane are one shape with two corners cut off, as the app's chosen things are: its top
    right and its bottom left. Which of the two has which corner goes by where the pane is (beside the list, under it,
    over it, or inside it on a small screen): --tr and --bl are a corner's cut, 0 for a corner the other has. The pane
@@ -2170,13 +2188,7 @@ body.reduce-motion .sp-mini-btn.loading::after { animation: qs-busy-show 0.2s ea
 .cm-editor .cm-tooltip.cm-tooltip-autocomplete { clip-path: polygon(evenodd, -4000px -4000px, 4000px -4000px, 4000px 4000px, -4000px 4000px, -4000px -4000px, 0 calc(100% - var(--bl)), var(--bl) 100%, 0 100%, 0 calc(100% - var(--bl)), -4000px -4000px, calc(100% - var(--tr)) 0, 100% var(--tr), 100% 0, calc(100% - var(--tr)) 0, -4000px -4000px); }
 .cm-editor .cm-tooltip.cm-tooltip-autocomplete > .cm-completionInfo { clip-path: polygon(0 0, calc(100% - var(--tr)) 0, 100% var(--tr), 100% 100%, var(--bl) 100%, 0 calc(100% - var(--bl))); }
 .cm-editor .cm-tooltip.cm-tooltip-autocomplete::after, .cm-editor .cm-tooltip.cm-tooltip-autocomplete > .cm-completionInfo::before { content: ""; position: absolute; inset: -2px; z-index: 3; pointer-events: none; background: linear-gradient(225deg, var(--Button) calc(var(--tr) * 0.7071 + 2px), transparent 0) top right / 50% 50% no-repeat, linear-gradient(45deg, var(--Button) calc(var(--bl) * 0.7071 + 2px), transparent 0) bottom left / 50% 50% no-repeat; }
-/* the instrument page's keyboard, in the theme's colours as native's is (theme.js keyWhite …, TutPiano) */
-.sp-piano-large { height: var(--key-h, 78px); margin: 0; }
-.sp-piano-large .sp-key-white { height: var(--key-h, 78px); background: var(--keyWhite); border-color: var(--keyEdge); }
-.sp-piano-large .sp-key-black { height: calc(var(--key-h, 78px) * 0.62); background: var(--keyBlack); border-color: var(--keyBlackEdge); }
-.sp-piano-large .sp-key.lit { background: var(--HighlightedBackground); }
-.sp-piano-large .sp-key-label { font: var(--t-small) var(--code-font); color: var(--keyWhiteLabel); bottom: 5px; }
-.sp-piano-large .sp-key-black .sp-key-label { color: var(--keyBlackLabel); bottom: 5px; }
+.sp-piano-large { margin: 0; }   /* the instrument page's: its room's own padding round it */
 
 /* ── Completion popup: native's list and detail pane ──
  * (under .cm-editor, to outrank CodeMirror's own theme: a 10em list, a 400px pane) */
@@ -2245,22 +2257,19 @@ li[aria-selected] .cm-completionDetail { color: inherit; opacity: 0.8; }
 .cm-editor .cm-tooltip .sp-opt-note.sp-by-name .cm-completionDetail { order: 0; flex: 0 0 3.4ch; color: var(--Foreground); font-variant-numeric: tabular-nums; }
 .cm-editor .cm-tooltip .sp-opt-note.sp-by-name[aria-selected] .cm-completionDetail { color: inherit; }
 .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li.sp-octave:not(:first-child) { border-top: 1px solid var(--WindowBorder); }
-/* Native's note keyboard, under the list in the popup itself (completion/cm.js notePiano): two octaves in the popup's
-   own colours, ◀ ▶ an octave either way, a label at each C; the note selected lit, the list's notes washed */
-.sp-cpiano { display: flex; align-items: center; gap: 4px; padding: 8px 6px 4px; border-top: 1px solid var(--WindowBorder); user-select: none; }
+/* Native's note keyboard, under the list in the popup itself (completion/cm.js notePiano): an octave, the chevrons
+   either side moving it an octave, a label at each C; the note selected lit, the list's notes tinted (the keys
+   themselves: .sp-key above) */
+.sp-cpiano { display: flex; align-items: center; gap: 4px; min-width: 300px; box-sizing: border-box; padding: 8px 6px 4px; border-top: 1px solid var(--WindowBorder); user-select: none; }   /* room for an octave of keys about 28px wide (completion/cm.js notePiano), the popup widened to it where its list is narrower */
 .sp-cpiano-board { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 0; }
-.sp-cpiano .sp-piano, .sp-cpiano .sp-piano-large { margin: 0; height: 58px; }
-.sp-cpiano .sp-key-white { height: 58px; background: var(--keyWhite); border-color: var(--keyEdge); }
-.sp-cpiano .sp-key-black { height: 36px; background: var(--keyBlack); border-color: var(--keyBlackEdge); }
-.sp-cpiano .sp-key { border-radius: 0 0 var(--r-s) var(--r-s); }
-.sp-cpiano .sp-key.in-list:not(.lit) { background: color-mix(in srgb, var(--HighlightedBackground) 16%, var(--keyWhite)); }
-.sp-cpiano .sp-key-black.in-list:not(.lit) { background: color-mix(in srgb, var(--HighlightedBackground) 35%, var(--keyBlack)); }
-.sp-cpiano .sp-key.lit, .sp-cpiano .sp-key.root { background: var(--HighlightedBackground); border-color: var(--HighlightedBackground); }
-@media (hover: hover) { .sp-cpiano .sp-key:not(.lit):hover { background: color-mix(in srgb, var(--HighlightedBackground) 40%, var(--keyWhite)); } }
+.sp-cpiano .sp-piano { margin-top: 0; margin-bottom: 0; }
+.sp-cpiano .sp-key.in-list:not(.root) { --fill: color-mix(in srgb, var(--HighlightedBackground) 30%, var(--keyWhite)); }   /* the list's notes, tinted */
+.sp-cpiano .sp-key-black.in-list:not(.root) { --fill: color-mix(in srgb, var(--HighlightedBackground) 30%, var(--keyBlack)); }
 .sp-cpiano-labels { position: relative; height: 16px; margin-top: 2px; }
 .sp-cpiano-labels span { position: absolute; top: 0; transform: translateX(-50%); font: var(--t-small) var(--code-font); color: var(--mutedForeground); }
 .sp-cpiano-labels span.here { color: var(--Foreground); }
-.sp-cpiano-nav { flex: none; width: 22px; height: 58px; align-self: flex-start; padding: 0; border: none; background: none; color: var(--mutedForeground); font-size: var(--t-ui); cursor: pointer; }
+.sp-cpiano-nav { flex: none; width: 22px; height: 58px; align-self: flex-start; padding: 0; border: none; background: none; color: var(--mutedForeground); display: grid; place-items: center; cursor: pointer; }
+.sp-cpiano-nav svg { width: 18px; height: 18px; }   /* the app's chevrons (icons.js) */
 .sp-cpiano-nav:hover:not(:disabled) { color: var(--Foreground); }
 .sp-cpiano-nav:disabled { opacity: 0.25; cursor: default; }
 .cm-tooltip-autocomplete:not(.sp-ac-pointing) li[aria-selected] .cm-completionLabel, li.sp-ac-point .cm-completionLabel { color: inherit !important; }

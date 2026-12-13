@@ -12,7 +12,7 @@ import { createCard, createTransport } from "./ui/card.js";
 import { createDeck } from "./ui/deck.js";
 import { announce, Announcement } from "./announce.js";
 import { gridFor } from "./completion/cm.js";
-import { piano, fitKeys, QWERTY_KEYS } from "./ui/piano.js";
+import { piano, fitKeys, QWERTY_KEYS, INSTRUMENT_KEY_HEIGHT } from "./ui/piano.js";
 import { CORE } from "./instrument-knobs.js";
 
 // native's, but the examples and the tutorial: they are pages of the site (its Examples tab, its tutorial's book)
@@ -594,7 +594,7 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
       ({ octaves, keyWidth: W } = fitKeys(room));
     }
     pianoBox.textContent = "";
-    pianoBox.appendChild(piano({ from: base, to: base + octaves * 12, labels, onKey: playKey, keyWidth: W }));
+    pianoBox.appendChild(piano({ from: base, to: base + octaves * 12, labels, onKey: playKey, keyWidth: W, keyHeight: INSTRUMENT_KEY_HEIGHT }));
     pianoBox.title = `From C${base / 12 - 1}`;
   };
   if (fit) new ResizeObserver(() => { if (pianoBox.clientWidth && Math.abs(pianoBox.clientWidth - drawnFor) > 4) drawPiano(); }).observe(pianoBox);

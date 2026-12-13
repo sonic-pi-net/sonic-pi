@@ -15,6 +15,7 @@ import { synthAt } from "./api.js";
 import { renderCode } from "../highlight.js";
 
 import { piano, noteName, BLACK } from "../ui/piano.js";   // the one keyboard, swept as well as pressed
+import { icon } from "../icons.js";
 export { piano, noteName };
 
 // Slider mode's slider put away (Escape, Ctrl-G): gone while the caret stays on the value it was over
@@ -276,11 +277,12 @@ export function rowAnnouncement(completion, at, total) {
 const KIND_ICON = { fn: "λ", opt: ":", optval: "=", range: "↔", note: "♪", synth: "∿", fx: "≈", sample: "▸", chord: "♫", scale: "♫", tuning: "♮", example: "✎", port: "⇄", cue: "⚑" };
 const KIND_LABEL = { fn: "function", opt: "opt", optval: "value", range: "range", note: "note", synth: "synth", fx: "fx", sample: "sample", chord: "chord", scale: "scale", tuning: "tuning", example: "example", port: "MIDI port", cue: "cue" };
 
-// Native's note list: a keyboard under the rows, in the popup itself (completionpopup.cpp NotePiano). Two octaves
-// from a C, labelled at each C, the selected note lit and the notes the list holds washed; ‹ › and the wheel move it
+// Native's note list: a keyboard under the rows, in the popup itself (completionpopup.cpp NotePiano). An octave from a
+// C to the next (native's is two: Sam, 13 Dec 2026, "maybe too many keys being displayed at once"; one has room for
+// wider keys), labelled at each C, the selected note lit and the notes the list holds tinted; ‹ › and the wheel move it
 // an octave; a key hovered selects its row, a key pressed puts its note in (a note the list has not got as well —
 // the keyboard covers more than a filtered list). Only while the list is notes.
-const PIANO_SPAN = 24;
+const PIANO_SPAN = 12, PIANO_KEY_HEIGHT = 58;
 const notePiano = ViewPlugin.fromClass(class {
   constructor(view) { this.view = view; this.start = null; this.key = ""; this.foot = null; }
   update(u) { if (u.docChanged || u.selectionSet || u.transactions.length) this.view.requestMeasure({ read: () => null, write: () => this.sync() }); }
@@ -295,7 +297,7 @@ const notePiano = ViewPlugin.fromClass(class {
     if (!opts) { this.foot?.remove(); this.foot = null; this.start = null; this.key = ""; return; }
     const sel = selectedCompletion(view.state)?.data?.note ?? 60;
     // the window keeps still while the lit note is in it, and moves by octaves to reach it
-    if (this.start == null || sel < this.start || sel > this.start + PIANO_SPAN) this.start = Math.max(0, Math.min(127 - PIANO_SPAN, sel - (sel % 12) - 12));
+    if (this.start == null || sel < this.start || sel > this.start + PIANO_SPAN) this.start = Math.max(0, Math.min(127 - PIANO_SPAN, sel - (sel % 12)));
     const inList = new Set(opts.map((o) => o.data.note));
     const key = `${this.start}|${inList.size}|${[...inList][0]}|${tip.clientWidth}`;
     if (this.foot?.isConnected && key === this.key) return this.light(sel);   // the same keys: only the lit one moves, so the key under the pointer stays itself
@@ -308,15 +310,16 @@ const notePiano = ViewPlugin.fromClass(class {
     foot.textContent = "";
     const shift = (by) => { this.start = Math.max(0, Math.min(127 - PIANO_SPAN, this.start + by)); this.key = ""; this.sync(); };
     const arrow = (dir) => {
-      const b = el("button", "sp-cpiano-nav", dir < 0 ? "◀" : "▶");
+      const b = el("button", "sp-cpiano-nav");
+      b.innerHTML = icon(dir < 0 ? "chevron-left" : "chevron-right");
       b.type = "button"; b.tabIndex = -1; b.title = dir < 0 ? "An octave down" : "An octave up";
       b.disabled = dir < 0 ? from === 0 : to >= 127;
       b.addEventListener("mousedown", (e) => { e.preventDefault(); shift(12 * dir); });
       return b;
     };
-    // the keys as wide as the popup allows: two octaves are fifteen white keys, the arrows either side
-    const tipW = foot.parentNode.clientWidth || 300, W = Math.max(14, Math.min(30, Math.floor((tipW - 64) / 15)));
-    const keys = piano({ from, to, lit: new Set([sel]), root: sel, onKey: (n) => this.press(n, opts), keyWidth: W });
+    // the keys as wide as the popup allows: an octave from C to C is eight white keys, the arrows either side
+    const tipW = foot.parentNode.clientWidth || 300, W = Math.max(14, Math.min(40, Math.floor((tipW - 64) / 8)));
+    const keys = piano({ from, to, lit: new Set([sel]), root: sel, onKey: (n) => this.press(n, opts), keyWidth: W, keyHeight: PIANO_KEY_HEIGHT });
     // the list's notes washed — unless every key is one of them, when the wash says nothing (native skips it too)
     const all = [...keys.children].every((k) => inList.has(Number(k.dataset.note)));
     if (!all) for (const k of keys.children) if (inList.has(Number(k.dataset.note))) k.classList.add("in-list");

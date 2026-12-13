@@ -208,10 +208,10 @@ export function mountMidiKeys(host, hooks, scroller, root = document) {
   let base = 48, drawnFor = 0;
   const draw = () => {
     drawnFor = keysBox.clientWidth;
-    const { octaves, keyWidth } = fitKeys(drawnFor || 600);
+    const { octaves, keyWidth, keyHeight } = fitKeys(drawnFor || 600);
     const labels = {};
     [...QWERTY_KEYS].forEach((k, i) => (labels[base + i] = k));
-    keysBox.replaceChildren(piano({ from: base, to: base + octaves * 12, labels, onKey: press, keyWidth }));
+    keysBox.replaceChildren(piano({ from: base, to: base + octaves * 12, labels, onKey: press, keyWidth, keyHeight }));
   };
   draw();
   new ResizeObserver(() => { if (keysBox.clientWidth && Math.abs(keysBox.clientWidth - drawnFor) > 4) draw(); }).observe(keysBox);

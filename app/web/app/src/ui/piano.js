@@ -14,12 +14,15 @@ const el = (tag, cls, text) => {
   return e;
 };
 
+/** The instrument pages' keys' height (the home page's synth's too), in px. */
+export const INSTRUMENT_KEY_HEIGHT = 78;
+
 /** A piano from `from` to `to`; `lit` notes lit, `root` marked; a key pressed, or swept over held down, plays
- * (onKey). A wider `keyWidth` draws the instrument page's keyboard. */
-export function piano({ from, to, lit = new Set(), root = null, onKey, labels = null, keyWidth = 14 }) {
+ * (onKey). Its white keys `keyWidth` wide and `keyHeight` tall; `labels` (the instrument's letters) set larger. */
+export function piano({ from, to, lit = new Set(), root = null, onKey, labels = null, keyWidth = 14, keyHeight = 46 }) {
   const W = keyWidth, B = Math.round(keyWidth * 0.64);
-  const large = keyWidth !== 14;
-  const keys = el("div", `sp-piano${large ? " sp-piano-large" : ""}`);
+  const keys = el("div", `sp-piano${labels ? " sp-piano-large" : ""}`);
+  keys.style.setProperty("--key-h", `${keyHeight}px`);
   let white = 0;
   for (let n = from; n <= to; n++) {
     const black = BLACK.has(((n % 12) + 12) % 12);
@@ -29,7 +32,7 @@ export function piano({ from, to, lit = new Set(), root = null, onKey, labels = 
     k.dataset.note = n;
     k.title = `${noteName(n)} (${n})`;
     if (labels?.[n]) k.appendChild(el("span", "sp-key-label", labels[n]));
-    if (large) k.style.width = `${black ? B : W}px`;
+    k.style.width = `${black ? B : W}px`;
     if (black) {
       k.style.left = `${white * W - B / 2}px`;
     } else {
@@ -48,7 +51,7 @@ export function piano({ from, to, lit = new Set(), root = null, onKey, labels = 
  * where the room does. */
 export function fitKeys(room) {
   const octaves = Math.max(2, Math.min(4, Math.floor(room / (7 * 26))));
-  return { octaves, keyWidth: Math.max(16, Math.min(44, room / (octaves * 7 + 1))) };
+  return { octaves, keyWidth: Math.max(16, Math.min(44, room / (octaves * 7 + 1))), keyHeight: INSTRUMENT_KEY_HEIGHT };
 }
 /** The computer's keys that play: semitones up from the keyboard's first note. */
 export const QWERTY_KEYS = "awsedftgyhujkolp";

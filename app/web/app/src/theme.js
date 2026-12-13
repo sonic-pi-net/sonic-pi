@@ -315,22 +315,29 @@ function apply() {
   roles.subtleFill = roles.surface1;
   roles.CaretLineBackground = roles.surface1;
   roles.WindowBorder = roles.surface2;
-  // A keyboard's keys, as native's (SonicPiTheme::keyColours): the white keys a step from the ground towards the text;
-  // their edges and the black keys further, at least WCAG's 3:1 against the white keys (what tells one key from the
-  // next), and the letters on them 4.5:1 on their key. Taken from the ground and the text, not the buttons, so the keys
-  // stand out in every scheme however it colours its buttons (Signal's are the ground's own black)
-  // Stepped, where they need it, towards the scheme's far end (white on a dark ground, black on a light one) rather than
-  // its text, which in some schemes is a mid grey no step towards could reach; the letters on the black keys towards
-  // whichever of white and black stands out more on them (one of the two always reaches 4.5:1).
+  // A keyboard's keys (style.css .sp-key): tiles with the ground between them, the black keys the darker in every
+  // scheme, as on a piano, and each colour one the scheme already has (Sam, 13 Dec 2026: "sticking to the colour
+  // theme's colour scheme where possible rather than inventing new shades of grey"). On a dark ground the white keys
+  // are the controls' outline (Button) and the black keys the first surface, Button 3:1 from it by its own rule above;
+  // on a light ground the white keys are the third surface, edged in the faint text grey a step darker (the surface
+  // alone is all but the page's white), and the black keys the controls' outline. keyWhiteEdge is the white keys'
+  // edge: their own colour on a dark ground, where they stand out unedged. The letters on them 4.5:1 on their key,
+  // towards whichever of white and black stands out more. Native's keys (SonicPiTheme::keyColours) are still the
+  // earlier ones.
   const ground = colour("Background"), ink = colour("Foreground");
   const darkGround = luma601(ground) < 128;
   const far = darkGround ? WHITE : BLACK;
-  roles.keyWhite = blend(ground, ink, 0.05);
-  roles.keyEdge = legible(blend(ground, ink, 0.3), far, [roles.keyWhite], 3);
-  roles.keyBlack = legible(blend(ground, ink, darkGround ? 0.22 : 0.75), far, [roles.keyWhite], 3);
-  roles.keyBlackEdge = blend(ground, ink, 0.6);
-  roles.keyWhiteLabel = legible(blend(ground, ink, 0.55), far, [roles.keyWhite], 4.5);
-  roles.keyBlackLabel = legible(blend(ground, ink, darkGround ? 0.8 : 0.1), whiteOrBlack(roles.keyBlack), [roles.keyBlack], 4.5);
+  if (darkGround) {
+    roles.keyWhite = roles.Button;
+    roles.keyWhiteEdge = roles.keyWhite;
+    roles.keyBlack = roles.surface1;
+  } else {
+    roles.keyWhite = roles.surface3;
+    roles.keyWhiteEdge = roles.faintForeground;
+    roles.keyBlack = roles.Button;
+  }
+  roles.keyWhiteLabel = legible(blend(roles.keyWhite, ink, 0.6), whiteOrBlack(roles.keyWhite), [roles.keyWhite], 4.5);
+  roles.keyBlackLabel = legible(blend(roles.keyBlack, ink, 0.6), whiteOrBlack(roles.keyBlack), [roles.keyBlack], 4.5);
   // A title's colour (the site's headings, site.css): the window's text stepped towards the scheme's far end until it
   // reads at 10:1 on the page and its bands, darker than the words under it. A light scheme's text is a mid grey
   // (#5e5e5e, 6.4:1 on white), and a title in it at the display size read as a grey mass (8 December 2026); a dark
