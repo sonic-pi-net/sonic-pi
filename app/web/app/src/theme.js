@@ -221,12 +221,13 @@ let flashBrightness = FLASH_BRIGHTNESS;
 // 2026: "just hard pink to the border" at a Flash Brightness of 50% and over)
 const RUN_MOST = 0.7;
 const runAlpha = () => Math.min(RUN_MOST, (2 * flashBrightness) / 100);
-// The code's colours on a lit line, as --lit-<key> (a sound's flash: style.css .sp-lit) and --kick-<key> (Run's: style.css
-// sp-ink): each of the code's colours moved just far enough to read on the line's wash, towards black or white,
-// whichever reads better there. A colour that already reads stays as it is, and one that is the accent's own (a
-// symbol drawn in the pink a flash washes its line in) no longer vanishes into it. Towards black or white and not the
-// scheme's own ground or text: on Light's pink at full, neither of those reads at 4.5:1, and one of black and white
-// reads at 4.58:1 or better on any ground.
+// The code's colours on a lit line, as --soft-<key> (a sound's flash in the Clockwork style, on its shape's faint fill:
+// style.css .sp-lit), --lit-<key> (in the Standard style, on the wash itself: style.css .flash-standard) and
+// --kick-<key> (Run's: style.css sp-ink): each of the code's colours moved just far enough to read on the line's wash,
+// towards black or white, whichever reads better there. A colour that already reads stays as it is, and one that is
+// the accent's own (a symbol drawn in the pink a flash washes its line in) no longer vanishes into it. Towards black or
+// white and not the scheme's own ground or text: on Light's pink at full, neither of those reads at 4.5:1, and one of
+// black and white reads at 4.58:1 or better on any ground.
 const CODE_COLOURS = ["DefaultForeground", "KeywordForeground", "SymbolForeground", "NumberForeground", "DoubleQuotedStringForeground",
   "RegexForeground", "CommentForeground", "FunctionMethodNameForeground", "InstanceVariableForeground", "ClassNameForeground"];
 const WASH_SHARE = 0.35, BEAM = 0.09;   // how much of the wash the editor's lit shape is filled with; the caret's line's beam at its strongest
@@ -242,10 +243,12 @@ const paintLit = (prefix, grounds) => {
 const paintFlashWash = () => {
   const a = colour("HighlightedBackground");
   paint("--flashWash", `rgba(${a.r}, ${a.g}, ${a.b}, ${flashBrightness / 100})`);
-  const k = derived.KeywordForeground ?? colour("KeywordForeground");   // a block's wash: the colour its do and end are written in, as its mark in the gutter is
+  const k = derived.KeywordForeground ?? colour("KeywordForeground");   // a block's wash (the Standard style's): the colour its do and end are written in
   paint("--flashWashBlock", `rgba(${k.r}, ${k.g}, ${k.b}, ${flashBrightness / 100})`);
   paint("--kickWash", `rgba(${a.r}, ${a.g}, ${a.b}, ${runAlpha()})`);   // style.css .sp-kick-shape
-  paintLit("lit", [washGround("HighlightedBackground", flashBrightness / 100)]);   // a card's line, washed at full
+  // the Standard style's line: its shape filled with the wash itself, in the accent or, a block's, in the keyword's
+  // colour (style.css .flash-standard)
+  paintLit("lit", [washGround("HighlightedBackground", flashBrightness / 100), washGround("KeywordForeground", flashBrightness / 100)]);
   // the editor's line: its shape's faint fill (WASH_SHARE of the wash), in the accent or, a block's, in the keyword's
   // colour; or, on the caret's line, that line's beam with no fill over it (BEAM, editor.js .cm-activeLine::before)
   const faint = (flashBrightness / 100) * WASH_SHARE;

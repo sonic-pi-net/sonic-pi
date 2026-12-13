@@ -2252,58 +2252,91 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await setBrightness(35);
     }
     check("Flash Brightness at 100%, as native's: a sound's wash is the accent itself", hasFlashPrefs && /,\s*1\)$/.test(wash ?? ""), JSON.stringify({ wash }));
-    // A lit line's code reads on its wash (theme.js paintLit), in every scheme, at Flash Brightness 100%, where a sound's
-    // wash is the accent itself and Run's too (twice the brightness, up to the accent): a symbol drawn in the accent
-    // would vanish into it. Each piece of the code, and the line's own text, at 4.5:1 or better against the line's
-    // ground (the wash over the editor's background). The lines are lit by hand, as a sound lights them
-    // (editor.flashLines, drawn on the next frame: read two frames on, well inside Flash fade) and as Run does
-    // (editor.flash), so nothing sounds; Run's letters are read with their animation held at its start (style.css
-    // sp-ink), where they are on Run's shape.
+    // A lit line's code reads on its wash (theme.js paintLit), in every scheme and both Flash styles, at Flash Brightness
+    // 100%, where a sound's wash is the accent itself, a block's the keyword's colour, and Run's the accent too (twice
+    // the brightness, up to RUN_MOST): a symbol drawn in the accent would vanish into it. Each piece of the code, and
+    // the line's own text, at 4.5:1 or better against the ground its shape draws there: the shape's fill (Clockwork's
+    // faint, Standard's the wash itself) over the editor's background, read from the shape. The caret is on a line not
+    // lit, so no line's band lies over the shapes. The lines are lit by hand, as a sound lights them (editor.flashLines,
+    // drawn on the next frame: read two frames on, well inside Flash fade), and as Run does (editor.flash), so nothing
+    // sounds; Run's letters are read with their animation held at its start (style.css sp-ink), where they are on Run's
+    // shape. Run's are read in a pass of their own, after the sounds' and blocks': its letters' rule stays on the editor
+    // for as long as its flash (editor.js flash), and a line drawn again meanwhile starts its animation again, so a lit
+    // line read then was read in Run's colours.
     let litReads = null;
-    if (hasFlashPrefs) {
-      await setCode("live_loop :drive do\n  sample :bd_haus, amp: 3, cutoff: 100\n  sleep 0.5\nend");
-      await setBrightness(100);
-      litReads = await page.evaluate(async () => {
-        const { editor, theme } = window.sonicPi, was = theme.settings();
-        const root = document.querySelector("#editor-mount").shadowRoot, cm = root.querySelector(".cm-editor");
-        const rgb = (c) => { const [r, g, b, a = 1] = c.match(/[\d.]+/g).map(Number); return { r, g, b, a }; };
-        const over = (top, under) => ({ r: top.r * top.a + under.r * (1 - top.a), g: top.g * top.a + under.g * (1 - top.a), b: top.b * top.a + under.b * (1 - top.a) });
-        const lum = (c) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
-        const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
-        const vary = (k) => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
-        // the worst piece of these lines' code against the wash `k` over the editor's background
-        const worst = (lines, k) => {
-          const ground = over(rgb(vary(k)), rgb(getComputedStyle(cm).backgroundColor));
-          let least = Infinity, what = null;
-          for (const line of lines) for (const e of [line, ...line.querySelectorAll("span")]) {
-            if (!e.textContent.trim()) continue;
-            const r = ratio(rgb(getComputedStyle(e).color), ground);
-            if (r < least) { least = r; what = e.textContent.trim(); }
-          }
-          return { least, what };
-        };
-        const out = {};
-        for (const { id } of theme.schemes()) {
-          theme.set({ scheme: id });
-          editor.flashLines(new Map([[1, "sound"], [2, "sound"], [4, "sound"]]));
+    const styleButton = (label) => page.locator("#prefs-pane .pref-row", { hasText: "Flash style" }).locator("button", { hasText: label });
+    // each scheme's reads: a sound's and a block's lit lines ("lit"), or Run's ("run")
+    const readLit = (what) => page.evaluate(async (what) => {
+      const { editor, theme } = window.sonicPi, was = theme.settings(), view = editor.view;
+      const root = document.querySelector("#editor-mount").shadowRoot, cm = root.querySelector(".cm-editor");
+      const rgb = (c) => { const [r, g, b, a = 1] = c.match(/[\d.]+/g).map(Number); return { r, g, b, a }; };
+      const over = (top, under) => ({ r: top.r * top.a + under.r * (1 - top.a), g: top.g * top.a + under.g * (1 - top.a), b: top.b * top.a + under.b * (1 - top.a) });
+      const lum = (c) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+      const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+      // the worst piece of these lines' code against `ground`
+      const worst = (lines, ground) => {
+        let least = Infinity, what = null;
+        for (const line of lines) for (const e of [line, ...line.querySelectorAll("span")]) {
+          if (!e.textContent.trim()) continue;
+          const r = ratio(rgb(getComputedStyle(e).color), ground);
+          if (r < least) { least = r; what = e.textContent.trim(); }
+        }
+        return { least, what };
+      };
+      const rows = () => [...root.querySelectorAll(".cm-content > .cm-line")];
+      const background = () => rgb(getComputedStyle(cm).backgroundColor);
+      // line n's ground: the fill of the shape it is in (its own, or a block's whose end it is, the block's bottom on
+      // it) over the editor's background
+      const groundOf = (n) => {
+        const row = rows()[n - 1].getBoundingClientRect();
+        const w = [...root.querySelectorAll(".sp-flash-washes > svg.sp-flash-wash")].find((s) => s.sp_lines.includes(n)
+          || (s.classList.contains("sp-flash-block") && Math.abs(s.getBoundingClientRect().bottom - row.bottom) < row.height / 2));
+        return w && over(rgb(getComputedStyle(w.querySelector(".sp-flash-body")).fill), background());
+      };
+      const lit = (n) => (rows()[n - 1].classList.contains("sp-lit") ? [rows()[n - 1]] : []);
+      const out = { inked: cm.classList.contains("sp-run-flash") };   // Run's flash, and so its letters' rule, on as this pass starts: what it reads is not the lit lines' own
+      for (const { id } of theme.schemes()) {
+        theme.set({ scheme: id });
+        view.dispatch({ selection: { anchor: view.state.doc.line(3).from } });   // the caret on a line not lit
+        if (what === "lit") {
+          editor.flashLines(new Map([[1, "block"], [2, "sound"], [4, "block"]]));
           await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
-          const sound = worst([...root.querySelectorAll(".cm-line.sp-lit")], "--flashWash");
+          const [g1, g2, g4] = [1, 2, 4].map(groundOf);
+          out[id] = { sound: g2 ? worst(lit(2), g2) : null, block: g1 && g4 ? [worst(lit(1), g1), worst(lit(4), g4)].reduce((a, b) => (b.least < a.least ? b : a)) : null };
+        } else {
           editor.flash();
           const held = [...root.querySelectorAll(".cm-line, .cm-line span")].flatMap((e) => e.getAnimations()).filter((a) => a.animationName === "sp-ink");
           for (const a of held) { a.pause(); a.currentTime = 0; }
-          const run = worst([...root.querySelectorAll(".cm-content > .cm-line")].filter((l) => l.textContent.trim()), "--kickWash");
+          const kick = over(rgb(getComputedStyle(document.documentElement).getPropertyValue("--kickWash").trim()), background());
+          out[id] = { run: worst(rows().filter((l) => l.textContent.trim()), kick), held: held.length };
           for (const a of held) a.finish();
-          out[id] = { sound, run, held: held.length };
-          editor.setCode(editor.getCode());   // an edit puts the lines out, for the next scheme's to be its own
         }
-        theme.set(was);
-        return out;
-      });
+        editor.setCode(editor.getCode());   // an edit puts the lines out, for the next scheme's to be its own
+      }
+      theme.set(was);
+      return out;
+    }, what);
+    if (hasFlashPrefs && (await styleButton("Standard").count()) === 1) {
+      const styleWas = (await styleButton("Standard").getAttribute("aria-pressed")) === "true" ? "Standard" : "Clockwork";
+      await setCode("live_loop :drive do\n  sample :bd_haus, amp: 3, cutoff: 100\n  sleep 0.5\nend");
+      await setBrightness(100);
+      litReads = {};
+      for (const style of ["Clockwork", "Standard"]) {
+        await styleButton(style).click();
+        litReads[style] = await readLit("lit");
+      }
+      await styleButton(styleWas).click();
+      litReads.Run = await readLit("run");
       await setBrightness(35);
       await setCode(paneCodeWas);
     }
-    check("a lit line's code reads on its wash in every scheme at Flash Brightness 100%, a sound's and Run's: nothing vanishes into the accent",
-      !!litReads && Object.keys(litReads).length > 0 && Object.values(litReads).every((s) => s.sound.what && s.sound.least >= 4.5 && s.run.least >= 4.5 && s.held > 0), JSON.stringify(litReads));
+    const reads = (r) => !!r?.what && r.least >= 4.5;
+    const schemesOf = (pass) => Object.entries(pass ?? {}).filter(([k]) => k !== "inked").map(([, v]) => v);
+    check("a lit line's code reads on its wash in every scheme at Flash Brightness 100%, in both Flash styles, a sound's, a block's and Run's: nothing vanishes into the accent",
+      !!litReads && ["Clockwork", "Standard", "Run"].every((p) => litReads[p] && !litReads[p].inked && schemesOf(litReads[p]).length > 0)
+        && ["Clockwork", "Standard"].every((p) => schemesOf(litReads[p]).every((s) => reads(s.sound) && reads(s.block)))
+        && schemesOf(litReads.Run).every((s) => reads(s.run) && s.held > 0),
+      JSON.stringify(litReads));
     // Flash fade (main.js flashPrefs.fade): after a sound its line's wash comes up from where it rests to full, then
     // fades to nothing, the browser fading it (flash-fade.js): one fade, of opacity alone, as long as the slider says,
     // read from the fade itself once drawn, then set to points along it. How long a line stays lit, and that nothing in

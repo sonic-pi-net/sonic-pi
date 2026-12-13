@@ -1887,6 +1887,11 @@ pre.sp-code {
    nothing in the page. Each piece of the code takes its own --lit from where it is */
 .cm-line.sp-lit, .cm-line.sp-lit span { color: var(--soft); }   /* the lit shape's fill is faint (theme.js soft) */
 ::highlight(sp-lit) { color: var(--soft); }
+/* the Standard style's shape is filled with the wash itself (--flashWash, at Flash brightness), not a faint fill: its
+   code in the colours painted for that (theme.js lit). In --soft, painted for the faint fill, lit code read at 1.2:1 on
+   the accent at Flash brightness 100% */
+:host(#editor-mount.flash-standard) :is(.cm-line.sp-lit, .cm-line.sp-lit span) { color: var(--lit); }
+.flash-standard ::highlight(sp-lit) { color: var(--lit); }
 
 /* Editor states */
 /* the run's kick (editor.js flash): the line numbers flare to the accent and snap back from a little larger with an
