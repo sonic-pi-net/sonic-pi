@@ -2883,9 +2883,9 @@ html.qs-max-open .sn-stop { visibility: hidden; }   /* the nav's stop shows itse
 /* an FX's In: the sounds to put through it and the FX's own switch (docs.js), in a module of the rack's kind */
 .pg-region-in { flex: none; flex-direction: column; align-items: stretch; justify-content: center; gap: 0; padding: 20px 10px 8px; }
 .pg-inputs { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; }
-/* the sounds: a module's own kind of picker (a dial's choice segments), not chips from elsewhere on the page */
-.pg-region-in .pg-inputs { border-radius: var(--r-m); }   /* it wraps where the card is narrow: a card's corners, not a pill's */
-.pg-region-in .pg-inputs button { min-width: 0; padding: 2px 8px; border-radius: var(--r-s); font-family: var(--code-font); }
+/* the sounds: a module's own kind of picker (a dial's choice segments), not chips from elsewhere on the page; cut as
+   the switch is (shared.css .seg), not rounded, which its cut chopped (Sam, 13 Dec 2026) */
+.pg-region-in .pg-inputs button { min-width: 0; padding: 2px 8px; font-family: var(--code-font); }
 /* the FX's own switch, in the module's top corner beside its name: the unit engaged, or the sound passing through dry */
 .pg-region-in .pg-fx-on { position: absolute; top: 3px; right: 8px; gap: 5px; font: 600 var(--t-label) var(--prose-font);
   letter-spacing: .06em; text-transform: uppercase; color: var(--mutedForeground); }
@@ -2956,8 +2956,10 @@ body.in-plugin #info-about .info-panels { display: none; }
   .pg-card .pg-face .dial-label { margin-top: 1px; padding: 0 4px; overflow: visible; letter-spacing: 0.04em; text-overflow: clip; }
   .pg-card .pg-face :is(.pg-deck-left, .pg-region-in) { box-sizing: border-box; min-width: 0; max-width: 100%; }
   .pg-card .pg-face .pg-region-in { justify-content: flex-start; padding-top: 20px; overflow: hidden; }
-  .pg-card .pg-face .pg-inputs { flex-wrap: nowrap; justify-content: flex-start; gap: 3px; max-width: 100%; padding: 0; border-radius: 0; background: none; overflow-x: auto; scrollbar-width: none; }
-  .pg-card .pg-face .pg-inputs button { flex: none; min-width: 0; padding: 2px 8px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--WindowForeground) 12%, transparent); box-shadow: none; font: 600 var(--t-label)/1.5 var(--prose-font); letter-spacing: 0; text-transform: none; }
+  /* the chips apart, each cut (a switch's button's own cut), the row with no ground of its own and no cut of its own,
+     which would cut more off the end ones */
+  .pg-card .pg-face .pg-inputs { flex-wrap: nowrap; justify-content: flex-start; gap: 3px; max-width: 100%; padding: 0; clip-path: none; background: none; overflow-x: auto; scrollbar-width: none; }
+  .pg-card .pg-face .pg-inputs button { flex: none; min-width: 0; padding: 2px 8px; background: color-mix(in srgb, var(--WindowForeground) 12%, transparent); box-shadow: none; font: 600 var(--t-label)/1.5 var(--prose-font); letter-spacing: 0; text-transform: none; }
   .pg-card .pg-face .pg-inputs button.active { background: var(--HighlightedBackground); }
   .pg-card .pg-face.basic :is(.pg-modules, .pg-basic, .pg-basic > .pg-region) { flex: 1 1 auto; min-width: 0; }
   .pg-card .pg-face.basic .pg-basic > .pg-region { justify-content: space-around; }
