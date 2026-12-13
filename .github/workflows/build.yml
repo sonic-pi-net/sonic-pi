@@ -60,20 +60,8 @@ jobs:
               arch: "x64",
               build_type: "Debug",
             }
-          - {
-              title: "Mac",
-              os: "macos-latest",
-              cc: "clang",
-              arch: "x64",
-              build_type: "Release",
-            }
-          - {
-              title: "Mac",
-              os: "macos-latest",
-              cc: "clang",
-              arch: "x64",
-              build_type: "Debug",
-            }
+          # Mac: arm64 alone. macos-latest is Apple Silicon and mac-config.sh builds for the machine it runs on, so
+          # an x64 entry here built arm64 again, and took one of the few macOS runners a push can have at once
           - {
               title: "Mac",
               os: "macos-latest",
