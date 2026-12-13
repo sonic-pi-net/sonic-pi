@@ -796,11 +796,16 @@ const editorTheme = EditorView.theme({
   // ends in a point, an arrow into the line: two edges at 45 degrees as the app's cut corners are, meeting at half
   // the line's height (so 1em deep, the scroller's line-height being 2em). The room's last --sp-band is left
   // empty, and the line's beam starts after it, at the code's edge.
-  ".cm-gutters": { backgroundColor: v("MarginBackground"), color: v("gutterText"), border: "none", "--sp-number-gap": "0.7em", "--sp-slant": "1.5em", "--sp-band": "0.5em" },   // native's MarginForeground, legible (theme.js)
+  // --sp-mark: a marked line number's shape (the caret's line's, an error's: style.css .cm-sp-error-gutter), across the
+  // gutter, its right end that point and its bottom left corner cut off as the strip's controls are (style.css
+  // --lk-cut). --sp-mark-in: the same shape 2px inside it, its edges parallel, for a mark drawn as an outline (the
+  // offsets: 2px across a 45 degree edge).
+  ".cm-gutters": { backgroundColor: v("MarginBackground"), color: v("gutterText"), border: "none", "--sp-number-gap": "0.7em", "--sp-slant": "1.5em", "--sp-band": "0.5em",
+    "--sp-mark": "polygon(0 0, calc(100% - var(--sp-slant)) 0, calc(100% - var(--sp-band)) 50%, calc(100% - var(--sp-slant)) 100%, 0.45em 100%, 0 calc(100% - 0.45em))",
+    "--sp-mark-in": "polygon(0 0, calc(100% - var(--sp-slant) + 1.17px) 0, calc(100% - var(--sp-band) - 0.83px) 50%, calc(100% - var(--sp-slant) + 1.17px) 100%, calc(0.45em - 1.17px) 100%, 0 calc(100% - 0.45em + 1.17px))" },   // native's MarginForeground, legible (theme.js)
   ".cm-lineNumbers .cm-gutterElement": { padding: "0 calc(var(--sp-slant) + 0.1em) 0 var(--sp-number-gap)", fontStyle: "italic" },
-  // The caret's line's number: a block in the accent across the gutter, its right end a point and its bottom left corner cut off as the
-  // strip's controls are (style.css --lk-cut), the number heavy in the accent's text colour.
-  ".cm-lineNumbers .cm-activeLineGutter": { backgroundColor: v("HighlightedBackground"), color: v("accentContrastText"), fontWeight: "800", clipPath: "polygon(0 0, calc(100% - var(--sp-slant)) 0, calc(100% - var(--sp-band)) 50%, calc(100% - var(--sp-slant)) 100%, 0.45em 100%, 0 calc(100% - 0.45em))" },
+  // The caret's line's number: a block in the accent in the mark's shape, the number heavy in the accent's text colour.
+  ".cm-lineNumbers .cm-activeLineGutter": { backgroundColor: v("HighlightedBackground"), color: v("accentContrastText"), fontWeight: "800", clipPath: "var(--sp-mark)" },
   "&.cm-focused .cm-matchingBracket": { color: v("MatchedBraceForeground"), backgroundColor: v("MatchedBraceBackground") },
   ".cm-searchMatch": { backgroundColor: v("accentTintStrong"), outline: `1px solid ${v("FindMatchBackground")}` },
   // the match the count says (3/5), where Enter goes on from: filled in the accent, the others only outlined

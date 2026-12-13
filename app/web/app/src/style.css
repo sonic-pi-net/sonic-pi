@@ -1941,8 +1941,14 @@ body.reduce-motion .cm-editor.sp-run-flash .cm-lineNumbers .cm-gutterElement, :h
 /* its tint beneath what is laid behind the code, as the caret line's is (editor.js's theme), and in its place there */
 .cm-sp-error-line { position: relative; }
 .cm-sp-error-line::before { content: "" !important; position: absolute; inset: 0; z-index: -10; pointer-events: none; background-color: color-mix(in srgb, var(--err-mark, var(--HighlightedBackground)) 13%, var(--Background)) !important; }
-/* the block's right edge an arrow into the line, inside the gutter's own padding (the code starts at its edge) */
-.cm-gutterElement.cm-sp-error-gutter { background: var(--err-mark, var(--HighlightedBackground)); color: var(--Background) !important; font-weight: 700; clip-path: polygon(0 0, calc(100% - 0.4em) 0, 100% 50%, calc(100% - 0.4em) 100%, 0 100%); }
+/* its number in the caret's line's shape (editor.js --sp-mark), outlined in the error's colour, the number in it: so a
+   line beside the caret's reads as a pair of the same mark, and only the line the caret is on is filled (Sam, 13 Dec
+   2026: a filled arrow of another shape and colour under the caret's block "don't seem to work well together"). On
+   the caret's own line the caret's block is drawn; the line's tint and the error's card say the error there. */
+.cm-gutterElement.cm-sp-error-gutter:not(.cm-activeLineGutter) { position: relative; z-index: 0; color: var(--err-mark, var(--HighlightedBackground)) !important; font-weight: 700; }
+.cm-gutterElement.cm-sp-error-gutter:not(.cm-activeLineGutter)::before, .cm-gutterElement.cm-sp-error-gutter:not(.cm-activeLineGutter)::after { content: ""; position: absolute; z-index: -1; pointer-events: none; }
+.cm-gutterElement.cm-sp-error-gutter:not(.cm-activeLineGutter)::before { inset: 0; background: var(--err-mark, var(--HighlightedBackground)); clip-path: var(--sp-mark); }
+.cm-gutterElement.cm-sp-error-gutter:not(.cm-activeLineGutter)::after { inset: 2px; background: var(--MarginBackground); clip-path: var(--sp-mark-in); }
 .cm-sp-error-span { text-decoration-line: underline; text-decoration-style: wavy; text-decoration-color: var(--err-mark, var(--HighlightedBackground)); text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
 .cm-sp-error-point, .cm-sp-error-caret { position: relative; }
 .cm-sp-error-caret { display: inline-block; width: 0; height: 1.1em; vertical-align: text-bottom; }
@@ -2591,9 +2597,10 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   /* the margin: the desktop's room around the line numbers (editor.js's theme) is a tenth of a phone's width */
   /* there is no room here for the slant after the number (a line's height wide, and the band): the caret's line's
      block has the app's small cut corners instead, at the same 45 degrees, and its beam starts with the code */
-  :host(#editor-mount) .cm-gutters { --sp-number-gap: 0.45em; --sp-slant: 0.4em; }
+  :host(#editor-mount) .cm-gutters { --sp-number-gap: 0.45em; --sp-slant: 0.4em;
+    --sp-mark: polygon(0 0, calc(100% - 0.45em) 0, 100% 0.45em, 100% 100%, 0.45em 100%, 0 calc(100% - 0.45em));
+    --sp-mark-in: polygon(0 0, calc(100% - 0.45em + 1.17px) 0, 100% calc(0.45em - 1.17px), 100% 100%, calc(0.45em - 1.17px) 100%, 0 calc(100% - 0.45em + 1.17px)); }
   :host(#editor-mount) .cm-lineNumbers .cm-gutterElement { padding-right: var(--sp-slant); }
-  :host(#editor-mount) .cm-lineNumbers .cm-activeLineGutter { clip-path: polygon(0 0, calc(100% - 0.45em) 0, 100% 0.45em, 100% 100%, 0.45em 100%, 0 calc(100% - 0.45em)); }
   /* where the error card would squeeze the code (the code keyboard up, a drawer open, the panels folded away), the
      one-line strip under the editor stands in for it */
   body:is(.kbd-open, .panel-open) #error-strip:not([hidden]) { display: flex; }

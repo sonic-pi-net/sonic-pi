@@ -1887,6 +1887,21 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     const errors = await page.locator("#error-pane").textContent();
     check("an error in a thread shows in the error pane with its line", /NoMethodError/.test(errors) && /line 2/.test(errors), errors.trim());
     check("the error's line is marked in the editor", (await page.locator("#editor-mount .cm-sp-error-line").count()) === 1);
+    // Its number the caret's line's mark (editor.js --sp-mark), outlined in the error's colour: the caret's block's own
+    // shape, its edge 2px of the error's colour round the gutter's ground, the number in that colour; the caret on
+    // another line, filled (Sam, 13 Dec 2026: an arrow of another shape under the caret's block did not go with it).
+    const errorMark = await page.evaluate(() => {
+      const view = window.sonicPi.editor.view;
+      view.dispatch({ selection: { anchor: 0 } });
+      const root = view.root, mark = root.querySelector(".cm-gutterElement.cm-sp-error-gutter"), caret = root.querySelector(".cm-lineNumbers .cm-activeLineGutter");
+      if (!mark || !caret || mark === caret) return null;
+      const css = getComputedStyle(mark), edge = getComputedStyle(mark, "::before"), inside = getComputedStyle(mark, "::after");
+      return { fill: css.backgroundColor, number: css.color, edge: edge.backgroundColor, shape: edge.clipPath, caretShape: getComputedStyle(caret).clipPath,
+        inset: inside.top, inside: inside.backgroundColor, ground: getComputedStyle(root.querySelector(".cm-gutters")).backgroundColor };
+    });
+    check("the error's line number is the caret's line's mark outlined in the error's colour: the caret's block's shape, a 2px edge round the gutter's ground, the number in the edge's colour",
+      !!errorMark && errorMark.fill === "rgba(0, 0, 0, 0)" && errorMark.edge === errorMark.number && errorMark.shape === errorMark.caretShape && errorMark.shape.startsWith("polygon")
+        && errorMark.inset === "2px" && errorMark.inside === errorMark.ground, JSON.stringify(errorMark));
     await page.click("#btn-stop");
     await page.waitForFunction(() => document.getElementById("status-jobs").textContent === "", null, { timeout: HANG }).catch(timedOut);
     check("Stop stops everything", (await page.locator("#status-jobs").textContent()) === "");
