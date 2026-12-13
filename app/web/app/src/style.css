@@ -752,8 +752,14 @@ body.kbd-open #info-card { bottom: var(--kbd-h, 250px); }   /* a site page's car
 #resume-overlay { z-index: 120; }   /* over everything, the other dialogs too: nothing sounds until it is answered */
 .resume-card { max-width: 340px; text-align: center; padding: 26px 24px 22px; }
 .resume-card p { margin: 0 0 18px; color: var(--softForeground, var(--Foreground)); }
-.resume-go { width: 100%; padding: 0.8em 1em; border: 0; border-radius: var(--r-m); background: var(--HighlightedBackground); color: var(--HighlightedForeground, #fff); font: 700 var(--t-lead, 1.15em) var(--prose-font); cursor: pointer; }
-.resume-go:hover, .resume-go:focus-visible { filter: brightness(1.1); outline: 2px solid var(--Foreground); outline-offset: 2px; }
+/* its button cut as the card is (.sc-dialog, .install-card below), drawn on a layer under it as the card is; its ring,
+   when hovered or focused, cut the same, 2px out from it as the ring was */
+.resume-go { position: relative; isolation: isolate; --cut: 9px; width: 100%; padding: 0.8em 1em; border: 0; border-radius: 0; background: none; color: var(--HighlightedForeground, #fff); font: 700 var(--t-lead, 1.15em) var(--prose-font); cursor: pointer; }
+.resume-go::before, .resume-go::after { content: ""; position: absolute; z-index: -1; box-sizing: border-box; clip-path: polygon(0 0, calc(100% - var(--c)) 0, 100% var(--c), 100% 100%, var(--c) 100%, 0 calc(100% - var(--c))); pointer-events: none; will-change: transform; }
+.resume-go::before { --c: var(--cut); inset: 0; background: var(--HighlightedBackground); }
+/* the ring: 4px out, its cut longer by 4px × (2 − √2) to stay parallel to the button's */
+.resume-go::after { --c: calc(var(--cut) + 2.343px); inset: -4px; border: 2px solid var(--ring, transparent); background-image: linear-gradient(225deg, var(--ring, transparent) calc(var(--c) * 0.7071 + 2px), transparent 0), linear-gradient(45deg, var(--ring, transparent) calc(var(--c) * 0.7071 + 2px), transparent 0); background-origin: border-box; }
+.resume-go:hover, .resume-go:focus-visible { filter: brightness(1.1); outline: none; --ring: var(--Foreground); }
 .resume-go:disabled { opacity: 0.6; cursor: progress; }
 /* the Info dialog: native's tabs across the top, a page beneath that scrolls */
 .install-card.info-dialog { display: flex; flex-direction: column; width: min(860px, 94vw); height: min(92vh, 760px); max-width: none; padding: 0; overflow: hidden; }   /* one size whichever page is showing (a page scrolls in it), so the tabs never move under the pointer */
@@ -826,7 +832,7 @@ body.kbd-open #info-card { bottom: var(--kbd-h, 250px); }   /* a site page's car
 .info-page .info-names li { break-inside: avoid; margin: 0; padding: 0 0 6px; }   /* the room below only, so every column's first name lines up */
 .info-join { max-width: 260px; margin: 0 auto 8px; }
 @media (max-width: 600px) { .info-panels { grid-template-columns: 1fr; } .info-versions { grid-template-columns: 1fr; gap: 8px; } .info-lockup { align-items: flex-start; } }
-.install-card { max-width: 420px; padding: 22px 24px 16px; border-radius: var(--r-m); color: var(--Foreground); font: var(--t-ui)/1.5 var(--prose-font); }
+.install-card { max-width: 420px; padding: 22px 24px 16px; color: var(--Foreground); font: var(--t-ui)/1.5 var(--prose-font); }
 .install-card h3 { margin: 0 0 10px; color: var(--HighlightedBackground); font: 700 var(--t-heading) var(--prose-font); }
 .install-card ol { padding-left: 1.4em; }
 .install-card li { margin: 6px 0; }
@@ -867,19 +873,49 @@ body.focus-mode #main { grid-template-columns: 1fr 0 0 !important; grid-template
   -webkit-backdrop-filter: blur(7px) saturate(0.8);
 }
 /* A dialog over the page (the shortcuts, Info, the iPad's install card, the resume card): a surface a step lighter
- * than the page it covers, an edge that shows and a shadow, so it stands off the frosted page as a window */
+ * than the page it covers, an edge that shows and a shadow, so it stands off the frosted page as a window. Two corners
+ * cut off, as the app's chosen things are (the theme menu, SET and JAM). The surface is a layer under its contents
+ * and the edge a layer over them, so a sticky heading's background runs under the edge and the dialog's own clipping
+ * (overflow: hidden) keeps it; each cut to shape, on its own layer so Chrome draws a cut edge as wide as the rest, the
+ * edge drawn on across each cut. The shadow is a drop shadow, which follows the cut, where a box's shadow would be cut
+ * away with it (Sam, 13 Dec 2026) */
 .sc-dialog, .install-card {
   --dialog-surface: color-mix(in srgb, var(--PaneBackground) 89%, var(--Foreground) 11%);
-  border: 1px solid color-mix(in srgb, var(--WindowBorder) 45%, var(--Foreground) 55%);
-  background: var(--dialog-surface);
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.6);
+  --edge: color-mix(in srgb, var(--WindowBorder) 45%, var(--Foreground) 55%);
+  --cut: 12px;
+  position: relative;
+  isolation: isolate;
+  border: none;
+  border-radius: 0;
+  background: none;
+  filter: drop-shadow(0 28px 40px rgba(0, 0, 0, 0.6));
+}
+.sc-dialog::before, .install-card::before, .sc-dialog::after, .install-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  /* a pixel past each straight side, each cut where it was: cut on the side itself, Chrome trimmed a pixel off the
+     edge where the dialog sits at a fraction of a pixel (an install card at y .25 drew its bottom half as thick) */
+  clip-path: polygon(-1px -1px, calc(100% - var(--cut) - 1px) -1px, calc(100% + 1px) calc(var(--cut) + 1px), calc(100% + 1px) calc(100% + 1px), calc(var(--cut) + 1px) calc(100% + 1px), -1px calc(100% - var(--cut) - 1px));
+  pointer-events: none;
+  will-change: transform;
+}
+.sc-dialog::before, .install-card::before { z-index: -1; background: var(--dialog-surface); }
+.sc-dialog::after, .install-card::after {
+  z-index: 2;   /* over the shortcuts' sticky headings (.sc-group, 1) */
+  border: 1px solid var(--edge);
+  background-image: linear-gradient(225deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0), linear-gradient(45deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0);
+  background-position: top right, bottom left;
+  background-size: calc(var(--cut) + 3px) calc(var(--cut) + 3px);
+  background-repeat: no-repeat;
+  background-origin: border-box;
 }
 .sc-dialog {
   width: min(1060px, 100%);
   height: min(82vh, 880px);
   display: flex;
   flex-direction: column;
-  border-radius: var(--r-m);
   color: var(--Foreground);
   font: var(--t-small)/1.5 var(--prose-font);
   overflow: hidden;
@@ -995,7 +1031,7 @@ body.focus-mode #main { grid-template-columns: 1fr 0 0 !important; grid-template
 .sc-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 22px; border-top: 1px solid var(--WindowBorder); }
 @media (max-width: 760px) {
   .sc-overlay { padding: 0; }
-  .sc-dialog { height: 100%; border-radius: 0; }
+  .sc-dialog { height: 100%; --cut: 0px; filter: none; }   /* the whole screen: no corners to cut, nothing for a shadow to fall on */
   .sc-head { flex-wrap: wrap; gap: 10px; }
   .sc-foot-note { display: none; }
 }
