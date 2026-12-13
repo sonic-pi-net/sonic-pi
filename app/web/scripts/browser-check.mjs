@@ -1747,6 +1747,19 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // a list that is all notes gets native's NotePiano: one keyboard under the rows, in the popup itself, not in a row's detail pane
     await page.waitForSelector(".cm-tooltip-autocomplete .sp-cpiano .sp-piano", { timeout: HANG }).catch(timedOut);
     check("play offers notes with a piano", (await page.locator(".cm-tooltip-autocomplete .sp-cpiano .sp-piano").count()) === 1);
+    // and the chosen note has docs of its own: written on the grand staff (both staves, both clefs, the note), its
+    // frequency (A4 440 Hz) and a wave, its key lit on a piano's 88; the keyboard to play it still the list's alone
+    await page.waitForSelector(".cm-tooltip-autocomplete .cm-completionInfo .sp-staff", { state: "attached", timeout: HANG }).catch(timedOut);
+    const noteDocs = await page.evaluate(() => {
+      const tip = window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete"), info = tip?.querySelector(".cm-completionInfo");
+      const row = tip?.querySelector("li[aria-selected]"), num = Number(/\b(\d+)\b/.exec(row?.textContent ?? "")?.[1]);
+      return { num, lines: info?.querySelectorAll(".sp-staff .sp-staff-line:not(.sp-staff-ledger)").length ?? 0, clefs: info?.querySelectorAll(".sp-staff-clef").length ?? 0, notes: info?.querySelectorAll(".sp-staff-note").length ?? 0,
+        hz: info?.querySelector(".sp-hz-says b")?.textContent ?? null, wave: !!info?.querySelector(".sp-hz-wave path"), keys: info?.querySelectorAll(".sp-range-key").length ?? 0, lit: info?.querySelectorAll(".sp-range-key.lit").length ?? 0,
+        pianos: tip?.querySelectorAll(".sp-piano").length ?? 0 };
+    });
+    check("the chosen note's docs: the note on the grand staff, its frequency and a wave, its key on a piano's 88, and still one keyboard to play",
+      noteDocs.num >= 0 && noteDocs.lines === 11 && noteDocs.clefs === 2 && noteDocs.notes >= 1 && noteDocs.hz === (440 * 2 ** ((noteDocs.num - 69) / 12)).toFixed(2) && noteDocs.wave && noteDocs.keys === 88 && noteDocs.lit === (noteDocs.num >= 21 && noteDocs.num <= 108 ? 1 : 0) && noteDocs.pianos === 1,
+      JSON.stringify(noteDocs));
     await page.keyboard.press("Escape");
     // a number typed: the notes whose number begins with it, low to high (not 45, 65 or :c5, which have a 5 elsewhere)
     await setCode("");

@@ -2334,6 +2334,23 @@ li[aria-selected] .sp-kind-icon.k-clock, li.sp-ac-point .sp-kind-icon.k-clock { 
 /* a label in the docs (what a makam's steps count, what a note's pictures are): the dials' (a ship's console's:
    small, uppercase, spaced) */
 .sp-docs-label { margin: 8px 0 3px; font: 600 var(--t-label)/1.2 var(--code-font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--mutedForeground); }
+/* A note's docs: written on the grand staff (its lines and clefs in the muted ink, the note in the accent), its
+   frequency in the code face with a wave in the accent, its key lit on a piano's 88, each under its label
+   (.sp-docs-label). Each picture 300px wide at most, its own size in the roomy docs. */
+.sp-note-figure { color: var(--HighlightedBackground); }
+.sp-staff, .sp-hz-wave, .sp-range { display: block; width: 100%; max-width: 300px; height: auto; overflow: visible; }
+.sp-staff-line { stroke: var(--mutedForeground); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.sp-staff-clef { fill: color-mix(in srgb, var(--Foreground) 75%, var(--Background)); }
+.sp-staff-note { fill: currentColor; }
+.sp-staff-ottava { fill: var(--mutedForeground); font: italic var(--t-small) var(--prose-font); }
+.sp-hz-says { margin-bottom: 2px; font: var(--t-small) var(--code-font); color: var(--mutedForeground); }
+.sp-hz-says b { font: 700 var(--t-lead) var(--code-font); color: var(--Foreground); }
+.sp-hz-wave { height: 24px; }
+.sp-hz-wave path { fill: none; stroke: currentColor; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.sp-range-key { fill: var(--keyWhite); stroke: var(--keyWhiteEdge); stroke-width: 0.6px; }   /* edged as the keyboard's white keys are */
+.sp-range-key.black { fill: var(--keyBlack); stroke: none; }
+.sp-range-key.lit { fill: currentColor; stroke: none; }
+.sp-range-c { fill: var(--mutedForeground); font: var(--t-label) var(--code-font); }
 
 .cm-completionInfo .sp-cinfo-doc { font: var(--t-ui)/1.6 var(--prose-font); color: var(--Foreground); background: none; }
 .cm-completionInfo .sp-cinfo-doc p { margin: 4px 0 10px; }
@@ -2350,6 +2367,7 @@ li[aria-selected] .sp-kind-icon.k-clock, li.sp-ac-point .sp-kind-icon.k-clock { 
    fading out at its end when long; the words fading out at the pane's foot, where they scroll; no scrollbar strips. */
 .cm-editor[data-ac="roomy"] .cm-tooltip.cm-tooltip-autocomplete:has(> ul > li:nth-child(3)) { min-height: min(240px, calc(var(--ac-rows, 8) * (var(--editor-font-size, 18px) * 1.3 + 10px))); }   /* but a list of a row or two: its docs go under it (cm.js positionInfo) */
 .cm-editor[data-ac="roomy"]:not([data-ac-sized]) .cm-tooltip.cm-tooltip-autocomplete:has(> ul > li:nth-child(3)):has(> ul > li:is(.sp-opt-scale, .sp-opt-chord)) { min-height: min(340px, calc(var(--ac-rows, 8) * (var(--editor-font-size, 18px) * 1.3 + 10px))); }   /* a scale's or chord's docs: its clock, stair and keyboard (cm.js detailFor) in view together, half the window at most still */
+.cm-editor[data-ac="roomy"]:not([data-ac-sized]) .cm-tooltip.cm-tooltip-autocomplete:has(> ul > li:nth-child(3)):has(> ul > li.sp-opt-note) { min-height: min(360px, 50vh); }   /* a note's docs: its staff, frequency and 88 keys in view together, the docs no taller than half the window (cm.js positionInfo) */
 .cm-editor[data-ac="roomy"] .cm-tooltip.cm-tooltip-autocomplete > ul { min-width: 0; max-height: calc(var(--ac-rows, 8) * (1.3em + 10px)); scrollbar-width: none; }
 .cm-editor[data-ac="roomy"] .cm-tooltip.cm-tooltip-autocomplete > ul::-webkit-scrollbar, .cm-editor[data-ac="roomy"] .sp-cinfo-scroll::-webkit-scrollbar { display: none; }
 .cm-editor[data-ac="roomy"] .cm-tooltip.cm-tooltip-autocomplete > ul > li { padding-right: 20px; }
@@ -2398,7 +2416,7 @@ li[aria-selected] .sp-kind-icon.k-clock, li.sp-ac-point .sp-kind-icon.k-clock { 
 .cm-editor[data-ac="small"] .sp-cinfo-inline .sp-cinfo-actions .sp-mini-btn { padding: 1px 8px; border-width: 1.5px; font-size: var(--t-label); }
 /* and in the list's place when Docs is chosen */
 .cm-editor[data-ac="small"] .cm-tooltip.cm-tooltip-autocomplete.sp-ac-docs { width: var(--ac-box-w, 236px); height: var(--ac-box-h, auto) !important; }
-.cm-editor[data-ac="small"] .cm-tooltip.cm-tooltip-autocomplete.sp-ac-docs > ul { display: none; }
+.cm-editor[data-ac="small"] .cm-tooltip.cm-tooltip-autocomplete.sp-ac-docs > :is(ul, .sp-cpiano) { display: none; }   /* the list and a note list's keyboard: List brings both back */
 .cm-editor[data-ac="small"] .cm-tooltip-autocomplete.sp-ac-docs > .cm-tooltip.cm-completionInfo.sp-cinfo-inline { display: flex; flex: 1 1 0; min-height: 0; border-top: none !important; }
 .cm-editor[data-ac="small"] .sp-ac-docs .sp-cinfo-scroll { padding: 10px 12px; scrollbar-width: none; }
 .cm-editor[data-ac="small"] .sp-ac-docs .sp-cinfo-title { display: none; }   /* the foot says it */

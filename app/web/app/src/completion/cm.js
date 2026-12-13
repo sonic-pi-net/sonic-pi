@@ -15,7 +15,7 @@ import { synthAt } from "./api.js";
 import { renderCode } from "../highlight.js";
 
 import { piano, noteName, BLACK } from "../ui/piano.js";   // the one keyboard, swept as well as pressed
-import { pitchClock, stepPattern } from "../ui/theory.js";
+import { pitchClock, stepPattern, grandStaff, frequencyWave, pianoRange } from "../ui/theory.js";
 import { icon } from "../icons.js";
 export { piano, noteName };
 
@@ -178,8 +178,12 @@ function detailFor(it, hooks) {
     const notes = it.intervals.map((i) => tonic + i);
     root.appendChild(piano({ from: tonic - (tonic % 12), to: Math.max(tonic - (tonic % 12) + 23, Math.max(...notes) + (11 - (Math.max(...notes) % 12))), lit: new Set(notes), root: tonic, onKey: (n) => hooks.playNote?.(n) }));
   } else if (it.kind === "note") {
-    const base = it.note - (it.note % 12);
-    root.appendChild(piano({ from: base - 12, to: base + 23, lit: new Set([it.note]), root: it.note, onKey: (n) => hooks.playNote?.(n) }));
+    // a note's pictures (ui/theory.js): written on the grand staff as its name spells it (a number's as its row names
+    // it), its frequency and wave, its place on a piano; the keyboard to play it is the list's own (notePiano)
+    const figure = el("div", "sp-note-figure"), staff = grandStaff((it.text.startsWith(":") ? it.text : it.summary).slice(1));
+    if (staff) figure.append(staff);
+    figure.append(el("div", "sp-docs-label", "Frequency"), frequencyWave(it.note), el("div", "sp-docs-label", "On a piano"), pianoRange(it.note));
+    root.appendChild(figure);
   } else if ((it.kind === "chord" || it.kind === "scale") && it.intervals) {
     const tonic = it.note ?? 60;
     const notes = it.intervals.map((i) => tonic + i);
@@ -529,7 +533,7 @@ const popupShape = ViewPlugin.fromClass(class {
     }
     const chosen = selectedCompletion(view.state), title = this.foot.firstChild, says = chosen?.data ? titleFor(chosen.data) : "";
     if (title.textContent !== says) title.textContent = says;
-    const none = !chosen?.info;   // a plain note has no docs of its own: nothing for Docs to show
+    const none = !chosen?.info;   // a word with no docs of its own: nothing for Docs to show
     if (this.foot.lastChild.hasAttribute("data-off") !== none) this.foot.lastChild.toggleAttribute("data-off", none);
     if (none && this.docs) this.show(false, false);
   }
@@ -615,7 +619,7 @@ export function completionExtensions(api, hooks = {}) {
     detail: it.kind === "note" || it.kind === "optval" ? it.summary : "",
     type: it.kind,
     data: it,
-    info: it.kind === "note" && !it.intervals ? undefined : () => detailFor(it, hooks),   // a plain note's keyboard is the list's own (notePiano)
+    info: () => detailFor(it, hooks),
     apply: (view, _completion, from, to) => {
       const chain = it.kind === "opt" || (it.kind === "fn" && it.text.endsWith(":"));
       const insert = chain ? `${it.text} ` : it.text;

@@ -544,5 +544,25 @@
         "file": "app/web/runtime/mruby/mrbgems/mruby-compiler/LICENSE"
       }
     ]
+  },
+  {
+    "part": "web",
+    "name": "Bravura",
+    "version": "1.482",
+    "licence": "OFL-1.1",
+    "copyright": [
+      "Copyright © 2026, Steinberg Media Technologies GmbH (http://www.steinberg.net/), with Reserved Font Name \"Bravura\"."
+    ],
+    "copies": [
+      "web",
+      "plugin:macOS",
+      "plugin:Windows"
+    ],
+    "texts": [
+      {
+        "id": "OFL-1.1",
+        "file": "app/licence-page/licences/bravura-OFL.txt"
+      }
+    ]
   }
 ]

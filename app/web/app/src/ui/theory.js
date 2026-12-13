@@ -2,7 +2,11 @@
 // Two pictures of a scale or a chord from music theory, drawn from its intervals (the completion data's
 // scaleIntervals, chordIntervals): the pitch-class clock and the step pattern. The completion list draws the clock as a
 // scale's or chord's badge, and its docs lead with the clock, the step pattern beside it and the keyboard under them
-// (completion/cm.js detailFor; Sam, 13 Dec 2026: "clock as focus, and keyboard matching our new style").
+// (completion/cm.js detailFor; Sam, 13 Dec 2026: "clock as focus, and keyboard matching our new style"). And a note's
+// three: written on the grand staff, its frequency and a wave as long as its period, its place on a piano's 88 keys,
+// which the note list's docs show (Sam, same day, "perfect").
+
+import { G_CLEF, F_CLEF, NOTEHEAD, SHARP, FLAT } from "./bravura.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const svg = (tag, attrs = {}, cls) => {
@@ -161,4 +165,78 @@ export function stepPattern(intervals, { width = 200, height = 120 } = {}) {
     }
   });
   return stair;
+}
+
+// A glyph of Bravura's (ui/bravura.js) placed with its origin at x, y, a staff space `space` px
+const glyph = (g, x, y, space, cls) => svg("path", { d: g.d, transform: `translate(${fix(x)} ${fix(y)}) scale(${space})` }, cls);
+
+/** The note named `name` (Sonic Pi's: "e2", "cs4", "bb3", "cb3") written on the grand staff: the treble staff for
+ * middle C and up, the bass staff below it, ledger lines out to it, its sharp or flat as its name spells it, so C♭3 is
+ * on C3's line with a flat. A note further out than two ledger lines past C6 or below C2 is written an octave or more
+ * nearer, with 8va, 15ma over it (or 8vb, 15mb under it) as printed music marks it. Null for a name it cannot read. */
+export function grandStaff(name, { width = 300, space = 7 } = {}) {
+  const m = /^([a-g])([sb]?)(-?\d+)$/.exec(name);
+  if (!m) return null;
+  const g = space, step0 = "cdefgab".indexOf(m[1]) + 7 * Number(m[3]), treble = step0 >= 28;   // a staff position: C0 0, C4 28
+  // octaves written nearer: on the treble staff to two ledger lines over it (C6), on the bass to two under it (C2)
+  let shift = 0;
+  if (treble) while (step0 - 7 * shift > 42 && shift < 3) shift++;
+  else while (step0 + 7 * shift < 14 && shift < 3) shift++;
+  const step = treble ? step0 - 7 * shift : step0 + 7 * shift;
+  // room over the staves for two ledger lines and an 8va over them; under, for two, and an 8vb only when there is one
+  const lines = { top: 4.5 * g }, height = lines.top + 12 * g + (shift && !treble ? 4.5 : 2.5) * g;
+  const bottom = treble ? lines.top + 4 * g : lines.top + 12 * g, base = treble ? 30 : 18;   // the staff's bottom line: E4, G2
+  const at = (s) => bottom - ((s - base) * g) / 2;
+  const out = svg("svg", { viewBox: `0 0 ${width} ${height}`, "aria-hidden": "true" }, "sp-staff");
+  for (const b of [lines.top + 4 * g, lines.top + 12 * g]) for (let i = 0; i < 5; i++) out.append(svg("line", { x1: 0, x2: width, y1: b - i * g, y2: b - i * g }, "sp-staff-line"));
+  out.append(svg("line", { x1: 0, x2: 0, y1: lines.top, y2: lines.top + 12 * g }, "sp-staff-line"));   // the system's line, joining the two
+  out.append(glyph(G_CLEF, g * 0.6, lines.top + 3 * g, g, "sp-staff-clef"), glyph(F_CLEF, g * 0.6, lines.top + 9 * g, g, "sp-staff-clef"));   // on G4's line, on F3's
+  const x = width * 0.58, head = NOTEHEAD.box.x2 * g, y = at(step), ledger = (s) => out.append(svg("line", { x1: fix(x - g * 0.45), x2: fix(x + head + g * 0.45), y1: fix(at(s)), y2: fix(at(s)) }, "sp-staff-line sp-staff-ledger"));
+  if (treble) { for (let s = 28; s >= step; s -= 2) ledger(s); for (let s = 40; s <= step; s += 2) ledger(s); }
+  else { for (let s = 16; s >= step; s -= 2) ledger(s); }
+  const acc = m[2] === "s" ? SHARP : m[2] === "b" ? FLAT : null;
+  if (acc) out.append(glyph(acc, x - g * 0.3 - acc.box.x2 * g, y, g, "sp-staff-note"));
+  out.append(glyph(NOTEHEAD, x, y, g, "sp-staff-note"));
+  if (shift) {
+    // the sign starts where the note does, clear of its sharp or flat, as printed music writes it
+    const mark = treble ? svg("text", { x: fix(x), y: fix(Math.min(y, lines.top) - 0.9 * g) }, "sp-staff-ottava")
+      : svg("text", { x: fix(x), y: fix(Math.max(y, lines.top + 12 * g) + 0.9 * g), "dominant-baseline": "hanging" }, "sp-staff-ottava");
+    mark.textContent = `${[8, 15, 22][shift - 1]}${treble ? (shift === 1 ? "va" : "ma") : (shift === 1 ? "vb" : "mb")}`;
+    out.append(mark);
+  }
+  return out;
+}
+
+/** A note's frequency (A4 440 Hz, equal temperament, as Sonic Pi's midi_to_hz) and a wave as long as its period: each
+ * octave up halves it, so E2's is about two and a half across the width and E5's twelve. */
+export function frequencyWave(note, { width = 300, height = 24 } = {}) {
+  const box = document.createElement("div");
+  box.className = "sp-hz";
+  const hz = 440 * 2 ** ((note - 69) / 12), says = document.createElement("div");
+  says.className = "sp-hz-says";
+  const num = document.createElement("b");
+  num.textContent = hz.toFixed(2);
+  says.append(num, " Hz");
+  const period = Math.max(6, 40 * 2 ** ((60 - note) / 12));   // at least 6px: a high note's wave a dense band, not noise
+  let d = `M0 ${height / 2}`;
+  for (let x = 1; x <= width; x++) d += ` L${x} ${fix(height / 2 - (height / 2 - 3) * Math.sin((2 * Math.PI * x) / period))}`;
+  const wave = svg("svg", { viewBox: `0 0 ${width} ${height}`, preserveAspectRatio: "none", "aria-hidden": "true" }, "sp-hz-wave");
+  wave.append(svg("path", { d }));
+  box.append(says, wave);
+  return box;
+}
+
+/** A piano's 88 keys, A0 to C8, each C named under it and the note lit: where it is in the whole range. */
+export function pianoRange(note, { width = 300, height = 16 } = {}) {
+  const kw = width / 88, out = svg("svg", { viewBox: `0 0 ${width} ${height + 15}`, "aria-hidden": "true" }, "sp-range");
+  for (let k = 21; k <= 108; k++) {
+    const i = k - 21, black = [1, 3, 6, 8, 10].includes(k % 12);
+    out.append(svg("rect", { x: fix(i * kw), y: 0, width: fix(kw - 0.6), height: black ? fix(height * 0.6) : height }, `sp-range-key${black ? " black" : ""}${k === note ? " lit" : ""}`));
+    if (k % 12 === 0 && k < 108) {
+      const c = svg("text", { x: fix(i * kw), y: height + 12 }, "sp-range-c");
+      c.textContent = `C${k / 12 - 1}`;
+      out.append(c);
+    }
+  }
+  return out;
 }
