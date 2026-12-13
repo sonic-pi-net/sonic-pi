@@ -954,7 +954,7 @@ const editorPrefs = { autoIndent: store.get("sp-auto-indent-on-run", true) };
 // native's flash settings: the code a sound came from washed as it plays, a dot by its number, and how strongly the
 // wash lies (settingswidget.cpp; flash.js)
 const flashPrefs = { code: store.get("sp-flash-code", true), gutter: store.get("sp-flash-gutter", true), rings: store.get("sp-flash-glow-code", false),   /* off unless asked for: Sam, 12 Dec 2026 (the earlier key, sp-flash-rings, came on by default and is left behind) */ run: store.get("sp-flash-run", true), brightness: store.get("sp-flash-brightness", FLASH_BRIGHTNESS), fade: store.get("sp-flash-fade", FLASH_FADE.ms),
-  border: store.get("sp-flash-run-border", true), glow: store.get("sp-flash-run-glow", false),
+  bright: store.get("sp-flash-run-bright", true), border: store.get("sp-flash-run-border", true), glow: store.get("sp-flash-run-glow", false),
   look: store.get("sp-flash-look", true),
   lookTrail: store.get("sp-flash-look-trail", LOOK_TRAIL.ms),   // List element trail: how long the element a list's light leaves takes to fade out, ms
   lookInvert: store.get("sp-flash-look-invert", false),   // Invert list elements: a lit element in the text's colour with the ground's letters, not a box round it
@@ -963,8 +963,6 @@ theme.setFlashBrightness(flashPrefs.brightness);
 editor.setFlashFade(flashPrefs.fade);
 editor.setRunFlash(flashPrefs);
 const applyFlashStyle = () => $("editor-mount").classList.toggle("flash-standard", flashPrefs.style === "standard");   // how each style looks is the stylesheet's
-// TRIAL (12 Dec 2026): ?runwash=accent, Run's wash in the accent, not the text's grey (style.css .sp-kick-shape)
-if (new URLSearchParams(location.search).get("runwash") === "accent") $("editor-mount").classList.add("run-wash-accent");
 applyFlashStyle();
 editor.setLookTrail(flashPrefs.lookTrail);
 theme.onChange(() => editor.lookColoursChanged());   // an inverted list element's ground is the colour it is written in
@@ -977,7 +975,7 @@ setSpeakTransport(a11yPrefs.speakTransport);
 const reduceMotionMedia = window.matchMedia("(prefers-reduced-motion: reduce)");
 const motionPrefs = { reduce: store.get("sp-reduce-motion", null) ?? reduceMotionMedia.matches };
 // Run's flash on a card's code (ui/card.js kick), as on the editor's: its look (run-kick.js), none under Reduce animations
-const cardRunFlash = () => (motionPrefs.reduce || !flashPrefs.run ? null : { border: flashPrefs.border, glow: flashPrefs.glow, plain: flashPrefs.style === "clockwork" });   // Flash code on run, off: none
+const cardRunFlash = () => (motionPrefs.reduce || !flashPrefs.run ? null : { border: flashPrefs.border, glow: flashPrefs.glow, plain: !flashPrefs.bright });   // Flash code on run, off: none
 // stills the scope (native's reduce_motion leaves it paused) and the run and line flashes; style.css stops the rest
 function setReduceMotion(on, chosen = false) {
   motionPrefs.reduce = on;
@@ -3449,7 +3447,7 @@ function buildPrefs() {
   // the inverting is the lit element's look, so it has nothing to do without one
   const lookParts = () => { lookRow.firstChild.disabled = !flashPrefs.code; invertRow.firstChild.disabled = !flashPrefs.code || !flashPrefs.look; };
   lookParts();
-  // Clockwork or Standard: how a line looks as it flashes, and Run's flash with it
+  // Clockwork or Standard: how a line looks as it flashes (Run's flash has its own preferences, below)
   const styleRow = el("div", "pref-row");
   styleRow.title = "How code looks as it flashes";
   styleRow.append(el("span", "", "Flash style"), segmented([
@@ -3466,13 +3464,15 @@ function buildPrefs() {
   box.appendChild(slider("Flash brightness", { min: 5, max: 100, value: flashPrefs.brightness, format: (v) => `${v}%`, tip: "Drag or scroll to change how bright the code flash is.", onInput: (v) => { flashPrefs.brightness = v; store.set("sp-flash-brightness", v); theme.setFlashBrightness(v); } }));
   box.appendChild(slider("Flash fade", { min: FLASH_FADE.least, max: FLASH_FADE.most, step: FLASH_FADE.step, value: flashPrefs.fade, format: (v) => `${v} ms`, tip: "Drag or scroll to change how long the code flash takes to fade.", onInput: (v) => { flashPrefs.fade = v; store.set("sp-flash-fade", v); editor.setFlashFade(v); } }));
   // the glow is the border's, so it has nothing to do without one
-  // the border and its glow are the run flash's, so they have nothing to do without it
-  // (and both are the Standard style's: Clockwork's run flash is a dashed outline, as its lit lines are)
-  const runParts = () => { const plain = flashPrefs.style === "standard"; borderRow.firstChild.disabled = !flashPrefs.run || !plain; glowRow.firstChild.disabled = !flashPrefs.run || !flashPrefs.border || !plain; };
+  // brightness, the border and its glow are the run flash's, so they have nothing to do without it; the border and
+  // its glow are the bright flash's
+  const runParts = () => { brightRow.firstChild.disabled = !flashPrefs.run; borderRow.firstChild.disabled = !flashPrefs.run || !flashPrefs.bright; glowRow.firstChild.disabled = !flashPrefs.run || !flashPrefs.bright || !flashPrefs.border; };
   box.appendChild(toggle("Flash code on run", flashPrefs.run, (on) => { flashPrefs.run = on; store.set("sp-flash-run", on); runParts(); }, "When enabled, the code you run flashes.", "pref-flash-run"));
   const glowRow = toggle("Flash glow on run", flashPrefs.glow, (on) => { flashPrefs.glow = on; store.set("sp-flash-run-glow", on); editor.setRunFlash(flashPrefs); }, "When enabled, the border round the code you run glows.", "pref-flash-glow");
+  const brightRow = toggle("Bright flash on run", flashPrefs.bright, (on) => { flashPrefs.bright = on; store.set("sp-flash-run-bright", on); editor.setRunFlash(flashPrefs); runParts(); }, "When enabled, the code you run flashes brightly in the theme's accent colour: a big cue for an audience. When disabled, it flashes softly in the text's colour.", "pref-flash-bright");
   const borderRow = toggle("Flash border on run", flashPrefs.border, (on) => { flashPrefs.border = on; store.set("sp-flash-run-border", on); editor.setRunFlash(flashPrefs); runParts(); }, "When enabled, a border flashes round the code you run.", "pref-flash-border");
   runParts();
+  box.appendChild(brightRow);
   box.appendChild(borderRow);
   box.appendChild(glowRow);
 

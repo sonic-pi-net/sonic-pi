@@ -16,8 +16,9 @@ export const KICK_MS = 600;   // the flash's length; style.css's sp-ink, the let
 const FADE = [{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }];   // held a moment, then fading
 const NS = "http://www.w3.org/2000/svg";
 
-// A flash's look, as the preferences have it: { border, glow, plain }. border: the shape outlined; glow: the outline
-// glowing; plain: the Clockwork style's, a fill in the text's own colour with no edge, the letters left as they are.
+// A flash's look, as the preferences have it, in either Flash style: { border, glow, plain }. border: the shape
+// outlined; glow: the outline glowing; plain: Bright flash on run, off: a fill in the text's own colour with no edge,
+// the letters left as they are.
 
 /**
  * The flash for lines' code, to lay behind it, fading from `at` (performance.now()): an <svg>, or null for no code.

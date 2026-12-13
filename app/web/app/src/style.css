@@ -1926,24 +1926,17 @@ body.reduce-motion .cm-editor.sp-run-flash .cm-lineNumbers .cm-gutterElement, :h
 .sp-kick-shape { position: absolute; pointer-events: none; opacity: 0; overflow: visible; }
 .sp-kick-shape path { fill: var(--kickWash); stroke: none; }
 .sp-kick-border path { stroke: var(--HighlightedBackground); stroke-width: 3px; stroke-linejoin: miter; }
-/* Flash style, Clockwork: Run's flash is a fill behind all the code that ran, in the text's own colour (the accent is
-   a sound's, the keyword colour a live loop's), under the lit lines' shapes, with no edge of its own: its outline
-   stands closer to the code than a lit shape's (kick-shape.js PAD_X, flash-fade.js PAD_X), so drawn it ran beside
-   every lit border, a few px off, as a second one (Sam, 12 Dec 2026). Flash border on run and Flash glow on run are
-   the Standard style's. */
-:host(#editor-mount:not(.flash-standard)) .sp-kick-shape { filter: none; }
-:host(#editor-mount:not(.flash-standard)) .sp-kick-shape path, .sp-kick-plain path { fill: color-mix(in srgb, var(--WindowForeground) 16%, transparent); stroke: none; }   /* .sp-kick-plain: a card's, in that style (run-kick.js) */
-/* TRIAL (main.js ?runwash=accent): Run's wash as the Standard style's, bright, and its letters as that style's (sp-ink, below) */
-:host(#editor-mount.run-wash-accent:not(.flash-standard)) .sp-kick-shape path { fill: var(--kickWash); stroke: var(--HighlightedBackground); stroke-width: 3px; stroke-linejoin: miter; }   /* with plugin 1.2's outline round it (Flash border on run) */
-:host(#editor-mount.run-wash-accent) .cm-editor.sp-run-flash :is(.cm-line, .cm-line span) { animation: sp-ink 600ms; }
-:host(#editor-mount.run-wash-accent) .cm-editor { --run-ink: var(--HighlightedBackground); }   /* the lit shapes' edges on Run go pink with it (editor.js runEdge) */
+/* Bright flash on run, off: Run's flash is a soft fill behind all the code that ran, in the text's own colour (the
+   accent is a sound's, the keyword colour a live loop's), with no edge of its own and the letters left as they are
+   (run-kick.js plain) */
+.sp-kick-plain path { fill: color-mix(in srgb, var(--WindowForeground) 16%, transparent); stroke: none; }
 /* the caret's line's band is drawn over Run's wash (the line's own background, over every layer under the code): on
    Run it steps aside, so the wash shows on that line as on the rest */
 .cm-editor.sp-run-flash .cm-activeLine { background-color: transparent; }
 /* and on Run every lit shape's edge goes to that same colour with it, then eases back to its own (flash-fade.js runEdge) */
 .sp-kick-glow { filter: drop-shadow(0 0 4px var(--HighlightedBackground)) drop-shadow(0 0 10px color-mix(in srgb, var(--HighlightedBackground) 60%, transparent)); }
 @keyframes sp-ink { 0%, 30% { color: var(--kick); animation-timing-function: step-start; } }
-:host(#editor-mount.flash-standard) .cm-editor.sp-run-flash :is(.cm-line, .cm-line span), .sp-kick-ink :is(.cm-line, .cm-line span) { animation: sp-ink 600ms; }   /* the letters read on Run's wash: the Standard style's, and a card's (Clockwork's Run has no wash to read on) */
+.cm-editor.sp-run-flash.sp-run-ink :is(.cm-line, .cm-line span), .sp-kick-ink :is(.cm-line, .cm-line span) { animation: sp-ink 600ms; }   /* the letters read on Run's bright wash: the editor's and a card's */
 /* the error's line as native marks it, in the error's colour (main.js showError sets --err-mark: a syntax error blue,
    one while running pink): the line number a block with an arrow into the line, the line tinted, and on it a zigzag
    under a word or a ^ beneath a single character or a point */

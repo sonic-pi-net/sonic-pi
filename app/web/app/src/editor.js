@@ -863,7 +863,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
   // each lit line's wash and dot, fading after its sound (flash-fade.js)
   let fadeMs = FLASH_FADE.ms;   // Flash fade: a hit's fade, from as it sounds to gone
   const fades = flashFade({ lit: (state) => state.field(flashField).lines, still, fadeMs: () => fadeMs, litLines });
-  let runFlash = { border: true, glow: false };   // Flash border on run, Flash glow on run
+  let runFlash = { border: true, glow: false, plain: false };   // Flash border on run, Flash glow on run, Bright flash on run (off: plain)
   const kicks = runKick({ active: (state) => state.field(kickField), look: () => runFlash, outlines: (view) => fades.outlines(view), changed: (u) => fades.shapesChanged(u) });   // Run's flash on the code (run-kick.js)
   // lines -> what lit each ("sound", "control", "midi", "osc", "block": its dot's colour)
   const lookLit = new Map();   // a light (a list's) -> the place it is on (lookAt)
@@ -1252,9 +1252,10 @@ export function createEditor(mount, { api, hooks, workspace }) {
      * again, however fast they come. How the shape looks is the Flash style's (style.css). */
     /** Run's flash on the code; `edges`, the Clockwork style's: every lit shape's edge flashes with it (flash-fade.js runEdge). */
     flash({ edges = false } = {}) {
-      if (edges) { const css = getComputedStyle(view.dom); fades.runEdge((css.getPropertyValue("--run-ink") || css.getPropertyValue("--WindowForeground")).trim()); }   // --run-ink: the trial's (style.css ?runwash)
+      if (edges) fades.runEdge(getComputedStyle(view.dom).getPropertyValue(runFlash.plain ? "--WindowForeground" : "--HighlightedBackground").trim());   // in Run's own colour (run-kick.js)
       clearTimeout(flashTimer);
       view.dom.classList.remove("sp-run-flash");
+      view.dom.classList.toggle("sp-run-ink", !runFlash.plain);   // the letters recoloured to read on a bright wash (style.css sp-ink)
       void view.dom.offsetWidth;
       view.dom.classList.add("sp-run-flash");
       kicks.start();
@@ -1332,7 +1333,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
     /** List element trail (main.js flashPrefs): how long the element a list's light leaves takes to fade out, in ms. */
     setLookTrail(ms) { const n = Number(ms); lookTrailMs = Number.isFinite(n) ? Math.min(LOOK_TRAIL.most, Math.max(LOOK_TRAIL.least, n)) : LOOK_TRAIL.ms; },
     /** Run's flash on the code (run-kick.js): with a border round it, and the border glowing. */
-    setRunFlash({ border, glow }) { runFlash = { border: !!border, glow: !!glow }; },
+    setRunFlash({ border, glow, bright = true }) { runFlash = { border: !!border, glow: !!glow, plain: !bright }; },
     /** The live loops with a scope stream, drawn after their header lines: [{ name, slot }] (./loopscope.js). */
     setLoopScopes(list) { view.dispatch({ effects: setLoopScopes.of(list) }); },
     /** The buffer's lines with a thread held on a sync: [{line, key, who}]. */

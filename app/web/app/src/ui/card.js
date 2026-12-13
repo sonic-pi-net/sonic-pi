@@ -734,7 +734,7 @@ export function createCard(o) {
     const outlines = runOutlines({ lines, lit: clockList(doc), byOf: clock.byOf, rowsOf: (n) => clockRows(n, at), endOf: (n) => clockEnd(doc, n), lastOf: (n) => statementEnd(doc, n), k: first ? lineScale(first) : 1, apart: clock.apart });
     const look = hooks.runFlash?.() ?? null;
     kicked = cardKick(body, outlines, view && editing ? view.dom : block, look, kicked);
-    if (look?.plain) clock.runEdge(getComputedStyle(body).getPropertyValue("--WindowForeground").trim());
+    if (look && (hooks.flashStyle?.() ?? "clockwork") === "clockwork") clock.runEdge(getComputedStyle(body).getPropertyValue(look.plain ? "--WindowForeground" : "--HighlightedBackground").trim());   // as the editor's (editor.js flash)
   }
 
   // the element a list last gave, lit where the list is written (../look-spans.js) until it gives another, as the
