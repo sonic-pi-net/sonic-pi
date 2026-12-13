@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # What a program can do where Sonic Pi's runtime runs with files beside it: a native host (runtime/host/
-# runtime_host.cpp), in a plugin or an app, rather than a page. Samples and synthdefs by their paths, folders of
-# them, a file's code run. Built only into a native runtime (runtime/sources-native.txt): the web's carries none of
-# it. Each method asks the host first (Native.files?), so a native runtime whose host has no files behaves as the
+# runtime_host.cpp), in a plugin or an app, rather than a page. Samples and synthdefs by their paths, and folders of
+# them; never a file's contents. Built only into a native runtime (runtime/sources-native.txt): the web's carries none
+# of it. Each method asks the host first (Native.files?), so a native runtime whose host has no files behaves as the
 # web's. Loaded last, so a method here is the one that stands.
 module SonicPi
   module Native
@@ -112,16 +112,6 @@ module SonicPi
       end
     end
 
-    # ── Files ─────────────────────────────────────────────────────────────
-    # run_file: a file's code as a new run, as native's always has (~ is the home folder).
-    def run_file(path = nil)
-      raise "run_file is never on the web: a browser has no files" unless Native.files?
-      raise ArgumentError, "run_file needs a path, e.g. run_file \"~/music/intro.rb\"" if path.nil? || path.to_s.empty?
-      code = Native.read_file(path.to_s)
-      raise IOError, "Unable to run file - no file found with path: #{path}" if code.nil?
-      run_code(code)
-    end
-
     # ── What this Sonic Pi has not got ────────────────────────────────────
     # The web's words name the browser; a host with files is not one.
     alias_method :__no_osc_web, :__no_osc
@@ -134,6 +124,14 @@ module SonicPi
     def __no_tracks(name)
       return __no_tracks_web(name) unless Native.files?
       raise "#{name} is not available in this Sonic Pi: it has no tracks"
+    end
+
+    # run_file is not here either. To run a file's code it would read the file, and then any program, a DAW project's
+    # armed buffers among them, could read any file the DAW can read.
+    alias_method :__run_file_web, :run_file
+    def run_file(*args)
+      return __run_file_web(*args) unless Native.files?
+      raise "run_file is not available in this Sonic Pi: it cannot run code from files"
     end
   end
 end

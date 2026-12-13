@@ -53,7 +53,7 @@ echo "$(find "$OUT/seeds" -type f | wc -l | tr -d ' ') seeds in $OUT/seeds"
 # fuzz_host: RuntimeHost (runtime/host) linked directly with sp_host.c and the fuzz build of mruby. It does not use
 # the host module the plugin ships, because the sanitizers cannot detect a bad access that stays inside the
 # module's linear memory. It links runtime_native_irep.c, which includes native.rb (needed for load_synthdefs,
-# sample paths and run_file). sp_host.c is compiled with SP_HOST_CALLS, so SonicPi::Native calls
+# sample paths). sp_host.c is compiled with SP_HOST_CALLS, so SonicPi::Native calls
 # runtime_host.cpp's sp_host_* functions directly. fuzz_host_seeds is fuzz_host.cpp built with SP_FUZZ_SEEDS: it
 # writes the seed inputs.
 if [ "$BUILD" = fuzz ]; then

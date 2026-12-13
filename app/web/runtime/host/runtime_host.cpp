@@ -19,9 +19,11 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <map>
 #include <regex>
 #include <set>
+#include <string_view>
 
 #include "files.h"
 
@@ -90,6 +92,27 @@ std::string cueValues(const std::vector<osc::Value>& args)
     return out;
 }
 
+// The addresses of the messages the runtime sends the engine: sp_host.c's native_s_new and the functions after it.
+const std::string_view SOUND_ADDRESSES[] = { "/s_new", "/n_set", "/n_free", "/g_freeAll", "/n_run", "/g_new", "/n_order" };
+
+// The OSC string at offset `at` of the `size` bytes at `p`, with `at` moved past its NULs. Nothing if it has no NUL
+// before `size`, or if its NULs run past it.
+std::optional<std::string_view> readOscString(const uint8_t* p, size_t size, size_t& at)
+{
+    if (at >= size) return std::nullopt;
+    const auto* nul = static_cast<const uint8_t*>(std::memchr(p + at, 0, size - at));
+    if (!nul) return std::nullopt;
+    const size_t len = size_t(nul - (p + at));
+    const size_t next = at + (len / 4 + 1) * 4;
+    if (next > size) return std::nullopt;
+    const std::string_view s(reinterpret_cast<const char*>(p + at), len);
+    at = next;
+    return s;
+}
+
+// What replaceStopped() says when readOutbox() refused the runtime's outbox (Deps::stopped and the log).
+constexpr const char* REFUSED_SOUND = "it sent something other than a sound it makes";
+
 // Native.expand_path: expand ~ to files::home(), use "/" as the separator, and drop any trailing slash.
 std::string expandUserPath(std::string p)
 {
@@ -110,6 +133,31 @@ std::optional<SoundRecord> readSoundRecord(const uint8_t* p, uint32_t size)
     // against what follows the parts, in 64 bits: `36 + bsize` in 32 would wrap past the check for a size near 2^32
     if (uint64_t(bsize) <= uint64_t(size) - 36) r.bundle.assign(p + 36, p + 36 + bsize);
     return r;
+}
+
+bool isRuntimeSound(const uint8_t* p, size_t size)
+{
+    // "#bundle" with its NUL, the time tag, and the size of the one element, which must be all the rest
+    if (size < 20 || std::memcmp(p, "#bundle", 8) != 0) return false;
+    const size_t n = uint32_t(be32(p + 16));
+    if (n != size - 20) return false;
+    const uint8_t* m = p + 20;
+    size_t at = 0;
+    const auto address = readOscString(m, n, at);
+    if (!address || std::find(std::begin(SOUND_ADDRESSES), std::end(SOUND_ADDRESSES), *address) == std::end(SOUND_ADDRESSES))
+        return false;
+    const auto tags = readOscString(m, n, at);
+    if (!tags || tags->empty() || tags->front() != ',') return false;
+    for (const char t : tags->substr(1))
+    {
+        if (t == 'i' || t == 'f')
+        {
+            if (n - at < 4) return false;
+            at += 4;
+        }
+        else if (t != 's' || !readOscString(m, n, at)) return false;
+    }
+    return at == n;
 }
 
 bool RuntimeHost::describeSample(const std::string& path, SoundFacts& facts)
@@ -166,15 +214,6 @@ int32_t RuntimeHost::hostListSynthdefs(const char* dir)
     return storePathList(files::synthdefsIn(dir));
 }
 
-// Reads the text file at expandUserPath(path) into m_hostResult. Returns its size, or -1 if there is no such file.
-int32_t RuntimeHost::hostReadFile(const char* path)
-{
-    const std::string p = expandUserPath(path);
-    if (!files::isFile(p)) return -1;
-    m_hostResult = files::readTextFile(p);
-    return int32_t(m_hostResult.size());
-}
-
 // Stores expandUserPath(path) in m_hostResult and returns its size.
 int32_t RuntimeHost::hostExpandPath(const char* path)
 {
@@ -198,22 +237,23 @@ void RuntimeHost::hostTake(void* into, int32_t size)
 } // namespace SonicPi
 
 // The sp_host_* functions declared in sp_host.h. `host` is the RuntimeHost that boot() passed to sp_set_user().
-// callHost() returns `fallback` if `host` is null or fn throws, so no C++ exception propagates into the C caller.
+// callHost() returns `fallback` if `host` or `given` (the call's path, or where its result goes) is null, or if fn
+// throws, so no C++ exception propagates into the C caller and no string is made from a null path. sp_module.c passes
+// a null path for a module that gave offset 0, which only a module whose memory has gone wrong does.
 using SonicPi::RuntimeHost;
 template <typename Fn>
-static int32_t callHost(void* host, int32_t fallback, Fn fn) noexcept
+static int32_t callHost(void* host, const void* given, int32_t fallback, Fn fn) noexcept
 {
-    try { return host ? fn(*static_cast<RuntimeHost*>(host)) : fallback; } catch (...) { return fallback; }
+    try { return host && given ? fn(*static_cast<RuntimeHost*>(host)) : fallback; } catch (...) { return fallback; }
 }
 extern "C" {
 int sp_host_has_files(void* host) { return host ? 1 : 0; }
-int sp_host_describe_sample(void* host, const char* path, int64_t facts[3]) { return callHost(host, 0, [&](RuntimeHost& r) { return r.hostDescribeSample(path, facts) ? 1 : 0; }); }
-int32_t sp_host_list_sound_files(void* host, const char* dir, int recursive) { return callHost(host, -1, [&](RuntimeHost& r) { return r.hostListSoundFiles(dir, recursive != 0); }); }
-int32_t sp_host_list_synthdefs(void* host, const char* dir) { return callHost(host, -1, [&](RuntimeHost& r) { return r.hostListSynthdefs(dir); }); }
-int32_t sp_host_read_file(void* host, const char* path) { return callHost(host, -1, [&](RuntimeHost& r) { return r.hostReadFile(path); }); }
-int32_t sp_host_expand_path(void* host, const char* path) { return callHost(host, -1, [&](RuntimeHost& r) { return r.hostExpandPath(path); }); }
-int32_t sp_host_sample_onsets(void* host, const char* path) { return callHost(host, -1, [&](RuntimeHost& r) { return r.hostSampleOnsets(path); }); }
-void sp_host_take(void* host, void* into, int32_t size) { callHost(host, 0, [&](RuntimeHost& r) { r.hostTake(into, size); return 0; }); }
+int sp_host_describe_sample(void* host, const char* path, int64_t facts[3]) { return callHost(host, path, 0, [&](RuntimeHost& r) { return r.hostDescribeSample(path, facts) ? 1 : 0; }); }
+int32_t sp_host_list_sound_files(void* host, const char* dir, int recursive) { return callHost(host, dir, -1, [&](RuntimeHost& r) { return r.hostListSoundFiles(dir, recursive != 0); }); }
+int32_t sp_host_list_synthdefs(void* host, const char* dir) { return callHost(host, dir, -1, [&](RuntimeHost& r) { return r.hostListSynthdefs(dir); }); }
+int32_t sp_host_expand_path(void* host, const char* path) { return callHost(host, path, -1, [&](RuntimeHost& r) { return r.hostExpandPath(path); }); }
+int32_t sp_host_sample_onsets(void* host, const char* path) { return callHost(host, path, -1, [&](RuntimeHost& r) { return r.hostSampleOnsets(path); }); }
+void sp_host_take(void* host, void* into, int32_t size) { callHost(host, into, 0, [&](RuntimeHost& r) { r.hostTake(into, size); return 0; }); }
 }
 
 namespace SonicPi
@@ -392,14 +432,15 @@ double RuntimeHost::overdue() const
     return at < NEVER ? std::max(0.0, m_deps.now() - at) : 0.0;
 }
 
-// Returns false if sp_fault() is null: the host module has not trapped. Otherwise abandons the runtime with
-// sp_abandon(), clears m_queue and the run state, boots a new runtime on this thread, calls Deps::state(false) and
-// Deps::stopped(why, again), and returns true.
+// Returns false if the host module has not trapped (sp_fault() is null) and readOutbox() has refused nothing.
+// Otherwise abandons the runtime with sp_abandon(), clears m_queue and the run state, boots a new runtime on this
+// thread, calls Deps::state(false) and Deps::stopped(why, again), and returns true.
 bool RuntimeHost::replaceStopped()
 {
     const char* fault = sp_fault();
-    if (!fault) return false;
-    const std::string why = fault;
+    if (!fault && m_refused.empty()) return false;
+    const std::string why = fault ? fault : m_refused;
+    m_refused.clear();
     sp_abandon(m_host);
     m_host = nullptr;
     m_queue.clear();
@@ -918,28 +959,39 @@ void RuntimeHost::drain()
     const int len = sp_out_len();
     if (len <= 0) return;
     // a copy: a record's handler may call the runtime, which empties its outbox
-    std::vector<uint8_t> bytes(sp_out_ptr(), sp_out_ptr() + len);
+    readOutbox(std::vector<uint8_t>(sp_out_ptr(), sp_out_ptr() + len));
+}
+
+// The runtime's outbox, read: each sound checked (isRuntimeSound) and sent once what it needs has loaded, each record
+// for the page passed on, each word to the host acted on. If a sound is not one the runtime makes, no sound of this
+// outbox or of any after it is sent, and replaceStopped() then replaces the runtime as it does after a trap.
+void RuntimeHost::readOutbox(const std::vector<uint8_t>& bytes)
+{
+    if (!m_refused.empty()) return;
     std::vector<Sound> sounds;
     // what to load first, then the sounds: a sound's synthdef is numbered by the word to load it
     for (size_t off = 0; off + 8 <= bytes.size();)
     {
-        const uint32_t size = le32(&bytes[off]);
-        const uint32_t kind = le32(&bytes[off + 4]);
-        const uint8_t* p = &bytes[off + 8];
+        const uint32_t size = le32(bytes.data() + off);
+        const uint32_t kind = le32(bytes.data() + off + 4);
         if (off + 8 + size > bytes.size()) break;
+        const uint8_t* p = bytes.data() + off + 8;
         if (kind == 1 || kind == 4)   // a sound, or structure: a sound's frame the runtime must not have dropped
         {
-            if (auto r = readSoundRecord(p, size))
+            auto r = readSoundRecord(p, size);
+            if (!r || !isRuntimeSound(r->bundle.data(), r->bundle.size()))
             {
-                Sound q;
-                q.structure = kind == 4;
-                q.buf = r->buf;
-                q.bundle = std::move(r->bundle);
-                q.starts = r->def >= 0;
-                if (q.starts)
-                    if (const auto named = m_synthdefs.find(r->def); named != m_synthdefs.end()) q.name = named->second;
-                sounds.push_back(std::move(q));
+                m_refused = REFUSED_SOUND;
+                return;
             }
+            Sound q;
+            q.structure = kind == 4;
+            q.buf = r->buf;
+            q.bundle = std::move(r->bundle);
+            q.starts = r->def >= 0;
+            if (q.starts)
+                if (const auto named = m_synthdefs.find(r->def); named != m_synthdefs.end()) q.name = named->second;
+            sounds.push_back(std::move(q));
         }
         else if (kind == 3)
         {
@@ -1166,6 +1218,11 @@ uint64_t RuntimeHost::memory()
 void RuntimeHost::breakForTest()
 {
     post([] { sp_test_fault(); });
+}
+
+void RuntimeHost::sendFramesForTest(std::vector<uint8_t> frames)
+{
+    post([this, frames = std::move(frames)] { readOutbox(frames); });
 }
 
 void RuntimeHost::eval(const std::string& code)

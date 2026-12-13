@@ -20,7 +20,6 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
-#include <sstream>
 
 #ifndef _WIN32
 #include <pwd.h>
@@ -159,15 +158,6 @@ std::vector<uint8_t> readFile(const std::string& path)
     std::ifstream f(path, std::ios::binary);
     if (!f) return {};
     return std::vector<uint8_t>((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-}
-
-std::string readTextFile(const std::string& path)
-{
-    std::ifstream f(path, std::ios::binary);
-    if (!f) return "";
-    std::stringstream ss;
-    ss << f.rdbuf();
-    return ss.str();
 }
 
 } // namespace SonicPi::files

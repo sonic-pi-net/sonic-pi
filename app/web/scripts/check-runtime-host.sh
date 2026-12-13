@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Builds and runs runtime/host/runtime_host_check.cpp: the runtime in a native host (runtime/host/runtime_host.h),
 # run the way a plugin or an app runs it, but with no audio engine. It checks samples by name, by path and from a
-# folder, and several runtimes running at once on separate threads. For the host module it checks that deep
+# folder, and several runtimes running at once on separate threads, that run_file cannot read a file, and that a
+# sound the runtime does not make is never sent and has the runtime replaced. For the host module it checks that deep
 # nesting raises SystemStackError or SyntaxError, that a program over the memory limit gets NoMemoryError, that a
 # program of 1,048,576 bytes gets ArgumentError, and that a runtime which traps on an out-of-bounds read is
 # replaced. Then builds and runs

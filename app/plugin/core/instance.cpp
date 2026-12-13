@@ -953,9 +953,10 @@ struct SpInstance final : AssetLoader
         });
     }
 
-    // RuntimeHost::Deps::stopped callback, called on the runtime's thread after the host module trapped. `again` is
-    // true if RuntimeHost booted a new runtime. The old runtime's runs are gone, so flush the engine's schedules and
-    // free all its nodes (as Stop does, but with no fade), then send the user an error. For a new runtime, call
+    // RuntimeHost::Deps::stopped callback, called on the runtime's thread after the host module trapped or the runtime
+    // sent something other than a sound it makes. `again` is true if RuntimeHost booted a new runtime. The old
+    // runtime's runs are gone, so flush the engine's schedules and free all its nodes (as Stop does, but with no fade),
+    // then send the user an error. For a new runtime, call
     // engineLost() so that it creates its groups and mixer again, and set sched_ahead, the time warp, Volume and Drive
     // and the host's tempo and play state on it. RuntimeHost has already logged the trap's reason to the Runtime tab (Deps::log).
     void runtimeStopped(bool again)

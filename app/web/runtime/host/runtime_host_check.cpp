@@ -4,7 +4,8 @@
 // clock. Covers samples by name, by path and from a folder (lib/sonic_pi/native.rb), several runtimes at once on
 // their own threads, the bundle times a stepped runtime sends, and the host module's limits: programs that nest too
 // deep, allocate past the memory limit or are too long to be a String, and a module trap, after which RuntimeHost
-// boots a new runtime.
+// boots a new runtime. Also that a program cannot read a file through run_file, and that RuntimeHost sends no sound
+// the runtime does not make (isRuntimeSound) and replaces a runtime that sends one, as after a trap.
 //
 //   runtime-host-check <app/web>     (scripts/check-runtime-host.sh builds and runs it)
 #ifndef _WIN32
@@ -54,6 +55,70 @@ double opt(const osc::Message& m, const std::string& key)
     for (size_t i = 4; i + 1 < m.args.size(); i += 2)
         if (m.args[i].type == osc::Value::String && m.args[i].s == key) return m.args[i + 1].number();
     return -1;
+}
+
+// The words RuntimeHost gives Deps::stopped when the runtime's outbox holds a sound the runtime does not make, and
+// how many times any host in this check heard them.
+const char* const REFUSED = "something other than a sound it makes";
+std::atomic<int> refusedStops{ 0 };
+
+// OSC bytes made by hand, for isRuntimeSound and RuntimeHost::sendFramesForTest: a string with its NULs, a
+// big-endian u32, a message, a bundle and a frame of the runtime's outbox holding a sound.
+void putString(std::vector<uint8_t>& b, const std::string& s)
+{
+    b.insert(b.end(), s.begin(), s.end());
+    b.insert(b.end(), 4 - s.size() % 4, 0);
+}
+
+void putU32(std::vector<uint8_t>& b, uint32_t v)
+{
+    for (int shift = 24; shift >= 0; shift -= 8) b.push_back(uint8_t(v >> shift));
+}
+
+// A message to `address` with type tags `tags` (",si", say): the string "x" for each s and the four bytes of 1 for
+// any other tag.
+std::vector<uint8_t> oscMessage(const std::string& address, const std::string& tags)
+{
+    std::vector<uint8_t> m;
+    putString(m, address);
+    putString(m, tags);
+    for (char t : tags.substr(1))
+        if (t == 's') putString(m, "x");
+        else putU32(m, 1);
+    return m;
+}
+
+std::vector<uint8_t> oscBundle(const std::vector<std::vector<uint8_t>>& elements)
+{
+    std::vector<uint8_t> b;
+    putString(b, "#bundle");
+    putU32(b, 3900000000u);   // the time tag's seconds, then its fraction
+    putU32(b, 0);
+    for (const auto& e : elements)
+    {
+        putU32(b, uint32_t(e.size()));
+        b.insert(b.end(), e.begin(), e.end());
+    }
+    return b;
+}
+
+// One frame of the runtime's outbox (sp_host.c frame): its size and kind 1, a sound, little-endian, then the sound
+// record /sonic-pi/sound ,iib with no synthdef and no buffer to wait for and `bundle` as its blob.
+std::vector<uint8_t> soundFrame(const std::vector<uint8_t>& bundle)
+{
+    std::vector<uint8_t> record;
+    putString(record, "/sonic-pi/sound");
+    putString(record, ",iib");
+    putU32(record, uint32_t(-1));
+    putU32(record, uint32_t(-1));
+    putU32(record, uint32_t(bundle.size()));
+    record.insert(record.end(), bundle.begin(), bundle.end());
+    record.insert(record.end(), (4 - bundle.size() % 4) % 4, 0);
+    std::vector<uint8_t> frame;
+    for (const uint32_t v : { uint32_t(record.size()), 1u })
+        for (int shift = 0; shift < 32; shift += 8) frame.push_back(uint8_t(v >> shift));
+    frame.insert(frame.end(), record.begin(), record.end());
+    return frame;
 }
 
 // The host's side, without an engine: everything asked for is loaded at once, and what is sent is kept.
@@ -107,6 +172,7 @@ struct Host final : AssetLoader
         else deps.now = [from = steppedFrom] { return from; };
         deps.memoryLimit = memoryLimit;
         deps.stopped = [this](const std::string& why, bool again) {
+            if (why.find(REFUSED) != std::string::npos) ++refusedStops;
             std::lock_guard<std::mutex> lk(mutex);
             stops.emplace_back(why, again);
         };
@@ -272,6 +338,45 @@ int main(int argc, char** argv)
         const auto claimed = readSoundRecord(claims.data(), uint32_t(claims.size()));
         check("a sound record whose bundle claims nearly 4 GB of a 40-byte record has none", claimed && claimed->bundle.empty());
         check("a record too short for a sound's parts is none", !readSoundRecord(fits.data(), 35));
+    }
+
+    // isRuntimeSound: a sound's bundle as the runtime makes it passes, and nothing else a module whose memory has
+    // gone wrong could put in its place does.
+    {
+        const auto sound = [](const std::vector<uint8_t>& b) { return isRuntimeSound(b.data(), b.size()); };
+        std::string refused;
+        for (const auto& [address, tags] : std::vector<std::pair<std::string, std::string>>{
+                 { "/s_new", ",siiisfsi" }, { "/n_set", ",isf" }, { "/n_free", ",i" }, { "/g_freeAll", ",i" },
+                 { "/n_run", ",ii" }, { "/g_new", ",iii" }, { "/n_order", ",iii" } })
+            if (!sound(oscBundle({ oscMessage(address, tags) }))) refused += address + " ";
+        check("a bundle of one message to any address the runtime sends to is a runtime sound", refused.empty(), refused);
+        check("a message on its own, outside a bundle, is not a runtime sound", !sound(oscMessage("/s_new", ",siii")));
+        check("a bundle holding /b_write is not a runtime sound", !sound(oscBundle({ oscMessage("/b_write", ",is") })));
+        check("a bundle holding /clockwork/record/start is not a runtime sound",
+              !sound(oscBundle({ oscMessage("/clockwork/record/start", ",s") })));
+        check("a bundle inside a bundle is not a runtime sound", !sound(oscBundle({ oscBundle({ oscMessage("/s_new", ",siii") }) })));
+        check("a bundle of two messages is not a runtime sound", !sound(oscBundle({ oscMessage("/n_free", ",i"), oscMessage("/n_free", ",i") })));
+        check("a message with a blob in it is not a runtime sound", !sound(oscBundle({ oscMessage("/n_set", ",ib") })));
+        auto longer = oscBundle({ oscMessage("/n_free", ",i") });
+        longer.insert(longer.end(), 4, 0);
+        check("a bundle with bytes after its message is not a runtime sound", !sound(longer));
+        auto shorter = oscBundle({ oscMessage("/n_run", ",ii") });
+        shorter.resize(shorter.size() - 4);
+        check("a bundle whose message is shorter than its size says is not a runtime sound", !sound(shorter));
+        auto unended = oscBundle({ oscMessage("/s_new", ",s") });
+        std::fill(unended.end() - 4, unended.end(), uint8_t('x'));
+        check("a message whose string has no NUL before its end is not a runtime sound", !sound(unended));
+        check("no bytes are not a runtime sound", !sound({}));
+
+        // and what a program sends, a synth, an fx, a control and a kill among it, is all one
+        const auto played = stepped(etc,
+            "s = play 60, amp: 0.5, sustain: 1\ncontrol s, amp: 0.2\nkill s\nwith_fx :reverb do\n  sample :bd_haus\nend\n", 0.5);
+        std::string notOne;
+        for (const auto& b : played->raw)
+            if (!sound(b)) notOne += std::to_string(b.size()) + " bytes; ";
+        check("every sound a program sends is a runtime sound, and its runtime is never stopped for one",
+              played->raw.size() >= 4 && notOne.empty() && played->stops.empty(),
+              std::to_string(played->raw.size()) + " sent; " + notOne + std::to_string(played->stops.size()) + " stops");
     }
 
     // files::home() uses the same rules as Qt's QDir::homePath(): $HOME on macOS and Linux, and on Windows the first
@@ -456,6 +561,24 @@ int main(int argc, char** argv)
             return m.address == "/s_new" && opt(m, "note") == 60;
         }));
         check("a program finds no file, directory, process, socket or environment to reach", found.empty(), found);
+    }
+
+    // Nor can a program read a file through its host. run_file read one (SonicPi::Native.read_file), and any file the
+    // DAW could read: a project's armed buffers could have read the player's keys. run_file now says it is not
+    // available, and the file it names does not run.
+    {
+        std::ofstream(own / "code.rb", std::ios::binary) << "play 72\n";
+        const auto ran = stepped(etc,
+            "raise 'SonicPi::Native.read_file is defined' if SonicPi::Native.respond_to?(:read_file)\n"
+            "play 60\n"
+            "run_file " + quoted(ownDir + "/code.rb") + "\n", 1.0);
+        std::string errors;
+        for (const auto& e : ran->errors) errors += e;
+        check("SonicPi::Native has no read_file, and run_file says it is not available",
+              errors.find("run_file is not available in this Sonic Pi") != std::string::npos, errors);
+        check("the file run_file names does not run", ran->sent_one([](const osc::Message& m) {
+            return m.address == "/s_new" && opt(m, "note") == 60;
+        }) && !ran->sent_one([](const osc::Message& m) { return m.address == "/s_new" && opt(m, "note") == 72; }));
     }
 
     // A program can call what the runtime itself tells its host with (SonicPi::Native.host), with numbers of its
@@ -1251,6 +1374,42 @@ else
         }
     }
 
+    // ── A sound the runtime does not make ──
+    // A module whose memory has gone wrong (a memory bug in mruby) can put anything in its outbox. A /b_write there,
+    // on its own, would have the engine's front write a buffer to any file the DAW can write. RuntimeHost must send
+    // none of it and handle it as it handles a trap: Deps::stopped once, the old runtime's runs ended, and a new
+    // runtime that runs the next program.
+    {
+        Host host;
+        host.steppedFrom = kSteppedFrom;
+        std::string why;
+        if (!host.start(etc, &why)) check("a runtime starts for the check of a sound it did not make", false, why);
+        else
+        {
+            host.runtime.run("live_loop :a do\n  play 60\n  sleep 0.1\nend\n", 0, nullptr);
+            host.runtime.advanceTo(kSteppedFrom + 0.35);
+            const size_t before = timesOf(host, 60).size();
+            host.runtime.sendFramesForTest(soundFrame(oscMessage("/b_write", ",is")));
+            host.runtime.advanceTo(kSteppedFrom + 0.7);
+            check("a /b_write in the runtime's outbox is not sent",
+                  !host.sent_one([](const osc::Message& m) { return m.address == "/b_write"; }));
+            std::pair<std::string, bool> stop{ "Deps::stopped was not called", false };
+            {
+                std::lock_guard<std::mutex> lk(host.mutex);
+                if (!host.stops.empty()) stop = host.stops.front();
+            }
+            check("Deps::stopped is called once, saying the runtime sent something other than a sound it makes",
+                  host.stops.size() == 1 && stop.first.find(REFUSED) != std::string::npos, stop.first);
+            check("the live loop that was running before sends no more notes", before >= 3 && timesOf(host, 60).size() == before,
+                  std::to_string(before) + " notes before, " + std::to_string(timesOf(host, 60).size()) + " after");
+            host.runtime.run("play 62\n", 0, nullptr);
+            host.runtime.advanceTo(kSteppedFrom + 0.9);
+            check("Deps::stopped reports a new runtime (again is true), and it runs the next program",
+                  stop.second && timesOf(host, 62).size() == 1, "notes: " + std::to_string(timesOf(host, 62).size()));
+            host.runtime.stop();
+        }
+    }
+
     // ── Host module: call depth, memory limit and traps ──
     check("sp_fenced() returns 1: this build runs the runtime in the host module", sp_fenced() == 1);
     if (sp_fenced())
@@ -1367,6 +1526,22 @@ else
                 host.runtime.stop();
             }
         }
+    }
+
+    check("no runtime in this check was stopped for a sound it did not make, but the one that was made to send one",
+          refusedStops.load() == 1, std::to_string(refusedStops.load()) + " stopped");
+
+    // The module hands its host a path as an offset in its memory, and sp_module.c's text() turns offset 0 into a null
+    // pointer. Only a module whose memory has gone wrong passes one. The host must answer as it does for a path it
+    // cannot read, not make a string of it. This comes last: before the host checked for it, a null path crashed the
+    // check.
+    {
+        RuntimeHost r;
+        int64_t facts[3] = {};
+        check("a null path is no sound file, no folder and no path to the host",
+              sp_host_describe_sample(&r, nullptr, facts) == 0 && sp_host_list_sound_files(&r, nullptr, 1) == -1 &&
+                  sp_host_list_synthdefs(&r, nullptr) == -1 && sp_host_expand_path(&r, nullptr) == -1 &&
+                  sp_host_sample_onsets(&r, nullptr) == -1);
     }
 
     std::printf("%d of %d checks failed\n", failures, checks);

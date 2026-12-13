@@ -71,6 +71,5 @@ std::string withHome(const std::string& path, const std::string& home = files::h
 
 // The whole file; empty when it cannot be read.
 std::vector<uint8_t> readFile(const std::string& path);
-std::string readTextFile(const std::string& path);
 
 } // namespace SonicPi::files

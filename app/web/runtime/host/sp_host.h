@@ -119,7 +119,6 @@ int sp_host_has_files(void *host);
 int sp_host_describe_sample(void *host, const char *path, int64_t facts[3]);   // facts: frames, channels, sample rate
 int32_t sp_host_list_sound_files(void *host, const char *dir, int recursive);  // paths, each NUL-terminated
 int32_t sp_host_list_synthdefs(void *host, const char *dir);                   // .scsyndef paths in dir and subfolders
-int32_t sp_host_read_file(void *host, const char *path);                       // the file's contents
 int32_t sp_host_expand_path(void *host, const char *path);                     // the normalised path (~ expanded)
 int32_t sp_host_sample_onsets(void *host, const char *path);                   // onset times in seconds, as doubles
 void sp_host_take(void *host, void *into, int32_t size);

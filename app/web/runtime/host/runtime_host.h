@@ -91,6 +91,13 @@ struct SoundRecord
 };
 std::optional<SoundRecord> readSoundRecord(const uint8_t* p, uint32_t size);
 
+// Whether the `size` bytes at `p` are a sound's bundle as the runtime makes it (sp_host.c send_sound): "#bundle", a
+// time tag and one message to an address the runtime sends to (/s_new, /n_set, /n_free, /g_freeAll, /n_run, /g_new,
+// /n_order), whose arguments are only strings, int32s and float32s and fill it exactly. A runtime makes nothing else,
+// so anything else in its outbox means the module's memory is no longer what mruby wrote there. RuntimeHost sends no
+// sound that fails this: the engine's front reads and writes files for messages such as /b_write sent on their own.
+bool isRuntimeSound(const uint8_t* p, size_t size);
+
 class RuntimeHost
 {
 public:
@@ -128,10 +135,11 @@ public:
         // Maximum size of the runtime's memory in bytes, set with sp_limit_memory(). 0 keeps sp_module.c's default
         // (SP_MODULE_MEMORY_BYTES).
         uint64_t memoryLimit = 0;
-        // Called on the runtime's thread after the host module trapped and replaceStopped() abandoned the runtime.
-        // `why` is sp_fault()'s reason; `again` is true if a new runtime booted. The old runtime's runs are gone but
-        // their nodes are still in the engine: clear the engine, call engineLost(), then repeat the setLinkGrid(),
-        // setLinkPlaying() and setTimeWarp() calls for the new runtime.
+        // Called on the runtime's thread after replaceStopped() abandoned the runtime, because the host module trapped
+        // or the runtime sent something other than a sound it makes (isRuntimeSound). `why` is sp_fault()'s reason,
+        // or says the runtime sent something other than a sound it makes; `again` is true if a new runtime booted.
+        // The old runtime's runs are gone but their nodes are still in the engine: clear the engine, call
+        // engineLost(), then repeat the setLinkGrid(), setLinkPlaying() and setTimeWarp() calls for the new runtime.
         std::function<void(const std::string& why, bool again)> stopped;
         // A pass of the runtime's thread that takes this many seconds or more is said in the log; 0 says none. A
         // pass much shorter than the schedule-ahead time cannot make a sound late.
@@ -252,11 +260,11 @@ public:
     void eval(const std::string& code);
 
     // Called by the sp_host_* functions in sp_host.h, which SonicPi::Native's file methods (describe_sample,
-    // list_sound_files, read_file, ...) use. They run on the runtime's thread, during a call into the runtime.
+    // list_sound_files, ...) use. They run on the runtime's thread, during a call into the runtime. None hands the
+    // runtime a file's contents: a program could then read any file the DAW can.
     bool hostDescribeSample(const char* path, int64_t facts[3]);
     int32_t hostListSoundFiles(const char* dir, bool recursive);
     int32_t hostListSynthdefs(const char* dir);
-    int32_t hostReadFile(const char* path);
     int32_t hostExpandPath(const char* path);
     int32_t hostSampleOnsets(const char* path);
     void hostTake(void* into, int32_t size);
@@ -267,6 +275,9 @@ public:
     // For tests: posts sp_test_fault(), which traps the host module with an out-of-bounds read, as a memory bug in
     // mruby could. The runtime's thread then calls replaceStopped(). No effect in a build without the module.
     void breakForTest();
+    // For tests: posts `frames` to the runtime's thread to be read as the runtime's outbox is after each call, as if
+    // the module had written them there.
+    void sendFramesForTest(std::vector<uint8_t> frames);
 
 private:
     struct Sound
@@ -301,6 +312,7 @@ private:
     double now() const;
     void runDue(double until);
     void drain();
+    void readOutbox(const std::vector<uint8_t>& bytes);
     void cued();   // after a cue from outside: its record handed on, and what it woke run
     void sayLongPass(double secs, double collecting);
     bool ready(const Sound& q);
@@ -338,6 +350,7 @@ private:
     std::map<std::string, std::vector<double>> m_onsets;
     int32_t storePathList(const std::vector<std::string>& found);
     std::string m_hostResult;                         // result of the last host*() call, until hostTake() copies it
+    std::string m_refused;                            // why readOutbox() refused the outbox, until replaceStopped()
     std::string m_version;
     std::vector<std::string> m_sampleFiles;
     std::string m_samplesDir;

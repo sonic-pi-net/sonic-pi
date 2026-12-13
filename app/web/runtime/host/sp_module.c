@@ -295,7 +295,6 @@ u32 w2c_sp__host_list_sound_files(struct w2c_sp__host *c, u32 dir, u32 recursive
   return (u32)sp_host_list_sound_files(c->h->user, text(c->h, dir), (int)recursive);
 }
 u32 w2c_sp__host_list_synthdefs(struct w2c_sp__host *c, u32 dir) { return (u32)sp_host_list_synthdefs(c->h->user, text(c->h, dir)); }
-u32 w2c_sp__host_read_file(struct w2c_sp__host *c, u32 path) { return (u32)sp_host_read_file(c->h->user, text(c->h, path)); }
 u32 w2c_sp__host_expand_path(struct w2c_sp__host *c, u32 path) { return (u32)sp_host_expand_path(c->h->user, text(c->h, path)); }
 u32 w2c_sp__host_sample_onsets(struct w2c_sp__host *c, u32 path) { return (u32)sp_host_sample_onsets(c->h->user, text(c->h, path)); }
 void w2c_sp__host_take(struct w2c_sp__host *c, u32 into, u32 size) {

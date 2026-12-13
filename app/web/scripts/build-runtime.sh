@@ -188,7 +188,7 @@ build_wasm2c() {
 }
 
 # Builds the host module and translates it to C. The module differs from the web runtime (sp_runtime.wasm) in two
-# ways. First, its bytecode includes native.rb (sample paths, load_synthdefs and run_file). Second, sp_host.c is
+# ways. First, its bytecode includes native.rb (sample paths and load_synthdefs). Second, sp_host.c is
 # compiled with SP_HOST_CALLS, which defines the SonicPi::Native methods that native.rb calls; they call the host
 # through the module's "sp_host" imports. emcc also writes sp_module.mjs, the JavaScript a page would load the
 # module with. Native hosts use sp_module.c instead, so we delete the .mjs. wasm2c then translates sp_module.wasm

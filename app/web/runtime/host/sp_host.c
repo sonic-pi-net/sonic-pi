@@ -78,7 +78,6 @@ SP_HOST_IMPORT(has_files) int sp_import_has_files(void);
 SP_HOST_IMPORT(describe_sample) int sp_import_describe_sample(const char *path, int64_t *facts);
 SP_HOST_IMPORT(list_sound_files) int32_t sp_import_list_sound_files(const char *dir, int recursive);
 SP_HOST_IMPORT(list_synthdefs) int32_t sp_import_list_synthdefs(const char *dir);
-SP_HOST_IMPORT(read_file) int32_t sp_import_read_file(const char *path);
 SP_HOST_IMPORT(expand_path) int32_t sp_import_expand_path(const char *path);
 SP_HOST_IMPORT(sample_onsets) int32_t sp_import_sample_onsets(const char *path);
 SP_HOST_IMPORT(take) void sp_import_take(void *into, int32_t size);
@@ -86,7 +85,6 @@ static int host_has_files(mrb_state *m) { (void)m; return sp_import_has_files();
 static int host_describe_sample(mrb_state *m, const char *path, int64_t *facts) { (void)m; return sp_import_describe_sample(path, facts); }
 static int32_t host_list_sound_files(mrb_state *m, const char *dir, int recursive) { (void)m; return sp_import_list_sound_files(dir, recursive); }
 static int32_t host_list_synthdefs(mrb_state *m, const char *dir) { (void)m; return sp_import_list_synthdefs(dir); }
-static int32_t host_read_file(mrb_state *m, const char *path) { (void)m; return sp_import_read_file(path); }
 static int32_t host_expand_path(mrb_state *m, const char *path) { (void)m; return sp_import_expand_path(path); }
 static int32_t host_sample_onsets(mrb_state *m, const char *path) { (void)m; return sp_import_sample_onsets(path); }
 static void host_take(mrb_state *m, void *into, int32_t size) { (void)m; sp_import_take(into, size); }
@@ -95,7 +93,6 @@ static int host_has_files(mrb_state *m) { return sp_host_has_files(host_of(m)->u
 static int host_describe_sample(mrb_state *m, const char *path, int64_t *facts) { return sp_host_describe_sample(host_of(m)->user, path, facts); }
 static int32_t host_list_sound_files(mrb_state *m, const char *dir, int recursive) { return sp_host_list_sound_files(host_of(m)->user, dir, recursive); }
 static int32_t host_list_synthdefs(mrb_state *m, const char *dir) { return sp_host_list_synthdefs(host_of(m)->user, dir); }
-static int32_t host_read_file(mrb_state *m, const char *path) { return sp_host_read_file(host_of(m)->user, path); }
 static int32_t host_expand_path(mrb_state *m, const char *path) { return sp_host_expand_path(host_of(m)->user, path); }
 static int32_t host_sample_onsets(mrb_state *m, const char *path) { return sp_host_sample_onsets(host_of(m)->user, path); }
 static void host_take(mrb_state *m, void *into, int32_t size) { sp_host_take(host_of(m)->user, into, size); }
@@ -155,14 +152,6 @@ static mrb_value native_list_synthdefs(mrb_state *m, mrb_value self) {
   return size < 0 ? mrb_nil_value() : host_result_paths(m, size);
 }
 
-// Native.read_file(path) -> the file's contents, or nil if there is no such file
-static mrb_value native_read_file(mrb_state *m, mrb_value self) {
-  const char *path;
-  mrb_get_args(m, "z", &path);
-  int32_t size = host_read_file(m, path);
-  return size < 0 ? mrb_nil_value() : host_result(m, size);
-}
-
 // Native.expand_path(path) -> the host's normalised form of the path, so a file has one key in the runtime's tables
 static mrb_value native_expand_path(mrb_state *m, mrb_value self) {
   const char *path;
@@ -194,7 +183,6 @@ static void define_host_calls(mrb_state *mrb) {
   mrb_define_module_function(mrb, native, "describe_sample", native_describe_sample, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, native, "list_sound_files", native_list_sound_files, MRB_ARGS_ARG(1, 1));
   mrb_define_module_function(mrb, native, "list_synthdefs", native_list_synthdefs, MRB_ARGS_REQ(1));
-  mrb_define_module_function(mrb, native, "read_file", native_read_file, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, native, "expand_path", native_expand_path, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, native, "sample_onsets", native_sample_onsets, MRB_ARGS_REQ(1));
 }
