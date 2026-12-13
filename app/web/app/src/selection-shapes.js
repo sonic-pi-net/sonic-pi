@@ -6,14 +6,16 @@
 // into one shape round them, stepping in and out with them, its corners cut. A line selected only in part is drawn
 // round what of its code is selected: a side that stops inside the code stands IN_PAD px off the letters, not a lit
 // shape's 11, so that it does not reach over letters not selected; a side at the code's start or end stands where a
-// lit shape's does. Only whitespace selected on a line is drawn as it is, close at both sides; a line with nothing
-// selected but its line break (a blank line) has no shape, and parts the selection's shape as it parts Run's.
+// lit shape's does. A line of no code between lines of code (blank, or only spaces) joins them, as wide as both reach
+// (bridgeRow), so the selection is one shape where Run's flash is parted (Sam, 13 Dec 2026: "not sure i like how the
+// whole thing is broken to chunks on selection"); elsewhere, only whitespace selected on a line is drawn as it is,
+// close at both sides, and a blank line has no shape.
 // Filled with the selection's wash and edged in its colour (style.css .sp-selection-shape). Not CodeMirror's own
 // rectangles, which across lines fill the editor's whole width (Sam, 12 Dec 2026: "select all just puts a huge pink
 // box on the screen"); those are not shown (style.css .cm-selectionLayer), while CodeMirror still draws the caret and
 // keeps the browser's own selection hidden (drawSelection).
 import { EditorView, layer } from "@codemirror/view";
-import { editorRow, PAD_X } from "./flash-fade.js";
+import { editorRow, PAD_X, LINE_REF } from "./flash-fade.js";
 import { codeSpan } from "./flash.js";
 
 const IN_PAD = 3;   // px off the letters, on a line of LINE_REF, of a side that stops inside a line's code
@@ -40,6 +42,18 @@ class Shape {
 
 const selected = (state) => state.selection.ranges.some((r) => !r.empty);
 
+/** A line of no code inside the selection, between `a` and `b`, the rows of the lines of code above and below it
+ *  (editorRow's, with their insets): a box as wide as both of them reach, from `top` to `bottom`, so the three are one
+ *  shape; null where they do not overlap. Measured as litBoxes measures, on whole pixels and its insets scaled by
+ *  `k`, the lines' height over LINE_REF, so its sides are its neighbours' to the pixel. */
+export function bridgeRow(a, b, top, bottom, k) {
+  const za = a.boxes[a.boxes.length - 1], fb = b.boxes[0], [aL, aR] = a.inset ?? [0, 0], [bL, bR] = b.inset ?? [0, 0];
+  const px = (v) => Math.round(v * k);
+  const left = Math.max(Math.round(za.left) + (a.boxes.length === 1 ? px(aL) : 0), Math.round(fb.left) + px(bL));
+  const right = Math.min(Math.round(za.left + za.width) - px(aR), Math.round(fb.left + fb.width) - (b.boxes.length === 1 ? px(bR) : 0));
+  return right - left < 1 ? null : { boxes: [{ left, top, width: right - left, height: bottom - top }], top, bottom };
+}
+
 /**
  * The selection as shapes: a layer under the code, and the caret's line's band stepping aside while there is a
  * selection (style.css .sp-selecting): drawn over every layer under the code, it hid the selection on that line.
@@ -56,16 +70,25 @@ export function selectionShapes({ outlines, changed }) {
       for (const r of view.state.selection.ranges) {
         const from = Math.max(r.from, view.viewport.from), to = Math.min(r.to, view.viewport.to);
         if (to <= from) continue;
-        const lines = [], rows = new Map(), whole = new Set();
+        const lines = [], rows = new Map(), whole = new Set(), bare = new Map();   // bare: the lines of no code, n -> what of each is selected
         for (let n = doc.lineAt(from).number, last = doc.lineAt(to).number; n <= last; n++) {
           lines.push(n);
           const line = doc.line(n), s = Math.max(from, line.from), e = Math.min(to, line.to), span = codeSpan(line.text);
-          const a = span && line.from + span[0], b = span && line.from + span[1];
-          if (span && s <= a && e >= b) { whole.add(n); rows.set(n, editorRow(view, n)); continue; }   // all its code
-          const part = span && s < b && e > a;   // some of its code, or only whitespace
+          if (!span) { bare.set(n, [s, e]); continue; }
+          const a = line.from + span[0], b = line.from + span[1];
+          if (s <= a && e >= b) { whole.add(n); rows.set(n, editorRow(view, n)); continue; }   // all its code
+          const part = s < b && e > a;   // some of its code, or only whitespace
           const x = part ? Math.max(s, a) : s, y = part ? Math.min(e, b) : e;
           const row = editorRow(view, n, [x, y]);
           rows.set(n, row && { ...row, inset: [part && x === a ? 0 : IN, part && y === b ? 0 : IN] });
+        }
+        // a line of no code between two lines of code joins them; one that is not is drawn as what of it is selected
+        const k = view.defaultLineHeight / LINE_REF, code = lines.filter((n) => !bare.has(n));
+        for (const [n, [s, e]] of bare) {
+          const above = rows.get(code.findLast((m) => m < n)), below = rows.get(code.find((m) => m > n));
+          const block = view.lineBlockAt(doc.line(n).from), top = block.top + view.documentPadding.top;   // as editorRow measures
+          const bridge = above && below ? bridgeRow(above, below, top, top + block.height, k) : null, own = bridge ? null : editorRow(view, n, [s, e]);
+          rows.set(n, bridge ?? (own && { ...own, inset: [IN, IN] }));
         }
         for (const o of outlines(view, { lines, rowsOf: (n) => rows.get(n), whole })) out.push(new Shape(o));
       }
