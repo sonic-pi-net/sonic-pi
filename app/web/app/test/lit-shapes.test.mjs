@@ -3,7 +3,7 @@
 // Which lit lines are one shape (src/flash-fade.js litShapes): the editor's layer and a card draw from the same list.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { litShapes, runOutlines, litBoxes, blockEndLine, flashCore } from "../src/flash-fade.js";
+import { litShapes, runOutlines, litBoxes, blockEndLine, statementEnd, flashCore } from "../src/flash-fade.js";
 
 const CODE = ["live_loop :drums do", "  sample :bd_haus", "  sample :sn_dub", "  sleep 1", "  play 60", "end"];
 const doc = { lines: CODE.length, line: (n) => ({ text: CODE[n - 1] }) };
@@ -63,6 +63,64 @@ test("a block's shape is one path: the do's outline, a line down the block's lef
   assert.ok(bar, s.o.d);
   assert.ok(Number(bar[2]) <= 20 && Number(bar[3]) >= 100, `from the do's bottom edge to the end's top: ${bar[2]} to ${bar[3]}`);
   assert.deepEqual([s.o.top, s.o.bottom], [3, 117], "its box holds both lines, less half the gap between lines at top and bottom");
+});
+
+// a with_fx whose options go on over two more lines, its do on the last of them (as the Wobble Bass example)
+const FX = ["live_loop :wobble do", "  with_fx :wobble, phase: 2,", "             cutoff_min: 50,", "             cutoff_max: 110 do", "    synth :dsaw", "    sleep 4", "  end", "end"];
+const fxDoc = { lines: FX.length, line: (n) => ({ text: FX[n - 1] }) };
+const fxRows = (n) => { const text = FX[n - 1], at = text.search(/\S/); return at < 0 ? null : { boxes: [{ left: at * 10, top: (n - 1) * 20, width: (text.length - at) * 10, height: 20 }], top: (n - 1) * 20, bottom: n * 20 }; };
+
+test("a block whose do is on the last of the lines its call goes on over ends at the end at its first line's indent", () => {
+  assert.equal(blockEndLine(fxDoc, 2), 7);
+  assert.deepEqual([3, 4].map((n) => blockEndLine(fxDoc, n)), [0, 0], "the lines it goes on over open nothing of their own");
+  assert.equal(blockEndLine(fxDoc, 1), 8);
+});
+
+test("a block whose call goes on over several lines is one shape: all its lines, a line down the block's left from its first, its end", () => {
+  const by = new Map([[2, "fx"], [3, "fx"], [4, "fx"], [5, "sound"], [7, "fx"]]);
+  const all = litShapes({
+    lines: [...by.keys()], byOf: (n) => by.get(n), rowsOf: fxRows, lastOf: (n) => statementEnd(fxDoc, n),
+    endOf: (n) => { const m = blockEndLine(fxDoc, n); return m && by.get(m) === by.get(n) ? m : 0; },
+  });
+  assert.deepEqual(all.map((s) => ({ line: s.line, kind: s.kind, also: s.also })), [{ line: 2, kind: "block", also: [3, 4] }, { line: 5, kind: "", also: [] }]);
+  const bar = /M(-?[\d.]+) (-?[\d.]+)L\1 (-?[\d.]+)/.exec(all[0].o.d);
+  assert.ok(bar, all[0].o.d);
+  // the first line is 20 to 40 and the next stepped in under its options: the bar leaves where the first line's
+  // bottom edge is, not the do's line's (60), and lands on the end's top (120, less half the gap)
+  assert.equal(Number(bar[1]), 20 - 11 + 7, "a cut in from the shape's left side, its first line's");
+  assert.ok(Number(bar[2]) > 36 && Number(bar[2]) <= 40, `from the first line's bottom edge: ${bar[2]}`);
+  assert.ok(Number(bar[3]) >= 120 && Number(bar[3]) <= 124, `to the end's top: ${bar[3]}`);
+});
+
+test("a block whose call's lines are not all lit with it is not joined", () => {
+  const by = new Map([[2, "fx"], [4, "fx"], [7, "fx"]]);
+  const all = litShapes({
+    lines: [...by.keys()], byOf: (n) => by.get(n), rowsOf: fxRows, lastOf: (n) => statementEnd(fxDoc, n),
+    endOf: (n) => { const m = blockEndLine(fxDoc, n); return m && by.get(m) === by.get(n) ? m : 0; },
+  });
+  assert.deepEqual(all.map((s) => s.kind), ["", "", ""]);
+});
+
+test("a block whose do line wraps onto more rows is one shape: a line down the block's left from its first row to its end", () => {
+  // the with_fx on one line, wrapped onto three rows as on a phone, the rows after the first hung under its first
+  // option; each line after it a row of its own
+  const WRAP = ["live_loop :wobble do", "  with_fx :wobble, phase: 2, cutoff_min: 50, cutoff_max: 110 do", "    synth :dsaw", "    sleep 4", "  end", "end"];
+  const wrapDoc = { lines: WRAP.length, line: (n) => ({ text: WRAP[n - 1] }) };
+  const tops = [0, 20, 80, 100, 120, 140];
+  const rowsOf = (n) => n === 2
+    ? { boxes: [{ left: 20, top: 20, width: 260, height: 20 }, { left: 150, top: 40, width: 150, height: 20 }, { left: 150, top: 60, width: 170, height: 20 }], top: 20, bottom: 80 }
+    : { boxes: [{ left: WRAP[n - 1].search(/\S/) * 10, top: tops[n - 1], width: 100, height: 20 }], top: tops[n - 1], bottom: tops[n - 1] + 20 };
+  const by = new Map([[2, "fx"], [3, "sound"], [5, "fx"]]);
+  const all = litShapes({
+    lines: [...by.keys()], byOf: (n) => by.get(n), rowsOf, lastOf: (n) => statementEnd(wrapDoc, n),
+    endOf: (n) => { const m = blockEndLine(wrapDoc, n); return m && by.get(m) === by.get(n) ? m : 0; },
+  });
+  assert.deepEqual(all.map((s) => ({ line: s.line, kind: s.kind, also: s.also })), [{ line: 2, kind: "block", also: [] }, { line: 3, kind: "", also: [] }]);
+  const bar = /M(-?[\d.]+) (-?[\d.]+)L\1 (-?[\d.]+)/.exec(all[0].o.d);
+  assert.ok(bar, all[0].o.d);
+  assert.equal(Number(bar[1]), 20 - 11 + 7, "a cut in from the shape's left side, its first row's");
+  assert.ok(Number(bar[2]) > 36 && Number(bar[2]) <= 40, `from the first row's bottom edge: ${bar[2]}`);
+  assert.ok(Number(bar[3]) >= 120 && Number(bar[3]) <= 124, `to the end's top: ${bar[3]}`);
 });
 
 test("on a smaller line its measures are scaled: the shape stands off its code and from the next by less", () => {

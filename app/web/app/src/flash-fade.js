@@ -56,12 +56,23 @@ const isBlock = (by) => by === "block" || by === "fx" || by === "thread";
 const isSolid = (by) => by === "fx" || by === "thread";
 const fade = (to, ms) => [{ opacity: to, easing: "cubic-bezier(0.3, 0, 0.3, 1)" }, { opacity: 1, offset: Math.min(0.4, ATTACK_MS / ms), easing: FLASH_EASING }, { opacity: to }];
 
-/** The line a block opened on `n` ends on: the next line at its indent, when that starts with `end`. 0 if `n` opens
- *  no block, or its end is not found. */
+// A line that goes on with the one before (that one ends in a comma, a backslash or an open bracket: a call's options
+// over several lines) is part of the statement that one starts: a block's do may be on its last line.
+const CONTINUED = /[,\\([{]\s*$/;
+/** The last line of the statement line n is part of: n, or the last of the lines that go on from it. */
+export function statementEnd(doc, n) {
+  let i = n;
+  for (let k = 0; k < 200 && i < doc.lines && CONTINUED.test(doc.line(i).text); k++) i++;
+  return i;
+}
+
+/** The line a block opened on `n` ends on: the next line at its indent, when that starts with `end`. The do may be on
+ *  the last line of the statement `n` starts (a call's options over several lines). 0 if `n` opens no block, or its
+ *  end is not found. */
 export function blockEndLine(doc, n) {
-  const text = doc.line(n).text, indent = /^\s*/.exec(text)[0];
-  if (!/\bdo\b(\s*\|[^|]*\|)?\s*(#.*)?$/.test(text)) return 0;
-  for (let m = n + 1; m <= doc.lines; m++) {
+  const indent = /^\s*/.exec(doc.line(n).text)[0], last = statementEnd(doc, n);
+  if (!/\bdo\b(\s*\|[^|]*\|)?\s*(#.*)?$/.test(doc.line(last).text)) return 0;
+  for (let m = last + 1; m <= doc.lines; m++) {
     const t = doc.line(m).text;
     if (!t.trim()) continue;
     const ind = /^\s*/.exec(t)[0];
@@ -290,12 +301,13 @@ export function editorRow(view, n, range = null) {
  * @param rowsOf  rowsOf(n): line n as it is drawn, { boxes: its code's, one a row (a wrapped line has several), top,
  *                bottom: the line's own }, or null for a line of no code
  * @param endOf   endOf(n): the line a block opened on n ends on, if that is lit with it; else 0
+ * @param lastOf  lastOf(n): the last line of the statement n starts, its do's (statementEnd); n, if not given
  * @param k       the lines' height over LINE_REF: the shapes' measures are scaled by it
  * @param apart   n: lines n - 1 and n have sounded at different moments (flashCore apart), so are not one shape
  * @returns [{ o: the outline (kick-shape.js), line, kind: "block" or "", rings: its glow's paths, also: its other lines, k }]
  */
-export function litShapes({ lines, byOf, rowsOf, endOf, k = 1, apart = new Set() }) {
-  const out = [], joined = new Set();   // joined: the ends a do above has been joined to
+export function litShapes({ lines, byOf, rowsOf, endOf, lastOf = (n) => n, k = 1, apart = new Set() }) {
+  const out = [], joined = new Set(), lit = new Set(lines);   // joined: the lines a block above has taken in (its call's, its end)
   const padX = PAD_X * k, r = CUT * k;
   const boxesOf = (n) => litBoxes(rowsOf(n), k);
   // the boxes' outlines as shapes, each with its rings: the same boxes outlined further out
@@ -309,23 +321,34 @@ export function litShapes({ lines, byOf, rowsOf, endOf, k = 1, apart = new Set()
   let run = null;   // { boxes, first, last, by }
   const flush = () => { if (run) shapes(run.boxes, run.first, "", run.also); run = null; };
   for (const n of lines) {
+    if (joined.has(n)) continue;
     const boxes = boxesOf(n);
     if (!boxes) continue;
     // A block's do and its end, lit at the same moment, are one shape: the do's outline, the end's, and one line
     // between them down the block's left, as a block is drawn in Scratch. The line leaves the do where its bottom
     // left corner's cut meets its bottom edge, so the cut turns into it, and lands on the end's top edge. The end
     // is the next line at the do's indent that starts with `end`; the shape is the do line's, so it fades with it.
-    const end = isBlock(byOf(n)) && boxes.length === 1 ? endOf(n) : 0;
-    const endBoxes = end ? boxesOf(end) ?? [] : [];
-    if (endBoxes.length === 1) {
-      const [o1] = shapeOutlines(boxes, { r, padX, padY: 0 }), [o2] = shapeOutlines(endBoxes, { r, padX, padY: 0 });
-      const x = o1.left + Math.min(r, (o1.bottom - o1.top) / 2);   // where the cut meets the bottom edge (kick-shape.js r)
-      const o = { d: `${o1.d}M${x} ${o1.bottom}L${x} ${o2.top}${o2.d}`, left: Math.min(o1.left, o2.left), top: o1.top, right: Math.max(o1.right, o2.right), bottom: o2.bottom };
+    // The do may be more than a row: its line wrapped, or a call whose options go on over more lines, its do on the
+    // last, all of them lit with it and in its shape. The line down then leaves from the bottom of the rows from the
+    // first that reach as far left as it: where a call's lines step in under its options, from the first's bottom.
+    // Joined only from a do on one row, a do wrapped onto more on a phone had no line down (Sam, 13 Dec 2026).
+    const by = byOf(n), end = isBlock(by) ? endOf(n) : 0, last = end ? lastOf(n) : n;
+    let rows = boxes;
+    for (let m = n + 1; m <= last && rows; m++) rows = lit.has(m) && byOf(m) === by ? [...rows, ...(boxesOf(m) ?? [])] : null;
+    const endBoxes = end && rows ? boxesOf(end) ?? [] : [];
+    const dos = endBoxes.length === 1 ? shapeOutlines(rows, { r, padX, padY: 0 }) : [];
+    if (dos.length === 1) {
+      const [o1] = dos, [o2] = shapeOutlines(endBoxes, { r, padX, padY: 0 }), side = rows[0].left - padX;
+      let j = 0;
+      while (j + 1 < rows.length && rows[j + 1].left - padX <= side + r) j++;
+      const y = j + 1 < rows.length ? (rows[j].top + rows[j].height + rows[j + 1].top) / 2 : o1.bottom;   // the rows' edge, as kick-shape.js meets them
+      const x = side + Math.min(r, (y - o1.top) / 2);   // where the cut meets the bottom edge (kick-shape.js r)
+      const o = { d: `${o1.d}M${x} ${y}L${x} ${o2.top}${o2.d}`, left: Math.min(o1.left, o2.left), top: o1.top, right: Math.max(o1.right, o2.right), bottom: o2.bottom };
+      const also = Array.from({ length: last - n }, (_, i) => n + 1 + i);
       flush();
-      out.push({ o, line: n, kind: "block", rings: [], also: [], k });
-      joined.add(end);
-    } else if (!joined.has(n)) {
-      const by = byOf(n);
+      out.push({ o, line: n, kind: "block", rings: [], also, k });
+      for (const m of [...also, end]) joined.add(m);
+    } else {
       if (run && run.last === n - 1 && run.by === by && !apart.has(n)) { run.boxes.push(...boxes); run.also.push(n); run.last = n; }
       else { flush(); run = { boxes, first: n, last: n, by, also: [] }; }
     }
@@ -342,10 +365,10 @@ const RUN = "run";   // what a line not lit is lit by, to runOutlines: all the s
  *  one shape round them, as all the code is when nothing is lit. litShapes's arguments, with `lines` all the lines
  *  lit up and `lit` those of them in their lit shapes; `endOf` and `apart` are asked only of those. Returns the
  *  outlines. */
-export function runOutlines({ lines, lit, byOf, rowsOf, endOf, k = 1, apart = new Set() }) {
+export function runOutlines({ lines, lit, byOf, rowsOf, endOf, lastOf, k = 1, apart = new Set() }) {
   const on = new Set(lit);
   return litShapes({
-    lines, byOf: (n) => (on.has(n) ? byOf(n) : RUN), rowsOf, endOf: (n) => { const m = on.has(n) ? endOf(n) : 0; return on.has(m) ? m : 0; }, k,
+    lines, byOf: (n) => (on.has(n) ? byOf(n) : RUN), rowsOf, endOf: (n) => { const m = on.has(n) ? endOf(n) : 0; return on.has(m) ? m : 0; }, lastOf, k,
     apart: { has: (n) => on.has(n) && apart.has(n) },
   }).map((s) => s.o);
 }
@@ -423,7 +446,7 @@ export function flashFade({ lit, still, fadeMs, litLines }) {
     markers(view) {
       const doc = view.state.doc, lines = lit(view.state);
       return litShapes({
-        lines: litList(doc, lines), byOf, rowsOf: (n) => editorRow(view, n), endOf: (n) => blockEnd(doc, n, lines), k: view.defaultLineHeight / LINE_REF, apart: core.apart,
+        lines: litList(doc, lines), byOf, rowsOf: (n) => editorRow(view, n), endOf: (n) => blockEnd(doc, n, lines), lastOf: (n) => statementEnd(doc, n), k: view.defaultLineHeight / LINE_REF, apart: core.apart,
       }).map((s) => new Shape(s));
     },
   });
@@ -459,7 +482,7 @@ export function flashFade({ lit, still, fadeMs, litLines }) {
       const doc = view.state.doc, now = lit(view.state), all = lines ?? [];
       if (!lines) for (let n = doc.lineAt(view.viewport.from).number, last = doc.lineAt(view.viewport.to).number; n <= last; n++) all.push(n);
       return runOutlines({
-        lines: all, lit: litList(doc, now).filter((n) => !whole || whole.has(n)), byOf, rowsOf, endOf: (n) => blockEnd(doc, n, now),
+        lines: all, lit: litList(doc, now).filter((n) => !whole || whole.has(n)), byOf, rowsOf, endOf: (n) => blockEnd(doc, n, now), lastOf: (n) => statementEnd(doc, n),
         k: view.defaultLineHeight / LINE_REF, apart: core.apart,
       });
     },

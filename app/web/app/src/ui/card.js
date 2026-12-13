@@ -30,7 +30,7 @@ import { loopName } from "../loop-name.js";
 import { hangColumn, keepSpans } from "../hang.js";
 import { FLASH_HOLD_MS, codeSpan } from "../flash.js";
 import { cardKick } from "../run-kick.js";
-import { flashCore, litShapes, runOutlines, blockEndLine, LINE_REF } from "../flash-fade.js";
+import { flashCore, litShapes, runOutlines, blockEndLine, statementEnd, LINE_REF } from "../flash-fade.js";
 import { createLitLines } from "../lit-lines.js";
 import { createDueQueue } from "../due-queue.js";
 import { lookSpan, lookHold, lookLight } from "../look-spans.js";
@@ -660,7 +660,7 @@ export function createCard(o) {
   function clockDraw() {
     const doc = docOf(), now = new Set(), at = inBody(), first = rowAt(1);
     const shapes = first ? litShapes({
-      lines: clockList(doc), byOf: clock.byOf, rowsOf: (n) => clockRows(n, at), endOf: (n) => clockEnd(doc, n), k: lineScale(first), apart: clock.apart,
+      lines: clockList(doc), byOf: clock.byOf, rowsOf: (n) => clockRows(n, at), endOf: (n) => clockEnd(doc, n), lastOf: (n) => statementEnd(doc, n), k: lineScale(first), apart: clock.apart,
     }) : [];
     for (const s of shapes) {
       const key = `${s.line} ${s.kind} ${s.k} ${s.o.d}`;
@@ -715,7 +715,7 @@ export function createCard(o) {
   function kick() {
     const doc = docOf(), lines = [], at = inBody(), first = rowAt(1);
     for (let n = 1; n <= doc.lines; n++) lines.push(n);
-    const outlines = runOutlines({ lines, lit: clockList(doc), byOf: clock.byOf, rowsOf: (n) => clockRows(n, at), endOf: (n) => clockEnd(doc, n), k: first ? lineScale(first) : 1, apart: clock.apart });
+    const outlines = runOutlines({ lines, lit: clockList(doc), byOf: clock.byOf, rowsOf: (n) => clockRows(n, at), endOf: (n) => clockEnd(doc, n), lastOf: (n) => statementEnd(doc, n), k: first ? lineScale(first) : 1, apart: clock.apart });
     const look = hooks.runFlash?.() ?? null;
     kicked = cardKick(body, outlines, view && editing ? view.dom : block, look, kicked);
     if (look?.plain) clock.runEdge(getComputedStyle(body).getPropertyValue("--WindowForeground").trim());
