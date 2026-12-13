@@ -328,6 +328,7 @@ body.sounding #site-nav .sn-stop::before { border-color: color-mix(in srgb, var(
  * browser without @property inherits it as before, and the panel is sized the same. */
 @property --drawer-size { syntax: "<length-percentage>"; inherits: false; initial-value: 0px; }
 #main { --drawer-size: 42vh; }
+@media (min-width: 761px) { body.showcased #main { --drawer-size: 36vh; } }   /* a showcase (showcase.js) on a wide page: the panel a little lower, for more of the piece's code (Sam, 13 Dec); a phone's as the app's */
 /* the code's column, the grid's alone in the same way (a track size, 2.1fr, is no type a property can be registered
  * as, so it is registered as any value: all it changes is that it is not inherited) */
 @property --editor-size { syntax: "*"; inherits: false; }
