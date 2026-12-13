@@ -139,7 +139,7 @@ body.scope-line:not(.info-open, .no-scope) .sn-scope { display: block; }   /* th
 .sn-close { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-left: 6px; padding: 0; border: none; border-radius: var(--r-m); background: none; color: var(--faintText); cursor: pointer; }
 .sn-close svg { width: 18px; height: 18px; }
 body.info-open .sn-close { display: none; }
-#site-nav .sn-contents, #site-strip { display: none; }   /* the page's fold chip: only on a phone, while a page shows (below) */
+#site-strip { display: none; }   /* the page's strip under the bar: only while a page shows (below) */
 @media (hover: hover) { .sn-close:hover { color: var(--WindowForeground); background: var(--subtleFill); } }
 
 /* under the site bar: where it ends, as main.js measures it (--ic-top), and its usual height before then or with no
@@ -224,7 +224,6 @@ body.sounding #site-nav .sn-stop::before { border-color: color-mix(in srgb, var(
 #site-nav .sn-brand { order: -1; margin-right: 26px; padding: 4px 0 8px; }   /* the tabs' own padding (their underline's room), so the wordmark's words sit on the tabs' line */
 #site-nav .sn-stop { order: -2; }
 
-.tb-sep { width: 1px; height: 22px; background: var(--WindowBorder); margin: 0 6px; }
 /* the Share button's menu (share-menu.js), the picker's surface under the button */
 #link-menu, #sets-menu { position: fixed; z-index: 400; top: var(--picker-top, 60px); left: var(--menu-left, 12px); width: min(340px, calc(100vw - 24px)); max-height: calc(100dvh - var(--picker-top, 60px) - 24px); overflow: auto; padding: 6px; background: var(--pop-bg); border: var(--pop-border); border-radius: var(--r-m); box-shadow: var(--pop-shadow); }
 /* Share (share-menu.js): a quickstart card (ui/card.css) with tabs. The chosen tab is the card's bar, in the accent
@@ -1491,7 +1490,6 @@ body.prefs-open #prefs-pane { display: block; }
  * stay one group. It still gives way on a narrow pane. */
 .pref-row input[type="range"] { flex: 1 1 140px; min-width: 0; max-width: 280px; }
 .pref-val { flex: none; min-width: 4em; text-align: right; white-space: nowrap; color: var(--NumberForeground); }   /* room for "2000 ms", on one line, so the sliders above and below one another are as long; in a narrow pane the slider gives way */
-.pref-note { max-width: 46em; margin: 6px 0 2px; color: var(--faintText); font: var(--t-small)/1.5 var(--prose-font); }
 /* native's theme cards (settingswidget.cpp ThemeCard): each scheme in its own colours, the toolbar's λ Δ π glyphs
    tinted in its accent above its name (main.js buildThemeMenu) */
 .scheme-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -1836,7 +1834,6 @@ svg.sp-flash-wash:is([data-by="fx"], [data-by="thread"]) .sp-flash-body { stroke
 .sp-doc img.doc-image { max-width: 100%; border-radius: var(--r-s); border: 1px solid var(--WindowBorder); }
 .sp-doc img { max-width: 100%; height: auto; }
 .sp-doc p a, .sp-doc li a { text-decoration: underline; text-underline-offset: 2px; }   /* a link in the text says so by more than its colour */
-.sp-tutorial { --heading-color: var(--WindowForeground); }   /* the tutorial's headings in the text's colour, as the site's section titles */
 /* the tutorial's way on: the chapter before at the left, the one after at the right */
 .tut-next { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 36px 0 8px; }
 .tut-step { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid var(--WindowBorder); border-radius: var(--r-m); background: none; color: var(--Foreground); font: 600 var(--t-ui) var(--prose-font); text-align: left; cursor: pointer; }
@@ -1953,7 +1950,6 @@ body.reduce-motion .cm-editor.sp-run-flash .cm-lineNumbers .cm-gutterElement, :h
 
 /* Instrument pages: native's faceplate, program, transport and opts */
 .pg-face { padding: 14px 16px 16px; }   /* the synth: the card's panel (docs.js createInstrument), its groups the wells */
-.pg-title { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
 .pg-face [hidden] { display: none !important; }   /* the dials Basic leaves out, and their emptied groups */
 /* Basic: the five knobs on one line, in two regions of their own (docs.js paintView): the core three, and the synth's
    own pair in the secondary colour, each its well */
@@ -1984,7 +1980,6 @@ html.qs-max-open :is(#site-nav, #site-strip, #statusbar) { visibility: hidden; }
   background: linear-gradient(180deg, color-mix(in srgb, var(--surface1) 70%, var(--PaneBackground)), var(--PaneBackground) 60%);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--Foreground) 8%, transparent); }
 .pg-face > * { margin: 0 !important; }
-.pg-face .pg-title { margin: 0; }
 .pg-pad { display: flex; gap: 10px; align-items: stretch; }
 .pg-modules { flex: 1 1 auto; min-width: 0; display: flex; }
 .pg-modules > .pg-groups, .pg-modules > .pg-basic { flex: 1 1 auto; align-items: flex-end; justify-content: flex-start; gap: 10px; }   /* a synth's modules stand on one floor, under its keys */
@@ -2002,8 +1997,6 @@ html.qs-max-open :is(#site-nav, #site-strip, #statusbar) { visibility: hidden; }
   font: 700 var(--t-label)/1 var(--code-font); letter-spacing: 0.16em; text-transform: uppercase; color: var(--HighlightedBackground); }   /* all-caps no smaller than a kicker: readable */
 .pg-face .pg-region-spare .pg-module-name { color: var(--NumberForeground); }
 .pg-deck { display: flex; align-items: stretch; gap: 12px; }
-.pg-face > .pg-program { min-width: 0; }
-.pg-face > .pg-program pre { white-space: pre-wrap; overflow-wrap: anywhere; }   /* a long program wraps: nothing to scroll sideways */
 .pg-deck { justify-content: space-between; }
 .pg-deck.rack-in { flex-wrap: nowrap; gap: 10px; }   /* the rack in the row (docs.js placeRack): at its natural width, so a row it overruns shows it */
 .pg-deck.rack-in { justify-content: flex-start; }
@@ -2031,23 +2024,17 @@ html.qs-max-open :is(#site-nav, #site-strip, #statusbar) { visibility: hidden; }
 .dial.pg-in, .choice.pg-in { animation: pg-in 0.22s ease-out; }   /* the full set's dials arriving */
 @media (prefers-reduced-motion: reduce) { .dial.pg-in, .choice.pg-in { animation: none; } }
 body.reduce-motion :is(.dial, .choice).pg-in { animation: none; }
-   /* Basic | All, at the row's end beside the kind */
-:is(.docs-content .sp-doc, .home-synth) .pg-title .pg-name { margin: 0; padding: 0; border: none; text-decoration: none; font: 700 var(--t-heading) var(--prose-font); color: var(--Foreground); }
 /* the home page's live synth (info.js): the docs pane's instrument, kept from the site's own article styles — its
    centred text, its sections' spacing */
 .home-synth { margin: 22px 0 0; text-align: left; }
 .home-synth .pg-face { margin: 0; }
-.home-synth :is(.pg-group, .pg-groups, .pg-pad, .pg-program) { margin: 0; }
-.home-synth .pg-program pre { text-align: left; }
+.home-synth :is(.pg-group, .pg-groups, .pg-pad) { margin: 0; }
 .home-synth .pg-pad { margin-top: 10px; }
 .pg-face .pg-piano { flex: 1 1 auto; overflow: hidden; }   /* fitted to its room (createInstrument fit): the keys fill it */
 .home-synth .pg-group { flex: 1 1 auto; }   /* the groups fill each row they share: no row left ragged */
 .home-synth .pg-dials { justify-content: center; }
 
 @media (max-width: 760px) { .home-synth .pg-dials { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; } .home-synth .pg-dials > * { flex: none; width: 64px; } }   /* a phone: the dials wrap, centred, however few Basic leaves */
-.pg-icon svg { display: block; width: 44px; height: 26px; fill: none; stroke: var(--HighlightedBackground); stroke-width: 2.4; stroke-linecap: round; }
-.pg-key { color: var(--SymbolForeground); font-size: var(--t-ui); }
-.pg-kind { margin-left: auto; font: var(--t-label) var(--code-font); letter-spacing: 0.2em; color: var(--HighlightedBackground); border: 1px solid var(--HighlightedBackground); border-radius: var(--r-s); padding: 1px 6px; }
 .pg-pad { outline: none; }
 .pg-pad:focus-visible { box-shadow: 0 0 0 1px color-mix(in srgb, var(--Foreground) 16%, transparent); border-radius: var(--r-m); }   /* the instrument has the keys: a quiet edge, not the accent */
 .pg-groups { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
@@ -2092,24 +2079,12 @@ body.reduce-motion :is(.dial, .choice).pg-in { animation: none; }
 .choice-toggle .dial-label { text-align: left; }
 /* an opt's switch is the app's switch (shared.css): one control, one size, wherever it is */
 .choice.changed .dial-label { color: var(--HighlightedBackground); }
-.pg-program { display: flex; align-items: flex-start; border: 1px solid var(--WindowBorder); border-radius: var(--r-m); background: var(--Background); margin: 14px 0 12px; }
-.pg-program pre.sp-code { flex: 1; min-width: 0; padding: 10px 14px; font-size: var(--t-small); background: transparent; }
-.pg-program-actions { display: flex; gap: 2px; padding: 6px; }
-.pg-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: none; border-radius: var(--r-s); background: none; color: var(--mutedForeground); cursor: pointer; }
-.pg-icon-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.pg-icon-btn:hover, .pg-icon-btn.done { color: var(--HighlightedBackground); }
 .pg-keys { display: flex; align-items: center; gap: 14px; margin-top: 12px; }   /* one row: the piano gives way (it scrolls), the octave buttons stay beside it */
-.pg-transport { display: inline-flex; flex: none; }
 /* the instrument on a phone: its name on one line, the dials small and packed across the width (the envelope two
    short rows), groups side by side where they fit, the choices small; Play, Stop and the octave above a piano the
    width of the screen that scrolls, rather than a sliver of keys squeezed between them */
 @media (max-width: 760px) {
   .pg-face { padding: 10px 10px 12px; margin: 8px 0 12px; }
-  .pg-title { flex-wrap: nowrap; gap: 8px; margin-bottom: 8px; min-width: 0; }
-  .pg-title .pg-name { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--t-lead) !important; }
-  .pg-icon svg { width: 28px; height: 18px; }
-  .pg-key { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--t-small); }   /* the name and the key share the line, each cut short rather than the name to a letter */
-  .pg-kind { flex: none; font-size: var(--t-label); padding: 1px 4px; letter-spacing: 0.12em; }
   .pg-groups { gap: 6px; }
   .pg-group { flex: 1 1 auto; padding: 4px 4px 6px; }
   .pg-group:has(.pg-dials > :nth-child(3)) { flex-basis: 100%; }   /* three dials or more: the width, the dials packed across it */
@@ -2120,16 +2095,13 @@ body.reduce-motion :is(.dial, .choice).pg-in { animation: none; }
   .dial-val { top: 14px; font-size: var(--t-label); }
   .dial-label { font-size: var(--t-label); letter-spacing: 0.06em; }
   .choice .seg button { padding: 1px 6px; font-size: var(--t-label); }
-  .pg-program { margin: 10px 0 8px; }
-  .pg-program pre.sp-code { padding: 8px 10px; font-size: var(--t-small); }
   .pg-keys { flex-wrap: wrap; gap: 8px 10px; }
   .pg-keys > .pg-octave { order: 2; }
   .pg-keys > .pg-octave:first-of-type { margin-left: auto; }
   .pg-keys > .pg-piano { order: 5; flex: 1 1 100%; }
 }
-.pg-transport .qs-state:empty { display: none; }
 .pg-piano { flex: 0 1 auto; min-width: 0; overflow-x: auto; }
-.pg-keys > .pg-octave, .pg-keys > .pg-transport { flex: none; }
+.pg-keys > .pg-octave { flex: none; }
 .pg-octave { display: inline-flex; flex-direction: column; align-items: center; gap: 0; }
 .pg-octave kbd { color: var(--faintText); font: var(--t-small)/1 var(--code-font); }   /* the key that does it, as the piano's keys are labelled */
 .pg-doc { color: var(--softForeground); }
@@ -2498,7 +2470,6 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   #toolbar > button.tb-icon { flex: 1 1 36px; width: auto; height: auto; min-width: 0; max-width: 38px; aspect-ratio: 1; border-width: 0; }
   #toolbar > button.tb-icon .tb-glyph { width: 80%; height: 80%; }
   #toolbar > #btn-scope { margin-left: 6px; }
-  .tb-sep { display: none; }
   /* a tap leaves :hover behind on touch screens: no hover colours there */
   .tb-icon:hover:not(:disabled) .tb-glyph { background: var(--WindowForeground); }
   .tb-icon.on:hover .tb-glyph { background: var(--HighlightedBackground); }
@@ -2702,9 +2673,9 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   #site-nav .sn-theme { margin: 0 0 4px; }
   #site-nav.folded { height: calc(24px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); }
   /* One row: the site's tabs, the code icon after them, and the stop at the end while anything sounds.
-     The wordmark, the bar's contents chip (the page keeps its own, the grey strip under the bar) and the fold go. */
+     The wordmark and the fold go. */
   #site-nav { flex-wrap: nowrap; row-gap: 0; padding-right: max(14px, env(safe-area-inset-right)); }
-  #site-nav .sn-brand, #site-nav .sn-contents, body.info-open #site-nav .sn-contents:not([hidden]), #site-nav .sn-close { display: none; }
+  #site-nav .sn-brand, #site-nav .sn-close { display: none; }
   /* The scope here, whichever kind is chosen, is the bar's thin line (the side column's is not shown at this width),
      and the toolbar's scope button turns it off and on. With the bar folded it has the bar's spare room. Unfolded,
      the bar is full, so it is a strip across the page under the toolbar, which makes room for it: placed from the
@@ -2756,10 +2727,9 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 #help-hint .hh-note::after { content: ""; display: block; clear: both; }
 
 /* a phone's compact synth (Basic, on the page): its height the least it can be — the modules on one line of smaller
-   knobs, Play, Stop and the octaves small, the program beside them as the display, then the keys */
+   knobs, Play, Stop and the octaves small, then the keys */
 @media (max-width: 760px) {
   .pg-face.basic { gap: 8px; padding: 8px 8px 10px; }
-  .pg-face.basic .pg-title { margin: 0; }
   .pg-face.basic .pg-pad { flex-direction: row; gap: 4px; }
   .pg-face.basic .pg-modules { flex: 0 1 auto; }
   .pg-face.basic .pg-basic { flex-wrap: nowrap; gap: 4px; }
@@ -2769,14 +2739,9 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   .pg-face.basic .pg-module-name { top: 4px; left: 6px; font-size: var(--t-label); }
   .pg-face.basic .pg-deck { flex-wrap: nowrap; align-items: center; gap: 6px; }
   .pg-face.basic .pg-octaves .zoom-btn svg { width: 22px; height: 22px; }
-
-  .pg-face.basic .pg-program pre { padding: 6px 8px; font-size: var(--t-label); }
-
-
 }
-/* a synth is played, not read: a drag across it turns a dial or sweeps the keys and selects nothing; its code alone is text */
+/* a synth is played, not read: a drag across it turns a dial or sweeps the keys and selects nothing */
 .pg-face { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.pg-face .pg-program pre { -webkit-user-select: text; user-select: text; }
 /* a phone: Play, Stop, the octaves and Out on one line over the keys, compact or full screen (docs.js createInstrument) */
 @media (max-width: 760px) {
   .pg-face:is(.basic, .fullscreen) .pg-deck { flex-wrap: nowrap; gap: 6px; }
@@ -2797,11 +2762,6 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 @media (max-width: 760px) { .pg-card .qs-blurb { display: none; } }   /* a phone: the page around it says what it is; the room is the controls' */
 .pg-deck-left:empty, .pg-deck-left:not(:has(> :not([hidden]))) { display: none; }   /* an FX with no keys hides its octave buttons: the empty box would still take the row's gap, and shift the rack */
 .pg-deck.rack-in > .pg-universal { flex: 0 0 auto; }   /* its own width while the row is tried (docs.js placeRack), so a row it overruns shows it */
-@media (max-width: 760px) {
-  .pg-foot .qs-blurb { display: none; }   /* the page around it says what it is; the room is the controls' */
-  .pg-face > .pg-foot { padding-block: 6px; }
-}
-@media (max-width: 380px) { .pg-title .pg-kind { display: none; } }   /* a small phone: the synth's name has the title row */
 /* the octave buttons in a slim bar over the keys (docs.js placeRack), when the row over the keys is every knob's: − over
    the low end, + over the high, the keys the full width under them */
 .pg-octave-bar { display: flex; justify-content: space-between; margin: 0 0 4px; }
@@ -2809,9 +2769,6 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 .pg-octave-bar kbd { display: none; }
 .pg-octave-bar .zoom-btn { width: 30px; height: 30px; min-width: 0; }
 .pg-octave-bar .zoom-btn svg { width: 22px; height: 22px; }
-/* the card's actions in its title row, at the top right */
-.pg-title .pg-program-actions { flex: none; padding: 0; }
-@media (max-width: 760px) { .pg-title .pg-kind { display: none; } .pg-title .pg-program-actions { gap: 0; } }   /* a phone: the kind gives way to them */
 /* Basic's row over the keys (docs.js basicMode): Pitch (the octave buttons and the note) at its left, release and amp at
    its right, the synth's own between */
 .pg-face .pg-region-pitch { flex: none; }

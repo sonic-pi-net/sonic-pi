@@ -117,9 +117,6 @@ button, a, [role="button"], .hg-button, label, summary { touch-action: manipulat
 ::-webkit-scrollbar-thumb:horizontal { min-width: 24px; border-bottom-width: 2px; }
 ::-webkit-scrollbar-thumb:hover { background-color: var(--ScrollBarHover); }
 @supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: var(--ScrollBar) transparent; } }
-/* a row of chips that scrolls sideways without a bar (the bar's tabs, the toolbar on a phone) */
-.no-scrollbar { scrollbar-width: none; }
-.no-scrollbar::-webkit-scrollbar { display: none; }
 
 /* Headings, the docs pane's: the accent, a rule under an h1 (--heading-color: a place's own). The site's pages have
    their own (site.css, the site's type) */
@@ -190,11 +187,11 @@ mark.hit.current { background: var(--FindCurrentMatchBackground, var(--Highlight
    cards and the videos do: a button in a card, or on the Learn or tutorial pages, is not cut (Sam, 12 Dec).
    So do the app shown live on the home page (site.css .showcase) and its still, .hero-still (Sam, 13 Dec). The
    Support page's buttons are cut, as its two cards are (Sam, 13 Dec). */
-:is(#info-about :is(.info-versions, .info-panel, .info-dl a), .plugin-formats li, .site-body .button:not(:is(.qs-card, .course-card, #learn-content, #tutorial-content) *), .hero-support, .dl-rows, .dl-chiptag, .dl-go, .os-stats > div, .os-ways a, .plugin-roles li, .support-way, .showcase-sound span, .plugin-shot, .plugin-supersonic, .highlights img) {   /* each its own --cut, below: one set here would outweigh them */
+:is(#info-about :is(.info-versions, .info-panel, .info-dl a), .plugin-formats li, .site-body .button:not(:is(.qs-card, .course-card, #learn-content, #tutorial-content) *), .dl-rows, .dl-chiptag, .dl-go, .os-stats > div, .os-ways a, .plugin-roles li, .support-way, .showcase-sound span, .plugin-shot, .plugin-supersonic, .highlights img) {   /* each its own --cut, below: one set here would outweigh them */
   border-radius: 0;
   clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
 }
-:is(#info-about :is(.info-panel, .info-dl a:not(.info-main)), .plugin-formats li, .site-body .button:not(:is(.qs-card, .course-card, #learn-content, #tutorial-content) *):is(.way-outline, .quiet, .thanks-copy), .hero-support, .dl-rows, .dl-chiptag, .dl-go, .os-stats > div, .os-ways a, .plugin-roles li, .support-way),
+:is(#info-about :is(.info-panel, .info-dl a:not(.info-main)), .plugin-formats li, .site-body .button:not(:is(.qs-card, .course-card, #learn-content, #tutorial-content) *):is(.way-outline, .quiet, .thanks-copy), .dl-rows, .dl-chiptag, .dl-go, .os-stats > div, .os-ways a, .plugin-roles li, .support-way),
 :is(.plugin-shot, .highlights a)::after {
   background-image: linear-gradient(225deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0), linear-gradient(45deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0);
   background-origin: border-box;
@@ -214,8 +211,6 @@ mark.hit.current { background: var(--FindCurrentMatchBackground, var(--Highlight
 @media (hover: hover) { .site-body .button:is(.way-outline, .quiet, .thanks-copy):hover { --e: var(--HoverButton); } }
 .site-body .button:is(.way-outline, .quiet, .thanks-copy):focus-visible { --e: var(--HoverButton); }
 .site-body .button.thanks-copy.copied { --e: var(--HighlightedBackground); }
-.hero-support { --cut: 9px; --e: var(--Button); --w: 2px; }
-.hero-support:is(:hover, :focus-visible) { --e: var(--HoverButton); }
 :is(.dl-rows, .os-stats > div, .plugin-roles li, .support-way) { --cut: 12px; --e: var(--WindowBorder); --w: 1px; }
 .dl-chiptag { --cut: 6px; --e: var(--WindowBorder); --w: 1.5px; }
 :is(.dl-go, .os-ways a) { --cut: 7px; --e: var(--HighlightedBackground); --w: 1.5px; }

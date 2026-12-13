@@ -34,8 +34,8 @@
 .site-body em, .site-body h1, .site-body h2, .site-body h3 { font-style: normal; }   /* the app does not italicise */
 :where(.site-body) :where(h1, h2, h3, h4, h5, h6) { font-size: inherit; font-weight: 700; }   /* the size of what it heads, not the browser's steps */
 .site-body .ic-main :where(.wrapper) { font-size: var(--t-lead); }
-.site-body .ic-main :where(.button, .hero-support, .showcase-sound, .flip-bar, .qs-card, .course-card, .course-copy, .dark-box, .again-form, .conn-table, .dl > header p, .dl-rows, .facet-list span, .highlights a, .thanks-licence-foot, .tut-part, .tut-next) { font-size: var(--t-ui); }   /* .course-copy: a still card's words, in the body a live card has its code in (the code's size) */
-.site-body .ic-main :where(figcaption, .credit, .site-footer, .conn-more, .supporter-names, .dl-meta, .dl-hint, .dl-chiptag, .dl-go, .os-stats dd, .os-ways a, .highlights span, .learn-paths a, .tut-chapter, .way-what, .plugin-small, .plugin-top-facts, .plugin-formats, .thanks-licence-box) { font-size: var(--t-small); }
+.site-body .ic-main :where(.button, .showcase-sound, .flip-bar, .qs-card, .course-card, .course-copy, .dark-box, .again-form, .conn-table, .dl > header p, .dl-rows, .facet-list span, .highlights a, .thanks-licence-foot, .tut-part, .tut-next) { font-size: var(--t-ui); }   /* .course-copy: a still card's words, in the body a live card has its code in (the code's size) */
+.site-body .ic-main :where(figcaption, .site-footer, .conn-more, .supporter-names, .dl-meta, .dl-hint, .dl-chiptag, .dl-go, .os-stats dd, .os-ways a, .highlights span, .learn-paths a, .tut-chapter, .way-what, .plugin-small, .plugin-top-facts, .plugin-formats, .thanks-licence-box) { font-size: var(--t-small); }
 .site-body .ic-main :where(.conn-note, .tut-num) { font-size: var(--t-label); }
 .site-body .ic-main :where(.sec-title, .course-cover h3) { font-size: var(--t-title); }
 .site-body .ic-main :where(h1, .learn-mark) { font-size: var(--t-display); }
@@ -138,7 +138,6 @@
 #intro .hero-title { margin-top: 0; margin-bottom: 0.5em; }
 #intro .hero-title br { display: block; }   /* the two lines as written: "Express yourself", then "with code." */
 #intro .u8 > p.tagline { font-weight: 400; line-height: 1.45; margin-bottom: 1.2em; color: var(--softForeground); max-width: 34em; }
-#intro .credit { margin: 0 0 1.4em; }
 .ic-page[hidden] { display: none !important; }   /* whatever layout a page takes, hidden is hidden */
 /* the hero's mark, native's splash treatment: the tile in the accent, the glyphs punched through to the page behind
    (square: not landing.css's disc crop) */
@@ -149,7 +148,6 @@
 #intro header .image.logo { width: 150px; height: auto; margin-block: 0 1em; margin-inline: var(--align-inset); padding: 0; }   /* the mark heads the hero */
 #intro .row { grid-template-columns: 1fr; }
 #intro .u8 { grid-column: 1 / -1; width: auto; }
-#intro .u8 > p.credit { margin-block: 1.4em 0; margin-inline: var(--align-inset); color: var(--mutedForeground); text-align: var(--align); }
 #intro, #intro .u8, #intro header { text-align: var(--align); }
 #intro .u8 > p.tagline { margin-inline: var(--align-inset); }
 .ic-main > .wrapper.style1.first { display: block; min-height: 0; padding: 1em 0 3em !important; }   /* the hero starts at the top, close under the page bar; the page flows on */
@@ -184,11 +182,6 @@
 .hero-after .hero-launch { flex-direction: row; flex-wrap: wrap; justify-content: var(--align); gap: 14px; margin: 1.6em 0 0; }   /* the way to Learn, and the ask beside it */
 .hero-after header p { max-width: 40em; margin-block: 0.75em 0; margin-inline: var(--align-inset); }
 .hero-after .hero-launch .button { margin: 0; }
-.hero-after .credit { margin-top: 1.4em; }
-/* beside Launch: the ask, outlined, with Tabler's heart */
-.hero-support { display: inline-flex; align-items: center; gap: 7px; padding: 0.55em 1em; border: 2px solid var(--Button); border-radius: var(--r-m); color: var(--WindowForeground); font-weight: 600; line-height: normal; text-decoration: none; }
-.hero-support .tb-icon { width: 18px; height: 18px; color: var(--HighlightedBackground); }
-.hero-support:hover, .hero-support:focus-visible { border-color: var(--HoverButton); color: var(--HoverButton); outline: none; }
 #intro .hero-launch { margin-top: 1.4em; }   /* the ways in, close under the tagline */
 /* the three ways to have Sonic Pi, alike: the same button, the same size, side by side; each its name, and a few words
    on where it runs under it */
@@ -293,8 +286,8 @@
   /* the list drops from under the shell's strip wherever the page has scrolled to (--ic-top: main.js placeInfo), and
      no sticky layer stands between it and the page: Safari's blur sees only what shares the layer it samples, so a
      list hung from a sticky strip would frost nothing and read as opaque */
-  .site-body .ic-fold-bar:not(.ic-dropdown) > .ic-side { position: fixed; top: var(--list-top, var(--ic-top, 0px)); left: 0; right: 0; z-index: 50; overscroll-behavior: contain; touch-action: pan-y; }   /* a swipe scrolls the list, never the page behind it */
-  .site-body .ic-fold-bar:not(.ic-dropdown) > .ic-fold { display: none; }
+  .site-body .ic-fold-bar > .ic-side { position: fixed; top: var(--list-top, var(--ic-top, 0px)); left: 0; right: 0; z-index: 50; overscroll-behavior: contain; touch-action: pan-y; }   /* a swipe scrolls the list, never the page behind it */
+  .site-body .ic-fold-bar > .ic-fold { display: none; }
   /* the support table at a phone's width: the rows wrap, the two value columns narrow, the header its words alone */
   #connectivity .row > .u6 { width: auto; max-width: 100%; margin: 0; }
   :is(#connectivity, #web-or-app) .conn-table { table-layout: fixed; width: 100%; }
@@ -317,7 +310,6 @@
   .hero-ways .way-art { width: 84px; height: 48px; }
   .hero-still { display: block; margin: 0; border: 2px solid var(--softForeground); border-radius: var(--r-m); overflow: hidden; }   /* framed as the live picture is (.showcase: its text colour), whatever state a tap leaves the link in */
   .hero-still img { display: block; width: 100%; height: auto; }
-  #intro .credit { display: none; }
 }
 
 .connectivity-diagram { display: block; width: 100%; height: auto; color: var(--Foreground); }
@@ -346,7 +338,7 @@
 
 /* the list beside the pages in their own colour, a hairline its edge: one surface with the page and the nav above it
    (style.css: the page bar and the foot likewise). A phone's list, opening over the page, keeps its frost. */
-@media (min-width: 761px) { .site-body .ic-fold-bar:not(.ic-dropdown) > .ic-side { background: var(--Background); } }
+@media (min-width: 761px) { .site-body .ic-fold-bar > .ic-side { background: var(--Background); } }
 
 /* Getting Sonic Pi (site/pages/home.html): each platform its name and a line, then one rounded group with a row
    per download — a chip tag, what it runs on with its version and needs on a line under, the file it is at the end,

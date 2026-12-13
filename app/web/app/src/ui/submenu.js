@@ -5,7 +5,7 @@
 // current one lit; picked, an item calls back and the fold closes.
 //
 //   const menu = createSubmenu({ label: "Contents", filter: "Filter…", onPick: (key) => … });
-//   menu.set([{ group: "About" }, { key: "intro", title: "Sonic Pi", icon: svg }, …]);
+//   menu.set([{ group: "About" }, { key: "intro", title: "Sonic Pi" }, …]);
 //   menu.active("intro");
 //   page.append(menu.el, main);   // menu.el is the fold strip holding the list (./fold.js)
 //   createSubmenu({ adopt: bar, onPick })   // a list the page already has (a site page's), made live
@@ -22,14 +22,13 @@ const SEARCH = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy
 /**
  * @param o.label    the fold chip's word ("Contents", "All examples")
  * @param o.filter   a placeholder: the list gets a filter box that narrows it as you type (null: none)
- * @param o.onPick   (key, item, event) => void: an item chosen. An item with an href and no onPick is a plain link.
+ * @param o.onPick   (key, item, event) => void: an item chosen
  * @param o.onFilter (count) => void: the filter typed, this many items left
- * @param o.className extra classes for the column
  * @param o.sheet    on a narrow page the folded list opens as a sheet over the screen (fold.js)
  */
-export function createSubmenu({ label = "Contents", filter = null, onPick = null, onFilter = null, className = "", adopt = null, sheet = false } = {}) {
+export function createSubmenu({ label = "Contents", filter = null, onPick = null, onFilter = null, adopt = null, sheet = false } = {}) {
   if (adopt) return adopted(adopt, onPick);
-  const side = el("nav", `ic-side ${className}`.trim());
+  const side = el("nav", "ic-side");
   const list = el("div", "docs-list");
   let search = null;
   if (filter) {
@@ -56,16 +55,12 @@ export function createSubmenu({ label = "Contents", filter = null, onPick = null
     for (const it of items) {
       if (it.group != null) { if (!q) list.appendChild(el("div", "docs-group", it.group)); continue; }
       if (q && !it.title.toLowerCase().includes(q) && !String(it.key).toLowerCase().includes(q)) continue;
-      const node = el(it.href && !onPick ? "a" : it.href ? "a" : "button", `docs-item${it.sub ? " sub" : ""}${it.absent ? " absent" : ""}${it.className ? ` ${it.className}` : ""}`);
-      if (node.tagName === "BUTTON") node.type = "button";
-      if (it.href) node.href = it.href;
-      if (it.icon) node.insertAdjacentHTML("beforeend", it.icon);
-      if (it.iconEl) node.prepend(...[].concat(it.iconEl));
+      const node = el("button", `docs-item${it.sub ? " sub" : ""}${it.absent ? " absent" : ""}`);
+      node.type = "button";
       node.appendChild(el("span", "", it.title));
-      if (it.detail != null) node.appendChild(el("span", "docs-item-detail", it.detail));
       if (it.hint) node.title = it.hint;
       node.dataset.key = it.key;
-      if (onPick || it.onPick) node.addEventListener("click", (ev) => { if (!it.href || it.onPick || onPick) ev.preventDefault(); (it.onPick ?? onPick)?.(it.key, it, ev); });
+      if (onPick) node.addEventListener("click", (ev) => { ev.preventDefault(); onPick(it.key, it, ev); });
       list.appendChild(node);
       nodes.set(it.key, node);
     }
@@ -75,7 +70,7 @@ export function createSubmenu({ label = "Contents", filter = null, onPick = null
 
   const api = {
     el: bar, side, list, search,
-    /** The items, in order: { group } labels among { key, title, detail, icon (svg markup), iconEl, href, sub, absent, hint, className, onPick }. */
+    /** The items, in order: { group } labels among { key, title, sub, absent, hint }. */
     set(next) { items = next; render(); },
     /** The item lit, by key (null for none); scrolled into view. */
     active(key, { scroll = true } = {}) {
@@ -94,7 +89,7 @@ export function createSubmenu({ label = "Contents", filter = null, onPick = null
     /** The fold (a phone): open or shut it, or shut it. */
     toggleFold: () => bar.toggleFold(), closeFold: () => bar.closeFold(),
     get label() { return bar.foldLabel; },
-    /** The chip's word, changed (the buffer picker's names the buffer). */
+    /** The chip's word, changed (active: the item lit). */
     setLabel(text) { bar.foldLabel = text; bar.querySelector(".ic-fold > span").textContent = text; },
     /** Whether the fold is open. */
     get open() { return side.classList.contains("open"); },

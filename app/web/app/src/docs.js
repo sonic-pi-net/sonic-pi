@@ -48,8 +48,6 @@ export const titleCase = (key) => key.split("_").map((w) => w.charAt(0).toUpperC
 // "SC-808 Closed Hi-Hat" (a reader's report, 2026-09-28).
 export const displayName = (p) => (/[a-z][A-Z]/.test(p.title) ? titleCase(p.key) : p.title);
 
-const svgIcon = (name) => icon({ play: "player-play", stop: "player-stop" }[name] ?? name, "");   // the one registry (icons.js)
-
 // ── Dials ─────────────────────────────────────────────────────────────────
 
 const GROUPS = ["PITCH", "ENVELOPE", "FILTER", "MOD", "CHARACTER", "OUT"];
@@ -341,21 +339,6 @@ function choice(opt, onChange) {
   const set = (v, notify = true) => { if (v === value) return; value = v; paint(); if (notify) onChange(); };
   paint();
   return { root, name: opt.name, get value() { return value; }, get changed() { return value !== def; }, text: () => String(value), reset: () => set(def, false), set };
-}
-
-// ── The pane ──────────────────────────────────────────────────────────────
-
-/**
- * @param root element to fill
- * @param ref { lang, synths, fx, samples, examples, support } reference data; support is runtime-support.json, or null
- * @param hooks { run(code) → Promise<job>, stop(job), insert(code), dragInsert(button, what), copy(code), playSample(name) }
- */
-// an icon's button: its glyph, its words for a screen reader, and its tip
-function iconButton(cls, icon, label, onClick) {
-  const b = button(cls, null, onClick);
-  b.title = label;
-  b.innerHTML = `${svgIcon(icon)}<span class="sr-only">${label}</span>`;
-  return b;
 }
 
 /**
@@ -834,6 +817,13 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
   return { face: card.el, keyHandler };
 }
 
+// ── The pane ──────────────────────────────────────────────────────────────
+
+/**
+ * @param root element to fill
+ * @param ref { lang, synths, fx, samples, examples, support } reference data; support is runtime-support.json, or null
+ * @param hooks { run(code) → Promise<job>, stop(job), insert(code), dragInsert(button, what), copy(code), playSample(name) }
+ */
 export function createDocs(root, ref, hooks) {
   const saved = store.get(PLACE_KEY);
   const place = saved && SECTIONS.some(([id]) => id === saved.section) ? saved : { section: SECTIONS[0][0], key: null };
