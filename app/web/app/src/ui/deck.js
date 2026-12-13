@@ -11,7 +11,7 @@
 //   const deck = createDeck({ play, stopRun, scopeFrame }, host);
 //   const deck = createDeck({ …, kept }, host, where);   // a plugin's: its runs are labelled, for a page made again to take back
 //   deck.add(card);            // and deck.detach() before the cards are replaced: a playing one is adopted back by its key
-//   deck.runs(live); deck.error(r, explain); deck.flashLines(job, lines); deck.setHeld(held); deck.record(r); deck.release(job); deck.owns(job)   // from the session (main.js)
+//   deck.runs(live); deck.error(r, explain); deck.flashLines(job, lines, joined); deck.setHeld(held); deck.record(r); deck.release(job); deck.owns(job)   // from the session (main.js)
 const SLOTS = 8;   // scope slots the cards share, below the live loops' (10 up), as native's cards have
 // wrapped() puts a card's code inside with_fx :scope_out, so the card's rings draw only that card's sound. Leading
 // use_real_time and use_debug false lines stay above the with_fx line: the scope_out is created 0.5 s ahead
@@ -157,12 +157,14 @@ export function createDeck(hooks, host = null, where = hooks.where ?? null) {
       const shown = line >= 1 && line <= code.split("\n").length && !/\bline \d/.test(headline) ? ` (line ${line})` : "";
       playing.card.setError(`${headline}${shown}`);
     },
-    /** The lines of this job's that sounded at one moment, line -> what lit it: the playing card lights them. */
-    flashLines(job, lines) {
+    /** The lines of this job's that sounded at one moment, line -> what lit it, and `joined`, those in one statement
+     *  with the line before (main.js flashLine): the playing card lights them. */
+    flashLines(job, lines, joined = new Set()) {
       if (!owns(job)) return;
-      const mine = new Map();
+      const mine = new Map(), ours = new Set();
       for (const [line, by] of lines) if (line > WRAP_LINES) mine.set(line - WRAP_LINES, by);
-      if (mine.size) playing.card.flashLines(mine);
+      for (const line of joined) if (line - 1 > WRAP_LINES) ours.add(line - WRAP_LINES);
+      if (mine.size) playing.card.flashLines(mine, ours);
     },
     /** The lines kept lit between their flashes (main.js paintHeld), [{ job, line, by }], all of them each time: the
      *  playing card keeps its own. */

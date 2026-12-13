@@ -30,7 +30,7 @@ import { loopName } from "../loop-name.js";
 import { hangColumn, keepSpans } from "../hang.js";
 import { FLASH_HOLD_MS, codeSpan } from "../flash.js";
 import { cardKick } from "../run-kick.js";
-import { flashCore, litShapes, runOutlines, blockEndLine, statementEnd, blockGuides, guideBox, LINE_REF } from "../flash-fade.js";
+import { flashCore, litShapes, runOutlines, blockEndLine, statementEnd, blockGuides, guideBox, litRow, LINE_REF } from "../flash-fade.js";
 import { createLitLines } from "../lit-lines.js";
 import { createDueQueue } from "../due-queue.js";
 import { lookSpan, lookHold, lookLight } from "../look-spans.js";
@@ -651,6 +651,11 @@ export function createCard(o) {
     const boxes = textRows(row, range).map((o) => ({ left: at.x(o.left), top: at.y(o.top), width: at.x(o.right) - at.x(o.left), height: at.y(o.bottom) - at.y(o.top) }));
     return { boxes, top: line.top, bottom: line.top + line.height };
   };
+  // line n's row as the lit shapes measure it, a lit statement's blank line bridged (../flash-fade.js litRow)
+  const clockLitRows = (doc, at, k) => (n) => litRow(n, {
+    rowsOf: (m) => clockRows(m, at), lit: clockLit, k, last: doc.lines,
+    lineBox: (m) => { const row = rowAt(m), line = row ? at.box(row.getBoundingClientRect()) : { top: 0, height: 0 }; return { top: line.top, bottom: line.top + line.height }; },
+  });
   // the line of the `end` closing the block opened on line n, if it is lit by the block as well; else 0
   const clockEnd = (doc, n) => { const m = blockEndLine(doc, n); return m && clockLit.has(m) && clock.byOf(m) === clock.byOf(n) ? m : 0; };
   // the lit lines, in order
@@ -660,7 +665,7 @@ export function createCard(o) {
   function clockDraw() {
     const doc = docOf(), now = new Set(), at = inBody(), first = rowAt(1);
     const shapes = first ? litShapes({
-      lines: clockList(doc), byOf: clock.byOf, rowsOf: (n) => clockRows(n, at), endOf: (n) => clockEnd(doc, n), lastOf: (n) => statementEnd(doc, n), k: lineScale(first), apart: clock.apart,
+      lines: clockList(doc), byOf: clock.byOf, rowsOf: clockLitRows(doc, at, lineScale(first)), endOf: (n) => clockEnd(doc, n), lastOf: (n) => statementEnd(doc, n), k: lineScale(first), apart: clock.apart,
     }) : [];
     for (const s of shapes) {
       const key = `${s.line} ${s.kind} ${s.k} ${s.o.d}`;
@@ -693,12 +698,13 @@ export function createCard(o) {
     for (const range of litRanges.values()) litText?.delete(range);
     litRanges.clear();
   }
-  /** The lines that sounded at one moment, line -> what lit it: lit together, and fading as one. */
-  function flashLines(lines) {
+  /** The lines that sounded at one moment, line -> what lit it: lit together, and fading as one. `joined`: those in
+   *  one statement with the line before (flash-fade.js hit). */
+  function flashLines(lines, joined = new Set()) {
     const s = (hooks.flashStyle?.() ?? "clockwork") === "standard";
     if (s !== standard) body.classList.toggle("flash-standard", (standard = s));   // said once, as the style changes
     for (const n of lines.keys()) clockLines.flash(n);
-    if (clock.hit(lines, performance.now())) clockDraw();   // lines that sounded apart: a shape each
+    if (clock.hit(lines, performance.now(), joined)) clockDraw();   // lines that sounded apart: a shape each
   }
   /** The lines to keep lit between their flashes, line -> what lit it, all of them each time (the deck's setHeld). */
   function setHeld(lines) { clock.keep(lines, docOf()); }
@@ -731,7 +737,8 @@ export function createCard(o) {
   function kick() {
     const doc = docOf(), lines = [], at = inBody(), first = rowAt(1);
     for (let n = 1; n <= doc.lines; n++) lines.push(n);
-    const outlines = runOutlines({ lines, lit: clockList(doc), byOf: clock.byOf, rowsOf: (n) => clockRows(n, at), endOf: (n) => clockEnd(doc, n), lastOf: (n) => statementEnd(doc, n), k: first ? lineScale(first) : 1, apart: clock.apart });
+    const k = first ? lineScale(first) : 1;
+    const outlines = runOutlines({ lines, lit: clockList(doc), byOf: clock.byOf, rowsOf: clockLitRows(doc, at, k), endOf: (n) => clockEnd(doc, n), lastOf: (n) => statementEnd(doc, n), k, apart: clock.apart });
     const look = hooks.runFlash?.() ?? null;
     kicked = cardKick(body, outlines, view && editing ? view.dom : block, look, kicked);
     if (look && (hooks.flashStyle?.() ?? "clockwork") === "clockwork") clock.runEdge(getComputedStyle(body).getPropertyValue(look.plain ? "--WindowForeground" : "--HighlightedBackground").trim());   // as the editor's (editor.js flash)

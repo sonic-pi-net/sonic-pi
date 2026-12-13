@@ -246,12 +246,16 @@ export function flashCore({ still, fadeMs, litLines }) {
         else { for (const a of el.getAnimations()) a.cancel(); el.animate([{ opacity: REST }, { opacity: 0 }], { duration: fadeMs(), easing: FLASH_EASING }); }
       }
     },
-    /** The lines that sounded at one moment, `at` (performance.now()), line -> what lit it: lit again. True if this is
-     *  the first moment a line has sounded without its neighbour (apart): the shapes are to be worked out again. */
-    hit(lines, at) {
+    /** The lines that sounded at one moment, `at` (performance.now()), line -> what lit it: lit again. `joined`: those
+     *  of them in one statement with the line before (a record's lines, the parser's: main.js flashLine), which are
+     *  one shape however they sounded before: the code may have changed since. True if this is the first moment a
+     *  line has sounded without its neighbour (apart), or a line is joined to the one before again: the shapes are to
+     *  be worked out again. */
+    hit(lines, at, joined = new Set()) {
       let parted = false;
       const part = (n) => { if (!apart.has(n)) { apart.add(n); parted = true; } };
       for (const n of lines.keys()) { if (!lines.has(n - 1)) part(n); if (!lines.has(n + 1)) part(n + 1); }
+      for (const n of joined) if (lines.has(n) && lines.has(n - 1) && apart.delete(n)) parted = true;
       for (const [n, by] of lines) {
         hits.set(n, { at, by });
         const els = shown.get(n);
@@ -287,8 +291,43 @@ export function editorRow(view, n, range = null) {
   const line = view.state.doc.line(n), span = range ? [range[0] - line.from, range[1] - line.from] : codeSpan(line.text);
   if (!span || span[1] <= span[0]) return null;
   const boxes = RectangleMarker.forRange(view, "", EditorSelection.range(line.from + span[0], line.from + span[1]));
-  const block = view.lineBlockAt(line.from), pad = view.documentPadding.top;   // a line block's top is from the document's top, which is the content's padding below the layer's
-  return { boxes, top: block.top + pad, bottom: block.top + pad + block.height };
+  return { boxes, ...editorLineBox(view, n) };
+}
+
+/** The editor's line n's own top and bottom, in its layers' pixels, as editorRow measures them. */
+export function editorLineBox(view, n) {
+  const block = view.lineBlockAt(view.state.doc.line(n).from), pad = view.documentPadding.top;   // a line block's top is from the document's top, which is the content's padding below the layer's
+  return { top: block.top + pad, bottom: block.top + pad + block.height };
+}
+
+/** A line of no code between `a` and `b`, the rows of the lines of code above and below it (editorRow's, with their
+ *  insets): a box as wide as both of them reach, from `top` to `bottom`, so the three are one shape; null where they
+ *  do not overlap. The selection's (selection-shapes.js) and a lit statement's (litRow). Measured as litBoxes
+ *  measures, on whole pixels and its insets scaled by `k`, the lines' height over LINE_REF, so its sides are its
+ *  neighbours' to the pixel. */
+export function bridgeRow(a, b, top, bottom, k) {
+  const za = a.boxes[a.boxes.length - 1], fb = b.boxes[0], [aL, aR] = a.inset ?? [0, 0], [bL, bR] = b.inset ?? [0, 0];
+  const px = (v) => Math.round(v * k);
+  const left = Math.max(Math.round(za.left) + (a.boxes.length === 1 ? px(aL) : 0), Math.round(fb.left) + px(bL));
+  const right = Math.min(Math.round(za.left + za.width) - px(aR), Math.round(fb.left + fb.width) - (b.boxes.length === 1 ? px(bR) : 0));
+  return right - left < 1 ? null : { boxes: [{ left, top, width: right - left, height: bottom - top }], top, bottom };
+}
+
+/** Line n as the lit shapes measure it (litShapes rowsOf): its code's row, rowsOf(n); or, for a lit line of no code
+ *  with lit code above and below it and every line between lit, a bridge between those two (bridgeRow), as the
+ *  selection joins over one. The runtime lights every line of a statement, a blank line inside it too (scheduler.rb
+ *  statement_lines), and with no row of its own the statement was a shape each side of it (Sam, 13 Dec 2026). `lit`:
+ *  has(n), the lines lit; `lineBox(n)`: line n's own { top, bottom }; `k`: the lines' height over LINE_REF; `last`:
+ *  the last line. */
+export function litRow(n, { rowsOf, lit, lineBox, k, last }) {
+  const row = rowsOf(n);
+  if (row || !lit.has(n)) return row;
+  let above = null, below = null;
+  for (let m = n - 1; m >= 1 && lit.has(m) && !(above = rowsOf(m)); m--);
+  for (let m = n + 1; m <= last && lit.has(m) && !(below = rowsOf(m)); m++);
+  if (!above || !below) return null;
+  const { top, bottom } = lineBox(n);
+  return bridgeRow(above, below, top, bottom, k);
 }
 
 /** A block's line down its left from its do to its end, on a line of k: the line a lit block draws (litShapes) and
@@ -426,6 +465,8 @@ export function flashFade({ lit, still, fadeMs, litLines, glow = () => false }) 
   const blockEnd = (doc, n, lines) => { const m = blockEndLine(doc, n); return m && lines.has(m) && byOf(m) === byOf(n) ? m : 0; };
   // the lines drawn lit (washes, below), in order
   const litList = (doc, lines) => [...lines.keys()].filter((n) => n >= 1 && n <= doc.lines).sort((a, b) => a - b);
+  // the editor's lines as the lit shapes measure them, a lit statement's blank line bridged (litRow); `lines` those lit
+  const litRows = (view, lines, k) => (n) => litRow(n, { rowsOf: (m) => editorRow(view, m), lit: lines, lineBox: (m) => editorLineBox(view, m), k, last: view.state.doc.lines });
   // A lit line's shape, or a block's (markers, below): one outline of kick-shape.js's, as Run's border is drawn, in an
   // <svg> over its box: the editor's own ground, so what is behind the code there (the caret's line's beam) does not
   // show through it, then its faint fill and its edge (style.css .sp-flash-wash). `kind`: "block" for a block's do,
@@ -478,9 +519,9 @@ export function flashFade({ lit, still, fadeMs, litLines, glow = () => false }) 
       return true;
     },
     markers(view) {
-      const doc = view.state.doc, lines = lit(view.state);
+      const doc = view.state.doc, lines = lit(view.state), k = view.defaultLineHeight / LINE_REF;
       return litShapes({
-        lines: litList(doc, lines), byOf, rowsOf: (n) => editorRow(view, n), endOf: (n) => blockEnd(doc, n, lines), lastOf: (n) => statementEnd(doc, n), k: view.defaultLineHeight / LINE_REF, apart: core.apart,
+        lines: litList(doc, lines), byOf, rowsOf: litRows(view, lines, k), endOf: (n) => blockEnd(doc, n, lines), lastOf: (n) => statementEnd(doc, n), k, apart: core.apart,
       }).map((s) => new Shape(glow() ? s : { ...s, glow: false }));
     },
   });
@@ -489,13 +530,13 @@ export function flashFade({ lit, still, fadeMs, litLines, glow = () => false }) 
     washes, hit: core.hit, regroup, keep: (lines, doc) => core.keep(lines, doc), runEdge: (ink) => core.runEdge(ink),
     /** Outlines over the editor's lines, the lit ones in their lit shapes (runOutlines): Run's flash's (run-kick.js),
      *  over the lines in view, and the selection's (selection-shapes.js). `lines`, those lit up; `rowsOf`, how each is
-     *  measured (editorRow); `whole`, those that may take their lit shape, if not all of them. */
-    outlines(view, { lines = null, rowsOf = (n) => editorRow(view, n), whole = null } = {}) {
-      const doc = view.state.doc, now = lit(view.state), all = lines ?? [];
+     *  measured (as the lit shapes are: litRows); `whole`, those that may take their lit shape, if not all of them. */
+    outlines(view, { lines = null, rowsOf = null, whole = null } = {}) {
+      const doc = view.state.doc, now = lit(view.state), all = lines ?? [], k = view.defaultLineHeight / LINE_REF;
       if (!lines) for (let n = doc.lineAt(view.viewport.from).number, last = doc.lineAt(view.viewport.to).number; n <= last; n++) all.push(n);
       return runOutlines({
-        lines: all, lit: litList(doc, now).filter((n) => !whole || whole.has(n)), byOf, rowsOf, endOf: (n) => blockEnd(doc, n, now), lastOf: (n) => statementEnd(doc, n),
-        k: view.defaultLineHeight / LINE_REF, apart: core.apart,
+        lines: all, lit: litList(doc, now).filter((n) => !whole || whole.has(n)), byOf, rowsOf: rowsOf ?? litRows(view, now, k), endOf: (n) => blockEnd(doc, n, now), lastOf: (n) => statementEnd(doc, n),
+        k, apart: core.apart,
       });
     },
     /** The lit shapes may have changed in update `u`: lines lit or gone out, or regrouped (washes' update). */

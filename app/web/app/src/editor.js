@@ -864,9 +864,9 @@ export function createEditor(mount, { api, hooks, workspace }) {
   let runFlash = { border: true, glow: false, plain: false };   // Flash border on run, Flash glow on run, Bright flash on run (off: plain)
   const kicks = runKick({ active: (state) => state.field(kickField), look: () => runFlash, outlines: (view) => fades.outlines(view), changed: (u) => fades.shapesChanged(u) });   // Run's flash on the code (run-kick.js)
   const lookLit = new Map();   // a light (a list's) -> the place it is on (lookAt)
-  const flash = (lines) => {
+  const flash = (lines, joined) => {
     for (const n of lines.keys()) litLines.flash(n);
-    if (fades.hit(lines, performance.now())) view.dispatch({ effects: fades.regroup.of(null) });   // lines that sounded apart: a shape each
+    if (fades.hit(lines, performance.now(), joined)) view.dispatch({ effects: fades.regroup.of(null) });   // lines that sounded apart: a shape each
   };
 
   // native's "Line: 20,  Position: 11": the caret's line, and its column from 1
@@ -1269,14 +1269,17 @@ export function createEditor(mount, { api, hooks, workspace }) {
     flashLine(line, by = "sound") { flash(new Map([[line, by]])); },
     /** Lines that sounded at one moment (main.js flashLine), line -> what lit it: lit together and fading as one.
      *  `ran`: the run they are from, so lines moved by an edit since are followed (lineNow). */
-    flashLines(lines, ran = null) {
+    flashLines(lines, ran = null, joined = new Set()) {
       const run = ran != null ? runs.find((r) => r.id === ran && r.key === keyOf()) : null;
       if (run && !run.changes.empty) {   // its lines where they are now (lineNow), the first kind kept where two meet
-        const now = new Map();
+        const now = new Map(), still = new Set();
         for (const [n, by] of lines) { const m = lineNow(run, n); if (m != null && !now.has(m)) now.set(m, by); }
+        // a line joined to the one before while the two are still neighbours
+        for (const n of joined) { const m = lineNow(run, n); if (m != null && lineNow(run, n - 1) === m - 1) still.add(m); }
         lines = now;
+        joined = still;
       }
-      if (lines.size) flash(lines);
+      if (lines.size) flash(lines, joined);
     },
     /** The lines to keep lit between their flashes: what each started is still going (main.js paintHeld,
      *  alive-lines.js). `entries`: all of them, each time, [{ ran, line, by }], a line as its run's code had it; a

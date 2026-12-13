@@ -15,7 +15,7 @@
 // box on the screen"); those are not shown (style.css .cm-selectionLayer), while CodeMirror still draws the caret and
 // keeps the browser's own selection hidden (drawSelection).
 import { EditorView, layer } from "@codemirror/view";
-import { editorRow, PAD_X, LINE_REF } from "./flash-fade.js";
+import { editorRow, editorLineBox, bridgeRow, PAD_X, LINE_REF } from "./flash-fade.js";
 import { codeSpan } from "./flash.js";
 
 const IN_PAD = 3;   // px off the letters, on a line of LINE_REF, of a side that stops inside a line's code
@@ -41,18 +41,6 @@ class Shape {
 }
 
 const selected = (state) => state.selection.ranges.some((r) => !r.empty);
-
-/** A line of no code inside the selection, between `a` and `b`, the rows of the lines of code above and below it
- *  (editorRow's, with their insets): a box as wide as both of them reach, from `top` to `bottom`, so the three are one
- *  shape; null where they do not overlap. Measured as litBoxes measures, on whole pixels and its insets scaled by
- *  `k`, the lines' height over LINE_REF, so its sides are its neighbours' to the pixel. */
-export function bridgeRow(a, b, top, bottom, k) {
-  const za = a.boxes[a.boxes.length - 1], fb = b.boxes[0], [aL, aR] = a.inset ?? [0, 0], [bL, bR] = b.inset ?? [0, 0];
-  const px = (v) => Math.round(v * k);
-  const left = Math.max(Math.round(za.left) + (a.boxes.length === 1 ? px(aL) : 0), Math.round(fb.left) + px(bL));
-  const right = Math.min(Math.round(za.left + za.width) - px(aR), Math.round(fb.left + fb.width) - (b.boxes.length === 1 ? px(bR) : 0));
-  return right - left < 1 ? null : { boxes: [{ left, top, width: right - left, height: bottom - top }], top, bottom };
-}
 
 /**
  * The selection as shapes: a layer under the code, and the caret's line's band stepping aside while there is a
@@ -85,10 +73,13 @@ export function selectionShapes({ outlines, changed }) {
         // a line of no code between two lines of code joins them; one that is not is drawn as what of it is selected
         const k = view.defaultLineHeight / LINE_REF, code = lines.filter((n) => !bare.has(n));
         for (const [n, [s, e]] of bare) {
-          const above = rows.get(code.findLast((m) => m < n)), below = rows.get(code.find((m) => m > n));
-          const block = view.lineBlockAt(doc.line(n).from), top = block.top + view.documentPadding.top;   // as editorRow measures
-          const bridge = above && below ? bridgeRow(above, below, top, top + block.height, k) : null, own = bridge ? null : editorRow(view, n, [s, e]);
+          const up = code.findLast((m) => m < n), down = code.find((m) => m > n), above = rows.get(up), below = rows.get(down);
+          const { top, bottom } = editorLineBox(view, n);
+          const bridge = above && below ? bridgeRow(above, below, top, bottom, k) : null, own = bridge ? null : editorRow(view, n, [s, e]);
           rows.set(n, bridge ?? (own && { ...own, inset: [IN, IN] }));
+          // between two lines that take their lit shapes, it takes its own: a lit statement's blank line is bridged
+          // there as here (flash-fade.js litRow), so the three are its one lit shape
+          if (bridge && whole.has(up) && whole.has(down)) whole.add(n);
         }
         for (const o of outlines(view, { lines, rowsOf: (n) => rows.get(n), whole })) out.push(new Shape(o));
       }

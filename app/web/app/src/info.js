@@ -473,7 +473,7 @@ export function createInfo(card, hooks) {
     error: (r, explain) => all().forEach((m) => m.error(r, explain)),
     release: (job) => all().forEach((m) => m.release(job)),
     look: (job, look) => all().forEach((m) => m.look(job, look)),
-    flashLines: (job, lines) => all().forEach((m) => m.flashLines(job, lines)), setHeld: (entries) => all().forEach((m) => m.setHeld(entries)),
+    flashLines: (job, lines, joined) => all().forEach((m) => m.flashLines(job, lines, joined)), setHeld: (entries) => all().forEach((m) => m.setHeld(entries)),
     stop: () => all().forEach((m) => m.stop()),
     get playing() { return all().map((m) => m.playing).find((j) => j != null) ?? null; },
     owns: (job) => all().some((m) => m.owns(job)),

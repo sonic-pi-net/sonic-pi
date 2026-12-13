@@ -3,7 +3,7 @@
 // Which lit lines are one shape (src/flash-fade.js litShapes): the editor's layer and a card draw from the same list.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { litShapes, runOutlines, litBoxes, blockEndLine, statementEnd, flashCore, blockGuides, guideBox } from "../src/flash-fade.js";
+import { litShapes, runOutlines, litBoxes, blockEndLine, statementEnd, flashCore, blockGuides, guideBox, litRow, bridgeRow } from "../src/flash-fade.js";
 
 const CODE = ["live_loop :drums do", "  sample :bd_haus", "  sample :sn_dub", "  sleep 1", "  play 60", "end"];
 const doc = { lines: CODE.length, line: (n) => ({ text: CODE[n - 1] }) };
@@ -39,6 +39,35 @@ test("the lines that have sounded at different moments are told apart as they so
   assert.deepEqual([...core.apart].sort(), [3, 4, 5], "an edit carries the marks with their lines");
   core.reset();
   assert.equal(core.apart.size, 0);
+});
+
+// A play over two lines, run; a third line of options added to it and run again. Until the loop takes the new code,
+// its play lights the two lines it had, and the third has sounded without them; then the new play lights all three,
+// which its record gives as one statement (the parser's: scheduler.rb statement_lines). They split for good, as two
+// shapes and then three as more lines were added (Sam, 13 Dec 2026: "it should be obvious for the tokeniser that
+// these are all one unit").
+test("the lines a record gives as one statement are one shape as soon as it sounds, whatever sounded before", () => {
+  const core = flashCore({ still: () => true, fadeMs: () => 300, litLines: null });
+  // joined: each line that is in one statement with the line before it
+  const moment = (lines, joined) => core.hit(new Map(lines.map((n) => [n, "sound"])), 0, new Set(joined));
+  moment([2, 3], [3]);
+  assert.ok(core.apart.has(4), "the old play's two lines, without line 4");
+  assert.equal(moment([2, 3, 4], [3, 4]), true, "the new play's three lines: their shapes are drawn again");
+  assert.deepEqual([...core.apart].sort((a, b) => a - b), [2, 5], "no mark between a statement's lines");
+  assert.deepEqual(shapes(new Map([[2, "sound"], [3, "sound"], [4, "sound"]]), core.apart), [{ line: 2, kind: "", also: [3, 4] }]);
+  moment([2, 3], [3]);
+  assert.ok(core.apart.has(4), "the old play once more, its round not over: line 4 apart again until the new one sounds");
+  moment([2, 3, 4], [3, 4]);
+  assert.ok(!core.apart.has(4));
+});
+
+test("lines that sound together but are not one statement keep their marks", () => {
+  const core = flashCore({ still: () => true, fadeMs: () => 300, litLines: null });
+  const moment = (lines, joined = []) => core.hit(new Map(lines.map((n) => [n, "sound"])), 0, new Set(joined));
+  moment([2, 3, 4]);
+  moment([2]);   // a chord written a note a line, its first note alone
+  assert.equal(moment([2, 3, 4]), false, "together again: nothing new to draw");
+  assert.deepEqual([...core.apart].sort((a, b) => a - b), [2, 3, 5]);
 });
 
 test("lit lines with an unlit line between them are a shape each", () => {
@@ -196,4 +225,24 @@ test("a do lit up in its lit shape whose end is not takes the do's own shape, no
 test("a row's inset is carried to its first box's left side and its last box's right, scaled, not taken off the boxes", () => {
   const [b] = litBoxes({ ...rowsOf(2), inset: [8, 0] }, 0.5);
   assert.deepEqual([b.left, b.width, b.inL, b.inR], [20, 150, 4, 0]);   // "sample :bd_haus" at column 2, its box whole
+});
+
+// A call over three lines with a blank line inside it. The runtime lights every line of a statement, the blank one
+// too (scheduler.rb statement_lines), and the shape broke at it: a line of no code has no boxes (Sam, 13 Dec 2026, a
+// play with blank lines between its options, drawn as three shapes).
+const GAPPED = ["live_loop :lead do", "  play 60,", "", "    release: 2", "  sleep 1", "end"];
+const gappedRows = (n) => { const text = GAPPED[n - 1], at = text.search(/\S/); return at < 0 ? null : { boxes: [{ left: at * 10, top: (n - 1) * 20, width: (text.length - at) * 10, height: 20 }], top: (n - 1) * 20, bottom: n * 20 }; };
+const gappedRow = (lit) => (n) => litRow(n, { rowsOf: gappedRows, lit, lineBox: (m) => ({ top: (m - 1) * 20, bottom: m * 20 }), k: 1, last: GAPPED.length });
+const gappedShapes = (lit) => litShapes({ lines: [...lit.keys()].sort((a, b) => a - b), byOf: (n) => lit.get(n), rowsOf: gappedRow(lit), endOf: () => 0 }).map((s) => ({ line: s.line, also: s.also }));
+
+test("a lit statement with a blank line inside it is one shape: the blank line a bridge between its code either side", () => {
+  const lit = new Map([[2, "sound"], [3, "sound"], [4, "sound"]]);
+  assert.deepEqual(gappedRow(lit)(3), bridgeRow(gappedRows(2), gappedRows(4), 40, 60, 1), "the selection's bridge (bridgeRow), the same to the pixel");
+  assert.deepEqual(gappedShapes(lit), [{ line: 2, also: [3, 4] }]);
+});
+
+test("a blank line not lit, or with no lit code on one side of it, is no bridge", () => {
+  assert.equal(gappedRow(new Map([[2, "sound"], [4, "sound"]]))(3), null, "not lit: between two statements");
+  assert.deepEqual(gappedShapes(new Map([[2, "sound"], [4, "sound"]])), [{ line: 2, also: [] }, { line: 4, also: [] }]);
+  assert.equal(gappedRow(new Map([[3, "sound"], [4, "sound"]]))(3), null, "the code above it not lit");
 });

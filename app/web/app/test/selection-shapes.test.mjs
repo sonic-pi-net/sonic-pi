@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A line of no code inside the selection (src/selection-shapes.js bridgeRow): blank, or only spaces, it joins the
+// A line of no code inside the selection (src/flash-fade.js bridgeRow, which selection-shapes.js draws with): blank, or only spaces, it joins the
 // lines either side of it, so the selection stays one shape.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bridgeRow } from "../src/selection-shapes.js";
-import { runOutlines } from "../src/flash-fade.js";
+import { bridgeRow, runOutlines } from "../src/flash-fade.js";
 
 // a line of code as one box, 20px a line
 const row = (n, left, width, inset) => ({ boxes: [{ left, top: (n - 1) * 20, width, height: 20 }], top: (n - 1) * 20, bottom: n * 20, ...(inset ? { inset } : {}) });

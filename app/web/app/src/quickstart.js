@@ -339,7 +339,7 @@ export function createQuickstart(root, data, hooks) {
     render,
     runs: (live) => cards.runs(live),
     error: (r, explain) => cards.error(r, explain),
-    flashLines: (job, lines) => cards.flashLines(job, lines), setHeld: (entries) => cards.setHeld(entries),
+    flashLines: (job, lines, joined) => cards.flashLines(job, lines, joined), setHeld: (entries) => cards.setHeld(entries),
     look: (job, look) => cards.look(job, look),
     release: (job) => cards.release(job),
     stop: () => cards.stop(),

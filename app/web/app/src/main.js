@@ -1597,16 +1597,20 @@ function flashLine(r, deck) {
     // each line once, with the highest FLASH_FIRST of the records that light it
     const lines = new Map();
     for (const f of moment) for (const n of f.lines) if ((FLASH_FIRST[f.by] ?? 0) > (FLASH_FIRST[lines.get(n)] ?? -1)) lines.set(n, f.by);
+    // each line in one record's statement with the line before it, as the parser has them (scheduler.rb
+    // statement_lines): one shape, however those lines sounded before (flash-fade.js hit)
+    const joined = new Set();
+    for (const f of moment) { const own = new Set(f.lines); for (const n of own) if (own.has(n - 1)) joined.add(n); }
     if (deck) {
       alive.begin(r.job, r.thread, r.t, moment, session.clockNow());
       if (aliveFrame) cancelAnimationFrame(aliveFrame);
       paintHeld();   // held before they flash, as the editor's are
-      deck.flashLines(r.job, lines);
+      deck.flashLines(r.job, lines, joined);
     } else if (editor.active === buffer) {
       alive.begin(r.job, r.thread, r.t, moment, session.clockNow());
       if (aliveFrame) cancelAnimationFrame(aliveFrame);
       paintHeld();   // held before they flash, so each fades to its rest and not out
-      editor.flashLines(lines, ran);
+      editor.flashLines(lines, ran, joined);
     }
   });
 }

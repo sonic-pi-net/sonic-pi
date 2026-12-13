@@ -1060,7 +1060,7 @@ export function createDocs(root, ref, hooks) {
       }
     },
     error: (r, explain) => deck.error(r, explain),
-    flashLines: (job, lines) => deck.flashLines(job, lines), setHeld: (entries) => deck.setHeld(entries),
+    flashLines: (job, lines, joined) => deck.flashLines(job, lines, joined), setHeld: (entries) => deck.setHeld(entries),
     look: (job, look) => deck.look(job, look),
     release: (job) => deck.release(job),
     get playing() { return deck.playing; },
