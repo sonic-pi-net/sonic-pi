@@ -193,9 +193,6 @@ footer {
   margin-top: 25px;
 }
 
-.u3 {
-  grid-column: span 3;
-}
 .u4 {
   grid-column: span 4;
 }
@@ -215,7 +212,6 @@ footer {
 }
 
 @container (max-width: 980px) {
-  .u3,
   .u4,
   .u6,
   .u8 {
@@ -245,12 +241,6 @@ ul.plain {
 .image.fit {
   display: block;
   width: 100%;
-}
-
-.image.featured {
-  display: block;
-  width: 100%;
-  margin: 0 0 2em 0;
 }
 
 img {
@@ -340,29 +330,6 @@ img {
 .box.style2 {
   padding: 1.75em 1.75em 2em;
   text-align: left;
-}
-
-.box.style2 .image.featured {
-  margin: -1.75em -1.75em 1.5em;
-  width: calc(100% + 3.5em);
-  border-radius: var(--r-s) var(--r-s) 0 0;
-  overflow: hidden;
-}
-
-.box.style2 .image.featured img {
-  aspect-ratio: 3 / 2;
-  object-fit: cover;
-}
-
-/* logo-style news images sit inside the frame instead of filling it */
-.box.style2 .image.featured img[src*="google"],
-.box.style2 .image.featured img[src*="rollingstone"],
-.box.style2 .image.featured img[src*="mt-awardlogo"],
-.box.style2 .image.featured img[src*="naked_scientists"],
-.box.style2 .image.featured img[src*="mehackit"],
-.box.style2 .image.featured img[src*="newsround"] {
-  object-fit: contain;
-  padding: 1.5em;
 }
 
 .box.style2 h3 {
@@ -513,15 +480,7 @@ img {
   }
 }
 
-/* footer social nav */
-
-#nav3 {
-  text-align: center;
-  position: relative;
-  width: 100%;
-  cursor: default;
-  padding: 1.5em 0 0.75em;
-}
+/* the footer */
 
 .site-footer {
   text-align: var(--align);
@@ -532,45 +491,6 @@ img {
 
 .site-footer a {
   color: var(--softForeground);
-}
-
-#nav3 ul {
-  margin: 0;
-  padding: 0;
-  color: var(--faintForeground);
-}
-
-#nav3 li {
-  display: inline-block;
-  list-style: none;
-}
-
-#nav3 a {
-  position: relative;
-  display: inline-block;
-  color: var(--WindowForeground);
-  outline: 0;
-  padding: 0 0.5em;
-}
-
-#nav3 a svg {
-  width: 1em;
-  height: 1em;
-  fill: currentColor;
-  vertical-align: -0.125em;
-}
-
-#nav3 a:hover {
-  color: var(--HighlightedBackground);
-}
-
-#nav3 .label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
 }
 
 /* ------------------------------------------------------------------ */
@@ -621,7 +541,7 @@ img {
 }
 
 /* ------------------------------------------------------------------ */
-/* Code highlighting (base16-ish)                                      */
+/* Code                                                               */
 /* ------------------------------------------------------------------ */
 
 code {
@@ -636,93 +556,6 @@ pre {
   margin: 0;
 }
 
-.highlight,
-.highlight .w {
-  color: var(--Foreground);
-}
-.highlight .err {
-  color: var(--WindowForeground);
-  background-color: var(--ErrorBackground);
-}
-.highlight .c,
-.highlight .cd,
-.highlight .cm,
-.highlight .c1,
-.highlight .cs {
-  color: var(--CommentForeground);
-}
-.highlight .cp,
-.highlight .nt {
-  color: var(--KeywordForeground);
-}
-.highlight .o,
-.highlight .ow,
-.highlight .p,
-.highlight .pi {
-  color: var(--faintForeground);
-}
-.highlight .gi {
-  color: var(--DoubleQuotedStringForeground);
-}
-.highlight .gd {
-  color: var(--ErrorBackground);
-}
-.highlight .gh {
-  color: var(--Link);
-  background-color: var(--WindowForeground);
-  font-weight: bold;
-}
-.highlight .k,
-.highlight .kn,
-.highlight .kp,
-.highlight .kr,
-.highlight .kv {
-  color: var(--KeywordForeground);
-}
-.highlight .kc,
-.highlight .kt,
-.highlight .kd {
-  color: var(--KeywordForeground);
-}
-.highlight .s,
-.highlight .sb,
-.highlight .sc,
-.highlight .sd,
-.highlight .s2,
-.highlight .sh,
-.highlight .sx,
-.highlight .s1 {
-  color: var(--DoubleQuotedStringForeground);
-}
-.highlight .sr {
-  color: var(--Foreground);
-}
-.highlight .si,
-.highlight .se {
-  color: var(--Foreground);
-}
-.highlight .nn,
-.highlight .nc,
-.highlight .no {
-  color: var(--KeywordForeground);
-}
-.highlight .na {
-  color: var(--Link);
-}
-.highlight .m,
-.highlight .mf,
-.highlight .mh,
-.highlight .mi,
-.highlight .il,
-.highlight .mo,
-.highlight .mb,
-.highlight .mx {
-  color: var(--Link);
-}
-.highlight .ss {
-  color: var(--HighlightedBackground);
-}
-
 /* ------------------------------------------------------------------ */
 /* Misc                                                               */
 /* ------------------------------------------------------------------ */
@@ -730,12 +563,6 @@ pre {
 #in_thread_img {
   border-radius: var(--r-m);
   box-shadow: 0px 0px 30px 0px rgba(0, 255, 0, 0.67);
-}
-
-.sponsor-tier-gold-wide {
-  width: 220px;
-  border-radius: var(--r-m);
-  padding: 15px;
 }
 
 .sponsors {
@@ -800,101 +627,6 @@ iframe {
   color: var(--Foreground);
 }
 
-.course-card .course-card-action {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin: 16px;
-}
-
-/* the post-download course upsell, revealed by js */
-
-.download-thanks {
-  overflow: hidden;
-  max-height: 0;
-  transform: translateY(-12px);
-  opacity: 0;
-  transition: max-height 0.7s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease-out;
-}
-
-.download-thanks.open {
-  transform: translateY(0);
-  opacity: 1;
-}
-
-.download-thanks .course-card {
-  margin-top: 16px;
-}
-
-.download-thanks .course-card h2:first-child {
-  padding-bottom: 16px;
-}
-
-.download-thanks .course-card h2,
-.download-thanks .course-card p {
-  text-align: center;
-  text-wrap: balance;
-}
-
-.terminal-command {
-  display: inline-block;
-  overflow-x: auto;
-  max-width: 100%;
-  white-space: nowrap;
-}
-}
-
-/* ------------------------------------------------------------------ */
-/* The VST page                                                        */
-/* ------------------------------------------------------------------ */
-:where(.site-body:not(.site-tutorial)) {
-
-.vst-clip {
-  display: block;
-  width: 100%;
-  max-width: 22em;
-  margin: 0 auto;
-  border-radius: 6px;
-}
-
-.vst-feats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 4em;
-  text-align: left;
-}
-
-.vst-feats h3 {
-  margin: 1.5em 0 0.5em;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--Link);
-}
-
-.vst-feats ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.vst-feats li {
-  padding: 0.7em 0;
-  border-top: 1px solid var(--rule, rgba(128, 128, 128, 0.3));
-  line-height: 1.5;
-}
-
-.vst-feats li b {
-  display: block;
-  color: var(--WindowForeground);
-}
-
-@media (max-width: 760px) {
-  .vst-feats {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 }
 
 /* The plugin page's own rules. Every size is one of the app's type scale (shared.css: --t-display, --t-title,
