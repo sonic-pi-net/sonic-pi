@@ -1012,6 +1012,7 @@ function stop() {
   loadingStop?.cancel();
   insight.stopped(session?.clockNow() ?? null);
   session?.stop({ midiAllNotesOff: midiNotesOffOnStop() && (inPlugin || !!midi) });
+  alive.notesOff();   // a held MIDI note's line let go: a stopped run's note-off may never be sent (alive-lines.js)
   loopScopes.clear();
   paintLoopScopes();
   paintWaits([]);
