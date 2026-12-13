@@ -4375,7 +4375,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         await show.evaluate(() => { document.querySelector(".showcase iframe").style.pointerEvents = "auto"; document.querySelector(".showcase-sound").style.display = "none"; });
         const codeBefore = await framed((w) => w.sonicPi.editor.getCode());
         const box = await show.locator(".showcase").boundingBox();
-        await show.mouse.click(box.x + box.width * (118 / 1280), box.y + box.height * (105 / 800));
+        const [frameW, frameH] = await show.evaluate(() => { const f = document.querySelector(".showcase iframe"); return [f.offsetWidth, f.offsetHeight]; });
+        await show.mouse.click(box.x + box.width * (118 / frameW), box.y + box.height * (105 / frameH));
         await show.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.3);
         await show.keyboard.type("hello");
         const sentFrom = await framed((w) => w.sonicPi.session.bridge.sent);
