@@ -676,7 +676,15 @@ export function completionExtensions(api, hooks = {}) {
     }
     const scored = [];
     const notes = new Set();   // a note matched by its number and by its name (53 and :f3) is offered once
+    // a number typed where a note goes: the notes whose number begins with it, low to high, as a keyboard has them
+    // (Sam, 13 Dec 2026: "digits should probably be in pitch order"), not every note with the digit somewhere in its
+    // number or its name; a name typed is matched as any word is
+    const byNumber = /^\d+$/.test(typed) && kind === "note";
     for (const it of pool) {
+      if (byNumber && it.kind === "note") {
+        if (/^\d+$/.test(it.text) && it.text.startsWith(typed)) scored.push([0, it]);
+        continue;
+      }
       const score = typed ? fuzzyMatch(typed, it.text) : 0;
       if (score === null) continue;
       if (it.kind === "note") {
@@ -690,7 +698,8 @@ export function completionExtensions(api, hooks = {}) {
     // the one word offered is the one already written (play 42, only 42): taking it would change nothing, so the popup
     // is only in the way. Asked for (Tab), it still shows, for the name beside it.
     if (!ctx.explicit && scored.length === 1 && scored[0][1].text === text.slice(start, end)) return null;
-    if (typed) scored.sort((a, b) => b[0] - a[0]);
+    if (byNumber) scored.sort((a, b) => a[1].note - b[1].note);
+    else if (typed) scored.sort((a, b) => b[0] - a[0]);
     return { from: line.from + start, to: line.from + end, filter: false, options: scored.slice(0, 400).map(([, it]) => toOption(it)) };
   };
 

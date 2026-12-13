@@ -1715,6 +1715,14 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await page.waitForSelector(".cm-tooltip-autocomplete .sp-cpiano .sp-piano", { timeout: HANG }).catch(timedOut);
     check("play offers notes with a piano", (await page.locator(".cm-tooltip-autocomplete .sp-cpiano .sp-piano").count()) === 1);
     await page.keyboard.press("Escape");
+    // a number typed: the notes whose number begins with it, low to high (not 45, 65 or :c5, which have a 5 elsewhere)
+    await setCode("");
+    await caretToEnd();
+    await page.keyboard.type("play 5");
+    await page.waitForFunction(() => window.sonicPi.editor.view.root.querySelectorAll(".cm-tooltip-autocomplete li").length > 0, null, { timeout: HANG }).catch(timedOut);
+    const fives = await page.evaluate(() => [...window.sonicPi.editor.view.root.querySelectorAll(".cm-tooltip-autocomplete li")].map((li) => Number(/\d+/.exec(li.textContent)?.[0])));
+    check("a number typed where a note goes offers the notes it begins, in pitch order", JSON.stringify(fives) === JSON.stringify([50, 51, 52, 53, 54, 55, 56, 57, 58, 59]), JSON.stringify(fives));
+    await page.keyboard.press("Escape");
 
     // Run, live loops, redefinition, errors, Stop
     await setCode("live_loop :kick do\n  sample :bd_haus\n  sleep 0.5\nend\nlive_loop :hat do\n  sample :drum_cymbal_closed\n  sleep 0.25\nend");
