@@ -5,12 +5,18 @@
 // quickstart "Scope Art" cards draw with. The main scope reads what the engine
 // sent to the audio output (its device scope), on the web as in the plugin;
 // a card's scope mirrors it, reading the same.
-import { css } from "./theme.js";
+import { css, parseColour, blend, cssColour } from "./theme.js";
 import { perfAdd } from "./perf.js";
 import { LoopScopeState, sayHeard } from "./loopscope.js";
+import { FRAMES as SPECTRUM_FRAMES, Spectrum, bucketsFor, follow } from "./spectrum.js";
 
 // The frames a scope draws: about 43 ms at 48 kHz, as the analysers it once read gave
 const WINDOW = 2048;
+
+// The bars are native's spectrum (spectrum.js). Each paint washes the last with the background, so the heights a bar
+// falls from fade out above it, as native's do (scope_window.cpp): native washes at 70 of 255 on its frame tick, about
+// 30 a second (FramePacer). Here every frame, by the clock, so the fade is as quick at any frame rate.
+const NATIVE_FRAME_MS = 1000 / 30, BARS_KEEP = 1 - 70 / 255;
 
 export class Scope {
   constructor(canvas, { mode = "wave", lineWidth = 2, glow = 12, trail = 0.25 } = {}) {
@@ -31,7 +37,7 @@ export class Scope {
   }
 
   resize() {
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = (this.dpr = window.devicePixelRatio || 1);
     this.w = this.canvas.clientWidth;
     this.h = this.canvas.clientHeight;
     this.canvas.width = Math.max(1, Math.round(this.w * dpr));
@@ -55,10 +61,10 @@ export class Scope {
   start() {
     if (this.running) return;
     this.running = true;
-    const frame = () => {
+    const frame = (now) => {
       if (!this.running) return;
       const t0 = performance.now();
-      if (!this.paused) this.draw();          // native's ScopePaused: the last frame stays
+      if (!this.paused) this.draw(now);       // native's ScopePaused: the last frame stays
       perfAdd(this.source ? "cardScope" : "scope", performance.now() - t0);
       requestAnimationFrame(frame);
     };
@@ -105,33 +111,37 @@ export class Scope {
     ctx.stroke();
   }
 
-  // The engine's output into L and R: a mono output is drawn as both, and nothing yet as silence
-  read(engine) {
-    const L = (this.L ??= new Float32Array(WINDOW)), R = (this.R ??= new Float32Array(WINDOW));
-    const got = engine.getDeviceScope(0, WINDOW);
+  // The engine's newest `frames` frames into L and R: a mono output is drawn as both, and nothing yet as silence
+  read(engine, frames = WINDOW) {
+    if (this.L?.length !== frames) { this.L = new Float32Array(frames); this.R = new Float32Array(frames); }
+    const { L, R } = this, got = engine.getDeviceScope(0, frames);
     this.heard.feed(got, false);
     sayHeard(this.canvas, this.heard);
     if (!got) { L.fill(0); R.fill(0); return; }
-    const { frames, channels, interleaved } = got, lead = WINDOW - frames;
+    const { channels, interleaved } = got, lead = frames - got.frames;
     L.fill(0, 0, lead);
     R.fill(0, 0, lead);
-    for (let i = 0; i < frames; i++) {
+    for (let i = 0; i < got.frames; i++) {
       L[lead + i] = interleaved[i * channels];
       R[lead + i] = interleaved[i * channels + (channels > 1 ? 1 : 0)];
     }
   }
 
-  draw() {
+  draw(now = performance.now()) {
     const engine = this.engine ?? this.source?.engine;
     const { ctx, w, h } = this;
     if (!engine || !w || !h) return;
-    this.read(engine);   // a mirror reads for itself, so it moves while the main scope is paused
+    const bars = this.mode === "bars";
+    this.read(engine, bars ? SPECTRUM_FRAMES : WINDOW);   // a mirror reads for itself, so it moves while the main scope is paused
     const { L, R } = this;
-    ctx.globalAlpha = this.trail > 0 && this.mode !== "bars" ? 1 - this.trail : 1;
+    const dt = this.drawnAt === undefined ? 0 : Math.min(100, now - this.drawnAt);   // ms since the paint before
+    this.drawnAt = now;
+    // what is left of the last paint: the bars native's, the lines the Trail preference's
+    ctx.globalAlpha = 1 - (bars ? BARS_KEEP ** (dt / NATIVE_FRAME_MS) : this.trail);
     ctx.fillStyle = css("PaneBackground");
     ctx.fillRect(0, 0, w, h);
     ctx.globalAlpha = 1;
-    if (this.mode === "bars") return this.drawBars(L, R);
+    if (bars) return this.drawBars(L, R, dt, engine.audioContext?.sampleRate ?? engine.node?.context?.sampleRate ?? 48000);
     const n = L.length;
     const clamp = (x) => Math.max(-1, Math.min(1, x));
     const plot = (data, y0, span) => {
@@ -162,52 +172,76 @@ export class Scope {
     }
   }
 
-  // Native's scope panel: a level meter per channel along the top, then each
-  // channel's peaks as bars, the left above the centre line and the right
-  // below it. A bar falls back slowly, so the picture holds still enough to read.
-  drawBars(L, R) {
+  // The bars' colours: each channel's own, a lighter one for its peaks and a faint one for a meter's track, and the
+  // ticks' and names'. All opaque, so what is drawn every frame looks the same under the wash at any frame rate.
+  palette() {
+    const keys = ["PaneBackground", "Foreground", "Scope", "Scope_2"].map(css), key = keys.join();
+    if (this.paletteKey === key) return this.paletteCache;
+    const [bg, fg, left, right] = keys.map(parseColour), mix = (a, b, t) => cssColour(blend(a, b, t));
+    const channel = (c) => ({ bar: mix(c, c, 0), peak: mix(bg, c, 0.55), track: mix(bg, c, 0.12) });
+    this.paletteKey = key;
+    return (this.paletteCache = {
+      bg: mix(bg, bg, 0), tick: mix(bg, fg, 0.3), label: mix(bg, fg, 0.45), ch: [channel(left), channel(right)],
+      font: `9px ${getComputedStyle(this.canvas).fontFamily}`,
+    });
+  }
+
+  // Native's spectrum panel (scope_window.cpp DrawSpectrumAnalysis) under a level meter per channel: each channel's
+  // spectrum (spectrum.js), the left above the centre and the right below it, a bar a bucket with a pixel either side,
+  // and a mark at each bucket's peak while it stands above its bar; 100 Hz, 1 kHz and 10 kHz ticked and named along
+  // the foot. The meters' strip is cleared whole each paint, as native's meters are, so a meter leaves no fading
+  // copies. dt: ms since the paint before.
+  drawBars(L, R, dt, rate) {
     const { ctx, w, h } = this;
-    const n = L.length, BAR = 6, GAP = 2;
-    const count = Math.max(1, Math.floor(w / (BAR + GAP)));
-    const per = Math.max(1, Math.floor(n / count));
-    if (this.peaks?.length !== count * 2) this.peaks = new Float32Array(count * 2);
-    const peaks = this.peaks;
-    let sumL = 0, sumR = 0;
-    for (let b = 0; b < count; b++) {
-      let pl = 0, pr = 0;
-      for (let i = b * per, end = Math.min(n, i + per); i < end; i++) {
-        const l = L[i], r = R[i];
-        pl = Math.max(pl, Math.abs(l));
-        pr = Math.max(pr, Math.abs(r));
-        sumL += l * l;
-        sumR += r * r;
+    const snap = (y) => Math.round(y * this.dpr) / this.dpr;   // to the screen's pixels, so a bar moves a pixel at a time
+    const buckets = bucketsFor(w);
+    const { bars, peaks } = (this.spectrum ??= new Spectrum()).update(L, R, buckets, rate, dt);
+    const p = this.palette();
+    const step = Math.max(2, Math.floor(w / buckets)), margin = step < 4 ? 0 : 1, barW = step - margin * 2;
+    const x0 = Math.floor((w - step * buckets) / 2), span = step * buckets;
+    const meterH = Math.min(20, Math.round(h * 0.12));
+    const centre = Math.round(meterH + (h - meterH) / 2), scale = (h - meterH) / 2 - 3;
+    // the ticks and their names
+    const hi = Math.min(20000, rate / 2), xOf = (f) => Math.round(x0 + ((buckets * Math.log(f / 30)) / Math.log(hi / 30)) * step);
+    ctx.font = p.font;
+    ctx.textBaseline = "bottom";
+    for (const [f, name] of [[100, "100"], [1000, "1k"], [10000, "10k"]]) {
+      if (f >= hi) continue;
+      ctx.fillStyle = p.tick;
+      ctx.fillRect(xOf(f), h - 4, 1, 4);
+      ctx.fillStyle = p.label;
+      ctx.fillText(name, xOf(f) + 3, h - 1);
+    }
+    // the bars, then their peaks
+    for (let ch = 0; ch < 2; ch++) {
+      const c = p.ch[ch], up = ch === 0, b = up ? centre - 1 : centre + 1;
+      ctx.fillStyle = c.bar;
+      for (let k = 0; k < buckets; k++) {
+        const s = Math.max(1, snap(bars[ch][k] * scale));
+        ctx.fillRect(x0 + k * step + margin, up ? b - s : b, barW, s);
       }
-      peaks[2 * b] = Math.max(Math.min(1, pl), peaks[2 * b] * 0.82);
-      peaks[2 * b + 1] = Math.max(Math.min(1, pr), peaks[2 * b + 1] * 0.82);
+      ctx.fillStyle = c.peak;
+      for (let k = 0; k < buckets; k++) {
+        const s = snap(peaks[ch][k] * scale);
+        if (s > snap(bars[ch][k] * scale) + 1) ctx.fillRect(x0 + k * step + margin, up ? b - s : b + s - 1, barW, 1);
+      }
     }
-    const meterH = Math.min(24, Math.round(h * 0.14));
-    const mid = meterH + (h - meterH) / 2, span = (h - meterH) / 2 - 3;
-    const left = css("Scope"), right = css("Scope_2");
-    ctx.fillStyle = left;
-    for (let b = 0; b < count; b++) {
-      const y = Math.max(1, peaks[2 * b] * span);
-      ctx.fillRect(b * (BAR + GAP), mid - y, BAR, y);
-    }
-    ctx.fillStyle = right;
-    for (let b = 0; b < count; b++) {
-      ctx.fillRect(b * (BAR + GAP), mid, BAR, Math.max(1, peaks[2 * b + 1] * span));
-    }
-    // the meters: RMS in dB over the last 60, a lit segment per step
-    const SEG = 4, row = Math.max(2, (meterH - 8) / 2), segs = Math.floor(w / (SEG + 2));
-    const level = (sum) => Math.max(0, Math.min(1, (20 * Math.log10(Math.sqrt(sum / (count * per)) || 1e-9) + 60) / 60));
-    [level(sumL), level(sumR)].forEach((lv, ch) => {
-      const y = 3 + ch * (row + 2), lit = Math.round(lv * segs);
+    // the meters: each channel's RMS over its newest WINDOW frames, in dB over 60, moving by the bars' rules, a lit
+    // segment a step and the peak's segment lit while it stands above them
+    ctx.fillStyle = p.bg;
+    ctx.fillRect(0, 0, w, meterH);
+    if (meterH < 8) return;
+    const m = (this.meters ??= { bars: new Float32Array(2), peaks: new Float32Array(2), ages: new Float64Array(2) });
+    const pad = 3, row = Math.floor((meterH - pad * 2 - 2) / 2), SEG = 4, segs = Math.floor((span + 2) / (SEG + 2));
+    [L, R].forEach((data, ch) => {
+      let sum = 0;
+      for (let i = data.length - WINDOW; i < data.length; i++) sum += data[i] * data[i];
+      follow(m.bars, m.peaks, m.ages, ch, Math.max(0, Math.min(1, (20 * Math.log10(Math.sqrt(sum / WINDOW) || 1e-9) + 60) / 60)), dt, 60);
+      const c = p.ch[ch], y = pad + ch * (row + 2), lit = Math.round(m.bars[ch] * segs), peak = Math.round(m.peaks[ch] * segs) - 1;
       for (let s = 0; s < segs; s++) {
-        ctx.globalAlpha = s < lit ? 1 : 0.2;
-        ctx.fillStyle = right;
-        ctx.fillRect(s * (SEG + 2), y, SEG, row);
+        ctx.fillStyle = s < lit || (s === peak && s >= lit) ? c.bar : c.track;
+        ctx.fillRect(x0 + s * (SEG + 2), y, SEG, row);
       }
     });
-    ctx.globalAlpha = 1;
   }
 }
