@@ -712,6 +712,26 @@ const layoutChecks = async (browser) => {
       onDivider(first) && !!first.side && first.pressed === "true" && !shut.side && !!shut.grip && Math.abs(shut.grip.right - shut.main.right) <= 1 && shut.pressed === "false" && shut.editor.right >= shut.main.right - 30 && !kept.side && !!kept.grip && prefs
         && !!back.side && Math.abs(back.side.left - first.side.left) <= 1 && back.pressed === "true",
       JSON.stringify({ first: { grip: first.grip, divider: first.divider, side: first.side?.left, pressed: first.pressed }, shut: { grip: shut.grip, divider: shut.divider, side: !!shut.side, editorRight: shut.editor?.right, main: shut.main?.right, pressed: shut.pressed }, kept: { side: !!kept.side }, prefs, back: { side: back.side?.left, pressed: back.pressed } }));
+    // The caret's line's outline (editor.js caretLead) leaves a character's room after the caret at a line's end, where
+    // the next one goes, on an empty line as after code (Sam, 13 Dec 2026: an empty line's box hugging the caret was
+    // "a bit claustrophobic"); with the caret inside the code it ends where it did, 9px past the code (and its 4px edge)
+    {
+      const at = async (pos) => { await pg.evaluate((pos) => { const v = window.sonicPi.editor.view; v.focus(); v.dispatch({ selection: { anchor: pos } }); }, pos); await twoFrames(pg); };
+      const gap = (pos, from) => pg.evaluate(([pos, from]) => {
+        const v = window.sonicPi.editor.view, box = v.root.querySelector(".sp-caret-lead")?.getBoundingClientRect(), x = v.coordsAtPos(from, from > v.state.doc.lineAt(from).from ? -1 : 1);
+        const ch = v.coordsAtPos(1, -1).left - v.coordsAtPos(0, 1).left;
+        return box && x ? { right: +(box.right - x.left).toFixed(1), ch: +ch.toFixed(1) } : null;
+      }, [pos, from]);
+      const was = await pg.evaluate(() => window.sonicPi.editor.getCode());
+      await pg.evaluate(() => window.sonicPi.editor.setCode("play 70\n\n"));
+      await at(9); const empty = await gap(9, 9);
+      await at(7); const end = await gap(7, 7);
+      await at(4); const inside = await gap(4, 7);
+      await pg.evaluate((c) => window.sonicPi.editor.setCode(c), was);
+      const roomy = (g) => !!g && near(g.right, g.ch + 13, 1.5);
+      check("the caret's line's outline leaves a character's room after the caret at a line's end, an empty line's too; inside the code it ends 9px past the code",
+        roomy(empty) && roomy(end) && !!inside && near(inside.right, 13, 1.5), JSON.stringify({ empty, end, inside }));
+    }
     // The completion popup with room: the word's docs beside the list as one box, the same box for every row of a
     // list (its place, its size, the docs' title and usage each one line, the usage one size whatever its length),
     // no taller than half the window and its docs no wider than 45% of the editor, the list whole rows; no switch needed.

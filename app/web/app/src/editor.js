@@ -113,12 +113,15 @@ const caretLead = layer({
       // 2px in from that: its edge is drawn outwards from there (style.css), so its width leaves the code's room, and
       // over a lit line it covers the lit shape's edge, corners and all, with none of it showing inside or out. The
       // caret is measured by the character before it: at a header's end, after it comes the loop scope's widget, whose
-      // margin the caret's own side would count.
+      // margin the caret's own side would count. With the caret at the line's end the box leaves a character's room
+      // after it, where the next one goes: an empty line's box hugged the caret (Sam, 13 Dec 2026, "a bit
+      // claustrophobic"; of none, one and two characters' room, and no box on an empty line, he chose one).
       const line = view.state.doc.lineAt(sel.head), span = codeSpan(line.text);
       const before = sel.head > line.from ? view.coordsAtPos(sel.head, -1) : null, here = before ? x(before) : caret;
       const a = span && view.coordsAtPos(line.from + span[0], 1), z = span && view.coordsAtPos(line.from + span[1], -1);
       const from = Math.min(here, a ? x(a) : here), to = Math.max(here, z ? x(z) : here);
-      return [new CaretLead(Math.round(from) - 9, top + 5, Math.round(to - from) + 18, Math.round(block.height) - 10)];
+      const atEnd = !z || here >= x(z) - 0.5, room = atEnd ? view.defaultCharacterWidth : 0;
+      return [new CaretLead(Math.round(from) - 9, top + 5, Math.round(to - from + room) + 18, Math.round(block.height) - 10)];
     }
     const left = (code.left - box.left) / view.scaleX + view.scrollDOM.scrollLeft;
     return [new CaretLead(Math.round(left), top, Math.max(0, Math.round(caret - left) + 3), Math.round(block.height))];   // 3: the caret's own width (.cm-cursor)
