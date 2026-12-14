@@ -5248,8 +5248,8 @@ Link darbojas vai nu tikai šajā datorā, vai visā jūsu lokālajā tīklā. P
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="182"/>
-        <source>Current Link tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 60.</source>
-        <translation type="unfinished">Pašreizējais Link temps sitienos minūtē. Rediģējiet, velciet vai ritiniet, lai mainītu. Veiciet dubultklikšķi, lai atiestatītu uz 60.</translation>
+        <source>Current Link tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 120.</source>
+        <translation type="unfinished">Pašreizējais Link temps sitienos minūtē. Rediģējiet, velciet vai ritiniet, lai mainītu. Veiciet dubultklikšķi, lai atiestatītu uz 120.</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="191"/>

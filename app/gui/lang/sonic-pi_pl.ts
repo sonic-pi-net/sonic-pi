@@ -5144,8 +5144,8 @@ Link działa albo tylko na tym komputerze, albo w twojej sieci lokalnej. Tryby p
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="182"/>
-        <source>Current Link tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 60.</source>
-        <translation type="unfinished">Bieżące tempo Link w uderzeniach na minutę. Edytuj, przeciągnij lub przewiń, aby zmienić. Kliknij dwukrotnie, aby zresetować do 60.</translation>
+        <source>Current Link tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 120.</source>
+        <translation type="unfinished">Bieżące tempo Link w uderzeniach na minutę. Edytuj, przeciągnij lub przewiń, aby zmienić. Kliknij dwukrotnie, aby zresetować do 120.</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="191"/>

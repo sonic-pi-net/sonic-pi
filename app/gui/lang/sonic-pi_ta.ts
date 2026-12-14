@@ -5231,8 +5231,8 @@ Link இந்தக் கணினியில் மட்டுமோ அல
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="182"/>
-        <source>Current Link tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 60.</source>
-        <translation type="unfinished">நிமிடத்திற்கு துடிப்புகளில் தற்போதைய Link டெம்போ. மாற்ற திருத்தவும், இழுக்கவும் அல்லது உருட்டவும். 60 க்கு மீட்டமைக்க இருமுறை சொடுக்கவும்.</translation>
+        <source>Current Link tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 120.</source>
+        <translation type="unfinished">நிமிடத்திற்கு துடிப்புகளில் தற்போதைய Link டெம்போ. மாற்ற திருத்தவும், இழுக்கவும் அல்லது உருட்டவும். 120 க்கு மீட்டமைக்க இருமுறை சொடுக்கவும்.</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="191"/>

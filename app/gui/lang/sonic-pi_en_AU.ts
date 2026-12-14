@@ -4972,7 +4972,7 @@ Link works either on this machine only or across your local network. Switch mode
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="182"/>
-        <source>Current Link tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 60.</source>
+        <source>Current Link tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 120.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

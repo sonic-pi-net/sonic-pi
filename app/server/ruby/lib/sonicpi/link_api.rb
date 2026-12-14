@@ -219,7 +219,8 @@ module SonicPi
     # tl: "link" (default), "midi" (engine resolves to the primary midi
     # timeline), or "midi:<handle>" for a specific port. Every timeline's tempo
     # is cached in @timeline_tempos (kept fresh by the /clock/notify pushes); on
-    # a miss we read live and, on RPC failure, keep the prior value over 60.0.
+    # a miss we read live and, on RPC failure, keep the prior value over 120.0,
+    # Sonic Pi's default tempo.
     def link_tempo(force_api_call=false, tl: "link")
       if !force_api_call && (snap = clock_snapshot(tl))
         return snap.bpm
@@ -228,7 +229,7 @@ module SonicPi
       return cached if cached && !force_api_call
       res = @link_comms.rpc(clock_addr("tempo/get", tl),
                             expect: clock_addr("tempo.reply", tl))
-      @timeline_tempos[tl] = res ? res[0].to_f : (cached || 60.0)
+      @timeline_tempos[tl] = res ? res[0].to_f : (cached || 120.0)
     end
 
     def link_set_bpm!(bpm)

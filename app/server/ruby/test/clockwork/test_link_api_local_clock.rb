@@ -174,6 +174,12 @@ module SonicPi
       assert_equal 1, @comms.rpcs.size
     end
 
+    def test_with_no_snapshot_and_no_answer_the_tempo_is_sonic_pis_default
+      a = api(nil)                                # the tempo rpc gets no reply
+      assert_equal 120.0, a.link_tempo
+      assert_equal 1, @comms.rpcs.size
+    end
+
     def test_a_snapshot_that_disappears_mid_session_falls_back
       a = api(snapshot, "/clockwork/clock/rpc/time_at_beat.reply" => [777])
       a.link_get_time_at_beat(1)

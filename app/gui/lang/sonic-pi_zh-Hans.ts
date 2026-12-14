@@ -5129,8 +5129,8 @@ Link 可以仅在本机运行，也可以跨本地网络运行。使用本行末
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="182"/>
-        <source>Current Link tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 60.</source>
-        <translation type="unfinished">当前 Link 速度（每分钟节拍数）。可通过编辑、拖动或滚动来修改。双击重置为 60。</translation>
+        <source>Current Link tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 120.</source>
+        <translation type="unfinished">当前 Link 速度（每分钟节拍数）。可通过编辑、拖动或滚动来修改。双击重置为 120。</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="191"/>

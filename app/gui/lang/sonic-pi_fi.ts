@@ -5141,8 +5141,8 @@ Link toimii joko vain tällä koneella tai koko paikallisverkossasi. Vaihda tila
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="182"/>
-        <source>Current Link tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 60.</source>
-        <translation type="unfinished">Nykyinen Link-tempo iskuina minuutissa. Muokkaa, vedä tai vieritä muuttaaksesi arvoa. Kaksoisnapsauta palauttaaksesi arvoon 60.</translation>
+        <source>Current Link tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 120.</source>
+        <translation type="unfinished">Nykyinen Link-tempo iskuina minuutissa. Muokkaa, vedä tai vieritä muuttaaksesi arvoa. Kaksoisnapsauta palauttaaksesi arvoon 120.</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="191"/>

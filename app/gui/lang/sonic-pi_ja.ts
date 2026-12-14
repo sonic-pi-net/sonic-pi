@@ -5140,8 +5140,8 @@ Linkはこのマシンのみ、またはローカルネットワーク全体で�
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="182"/>
-        <source>Current Link tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 60.</source>
-        <translation type="unfinished">現在のLinkテンポ（BPM）です。編集、ドラッグ、スクロールで変更できます。ダブルクリックで60にリセットします。</translation>
+        <source>Current Link tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 120.</source>
+        <translation type="unfinished">現在のLinkテンポ（BPM）です。編集、ドラッグ、スクロールで変更できます。ダブルクリックで120にリセットします。</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="191"/>

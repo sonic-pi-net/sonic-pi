@@ -18,8 +18,9 @@
 #include <QMouseEvent>
 #include <QPoint>
 #include "model/sonicpitheme.h"
-#include "qt_api_client.h"
 #include "api/sonicpi_api.h"
+
+namespace SonicPi { class QtAPIClient; }
 
 
 class BPMScrubWidget : public QLineEdit

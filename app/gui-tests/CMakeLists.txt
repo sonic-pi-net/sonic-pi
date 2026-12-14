@@ -82,6 +82,7 @@ add_executable(${PROJECT_NAME}
     ${GUI_TESTS_ROOT}/scope_drawing.test.cpp
     ${GUI_ROOT}/visualizer/scope_window.cpp
     ${GUI_TESTS_ROOT}/linkaudio_engine_ready.test.cpp
+    ${GUI_TESTS_ROOT}/bpm_scrub.test.cpp
     ${GUI_TESTS_ROOT}/plugins.test.cpp
     ${GUI_TESTS_ROOT}/card_deck.test.cpp
     ${GUI_TESTS_ROOT}/quickstart_card.test.cpp
@@ -97,6 +98,7 @@ add_executable(${PROJECT_NAME}
     ${GUI_ROOT}/widgets/codecard.cpp
     ${GUI_ROOT}/widgets/carddeck.cpp
     ${GUI_ROOT}/widgets/linkaudiostreamswidget.cpp
+    ${GUI_ROOT}/widgets/bpmscrubwidget.cpp
     ${GUI_ROOT}/widgets/linkvisibilitytoggle.cpp
     ${GUI_ROOT}/widgets/tutorialpane.cpp
     ${GUI_ROOT}/widgets/sonicpiscintilla.cpp

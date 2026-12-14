@@ -5141,8 +5141,8 @@ Link funciona només en aquesta màquina o bé per tota la xarxa local. Canvieu 
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="182"/>
-        <source>Current Link tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 60.</source>
-        <translation type="unfinished">Tempo actual de Link en pulsacions per minut. Editeu, arrossegueu o desplaceu per modificar-lo. Feu doble clic per restablir-lo a 60.</translation>
+        <source>Current Link tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 120.</source>
+        <translation type="unfinished">Tempo actual de Link en pulsacions per minut. Editeu, arrossegueu o desplaceu per modificar-lo. Feu doble clic per restablir-lo a 120.</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="191"/>

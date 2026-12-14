@@ -5130,8 +5130,8 @@ Link fonctionne soit sur cette machine uniquement, soit sur votre réseau local.
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="182"/>
-        <source>Current Link tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 60.</source>
-        <translation type="unfinished">Tempo Link actuel en battements par minute. Éditez, glissez ou faites défiler pour modifier. Double-cliquez pour revenir à 60.</translation>
+        <source>Current Link tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 120.</source>
+        <translation type="unfinished">Tempo Link actuel en battements par minute. Éditez, glissez ou faites défiler pour modifier. Double-cliquez pour revenir à 120.</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="191"/>

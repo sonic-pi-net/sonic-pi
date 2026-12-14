@@ -5210,8 +5210,8 @@ Link makina honetan soilik edo zure tokiko sarean dabil. Aldatu modua lerro hone
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="182"/>
-        <source>Current Link tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 60.</source>
-        <translation type="unfinished">Uneko Link tenpoa pultsu minutuko (BPM). Editatu, arrastatu edo korritu aldatzeko. Egin klik bikoitza 60ra berrezartzeko.</translation>
+        <source>Current Link tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 120.</source>
+        <translation type="unfinished">Uneko Link tenpoa pultsu minutuko (BPM). Editatu, arrastatu edo korritu aldatzeko. Egin klik bikoitza 120ra berrezartzeko.</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="191"/>

@@ -27,6 +27,10 @@ void repolish(QWidget* w)
   w->style()->polish(w);
   w->update();
 }
+
+// Sonic Pi's default tempo: shown until Link reports one, and restored by a
+// double click.
+constexpr double kDefaultBPM = 120.0;
 } // namespace
 
 BPMScrubWidget::BPMScrubWidget(std::shared_ptr<SonicPi::QtAPIClient> spClient, std::shared_ptr<SonicPi::SonicPiAPI> spAPI, SonicPiTheme *theme, bool setPosAvailable, QWidget* parent)
@@ -38,7 +42,7 @@ BPMScrubWidget::BPMScrubWidget(std::shared_ptr<SonicPi::QtAPIClient> spClient, s
 {
   m_isDragging = false;
   m_isEditing = false;
-  m_bpmValue = 60.0;
+  m_bpmValue = kDefaultBPM;
   m_linkEnabled = false;
   displayBPM();
   connect(this, &QLineEdit::editingFinished, this, &BPMScrubWidget::readSetDisplayAndSyncBPM);
@@ -207,7 +211,7 @@ void BPMScrubWidget::mouseDoubleClickEvent(QMouseEvent* event)
   m_isDragging = false;
   QGuiApplication::restoreOverrideCursor();
 
-  setDisplayAndSyncBPM(60);
+  setDisplayAndSyncBPM(kDefaultBPM);
 }
 
 void BPMScrubWidget::keyReleaseEvent(QKeyEvent* event)

@@ -179,7 +179,7 @@ SonicPiMetro::SonicPiMetro(std::shared_ptr<SonicPi::QtAPIClient> spClient, std::
   bpmScrubWidget->setAccessibleName(tr("BPM Scrubber"));
   bpmScrubWidget->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
   bpmScrubWidget->setProperty("tipTitle", tr("Link Tempo (BPM)"));
-  bpmScrubWidget->setToolTip(tr("Current Link tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 60."));
+  bpmScrubWidget->setToolTip(tr("Current Link tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 120."));
 
   // Expand/collapse the inline Link Audio Streams panel. Up-arrow when
   // collapsed, down-arrow when expanded.

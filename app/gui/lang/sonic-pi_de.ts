@@ -5142,8 +5142,8 @@ Link funktioniert entweder nur auf diesem Rechner oder über dein lokales Netzwe
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="182"/>
-        <source>Current Link tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 60.</source>
-        <translation type="unfinished">Aktuelles Link-Tempo in Schlägen pro Minute. Zum Ändern eingeben, ziehen oder scrollen. Doppelklick setzt auf 60 zurück.</translation>
+        <source>Current Link tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 120.</source>
+        <translation type="unfinished">Aktuelles Link-Tempo in Schlägen pro Minute. Zum Ändern eingeben, ziehen oder scrollen. Doppelklick setzt auf 120 zurück.</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="191"/>
