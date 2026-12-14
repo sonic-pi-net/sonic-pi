@@ -405,9 +405,9 @@ const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
 // CHECK_ONLY=panes runs the panes' controls checks alone, CHECK_ONLY=docs the docs pane's (Insert dragged too),
 // CHECK_ONLY=cards the instrument cards', CHECK_ONLY=server the lost server's, CHECK_ONLY=reopen a plugin's window's
 // that reopens on a page of the site, CHECK_ONLY=corner the status bar's right end, CHECK_ONLY=tempo a plugin's tempo
-// field when its host says the tempo, and CHECK_ONLY=layout runs the
-// layout checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide window's), without the rest
-// of the run.
+// field when its host says the tempo, CHECK_ONLY=share a plugin's Save and Share links, and CHECK_ONLY=layout runs
+// the layout checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide window's), without the
+// rest of the run.
 const ONLY = process.env.CHECK_ONLY ?? "";
 // The app's page in a context of its own, booted, its welcome card already seen.
 const appPage = async (browser, opts) => {
@@ -1506,6 +1506,33 @@ const hostTempoChecks = async (browser) => {
   check("…and a click, a double click, a drag or a scroll on it leaves the tempo as it was, with no caret in the field", after.every((a) => a.value === said && !a.caret), JSON.stringify({ said, after }));
   await ctx.close();
 };
+// The Save and Share panel's links in a plugin. Its page's address (sonic-pi://app/ in a real one) is one only the
+// plugin can open, so the link it shows and the one in its QR code are sonic-pi.net's, as native's are
+// (app/gui/widgets/sharepanel.h LinkBase). Both were the page's own at first: a phone could not open the QR code's
+// (Sam, 14 December 2026). The QR code is read off the page by jsQR, as a phone's camera would read it.
+const pluginShareChecks = async (browser) => {
+  const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1440, height: 900 } });
+  ctx.setDefaultTimeout(HANG);
+  await asPlugin(ctx, "");
+  const pg = await ctx.newPage();
+  await pg.goto(BASE + "code.html");
+  await pg.waitForFunction(() => !!window.sonicPi?.editor, null, { timeout: HANG }).catch(timedOut);
+  const shared = "live_loop :pocket do\n  play 67\n  sleep 0.5\nend\n";
+  await pg.evaluate((c) => window.sonicPi.editor.setCode(c), shared);
+  await pg.click("#btn-share");
+  await pg.click("#link-menu .sm-act[data-act=show]");
+  const shown = await pg.waitForSelector("#link-menu .sm-url").then((f) => f.inputValue(), (e) => { timedOut(e); return null; });
+  await pg.click("#link-menu .sm-act[data-act=qr]");
+  const pixels = await pg.waitForSelector("canvas.sm-qr").then(() => pg.evaluate(() => {
+    const c = document.querySelector("canvas.sm-qr"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height);
+    return { w: c.width, h: c.height, data: Array.from(d.data) };
+  }), (e) => { timedOut(e); return null; });
+  const scanned = pixels && jsQR(Uint8ClampedArray.from(pixels.data), pixels.w, pixels.h)?.data;
+  const opens = (url) => { try { return url.startsWith("https://sonic-pi.net/code.html#code=") && decodeCode(url) === shared; } catch { return false; } };
+  check("in a plugin, Show link's link is sonic-pi.net's, and opens the buffer's code", opens(shown), String(shown).slice(0, 80));
+  check("…and so is the link in its QR code", opens(scanned), String(scanned).slice(0, 80));
+  await ctx.close();
+};
 const cardChecks = async (browser) => {
   const { ctx, pg, errors } = await appPage(browser, { ...devices["iPhone 15"] });
   await openPane(pg, "docs");
@@ -1585,6 +1612,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (ONLY === "reopen") { await reopenChecks(browser); continue; }
     if (ONLY === "corner") { await cornerChecks(browser); continue; }
     if (ONLY === "tempo") { await hostTempoChecks(browser); continue; }
+    if (ONLY === "share") { await pluginShareChecks(browser); continue; }
     // ── the app ──
     const page = await browser.newPage({ ...HTTPS, viewport: { width: 1400, height: 900 } });
     page.setDefaultTimeout(HANG);   // its clicks, gotos and locators wait on the one hang guard
@@ -5583,6 +5611,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await reopenChecks(browser);
     await cornerChecks(browser);
     await hostTempoChecks(browser);
+    await pluginShareChecks(browser);
   } finally {
     await browser.close();
   }

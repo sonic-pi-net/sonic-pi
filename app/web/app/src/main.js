@@ -2545,7 +2545,9 @@ function arrive(text, name, from, bufferName = "") {
 }
 
 // Share or save (share-menu.js): the buffer showing or the whole set, as a link, a QR code or a file
-const linkTo = (code) => new URL(`${infoApi?.code.file ?? "code.html"}#code=${code}`, location.href).href;
+// A link on the web is this page's own address, and in a plugin, sonic-pi.net's, as native's are
+// (app/gui/widgets/sharepanel.h LinkBase): a plugin's page is at sonic-pi://app/, which only the plugin can open.
+const linkTo = (code) => new URL(`${infoApi?.code.file ?? "code.html"}#code=${code}`, inPlugin ? "https://sonic-pi.net/" : location.href).href;
 const shareMenu = createShareMenu({
   button: $("btn-share"), menu: $("link-menu"), clipboard, ready: loadShareCodec, save: (name, blob) => saveNamed(name, blob),
   scopes: {
@@ -2553,7 +2555,7 @@ const shareMenu = createShareMenu({
       icon: "file-code", fileKind: ".txt",
       kind: "This buffer", get title() { return `buffer ${workspace.active}`; },
       get summary() { const n = editor.getCode().replace(/\n$/, "").split("\n").length; return `${n} ${n === 1 ? "line" : "lines"}`; },   // its name is in the panel
-      link: () => { history.replaceState(null, "", `${infoApi?.code.file ?? "code.html"}#code=${encodeCode(editor.getCode())}`); return location.href; },
+      link: () => { const code = encodeCode(editor.getCode()); history.replaceState(null, "", `${infoApi?.code.file ?? "code.html"}#code=${code}`); return linkTo(code); },
       qrLink: () => linkTo(encodeDigits(editor.getCode())),
       about: "Save the current buffer as a single plain text file.",
       save: () => saveBuffer({ quiet: true }),
