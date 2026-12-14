@@ -446,7 +446,7 @@ export function createCard(o) {
     buttons.drag.addEventListener("dragend", carryNothing);
   }
   if (open) buttons.open = action("open", "Open in Sonic Pi", "Open this card's code in the editor.", (ev) => { ev.stopPropagation(); open(code(), api.job); });
-  buttons.maximize = action("maximize", MAX_LABELS.max, MAX_TIPS.max, () => maximise(!max));
+  buttons.maximize = action("maximize", MAX_LABELS.max, MAX_TIPS.max, () => turn(!(turning ?? !!max)));
   buttons.maximize.setAttribute("aria-pressed", "false");
   if (extra) head.append(...[extra].flat());
   head.append(...["edit", "reset", "copy", "insert", "drag", "open", "maximize"].map((k) => buttons[k]).filter(Boolean));
@@ -945,12 +945,33 @@ export function createCard(o) {
     if (!art.isConnected) return;
     if (on) b.focus({ preventScroll: true }); else art.scrollIntoView({ block: "nearest" });
   }
+  // From the button or Escape, the card grows from its place to its new box and back (card.css, qs-max): a view
+  // transition, which makes the change a frame later, once it has a picture of the card as it was. Instant with
+  // reduced motion and where the browser has none, and whenever the card goes back for another reason (put away, the
+  // screen becoming a phone's).
+  const calm = () => document.body.classList.contains("reduce-motion") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let moving = null, turning = null;   // the transition under way, and where it is taking the card until it has
+  function turn(on) {
+    if (!document.startViewTransition || calm()) return maximise(on);
+    moving?.skipTransition();   // a press during one: that change is made at once, this one is animated
+    art.style.viewTransitionName = "qs-max";
+    document.documentElement.classList.add("qs-max-moving");
+    turning = on;
+    const t = (moving = document.startViewTransition(() => { turning = null; maximise(on); }));
+    t.ready.catch(() => {});   // skipped (the page hidden, another transition): the change is still made
+    t.finished.finally(() => {
+      if (moving !== t) return;
+      moving = null;
+      art.style.viewTransitionName = "";
+      document.documentElement.classList.remove("qs-max-moving");
+    });
+  }
   // Escape, from in the card or, while it is the window, from anywhere: heard first, on the window, before a page's own
   // Escape (the app closes a site page with it)
   const escape = (e) => {
     if (e.key !== "Escape" || !(art.classList.contains("qs-max-screen") || e.composedPath().includes(art))) return;
     e.stopPropagation();
-    maximise(false);
+    turn(false);
     buttons.maximize.focus({ preventScroll: true });
   };
 

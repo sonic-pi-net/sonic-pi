@@ -176,11 +176,17 @@ body.reduce-motion .qs-card.qs-sizes .qs-card-body, body.reduce-motion .qs-card-
    taller than that, whatever its own height (a phone's sheet is its content's): taller, its bar and its Minimise
    went off the screen's top, out of a phone's reach (13 Dec 2026). The tint it wears in the page is laid on the
    pane's colour here: nothing of the page behind shows through. */
-.qs-card.qs-max { position: absolute; z-index: 50; box-sizing: border-box; left: var(--max-x, 0px); top: var(--max-y, 0px); width: var(--max-w, 100%); height: var(--max-h, 100%); max-width: none !important; max-height: var(--max-h, 100%) !important; margin: 0 !important; border-radius: 0; content-visibility: visible; background: linear-gradient(var(--accentTint), var(--accentTint)), var(--PaneBackground); color: var(--Foreground); }
+.qs-card.qs-max { position: absolute; z-index: 50; box-sizing: border-box; left: var(--max-x, 0px); top: var(--max-y, 0px); width: var(--max-w, 100%); height: var(--max-h, 100%); max-width: none !important; max-height: var(--max-h, 100%) !important; margin: 0 !important; content-visibility: visible; background: linear-gradient(var(--accentTint), var(--accentTint)), var(--PaneBackground); color: var(--Foreground); }
 .qs-card.qs-max > .qs-card-head, .qs-card.qs-max > .qs-card-foot { flex: none; }
 .qs-card.qs-max > .qs-card-body { flex: 1 1 auto; max-height: none !important; overscroll-behavior: contain; }   /* all its code (a page's card shrunk to a few lines has a height of its own set: .qs-sizes) */
 .qs-card.qs-max > .qs-card-size { display: none; }
-.qs-card.qs-max.qs-max-screen { position: fixed; z-index: 100000; left: 0; right: 0; bottom: auto; width: auto; padding: 0; overflow: hidden; }   /* the popover's own box undone: its centring, its padding, its fit-content size */
+.qs-card.qs-max.qs-max-screen { position: fixed; z-index: 100000; left: 0; right: 0; bottom: auto; width: auto; padding: 0; overflow: hidden; border-radius: 0; }   /* the popover's own box undone: its centring, its padding, its fit-content size; square, as the window is (in a pane it keeps its round corners) */
 .qs-card.qs-max.qs-max-screen > .qs-card-head { padding-top: env(safe-area-inset-top, 0px); }
 .qs-card.qs-max.qs-max-screen > .qs-card-foot { padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
 html.qs-max-open, html.qs-max-open body { overflow: hidden; }   /* the page behind a card that is the window holds still */
+/* Maximised and back from the button or Escape (card.js turn): a picture of the card before and one after, moved and
+   sized from its place to its new box, one fading into the other. The page under it changes at once: its own two
+   pictures do not fade. (Left out of the transition instead, the page was drawn live, and WebKit drew the card in it
+   too, already in its new box, under the pictures.) */
+html.qs-max-moving::view-transition-old(root), html.qs-max-moving::view-transition-new(root) { animation: none; }
+::view-transition-group(qs-max), ::view-transition-old(qs-max), ::view-transition-new(qs-max) { animation-duration: 0.28s; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
