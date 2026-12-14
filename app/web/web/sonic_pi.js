@@ -19,7 +19,7 @@
 import { SuperSonic } from "./engine/supersonic.js";   // SUPERSONIC_BASE (runtime.js)
 import { decode } from "./osc.js";
 import { createRecordReader } from "./gui-stream.js";
-import { SUPERSONIC_BASE, supersonicInfo, PROCESS_FIELDS, liveRuns, programNeeds, workerSettled, TABLES, inPlugin, STOP_FADE } from "./runtime.js";
+import { SUPERSONIC_BASE, supersonicInfo, OWN_SYNTHDEFS, synthdefsOnCdn, PROCESS_FIELDS, liveRuns, programNeeds, workerSettled, TABLES, inPlugin, STOP_FADE } from "./runtime.js";
 import { LiveCore, freshPerf, addPerf, countHeadroom, nodeReport, clockSettled } from "./live-core.js";
 
 const TRACE_GROUP = 999;       // a trace's synths (Bridge#playTrace), by hand, clear of the runtime's own: the spec page's Stop frees them
@@ -45,8 +45,7 @@ export function oscSchedule(time, address, args) {
   ]);
 }
 
-// Sonic Pi's synthdefs served beside the app, and which of them are loaded from here rather than the CDN (bootEngine)
-const OWN_SYNTHDEFS = new URL("./synthdefs/", import.meta.url).href;
+// which of Sonic Pi's synthdefs are loaded from beside the app rather than the CDN (bootEngine; runtime.js OWN_SYNTHDEFS)
 let ownSynthdefs = null;
 // Sonic Pi's random streams, beside the app (runtime.js loadRuntime): the white one is also the studio's rand_buf.
 // And the piano's sample table (pianoTable), copied there by the build (scripts/lib/runtime-assets.mjs copyRuntime)
@@ -64,7 +63,7 @@ export async function bootEngine(opts = {}, { beforeInit, runtime } = {}) {
   // rest (ownSynthdefs: one SuperSonic leaves out, one that has drifted) and all of them without that check, beside
   // the app. A stale copy plays differently or not at all: 0.85.0's autotuner predates the pitch tracker's fix, and
   // is silent.
-  const cdnDefs = info.synthdefs && Array.isArray(info.ownSynthdefs);
+  const cdnDefs = synthdefsOnCdn(info);
   ownSynthdefs = cdnDefs ? new Set(info.ownSynthdefs) : null;
   // ONE READER for the engine's OUT ring, and it is the runtime's worker when there is one. The transport
   // speaks its init/start/stop protocol down this port rather than spawning the pump worker it would

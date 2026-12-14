@@ -6,7 +6,7 @@
 // The web build has no OSC in or out. MIDI comes in through Web MIDI and
 // shows as cues. Time is one global timeline every thread shares.
 import { showcase, VIEWS as SHOWCASE_VIEWS, dressAsPlugin, silentEngine } from "./showcase.js";   // first: a showcase's storage and audio context are in place before any other module looks (showcase.js)
-import { SUPERSONIC_BASE, SUPERSONIC_VERSION, supersonicVersion, PROCESS_FIELDS, engineWasm, workerSettled, inPlugin, STOP_FADE } from "./runtime.js";
+import { SUPERSONIC_BASE, SUPERSONIC_VERSION, supersonicVersion, PROCESS_FIELDS, engineWasm, workerSettled, inPlugin, STOP_FADE, synthdefUrl, parseSynthdef } from "./runtime.js";
 // the engine's side (sonic_pi.js, and with it SuperSonic): loaded with the runtime (startRuntime), so a page only read
 // never fetches it; `sp` is the module once it has arrived, for what runs only with an engine (oscSchedule). A load
 // that failed is forgotten, and the next load uses another address (?again=1): Chromium keeps a module's failed fetch
@@ -1723,6 +1723,14 @@ const paneHooks = {
   runFlash: cardRunFlash, autoIndent: () => editorPrefs.autoIndent,   // a card's Play: Run's flash, as the editor's (ui/card.js kick)
   synthReady: (key) => !!session?.bridge?.synthDefReady(`sonic-pi-${key}`),
   loadSynth: async (key) => (await ensureSession()).bridge?.synthDef(`sonic-pi-${key}`),
+  // fetch and parse a synth page's synthdef for the envelope drawing (ui/envelope.js): the file the engine loads, or
+  // for a user's synth the URL it was loaded from. The browser has it cached once the engine has fetched it.
+  synthdef: async (page) => {
+    const r = await fetch(page.url ?? await synthdefUrl(`sonic-pi-${page.key}`));
+    if (!r.ok) throw new Error(`${r.status}`);
+    return parseSynthdef(new Uint8Array(await r.arrayBuffer()));
+  },
+  bpm: () => linkState.bpm,   // the session's tempo, which a card's run uses
 };
 
 const DRAWER_TITLES = { docs: "Help - Documentation", quickstart: "Help - Quickstart cards", logs: "Logs", insight: "Threads", debug: "Debug - SuperSonic", output: "Scope, log and cues" };

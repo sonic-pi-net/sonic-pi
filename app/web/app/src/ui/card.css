@@ -1,7 +1,7 @@
 /* The code card (ui/card.js): every rule the card needs, wherever it stands — the app's panes, a site page's
    shadow root, the web tutorial's. Colours are the theme's tokens; two sizes are the host's to set:
      --qs-code-size    the code's size (default 15px)
-     --qs-title-size   the bar's title (default 16px)
+     --qs-title-size   the title's font size (default --t-ui; leave it unset so all cards match)
    and a grid of cards is the host's (.qs-grid here is the common one). */
 
 .qs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 2em; text-align: left; text-shadow: none; }
@@ -14,11 +14,13 @@
 .qs-card.booting .qs-scope > canvas { opacity: 0.6; }   /* a previous run's rings, quiet while the next one starts */
 
 /* the bar: the title, then the actions as bare glyphs */
-.qs-card-head { display: flex; align-items: center; gap: 4px; margin: 0; padding: 0 8px 0 14px; background: var(--HighlightedBackground); color: var(--accentContrastText); }
+/* Keep the action buttons at the top right, centred on the title's first line however many lines the title wraps to.
+   --qs-head-line is the height of a one-line title, padding included. */
+.qs-card-head { display: flex; align-items: flex-start; gap: 4px; margin: 0; padding: 0 8px 0 14px; background: var(--HighlightedBackground); color: var(--accentContrastText); --qs-head-line: calc(var(--qs-title-size, var(--t-ui)) * 2.4); }
 /* the title whole: one too long for the bar goes onto a second line (it was cut short with dots) */
 .qs-card-title { flex: 1; min-width: 0; margin: 0; padding: 0.55em 0; overflow-wrap: anywhere; text-wrap: balance; font: 700 var(--qs-title-size, var(--t-ui))/1.3 var(--prose-font); color: inherit; text-align: left; text-shadow: none; }
-.qs-card-action { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; padding: 0; border: none; border-radius: var(--r-s); background: none; color: inherit; cursor: pointer; }
-.qs-card-action svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.qs-card-action { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; --qs-action: 32px; width: var(--qs-action); height: var(--qs-action); margin-top: max(0px, (var(--qs-head-line) - var(--qs-action)) / 2); padding: 0; border: none; border-radius: var(--r-s); background: none; color: inherit; cursor: pointer; }
+.qs-card-action svg { width: var(--glyph); height: var(--glyph); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .qs-card-action:hover, .qs-card-action.done, .qs-card-action:focus-visible { background: color-mix(in srgb, var(--accentContrastText) 18%, transparent); outline: none; }
 .qs-card-drag { cursor: grab; }
 .qs-card-reset { display: none; }
@@ -96,7 +98,7 @@
 .qs-stop:disabled .qs-disc { fill: var(--mutedForeground); stroke: var(--mutedForeground); opacity: 0.35; }
 .qs-stop:disabled .qs-glyph { opacity: 0.7; }
 
-@media (max-width: 760px) { .qs-transport { --qs-scope: 60px; } .qs-card-action { width: 36px; height: 36px; } }
+@media (max-width: 760px) { .qs-transport { --qs-scope: 60px; } .qs-card-action { --qs-action: 36px; } }
 
 /* A flip (ui/flip.js): at a phone's width the cards one at a time, down a column that snaps each to the screen as
    the rest of a page scrolls — down for the next, the next one's top showing at the foot to say there is more; the

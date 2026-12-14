@@ -40,6 +40,18 @@ export function supersonicInfo() {
 }
 export const supersonicVersion = () => supersonicInfo().then(() => SUPERSONIC_VERSION);
 
+// Where Sonic Pi's compiled synthdefs (etc/synthdefs/compiled) load from. When version.json lists the ones the build
+// found byte-for-byte on the CDN, those load from the CDN and the rest (ownSynthdefs) from beside the app. Without
+// that list, as in the plugin, they all load from beside the app (scripts/lib/runtime-assets.mjs copySynthdefs).
+// Used by sonic_pi.js bootEngine and by synthdefUrl.
+export const OWN_SYNTHDEFS = new URL("./synthdefs/", import.meta.url).href;
+export const synthdefsOnCdn = (v) => !!v.synthdefs && Array.isArray(v.ownSynthdefs);
+/** The URL of a built-in synthdef such as sonic-pi-beep: the same file the engine loads. */
+export async function synthdefUrl(name) {
+  const v = inPlugin ? {} : await supersonicInfo();
+  return `${synthdefsOnCdn(v) && !v.ownSynthdefs.includes(name) ? v.synthdefs : OWN_SYNTHDEFS}${name}.scsyndef`;
+}
+
 /** A runtime worker's first word: its ready (or failed) message, or its error, as { type, … }. Listened for from the
  *  moment this is called, so it must be called as the worker is made (main.js startWorker, loadLiveRuntime). */
 export function workerSettled(worker) {
@@ -214,25 +226,36 @@ const synthdefFileName = (url) => (String(url).split(/[?#]/, 1)[0].split("/").po
 export const sidecarOf = (url) => String(url).replace(/\.scsyndef(?=[?#]|$)/i, ".json");
 const sidecarName = (url) => `${synthdefFileName(url)}.json`;
 
-/** What a .scsyndef says of its synth's controls (SuperCollider's SCgf format, versions 1 and 2): its name and each
- *  control's name and default, for a GUI to make dials of when there is no metadata to say more. */
-export function parseSynthdefControls(bytes) {
+/** Parse the first synth in a .scsyndef (SuperCollider's SCgf format, versions 1 and 2). Returns its name, constants,
+ *  control values, control names ([name, index] in file order) and UGens ({ cls, rate, special, inputs: [[ugen,
+ *  output]] }, where ugen -1 means a constant). */
+export function parseSynthdef(bytes) {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (String.fromCharCode(...bytes.subarray(0, 4)) !== "SCgf") throw new Error("not a synthdef");
   const version = v.getInt32(4);
   let p = 10;   // after the magic, the version and the number of defs
   const int = () => { const x = version >= 2 ? v.getInt32(p) : v.getInt16(p); p += version >= 2 ? 4 : 2; return x; };
+  const i8 = () => v.getInt8(p++), i16 = () => { const x = v.getInt16(p); p += 2; return x; };
+  const f32 = () => { const x = v.getFloat32(p); p += 4; return x; };
   const pstr = () => { const n = v.getUint8(p); const t = new TextDecoder().decode(bytes.subarray(p + 1, p + 1 + n)); p += 1 + n; return t; };
   const name = pstr();
-  const nConstants = int();                    // (read first: p += 4 * int() would read p before int() moves it)
-  p += 4 * nConstants;                         // the constants
-  const nParams = int();
-  const values = [];
-  for (let i = 0; i < nParams; i++, p += 4) values.push(v.getFloat32(p));
-  const nNames = int();
-  const controls = [];
-  for (let i = 0; i < nNames; i++) { const n = pstr(); const at = int(); controls.push({ name: n, default: Math.round(values[at] * 1e6) / 1e6 }); }
-  return { name, controls };
+  const constants = Array.from({ length: int() }, f32);
+  const values = Array.from({ length: int() }, f32);
+  const names = Array.from({ length: int() }, () => [pstr(), int()]);
+  const ugens = Array.from({ length: int() }, () => {
+    const cls = pstr(), rate = i8(), nIn = int(), nOut = int(), special = i16();
+    const inputs = Array.from({ length: nIn }, () => [int(), int()]);
+    for (let k = nOut; k--;) i8();   // skip each output's rate
+    return { cls, rate, special, inputs };
+  });
+  return { name, constants, values, names, ugens };
+}
+
+/** The synth's name and each control's name and default from a .scsyndef, for building dials when there's no synth
+ *  metadata. */
+export function parseSynthdefControls(bytes) {
+  const { name, values, names } = parseSynthdef(bytes);
+  return { name, controls: names.map(([n, at]) => ({ name: n, default: Math.round(values[at] * 1e6) / 1e6 })) };
 }
 
 /**

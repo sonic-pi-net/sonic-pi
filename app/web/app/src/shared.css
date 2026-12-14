@@ -99,7 +99,10 @@ button, a, [role="button"], .hg-button, label, summary { touch-action: manipulat
      other thing with a corner (buttons, chips, tabs, rows, cards, panels, popups, dialogs), pill for round ends
      (a toggle, a switch, the find bar, a bar or an underline); a circle is 50% */
   --r-s: 4px; --r-m: 8px; --r-pill: 999px;
+  /* icon size for pane controls: the drawer tabs and the card action buttons */
+  --glyph: 18px;
   --pop-bg: var(--Background); --pop-border: 2px solid var(--Button); --pop-shadow: none; }   /* a popup as native's and as every chip: the editor's own ground inside the controls' outline, no shadow to float it */
+@media (max-width: 760px) { :root, .site-body { --glyph: 16px; } }   /* smaller on phones */
 /* a thing floating over the page (a menu, a tooltip, a dropdown list): --pop-* above, one surface */
 /* A kicker: the small uppercase label over a title, a group's name in a list, a table's column heads, a pane's
    name — one voice, in the accent unless a site says otherwise (--kicker-color). */

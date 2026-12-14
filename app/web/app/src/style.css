@@ -1565,7 +1565,7 @@ body[data-drawer="docs"] #drawer, body[data-drawer="quickstart"] #drawer, body[d
    tail with its bottom left corner cut off, as the app's chosen things are */
 #drawer-rail button { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: none; background: var(--WindowBorder); color: color-mix(in srgb, var(--Foreground) 80%, var(--WindowBorder)); cursor: pointer; }
 #drawer-rail::after { content: ""; flex: none; height: 12px; background: var(--WindowBorder); clip-path: polygon(0 0, 100% 0, 100% 100%, 12px 100%); }
-#drawer-rail svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }   /* the glyph a little over half the tab's side */
+#drawer-rail svg { width: var(--glyph); height: var(--glyph); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }   /* the glyph a little over half the tab's side */
 #drawer-rail button.on { background: var(--TabSelected); color: var(--tabSelectedText); }
 /* the help panel full size (main.js setPanelFull): the code's room is the panel's; up has nowhere further to go */
 body.panel-full:not([data-drawer=""]) #main { grid-template-rows: 0 6px minmax(0, 1fr); }   /* the divider kept: its down chevron is the way back */
@@ -1821,6 +1821,7 @@ svg.sp-flash-wash:is([data-by="fx"], [data-by="thread"]) .sp-flash-body { stroke
 .docs-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(170px, 300px) 1fr; }
 /* the docs' list column: ui/submenu.css (.ic-side) */
 @container (max-width: 820px) { .docs-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); } }
+.pg-pick { display: none; }   /* the picker button shows only in a narrow pane (below); a wide pane has the list beside the page */
 /* In a narrow pane each thing is said once, in the room there is:
    - the picker over the page (ui/submenu.css) is its title: the page's own heading, and an instrument's name in its
      card's head, are kept for a screen reader and not drawn again under it
@@ -1828,6 +1829,15 @@ svg.sp-flash-wash:is([data-by="fx"], [data-by="thread"]) .sp-flash-body { stroke
 @container (max-width: 820px) {
   #docs-pane article.sp-doc > h1, #docs-pane .qs-card.pg-card .qs-card-title { position: absolute; width: 1px; height: 1px; max-width: none; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   #docs-pane .qs-card.pg-card .qs-card-head { justify-content: flex-end; }
+  /* on a synth or FX page the picker is the card's title (docs.js renderInstrument), so the fold bar above the page is
+     hidden; it still holds the list, which opens from the title */
+  #docs-pane .docs-body:has(.pg-pick) > .ic-fold-bar { padding: 0; border: none; }
+  #docs-pane .docs-body:has(.pg-pick) > .ic-fold-bar > .ic-fold { display: none; }
+  #docs-pane .pg-pick { display: block; min-width: 0; margin: 0 auto 0 0; overflow-wrap: anywhere; text-wrap: balance; padding: 0.55em 4px 0.55em 0; border: none; background: none; color: inherit; font: 700 var(--qs-title-size, var(--t-ui))/1.3 var(--prose-font); text-align: left; cursor: pointer; }   /* the same size as every card title (ui/card.css) */
+  /* a long name wraps onto two lines like a card title (ui/card.css), with the chevron after the last word */
+  #docs-pane .pg-pick > svg { display: inline-block; width: var(--glyph); height: var(--glyph); margin-left: 6px; vertical-align: -0.1em; transition: transform 0.2s ease; }
+  #docs-pane .pg-pick.open > svg { transform: rotate(180deg); }
+  #docs-pane .pg-pick:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: var(--r-s); }
   #docs-pane .opt-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
   #docs-pane .opt-card { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: baseline; padding: 7px 0; border: none; border-top: 1px solid var(--WindowBorder); border-radius: 0; cursor: pointer; }
   #docs-pane .opt-card .opt-default { overflow: hidden; font-size: var(--t-label); text-align: right; white-space: nowrap; text-overflow: ellipsis; }
@@ -2064,6 +2074,23 @@ body.reduce-motion :is(.dial, .choice).pg-in { animation: none; }
 .pg-group { border-radius: var(--r-m); padding: 6px 8px 8px; background: var(--surface1); }
 :is(.docs-content .sp-doc, .home-synth, .pg-face) .pg-group .pg-group-name { position: absolute; top: 5px; left: 9px; margin: 0; padding: 0; border: none; text-align: left; text-transform: uppercase; font: 700 var(--t-label)/1 var(--code-font); letter-spacing: 0.16em; color: var(--HighlightedBackground); }   /* a module's name, on its tab: all-caps no smaller than a kicker */
 .pg-dials { display: grid; grid-template-columns: repeat(var(--cols, 3), 68px); gap: 4px 6px; }
+/* the envelope drawing (ui/envelope.js), in a band above the Envelope module's dials (docs.js) */
+.pg-env { position: relative; height: 40px; margin: 2px 0 6px; }
+.pg-env[hidden] { display: none; }
+.pg-env svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; }   /* absolutely positioned: in the flow, the svg's default 300 px width would widen the module (docs.js arrange measures module widths) */
+.pg-env-line { fill: none; stroke: var(--HighlightedBackground); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.pg-env-area { fill: color-mix(in srgb, var(--HighlightedBackground) 12%, transparent); }
+.pg-env-marks { fill: none; stroke: var(--surface3); stroke-width: 1; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; }
+.pg-face .pg-env-length { position: absolute; top: 5px; right: 9px; font: 600 var(--t-label)/1 var(--code-font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--mutedForeground); }   /* right-aligned on the module's title row */
+.pg-env-length[hidden] { display: none; }
+/* the Envelope's stage grid (docs.js stageGrid): a column per stage, times on row 1, levels on row 2, env_curve under release */
+.pg-face .pg-group > .pg-dials.pg-env-grid, .pg-card .pg-face .pg-group > .pg-dials.pg-env-grid { display: grid; grid-template-columns: repeat(var(--stages), minmax(0, 1fr)); justify-items: center; align-items: end; gap: 2px 4px; max-width: none; margin-inline: 0; }
+.pg-curve-tick { stroke: var(--surface3); stroke-width: 1.5; stroke-linecap: round; }   /* the env_curve knob's detent ticks (docs.js curveKnob), the selected one in the accent colour */
+.pg-curve-tick.on { stroke: var(--HighlightedBackground); }
+.pg-curve-line { fill: none; stroke: var(--HighlightedBackground); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.pg-curve-area { fill: color-mix(in srgb, var(--HighlightedBackground) 22%, transparent); }
+.pg-curve-knob { cursor: pointer; }
+.pg-curve-knob .dial-val { visibility: hidden; }   /* where dial values are drawn inside the ring (desktop), hide the curve's name: the ring shows its shape, and screen readers get the name from aria-valuetext */
 .dial { position: relative; text-align: center; cursor: ns-resize; user-select: none; touch-action: none; outline: none; border-radius: var(--r-s); padding: 2px 0; }
 .dial:focus-visible { background: color-mix(in srgb, var(--Foreground) 7%, transparent); }   /* the dial the arrows turn: a faint wash */
 /* the value in the ring at the small size, the number turned read before its name (Sam, 13 Dec 2026, "fix the fonts
@@ -2107,6 +2134,7 @@ body.reduce-motion :is(.dial, .choice).pg-in { animation: none; }
   .pg-groups { gap: 6px; }
   .pg-group { flex: 1 1 auto; padding: 4px 4px 6px; }
   .pg-group:has(.pg-dials > :nth-child(3)) { flex-basis: 100%; }   /* three dials or more: the width, the dials packed across it */
+  .pg-modules > :is(.pg-groups, .pg-basic) { min-width: 0; }   /* keep the rack within the screen width: modules wrap and dials pack, so the panel never scrolls sideways */
 
   .pg-dials { grid-template-columns: repeat(auto-fill, 44px); justify-content: center; gap: 2px 2px; }
   .pg-group:not(:has(.pg-dials > :nth-child(3))) .pg-dials { grid-template-columns: repeat(var(--cols, 2), 44px); }   /* one or two: their own size, side by side with the next */
@@ -2122,6 +2150,10 @@ body.reduce-motion :is(.dial, .choice).pg-in { animation: none; }
 .pg-piano { flex: 0 1 auto; min-width: 0; overflow-x: auto; }
 .pg-keys > .pg-octave { flex: none; }
 .pg-octave { display: inline-flex; flex-direction: column; align-items: center; gap: 0; }
+.pg-octave.pg-size { display: none; }   /* the keyboard size switch (ui/piano.js keySizeSwitch), touch phones only: with a mouse the keyboard already shows two octaves */
+@media (pointer: coarse) and (max-width: 760px) { .pg-octave.pg-size { display: inline-flex; } }
+.pg-size .seg button { min-width: 30px; padding: 3px 5px; }   /* buttons wide enough for a finger */
+.pg-size .seg svg { display: block; width: 22px; height: 22px; }
 .pg-octave kbd { color: var(--faintText); font: var(--t-small)/1 var(--code-font); }   /* the key that does it, as the piano's keys are labelled */
 .pg-doc { color: var(--softForeground); }
 .pg-subhead { margin: 28px 0 10px; --kicker-color: var(--faintText); }
@@ -2680,7 +2712,6 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   /* the rail a touch smaller */
   #drawer-rail { width: 30px; }
   #drawer-rail button { width: 30px; height: 30px; }
-  #drawer-rail svg { width: 16px; height: 16px; }
 
   /* nothing a pane holds may widen the page, nor scroll it sideways (clip, unlike hidden, cannot be scrolled) */
   html, body, #main, #drawer { overflow: clip; }
@@ -2698,7 +2729,6 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   .qs-card { min-height: 180px; }
   #quickstart-pane { --qs-code-size: 15px; }
   .qs-carousel { padding: 8px 10px 4px; }
-  #quickstart-pane { --qs-title-size: 17px; }
 
   /* the Threads pane: Pause by its icon (its name is still said: insight.js), and the Processes view's tabs and Pause
      on one row, the tabs scrolling when they must; its counts a table in a box over the tree's top left corner, Labels
@@ -2846,6 +2876,14 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 .pg-deck.rack-in > .pg-universal { flex: 0 0 auto; }   /* its own width while the row is tried (docs.js placeRack), so a row it overruns shows it */
 /* the octave buttons in a slim bar over the keys (docs.js placeRack), when the row over the keys is every knob's: − over
    the low end, + over the high, the keys the full width under them */
+/* keySide (docs.js): the keyboard size switch above the octave buttons, at the left of the row above the keys */
+.pg-key-side { flex: none; display: grid; grid-template-columns: auto auto; align-content: end; justify-items: center; gap: 4px 2px; }   /* size switch on row 1, − and + on row 2 */
+.pg-key-side > .pg-size { grid-column: 1 / -1; }
+.pg-key-side kbd { display: none; }
+.pg-key-side .zoom-btn { width: 34px; height: 34px; min-width: 0; }
+.pg-key-side .zoom-btn svg { width: 24px; height: 24px; }
+.pg-region-pitch > .pg-key-side, .pg-deck-left > .pg-key-side { align-self: flex-end; }
+.pg-groups > .pg-key-side { align-self: flex-end; }   /* a synth with no note opt has keySide directly in groups: bottom-aligned in the last row */
 .pg-octave-bar { display: flex; justify-content: space-between; margin: 0 0 4px; }
 .pg-octave-bar > .pg-octave { flex: none; }
 .pg-octave-bar kbd { display: none; }
@@ -2867,7 +2905,7 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 /* the synth card's bar: its name in the bar's contrast whatever heading it is (the docs page's h1 has a style of its
    own), and the Basic switch at the bar's centre, still as Reset comes and goes at its right */
 .qs-card.pg-card > .qs-card-head { position: relative; }
-.qs-card.pg-card .qs-card-title { max-width: calc(50% - 64px); margin: 0; padding: 0.4em 0; border: none; background: none; color: inherit; font: 700 var(--t-lead)/1.3 var(--prose-font); }   /* the page's subject: the lead size, over the body's words and code (15px) */
+.qs-card.pg-card .qs-card-title { max-width: calc(50% - 64px); margin: 0; padding: 0.55em 0; border: none; background: none; color: inherit; font: 700 var(--qs-title-size, var(--t-ui))/1.3 var(--prose-font); }   /* the same size as every card title (ui/card.css) */
 .qs-card.pg-card .qs-card-title { margin-right: auto; }   /* the actions at the bar's right end, whatever the name's length */
 /* the phone's full set: the keys give up height before the rack does, and the rack scrolls in its own box, a bar down
    its side saying so (its dials take a drag to turn: the gaps and the bar scroll it) */
@@ -2880,7 +2918,7 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   .qs-card.pg-card.qs-max.qs-max-screen { top: auto; bottom: var(--max-foot, 0px); height: auto; border: none; border-radius: var(--r-m) var(--r-m) 0 0; background: var(--PaneBackground); }
   .qs-card.pg-card.qs-max.qs-max-screen > .qs-card-head { padding-top: 0; }
   .qs-card.pg-card.qs-max.qs-max-screen::backdrop { background: rgb(0 0 0 / 0.55); }   /* the page behind the sheet, dimmed */
-  .pg-card.qs-max.qs-max-screen > .pg-face { flex: 0 1 auto; }   /* its content's height; the rack scrolls when that is more than the screen */
+  .pg-card.qs-max.qs-max-screen > .pg-face { flex: 0 1 auto; margin: 0; padding-block: 8px 6px; }   /* as tall as its content; the rack scrolls if that's taller than the screen. No margins, to leave the height for the dials */
 }
 html.qs-max-open .sn-stop { visibility: hidden; }   /* the nav's stop shows itself while anything sounds: not over the card */
 /* the quickstart pane's cards painted whatever the browser guesses of their place: content-visibility (card.css) skips
@@ -2994,6 +3032,7 @@ body.in-plugin #info-about .info-panels { display: none; }
 @media (max-width: 760px) {
   .pg-card .pg-face .dial, .pg-card .pg-face :is(.pg-region, .pg-universal, .pg-dials) > .dial { flex: 0 0 auto; width: auto; min-width: 48px; max-width: none; }
   .pg-card .pg-face .dial svg { width: 40px; height: 40px; }
+  .pg-card .pg-face .pg-curve-knob .dial-val { visibility: visible; }   /* phones draw dial values under the ring, so show the curve's name there */
   .pg-card .pg-face .dial-val { position: static; display: block; margin: 1px 0 0; color: var(--Foreground); font: 600 var(--t-label)/1.2 var(--code-font); letter-spacing: 0; white-space: nowrap; }
   .pg-card .pg-face .dial-label { margin-top: 1px; padding: 0 4px; overflow: visible; letter-spacing: 0.04em; text-overflow: clip; }
   .pg-card .pg-face :is(.pg-deck-left, .pg-region-in) { box-sizing: border-box; min-width: 0; max-width: 100%; }
@@ -3017,11 +3056,23 @@ body.in-plugin #info-about .info-panels { display: none; }
   .pg-card .pg-face.pg-fx.basic :is(.pg-octave-bar, .pg-octaves, .pg-octave):not(.pg-keys *) { order: 2; }
   .pg-card .pg-face.pg-fx.basic .pg-octaves:not(.pg-keys *) { display: flex; flex: 1 1 100%; justify-content: space-between; margin-bottom: -4px; }
   .pg-card .pg-face:not(.basic) .pg-groups { display: flex; flex-flow: row wrap; align-items: stretch; gap: 8px; }
-  .pg-card .pg-face:not(.basic) .pg-group { flex: 1 1 auto; width: max-content; min-width: 0; max-width: 100%; padding: 6px 6px 8px; }
+  .pg-card .pg-face:not(.basic) .pg-group { flex: 1 1 auto; width: max-content; min-width: 0; max-width: 100%; padding: 6px 6px 8px; justify-content: flex-start; }   /* keep the module's name and dials at the top when its row is taller than it */
   .pg-card .pg-face:not(.basic) .pg-group .pg-group-name { position: static; display: block; margin: 0 0 4px 3px; white-space: nowrap; }
-  .pg-card .pg-face:not(.basic) .pg-dials { display: flex; flex-flow: row wrap; justify-content: space-around; gap: 6px 4px; }
+  .pg-card .pg-face:not(.basic) .pg-dials { display: flex; flex-flow: row wrap; justify-content: space-around; gap: 2px 4px; }
   .pg-card .pg-face:not(.basic) .pg-dials > .dial { min-width: 52px; }
   .pg-card .pg-face:not(.basic) .pg-deck-left:has(> .pg-region-in) { flex-wrap: wrap; }
   .pg-card .pg-face:not(.basic) .pg-deck-left > .pg-region-in { flex: 1 1 100%; }
-  .pg-card .pg-face:not(.basic) .pg-groups > .pg-region-in { min-width: 100%; }   /* an FX with no keys has In among its groups, each as wide as the rack's plan measured it (rack.js): In has a row to itself whatever that says */
+  .pg-card .pg-face:not(.basic) .pg-groups > .pg-region-in { min-width: 100%; }
+  /* Pitch and Out packed among the modules (docs.js pitchMode): boxed like them, with the name above the dials */
+  .pg-card .pg-face:not(.basic) .pg-groups > :is(.pg-region-pitch, .pg-universal) { flex: 1 1 auto; align-items: flex-start; justify-content: space-around; gap: 4px; min-width: 0; padding: 21px 6px 8px; }
+  .pg-card .pg-face:not(.basic) .pg-groups > :is(.pg-region-pitch, .pg-universal) > .pg-module-name { top: 6px; left: 9px; font-size: var(--t-label); }
+  .pg-card .pg-face:not(.basic) .pg-groups > :is(.pg-region-pitch, .pg-universal) > .dial { width: auto; min-width: 52px; }
+  /* .pg-dense: smaller dials, set by docs.js pack when the maximised card would otherwise scroll */
+  .pg-card .pg-face.pg-dense:not(.basic) :is(.pg-dials, .pg-groups > .pg-region-pitch, .pg-groups > .pg-universal) > .dial { min-width: 44px; padding: 1px 0; }
+  .pg-card .pg-face.pg-dense:not(.basic) .dial svg { width: 32px; height: 32px; }
+  .pg-card .pg-face.pg-dense:not(.basic) :is(.dial-val, .dial-label) { line-height: 1; }
+  .pg-card .pg-face.pg-dense:not(.basic) .dial-label { letter-spacing: 0; }
+  .pg-card .pg-face.pg-dense:not(.basic) .pg-dials { column-gap: 2px; }
+  .pg-card .pg-face.pg-dense:not(.basic) .pg-groups { gap: 6px; }
+  .pg-card .pg-face.pg-dense:not(.basic) :is(.pg-group, .pg-groups > .pg-region-pitch, .pg-groups > .pg-universal) { padding-bottom: 5px; }
 }
