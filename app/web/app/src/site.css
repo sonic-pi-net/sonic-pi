@@ -488,11 +488,13 @@
 
 /* a showcase (site.js mountShowcase): the app in a frame, looked at. The frame is a 1280 by 800 window seen at 90%,
    a browser's first step out (at 100% its code was too big, 11 December 2026), so a window a ninth bigger, drawn at
-   whatever scale fits its box's width: the scale is the box's width over the window's, as a plain number (tan of
-   atan2 of two lengths is their ratio). The whole of it is one button, for its sound; what it does is said when pointed at */
+   whatever scale fits its box's width: the box's width over the window's, --fit, which site.js measures and sets.
+   (Worked out here as tan(atan2(100cqw, the window's width)), Safari 26.6.1 on an iPad read atan2's angle in degrees
+   as radians, 14 December 2026: a scale of -5, the frame flipped and out of its box, and the box black.)
+   The whole of it is one button, for its sound; what it does is said when pointed at */
 .showcase-fig { margin: 1.5em 0; }
-.showcase { position: relative; container-type: inline-size; width: 100%; aspect-ratio: 1280 / 800; border: 2px solid currentColor; border-radius: var(--r-m); overflow: hidden; background: #000; }
-.showcase iframe { --window: calc(1280px / 0.9); display: block; width: var(--window); max-width: none; height: calc(800px / 0.9); border: 0; pointer-events: none; transform-origin: 0 0; transform: scale(tan(atan2(100cqw, var(--window)))); }
+.showcase { position: relative; width: 100%; aspect-ratio: 1280 / 800; border: 2px solid currentColor; border-radius: var(--r-m); overflow: hidden; background: #000; }
+.showcase iframe { --window: calc(1280px / 0.9); display: block; width: var(--window); max-width: none; height: calc(800px / 0.9); border: 0; pointer-events: none; transform-origin: 0 0; transform: scale(var(--fit, 0)); }   /* nothing drawn until it is measured */
 .showcase-sound { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0 0 1.2em; border: 0; background: none; font: inherit; cursor: pointer; }
 .showcase-sound span { padding: 0.5em 1.1em; border-radius: var(--r-pill); background: var(--HighlightedBackground, #ff1493); color: var(--accentContrastText, #fff); font-weight: 600; opacity: 0; transition: opacity 0.15s; }
 .showcase-sound:hover span, .showcase-sound:focus-visible span, .showcase.sounding .showcase-sound span { opacity: 1; }

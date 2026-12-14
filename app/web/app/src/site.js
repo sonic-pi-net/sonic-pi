@@ -270,6 +270,11 @@ export function mountShowcase(host, root = document) {
     host.classList.toggle("sounding", !!audio);
     tell();
   };
+  // The frame drawn at the scale that fits its box's width: the box's over the frame's window (site.css .showcase
+  // iframe), as a plain number, measured as the box changes width and as a frame comes
+  let boxWidth = 0;
+  const fit = () => { if (frame && boxWidth) host.style.setProperty("--fit", String(boxWidth / parseFloat(getComputedStyle(frame).width))); };
+  new ResizeObserver(([e]) => { boxWidth = e.contentBoxSize[0].inlineSize; fit(); }).observe(host);
   function load() {
     frame?.remove();
     frame = el("iframe");
@@ -282,6 +287,7 @@ export function mountShowcase(host, root = document) {
     frame.showcase = { code, view, audio, line: Number(host.dataset.line) || 1, plugin: host.dataset.plugin, storage, follows: THEME_KEYS };
     frame.src = host.dataset.src ?? "code.html";
     host.prepend(frame);
+    fit();
     paint();
   }
   // this page's colours changed: the frame takes them up

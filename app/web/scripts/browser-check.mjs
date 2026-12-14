@@ -4909,6 +4909,17 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         const page0 = await show.evaluate(() => ({ sounding: document.body.classList.contains("sounding"), context: !!window.spAudioContext, kept: Object.keys(localStorage).some((k) => (localStorage.getItem(k) ?? "").includes("Coded by DJ_Dave")) }));
         check("the plugin page opens on the app in a frame, playing Blockgame with no press and no sound", !!opened && opened.running && opened.loops >= 8 && opened.code === "# Coded by DJ_Dave" && opened.silent && opened.pane === "insight" && opened.view === "processes", JSON.stringify(opened));
         check("the page around a showcase is untouched by it: not sounding, no audio context of its own, nothing of the piece in the visitor's storage", !page0.sounding && !page0.context && !page0.kept, JSON.stringify(page0));
+        // The frame fills its box, its window scaled to the box's width (site.js mountShowcase, --fit): measured there, as
+        // Safari 26.6.1 on an iPad worked the scale out wrong in CSS (14 Dec 2026), -5, and showed the box black
+        const fits = await show.evaluate(() => {
+          const box = document.querySelector(".showcase"), f = box.querySelector("iframe"), b = box.getBoundingClientRect(), r = f.getBoundingClientRect(), cs = getComputedStyle(box);
+          const inner = { x: b.x + parseFloat(cs.borderLeftWidth), y: b.y + parseFloat(cs.borderTopWidth), w: box.clientWidth, h: box.clientHeight };
+          return { box: inner, frame: { x: r.x, y: r.y, w: r.width, h: r.height }, fit: box.style.getPropertyValue("--fit") };
+        });
+        // (its window and the box are both 16 by 10, the box with its border: the frame is a pixel or two taller than
+        // the box's inside, and clipped)
+        check("the plugin page's showcase draws the app's window to fill its box: its scale measured, not worked out in CSS",
+          Math.abs(fits.frame.x - fits.box.x) < 1 && Math.abs(fits.frame.y - fits.box.y) < 1 && Math.abs(fits.frame.w - fits.box.w) < 1.5 && fits.frame.h >= fits.box.h - 0.5 && fits.frame.h - fits.box.h < 4, JSON.stringify(fits));
         // (that it makes no audio context, and keeps the page's time, is checked on a page of its own: below)
         // the page's buttons say what its panel shows
         const shown = [];
