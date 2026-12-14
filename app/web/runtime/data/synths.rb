@@ -4701,9 +4701,6 @@ SYNTHS = {
     scsynth_name: "sonic-pi-piano",
     defaults: {
       note: 52,
-      note_slide: 0,
-      note_slide_shape: 1,
-      note_slide_curve: 0,
       amp: 1,
       amp_slide: 0,
       amp_slide_shape: 1,
@@ -4723,8 +4720,8 @@ SYNTHS = {
       hard: 0.5,
       stereo_width: 0
     },
-    bpm_scale_args: [:note_slide, :amp_slide, :pan_slide, :attack, :decay, :sustain, :release],
-    slide_args: [:note_slide, :amp_slide, :pan_slide],
+    bpm_scale_args: [:amp_slide, :pan_slide, :attack, :decay, :sustain, :release],
+    slide_args: [:amp_slide, :pan_slide],
     rules: {
       note: [{
         kind: :positive,
@@ -4734,15 +4731,6 @@ SYNTHS = {
         kind: :max,
         max: 131,
         incl: false
-      }],
-      note_slide: [{
-        kind: :positive,
-        min: 0,
-        incl: true
-      }],
-      note_slide_shape: [{
-        kind: :one_of,
-        options: [0, 1, 2, 3, 4, 6, 7, 8]
       }],
       amp: [{
         kind: :positive,
@@ -4846,7 +4834,7 @@ SYNTHS = {
       attack_level: 1,
       decay_level: :sustain_level,
       sustain_level: 1,
-      use_chorus: 0,
+      use_chorus: 1,
       use_compressor: 0,
       cutoff: 95,
       cutoff_slide: 0,
@@ -5067,9 +5055,6 @@ SYNTHS = {
     scsynth_name: "sonic-pi-pluck",
     defaults: {
       note: 52,
-      note_slide: 0,
-      note_slide_shape: 1,
-      note_slide_curve: 0,
       amp: 1,
       amp_slide: 0,
       amp_slide_shape: 1,
@@ -5090,22 +5075,13 @@ SYNTHS = {
       pluck_decay: 30,
       coef: 0.3
     },
-    bpm_scale_args: [:note_slide, :amp_slide, :pan_slide, :attack, :decay, :sustain, :release],
-    slide_args: [:note_slide, :amp_slide, :pan_slide],
+    bpm_scale_args: [:amp_slide, :pan_slide, :attack, :decay, :sustain, :release],
+    slide_args: [:amp_slide, :pan_slide],
     rules: {
       note: [{
         kind: :positive,
         min: 0,
         incl: true
-      }],
-      note_slide: [{
-        kind: :positive,
-        min: 0,
-        incl: true
-      }],
-      note_slide_shape: [{
-        kind: :one_of,
-        options: [0, 1, 2, 3, 4, 6, 7, 8]
       }],
       amp: [{
         kind: :positive,
@@ -6204,9 +6180,6 @@ SYNTHS = {
     scsynth_name: "sonic-pi-sc808_bassdrum",
     defaults: {
       note: 34,
-      note_slide: 0,
-      note_slide_shape: 1,
-      note_slide_curve: 0,
       amp: 1,
       amp_slide: 0,
       amp_slide_shape: 1,
@@ -6219,22 +6192,13 @@ SYNTHS = {
       decay_curve: -7,
       attenuation: 1
     },
-    bpm_scale_args: [:note_slide, :amp_slide, :pan_slide],
-    slide_args: [:note_slide, :amp_slide, :pan_slide],
+    bpm_scale_args: [:amp_slide, :pan_slide],
+    slide_args: [:amp_slide, :pan_slide],
     rules: {
       note: [{
         kind: :positive,
         min: 0,
         incl: true
-      }],
-      note_slide: [{
-        kind: :positive,
-        min: 0,
-        incl: true
-      }],
-      note_slide_shape: [{
-        kind: :one_of,
-        options: [0, 1, 2, 3, 4, 6, 7, 8]
       }],
       amp: [{
         kind: :positive,
@@ -7409,7 +7373,6 @@ SYNTHS = {
     scsynth_name: "sonic-pi-gabberkick",
     defaults: {
       note: 34,
-      note_slide: 0,
       amp: 0.5,
       amp_slide: 0,
       amp_slide_shape: 1,
@@ -7442,15 +7405,10 @@ SYNTHS = {
       boost_slide_shape: 1,
       boost_slide_curve: 0
     },
-    bpm_scale_args: [:note_slide, :amp_slide, :pan_slide, :attack, :decay, :sustain, :release, :cutoff_slide, :res_slide],
-    slide_args: [:note_slide, :amp_slide, :pan_slide, :cutoff_slide, :res_slide],
+    bpm_scale_args: [:amp_slide, :pan_slide, :attack, :decay, :sustain, :release, :cutoff_slide, :res_slide],
+    slide_args: [:amp_slide, :pan_slide, :cutoff_slide, :res_slide],
     rules: {
       note: [{
-        kind: :positive,
-        min: 0,
-        incl: true
-      }],
-      note_slide: [{
         kind: :positive,
         min: 0,
         incl: true
@@ -9615,7 +9573,7 @@ FX = {
       gain: 5,
       gain_slide: 0,
       gain_slide_shape: 1,
-      gain_slide__curve: 0,
+      gain_slide_curve: 0,
       cutoff: 100,
       cutoff_slide: 0,
       cutoff_slide_shape: 1,

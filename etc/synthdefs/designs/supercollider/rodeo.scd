@@ -9,7 +9,7 @@
    cutoff = 95, cutoff_slide = 0, cutoff_slide_shape = 1, cutoff_slide_curve = 1,
 	 gate=1, rq=0.5,
 
-	 use_chorus=0, use_compressor=0, amp_scale = 0.1,
+	 use_chorus=1, use_compressor=0, amp_scale = 0.1,
 
 	 out_bus = 0|
 

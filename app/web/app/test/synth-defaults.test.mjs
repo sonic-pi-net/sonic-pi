@@ -58,3 +58,26 @@ test("every documented synth and FX default is the synthdef's default", () => {
   assert.ok(compared > 1000, `${compared} defaults compared`);
   assert.deepEqual(differ, []);
 });
+
+test("every opt documented as slidable has a _slide control in its synthdef", () => {
+  const unslidable = [];
+  for (const [page, name] of PAGES) {
+    const controls = controlsOf(name);
+    for (const o of page.opts) if (o.slidable && !controls.has(`${o.name}_slide`)) unslidable.push(`${page.key}.${o.name}`);
+  }
+  assert.deepEqual(unslidable, []);
+});
+
+test("every opt in the runtime's synth table is a control in its synthdef, slide opts included", () => {
+  // the docs leave out the _slide opts, so only the runtime's table (runtime/data/synths.rb) shows a misspelt one
+  const missing = [];
+  let opts = 0;
+  for (const part of [synthPart, fxPart]) {
+    for (const [, key, name, defaults] of part.matchAll(/^  (\w+): \{\n    scsynth_name: "([^"]+)",\n    defaults: \{\n([\s\S]*?)\n    \}/gm)) {
+      const controls = controlsOf(name);
+      for (const [, opt] of defaults.matchAll(/^      (\w+):/gm)) { opts++; if (!controls.has(opt)) missing.push(`${key}.${opt}`); }
+    }
+  }
+  assert.ok(opts > 3000, `${opts} opts`);
+  assert.deepEqual(missing, []);
+});

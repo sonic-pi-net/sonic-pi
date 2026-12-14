@@ -2152,9 +2152,6 @@ Also, note that audio in isn't yet supported on Raspberry Pi."
       def arg_defaults
         {
           :note => 52,
-          :note_slide => 0,
-          :note_slide_shape => 1,
-          :note_slide_curve => 0,
           :amp => 1,
           :amp_slide => 0,
           :amp_slide_shape => 1,
@@ -2363,7 +2360,7 @@ Also, note that audio in isn't yet supported on Raspberry Pi."
           :attack_level => 1,
           :decay_level => :sustain_level,
           :sustain_level => 1,
-          :use_chorus => 0,
+          :use_chorus => 1,
           :use_compressor => 0,
           :cutoff => 95,
           :cutoff_slide => 0,
@@ -2411,9 +2408,6 @@ Also, note that audio in isn't yet supported on Raspberry Pi."
       def arg_defaults
         {
           :note => 52,
-          :note_slide => 0,
-          :note_slide_shape => 1,
-          :note_slide_curve => 0,
           :amp => 1,
           :amp_slide => 0,
           :amp_slide_shape => 1,
@@ -3906,9 +3900,6 @@ Disable the rotary speaker by setting `:rs_freq` to 0. Note that while `:rs_freq
       def arg_defaults
         {
           :note => 34,
-          :note_slide => 0,
-          :note_slide_shape => 1,
-          :note_slide_curve => 0,
           :amp => 1,
           :amp_slide => 0,
           :amp_slide_shape => 1,
@@ -5007,7 +4998,6 @@ Disable the rotary speaker by setting `:rs_freq` to 0. Note that while `:rs_freq
       def arg_defaults
         {
           :note => 34,
-          :note_slide => 0,
           :amp => 0.5,
           :amp_slide => 0,
           :amp_slide_shape => 1,
@@ -6837,7 +6827,7 @@ A decent range of Q factors for naturally sounding boosts/cuts is 0.6 to 1.
           :gain => 5,
           :gain_slide => 0,
           :gain_slide_shape => 1,
-          :gain_slide__curve => 0,
+          :gain_slide_curve => 0,
           :cutoff => 100,
           :cutoff_slide => 0,
           :cutoff_slide_shape => 1,
