@@ -406,8 +406,9 @@ const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
 // CHECK_ONLY=cards the instrument cards', CHECK_ONLY=server the lost server's, CHECK_ONLY=reopen a plugin's window's
 // that reopens on a page of the site, CHECK_ONLY=corner the status bar's right end, CHECK_ONLY=tempo a plugin's tempo
 // field when its host says the tempo, CHECK_ONLY=share a plugin's Save and Share links, CHECK_ONLY=hint a first
-// visit's pointer to Help, and CHECK_ONLY=layout runs the layout checks below alone (the page at a zoomed-in laptop's
-// width, a phone's and a wide window's), without the rest of the run.
+// visit's pointer to Help, CHECK_ONLY=brand Sonic Pi's icon and name on a phone, and CHECK_ONLY=layout runs the layout
+// checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide window's), without the rest of the
+// run.
 const ONLY = process.env.CHECK_ONLY ?? "";
 // The app's page in a context of its own, booted, its welcome card already seen.
 const appPage = async (browser, opts) => {
@@ -1530,6 +1531,37 @@ const helpHintChecks = async (browser) => {
   check("once Help has been opened, the pointer to it is gone for good", await first.evaluate(() => !document.getElementById("help-hint")));
   await first.close();
 };
+// Sonic Pi on a phone's screen, as a video of it shows it (Sam, 14 December 2026): the bar's Home is the app's icon, its
+// π and arcs centred on the tile (they sat 19 of its 310 units low at first) and in the colour the theme writes on the
+// accent (white was 1.36:1 on Phosphor's green), and the name is quiet at the left of the strip under the code.
+const brandChecks = async (browser) => {
+  const ctx = await browser.newContext({ ...HTTPS, ...devices["iPhone 15"] });
+  ctx.setDefaultTimeout(HANG);
+  await ctx.addInitScript(() => { try { localStorage.setItem("sp-help-seen", "true"); } catch {} });
+  const pg = await ctx.newPage();
+  await pg.goto(BASE + "code.html");
+  await pg.waitForFunction(() => !!window.sonicPi?.theme && !!document.querySelector("#site-nav .ic-tab-home"), null, { timeout: HANG }).catch(timedOut);
+  const mark = await pg.evaluate(() => {
+    const t = window.sonicPi.theme, svg = document.querySelector("#site-nav .ic-tab-home svg.logo-icon"), was = t.settings();
+    if (!svg || svg.getBoundingClientRect().width === 0) return null;
+    // the glyphs' box through their group's transform (a scale and a move), against the tile's
+    const tile = svg.querySelector("rect").getBBox(), g = svg.querySelector("g"), m = g.transform.baseVal.consolidate().matrix, b = g.getBBox();
+    const off = { x: m.a * (b.x + b.width / 2) + m.e - (tile.x + tile.width / 2), y: m.d * (b.y + b.height / 2) + m.f - (tile.y + tile.height / 2) };
+    const low = [];
+    for (const { id } of t.schemes()) {
+      t.set({ scheme: id, hue: 0 });
+      const ratio = t.contrastRatio(t.parseColour(getComputedStyle(g).fill), t.parseColour(getComputedStyle(svg).color));
+      if (!(ratio >= 3)) low.push(`${id} ${ratio.toFixed(2)}`);
+    }
+    t.set(was);
+    return { off: { x: +off.x.toFixed(2), y: +off.y.toFixed(2) }, schemes: t.schemes().length, low };
+  });
+  check("a phone's Home is Sonic Pi's icon, its π and arcs centred on the tile", !!mark && Math.abs(mark.off.x) < 1 && Math.abs(mark.off.y) < 1, JSON.stringify(mark?.off ?? null));
+  check("…and drawn at 3:1 or more on it in every colour scheme", !!mark && mark.schemes > 0 && mark.low.length === 0, JSON.stringify(mark));
+  const name = await pg.evaluate(() => { const d = document.getElementById("drawer-divider"), s = getComputedStyle(d, "::before"), r = d.getBoundingClientRect(); return { content: s.content, left: parseFloat(s.left), shown: r.height > 0 && s.display !== "none" }; });
+  check("…and the strip under the code says Sonic Pi at its left", name.shown && /"Sonic Pi"/.test(name.content) && name.left < 40, JSON.stringify(name));
+  await ctx.close();
+};
 // The Save and Share panel's links in a plugin. Its page's address (sonic-pi://app/ in a real one) is one only the
 // plugin can open, so the link it shows and the one in its QR code are sonic-pi.net's, as native's are
 // (app/gui/widgets/sharepanel.h LinkBase). Both were the page's own at first: a phone could not open the QR code's
@@ -1638,6 +1670,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (ONLY === "tempo") { await hostTempoChecks(browser); continue; }
     if (ONLY === "share") { await pluginShareChecks(browser); continue; }
     if (ONLY === "hint") { await helpHintChecks(browser); continue; }
+    if (ONLY === "brand") { await brandChecks(browser); continue; }
     // ── the app ──
     const page = await browser.newPage({ ...HTTPS, viewport: { width: 1400, height: 900 } });
     page.setDefaultTimeout(HANG);   // its clicks, gotos and locators wait on the one hang guard
@@ -5618,6 +5651,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await cornerChecks(browser);
     await hostTempoChecks(browser);
     await pluginShareChecks(browser);
+    await brandChecks(browser);
   } finally {
     await browser.close();
   }

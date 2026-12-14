@@ -2666,6 +2666,9 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   /* less chrome: Help opens and closes the help pane, its rail picks cards, docs or
      threads, and the chevron hides it; so no pane titles or −/+/×, no pane labels, no status bar */
   #statusbar, #drawer-head { display: none; }
+  /* the name the status bar says on a wide screen, quiet at the divider's left (decoration: not read out, and not the
+     divider's tooltip, as words in it would be) */
+  #drawer-divider::before { content: "Sonic Pi"; content: "Sonic Pi" / ""; position: absolute; left: max(14px, env(safe-area-inset-left)); top: 50%; translate: 0 -50%; color: var(--mutedForeground); font: 600 var(--t-label)/1 var(--prose-font); pointer-events: none; }
   /* the strip's panes keep their labels: empty, scope, log and cues still read as what they are */
   #sidebar .pane-head { padding: 5px 10px 2px; }
   /* the rail a touch smaller */
@@ -2878,10 +2881,11 @@ html.qs-max-open .sn-stop { visibility: hidden; }   /* the nav's stop shows itse
    a card it takes to be off screen, and under the pane's zoom it can take one in plain view to be (a dealt card left
    a blank box, its content skipped). A deck's handful of cards needs no skipping; the docs pane's hundreds keep it. */
 #quickstart-pane .qs-card { content-visibility: visible; }
-/* Home in the bar: Sonic Pi's mark (build-site.mjs tab), lit as a word tab is */
+/* Home in the bar on a phone: Sonic Pi's mark, as the app's icon (build-site.mjs tab, logo.mjs icon), in the accent as
+   a wide screen's wordmark is, whatever page shows; its π and arcs in the colour the theme writes on the accent (as a
+   primary button's words are), so a light accent has dark ones */
 #site-nav .ic-tab-home { padding-inline: 2px; }
-#site-nav .ic-tab-home .home-glyph { display: block; width: 22px; height: 22px; color: var(--softForeground); transition: color 0.15s; }   /* a house (build-site.mjs tab) */
-#site-nav .ic-tab-home:hover .home-glyph, #site-nav .ic-tab-home.active .home-glyph { color: var(--HighlightedBackground); }
+#site-nav .ic-tab-home .logo-icon { display: block; width: 22px; height: 22px; color: var(--HighlightedBackground); --icon-ink: var(--accentContrastText); }
 /* the icons either side alike: the stop's box the tablet's and the palette's size, as far from the mark as they are from each other */
 #site-nav .sn-stop { width: 30px; height: 30px; margin-right: 0; }
 /* the words between the bar's icons, spread by main.js (SPREAD_MAX): the row's own gap off while it spaces them */
@@ -2895,7 +2899,7 @@ html.qs-max-open .sn-stop { visibility: hidden; }   /* the nav's stop shows itse
 @media (max-width: 360px) {
   #site-nav .sn-stop, #site-nav .sn-code, #site-nav .sn-theme { width: 24px; height: 24px; }
   #site-nav .sn-code .tb-icon, #site-nav .sn-theme .tb-icon { width: 18px; height: 18px; }
-  #site-nav .ic-tab-home .home-glyph { width: 18px; height: 18px; }
+  #site-nav .ic-tab-home .logo-icon { width: 18px; height: 18px; }
   #site-nav { padding-left: 10px; padding-right: 10px; }
   #site-nav .ic-tab:not(.ic-tab-home) { font-size: var(--t-label); }   /* the four words a step smaller, so the longest (Tutorial) fits */
 }
