@@ -164,7 +164,6 @@ export function createInsight(root, hooks) {
   let cues = [];
   let windowSecs = 8;          // what is drawn: eases to windowTarget frame by frame (easeWindow)
   let windowTarget = 8;
-  let beatAnchor = null;       // the latest sleep: { time, beat, bpm }, what the beat grid hangs from
   let paused = false;
   let frozenNow = null;
   let lastStatus = null;
@@ -234,7 +233,7 @@ export function createInsight(root, hooks) {
   // remade for nobody at every status.
   let shown = null, tableStale = false;
   const refreshTable = () => { if (shown?.shown) renderTable(); else tableStale = true; };
-  const clearAll = () => { threads.clear(); lanes.clear(); cues = []; beatAnchor = null; roll.clear(); refreshTable(); };
+  const clearAll = () => { threads.clear(); lanes.clear(); cues = []; roll.clear(); refreshTable(); };
   clear.addEventListener("click", clearAll);
   clearSeg.appendChild(clear);
   const legend = el("span", "insight-legend");
@@ -345,8 +344,6 @@ export function createInsight(root, hooks) {
       case "sleep": {
         const secs = r.until - r.t;
         push(lane(r).sleeps, { from: r.time, to: r.time + secs, beats: r.beats });
-        // the grid's anchor: this beat was at this time, and the tempo is what this sleep says
-        if (r.beat != null && r.beats > 0 && secs > 0) beatAnchor = { time: r.time, beat: r.beat, bpm: (r.beats * 60) / secs };
         break;
       }
       case "sync": push(lane(r).waits, { from: r.time, to: null, on: (r.on || [])[0] }); break;
@@ -474,9 +471,10 @@ export function createInsight(root, hooks) {
     // the future: what is already scheduled, ahead of the sound
     ctx.fillStyle = css("subtleFill");
     ctx.fillRect(x(now), 0, w - x(now), h);
-    // the program's beats: a faint line each, a firmer one every bar, numbered as the program counts them
+    // the program's beats: a faint line each, a firmer one every bar, numbered as the program counts them; the
+    // piano roll's, from one thread's sleeps (piano-roll.js sleepAnchor)
     ctx.lineWidth = 1;
-    const ticks = beatTicks(beatAnchor, start, windowSecs);
+    const ticks = beatTicks(roll.anchor(), start, windowSecs);
     const bars = ticks.filter((k) => k.bar).length;
     const everyBeat = ticks.length <= plotW / 14;   // closer than that, bars alone
     for (const tk of ticks) {

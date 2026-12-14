@@ -79,6 +79,21 @@ export function beatGrid(anchor, start, end, max = 512) {
   return lines;
 }
 
+/**
+ * Where a sleep pins the beat grid: the beat it ends on and the time it ends at, the same moment (a sleep record
+ * carries the beat after the sleep and the time it began), at the thread's tempo. Inside density a sleep lasts a
+ * fraction of the beats it was written with, so the tempo is the beats and the seconds moved since `prev`, the
+ * thread's sleep before, when this one began where that one ended; else it is the sleep's own, which a first sleep
+ * inside density gets wrong. Null for a sleep of no length.
+ */
+export function sleepAnchor(r, prev) {
+  const secs = r.until - r.t;
+  if (!(r.beat != null && r.beats > 0 && secs > 0)) return null;
+  // the record's times are to the microsecond: a sleep that follows on from the one before is within that
+  const follows = prev != null && Math.abs(r.time - prev.time) < 1e-4 && r.beat > prev.beat;
+  return { time: r.time + secs, beat: r.beat, bpm: ((follows ? r.beat - prev.beat : r.beats) * 60) / secs };
+}
+
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 /**
@@ -94,6 +109,7 @@ export function createRollModel({ defaults = () => null } = {}) {
   const pending = new Map();   // thread → notes whose tempo its next sleep will tell
   const parentOf = new Map();  // thread → [its parent, its name], while it runs
   const helpers = new Map();   // a thread that only loads a sample → the thread it plays for
+  const slept = new Map();     // thread → where its last sleep pinned the grid (sleepAnchor), until it syncs or ends
   let anchor = null;
   let count = 0;
 
@@ -157,9 +173,11 @@ export function createRollModel({ defaults = () => null } = {}) {
     }
     if (r.kind === "thread") {
       if (r.event === "start") parentOf.set(r.thread, [r.parent, r.name]);
-      else { parentOf.delete(r.thread); helpers.delete(r.thread); }
+      else { parentOf.delete(r.thread); helpers.delete(r.thread); slept.delete(r.thread); }
       return;
     }
+    // a sync moves the thread to the cue's moment and beat: its next sleep does not follow on from the one before
+    if (r.kind === "sync") { slept.delete(r.thread); return; }
     // the first sound of a sample not yet loaded plays from a helper thread, as
     // in Sonic Pi: it is the sound of the thread that asked for it
     if (r.kind === "sample_load") {
@@ -232,8 +250,10 @@ export function createRollModel({ defaults = () => null } = {}) {
         for (const n of pending.get(r.thread) ?? []) n.bpm = bpm;
         pending.delete(r.thread);
         // the grid follows one thread's beats: the first to sleep, until it stops
-        if (!anchor || anchor.thread === r.thread || r.time - anchor.seen > 4) {
-          anchor = { thread: r.thread, name: r.name, time: r.time, beat: r.beat - r.beats, bpm, seen: r.time };
+        const at = sleepAnchor(r, slept.get(r.thread));
+        if (at) slept.set(r.thread, at); else slept.delete(r.thread);
+        if (at && (!anchor || anchor.thread === r.thread || r.time - anchor.seen > 4)) {
+          anchor = { thread: r.thread, name: r.name, ...at, seen: r.time };
         }
         break;
       }
@@ -278,6 +298,7 @@ export function createRollModel({ defaults = () => null } = {}) {
       pending.clear();
       parentOf.clear();
       helpers.clear();
+      slept.clear();
       anchor = null;
     },
   };
@@ -717,6 +738,8 @@ export function createPianoRoll(root, hooks) {
   return {
     record: model.record,
     stop: (time) => model.stop(time),
+    /** Where the beat grid hangs, { time, beat, bpm }, or null: the timeline draws the same beats. */
+    anchor: () => model.anchor(),
     clear() {
       model.clear();
       chipsKey = "";

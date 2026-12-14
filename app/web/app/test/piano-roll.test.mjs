@@ -115,6 +115,43 @@ test("the beat grid falls on a thread's whole beats, with a bar every four", () 
   assert.deepEqual(beatGrid(null, 0, 1), []);
 });
 
+// A sleep as the runtime sends it, on a 120 bpm grid that has beat b at 1000 + b / 2 on the clock: its beats as
+// written, lasting beats / density; its beat is the one it ends on, its time the one it began at.
+const sleepAt = (thread, from, beats, density = 1) => {
+  const to = from + beats / density;
+  return { kind: "sleep", thread, name: "", job: 0, t: from / 2, beat: to, beats, until: to / 2, time: 1000 + from / 2 };
+};
+// where a grid puts a beat on the clock
+const beatTime = (a, b) => a.time + ((b - a.beat) * 60) / a.bpm;
+
+test("the beat grid stays on the program's beats whatever each thread sleeps, and inside density", () => {
+  const m = model();
+  let beat = 0;
+  const drums = (beats, density = 1) => {
+    m.record(sleepAt("0.1", beat, beats, density));
+    beat += beats / density;
+    near(m.anchor().bpm, 120);
+    near(beatTime(m.anchor(), 16), 1008);
+  };
+  drums(0.25);
+  m.record(sleepAt("0.2", 0, 4));      // a loop a bar at a time
+  m.record(sleepAt("0.3", 0, 0.75));   // and one of dotted eighths
+  near(beatTime(m.anchor(), 16), 1008);
+  // density 2, 2, 3 and 4: each sleep 0.25 as written, a half, a third and a quarter as long
+  for (const d of [2, 2, 3, 4]) for (let i = 0; i < d; i++) drums(0.25, d);
+  drums(0.25);
+});
+
+test("after a sync a sleep's tempo is its own, not the beats moved since the sleep before", () => {
+  const m = model();
+  m.record(sleepAt("0.1", 0, 0.5));
+  // the sync's cue was at the moment the sleep ended, on another count of beats: the next sleep, a beat from beat 10
+  m.record({ kind: "sync", thread: "0.1", name: "", job: 0, t: 0.25, beat: 10, on: ["/cue/x"], time: 1000.25 });
+  m.record({ kind: "sleep", thread: "0.1", name: "", job: 0, t: 0.25, beat: 11, beats: 1, until: 0.75, time: 1000.25 });
+  near(m.anchor().bpm, 120);
+  near(beatTime(m.anchor(), 11), 1000.75);
+});
+
 test("a sound of a stopped job that arrives after the Stop, due after it, is not drawn: it will never sound", () => {
   const m = model();
   m.record(synth(100, { note: 60 }, { job: 1, node: 1 }));
