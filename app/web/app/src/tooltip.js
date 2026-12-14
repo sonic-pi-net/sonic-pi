@@ -41,6 +41,27 @@ function shownWords(node) {
   return words;
 }
 
+// A tip (the page's one, or another drawn as one: main.js showHelpHint) at its anchor's box r: wholly below it when it
+// fits, else above; centred on it, kept on screen; the caret at the anchor's centre, within the bubble's straight
+// edge. An anchor much wider than the tip (a preferences row across the panel, its label at one end and its slider at
+// the other) has it where the pointer is along it instead: its middle can be far from what was pointed at. By the
+// keyboard, there is no pointer: its middle.
+export function placeTip(tip, r, px = null) {
+  const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  const wide = r.width > w * 1.5 && px != null && px >= r.left && px <= r.right;
+  const cx = wide ? px : r.left + r.width / 2;
+  let left = Math.round(Math.max(MARGIN, Math.min(cx - w / 2, vw - w - MARGIN)));
+  const below = r.bottom + GAP + CARET + h <= vh - MARGIN || r.top - GAP - CARET - h < MARGIN;
+  const top = Math.round(below ? r.bottom + GAP + CARET : r.top - GAP - CARET - h);
+  // the point, clear of the cut corners: the caret runs right of it on top (below), left of it underneath (above)
+  const caret = Math.round(Math.max(CUT + CARET, Math.min(cx - left, w - CUT - CARET)));
+  tip.style.left = `${left}px`;
+  tip.style.top = `${top}px`;
+  tip.style.setProperty("--caret-x", `${caret}px`);
+  tip.classList.toggle("above", !below);
+}
+
 export function installTooltips(root = document.body) {
   const tip = document.createElement("div");
   tip.className = "sp-tip";
@@ -116,30 +137,10 @@ export function installTooltips(root = document.body) {
     // in the top layer, over whatever else is there (a card that fills the window is: ui/card.js fillScreen), and
     // shown after it, so above it
     if (tip.showPopover) { tip.popover = "manual"; if (!tip.matches(":popover-open")) tip.showPopover(); }
-    place(target.getBoundingClientRect(), pointerX);
+    placeTip(tip, target.getBoundingClientRect(), pointerX);
     tip.classList.remove("in");
     void tip.offsetWidth;
     tip.classList.add("in");
-  }
-
-  // wholly below the anchor when it fits, else above; centred on it, kept on
-  // screen; the caret at the anchor's centre, within the bubble's straight edge. An anchor much wider than the tip (a
-  // preferences row across the panel, its label at one end and its slider at the other) has it where the pointer is
-  // along it instead: its middle can be far from what was pointed at. By the keyboard, there is no pointer: its middle.
-  function place(r, px = null) {
-    const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
-    const w = tip.offsetWidth, h = tip.offsetHeight;
-    const wide = r.width > w * 1.5 && px != null && px >= r.left && px <= r.right;
-    const cx = wide ? px : r.left + r.width / 2;
-    let left = Math.round(Math.max(MARGIN, Math.min(cx - w / 2, vw - w - MARGIN)));
-    const below = r.bottom + GAP + CARET + h <= vh - MARGIN || r.top - GAP - CARET - h < MARGIN;
-    const top = Math.round(below ? r.bottom + GAP + CARET : r.top - GAP - CARET - h);
-    // the point, clear of the cut corners: the caret runs right of it on top (below), left of it underneath (above)
-    const caret = Math.round(Math.max(CUT + CARET, Math.min(cx - left, w - CUT - CARET)));
-    tip.style.left = `${left}px`;
-    tip.style.top = `${top}px`;
-    tip.style.setProperty("--caret-x", `${caret}px`);
-    tip.classList.toggle("above", !below);
   }
 
   let leaving = 0;   // an interactive tip's grace while the pointer crosses the gap from its control to it

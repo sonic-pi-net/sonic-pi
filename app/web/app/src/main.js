@@ -49,7 +49,7 @@ import { createLogs, oscText } from "./logs.js";
 import { createShortcuts, DEF, MODES, parseChord } from "./shortcuts.js";
 import { createShortcutEditor } from "./shortcuts-ui.js";
 import { createPageBar } from "./ui/pagebar.js";
-import { installTooltips } from "./tooltip.js";
+import { installTooltips, placeTip } from "./tooltip.js";
 import { encodeCode, encodeDigits, decodeCode, loadShareCodec } from "./share.js";
 import { createShareMenu } from "./share-menu.js";
 import { saveFile, filePicker } from "./file-dialogs.js";
@@ -1854,15 +1854,18 @@ function showPrefs(on) { if (on !== (panelNow() === "prefs")) setPanel(on ? "pre
 // Help, as native's: the help pane open or closed, on the pane it last showed; its rail picks the pane
 $("btn-help").addEventListener("click", () => setPanel(isPane(panelNow()) ? "" : lastPane));
 // A first visit's help pane starts closed (the editor has the room), so its button says where help is: the Δ itself
-// swelling out from it, again and again, and a note beneath it pointing up at it, while the editor shows, until the
-// pane has been opened once or the note put away, and never again after. The echo is the button's own (style.css,
-// its --echo the Δ's own mask), growing out of the Δ's ink, not round its box. The note is placed on the glyph's centre, measured.
+// swelling out from it, again and again, and a note pointing at it, while the editor shows, until the pane has been
+// opened once or the note put away, and never again after. The echo is the button's own (style.css, its --echo the
+// Δ's own mask), growing out of the Δ's ink, not round its box. The note is a tooltip, as the button's own is drawn and
+// placed (tooltip.js placeTip), that stays until it is put away.
 let helpHint = null;
 function showHelpHint() {
   const btn = $("btn-help"), glyph = btn.querySelector(".tb-glyph");
   const el = document.createElement("div");
   el.id = "help-hint";
-  el.innerHTML = `<div class="hh-note" role="note"><p><strong>Welcome to Sonic Pi!</strong><br>Toggle the documentation by clicking this glyph.</p><button type="button" class="sp-mini-btn primary">Got it</button></div>`;
+  el.className = "sp-tip in interactive";
+  el.setAttribute("role", "note");
+  el.innerHTML = `<div class="sp-tip-title">Welcome to Sonic Pi!</div><div class="sp-tip-body">Toggle the documentation by clicking this glyph.</div><button type="button" class="sp-mini-btn primary">Got it</button>`;
   btn.style.setProperty("--echo", glyph.style.getPropertyValue("--icon"));
   btn.classList.add("hinting");
   document.body.appendChild(el);
@@ -1872,13 +1875,13 @@ function showHelpHint() {
   let at = "";
   const place = () => {
     if (infoOpen()) { el.hidden = true; at = ""; loop.rest(); return; }   // the editor's, not the site's pages'
-    const r = glyph.getBoundingClientRect();
-    const now = `${r.left + r.width / 2} ${r.top + r.height / 2} ${r.width}`;
+    const r = btn.getBoundingClientRect(), contrast = theme.settings().scheme === "high_contrast";
+    const now = `${r.left} ${r.top} ${r.width} ${r.height} ${contrast}`;
     if (now !== at) {
       at = now;
       el.hidden = false;
-      el.style.setProperty("--x", `${r.left + r.width / 2}px`);
-      el.style.setProperty("--y", `${r.top + r.height / 2}px`);
+      el.classList.toggle("high-contrast", contrast);   // as the page's tooltips are (tooltip.js)
+      placeTip(el, r);
     }
   };
   const loop = animateWhileShown(btn, place, { onStop: () => { el.hidden = true; at = ""; } });

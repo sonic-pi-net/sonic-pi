@@ -2793,17 +2793,11 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 /* what a cue last carried, in the completion pane: the value as the cue log shows it */
 .sp-cinfo-cue-val { font: var(--t-small)/1.5 var(--code-font); color: var(--HighlightedForeground); }
 
-/* a first visit's pointer to Help (main.js showHelpHint): a ring round the Δ, centred on the button as measured, and
-   a note beneath it, its arrow at the button, in the app's own popup look; gone once Help is opened or the note put
-   away (a still ring for reduced motion) */
-#help-hint { position: fixed; left: var(--x); top: var(--y); z-index: 95; width: 0; height: 0; pointer-events: none; }
+/* a first visit's pointer to Help (main.js showHelpHint): a tooltip (.sp-tip, placed as the page's are: tooltip.js
+   placeTip) that stays until Help is opened or it is put away, under what opens over the page */
+#help-hint { z-index: 95; }
 #help-hint[hidden] { display: none; }
-#help-hint .hh-note { position: absolute; top: 30px; right: -28px; width: 250px; padding: 12px 14px; box-sizing: border-box; pointer-events: auto; background: var(--pop-bg); border: var(--pop-border); border-radius: var(--r-m); box-shadow: var(--pop-shadow); color: var(--Foreground); font: var(--t-ui)/1.45 var(--prose-font); }
-#help-hint .hh-note::before { content: ""; position: absolute; top: -8px; right: 22px; width: 12px; height: 12px; background: var(--pop-bg); border-left: var(--pop-border); border-top: var(--pop-border); transform: rotate(45deg); }   /* its arrow, under the button's centre */
-#help-hint .hh-note p { margin: 0 0 10px; }
-#help-hint .hh-note strong { color: var(--HighlightedBackground); }
-#help-hint .hh-note button { float: right; }
-#help-hint .hh-note::after { content: ""; display: block; clear: both; }
+#help-hint button { display: block; margin: 10px 0 0 auto; }
 
 /* a phone's compact synth (Basic, on the page): its height the least it can be — the modules on one line of smaller
    knobs, Play, Stop and the octaves small, then the keys */

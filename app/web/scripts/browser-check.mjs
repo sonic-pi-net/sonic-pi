@@ -405,9 +405,9 @@ const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
 // CHECK_ONLY=panes runs the panes' controls checks alone, CHECK_ONLY=docs the docs pane's (Insert dragged too),
 // CHECK_ONLY=cards the instrument cards', CHECK_ONLY=server the lost server's, CHECK_ONLY=reopen a plugin's window's
 // that reopens on a page of the site, CHECK_ONLY=corner the status bar's right end, CHECK_ONLY=tempo a plugin's tempo
-// field when its host says the tempo, CHECK_ONLY=share a plugin's Save and Share links, and CHECK_ONLY=layout runs
-// the layout checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide window's), without the
-// rest of the run.
+// field when its host says the tempo, CHECK_ONLY=share a plugin's Save and Share links, CHECK_ONLY=hint a first
+// visit's pointer to Help, and CHECK_ONLY=layout runs the layout checks below alone (the page at a zoomed-in laptop's
+// width, a phone's and a wide window's), without the rest of the run.
 const ONLY = process.env.CHECK_ONLY ?? "";
 // The app's page in a context of its own, booted, its welcome card already seen.
 const appPage = async (browser, opts) => {
@@ -1506,6 +1506,30 @@ const hostTempoChecks = async (browser) => {
   check("…and a click, a double click, a drag or a scroll on it leaves the tempo as it was, with no caret in the field", after.every((a) => a.value === said && !a.caret), JSON.stringify({ said, after }));
   await ctx.close();
 };
+// A first visit's pointer to Help (main.js showHelpHint): shown with the editor, the Δ swelling out of itself, gone for
+// good once Help is opened.
+const helpHintChecks = async (browser) => {
+  const first = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 800 } });
+  first.setDefaultTimeout(HANG);
+  await first.goto(BASE + "#app");
+  await first.waitForSelector("#help-hint:not([hidden])", { timeout: HANG }).catch(timedOut);
+  const hint = await first.evaluate(() => {
+    const el = document.getElementById("help-hint");
+    if (!el || el.hidden) return null;
+    const r = document.querySelector("#btn-help .tb-glyph").getBoundingClientRect(), e = getComputedStyle(document.getElementById("btn-help"), "::before"), c = document.getElementById("btn-help").getBoundingClientRect(), g = e.content === "none" ? { left: NaN, top: NaN, width: 0, height: 0 } : { left: c.left + c.width / 2 - parseFloat(e.width) / 2, top: c.top + c.height / 2 - parseFloat(e.height) / 2, width: parseFloat(e.width), height: parseFloat(e.height) };
+    // the note a tooltip, as the button's own: beneath it, its caret's point (tooltip.js placeTip --caret-x) at the button's middle
+    const n = el.getBoundingClientRect(), point = n.left + parseFloat(el.style.getPropertyValue("--caret-x"));
+    return { off: Math.hypot((g.left + g.width / 2) - (r.left + r.width / 2), (g.top + g.height / 2) - (r.top + r.height / 2)), says: el.textContent,
+      tip: el.classList.contains("sp-tip"), beneath: n.top - c.bottom, aim: Math.abs(point - (c.left + c.width / 2)) };
+  });
+  check("a first visit points at Help: the Δ's echo centred on it and a note beneath it, drawn as a tooltip with its caret at the button",
+    hint && hint.off < 1 && /Toggle the documentation/.test(hint.says) && hint.tip && hint.beneath > 0 && hint.aim <= 1, JSON.stringify(hint));
+  await first.click("#btn-help");
+  await first.reload();
+  await first.waitForFunction(() => window.sonicPi?.editor, null, { timeout: HANG }).catch(timedOut);
+  check("once Help has been opened, the pointer to it is gone for good", await first.evaluate(() => !document.getElementById("help-hint")));
+  await first.close();
+};
 // The Save and Share panel's links in a plugin. Its page's address (sonic-pi://app/ in a real one) is one only the
 // plugin can open, so the link it shows and the one in its QR code are sonic-pi.net's, as native's are
 // (app/gui/widgets/sharepanel.h LinkBase). Both were the page's own at first: a phone could not open the QR code's
@@ -1613,6 +1637,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (ONLY === "corner") { await cornerChecks(browser); continue; }
     if (ONLY === "tempo") { await hostTempoChecks(browser); continue; }
     if (ONLY === "share") { await pluginShareChecks(browser); continue; }
+    if (ONLY === "hint") { await helpHintChecks(browser); continue; }
     // ── the app ──
     const page = await browser.newPage({ ...HTTPS, viewport: { width: 1400, height: 900 } });
     page.setDefaultTimeout(HANG);   // its clicks, gotos and locators wait on the one hang guard
@@ -5263,26 +5288,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     }
 
     // ── a phone: the completion popup over the code keyboard (completion/cm.js positionInfo, keyboard.js) ──
-    // ── a first visit's pointer to Help (main.js showHelpHint): shown with the editor, the Δ swelling out of itself, gone for good once
-    // Help is opened ──
-    {
-      const first = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 800 } });
-      first.setDefaultTimeout(HANG);
-      await first.goto(BASE + "#app");
-      await first.waitForSelector("#help-hint:not([hidden]) .hh-note", { timeout: HANG }).catch(timedOut);
-      const hint = await first.evaluate(() => {
-        const el = document.getElementById("help-hint");
-        if (!el || el.hidden) return null;
-        const r = document.querySelector("#btn-help .tb-glyph").getBoundingClientRect(), e = getComputedStyle(document.getElementById("btn-help"), "::before"), c = document.getElementById("btn-help").getBoundingClientRect(), g = e.content === "none" ? { left: NaN, top: NaN, width: 0, height: 0 } : { left: c.left + c.width / 2 - parseFloat(e.width) / 2, top: c.top + c.height / 2 - parseFloat(e.height) / 2, width: parseFloat(e.width), height: parseFloat(e.height) };
-        return { off: Math.hypot((g.left + g.width / 2) - (r.left + r.width / 2), (g.top + g.height / 2) - (r.top + r.height / 2)), says: el.querySelector(".hh-note").textContent };
-      });
-      check("a first visit points at Help: the Δ's echo centred on it and a note beneath it", hint && hint.off < 1 && /Toggle the documentation/.test(hint.says), JSON.stringify(hint));
-      await first.click("#btn-help");
-      await first.reload();
-      await first.waitForFunction(() => window.sonicPi?.editor, null, { timeout: HANG }).catch(timedOut);
-      check("once Help has been opened, the pointer to it is gone for good", await first.evaluate(() => !document.getElementById("help-hint")));
-      await first.close();
-    }
+    await helpHintChecks(browser);
 
     // SuperSonic's folder is the page's own, engine/ (web/runtime.js). On sonic-pi.net the site's supersonic/ is
     // SuperSonic's demo, and a deploy of the demo once left the page asking there for its files and given the home
