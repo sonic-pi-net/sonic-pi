@@ -44,6 +44,8 @@ const ROOMY = { width: 700 };
 const windowHeight = (view) => view.dom.ownerDocument.documentElement.clientHeight;
 const small = (view) => view.dom.dataset.ac === "small";
 const INFO_MARGIN = 8;
+const STACK_MIN = 160;   // the least room for docs joined to a list of a row or two, beyond it from the caret's line
+const INFO_GAP = 4;      // between the caret's line and docs on the line's other side from their list
 const PANE_MAX = 470;   // the tallest the docs are, where the editor has more than twice that
 // A size the roomy popup has been dragged to by the corner of its docs (popupShape): the docs' width and the list's
 // rows, kept from visit to visit. Within these bounds, whatever the editor's size has become since.
@@ -64,8 +66,12 @@ function tooltipSpace(view) {
 function positionInfo(view, list, option, info, space, tooltip) {
   // small: the docs are a part of the box, in the list's place when asked for: laid out by the stylesheet, not placed
   if (small(view)) { tooltip.style.minWidth = tooltip.style.minHeight = ""; return { style: "", class: "sp-cinfo-inline" }; }
-  const listH = list.bottom - list.top, listW = list.right - list.left;
-  const scaleY = listH / tooltip.offsetHeight, scaleX = listW / tooltip.offsetWidth;
+  const listH = list.bottom - list.top;
+  // The editor's zoom, which CodeMirror reads off its content and snaps to 1 when there is none. Not the box's own
+  // rect against its offsetWidth: offsetWidth is whole pixels, so at a fractional width that ratio came out just over 1,
+  // then just under, the min-width set from it changed each time, and the box was placed again about 15 times a
+  // second for as long as it was up, its docs a pixel taller each time.
+  const { scaleX, scaleY } = view;
   const infoW = info.right - info.left, infoH = info.bottom - info.top;
   const paneMax = Math.min(PANE_MAX, windowHeight(view) / 2);
   const widest = view.dom.hasAttribute("data-ac-sized") ? parseFloat(view.dom.style.getPropertyValue("--ac-info-w")) || 400 : 400;
@@ -98,13 +104,22 @@ function positionInfo(view, list, option, info, space, tooltip) {
     tooltip.style.minHeight = "";
     tooltip.style.minWidth = `${(Math.min(440, space.right - list.left - INFO_MARGIN) - 2 * bw) / scaleX}px`;
     const box = tooltip.getBoundingClientRect();
-    const below = space.bottom - box.bottom, above = box.top - space.top;
-    const under = below >= Math.min(natural, 240) || below >= above;
-    const h = Math.min(natural, paneMax, (under ? below : above) - INFO_MARGIN);
-    // placed from the box's inside: its sides on the box's sides, its top border lying on the box's bottom one
+    // The docs never cover the caret's line (Sam, 14 Dec 2026: "the autocomplete hides my cursor"). They go beyond the
+    // list, on its side away from the line: under a list that CodeMirror put under the line, over one it put over it.
+    // With less than STACK_MIN there and more room on the line's other side, they go there instead, a box of their own.
+    const listOver = tooltip.classList.contains("cm-tooltip-above");
+    const beyond = listOver ? box.top - space.top : space.bottom - box.bottom;
+    const caret = view.coordsAtPos(view.state.selection.main.head);
+    const across = caret ? (listOver ? space.bottom - caret.bottom : caret.top - space.top) - INFO_GAP : 0;
+    const apart = beyond < Math.min(natural, STACK_MIN) + INFO_MARGIN && across > beyond;
+    const under = apart ? listOver : !listOver;
+    const h = Math.min(natural, paneMax, (apart ? across : beyond) - INFO_MARGIN);
+    // placed from the box's inside: its sides on the box's sides; joined, its top border lying on the box's bottom one
+    // (or its bottom on the box's top); apart, INFO_GAP from the caret's line
+    const offset = !apart ? box.height - 2 * bw : under ? caret.bottom + INFO_GAP - box.top - bw : box.bottom - bw - (caret.top - INFO_GAP);
     return {
-      style: `${under ? "top" : "bottom"}: ${(box.height - 2 * bw) / scaleY}px; left: ${-bw / scaleX}px; width: ${box.width / scaleX}px; max-width: none; height: ${h / scaleY}px; max-height: none`,
-      class: under ? "sp-cinfo-under" : "sp-cinfo-over",
+      style: `${under ? "top" : "bottom"}: ${offset / scaleY}px; left: ${-bw / scaleX}px; width: ${box.width / scaleX}px; max-width: none; height: ${h / scaleY}px; max-height: none`,
+      class: apart ? "sp-cinfo-apart" : under ? "sp-cinfo-under" : "sp-cinfo-over",
     };
   }
   tooltip.style.minWidth = "";

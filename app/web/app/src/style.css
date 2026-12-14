@@ -2236,8 +2236,9 @@ body:is(.dialog-open, .audio-paused) .cm-tooltip, :host(:is([data-page~="dialog-
 .cm-tooltip.cm-tooltip-autocomplete > .cm-completionInfo.cm-completionInfo-left { margin-right: 0; box-sizing: border-box; border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .cm-tooltip.cm-tooltip-autocomplete:has(> .cm-completionInfo-right) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .cm-tooltip.cm-tooltip-autocomplete:has(> .cm-completionInfo-left) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
-/* a list of a row or two, its pane under it (or over it) the same width: the one box again, joined along the width */
-.cm-tooltip.cm-tooltip-autocomplete > .cm-completionInfo:is(.sp-cinfo-under, .sp-cinfo-over) { margin: 0; box-sizing: border-box; }
+/* a list of a row or two, its pane under it (or over it) the same width: the one box again, joined along the width;
+   or, with no room there, on the caret line's other side, the same width, a box of its own (cm.js positionInfo) */
+.cm-tooltip.cm-tooltip-autocomplete > .cm-completionInfo:is(.sp-cinfo-under, .sp-cinfo-over, .sp-cinfo-apart) { margin: 0; box-sizing: border-box; }
 .cm-tooltip.cm-tooltip-autocomplete > .cm-completionInfo.sp-cinfo-under { border-top-left-radius: 0; border-top-right-radius: 0; }
 .cm-tooltip.cm-tooltip-autocomplete > .cm-completionInfo.sp-cinfo-over { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .cm-tooltip.cm-tooltip-autocomplete:has(> .sp-cinfo-under) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }

@@ -439,10 +439,15 @@ const tap = (pg, selector) => pg.click(selector).then(() => true, (e) => { timed
 // cm-tooltip-autocomplete-disabled) while the last key's is still being worked out. The chosen row's docs come in the
 // same update as the list (CodeMirror adds them as it marks the row chosen, and completion/cm.js detailFor makes them
 // at once); the two frames are for CodeMirror to place them.
-const acOpen = async (pg, code, { low = false } = {}) => {
+// `before` is the code put in first, the caret at its end.
+const acOpen = async (pg, code, { low = false, before = low ? "\n".repeat(30) : "" } = {}) => {
   await pg.keyboard.press("Escape");
-  await pg.evaluate((before) => { const ed = window.sonicPi.editor, v = ed.view; ed.setCode(before); v.dispatch({ selection: { anchor: before.length }, scrollIntoView: true }); v.focus(); }, low ? "\n".repeat(30) : "");
+  await pg.evaluate((before) => { const ed = window.sonicPi.editor, v = ed.view; ed.setCode(before); v.dispatch({ selection: { anchor: before.length }, scrollIntoView: true }); v.focus(); }, before);
   await pg.keyboard.type(code);
+  return acListed(pg, code);
+};
+// True when the list is up for the code ending in `code`, and placed.
+const acListed = async (pg, code) => {
   const listed = await pg.waitForFunction((code) => {
     const ed = window.sonicPi.editor, tip = ed.view.root.querySelector(".cm-tooltip-autocomplete");
     return ed.getCode().endsWith(code) && ed.completionStatus() === "active" && !!tip && !tip.classList.contains("cm-tooltip-autocomplete-disabled") && !!tip.querySelector("li[aria-selected]");
@@ -811,6 +816,48 @@ const layoutChecks = async (browser) => {
           JSON.stringify({ shape, box: short?.box, info: short?.info, mount: short?.mount, vh: short?.vh, head: !!short?.head }));
         await pg.keyboard.press("Escape");
         if (await pg.evaluate(() => !!document.body.dataset.drawer)) { await tap(pg, "#btn-help"); await settled(pg); }
+      }
+      // The docs of a one or two row list never cover the caret's line (Sam, 14 Dec 2026: "the autocomplete hides my
+      // cursor"). Three cases, typing `cutoff` for a supersaw:
+      //   - low down, key by key: CodeMirror moves the six row list for `c` over the line and keeps it there as it
+      //     narrows, so the docs go over the list;
+      //   - higher up, key by key: the list stays under the line, so the docs go under the list;
+      //   - near the bottom, the list opened at the last key: one row under the line with no room beneath it, so the
+      //     docs go over the line, apart from the list.
+      // After each key the popup comes to rest, its docs placed once: cm.js once took the box's scale from its own
+      // fractional width against its whole-pixel offsetWidth, which flipped between just over and just under 1, and
+      // the popup was placed again and again for as long as it was up.
+      {
+        const placed = () => pg.evaluate(() => {
+          const view = window.sonicPi.editor.view, tip = view.root.querySelector(".cm-tooltip-autocomplete"), info = tip?.querySelector(":scope > .cm-completionInfo");
+          if (!tip || !info) return null;
+          for (const a of tip.getAnimations({ subtree: true })) a.finish();
+          const c = view.coordsAtPos(view.state.selection.main.head), d = info.getBoundingClientRect();
+          return { rows: tip.querySelectorAll(":scope > ul > li").length, above: tip.classList.contains("cm-tooltip-above"), caret: { top: c.top, bottom: c.bottom, left: c.left }, info: { top: d.top, bottom: d.bottom, left: d.left, right: d.right, h: d.height }, vh: innerHeight };
+        });
+        // the docs on the caret's line, at or right of the caret, where the typing goes
+        const covers = (p) => p.info.top < p.caret.bottom - 0.5 && p.info.bottom > p.caret.top + 0.5 && p.info.right > p.caret.left;
+        const keyByKey = async (lines) => {
+          const steps = [];
+          let typed = "c";
+          await acOpen(pg, typed, { before: `use_synth :supersaw\n${"\n".repeat(lines)}play 60, ` });
+          for (const ch of "utoff") {
+            await pg.keyboard.type(ch);
+            typed += ch;
+            if (await acListed(pg, typed)) steps.push({ typed, ...(await placed()) });
+          }
+          return steps;
+        };
+        const low = await keyByKey(14), high = await keyByKey(12);
+        await acOpen(pg, "f", { before: `use_synth :supersaw\n${"\n".repeat(19)}play 60, cutof` });
+        const bottom = await placed();
+        const short = [...low, ...high, bottom].filter((p) => p?.rows <= 2);
+        const fine = (p) => !covers(p) && p.info.h >= 100 && p.info.top >= -0.5 && p.info.bottom <= p.vh + 0.5;
+        check("a wide page: the docs of a completion list of a row or two never cover the caret's line, whether the list is over the line, under it, or under it with no room beneath, and the popup comes to rest after every key",
+          low.length === 5 && high.length === 5 && low.some((p) => p.above && p.rows <= 2) && high.some((p) => !p.above && p.rows <= 2) && !!bottom && !bottom.above && bottom.rows <= 2 && bottom.info.bottom <= bottom.caret.top + 0.5
+            && short.length >= 3 && short.every(fine),
+          JSON.stringify({ low: low.map((p) => [p.typed, p.rows, p.above, covers(p), Math.round(p.info.h)]), high: high.map((p) => [p.typed, p.rows, p.above, covers(p), Math.round(p.info.h)]), bottom: bottom && { rows: bottom.rows, above: bottom.above, caret: bottom.caret, info: bottom.info } }));
+        await pg.keyboard.press("Escape");
       }
       // One highlight, the pointer's or the keys', whichever moved last. A row the pointer moves onto is lit, alone,
       // and its docs follow; an arrow key moves the highlight from there, the pointer ignored until it moves again; a
