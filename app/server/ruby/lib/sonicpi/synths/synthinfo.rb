@@ -788,7 +788,7 @@ Also, note that audio in isn't yet supported on Raspberry Pi."
           :attack_level => 1,
           :decay_level => :sustain_level,
           :sustain_level => 1,
-          :env_curve => 0,
+          :env_curve => 1,
 
           :input => 1
         }
@@ -895,7 +895,7 @@ Also, note that audio in isn't yet supported on Raspberry Pi."
           :attack_level => 1,
           :decay_level => :sustain_level,
           :sustain_level => 1,
-          :env_curve => 2
+          :env_curve => 1
         }
       end
     end
@@ -957,7 +957,7 @@ Also, note that audio in isn't yet supported on Raspberry Pi."
           :attack_level => 1,
           :decay_level => :sustain_level,
           :sustain_level => 1,
-          :env_curve => 2,
+          :env_curve => 1,
 
           :phase_offset => 0
         }
@@ -1043,7 +1043,7 @@ Also, note that audio in isn't yet supported on Raspberry Pi."
           :attack_level => 1,
           :decay_level => :sustain_level,
           :sustain_level => 1,
-          :env_curve => 2,
+          :env_curve => 1,
 
           :cutoff => 100,
           :cutoff_slide => 0,
@@ -1161,6 +1161,11 @@ Also, note that audio in isn't yet supported on Raspberry Pi."
       def doc
         "A simple triangle wave with a low pass filter."
       end
+
+      def arg_defaults
+        # the tri synthdef has no pulse_width, unlike pulse
+        super.reject { |k, _v| k.to_s.start_with?("pulse_width") }
+      end
     end
 
     class DSaw < SonicPiSynth
@@ -1202,7 +1207,7 @@ Also, note that audio in isn't yet supported on Raspberry Pi."
           :attack_level => 1,
           :decay_level => :sustain_level,
           :sustain_level => 1,
-          :env_curve => 2,
+          :env_curve => 1,
 
           :cutoff => 100,
           :cutoff_slide => 0,
@@ -1339,7 +1344,7 @@ Also, note that audio in isn't yet supported on Raspberry Pi."
           :attack_level => 1,
           :decay_level => :sustain_level,
           :sustain_level => 1,
-          :env_curve => 2,
+          :env_curve => 1,
 
           :cutoff => 100,
           :cutoff_slide => 0,
@@ -1464,7 +1469,7 @@ Also, note that audio in isn't yet supported on Raspberry Pi."
           :attack_level => 1,
           :decay_level => :sustain_level,
           :sustain_level => 1,
-          :env_curve => 2,
+          :env_curve => 1,
 
           :cutoff => 100,
           :cutoff_slide => 0,
@@ -1529,7 +1534,7 @@ Also, note that audio in isn't yet supported on Raspberry Pi."
           :attack_level => 1,
           :decay_level => :sustain_level,
           :sustain_level => 1,
-          :env_curve => 2,
+          :env_curve => 1,
 
           :cutoff => 100,
           :cutoff_slide => 0,
@@ -1599,7 +1604,7 @@ Also, note that audio in isn't yet supported on Raspberry Pi."
           :attack_level => 1,
           :decay_level => :sustain_level,
           :sustain_level => 1,
-          :env_curve => 2,
+          :env_curve => 1,
 
           :cutoff => 100,
           :cutoff_slide => 0,
@@ -1664,7 +1669,7 @@ Also, note that audio in isn't yet supported on Raspberry Pi."
           :attack_level => 1,
           :decay_level => :sustain_level,
           :sustain_level => 1,
-          :env_curve => 2,
+          :env_curve => 1,
 
           :cutoff => 100,
           :cutoff_slide => 0,
@@ -1729,7 +1734,7 @@ Also, note that audio in isn't yet supported on Raspberry Pi."
           :attack_level => 1,
           :decay_level => :sustain_level,
           :sustain_level => 1,
-          :env_curve => 2,
+          :env_curve => 1,
 
           :cutoff => 100,
           :cutoff_slide => 0,
@@ -1976,7 +1981,7 @@ Also, note that audio in isn't yet supported on Raspberry Pi."
           :attack_level => 1,
           :decay_level => :sustain_level,
           :sustain_level => 1,
-          :env_curve => 2,
+          :env_curve => 1,
 
           :cutoff => 130,
           :cutoff_slide => 0,
@@ -2029,7 +2034,7 @@ Also, note that audio in isn't yet supported on Raspberry Pi."
           :attack_level => 1,
           :decay_level => :sustain_level,
           :sustain_level => 1,
-          :env_curve => 2,
+          :env_curve => 1,
           :cutoff => 130,
           :cutoff_slide => 0,
           :cutoff_slide_shape => 1,
@@ -2080,7 +2085,7 @@ Also, note that audio in isn't yet supported on Raspberry Pi."
           :attack_level => 1,
           :decay_level => :sustain_level,
           :sustain_level => 1,
-          :env_curve => 2,
+          :env_curve => 1,
 
           :cutoff => 100,
           :cutoff_slide => 0,
@@ -2534,7 +2539,7 @@ Also, note that audio in isn't yet supported on Raspberry Pi."
           :attack_level => 1,
           :decay_level => :sustain_level,
           :sustain_level => 1,
-          :env_curve => 2,
+          :env_curve => 1,
 
           :cutoff => 130,
           :cutoff_slide => 0,
@@ -2586,7 +2591,7 @@ Also, note that audio in isn't yet supported on Raspberry Pi."
           :attack_level => 1,
           :decay_level => :sustain_level,
           :sustain_level => 1,
-          :env_curve => 2,
+          :env_curve => 1,
 
           :cutoff => 110,
           :cutoff_slide => 0,
@@ -2828,7 +2833,7 @@ Also, note that audio in isn't yet supported on Raspberry Pi."
           :attack_level => 1,
           :decay_level => :sustain_level,
           :sustain_level => 1,
-          :env_curve => 2,
+          :env_curve => 1,
 
           :cutoff => 90,
           :cutoff_slide => 0,
@@ -3050,14 +3055,14 @@ Steal This Sound,  Mitchell Sigman"
           :pan_slide_shape => 1,
           :pan_slide_curve => 0,
 
-          :attack => 0,
+          :attack => 0.01,
           :decay => 0,
           :sustain => 0,
           :release => 1,
           :attack_level => 1,
           :decay_level => :sustain_level,
           :sustain_level => 1,
-          :env_curve => 2,
+          :env_curve => 1,
 
           :cutoff => 110,
           :cutoff_slide => 0,
@@ -3112,7 +3117,7 @@ Steal This Sound,  Mitchell Sigman"
           :attack_level => 1,
           :decay_level => :sustain_level,
           :sustain_level => 1,
-          :env_curve => 2,
+          :env_curve => 1,
 
           :width => 0
         }
@@ -3160,7 +3165,7 @@ Steal This Sound,  Mitchell Sigman"
           :note_slide => 0,
           :note_slide_shape => 1,
           :note_slide_curve => 0,
-          :note_resolution => 0.1,
+          :note_resolution => 0,
           :amp => 1,
           :amp_slide => 0,
           :amp_slide_shape => 1,
@@ -3177,7 +3182,7 @@ Steal This Sound,  Mitchell Sigman"
           :attack_level => 1,
           :decay_level => :sustain_level,
           :sustain_level => 1,
-          :env_curve => 2,
+          :env_curve => 1,
         }
       end
 
@@ -3231,7 +3236,7 @@ Steal This Sound,  Mitchell Sigman"
           :attack_level => 1,
           :decay_level => :sustain_level,
           :sustain_level => 1,
-          :env_curve => 2,
+          :env_curve => 1,
 
           :cutoff => 110,
           :cutoff_slide => 0,
@@ -3356,7 +3361,7 @@ Steal This Sound,  Mitchell Sigman"
           :attack_level => 1,
           :decay_level => :sustain_level,
           :sustain_level => 1,
-          :env_curve => 0,
+          :env_curve => 1,
 
           :freq_band => 0,
           :freq_band_slide => 0,
@@ -3424,7 +3429,7 @@ Steal This Sound,  Mitchell Sigman"
           :attack_level => 1,
           :decay_level => :sustain_level,
           :sustain_level => 1,
-          :env_curve => 2,
+          :env_curve => 1,
 
           :cutoff => 130,
           :cutoff_slide => 0,
@@ -3900,7 +3905,7 @@ Disable the rotary speaker by setting `:rs_freq` to 0. Note that while `:rs_freq
 
       def arg_defaults
         {
-          :note => 32,
+          :note => 34,
           :note_slide => 0,
           :note_slide_shape => 1,
           :note_slide_curve => 0,
@@ -3976,11 +3981,11 @@ Disable the rotary speaker by setting `:rs_freq` to 0. Note that while `:rs_freq
           :pan_slide => 0,
           :pan_slide_shape => 1,
           :pan_slide_curve => 0,
-          :lpf => 93,
+          :lpf => 121,
           :lpf_slide => 0,
           :lpf_slide_shape => 1,
           :lpf_slide_curve => 0,
-          :hpf => 121,
+          :hpf => 93,
           :hpf_slide => 0,
           :hpf_slide_shape => 1,
           :hpf_slide_curve => 0,
@@ -4088,11 +4093,11 @@ Disable the rotary speaker by setting `:rs_freq` to 0. Note that while `:rs_freq
           :pan_slide => 0,
           :pan_slide_shape => 1,
           :pan_slide_curve => 0,
-          :lpf => 93,
+          :lpf => 84,
           :lpf_slide => 0,
           :lpf_slide_shape => 1,
           :lpf_slide_curve => 0,
-          :hpf => 121,
+          :hpf => 71,
           :hpf_slide => 0,
           :hpf_slide_shape => 1,
           :hpf_slide_curve => 0,
@@ -4184,9 +4189,9 @@ Disable the rotary speaker by setting `:rs_freq` to 0. Note that while `:rs_freq
           :pan_slide_shape => 1,
           :pan_slide_curve => 0,
           :click => 0.4,
-          :decay => 4,
-          :detune1 => 1.125,
-          :detune2 => 1.25,
+          :decay => 20,
+          :detune1 => 1.25,
+          :detune2 => 1.125,
           :decay_curve => -250
         }
       end
@@ -4254,7 +4259,7 @@ Disable the rotary speaker by setting `:rs_freq` to 0. Note that while `:rs_freq
           :click => 0.4,
           :decay => 16,
           :detune1 => 1.333333,
-          :detune2 => 1.25,
+          :detune2 => 1.125,
           :decay_curve => -250
         }
       end
@@ -4288,7 +4293,7 @@ Disable the rotary speaker by setting `:rs_freq` to 0. Note that while `:rs_freq
           :click => 0.4,
           :decay => 11,
           :detune1 => 1.333333,
-          :detune2 => 1.21212,
+          :detune2 => 1.121212,
           :decay_curve => -250
         }
       end
@@ -4355,8 +4360,8 @@ Disable the rotary speaker by setting `:rs_freq` to 0. Note that while `:rs_freq
           :pan_slide_curve => 0,
           :click => 0.15,
           :decay => 9,
-          :detune1 => 1.24,
-          :detune2 => 1.12,
+          :detune1 => 1.333333,
+          :detune2 => 1.121212,
           :decay_curve => -250
         }
       end
@@ -4424,11 +4429,11 @@ Disable the rotary speaker by setting `:rs_freq` to 0. Note that while `:rs_freq
           :pan_slide => 0,
           :pan_slide_shape => 1,
           :pan_slide_curve => 0,
-          :lpf => 63,
+          :lpf => 118,
           :lpf_slide => 0,
           :lpf_slide_shape => 1,
           :lpf_slide_curve => 0,
-          :hpf => 118,
+          :hpf => 63,
           :hpf_slide => 0,
           :hpf_slide_shape => 1,
           :hpf_slide_curve => 0,
@@ -4576,9 +4581,9 @@ Disable the rotary speaker by setting `:rs_freq` to 0. Note that while `:rs_freq
           :hpf_slide => 0,
           :hpf_slide_shape => 1,
           :hpf_slide_curve => 0,
-          :click => 1,
-          :decay => 0.1,
-          :decay_curve => -20
+          :click => 0.027,
+          :decay => 0.07,
+          :decay_curve => -250
         }
       end
 
@@ -4645,7 +4650,7 @@ Disable the rotary speaker by setting `:rs_freq` to 0. Note that while `:rs_freq
           :pan_slide => 0,
           :pan_slide_shape => 1,
           :pan_slide_curve => 0,
-          :hpf => 113,
+          :hpf => 59,
           :hpf_slide => 0,
           :hpf_slide_shape => 1,
           :hpf_slide_curve => 0,
@@ -4829,7 +4834,7 @@ Disable the rotary speaker by setting `:rs_freq` to 0. Note that while `:rs_freq
           :pan_slide_curve => 0,
           :decay => 2,
           :decay_curve => -3,
-          :tone => 0.002
+          :tone => 0.25
         }
       end
 
@@ -6120,8 +6125,8 @@ Disable the rotary speaker by setting `:rs_freq` to 0. Note that while `:rs_freq
 
       def arg_defaults
         super.merge({
-                      :scope_num => 1,
-                      :max_frames => 1024
+                      :scope_num => 0,
+                      :max_frames => 4096
                     })
       end
 
@@ -7705,7 +7710,8 @@ end
       end
 
       def arg_defaults
-        super.merge({
+        # the panslicer synthdef has pan_min and pan_max instead of slicer's amp_min and amp_max
+        super.reject { |k, _v| k.to_s.start_with?("amp_min", "amp_max") }.merge({
           :phase => 0.25,
           :phase_slide => 0,
           :phase_slide_shape => 1,
@@ -8556,7 +8562,7 @@ Use FX `:band_eq` with a negative db for the opposite effect - to attenuate a gi
 
       def arg_defaults
         super.merge({
-                      :res => 0.5,
+                      :res => 0.6,
                       :res_slide => 0,
                       :res_slide_shape => 1,
                       :res_slide_curve => 0

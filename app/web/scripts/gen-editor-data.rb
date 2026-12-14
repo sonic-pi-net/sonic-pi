@@ -109,11 +109,11 @@ derive_opt_range = lambda do |ak, info, prefer_bounds|
       [lo, hi, dv, bounds[:min_incl] == false, bounds[:max_incl] == false]
     elsif bounds.key?(:min) && info[:default].is_a?(Numeric)
       lo, dv = bounds[:min].to_f, info[:default].to_f
-      hi = dv > lo ? lo + (dv - lo) * 4.0 : lo + 1.0
+      hi = lo + [(dv - lo) * 4.0, 1.0].max   # four times the default's distance from the bound, and at least 1 (a default of 0.01 still gets a usable dial)
       [lo, hi, dv, bounds[:min_incl] == false, false]
     elsif bounds.key?(:max) && info[:default].is_a?(Numeric)
       hi, dv = bounds[:max].to_f, info[:default].to_f
-      lo = dv < hi ? hi - (hi - dv) * 4.0 : hi - 1.0
+      lo = hi - [(hi - dv) * 4.0, 1.0].max
       [lo, hi, dv, false, bounds[:max_incl] == false]
     end
   end
@@ -179,11 +179,11 @@ opt_min_max = lambda do |ak, info, default|
   elsif bounds.key?(:min) && default.is_a?(Numeric)
     lo = bounds[:min].to_f
     dv = default.to_f
-    hi = dv > lo ? lo + (dv - lo) * 4.0 : lo + 1.0
+    hi = lo + [(dv - lo) * 4.0, 1.0].max   # four times the default's distance from the bound, and at least 1 (a default of 0.01 still gets a usable dial)
   elsif bounds.key?(:max) && default.is_a?(Numeric)
     hi = bounds[:max].to_f
     dv = default.to_f
-    lo = dv < hi ? hi - (hi - dv) * 4.0 : hi - 1.0
+    lo = hi - [(hi - dv) * 4.0, 1.0].max
   else
     return nil
   end

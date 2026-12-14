@@ -468,6 +468,7 @@
       "synth": "sonic-pi-prophet",
       "args": {
         "note": 60.0,
+        "attack": 0.005,
         "release": 0.5
       },
       "now": false
@@ -1061,7 +1062,7 @@
       "t": 0.0,
       "thread": "0.0",
       "name": "",
-      "text": "synth :prophet, {note: 60.0, release: 0.5}"
+      "text": "synth :prophet, {note: 60.0, attack: 0.005, release: 0.5}"
     },
     {
       "t": 0.0,
