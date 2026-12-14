@@ -78,7 +78,8 @@
         "release": 0.225,
         "cutoff": 70,
         "res": 0.3,
-        "cutoff_attack": 0.0,
+        "attack": 0.0025,
+        "cutoff_attack": 0.0025,
         "cutoff_decay": 0.0,
         "cutoff_sustain": 0.0,
         "cutoff_release": 0.225
@@ -162,7 +163,8 @@
         "release": 0.225,
         "cutoff": 70,
         "res": 0.3,
-        "cutoff_attack": 0.0,
+        "attack": 0.0025,
+        "cutoff_attack": 0.0025,
         "cutoff_decay": 0.0,
         "cutoff_sustain": 0.0,
         "cutoff_release": 0.225
@@ -246,7 +248,8 @@
         "release": 0.225,
         "cutoff": 70,
         "res": 0.3,
-        "cutoff_attack": 0.0,
+        "attack": 0.0025,
+        "cutoff_attack": 0.0025,
         "cutoff_decay": 0.0,
         "cutoff_sustain": 0.0,
         "cutoff_release": 0.225
@@ -330,7 +333,8 @@
         "release": 0.225,
         "cutoff": 70,
         "res": 0.3,
-        "cutoff_attack": 0.0,
+        "attack": 0.0025,
+        "cutoff_attack": 0.0025,
         "cutoff_decay": 0.0,
         "cutoff_sustain": 0.0,
         "cutoff_release": 0.225
@@ -414,7 +418,8 @@
         "release": 0.225,
         "cutoff": 70,
         "res": 0.3,
-        "cutoff_attack": 0.0,
+        "attack": 0.0025,
+        "cutoff_attack": 0.0025,
         "cutoff_decay": 0.0,
         "cutoff_sustain": 0.0,
         "cutoff_release": 0.225
@@ -498,7 +503,8 @@
         "release": 0.225,
         "cutoff": 70,
         "res": 0.3,
-        "cutoff_attack": 0.0,
+        "attack": 0.0025,
+        "cutoff_attack": 0.0025,
         "cutoff_decay": 0.0,
         "cutoff_sustain": 0.0,
         "cutoff_release": 0.225
@@ -546,7 +552,7 @@
       "t": 0.125,
       "thread": "0.0.1",
       "name": "live_loop_bass",
-      "text": "synth :tb303, {note: 40.0, release: 0.225, cutoff: 70, res: 0.3, cutoff_attack: 0.0, cutoff_decay: 0.0, cutoff_sustain: 0.0, cutoff_release: 0.225}"
+      "text": "synth :tb303, {note: 40.0, release: 0.225, cutoff: 70, res: 0.3, attack: 0.0025, cutoff_attack: 0.0025, cutoff_decay: 0.0, cutoff_sustain: 0.0, cutoff_release: 0.225}"
     },
     {
       "t": 0.25,
@@ -582,7 +588,7 @@
       "t": 0.5,
       "thread": "0.0.1",
       "name": "live_loop_bass",
-      "text": "synth :tb303, {note: 40.0, release: 0.225, cutoff: 70, res: 0.3, cutoff_attack: 0.0, cutoff_decay: 0.0, cutoff_sustain: 0.0, cutoff_release: 0.225}"
+      "text": "synth :tb303, {note: 40.0, release: 0.225, cutoff: 70, res: 0.3, attack: 0.0025, cutoff_attack: 0.0025, cutoff_decay: 0.0, cutoff_sustain: 0.0, cutoff_release: 0.225}"
     },
     {
       "t": 0.625,
@@ -618,7 +624,7 @@
       "t": 0.875,
       "thread": "0.0.1",
       "name": "live_loop_bass",
-      "text": "synth :tb303, {note: 40.0, release: 0.225, cutoff: 70, res: 0.3, cutoff_attack: 0.0, cutoff_decay: 0.0, cutoff_sustain: 0.0, cutoff_release: 0.225}"
+      "text": "synth :tb303, {note: 40.0, release: 0.225, cutoff: 70, res: 0.3, attack: 0.0025, cutoff_attack: 0.0025, cutoff_decay: 0.0, cutoff_sustain: 0.0, cutoff_release: 0.225}"
     },
     {
       "t": 1.0,
@@ -654,7 +660,7 @@
       "t": 1.25,
       "thread": "0.0.1",
       "name": "live_loop_bass",
-      "text": "synth :tb303, {note: 40.0, release: 0.225, cutoff: 70, res: 0.3, cutoff_attack: 0.0, cutoff_decay: 0.0, cutoff_sustain: 0.0, cutoff_release: 0.225}"
+      "text": "synth :tb303, {note: 40.0, release: 0.225, cutoff: 70, res: 0.3, attack: 0.0025, cutoff_attack: 0.0025, cutoff_decay: 0.0, cutoff_sustain: 0.0, cutoff_release: 0.225}"
     },
     {
       "t": 1.375,
@@ -690,7 +696,7 @@
       "t": 1.625,
       "thread": "0.0.1",
       "name": "live_loop_bass",
-      "text": "synth :tb303, {note: 40.0, release: 0.225, cutoff: 70, res: 0.3, cutoff_attack: 0.0, cutoff_decay: 0.0, cutoff_sustain: 0.0, cutoff_release: 0.225}"
+      "text": "synth :tb303, {note: 40.0, release: 0.225, cutoff: 70, res: 0.3, attack: 0.0025, cutoff_attack: 0.0025, cutoff_decay: 0.0, cutoff_sustain: 0.0, cutoff_release: 0.225}"
     },
     {
       "t": 1.75,
@@ -726,7 +732,7 @@
       "t": 2.0,
       "thread": "0.0.1",
       "name": "live_loop_bass",
-      "text": "synth :tb303, {note: 40.0, release: 0.225, cutoff: 70, res: 0.3, cutoff_attack: 0.0, cutoff_decay: 0.0, cutoff_sustain: 0.0, cutoff_release: 0.225}"
+      "text": "synth :tb303, {note: 40.0, release: 0.225, cutoff: 70, res: 0.3, attack: 0.0025, cutoff_attack: 0.0025, cutoff_decay: 0.0, cutoff_sustain: 0.0, cutoff_release: 0.225}"
     }
   ]
 }

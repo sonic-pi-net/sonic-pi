@@ -71,8 +71,9 @@
       "args": {
         "note": 36.0,
         "cutoff": 84,
+        "attack": 0.005,
         "release": 0.5,
-        "cutoff_attack": 0.0,
+        "cutoff_attack": 0.005,
         "cutoff_decay": 0.0,
         "cutoff_sustain": 0.0,
         "cutoff_release": 0.5
@@ -121,7 +122,7 @@
       "t": 0.25,
       "thread": "0.0",
       "name": "",
-      "text": "synth :tb303, {note: 36.0, cutoff: 84, release: 0.5, cutoff_attack: 0.0, cutoff_decay: 0.0, cutoff_sustain: 0.0, cutoff_release: 0.5}"
+      "text": "synth :tb303, {note: 36.0, cutoff: 84, attack: 0.005, release: 0.5, cutoff_attack: 0.005, cutoff_decay: 0.0, cutoff_sustain: 0.0, cutoff_release: 0.5}"
     }
   ]
 }

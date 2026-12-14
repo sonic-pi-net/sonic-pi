@@ -22,8 +22,9 @@
       "synth": "sonic-pi-tb303",
       "args": {
         "note": 60.0,
+        "attack": 0.005,
         "release": 0.5,
-        "cutoff_attack": 0.0,
+        "cutoff_attack": 0.005,
         "cutoff_decay": 0.0,
         "cutoff_sustain": 0.0,
         "cutoff_release": 0.5
@@ -48,7 +49,7 @@
       "t": 0.0,
       "thread": "0.0",
       "name": "",
-      "text": "synth :tb303, {note: 60.0, release: 0.5, cutoff_attack: 0.0, cutoff_decay: 0.0, cutoff_sustain: 0.0, cutoff_release: 0.5}"
+      "text": "synth :tb303, {note: 60.0, attack: 0.005, release: 0.5, cutoff_attack: 0.005, cutoff_decay: 0.0, cutoff_sustain: 0.0, cutoff_release: 0.5}"
     }
   ]
 }

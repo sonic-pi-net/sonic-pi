@@ -78,7 +78,8 @@
         "release": 0.45,
         "cutoff": 70,
         "res": 0.3,
-        "cutoff_attack": 0.0,
+        "attack": 0.005,
+        "cutoff_attack": 0.005,
         "cutoff_decay": 0.0,
         "cutoff_sustain": 0.0,
         "cutoff_release": 0.45
@@ -162,7 +163,8 @@
         "release": 0.45,
         "cutoff": 70,
         "res": 0.3,
-        "cutoff_attack": 0.0,
+        "attack": 0.005,
+        "cutoff_attack": 0.005,
         "cutoff_decay": 0.0,
         "cutoff_sustain": 0.0,
         "cutoff_release": 0.45
@@ -246,7 +248,8 @@
         "release": 0.45,
         "cutoff": 70,
         "res": 0.3,
-        "cutoff_attack": 0.0,
+        "attack": 0.005,
+        "cutoff_attack": 0.005,
         "cutoff_decay": 0.0,
         "cutoff_sustain": 0.0,
         "cutoff_release": 0.45
@@ -314,7 +317,7 @@
       "t": 0.25,
       "thread": "0.0.1",
       "name": "live_loop_bass",
-      "text": "synth :tb303, {note: 40.0, release: 0.45, cutoff: 70, res: 0.3, cutoff_attack: 0.0, cutoff_decay: 0.0, cutoff_sustain: 0.0, cutoff_release: 0.45}"
+      "text": "synth :tb303, {note: 40.0, release: 0.45, cutoff: 70, res: 0.3, attack: 0.005, cutoff_attack: 0.005, cutoff_decay: 0.0, cutoff_sustain: 0.0, cutoff_release: 0.45}"
     },
     {
       "t": 0.5,
@@ -350,7 +353,7 @@
       "t": 1.0,
       "thread": "0.0.1",
       "name": "live_loop_bass",
-      "text": "synth :tb303, {note: 40.0, release: 0.45, cutoff: 70, res: 0.3, cutoff_attack: 0.0, cutoff_decay: 0.0, cutoff_sustain: 0.0, cutoff_release: 0.45}"
+      "text": "synth :tb303, {note: 40.0, release: 0.45, cutoff: 70, res: 0.3, attack: 0.005, cutoff_attack: 0.005, cutoff_decay: 0.0, cutoff_sustain: 0.0, cutoff_release: 0.45}"
     },
     {
       "t": 1.25,
@@ -386,7 +389,7 @@
       "t": 1.75,
       "thread": "0.0.1",
       "name": "live_loop_bass",
-      "text": "synth :tb303, {note: 40.0, release: 0.45, cutoff: 70, res: 0.3, cutoff_attack: 0.0, cutoff_decay: 0.0, cutoff_sustain: 0.0, cutoff_release: 0.45}"
+      "text": "synth :tb303, {note: 40.0, release: 0.45, cutoff: 70, res: 0.3, attack: 0.005, cutoff_attack: 0.005, cutoff_decay: 0.0, cutoff_sustain: 0.0, cutoff_release: 0.45}"
     },
     {
       "t": 2.0,
