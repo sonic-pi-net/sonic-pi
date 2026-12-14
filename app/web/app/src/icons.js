@@ -38,6 +38,11 @@ const PATHS = {
   dots: '<path d="M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/>',
   plus: '<path d="M12 5l0 14"/><path d="M5 12l14 0"/>',
   "circle-plus": '<path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M9 12l6 0"/><path d="M12 9l0 6"/>',
+  // Keyboard size switch (ui/piano.js keySizeSwitch): keys-few is one octave of wide keys (C to E), keys-many two
+  // octaves of narrow keys (C to A). White keys are filled and the black keys cut out of them, which stays legible at
+  // 16 px. Every key has the 45° cut at its bottom left that .sp-key has. Tabler has no icon for this.
+  "keys-few": '<path fill="currentColor" stroke="none" d="M1.5 5L6.23 5L6.23 12.23L7.6 13.6L7.97 13.6L7.97 19L2.87 19L1.5 17.63Z M10.5 5L13.5 5L13.5 12.23L14.87 13.6L15.23 13.6L15.23 19L10.13 19L8.77 17.63L8.77 13.6L10.5 13.6Z M17.77 5L22.5 5L22.5 19L17.4 19L16.03 17.63L16.03 13.6L17.77 13.6Z"/>',
+  "keys-many": '<path fill="currentColor" stroke="none" d="M1.5 5L3.81 5L3.81 12.98L4.43 13.6L4.46 13.6L4.46 19L2.12 19L1.5 18.38Z M5.76 5L7.42 5L7.42 12.98L8.04 13.6L8.07 13.6L8.07 19L5.73 19L5.11 18.38L5.11 13.6L5.76 13.6Z M9.37 5L11.68 5L11.68 19L9.34 19L8.72 18.38L8.72 13.6L9.37 13.6Z M12.32 5L14.63 5L14.63 12.98L15.26 13.6L15.28 13.6L15.28 19L12.95 19L12.32 18.38Z M16.58 5L18.24 5L18.24 12.98L18.87 13.6L18.89 13.6L18.89 19L16.56 19L15.93 18.38L15.93 13.6L16.58 13.6Z M20.19 5L22.5 5L22.5 19L20.17 19L19.54 18.38L19.54 13.6L20.19 13.6Z"/>',
   // the preferences, one glyph each as native v5's have them (settingswidget.cpp's k…Svg, the same Tabler icons);
   // keyboard, alert-triangle and bolt for the web's own, which native has no pref for
   "pref-auto-indent": '<path d="M4 6l16 0"/><path d="M4 12l10 0"/><path d="M4 18l14 0"/>',

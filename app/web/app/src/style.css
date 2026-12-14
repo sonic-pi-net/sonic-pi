@@ -2186,6 +2186,11 @@ body.reduce-motion .sp-mini-btn.loading::after { animation: qs-busy-show 0.2s ea
 .sp-key-black .sp-key-label { color: var(--keyBlackLabel); }
 .sp-key:is(.root, .down) .sp-key-label { color: var(--accentContrastText); }
 .sp-piano-large .sp-key-label { bottom: 8px; font-size: var(--t-small); }
+.sp-key-octave { display: none; }   /* C note names (C3, C4): touch phones only */
+@media (pointer: coarse) and (max-width: 760px) {
+  .sp-piano-large .sp-key-label { display: none; }   /* hide the QWERTY letters: no computer keyboard to type them on */
+  .sp-piano-large .sp-key-octave { display: block; }   /* show the C note names instead */
+}
 /* The completion box and its docs pane are one shape with two corners cut off, as the app's chosen things are: its top
    right and its bottom left. Which of the two has which corner goes by where the pane is (beside the list, under it,
    over it, or inside it on a small screen): --tr and --bl are a corner's cut, 0 for a corner the other has. The pane

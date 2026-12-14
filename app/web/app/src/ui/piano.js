@@ -3,6 +3,8 @@
 // list's under its rows, and the synth and FX pages' instrument. A key pressed plays; held down, the pointer swept
 // across the keys plays each one it passes, as a glissando does — a finger's as well as a mouse's.
 
+import { icon } from "../icons.js";
+
 const NOTE_NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 export const BLACK = new Set([1, 3, 6, 8, 10]);
 export const noteName = (n) => `${NOTE_NAMES[((n % 12) + 12) % 12]}${Math.floor(n / 12) - 1}`;
@@ -32,6 +34,7 @@ export function piano({ from, to, lit = new Set(), root = null, onKey, labels = 
     k.dataset.note = n;
     k.title = `${noteName(n)} (${n})`;
     if (labels?.[n]) k.appendChild(el("span", "sp-key-label", labels[n]));
+    if (labels && n % 12 === 0) k.appendChild(el("span", "sp-key-label sp-key-octave", noteName(n)));   // C note name, shown on phones instead of the letters (style.css .sp-key-octave)
     k.style.width = `${black ? B : W}px`;
     if (black) {
       k.style.left = `${white * W - B / 2}px`;
@@ -46,12 +49,57 @@ export function piano({ from, to, lit = new Set(), root = null, onKey, labels = 
   return keys;
 }
 
-/** A keyboard fitted to `room` px (a page's: the instrument's, the MIDI keys'): as many whole octaves as it holds,
- * from two to four, the keys widened to fill it: nothing cut off, nothing to scroll. Not rounded, so the keys end
- * where the room does. */
-export function fitKeys(room) {
-  const octaves = Math.max(2, Math.min(4, Math.floor(room / (7 * 26))));
-  return { octaves, keyWidth: Math.max(16, Math.min(44, room / (octaves * 7 + 1))), keyHeight: INSTRUMENT_KEY_HEIGHT };
+// Touch phones get fewer, wider keys (fitKeys). 760px is the phone layout's breakpoint.
+const fingerQuery = typeof matchMedia === "function" ? matchMedia("(pointer: coarse) and (max-width: 760px)") : null;
+
+// Keyboard size on phones: range false shows one octave of wide keys, true shows two octaves of narrow keys, as on
+// desktop. Stored in localStorage. keySize.set() calls the redraw of every keyboard registered with follow(). Keyboards
+// are held by WeakRef, so one removed from the page can be garbage collected along with its redraw.
+const RANGE_KEY = "sp-keys-range";
+let range = (() => { try { return JSON.parse(localStorage.getItem(RANGE_KEY)) === true; } catch { return false; } })();
+const following = new Set(), redraws = new WeakMap();
+export const keySize = {
+  get range() { return range; },
+  set(on) {
+    if (on === range) return;
+    range = on;
+    try { localStorage.setItem(RANGE_KEY, JSON.stringify(on)); } catch {}
+    for (const ref of following) { const k = ref.deref(); if (k) redraws.get(k)(); else following.delete(ref); }
+  },
+  /** Call redraw() whenever the size changes, until owner (the keyboard's container element) is garbage collected. */
+  follow(owner, redraw) { redraws.set(owner, redraw); following.add(new WeakRef(owner)); },
+};
+
+/** The keyboard size switch, next to the octave buttons (docs.js createInstrument): a .seg chip with two buttons, one
+ * octave or two, the current one highlighted. Hidden except on touch phones (style.css .pg-size). */
+export function keySizeSwitch() {
+  const wrap = el("span", "pg-octave pg-size"), seg = el("span", "seg");
+  seg.setAttribute("role", "group");
+  seg.setAttribute("aria-label", "Octaves shown");
+  const choices = [[false, "keys-few", "One octave, wider keys"], [true, "keys-many", "Two octaves, narrower keys"]].map(([on, glyph, tip]) => {
+    const b = el("button");
+    b.innerHTML = icon(glyph, "");
+    b.type = "button";
+    b.title = tip;
+    b.setAttribute("aria-label", tip);
+    b.addEventListener("click", () => keySize.set(on));
+    seg.appendChild(b);
+    return [on, b];
+  });
+  const paint = () => { for (const [on, b] of choices) { b.classList.toggle("active", on === range); b.setAttribute("aria-pressed", String(on === range)); } };
+  paint();
+  keySize.follow(wrap, paint);
+  wrap.appendChild(seg);
+  return wrap;
+}
+
+/** Fit a keyboard to `room` px (the instrument's or the MIDI keys' width): as many whole octaves as fit, up to four,
+ * with the key width not rounded, so the keys fill the room exactly. fingers false (mouse): keys at least 26 px, at least
+ * two octaves. fingers true (touch phone, unless keySize.range is set): keys at least 40 px, at least one octave, which
+ * the octave buttons move. */
+export function fitKeys(room, fingers = (fingerQuery?.matches ?? false) && !range) {
+  const least = fingers ? 40 : 26, octaves = Math.max(fingers ? 1 : 2, Math.min(4, Math.floor(room / (7 * least))));
+  return { octaves, keyWidth: Math.max(16, Math.min(fingers ? 64 : 44, room / (octaves * 7 + 1))), keyHeight: INSTRUMENT_KEY_HEIGHT };
 }
 /** The computer's keys that play: semitones up from the keyboard's first note. */
 export const QWERTY_KEYS = "awsedftgyhujkolp";

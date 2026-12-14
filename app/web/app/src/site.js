@@ -7,7 +7,7 @@ import { KEPT_KEYS as THEME_KEYS, onChange as onThemeChange } from "./theme.js";
 import { heldPress } from "./ui/held-press.js";
 import { createCard } from "./ui/card.js";
 import { createDeck } from "./ui/deck.js";
-import { piano, fitKeys, QWERTY_KEYS } from "./ui/piano.js";
+import { piano, fitKeys, keySize, QWERTY_KEYS } from "./ui/piano.js";
 import { dial } from "./docs.js";
 
 const STORE = "sp-site-card:";   // a card's edit, kept until Reset
@@ -215,6 +215,7 @@ export function mountMidiKeys(host, hooks, scroller, root = document) {
   };
   draw();
   new ResizeObserver(() => { if (keysBox.clientWidth && Math.abs(keysBox.clientWidth - drawnFor) > 4) draw(); }).observe(keysBox);
+  keySize.follow(keysBox, draw);   // redraw when the keyboard size switch changes (ui/piano.js keySize)
   const shiftOctave = (by) => { base = Math.min(96, Math.max(24, base + by)); draw(); };
 
   host.tabIndex = -1;
