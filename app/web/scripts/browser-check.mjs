@@ -1493,6 +1493,90 @@ const reopenChecks = async (browser) => {
   await rctx.close();
   await ctx.close();
 };
+// A lit shape the editor no longer draws has had every animation it was given cancelled, and one still drawn has one
+// going on each of its parts, those before it cancelled. WebKit keeps an animation until it is cancelled, ended or
+// not, filling or not, its element gone or not, and walks every one it keeps each time it works out the page's
+// styles: a plugin's page open ten hours in Live drew at 10 to 15 frames a second, 1.9 GB, most of each frame in that
+// (14 December 2026). A live loop's header and end held lit, and a long note in it held lit too, each hit at every
+// round (no line next to the note lit: its outline, and so its shape, stays as it is); two lines below it lit at
+// moments of their own, each out again before it is next lit: its
+// shape goes from the page when it goes out, and a new one is drawn when it is lit again. Flash glow on code on (a
+// line's shape has a glow, a loop's does not), and Run's colour on every edge once. Counted,
+// not timed, on Playwright's fake clock in a context of its own (its clock holds every page in a context). A page's
+// animations run on the browser's own clock, not on Playwright's, so each moment's are ended by the check as the
+// moment passes: none ends by itself, and one the flash left to end by itself would have been cancelled at its
+// next hit as still under way.
+const flashLeftChecks = async (browser) => {
+  const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1400, height: 900 } });
+  ctx.setDefaultTimeout(HANG);
+  await ctx.addInitScript(() => { try { localStorage.setItem("sp-help-seen", "true"); } catch {} });
+  const pg = await ctx.newPage();
+  await pg.goto(BASE + "#app");
+  await pg.waitForFunction(() => /ready|Error/.test(document.getElementById("status-engine")?.textContent ?? ""), null, { timeout: HANG });
+  // From here this page runs on the fake clock: no waitForFunction on it (it waits on frames, which the clock holds)
+  const t0 = Date.now();
+  await pg.clock.install({ time: t0 });
+  await pg.clock.pauseAt(t0 + 1000);
+  const FADE = 700, STEP = 1000, ROUNDS = 20;   // STEP: longer than a lit line's fade and its glow's (flash-fade.js GLOW_MS)
+  await pg.evaluate((fade) => {
+    const ed = window.sonicPi.editor, root = document.querySelector("#editor-mount").shadowRoot;
+    document.body.classList.remove("reduce-motion");
+    ed.setCode("live_loop :drums do\n  synth :hollow, note: :e2, sustain: 30\n  sleep 0.5\n  sample :bd_haus\n  sleep 0.5\n  sample :sn_dolf\n  sleep 1\nend");
+    ed.setFlashFade(fade);
+    ed.setFlashGlow(true);
+    // each animation started on a shape or on a part of it (its edge, its glow's rings): [shape, animation, part]
+    const shapeOf = (el) => (el.classList?.contains("sp-flash-wash") ? el : el.closest?.(".sp-flash-wash"));
+    window.__given = [];
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (...args) {
+      const a = animate.apply(this, args), shape = shapeOf(this);
+      if (shape) window.__given.push([shape, a, this]);
+      return a;
+    };
+    window.__made = 0;
+    new MutationObserver((rs) => { for (const r of rs) for (const n of r.addedNodes) if (n.classList?.contains("sp-flash-wash")) window.__made++; })
+      .observe(root, { subtree: true, childList: true });
+    ed.setHeld([{ ran: null, line: 1, by: "block" }, { ran: null, line: 2, by: "sound" }, { ran: null, line: 8, by: "block" }]);
+  }, FADE);
+  await pg.clock.runFor(100);
+  for (let i = 0; i < ROUNDS; i++) {
+    if (i === ROUNDS / 2) await pg.evaluate(() => window.sonicPi.editor.flash({ edges: true }));   // Run, its colour on every lit shape's edge
+    for (const [line, by] of [[1, "block"], [2, "sound"], [4, "sound"], [6, "sound"]]) {
+      await pg.evaluate(([n, b]) => window.sonicPi.editor.flashLines(new Map([[n, b]])), [line, by]);
+      await pg.clock.runFor(STEP);   // a line inside it out, and its shape taken away on the frame after
+      await pg.evaluate(() => { for (const [, a] of window.__given) if (a.playState === "running") a.finish(); });   // the moment's animations over
+    }
+  }
+  // the shapes still drawn: their animations not cancelled, on each part, more than the part has slots for (its
+  // edge two: its dashes and Run's colour; the shape and each ring one)
+  const drawn = await pg.evaluate(() => {
+    const live = window.__given.filter(([shape, a]) => shape.isConnected && a.playState !== "idle");
+    const onPart = new Map();
+    for (const [, , part] of live) onPart.set(part, (onPart.get(part) ?? 0) + 1);
+    const note = document.querySelector("#editor-mount").shadowRoot.querySelector(".sp-flash-washes > .sp-flash-wash[data-line=\"2\"]:not(.sp-flash-block)");
+    return {
+      crowded: [...onPart].filter(([part, n]) => n > (part.classList.contains("sp-flash-body") ? 2 : 1)).map(([part, n]) => `${part.getAttribute("class")}: ${n}`),
+      noteRings: note?.querySelectorAll(".sp-flash-ring").length ?? 0,
+      noteGiven: window.__given.filter(([shape]) => shape === note).length,   // the note's shape: the same one all along, lit at every round
+    };
+  });
+  check("a lit shape lit again and again has one animation going on each of its parts, those before it cancelled, ended or not: a held note with its glow hit 20 times",
+    drawn.crowded.length === 0 && drawn.noteRings > 0 && drawn.noteGiven >= ROUNDS * (2 + drawn.noteRings), JSON.stringify(drawn));
+  await pg.evaluate(() => window.sonicPi.editor.setHeld([]));   // the loop let go: its shape fades out and goes
+  await pg.clock.runFor(2 * FADE);
+  const gone = await pg.evaluate(() => {
+    const gone = window.__given.filter(([shape]) => !shape.isConnected);
+    const shapes = new Set(gone.map(([shape]) => shape));
+    return {
+      made: window.__made, goneShapes: shapes.size, goneBlocks: [...shapes].filter((s) => s.classList.contains("sp-flash-block")).length,
+      left: gone.filter(([, a]) => a.playState !== "idle").length,   // idle: cancelled
+      drawnNow: document.querySelector("#editor-mount").shadowRoot.querySelectorAll(".sp-flash-washes > .sp-flash-wash").length,
+    };
+  });
+  check("a lit shape the editor no longer draws has had every animation it was given cancelled: the lines inside a held loop lit and out again 20 times each, then the loop let go",
+    gone.goneShapes >= 2 * ROUNDS + 1 && gone.goneBlocks >= 1 && gone.drawnNow === 0 && gone.left === 0, JSON.stringify(gone));
+  await ctx.close();
+};
 // The status bar's right end, with the help panel shut: the chevron that brings the panel back sits on the bar's top
 // edge, half over it, and the version's words are clear of it (in a plugin, of its resize grip too), with the side
 // column there and hidden. They overlapped in the plugin (11 December 2026).
@@ -1790,6 +1874,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     browser.newPage = async (...a) => { const p = await newPage(...a); await p.context().addInitScript(mute); return p; };
   }
   try {
+    if (ONLY === "flashes") { await flashLeftChecks(browser); continue; }   // a lit shape no longer drawn has nothing left animating
     if (ONLY === "layout") { await layoutChecks(browser); continue; }
     if (ONLY === "panes") { await paneChecks(browser); continue; }
     if (ONLY === "docs") { await docsChecks(browser); await insertDragChecks(browser); continue; }
@@ -5772,6 +5857,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     }
     check("no uncaught errors on the phone page", phoneErrors.length === 0, phoneErrors.slice(0, 3).join(" | "));
     await phone.close();
+    await flashLeftChecks(browser);
     await layoutChecks(browser);
     await paneChecks(browser);
     await docsChecks(browser);

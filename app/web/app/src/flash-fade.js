@@ -103,6 +103,19 @@ export function flashCore({ still, fadeMs, litLines }) {
   // while all three were lit, made it jump to a new outline in a rhythm of its own on every step (Sam, 12 Dec 2026)
   const apart = new Set();
   const ticked = new Map();  // a shape's first line -> its dashes' last tick, { from, to, at }: px round the shape, and the moment it was for. Kept by line, so a shape drawn again has its dashes where they were
+  // A shape's animations, each kept in a slot of its own, the one before it there cancelled as it starts: the shape's
+  // opacity (sp_fade), its edge's dashes (sp_tick), Run's colour on its edge (sp_run), and each of its glow's rings'
+  // (sp_glow, on the ring). WebKit keeps every animation until it is cancelled, ended or not, filling or not, its
+  // element in the page or not, and walks every one it keeps each time it works out the page's styles: a plugin's page
+  // open ten hours in Live drew at 10 to 15 frames a second (14 Dec 2026). So none is left to end by itself, and a
+  // shape no longer drawn has all of them cancelled (drop). Kept, not asked for: getAnimations() leaves out one that
+  // has ended without filling, and Chromium lists none once its element is out of the page.
+  const play = (el, slot, target, keyframes, timing, at = null) => {
+    el[slot]?.cancel();
+    const a = (el[slot] = target.animate(keyframes, timing));
+    if (at != null) a.startTime = at;
+    return a;
+  };
   // a shape's dashes moved one step on for the moment `at`: once, whichever of its lines sounded then, however often it is asked
   const tick = (line, at) => {
     const t = ticked.get(line);
@@ -115,10 +128,8 @@ export function flashCore({ still, fadeMs, litLines }) {
     const t = ticked.get(Number(el.dataset.line));
     if (!t) return;
     const k = el.sp_k ?? 1;
-    el.sp_tick?.cancel();
     // both ways: at its start for a hit still to come, and left where it ends, which is where it rests
-    el.sp_tick = el.sp_edge.animate([{ strokeDashoffset: `${-t.from * k}px` }, { strokeDashoffset: `${-t.to * k}px` }], { duration: DASH_MS, easing: "linear", fill: "both" });
-    el.sp_tick.startTime = t.at;
+    play(el, "sp_tick", el.sp_edge, [{ strokeDashoffset: `${-t.from * k}px` }, { strokeDashoffset: `${-t.to * k}px` }], { duration: DASH_MS, easing: "linear", fill: "both" }, t.at);
   };
   const byOf = (n) => hits.get(n)?.by ?? held.get(n) ?? "sound";
   // an element's last hit: a shape's, the latest of its lines' (a run of lines is lit by whichever of them sounded)
@@ -126,28 +137,24 @@ export function flashCore({ still, fadeMs, litLines }) {
   // an element rests lit while any line it is the shape of is held
   const resting = (el) => (el.sp_lines ?? [Number(el.dataset.line)]).some((n) => held.has(n));
   // an element left at a level: an animation that has ended there, not its style written
-  const level = (el, v) => { el.animate([{ opacity: v }, { opacity: v }], { duration: 1, fill: "forwards" }); };
-  const rest = (el) => { for (const a of el.getAnimations()) a.cancel(); level(el, still() ? 1 : REST); };
+  const level = (el, v) => { play(el, "sp_fade", el, [{ opacity: v }, { opacity: v }], { duration: 1, fill: "forwards" }); };
+  const rest = (el) => level(el, still() ? 1 : REST);
 
   /** A wash lit from `at`: fading on Flash fade's curve, or held (Reduce animations). Each hit starts a fade of its
    *  own, the one before cancelled. Moving a running fade's start instead left a line hit again while lit dark on a
    *  Mac's screen, though not in a headless browser (2026-12-08). Started at `at`, on the document's timeline
    *  (performance.now()'s): the washes of one moment together, whenever each was made. */
   const light = (el, at) => {
-    for (const a of el.getAnimations()) a.cancel();
     if (still()) return level(el, 1);
     const to = resting(el) ? REST : 0;   // at rest it is out (style.css), or held at REST
     const ms = fadeMs();
     // a held shape stays as bright as it rests, its edge's dashes saying the hit. A with_fx's edge is a solid line
     // (style.css), with no dashes to move: it comes up and falls back to its rest, or one inside a live loop, started
     // again on every round, showed nothing at all as the loop went round
-    if (!to || !el.sp_edge || isSolid(el.dataset.by)) el.animate(fade(to, ms), { duration: ms, fill: to ? "both" : "backwards" }).startTime = at;
+    if (!to || !el.sp_edge || isSolid(el.dataset.by)) play(el, "sp_fade", el, fade(to, ms), { duration: ms, fill: to ? "both" : "backwards" }, at);
     else level(el, to);
     if (el.sp_edge) { tick(Number(el.dataset.line), at); dashes(el); }
-    (el.sp_rings ?? []).forEach((ring) => {   // a shape's (shapeEl, below)
-      for (const a of ring.getAnimations()) a.cancel();
-      ring.animate(RING_LIT, { duration: GLOW_MS }).startTime = at;
-    });
+    for (const ring of el.sp_rings ?? []) play(ring, "sp_glow", ring, RING_LIT, { duration: GLOW_MS }, at);   // a shape's (shapeEl, below)
   };
   const show = (n, el) => {
     const hit = lastHit(el, n);
@@ -182,11 +189,13 @@ export function flashCore({ still, fadeMs, litLines }) {
       svg.sp_edge = path("sp-flash-body");
       return svg;
     },
-    /** An element no longer drawn, though still in the page (a card's, kept for when its shape is lit again): out,
-     *  and no longer its lines'. */
+    /** A shape no longer drawn: taken from the page by the editor's layer (flashFade, below), or kept in it by a card
+     *  for when it is lit again (ui/card.js): every animation it was given cancelled (play), so it is out, and no
+     *  longer any line's. */
     drop(el) {
-      for (const a of el.getAnimations()) a.cancel();
-      for (const n of el.sp_lines ?? [Number(el.dataset.line)]) shown.get(n)?.delete(el);
+      for (const slot of ["sp_fade", "sp_tick", "sp_run"]) el[slot]?.cancel();
+      for (const ring of el.sp_rings ?? []) ring.sp_glow?.cancel();
+      for (const [n, els] of shown) if (els.delete(el) && !els.size) shown.delete(n);
     },
     /** Nothing lit, held or ticked: its code has changed, or stopped. */
     reset() { hits.clear(); shown.clear(); held.clear(); ticked.clear(); apart.clear(); },
@@ -220,9 +229,7 @@ export function flashCore({ still, fadeMs, litLines }) {
         el.sp_ran = at;   // a shape of several lines once
         // a solid edge (a with_fx's, an in_thread's) stays solid: dashed, it read as a sound's for the moment
         const k = el.sp_k ?? 1, on = isSolid(el.dataset.by) ? { stroke: ink } : { stroke: ink, strokeDasharray: `${14 * k}px ${6 * k}px` };
-        el.sp_run?.cancel();
-        el.sp_run = el.sp_edge.animate([{ ...on, offset: 0 }, { ...on, offset: 0.55, easing: "ease-out" }, {}], { duration: RUN_EDGE_MS });
-        el.sp_run.startTime = at;
+        play(el, "sp_run", el.sp_edge, [{ ...on, offset: 0 }, { ...on, offset: 0.55, easing: "ease-out" }, {}], { duration: RUN_EDGE_MS }, at);
       }
     },
     /** The lines kept lit between their flashes, line -> what lit it (editor.js setHeld): each rests at REST where it
@@ -240,10 +247,10 @@ export function flashCore({ still, fadeMs, litLines }) {
       for (const n of changed) for (const el of shown.get(n) ?? []) els.add(el);
       for (const el of els) {
         if (!el.isConnected || still()) continue;   // Reduce animations: lit in full for as long as its line is
-        const fading = el.getAnimations().some((a) => a.playState === "running");
+        const fading = el.sp_fade?.playState === "running";
         if (fading) light(el, lastHit(el)?.at ?? performance.now());
         else if (resting(el)) rest(el);
-        else { for (const a of el.getAnimations()) a.cancel(); el.animate([{ opacity: REST }, { opacity: 0 }], { duration: fadeMs(), easing: FLASH_EASING }); }
+        else play(el, "sp_fade", el, [{ opacity: REST }, { opacity: 0 }], { duration: fadeMs(), easing: FLASH_EASING });
       }
     },
     /** The lines that sounded at one moment, `at` (performance.now()), line -> what lit it: lit again. `joined`: those
@@ -482,7 +489,7 @@ export function flashFade({ lit, still, fadeMs, litLines, glow = () => false }) 
     eq(other) { return this.same(other); }
     draw() { return this.shownFor(show(this.line, core.shapeEl(this.s))); }
     // kept: lit now if it is not among the line's shown (the line went out and was hit again before this draw: the
-    // layer's update, below)
+    // layer's mount, below)
     update(el, prev) {
       if (!this.same(prev)) return false;
       if (!shown.get(this.line)?.has(el)) show(this.line, el);
@@ -505,18 +512,24 @@ export function flashFade({ lit, still, fadeMs, litLines, glow = () => false }) 
       const lines = lit(u.state);
       if (u.transactions.some((tr) => tr.effects.some((e) => e.is(regroup)))) return true;
       if (lines === lit(u.startState)) return false;   // nothing lit or gone out: the shapes stand as they are
-      // A line gone out keeps the elements that are still on the page: they are not taken away until the layer is
-      // next drawn, and a line hit again before then gets these same elements back (update, below), with no draw to
-      // put them in `shown` again. Forgetting them here left that hit, and every one after it while the line stayed
-      // lit, dark: a loop whose round is as long as Flash fade went out on some rounds and not others (2026-12-12).
-      for (const [n, els] of shown) {
-        if (lines.has(n)) continue;
-        for (const el of els) if (!el.isConnected) els.delete(el);
-        if (!els.size) shown.delete(n);
-      }
       if (!lines.size || u.docChanged) { hits.clear(); ticked.clear(); }   // all gone out, or put out by an edit (flashField)
       if (u.docChanged) held.clear();                  // its lines have moved: the editor says them again (setHeld)
       return true;
+    },
+    // A shape the layer takes from the page is dropped as it goes (core.drop): every animation it was given
+    // cancelled, and no longer any line's. CodeMirror's layer says nothing as it takes a marker's element away, so its
+    // element is watched. Only those it takes away: a line gone out keeps the shapes still on the page, and a line hit
+    // again before the layer is next drawn gets these same elements back (Shape.update), lit by the hit. Forgetting
+    // them left that hit, and every one after it while the line stayed lit, dark: a loop whose round is as long as
+    // Flash fade went out on some rounds and not others (2026-12-12).
+    mount(dom) {
+      dom.sp_watch = new MutationObserver((records) => { for (const r of records) for (const el of r.removedNodes) core.drop(el); });
+      dom.sp_watch.observe(dom, { childList: true });
+    },
+    destroy(dom) {
+      for (const r of dom.sp_watch.takeRecords()) for (const el of r.removedNodes) core.drop(el);
+      dom.sp_watch.disconnect();
+      for (const el of dom.children) core.drop(el);
     },
     markers(view) {
       const doc = view.state.doc, lines = lit(view.state), k = view.defaultLineHeight / LINE_REF;

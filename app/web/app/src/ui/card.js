@@ -689,7 +689,7 @@ export function createCard(o) {
     }
   }
   function unlight() {
-    for (const shape of clockEls.values()) shape.remove();
+    for (const shape of clockEls.values()) { clock.drop(shape); shape.remove(); }   // every animation it was given cancelled first (../flash-fade.js play)
     clockEls.clear();
     clockDrawn = new Set();
     clockLit.clear();
