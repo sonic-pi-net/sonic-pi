@@ -65,7 +65,7 @@
 .qs-out { flex: none; margin: 3px 0 0; font: var(--t-small)/1.35 var(--code-font); color: var(--softForeground); white-space: pre-wrap; overflow-wrap: anywhere; }   /* what the program puts (card.js), the last lines */
 .qs-out:empty { display: none; }
 .qs-out-line:last-child { color: var(--Foreground); }
-.qs-strip { position: absolute; inset: 0; z-index: -1; display: block; width: 100%; height: 100%; margin: 0; opacity: 0.55; pointer-events: none; }   /* the card's sounds scrolling by (ui/strip.js), behind the whole foot: the words and the transport over them, the foot as low as it likes */
+.qs-strip { position: absolute; inset: 0; z-index: -1; display: block; width: 100%; height: 100%; margin: 0; opacity: 0.55; pointer-events: none; -webkit-mask-image: linear-gradient(to top, #000 22%, rgb(0 0 0 / 0.3) 60%); mask-image: linear-gradient(to top, #000 22%, rgb(0 0 0 / 0.3) 60%); }   /* the card's sounds scrolling by (ui/strip.js), behind the whole foot, the foot as low as it likes: full along its bottom, a third as strong behind the words, every note still drawn. At full strength through the words, a busy run made them hard to read; gone there, it lost the notes (Sam, 14 Dec 2026) */
 .qs-state { display: none; }
 .qs-card.errored .qs-state { display: block; margin-top: 8px; padding: 6px 12px; border-left: 4px solid var(--HighlightedBackground); background: var(--accentTintStrong); color: var(--Foreground); font: var(--t-small)/1.45 var(--code-font); white-space: pre-wrap; }   /* font: upright too */
 /* The transport: two scopes side by side, as native's quickstart card has one — the transport disc in the middle,
