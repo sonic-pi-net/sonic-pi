@@ -1523,6 +1523,7 @@ const cardDecks = () => [docs, quickstart, infoApi].filter(Boolean);
 function onRecord(r, at, stale = false) {
   if (r.kind === "synth") {
     navScope.wake?.();   // the bar's scope, resting in silence, draws the sound
+    scope.wake();   // the main scope (scope.js start)
     levelsMeter.wake?.();   // and the strip's Levels meter
     soundAt = performance.now();
     if (!document.body.classList.contains("sounding")) refreshJobs();   // the first sound lights the stop now, not at the next status

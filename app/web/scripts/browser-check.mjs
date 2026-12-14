@@ -406,7 +406,8 @@ const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
 // CHECK_ONLY=cards the instrument cards', CHECK_ONLY=server the lost server's, CHECK_ONLY=reopen a plugin's window's
 // that reopens on a page of the site, CHECK_ONLY=corner the status bar's right end, CHECK_ONLY=tempo a plugin's tempo
 // field when its host says the tempo, CHECK_ONLY=share a plugin's Save and Share links, CHECK_ONLY=hint a first
-// visit's pointer to Help, CHECK_ONLY=brand Sonic Pi's icon and name on a phone, and CHECK_ONLY=layout runs the layout
+// visit's pointer to Help, CHECK_ONLY=brand Sonic Pi's icon and name on a phone, CHECK_ONLY=scope the main scope's
+// resting out of sight and in silence, and CHECK_ONLY=layout runs the layout
 // checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide window's), without the rest of the
 // run.
 const ONLY = process.env.CHECK_ONLY ?? "";
@@ -1609,6 +1610,88 @@ const brandChecks = async (browser) => {
   check("…and the strip under the code says Sonic Pi at its left", name.shown && /"Sonic Pi"/.test(name.content) && name.left < 40, JSON.stringify(name));
   await ctx.close();
 };
+// The main scope draws only while it can be seen and has something to show (scope.js start). It drew every frame,
+// out of sight and faded out alike: about 6% of the page's main thread at 2x as a beat played (Sam, 14 December
+// 2026: "low hanging optimsation fruit"). Out of sight here is its pane hidden (the scope button off: body.no-scope).
+// A sound wakes it (main.js onRecord, which the layout checks' scope check goes through with a real sound), and a
+// sound's record comes ahead of the sound, so once woken it draws on for loopscope.js SILENT_HOLD_MS before it may
+// rest. The engine's output is one made here, a loud sine or silence, so what the scope reads is known; draws are
+// counted, not timed, on Playwright's fake clock in a context of its own (its clock holds every page in a context).
+const scopeRestChecks = async (browser) => {
+  const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1440, height: 900 } });
+  ctx.setDefaultTimeout(HANG);
+  await ctx.addInitScript(() => { try { localStorage.setItem("sp-help-seen", "true"); } catch {} });
+  const pg = await ctx.newPage();
+  await pg.goto(BASE + "#app");
+  // the engine boots at the first Run (main.js ensureSession): a Run of no code, to be silent
+  await pg.waitForFunction(() => !!window.sonicPi?.editor, null, { timeout: HANG }).catch(timedOut);
+  await pg.evaluate(() => window.sonicPi.editor.setCode(""));
+  await tap(pg, "#btn-run");
+  const booted = await pg.waitForFunction(() => !!window.sonicPi.engine && window.sonicPi.scope.engine === window.sonicPi.engine, null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
+  if (!booted) { check("the main scope's resting: the engine booted", false, "no engine"); await ctx.close(); return; }
+  // From here this page runs on the fake clock: no waitForFunction on it (it waits on frames, which the clock holds)
+  const t0 = Date.now();
+  await pg.clock.install({ time: t0 });
+  await pg.clock.pauseAt(t0 + 1000);
+  await pg.evaluate(() => {
+    const { scope, engine } = window.sonicPi, draw = scope.draw;
+    scope.paused = false;   // as Reduce animations leaves it, were it on
+    window.__draws = 0;
+    scope.draw = function (...args) { window.__draws++; return draw.apply(this, args); };
+    // the engine's output as the scope reads it, a block on from the last at each read: a sine at 0.8 while __loud
+    let at = 0;
+    window.__loud = false;
+    engine.getDeviceScope = (slot, frames) => {
+      const interleaved = new Float32Array(frames * 2);
+      if (window.__loud) for (let i = 0; i < frames; i++) interleaved[2 * i] = interleaved[2 * i + 1] = 0.8 * Math.sin(((at + i) * 2 * Math.PI * 440) / 48000);
+      at += 128;
+      return { frames, channels: 2, interleaved, writePosition: at };
+    };
+  });
+  const over = async (ms) => {
+    await pg.evaluate(() => { window.__draws = 0; });
+    await pg.clock.runFor(ms);
+    return pg.evaluate(() => ({ draws: window.__draws, sound: document.getElementById("scope-canvas").dataset.sound ?? null }));
+  };
+  // A rendering step of the page's own: an IntersectionObserver made now is told of the scope's canvas in the next
+  // one, after that step's frame callbacks and the scope's own observer (made before it). Stepped a frame at a time
+  // until then, giving up at HANG. With `shown`, the scope's pane is hidden or shown first, and the step is the one
+  // that sees it so.
+  const rendered = async (shown = null) => {
+    await pg.evaluate((shown) => {
+      window.__seen = null;
+      const io = new IntersectionObserver((es) => { window.__seen = es[es.length - 1].isIntersecting; io.disconnect(); });
+      if (shown !== null) document.body.classList.toggle("no-scope", !shown);
+      io.observe(document.getElementById("scope-canvas"));
+    }, shown);
+    return !!(await until(async () => (await pg.evaluate((shown) => window.__seen !== null && (shown === null || window.__seen === shown), shown)) || void (await pg.clock.runFor(16))));
+  };
+  // a frame asked for before the clock was put in comes on the real clock: once that step has run, every frame the
+  // scope asks for is the fake clock's
+  const stepped = await rendered();
+  const silentAtFirst = await over(1000);
+  await pg.evaluate(() => { window.__loud = true; window.sonicPi.scope.wake?.(); });
+  const loud = await over(500);
+  const hid = await rendered(false);
+  const hidden = await over(500);
+  const reshown = await rendered(true);
+  const back = await over(500);
+  await pg.evaluate(() => { window.__loud = false; });
+  await pg.clock.runFor(4000);   // the sound gone, data-sound "off" (SILENT_HOLD_MS after the trace settles)
+  const silentAfter = await over(1000);
+  await pg.evaluate(() => window.sonicPi.scope.wake?.());   // a record, its sound not out yet
+  const waiting = await over(1000);
+  await pg.clock.runFor(1500);
+  const restedAgain = await over(1000);
+  const drew = (p) => p.draws >= 20, rested = (p) => p.draws === 0;
+  check("the main scope draws nothing while silent, faded out (data-sound off), and every frame once woken by a sound",
+    stepped && rested(silentAtFirst) && silentAtFirst.sound === "off" && drew(loud) && loud.sound === "on", JSON.stringify({ stepped, silentAtFirst, loud }));
+  check("…nothing while its pane is hidden, the sound playing on, and every frame again once it is shown",
+    hid && rested(hidden) && reshown && drew(back), JSON.stringify({ hid, hidden, reshown, back }));
+  check("…nothing once the sound has gone and its canvas has faded out; woken by a sound's record ahead of the sound, it draws on, silent, then rests again",
+    rested(silentAfter) && silentAfter.sound === "off" && drew(waiting) && rested(restedAgain), JSON.stringify({ silentAfter, waiting, restedAgain }));
+  await ctx.close();
+};
 // The Save and Share panel's links in a plugin. Its page's address (sonic-pi://app/ in a real one) is one only the
 // plugin can open, so the link it shows and the one in its QR code are sonic-pi.net's, as native's are
 // (app/gui/widgets/sharepanel.h LinkBase). Both were the page's own at first: a phone could not open the QR code's
@@ -1718,6 +1801,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (ONLY === "share") { await pluginShareChecks(browser); continue; }
     if (ONLY === "hint") { await helpHintChecks(browser); continue; }
     if (ONLY === "brand") { await brandChecks(browser); continue; }
+    if (ONLY === "scope") { await scopeRestChecks(browser); continue; }
     // ── the app ──
     const page = await browser.newPage({ ...HTTPS, viewport: { width: 1400, height: 900 } });
     page.setDefaultTimeout(HANG);   // its clicks, gotos and locators wait on the one hang guard
@@ -5699,6 +5783,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await hostTempoChecks(browser);
     await pluginShareChecks(browser);
     await brandChecks(browser);
+    await scopeRestChecks(browser);
   } finally {
     await browser.close();
   }

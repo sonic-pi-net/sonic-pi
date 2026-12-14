@@ -7,7 +7,8 @@
 // a card's scope mirrors it, reading the same.
 import { css, parseColour, blend, cssColour } from "./theme.js";
 import { perfAdd } from "./perf.js";
-import { LoopScopeState, sayHeard } from "./loopscope.js";
+import { LoopScopeState, sayHeard, SILENT_HOLD_MS } from "./loopscope.js";
+import { animateWhileShown } from "./ui/shown.js";
 import { FRAMES as SPECTRUM_FRAMES, Spectrum, bucketsFor, follow } from "./spectrum.js";
 
 // The frames a scope draws: about 43 ms at 48 kHz, as the analysers it once read gave
@@ -28,6 +29,7 @@ export class Scope {
     this.w = 0;
     this.h = 0;
     this.running = false;
+    this.wokenAt = -Infinity;   // the last wake(): a sound on its way
     this.heard = new LoopScopeState();   // whether there is sound to show, as a loop's scope tells it (loopscope.js sayHeard)
     sayHeard(canvas, this.heard);
     this.resize = this.resize.bind(this);
@@ -58,26 +60,41 @@ export class Scope {
     this.start();
   }
 
+  // Drawn a frame at a time while it can be seen (ui/shown.js: its canvas on screen, the page visible) and has
+  // something to show. Once its canvas says it has no sound (loopscope.js sayHeard: data-sound "off", SILENT_HOLD_MS
+  // after the sound has gone, as it fades out) it rests until wake(), its last frame left to fade. Its bars and their
+  // peaks have fallen by then (spectrum.js: a peak holds half a second, then falls 70 dB in a second and a half), so
+  // that frame is the one it would have gone on drawing. It drew every frame before, out of sight and faded out alike:
+  // about 6% of the page's main thread at 2x as a beat played (Sam, 14 Dec 2026).
   start() {
-    if (this.running) return;
+    if (this.loop) return this.wake();   // another engine: drawn from it
     this.running = true;
-    const frame = (now) => {
-      if (!this.running) return;
+    this.loop = animateWhileShown(this.canvas, (now) => {
       const t0 = performance.now();
       if (!this.paused) this.draw(now);       // native's ScopePaused: the last frame stays
       perfAdd(this.source ? "cardScope" : "scope", performance.now() - t0);
-      requestAnimationFrame(frame);
-    };
-    requestAnimationFrame(frame);
+      if (this.canvas.dataset.sound === "off" && t0 - this.wokenAt >= SILENT_HOLD_MS) this.loop.rest();
+    });
+  }
+
+  /** A sound on its way (main.js onRecord): drawn while it can be seen, and kept drawing for SILENT_HOLD_MS before it
+   *  may rest again, as a sound's record comes ahead of the sound. */
+  wake() {
+    this.wokenAt = performance.now();
+    this.loop?.wake();
   }
 
   stop() {
     this.running = false;
+    this.loop?.stop();
+    this.loop = null;
     this.drawSilent();
   }
 
   destroy() {
     this.running = false;
+    this.loop?.stop();
+    this.loop = null;
     this.observer.disconnect();
   }
 
