@@ -1222,7 +1222,7 @@
 
 
  (core/def-fx sonic-pi-fx_sound_out_stereo
-   [output 0
+   [output 1
     mode 0]
    [
     output (- output 1)
@@ -1239,7 +1239,7 @@
     ])
 
  (core/def-fx sonic-pi-fx_sound_out
-   [output 0
+   [output 1
     mode 0]
    [
     output (- output 1)
