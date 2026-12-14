@@ -4,7 +4,7 @@
 // command: its id, description and menu group, its key in each of native's
 // keymaps in native's notation (mac, win, emacs), the QAction it drives, and
 // its undocumented secondary keys on a Mac and elsewhere.
-export const SOURCE = {"sonic_pi":"v5.0.0-186-g287319768","commit":"287319768b3797f708e644d031cf435765715da5","file":"app/gui/mainwindow.cpp"};
+export const SOURCE = {"sonic_pi":"plugin-v6.0.0-19-gfba61ff32","commit":"fba61ff32df8bb9a4738fe6e68d719f6dabcdd71","file":"app/gui/mainwindow.cpp"};
 
 export const SHORTCUT_DEFS = [
   {"id":"Run","desc":"Run the code in the current buffer","group":"Live","mac":"Meta+Return","win":"Meta+Return","emacs":"Meta+Return","act":"runAct","secondary":{"mac":["Meta+R"],"other":["Meta+R"]}},
@@ -25,7 +25,7 @@ export const SHORTCUT_DEFS = [
   {"id":"TextZoomOut","desc":"Decrease Text Size","group":"View","mac":"Meta+-","win":"Ctrl+_","emacs":"Meta+-","act":"textDecAct","secondary":{"mac":["Ctrl+-"],"other":["Meta+-"]}},
   {"id":"Scope","desc":"Toggle visibility of audio oscilloscope","group":"Visuals","mac":"Meta+O","win":"Meta+O","emacs":"Meta+O","act":"scopeAct","secondary":{"mac":[],"other":[]}},
   {"id":"CycleThemes","desc":"Cycle through the available colour themes","group":"Visuals","mac":"ShiftMeta+M","win":"ShiftMeta+M","emacs":"ShiftMeta+M","act":"cycleThemesAct","secondary":{"mac":[],"other":[]}},
-  {"id":"Info","desc":"Toggle information about Sonic Pi","group":"View","mac":"Meta+n","win":"Meta+1","emacs":"Meta+1","act":"infoAct","secondary":{"mac":[],"other":[]}},
+  {"id":"Info","desc":"Sonic Pi's version, the people behind it and its license","group":"View","mac":"Meta+n","win":"Meta+1","emacs":"Meta+1","act":"infoAct","secondary":{"mac":[],"other":[]}},
   {"id":"Help","desc":"Toggle the visibility of the help pane","group":"View","mac":"Meta+?","win":"F1","emacs":"Meta+i","act":"helpAct","secondary":{"mac":["F1","Meta+i"],"other":["F1"]}},
   {"id":"Prefs","desc":"Toggle the visibility of the preferences pane","group":"View","mac":"Meta+p","win":"Meta+p","emacs":"Meta+p","act":"prefsAct","secondary":{"mac":[],"other":[]}},
   {"id":"TabPrev","desc":"Switch to the previous tab","group":"Focus","mac":"ShiftMeta+[","win":"ShiftMeta+[","emacs":"ShiftMeta+[","act":"tabPrevAct","secondary":{"mac":[],"other":[]}},

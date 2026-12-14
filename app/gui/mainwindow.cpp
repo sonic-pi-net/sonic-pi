@@ -6206,7 +6206,7 @@ const QList<ShortcutDef>& MainWindow::shortcutDefs()
 #endif
     { "Scope", QT_TR_NOOP("Toggle visibility of audio oscilloscope"), "Meta+O", "Meta+O", "Meta+O", "Visuals", &MainWindow::scopeAct },
     { "CycleThemes", QT_TR_NOOP("Cycle through the available colour themes"), "ShiftMeta+M", "ShiftMeta+M", "ShiftMeta+M", "Visuals", &MainWindow::cycleThemesAct },
-    { "Info", QT_TR_NOOP("Toggle information about Sonic Pi"), "Meta+n", "Meta+1", "Meta+1", "View", &MainWindow::infoAct },
+    { "Info", QT_TR_NOOP("Sonic Pi's version, the people behind it and its license"), "Meta+n", "Meta+1", "Meta+1", "View", &MainWindow::infoAct },
 #if defined(Q_OS_MAC)
     // ⌘I as an extra fallback keeps emacs-live help muscle memory working in
     // Mac mode; off-mac Alt+I stays free for the IO menu mnemonic.
@@ -6772,7 +6772,11 @@ void MainWindow::createToolBar()
     connect(cycleThemesAct, SIGNAL(triggered()), this, SLOT(cycleThemes()));
 
     // Info
-    infoAct = new QAction(theme->getInfoIcon(false), tr("Show Info"), this);
+    infoAct = new QAction(theme->getInfoIcon(false), tr("About Sonic Pi"), this);
+    // Stays in the View menu with Show Help and Show Preferences. Left to guess from
+    // its text, Qt on macOS moves an action named "About ..." into the application
+    // menu, and only where its translation starts with Qt's own word for About.
+    infoAct->setMenuRole(QAction::NoRole);
     infoAct->setCheckable(true);
     infoAct->setChecked(false);
     connect(infoAct, &QAction::toggled, this, [this](bool) { about(); }); // see scopeAct
@@ -7982,7 +7986,7 @@ void MainWindow::createInfoPane()
     infoWidg->setWindowIcon(QIcon(":images/icon-smaller.png"));
     infoWidg->setLayout(infoLayout);
     infoWidg->setWindowFlags(Qt::Dialog | Qt::WindowTitleHint | Qt::WindowCloseButtonHint | Qt::CustomizeWindowHint);
-    infoWidg->setWindowTitle(tr("Sonic Pi - Info"));
+    infoWidg->setWindowTitle(tr("About Sonic Pi"));
     infoWidg->setMinimumSize(ScaleForDPI(320, 240));
     // Open generously — the About page is a full-height column of logo, prose
     // and links, and the History tab is a long read. Capped at three-quarters

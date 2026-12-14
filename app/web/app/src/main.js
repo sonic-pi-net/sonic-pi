@@ -3807,7 +3807,7 @@ function paintKeyTitles() {
     ["btn-run", "Run the code in the current buffer", "Run"], ["btn-stop", "Stop all running code", "Stop"],
     ["btn-load", "Load code or a set from a file", "Load"],
     ["btn-size-down", "Decrease Text Size", "TextZoomOut"], ["btn-size-up", "Increase Text Size", "TextZoomIn"],
-    ["btn-scope", "Toggle visibility of audio oscilloscope", "Scope"], ["btn-info", "Toggle information about Sonic Pi", "Info"],
+    ["btn-scope", "Toggle visibility of audio oscilloscope", "Scope"], ["btn-info", "Sonic Pi's version, the people behind it and its license", "Info"],
     ["btn-help", "Toggle the visibility of the help pane", "Help"], ["btn-prefs", "Toggle the visibility of the preferences pane", "Prefs"], ["btn-zen", "Toggle fullscreen mode", "FullScreen"],
     ["lk-tap", "Click repeatedly to the beat to set the BPM manually. Accuracy increases with every additional click.", "TapTempo"],
   ]) $(id).title = keys.title(text, command);
