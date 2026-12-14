@@ -91,10 +91,6 @@ export function stepLevels(st, out, pre, ms, ceilingDb = 0) {
 export function drawLevels(canvas, st, { level, hot, off, fader: faderColour }, fader = 1, { cellW = 3, cellGap = 1.5, offAlpha = 0.18, faderBar = true } = {}) {
   const dpr = globalThis.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
-  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
-  const ctx = canvas.getContext("2d");
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, h);
   // the rows short of the box's top and bottom, for the fader to stand taller; without it, the whole height
   const edge = faderBar ? Math.round(h * 0.16) : 0, rows = h - 2 * edge, gap = Math.max(1, Math.round(rows * 0.2)), barH = (rows - gap) / 2;
   const cells = Math.max(1, Math.floor((w + cellGap) / (cellW + cellGap)));
@@ -104,12 +100,29 @@ export function drawLevels(canvas, st, { level, hot, off, fader: faderColour }, 
   // the limiter cuts at all (OVER_LEAST_DB): a run of few cells, the toggle's, would show a light cut with none.
   const ceiling = Math.min(1, Math.max(0, fader)), hotFrom = st.over > 0 ? ceiling - Math.min(1, st.over / OVER_MOST_DB) * (1 - WALL) : Infinity;
   const lastIn = Math.floor(ceiling * cells - 0.5);
+  // each cell: hot, lit, unlit, or unlit past the fader. Drawn only when a cell, the box or a colour has changed: a
+  // level falls through a cell over several frames, and the meter drew every one of them the same (14 Dec 2026)
+  let looks = "";
   for (let ch = 0; ch < 2; ch++) {
-    const top = edge + ch * (barH + gap), lit = Math.min(ceiling, dbToFrac(st.peak[ch]) / WALL);
+    const lit = Math.min(ceiling, dbToFrac(st.peak[ch]) / WALL);
     for (let i = 0; i < cells; i++) {
       const frac = (i + 0.5) / cells, past = frac > ceiling, isHot = !past && (frac > hotFrom || (st.over > 0 && i === lastIn)), on = isHot || (!past && st.peak[ch] > FLOOR_DB && frac <= lit);
-      ctx.fillStyle = on ? (isHot ? hot : level) : off;
-      ctx.globalAlpha = on ? 1 : past ? (offAlpha * 0.08) / 0.18 : offAlpha;   // past the fader, its travel still to go: fainter (0.08 in the strip)
+      looks += on ? (isHot ? "h" : "l") : past ? "p" : "o";
+    }
+  }
+  const drawn = [w, h, dpr, cellW, cellGap, offAlpha, faderBar, ceiling, level, hot, off, faderColour, looks].join();
+  if (canvas.sp_drawn === drawn) return;
+  canvas.sp_drawn = drawn;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  for (let ch = 0; ch < 2; ch++) {
+    const top = edge + ch * (barH + gap);
+    for (let i = 0; i < cells; i++) {
+      const look = looks[ch * cells + i];
+      ctx.fillStyle = look === "h" ? hot : look === "l" ? level : off;
+      ctx.globalAlpha = look === "h" || look === "l" ? 1 : look === "p" ? (offAlpha * 0.08) / 0.18 : offAlpha;   // past the fader, its travel still to go: fainter (0.08 in the strip)
       ctx.fillRect(i * (cellW + cellGap), top, cellW, barH);
     }
   }

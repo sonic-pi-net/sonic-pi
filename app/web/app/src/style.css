@@ -1053,6 +1053,11 @@ body.focus-mode #main { grid-template-columns: 1fr 0 0 !important; grid-template
 
 /* Native's inline live loop scope (editor.js, loopscope.js): after the loop's
  * header line, a line tall, drawn from the loop's own scope stream */
+/* Every canvas a layer of its own. WebKit draws a small canvas into the layer round it, so each frame a scope, a meter
+   or the stop's rings drew, it painted that layer again, the code's text and all: a tenth of Safari's work on the
+   page's main thread while a piece played (14 Dec 2026). The page looks the same to the pixel in WebKit; in Chrome,
+   the antialiasing of some text near them changes by a shade. */
+canvas { will-change: transform; }
 /* A scope with no sound to show fades out a moment after the sound has gone, slowly, and is back as soon as there is
    some (loopscope.js sayHeard: data-sound): the main scope, the bar's, a card's and each live loop's. */
 canvas[data-sound] { transition: opacity 0.25s ease-in; }

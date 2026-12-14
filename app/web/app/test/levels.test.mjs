@@ -111,6 +111,25 @@ test("the toggle's meter in small: 2px cells the box's height, no fader, its unl
   assert.ok(drawn.filter((c) => c[1] === 8).every((c) => c[4] === "off" && c[5] === 0.4), "silent, the toggle's own colour at 0.4");
 });
 
+test("a meter is drawn again only when its cells would change: a level that moves within a cell draws nothing", () => {
+  const { canvas, drawn } = canvasOf(23, 13), st = newLevels(), small = { cellW: 2, cellGap: 1, offAlpha: 0.4, faderBar: false };
+  st.peak = [-7, FLOOR_DB];
+  drawLevels(canvas, st, COLOURS, 1, small);
+  assert.equal(drawn.length, 16, "drawn");
+  assert.equal(drawn.filter((c) => c[1] === 0 && c[4] === "level").length, 6, "6 of the 8 lit");
+  st.peak = [-8, FLOOR_DB];   // falling, still 6 of the 8 lit
+  drawLevels(canvas, st, COLOURS, 1, small);
+  assert.equal(drawn.length, 16, "the same cells: not drawn again");
+  drawLevels(canvas, st, { ...COLOURS, level: "other" }, 1, small);
+  assert.equal(drawn.length, 32, "another colour: drawn");
+  st.peak = [-30, FLOOR_DB];
+  drawLevels(canvas, st, { ...COLOURS, level: "other" }, 1, small);
+  assert.equal(drawn.length, 48, "fewer lit: drawn");
+  canvas.clientWidth = 26;
+  drawLevels(canvas, st, { ...COLOURS, level: "other" }, 1, small);
+  assert.equal(drawn.length, 66, "a wider box, 9 cells a row: drawn");
+});
+
 test("a light cut by the limiter lights the last cell short of the fader, in the strip's meter and the toggle's", () => {
   const strip = canvasOf(150, 24), small = canvasOf(23, 13), st = newLevels();
   st.peak = [-0.1, -0.1];
