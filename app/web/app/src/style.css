@@ -1303,19 +1303,23 @@ body:is(.no-scope, .scope-line) #scope-divider, body:is(.no-log, .no-cues) #log-
 
 /* Cues: native's pink paths beside their data */
 /* Each cue is a flex row: .cue-path, then .cue-data. addCue (main.js) sets --pad and --chars on the row: the widths
-   in characters of the address and the value (the font is fixed-width).
+   in characters of the address and the value (the font is fixed-width). A character is --cue-ch wide, as the pane
+   measures one (main.js, after addCue), not 1ch: Safari on an iPad lays the font out wider than its own ch.
    --ask is the width kept for the value: --chars of it, capped at 30% of the row.
    .cue-path is min(--pad characters + its 16px padding + 2px, the row less the gap less --ask) wide (the 2px stops an
    address that exactly fills the width from wrapping on a rounding error), so consecutive similar cues have the same address
    width and their values start in one column. A longer address wraps inside that width, before a "/" (addCue).
-   Wrapped lines are indented 2ch: padding-left is 8px + 2ch and text-indent is -2ch, which puts the first line
-   back at 8px. */
+   Wrapped lines are indented two characters: padding-left is 8px and two, and text-indent is minus two, which puts
+   the first line back at 8px. */
 #cues { display: block; }
-.cue-row { display: flex; column-gap: 8px; --ask: min(calc(var(--chars, 2) * 1ch + 10px), 30%); }
+.cue-row { display: flex; column-gap: 8px; --ask: min(calc(var(--chars, 2) * var(--cue-ch, 1ch) + 10px), 30%); }
 .cue-join { white-space: nowrap; }
 .cue-t, .log-row { display: none; }   /* a phone's compact rows (below) */
-.cue-path { flex: none; width: min(calc(var(--pad, 999) * 1ch + 18px), calc(100% - 8px - var(--ask))); background: var(--CuePathBackground); color: var(--CuePathForeground); padding: 0 8px 0 calc(8px + 2ch); text-indent: -2ch; overflow-wrap: anywhere; }   /* overflow-wrap: anywhere only applies to a single part that is wider than the column */
+.cue-path { flex: none; width: min(calc(var(--pad, 999) * var(--cue-ch, 1ch) + 18px), calc(100% - 8px - var(--ask))); background: var(--CuePathBackground); color: var(--CuePathForeground); padding: 0 8px 0 calc(8px + 2 * var(--cue-ch, 1ch)); text-indent: calc(-2 * var(--cue-ch, 1ch)); overflow-wrap: anywhere; }   /* overflow-wrap: anywhere only applies to a single part that is wider than the column */
 .cue-data { color: var(--CueDataBackground); border-left: 2px solid var(--CueDataBackground); border-right: 2px solid var(--CueDataBackground); padding: 0 3px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cue-measure { position: absolute; top: 0; left: 0; height: 0; overflow: hidden; visibility: hidden; white-space: pre; pointer-events: none; }   /* main.js measures a character with it: ten of them */
+.cue-measure > span { display: inline-block; }   /* boxes, so a change in their width is heard (an inline box has no size to a ResizeObserver) */
+.cue-measure > span:last-child { width: 100px; }   /* and the 100px they are measured against, in the pane's zoom */
 
 /* Link metronome and time warp, drawn as native draws it */
 .link-bar { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; margin: 0; padding: 8px 10px 14px; border: none; min-width: 0; }

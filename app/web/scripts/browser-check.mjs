@@ -936,6 +936,21 @@ const layoutChecks = async (browser) => {
         && !!window.sonicPi.editor.view.root.querySelector(".sp-loop-scope[data-painted]"), from, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });   // not turning is no proof of silence
       await twoFrames(pg);
       const silent = await scopes();
+      // A cue's address keeps to one line where the browser lays its characters out wider than its own ch: Safari on
+      // Sam's iPad, about 15% (14 Dec 2026), wrapped every address before its last "/". Here the pane's letters are
+      // spaced 2px apart, as wide as that: its columns are counted in characters as the pane measures them (main.js,
+      // --cue-ch, measured again as the letters change width), so the address still fits. Its lines: the tops of its
+      // text's line boxes.
+      await pg.evaluate(() => { document.getElementById("cues").style.letterSpacing = "2px"; });
+      await twoFrames(pg);
+      const spaced = await pg.evaluate(() => {
+        const rows = [...document.getElementById("cues").shadowRoot.querySelectorAll(".cue-row")].filter((r) => r.querySelector(".cue-path")?.textContent === "/live_loop/quiet");
+        const lines = (el) => { const range = document.createRange(); range.selectNodeContents(el); return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size; };
+        return { rows: rows.length, lines: rows.map((r) => lines(r.querySelector(".cue-path"))) };
+      });
+      await pg.evaluate(() => { document.getElementById("cues").style.letterSpacing = ""; });
+      check("a cue's address keeps to one line where the browser lays its characters out wider than its ch (Safari on an iPad: 15% wider), its column counted in characters as the pane measures them",
+        spaced.rows > 0 && spaced.lines.every((n) => n === 1), JSON.stringify(spaced));
       // the scopes say "on" in the first frame they have sound to show (loopscope.js sayHeard)
       await run("live_loop :quiet do\n  play 60, release: 3\n  sleep 1\nend");
       await pg.waitForFunction(() => document.getElementById("scope-canvas")?.dataset.sound === "on" && window.sonicPi.editor.view.root.querySelector(".sp-loop-scope")?.dataset.sound === "on", null, { timeout: HANG }).catch(timedOut);

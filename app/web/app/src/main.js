@@ -56,7 +56,7 @@ import { saveFile, filePicker } from "./file-dialogs.js";
 import { createInfo } from "./info.js";
 import { themedIcon } from "./themed-icon.js";
 import { announce, Announcement, setSpeakTransport } from "./announce.js";
-import { origin, deepActive, shadowPane, eachShadowRoot } from "./shadow.js";
+import { origin, deepActive, shadowFor, shadowPane, eachShadowRoot } from "./shadow.js";
 import { userScrolling } from "./user-scroll.js";
 import { createLoadingStop } from "./loading-stop.js";
 import { icon } from "./icons.js";
@@ -1263,6 +1263,20 @@ function addCue(path, data, t = null) {
     row.append(cell, el("span", "cue-data", text));
     return row;
   } });
+}
+// The cues' columns are counted in characters (--pad and --chars, above) of the width this browser lays one out at in
+// the pane: --cue-ch, measured, not 1ch (style.css .cue-path). Safari on Sam's iPad lays Hack out about 15% wider than
+// its own ch (14 Dec 2026), so an address given 17ch was too narrow for its 17 characters and wrapped before its last
+// "/". Ten characters against a 100px ruler, both in the pane (its font, its size, its zoom: the log's size is a zoom,
+// which takes the ruler too), and measured again whenever the characters change width: the font arriving.
+{
+  const probe = el("div", "cue-measure"), chars = el("span", "", "0".repeat(10)), ruler = el("span");
+  probe.append(chars, ruler);
+  shadowFor(cueBox).appendChild(probe);
+  new ResizeObserver(() => {
+    const w = chars.getBoundingClientRect().width, r = ruler.getBoundingClientRect().width;
+    if (w > 0 && r > 0) cueBox.style.setProperty("--cue-ch", `${(10 * w) / r}px`);   // a pane put away has nothing to measure: it is measured as it comes back
+  }).observe(chars);
 }
 
 $("log-clear").addEventListener("click", () => { clearPane(logBox); breakLog(); });
