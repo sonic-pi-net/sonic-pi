@@ -226,14 +226,15 @@ const synthdefFileName = (url) => (String(url).split(/[?#]/, 1)[0].split("/").po
 export const sidecarOf = (url) => String(url).replace(/\.scsyndef(?=[?#]|$)/i, ".json");
 const sidecarName = (url) => `${synthdefFileName(url)}.json`;
 
-/** Parse the first synth in a .scsyndef (SuperCollider's SCgf format, versions 1 and 2). Returns its name, constants,
+/** Parse the first synth in a .scsyndef (SuperCollider's SCgf format, versions 1 to 3). Returns its name, constants,
  *  control values, control names ([name, index] in file order) and UGens ({ cls, rate, special, inputs: [[ugen,
  *  output]] }, where ugen -1 means a constant). */
 export function parseSynthdef(bytes) {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (String.fromCharCode(...bytes.subarray(0, 4)) !== "SCgf") throw new Error("not a synthdef");
   const version = v.getInt32(4);
-  let p = 10;   // after the magic, the version and the number of defs
+  if (version > 3) throw new Error(`synthdef version ${version}`);
+  let p = version >= 3 ? 14 : 10;   // after the magic, the version, the number of defs and (version 3) the first def's size
   const int = () => { const x = version >= 2 ? v.getInt32(p) : v.getInt16(p); p += version >= 2 ? 4 : 2; return x; };
   const i8 = () => v.getInt8(p++), i16 = () => { const x = v.getInt16(p); p += 2; return x; };
   const f32 = () => { const x = v.getFloat32(p); p += 4; return x; };

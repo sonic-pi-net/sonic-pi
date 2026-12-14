@@ -122,3 +122,17 @@ test("parseSynthdefControls returns control names and defaults in file order", (
   assert.deepEqual(controls.slice(0, 3), [{ name: "note", default: 52 }, { name: "note_slide", default: 0 }, { name: "note_slide_shape", default: 1 }]);
   assert.deepEqual(controls.find((c) => c.name === "release"), { name: "release", default: 1 });
 });
+
+test("parseSynthdef reads every compiled synthdef, including version 3 files (fx_flanger), which put each def's size before it", () => {
+  const files = fs.readdirSync(COMPILED).filter((f) => f.endsWith(".scsyndef"));
+  const versions = new Set();
+  for (const f of files) {
+    const bytes = new Uint8Array(fs.readFileSync(path.join(COMPILED, f)));
+    versions.add(new DataView(bytes.buffer, bytes.byteOffset).getInt32(4));
+    assert.equal(parseSynthdef(bytes).name, f.replace(/\.scsyndef$/, ""), f);
+  }
+  assert.ok(files.length > 100, `${files.length} files`);
+  assert.ok(versions.has(2) && versions.has(3), `versions ${[...versions]}`);
+  const flanger = parseSynthdefControls(new Uint8Array(fs.readFileSync(path.join(COMPILED, "sonic-pi-fx_flanger.scsyndef"))));
+  assert.deepEqual(flanger.controls.find((c) => c.name === "mix"), { name: "mix", default: 1 });
+});
