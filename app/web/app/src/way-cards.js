@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (c) 2026 Sam Aaron
+// The home page's three ways in, as cards (home.html .way-cards, site.css). The Plugin's has code, drawn lit as the
+// editor draws code that is running, by the editor's own code (flash-fade.js litShapes and its shapes' elements, styled by
+// style.css .sp-flash-wash): the live loop as one bracket from its do to its end, each line that sounds a shape of its
+// own, all held lit at the editor's rest. Under a mouse, or the keyboard's focus, the code runs, with nothing sounding,
+// and moves only as the editor's does: on each sound its line's dashes tick a step, and on each round the loop's do. A
+// tick is an even step, then still. The timings are the code's own (each line's data-hit and data-sleep, home.html), at
+// BPM; a line with data-on sounds only on the rounds whose step in it is a 1, as `on: kick.tick` does. A ring the code
+// ticks through (its elements marked data-step) has the editor's light on an element (look-fade.js), one on at each
+// round. With Reduce motion (main.js, body.reduce-motion) it stays still. The Web's and the App's cards have no code:
+// only their edge is drawn here.
+import { flashCore, litShapes, LINE_REF } from "./flash-fade.js";
+import { LOOK_TRAIL, lookFadeIn, newLookPatch, placeLookPatch } from "./look-fade.js";
+
+// flash-fade.js's (DASH_STEP, DASH_MS, DASH_PERIOD, REST), in px on a line of LINE_REF: a shape's own are these times its k
+const STEP = 5, TICK_MS = 80, PERIOD = 20, REST = 0.5;
+const CUT = 14;                         // px: the card's two cut corners (site.css .wc-face --cut)
+const BPM = 60;
+const AHEAD = 100;                      // ms: how far ahead the moments are put on the page's timeline
+const NS = "http://www.w3.org/2000/svg";
+const shapesOf = flashCore({ still: () => false, fadeMs: () => 0, litLines: null });   // its shapes' elements alone (shapeEl, drop)
+
+// an animation in a slot of its element's own, the one before it there cancelled: WebKit keeps every animation until
+// it is cancelled, and walks them all whenever it works out the page's styles (flash-fade.js play)
+const play = (el, slot, target, keyframes, timing, at) => {
+  el[slot]?.cancel();
+  const a = (el[slot] = target.animate(keyframes, timing));
+  a.startTime = at;
+  return a;
+};
+// its dashes one step on, at `at` (the page's timeline), and left there: filled both ways, so they stay where the last
+// tick left them until this one starts (filled forwards only, they showed where they were first drawn in between,
+// and jumped back and on again at every tick)
+const tick = (el, k, at) => {
+  const from = el.sp_at ?? 0, to = from + STEP;
+  el.sp_at = to % PERIOD;
+  play(el, "sp_tick", el.sp_edge, [{ strokeDashoffset: `${-from * k}px` }, { strokeDashoffset: `${-to * k}px` }], { duration: TICK_MS, easing: "linear", fill: "both" }, at);
+};
+
+/** One card: its edge and its code's lit lines drawn, and what each moment of its code does to them. */
+function wayCard(card) {
+  // the code's own box, under the Plugin's window's bar; the Web's and the App's cards have none, and no lines
+  const art = card.querySelector(".wc-pane"), layer = document.createElement("span");
+  const lines = [...card.querySelectorAll(".wc-line")];
+  layer.className = "wc-lit";
+  if (lines.length) art.prepend(layer);   // under the code, as the editor's layer is
+  const edgeSvg = document.createElementNS(NS, "svg");   // the card's edge (site.css)
+  edgeSvg.setAttribute("class", "wc-edge");
+  edgeSvg.setAttribute("aria-hidden", "true");
+  card.append(edgeSvg);
+  const n = (l) => lines.indexOf(l) + 1;   // a line's number, as litShapes counts them
+  // one round of the code: each line that sounds, at its beat; and the round's length in beats
+  const hits = [];
+  let beats = 0;
+  for (const l of lines) {
+    if (l.hasAttribute("data-hit")) hits.push({ line: n(l), beat: beats, on: l.dataset.on ? [...l.dataset.on].map(Number) : null });
+    beats += Number(l.dataset.sleep) || 0;
+  }
+  const round = beats || 1;
+  const byOf = (m) => { const l = lines[m - 1]; return l.hasAttribute("data-hit") ? l.dataset.hit || "sound" : l.dataset.block === "loop" ? "block" : l.dataset.block ?? null; };
+  const inOf = (l) => Number(l.style.getPropertyValue("--in")) || 0;
+  // a block's end: the next line at its indent, if that is an end (flash-fade.js blockEndLine)
+  const endOf = (m) => {
+    const at = inOf(lines[m - 1]);
+    for (let j = m; j < lines.length; j++) if (inOf(lines[j]) === at) return lines[j].textContent.trim() === "end" ? j + 1 : 0;
+    return 0;
+  };
+  let shapes = new Map(), k = 1;   // line -> its shape's <svg>
+  const steps = [...card.querySelectorAll("[data-step]")], lights = steps.map(newLookPatch);   // the ring's elements, and each one's light
+
+  const draw = () => {
+    const { width: w, height: h } = card.getBoundingClientRect(), c = CUT;   // to the fraction of a pixel: a thin edge shows it
+    if (!w || !h) return;   // its page is not the one on show
+    edgeSvg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    const e = document.createElementNS(NS, "path");
+    e.setAttribute("d", `M0 0H${w - c}L${w} ${c}V${h}H${c}L0 ${h - c}Z`);
+    edgeSvg.replaceChildren(e);
+    // the code's lines, measured in the pane's own frame, as the editor's rows (flash-fade.js litShapes)
+    const rowOf = (m) => {
+      const l = lines[m - 1];
+      let left = l.offsetLeft, top = l.offsetTop;
+      for (let el = l.offsetParent; el && el !== art && art.contains(el); el = el.offsetParent) { left += el.offsetLeft; top += el.offsetTop; }
+      return { boxes: [{ left, top, width: l.offsetWidth, height: l.offsetHeight }], top, bottom: top + l.offsetHeight };
+    };
+    if (!lines.length) return;   // no code
+    k = lines[0].offsetHeight / LINE_REF;
+    const frame = art.getBoundingClientRect();
+    steps.forEach((s, i) => {   // to the fraction of a pixel: a light a pixel off its number shows
+      const r = s.getBoundingClientRect();
+      placeLookPatch(lights[i], { left: r.left - frame.left, top: r.top - frame.top, width: r.width, height: r.height });
+      if (!lights[i].parentNode) layer.append(lights[i]);
+    });
+    const kept = new Map([...shapes].map(([m, el]) => [m, el.sp_at ?? 0]));
+    for (const el of shapes.values()) { shapesOf.drop(el); el.remove(); }
+    shapes = new Map();
+    const lit = lines.map((l, i) => i + 1).filter((m) => byOf(m));
+    for (const sh of litShapes({ lines: lit, byOf, rowsOf: rowOf, endOf, k, apart: new Set(lit) })) {
+      const el = shapesOf.shapeEl({ ...sh, glow: false });
+      el.dataset.by = byOf(sh.line);
+      el.sp_at = kept.get(sh.line) ?? 0;
+      el.sp_edge.style.strokeDashoffset = `${-el.sp_at * k}px`;
+      el.style.opacity = REST;   // held lit, at the editor's rest
+      layer.append(el);
+      shapes.set(sh.line, el);
+    }
+    // the loop's line, the editor's (alive-lines.js), from its do to the window's edge: still, as nothing sounds
+    const loop = lit.find((m) => byOf(m) === "block"), o = loop && shapes.get(loop);
+    layer.querySelector(".wc-alive")?.remove();
+    if (o) {
+      const r = rowOf(loop), x = r.boxes[0].left + r.boxes[0].width + 12 * k, y = Math.round(r.top + r.boxes[0].height / 2);
+      const line = document.createElement("span");
+      line.className = "wc-alive";
+      Object.assign(line.style, { left: `${x}px`, top: `${y}px` });
+      layer.append(line);
+    }
+  };
+  new ResizeObserver(draw).observe(card);
+  draw();
+
+  return {
+    /** One round's sounds, each its beat in the round. */
+    moments: hits.map((x) => x.beat),
+    round,
+    /** Round `r`, starting at `at`, ms on the page's timeline, and `ms` long: the loop's do ticks, and the ring's light
+     *  moves on to its next element, the last one's fading out over the editor's trail. */
+    round0(at, r, ms) {
+      const light = lights[r % lights.length];
+      if (light) { light.sp_look?.cancel(); light.sp_look = lookFadeIn(light, at, ms, LOOK_TRAIL.ms); }
+      for (const [m, el] of shapes) if (byOf(m) === "block") tick(el, k, at);
+    },
+    /** The i-th sound of round `r`, at `at`: its line's dashes tick, if it sounds on that round. */
+    hit(i, at, r) {
+      const h = hits[i], el = shapes.get(h.line);
+      if (el && (!h.on || h.on[r % h.on.length])) tick(el, k, at);
+    },
+  };
+}
+
+/**
+ * A card's code running while a mouse is over the card, or the keyboard's focus is on it, from its first round each time;
+ * still otherwise, and wherever there is no mouse.
+ */
+function runWhilePointedAt(el, card) {
+  if (!card.moments.length) return;   // no code
+  const beat = 60000 / BPM;
+  const still = () => document.body.classList.contains("reduce-motion") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let pointed = false, focused = false, timer = 0, start = 0, r = 0, i = 0;   // the next moment: its round, and its sound in that round
+  const pass = () => {
+    const now = performance.now();
+    for (;;) {
+      const roundAt = start + r * card.round * beat, at = roundAt + card.moments[i] * beat;
+      if (at > now + AHEAD) break;
+      if (at >= now - 40) {   // one missed (the page was away) is passed over, not played late
+        if (i === 0) card.round0(roundAt, r, card.round * beat);
+        card.hit(i, at, r);
+      }
+      if (++i >= card.moments.length) { i = 0; r++; }
+    }
+    timer = setTimeout(pass, AHEAD / 2);
+  };
+  const set = () => {
+    const on = (pointed || focused) && !document.hidden && !still();
+    if (on === (timer !== 0)) return;
+    clearTimeout(timer);
+    timer = r = i = 0;
+    if (on) { start = performance.now(); pass(); }
+  };
+  el.addEventListener("pointerenter", (e) => { pointed = e.pointerType !== "touch"; set(); });
+  el.addEventListener("pointerleave", () => { pointed = false; set(); });
+  el.addEventListener("focus", () => { focused = el.matches(":focus-visible"); set(); });
+  el.addEventListener("blur", () => { focused = false; set(); });
+  document.addEventListener("visibilitychange", set);
+}
+
+/** The cards in `host` (home.html .way-cards), drawn. */
+export function mountWayCards(host) {
+  for (const el of host.querySelectorAll(".way-card")) runWhilePointedAt(el, wayCard(el));
+  host.classList.add("wc-drawn");
+}

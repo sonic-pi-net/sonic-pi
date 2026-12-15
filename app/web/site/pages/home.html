@@ -1,21 +1,42 @@
     <div class="wrapper style1 first">
       <div class="hero-grid">
         <div class="hero-words">
-          <article class="container centred" id="intro" data-title="Sonic Pi" data-icon="logo">
+          <article class="container" id="intro" data-title="Sonic Pi" data-icon="logo">
             <div class="row">
               <div class="u8">
                 <header>
                   <span class="image fit logo"><span class="logo-tile">{{logo}}</span></span>
                   <!-- the page's one h1, its name in words (the logo above it is a picture of them) -->
-                  <h1 class="sec-title hero-title"><span class="sr-only">Sonic Pi: </span>Express yourself<br><strong>with code</strong>.</h1>
+                  <h1 class="sec-title hero-title"><span class="sr-only">Sonic Pi: </span>Express yourself <br><strong>with code</strong>.</h1>
                 </header>
                 <p class="tagline">Sonic Pi is a free instrument that you play by writing code: compose, perform and learn to program as you go.</p>
-                <!-- Three buttons of equal size: App, Web (filled: the main one) and Plugin. Each has a verb (.way-verb), the
-                     product name (.way-name) and a short note (.way-what). -->
-                <div class="hero-launch hero-ways">
-                  <a class="button medium way-outline" href="#get-sonic-pi"><span class="way-icon" aria-hidden="true"><svg class="way-art" viewBox="-24 0 84 48"><rect x="4" y="10" width="28" height="21" rx="2.5"/><path class="w-clip" d="M0 33h36v1a3 3 0 0 1-3 3H3a3 3 0 0 1-3-3z"/><path class="w-cut" d="M14.5 33.7h7"/><path class="w-code" d="M9 16h8M9 21h12M9 26h6"/>{{logo-mark pi="no" x="38" y="11" width="22" height="26"}}</svg></span><span class="way-verb">Download</span><span class="way-name"><span class="way-sp">Sonic Pi </span>App</span><span class="way-what">for <span class="way-os">Windows</span><span class="way-os">macOS</span><span class="way-os">Linux</span></span></a>
-                  <a class="button medium launch" href="code.html"><span class="way-icon" aria-hidden="true"><svg class="way-art" viewBox="-24 0 84 48"><circle cx="18" cy="24" r="14"/><ellipse cx="18" cy="24" rx="6" ry="14"/><path d="M4 24h28M6.5 16.5h23M6.5 31.5h23"/>{{logo-mark pi="no" x="38" y="11" width="22" height="26"}}</svg></span><span class="way-verb">Launch</span><span class="way-name"><span class="way-sp">Sonic Pi </span>Web</span><span class="way-what">start here</span></a>
-                  <a class="button medium way-outline" href="plugin.html"><span class="way-icon" aria-hidden="true"><svg class="way-art" viewBox="-24 0 84 48"><g transform="translate(17 24) scale(1.15) translate(-17 -24)"><path class="w-cable" d="M2.5 24h-4q-3 0-4.5 2.5"/><path class="w-clip" d="M2 22.75l5-1.5v5.5l-5-1.5z"/><rect class="w-clip" x="7" y="19" width="13" height="10" rx="2.5"/><path class="w-cut" d="M12 21v6M15.5 21v6"/><rect class="w-clip" x="20" y="20.75" width="2" height="6.5" rx="0.6"/><rect class="w-clip" x="22" y="21.9" width="7" height="4.2"/><path class="w-clip" d="M29 21.9h0.7a2.1 2.1 0 0 1 0 4.2H29z"/><path class="w-cut" d="M24.75 21.4v5.2M27.75 21.4v5.2"/></g>{{logo-mark pi="no" x="38" y="11" width="22" height="26"}}</svg></span><span class="way-verb">Buy</span><span class="way-name"><span class="way-sp">Sonic Pi </span>Plugin</span><span class="way-what">for your DAW</span></a>
+                <!-- The three ways in, as three cards: each its name, what it costs in its corner, the one thing that tells it from
+                     the others, and what a press does. The Plugin's has its code too, Code Trap's drums, lit, and ticking in time
+                     with it as the plugin's editor draws them (way-cards.js): the one picture here -->
+                <div class="way-cards">
+                  <a class="way-card" data-way="web" href="code.html" aria-label="Play Sonic Pi Web: free, in your browser">
+                    <div class="wc-face">
+                      <span class="wc-top"><span class="wc-name">Sonic Pi Web</span><span class="wc-cost">Free</span></span>
+                      <span class="wc-lead">Code music in your browser</span>
+                      <span class="wc-go">Play</span>
+                    </div>
+                  </a>
+                  <a class="way-card" data-way="app" href="#get-sonic-pi" aria-label="Download Sonic Pi Desktop App: free, for Windows, macOS and Linux">
+                    <div class="wc-face">
+                      <span class="wc-top"><span class="wc-name">Sonic Pi Desktop App</span><span class="wc-cost">Free</span></span>
+                      <span class="wc-os"><span>{{icon brand-windows}}Windows</span><span>{{icon brand-apple}}macOS</span><span>{{icon brand-ubuntu}}Linux</span></span>
+                      <span class="wc-go">Download</span>
+                    </div>
+                  </a>
+                  <a class="way-card" data-way="plugin" href="plugin.html" aria-label="Sonic Pi Plugin: {{price}}, VST3 and Audio Unit, in your DAW">
+                    <div class="wc-face">
+                      <span class="wc-top"><span class="wc-name">Sonic Pi Plugin</span><span class="wc-cost">{{price}}</span></span>
+                      <span class="wc-lead">A full live coding studio on a track in your DAW</span>
+                      <span class="wc-art" aria-hidden="true"><span class="wc-bar"><i></i><i></i><i></i><span>Sonic Pi VST</span></span><span class="wc-pane"><span class="wc-code"><span class="wc-line wc-ring">kick = (<span class="t-f">ring</span> <span class="t-n" data-step>1</span>,<span class="t-n" data-step>0</span>,<span class="t-n" data-step>0</span>,<span class="t-n" data-step>1</span>, <span class="t-n" data-step>0</span>,<span class="t-n" data-step>0</span>,<span class="t-n" data-step>1</span>,<span class="t-n" data-step>0</span>)</span><span class="wc-line" data-block="loop"><span class="t-f">live_loop</span> <span class="t-s">:drums</span> <span class="t-k">do</span></span><span class="wc-line" style="--in: 1" data-hit data-on="10010010"><span class="t-f">sample</span> <span class="t-s">:bd_808</span>, <span class="t-s">on:</span> kick.tick</span><span class="wc-line" style="--in: 1" data-hit><span class="t-f">synth</span> <span class="t-s">:sc808_closed_hihat</span></span><span class="wc-line" style="--in: 1" data-hit="midi"><span class="t-f">midi</span> (<span class="t-f">scale</span> <span class="t-s">:e3</span>, <span class="t-s">:minor</span>).choose</span><span class="wc-line" style="--in: 1" data-sleep="0.25"><span class="t-f">sleep</span> <span class="t-n">0.25</span></span><span class="wc-line"><span class="t-k">end</span></span></span></span></span>
+                      <ul class="plugin-formats" aria-label="Formats and systems"><li title="VST3 for macOS and Windows"><span class="fmt">VST3</span><span class="oses">{{icon brand-apple}}{{icon brand-windows}}<span class="sr-only">for macOS and Windows</span></span></li><li title="Audio Unit for macOS"><span class="fmt">Audio Unit</span><span class="oses">{{icon brand-apple}}<span class="sr-only">for macOS</span></span></li></ul>
+                      <span class="wc-go">Explore</span>
+                    </div>
+                  </a>
                 </div>
               </div>
             </div>
@@ -248,6 +269,25 @@
       </article>
     </div>
     <div class="wrapper style2">
+      <article id="get-plugin" class="container small dl" data-icon="plug-connected">
+        <header>
+          {{icon plug-connected class="dl-glyph dl-platform" label="Plugin"}}
+          <div><h2 class="sec-title">Plugin</h2><p>Sonic Pi Plugin puts a whole live coding studio on a track in your DAW.</p></div>
+        </header>
+        <!-- The way to the plugin's own page, which has the buttons that buy it: nothing here goes to the checkout.
+             Under the button, as under the plugin page's: the DAWs it is for, and a chip for each format holding the
+             systems it comes for. -->
+        <div class="plugin-top-offer">
+            <div class="hero-launch"><a class="button medium" href="plugin.html">Explore Sonic Pi Plugin</a></div>
+        </div>
+        <p class="plugin-top-facts">For Ableton&nbsp;Live, Logic&nbsp;Pro, GarageBand, REAPER and other DAWs.</p>
+        <ul class="plugin-formats" aria-label="Formats and systems">
+          <li title="VST3 for macOS and Windows"><span class="fmt">VST3</span><span class="oses">{{icon brand-apple}}{{icon brand-windows}}<span class="sr-only">for macOS and Windows</span></span></li>
+          <li title="Audio Unit for macOS"><span class="fmt">Audio Unit</span><span class="oses">{{icon brand-apple}}<span class="sr-only">for macOS</span></span></li>
+        </ul>
+      </article>
+    </div>
+    <div class="wrapper style2">
       <article id="web" class="container small dl" data-icon="browser">
         <header>
           {{icon browser class="dl-glyph dl-platform" label="Web"}}
@@ -328,25 +368,6 @@
           </a>
         </div>
         <p class="dl-hint">No installing: make it executable and run it. <code>chmod +x Sonic-Pi-*.AppImage</code> then <code>./Sonic-Pi-*.AppImage</code></p>
-      </article>
-    </div>
-    <div class="wrapper style2">
-      <article id="get-plugin" class="container small dl" data-icon="plug-connected">
-        <header>
-          {{icon plug-connected class="dl-glyph dl-platform" label="Plugin"}}
-          <div><h2 class="sec-title">Plugin</h2><p>Sonic Pi Plugin puts a whole live coding studio on a track in your DAW.</p></div>
-        </header>
-        <!-- The way to the plugin's own page, which has the buttons that buy it: nothing here goes to the checkout.
-             Under the button, as under the plugin page's: the DAWs it is for, and a chip for each format holding the
-             systems it comes for. -->
-        <div class="plugin-top-offer">
-            <div class="hero-launch"><a class="button medium" href="plugin.html">Explore Sonic Pi Plugin</a></div>
-        </div>
-        <p class="plugin-top-facts">For Ableton&nbsp;Live, Logic&nbsp;Pro, GarageBand, REAPER and other DAWs.</p>
-        <ul class="plugin-formats" aria-label="Formats and systems">
-          <li title="VST3 for macOS and Windows"><span class="fmt">VST3</span><span class="oses">{{icon brand-apple}}{{icon brand-windows}}<span class="sr-only">for macOS and Windows</span></span></li>
-          <li title="Audio Unit for macOS"><span class="fmt">Audio Unit</span><span class="oses">{{icon brand-apple}}<span class="sr-only">for macOS</span></span></li>
-        </ul>
       </article>
     </div>
     <div class="wrapper style1 ic-open-source">

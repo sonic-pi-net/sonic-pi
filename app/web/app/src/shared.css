@@ -194,7 +194,7 @@ mark.hit.current { background: var(--FindCurrentMatchBackground, var(--Highlight
   border-radius: 0;
   clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
 }
-:is(#info-about :is(.info-panel, .info-dl a:not(.info-main)), .plugin-formats li, .site-body .button:not(:is(.qs-card, .course-card, #learn-content, #tutorial-content) *):is(.way-outline, .quiet, .thanks-copy), .dl-rows, .dl-chiptag, .dl-go, .os-stats > div, .os-ways a, .plugin-roles li, .support-way),
+:is(#info-about :is(.info-panel, .info-dl a:not(.info-main)), .plugin-formats li, .site-body .button:not(:is(.qs-card, .course-card, #learn-content, #tutorial-content) *):is(.quiet, .thanks-copy), .dl-rows, .dl-chiptag, .dl-go, .os-stats > div, .os-ways a, .plugin-roles li, .support-way),
 :is(.plugin-shot, .highlights a)::after {
   background-image: linear-gradient(225deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0), linear-gradient(45deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0);
   background-origin: border-box;
@@ -211,8 +211,8 @@ mark.hit.current { background: var(--FindCurrentMatchBackground, var(--Highlight
 .info-dl a:is(:hover, :focus-visible) { --e: var(--HoverButton); }
 .plugin-formats li { --cut: 7px; --e: var(--HighlightedBackground, #ff1493); --w: 2px; }
 .site-body .button { --cut: 9px; --e: var(--Button); --w: 2px; }
-@media (hover: hover) { .site-body .button:is(.way-outline, .quiet, .thanks-copy):hover { --e: var(--HoverButton); } }
-.site-body .button:is(.way-outline, .quiet, .thanks-copy):focus-visible { --e: var(--HoverButton); }
+@media (hover: hover) { .site-body .button:is(.quiet, .thanks-copy):hover { --e: var(--HoverButton); } }
+.site-body .button:is(.quiet, .thanks-copy):focus-visible { --e: var(--HoverButton); }
 .site-body .button.thanks-copy.copied { --e: var(--HighlightedBackground); }
 :is(.dl-rows, .os-stats > div, .plugin-roles li, .support-way) { --cut: 12px; --e: var(--WindowBorder); --w: 1px; }
 .dl-chiptag { --cut: 6px; --e: var(--WindowBorder); --w: 1.5px; }

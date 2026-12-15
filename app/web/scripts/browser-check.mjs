@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import { versionLine, sonicPiVersion, buildName } from "../app/src/versions.js";
 import { FLASH_FADE } from "../app/src/flash.js";
 import { bufferRuns, cardRuns } from "../app/src/run-owners.js";
+import { contrastRatio } from "../app/src/theme.js";
 // Sonic Pi's own synthdefs, which every synthdef the page fetches must be byte for byte
 const COMPILED = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../etc/synthdefs/compiled");
 // the studio's random stream's first values, as native's scsynth reads them: 16-bit samples over 32768
@@ -407,7 +408,8 @@ const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
 // that reopens on a page of the site, CHECK_ONLY=corner the status bar's right end, CHECK_ONLY=tempo a plugin's tempo
 // field when its host says the tempo, CHECK_ONLY=share a plugin's Save and Share links, CHECK_ONLY=hint a first
 // visit's pointer to Help, CHECK_ONLY=brand Sonic Pi's icon and name on a phone, CHECK_ONLY=scope the main scope's
-// resting out of sight and in silence, CHECK_ONLY=record Record's run of the code, CHECK_ONLY=history the plugin's History page in About, and CHECK_ONLY=layout runs the layout
+// resting out of sight and in silence, CHECK_ONLY=record Record's run of the code, CHECK_ONLY=history the plugin's History page in About,
+// CHECK_ONLY=home the home page's three cards, and CHECK_ONLY=layout runs the layout
 // checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide window's), without the rest of the
 // run.
 const ONLY = process.env.CHECK_ONLY ?? "";
@@ -1576,6 +1578,52 @@ const historyChecks = async (browser) => {
   }
 };
 
+// The home page's three cards (way-cards.js), laid out by the room they have (site.css @container hero): on a laptop and
+// a tablet on its side, Web and the App side by side and the Plugin under them; on an upright tablet and a phone, one
+// under another: Web, the Plugin, the App. Each button, name and price inside its card, the Plugin's formats inside its
+// card, its code inside its window and big enough to read (at 834 to 1000px the button ran off the card and the code
+// shrank to nothing), and each button's words readable on its colour, and each price on its card, in every scheme a
+// visit can open in (High Contrast's Download was black on dark olive, and Light's orange Free was faint on cream)
+const homeChecks = async (browser) => {
+  for (const [width, rows] of [[1440, "web app, plugin"], [1024, "web app, plugin"], [834, "web, plugin, app"], [390, "web, plugin, app"]]) {
+    const pg = await browser.newPage({ ...HTTPS, viewport: { width, height: 900 } });
+    pg.setDefaultTimeout(HANG);
+    await pg.goto(BASE + "index.html");
+    await pg.waitForSelector(".way-cards.wc-drawn", { timeout: HANG }).catch(timedOut);
+    const cards = await pg.evaluate(() => [...document.querySelectorAll(".way-card")].map((card) => {
+      const at = (el) => el.getBoundingClientRect(), box = at(card), pane = card.querySelector(".wc-pane"), p = pane && at(pane);
+      const inside = (el) => { const r = at(el); return r.height > 10 && r.top > box.top && r.bottom < box.bottom && r.left > box.left && r.right < box.right; };
+      const name = document.createRange();
+      name.selectNodeContents(card.querySelector(".wc-name"));   // its words, which can run past its box
+      return { way: card.dataset.way, top: Math.round(box.top), left: Math.round(box.left), whole: [...card.querySelectorAll(".wc-go, .wc-name, .wc-cost, .plugin-formats li")].every(inside) && at(name).right <= at(card.querySelector(".wc-cost")).left,
+        formats: card.querySelectorAll(".plugin-formats li").length,
+        ...(pane && { px: parseFloat(getComputedStyle(pane.querySelector(".wc-code")).fontSize), cut: [...pane.querySelectorAll(".wc-line")].filter((l) => { const r = at(l); return r.right > p.right + 1 || r.bottom > p.bottom + 1; }).length }) };
+    }));
+    const tops = [...new Set(cards.map((c) => c.top))].sort((a, b) => a - b), plugin = cards.find((c) => c.way === "plugin");
+    const laid = tops.map((t) => cards.filter((c) => c.top === t).sort((a, b) => a.left - b.left).map((c) => c.way).join(" ")).join(", ");
+    check(`home page at ${width}px: the cards are in rows of ${rows}, each one's name, price and button inside it, and the Plugin's two formats, and its code whole and readable`,
+      laid === rows && cards.every((c) => c.whole) && plugin?.formats === 2 && plugin.px >= 6 && plugin.cut === 0, `${laid}: ${JSON.stringify(cards)}`);
+    await pg.close();
+  }
+  for (const [scheme, options] of [["Dark", { colorScheme: "dark" }], ["Light", { colorScheme: "light" }], ["High Contrast", { colorScheme: "light", contrast: "more" }]]) {
+    const pg = await browser.newPage({ ...HTTPS, ...options });
+    pg.setDefaultTimeout(HANG);
+    await pg.goto(BASE + "index.html");
+    await pg.waitForSelector(".way-cards.wc-drawn", { timeout: HANG }).catch(timedOut);
+    const words = await pg.evaluate(() => {
+      const ink = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      const rgb = (c) => { ink.clearRect(0, 0, 1, 1); ink.fillStyle = c; ink.fillRect(0, 0, 1, 1); const [r, g, b] = ink.getImageData(0, 0, 1, 1).data; return { r, g, b }; };   // a color-mix() is given as color(srgb …)
+      const style = (card, sel) => getComputedStyle(card.querySelector(sel));
+      return [...document.querySelectorAll(".way-card")].flatMap((card) => [
+        [card.querySelector(".wc-go").textContent, rgb(style(card, ".wc-go").color), rgb(style(card, ".wc-go").backgroundColor)],
+        [`${card.dataset.way}'s price`, rgb(style(card, ".wc-cost").color), rgb(style(card, ".wc-face").backgroundColor)]]);
+    });
+    const ratios = words.map(([what, on, ground]) => [what, +contrastRatio(on, ground).toFixed(1)]);
+    check(`home page in ${scheme}: each card's button and price read at 3:1 or more`, ratios.length === 6 && ratios.every(([, r]) => r >= 3), JSON.stringify(ratios));
+    await pg.close();
+  }
+};
+
 // Record runs the code when nothing is playing, so a take starts with the music; with a run live, or with its
 // preference off, it records what is there (main.js toggleRecording, native's MainWindow::recordingStarted). It logs
 // its run in the step that lights the button: once the button is lit, the line is there or never will be.
@@ -1982,6 +2030,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
   try {
     if (ONLY === "record") { await recordChecks(browser); continue; }   // Record runs the code when nothing is playing
     if (ONLY === "history") { await historyChecks(browser); continue; }   // the plugin's changelog in About
+    if (ONLY === "home") { await homeChecks(browser); continue; }   // the home page's three cards
     if (ONLY === "flashes") { await flashLeftChecks(browser); continue; }   // a lit shape no longer drawn has nothing left animating
     if (ONLY === "layout") { await layoutChecks(browser); continue; }
     if (ONLY === "panes") { await paneChecks(browser); continue; }
@@ -4630,27 +4679,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       const onClock = async (p) => { const t0 = Date.now(); await p.clock.install({ time: t0 }); await p.clock.pauseAt(t0 + 1000); };
       const stepUntil = async (p, ready) => !!(await until(async () => (await p.evaluate(ready).catch(() => false)) || void (await p.clock.runFor(16))));
       const openStepped = async (p, url, ready) => { await p.goto(BASE + url, { waitUntil: "domcontentloaded" }); return stepUntil(p, ready); };
-      {
-        // The home page's three buttons (App, Web, Plugin), at a laptop's width, an in-between width and a phone's.
-        // Between 820 and 1020px they used to wrap: the third button moved to a second row and its icon, which is
-        // positioned above the button, overlapped the first row.
-        for (const width of [1440, 940, 390]) {
-          const pg = await browser.newPage({ ...HTTPS, viewport: { width, height: 900 } });
-          pg.setDefaultTimeout(HANG);
-          await pg.goto(BASE + "index.html");
-          await pg.waitForSelector(".hero-ways .button", { timeout: HANG }).catch(timedOut);
-          const ways = await pg.evaluate(() => [...document.querySelectorAll(".hero-ways .button")].map((btn) => {
-            const box = btn.getBoundingClientRect(), note = btn.querySelector(".way-what");
-            const lines = [...btn.children].filter((c) => getComputedStyle(c).position !== "absolute" && getComputedStyle(c).display !== "none");
-            return { top: Math.round(box.top), name: Math.round(btn.querySelector(".way-name").getBoundingClientRect().top), note: !!note && getComputedStyle(note).display !== "none",
-              fits: lines.every((c) => c.getBoundingClientRect().left >= box.left && c.getBoundingClientRect().right <= box.right) };
-          }));
-          const same = (of) => new Set(ways.map(of)).size === 1;
-          check(`home page at ${width}px: the three hero buttons are on one row, their product names are at the same height, their text is inside them, and the third line shows only at full width`,
-            ways.length === 3 && same((w) => w.top) && same((w) => w.name) && ways.every((w) => w.fits && w.note === (width > 1020)), JSON.stringify(ways));
-          await pg.close();
-        }
-      }
+      await homeChecks(browser);
 
       {
         // The page a buyer lands on from Polar's checkout (plugin-thanks.html, app/src/thanks.js): their licence, its

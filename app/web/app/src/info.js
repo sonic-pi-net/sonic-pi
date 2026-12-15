@@ -13,6 +13,7 @@
 // pages as they would between documents. Every other link is the card's: an anchor scrolls, #docs/… opens the docs
 // pane, code.html is the editor, and anything off-site opens in a new tab so the music carries on.
 import { mountExamples, mountSnippets, mountMidiKeys, mountWays, mountSeedDial, mountShowcase } from "./site.js";
+import { mountWayCards } from "./way-cards.js";
 import { mountThanksLicence } from "./thanks.js";
 import { mountAgain } from "./again.js";
 import { mountNews } from "./news.js";
@@ -202,6 +203,8 @@ export function createInfo(card, hooks) {
     for (const m of page.querySelectorAll(".midi-keys")) p.mounts.push(mountMidiKeys(m, hooks, host, document));
     // the app itself in a frame, playing a piece to be looked at (the plugin page's opening)
     for (const m of page.querySelectorAll(".showcase")) mountShowcase(m, document);
+    // the home page's three ways in, as cards, ticking in time with their code
+    for (const m of page.querySelectorAll(".way-cards")) mountWayCards(m);
     // the buyer's own licence, on the page Polar's checkout sends them back to (the plugin's thank-you page)
     for (const m of page.querySelectorAll(".thanks-licence")) mountThanksLicence(m);
     // a buyer asking for their licence email again (the plugin's "Your licence" page)

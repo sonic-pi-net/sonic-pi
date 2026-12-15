@@ -76,6 +76,12 @@ const WHITE = { r: 255, g: 255, b: 255, a: 1 }, BLACK = { r: 0, g: 0, b: 0, a: 1
 export const contrastingText = (bg) => (luma601(bg) >= 140 ? BLACK : WHITE);
 // whichever of white and black stands out more on a ground: one of the two always reaches 4.5:1
 const whiteOrBlack = (ground) => (contrastRatio(WHITE, ground) >= contrastRatio(BLACK, ground) ? WHITE : BLACK);
+// the words on a button filled with one of the code's colours (site.css .wc-go): the page's ground, or white or black where
+// the ground reads on it at less than 3:1 (Light's orange)
+const wordsOnFill = (fill, ground) => (contrastRatio(ground, fill) >= 3 ? ground : whiteOrBlack(fill));
+// one of the code's colours as large words or icons on a card tinted with it (site.css .wc-face: 8% of it on the page's
+// ground, 15% under the pointer): stepped darker or lighter only where it reads there at less than 3:1 (Light's orange)
+const onItsTint = (c, ground) => legible(c, whiteOrBlack(ground), [blend(ground, c, 0.08), blend(ground, c, 0.15)], 3);
 /** A filled button hovered (shared.css): the colour it fills with, the hover colour a step towards the text's, and the
  *  text on it, white or black as on any fill, but never one that reads there at less than 3:1. */
 export function filledRoles({ hover, fg }) {
@@ -276,6 +282,9 @@ function apply() {
     accentTintStrong: blend(pane, accent, 0.14), accentContrastText: contrastingText(accent),
     tabSelectedText: contrastingText(colour("TabSelected")), hoverContrastText: contrastingText(colour("HoverButton")),
     ...filledRoles({ hover: colour("HoverButton"), fg }),
+    onKeyword: wordsOnFill(colour("KeywordForeground"), colour("Background")), onAccent: wordsOnFill(accent, colour("Background")),
+    onNumber: wordsOnFill(colour("NumberForeground"), colour("Background")),
+    keywordOnTint: onItsTint(colour("KeywordForeground"), colour("Background")),
     // a surface floating over the panels (the completion popup): a step towards the
     // foreground, a bigger one in the dark, where a shadow alone says nothing
     raisedSurface: blend(pane, fg, luma601(pane) < 128 ? 0.11 : 0.04),

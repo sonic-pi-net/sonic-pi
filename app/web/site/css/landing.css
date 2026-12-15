@@ -1003,8 +1003,8 @@ iframe {
   margin-right: auto;
   color: var(--Foreground);
 }
-/* Copy: the licence's own, quieter than the downloads after it: the site's unfilled button (shared.css; as the home
-   page's .way-outline), the grey edge and the text's colour, the hover's colour under the pointer, at a card foot's
+/* Copy: the licence's own, quieter than the downloads after it: the site's unfilled button (shared.css),
+   the grey edge and the text's colour, the hover's colour under the pointer, at a card foot's
    size (.course-card's). Copied, its edge and its tick are the accent's */
 .thanks .button.thanks-copy {
   display: inline-flex;
