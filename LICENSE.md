@@ -187,7 +187,7 @@ Sonic Pi includes the components below.
 - **symphonia-common** 0.6.1 · [MPL-2.0](#t-mpl-2-0)<br>Authors: Philip Deljanov
 - **symphonia-core** 0.6.1 · [MPL-2.0](#t-mpl-2-0)<br>Authors: Philip Deljanov
 - **symphonia-format-ogg** 0.6.1 · [MPL-2.0](#t-mpl-2-0)<br>Authors: Philip Deljanov
-- **symphonia-format-riff** 0.6.1 · [MPL-2.0](#t-mpl-2-0)<br>Authors: Philip Deljanov, dedobbin
+- **symphonia-format-riff** 0.6.1 · [MPL-2.0](#t-mpl-2-0)<br>Authors: Philip Deljanov
 - **symphonia-metadata** 0.6.1 · [MPL-2.0](#t-mpl-2-0)<br>Authors: Philip Deljanov
 - **unicode-ident** 1.0.24 · [MIT](#t-mit) (of MIT OR Apache-2.0) and [Unicode-3.0](#t-unicode-3-0-2) · web app<br>Copyright © 1991-2023 Unicode, Inc.
 - **uuid** 1.26.0 · [MIT](#t-mit) (of Apache-2.0 OR MIT) · desktop on Linux<br>Copyright (c) 2014 The Rust Project Developers<br>Copyright (c) 2018 Ashley Mannix, Christopher Armstrong, Dylan DPC, Hunar Roop Kahlon
