@@ -4631,7 +4631,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
 
       {
         // The home page's picture, in Code. Music. Live. after the hero (data-wide): on a wide screen the app in a frame,
-        // playing Tilburg 2 with no sound once it is scrolled to (kept in view while it starts: the page puts itself back
+        // playing Blockgame with no sound once it is scrolled to (kept in view while it starts: the page puts itself back
         // at its top as it opens); at a phone's width neither shown nor loaded (the app too small to read, and its
         // engine 1.7 MB), its still in its place
         const wide = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
@@ -4641,10 +4641,10 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         const shown = await wide.evaluate(() => {
           const w = document.querySelector("#see-it-running .showcase iframe")?.contentWindow;
           let code = null;
-          for (const el of w?.document.getElementById("main")?.querySelectorAll("*") ?? []) { const cm = el.shadowRoot?.querySelector(".cm-content"); if (cm?.offsetParent) { code = cm.textContent.slice(0, 20); break; } }
+          for (const el of w?.document.getElementById("main")?.querySelectorAll("*") ?? []) { const cm = el.shadowRoot?.querySelector(".cm-content"); if (cm?.offsetParent) { code = cm.textContent.slice(0, 18); break; } }
           return { code, silent: !!w && !w.spAudioContext, still: !!document.querySelector("#see-it-running .hero-still")?.offsetParent, statements: document.querySelectorAll("#for-whom .facet-list li").length };
         });
-        check("the home page shows the app in a frame on a wide screen, once scrolled to, playing Tilburg 2 with no press and no sound", shown.code === "# Coded by Sam Aaron" && shown.silent && !shown.still && shown.statements === 4, JSON.stringify(shown));
+        check("the home page shows the app in a frame on a wide screen, once scrolled to, playing Blockgame with no press and no sound", shown.code === "# Coded by DJ_Dave" && shown.silent && !shown.still && shown.statements === 4, JSON.stringify(shown));
         // a view chosen, then Sound on: the piece starts again out loud in the view chosen, not the one it opened on (the
         // picture, its own data-view the view it opens on, was counted among its view buttons and pressed with Sound on)
         await wide.click('#see-it-running .showcase-views [data-view="processes"]');
@@ -5026,10 +5026,10 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         const playing = (extra = "true") => show.waitForFunction((cond) => { const w = document.querySelector(".showcase iframe")?.contentWindow, bar = w?.document.getElementById("statusbar"); return !!bar && bar.textContent.trim().startsWith("running") && new Function("w", `return ${cond}`)(w); }, extra, { timeout: HANG }).catch(timedOut);
         // The tree is drawn only while it can be seen (ui/shown.js), and it is at the frame's foot, which can be under the
         // first screen: the frame kept in view while it starts (the page puts itself back at its top as it opens)
-        await playing("(() => { document.querySelector('.showcase').scrollIntoView({ block: 'center', behavior: 'instant' }); const p = w.document.getElementById('insight-pane'); return Number((((p && p.shadowRoot) || p || {}).textContent || '').match(/Live loops\\s*(\\d+)/)?.[1] ?? 0) >= 8; })()");   // running, and its loops in the tree
+        await playing("(() => { document.querySelector('.showcase').scrollIntoView({ block: 'center', behavior: 'instant' }); const p = w.document.getElementById('insight-pane'); return Number((((p && p.shadowRoot) || p || {}).textContent || '').match(/Live loops\\s*(\\d+)/)?.[1] ?? 0) === 3; })()");   // running, and its three loops in the tree
         const opened = await state();
-        const page0 = await show.evaluate(() => ({ sounding: document.body.classList.contains("sounding"), context: !!window.spAudioContext, kept: Object.keys(localStorage).some((k) => (localStorage.getItem(k) ?? "").includes("Coded by DJ_Dave")) }));
-        check("the plugin page opens on the app in a frame, playing Blockgame with no press and no sound", !!opened && opened.running && opened.loops >= 8 && opened.code === "# Coded by DJ_Dave" && opened.silent && opened.pane === "insight" && opened.view === "processes", JSON.stringify(opened));
+        const page0 = await show.evaluate(() => ({ sounding: document.body.classList.contains("sounding"), context: !!window.spAudioContext, kept: Object.keys(localStorage).some((k) => (localStorage.getItem(k) ?? "").includes("Coded by Sam Aaron")) }));
+        check("the plugin page opens on the app in a frame, playing Code Trap with no press and no sound", !!opened && opened.running && opened.loops === 3 && opened.code === "#Coded by Sam Aaro" && opened.silent && opened.pane === "insight" && opened.view === "processes", JSON.stringify(opened));
         check("the page around a showcase is untouched by it: not sounding, no audio context of its own, nothing of the piece in the visitor's storage", !page0.sounding && !page0.context && !page0.kept, JSON.stringify(page0));
         // The frame fills its box, its window scaled to the box's width (site.js mountShowcase, --fit): measured there, as
         // Safari 26.6.1 on an iPad worked the scale out wrong in CSS (14 Dec 2026), -5, and showed the box black
@@ -5068,13 +5068,13 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         const handled = await state();
         const codeAfter = await framed((w) => w.sonicPi.editor.getCode());
         await show.evaluate(() => { document.querySelector(".showcase iframe").style.pointerEvents = ""; document.querySelector(".showcase-sound").style.display = ""; });
-        check("a showcase takes nothing a person does to it: a click on its Stop, a click in its code and typing leave it playing the same code", handled.running && handled.loops >= 8 && handled.code === "# Coded by DJ_Dave" && codeAfter != null && codeAfter === codeBefore, JSON.stringify({ ...handled, codeKept: codeAfter != null && codeAfter === codeBefore }));
+        check("a showcase takes nothing a person does to it: a click on its Stop, a click in its code and typing leave it playing the same code", handled.running && handled.loops === 3 && handled.code === "#Coded by Sam Aaro" && codeAfter != null && codeAfter === codeBefore, JSON.stringify({ ...handled, codeKept: codeAfter != null && codeAfter === codeBefore }));
         // its one button: out loud on an audio context the page makes in the press, and silent again
         await show.click(".showcase-sound");
         await playing("w.spAudioContext === w.frameElement.showcase.audio && w.spAudioContext.state === 'running'");
         const loud = await state();
         const label = await show.textContent(".showcase-sound span");
-        check("its sound button starts the piece again out loud, on an audio context the page made in the press", !!loud && loud.running && loud.own && !loud.silent && loud.code === "# Coded by DJ_Dave" && label === "Sound off", JSON.stringify({ ...loud, label }));
+        check("its sound button starts the piece again out loud, on an audio context the page made in the press", !!loud && loud.running && loud.own && !loud.silent && loud.code === "#Coded by Sam Aaro" && label === "Sound off", JSON.stringify({ ...loud, label }));
         // the page's own sound starts: the showcase goes silent
         await show.evaluate(() => document.body.classList.add("sounding"));
         await playing("!w.spAudioContext");

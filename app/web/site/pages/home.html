@@ -53,16 +53,16 @@
                The hero's Web button is the way in for the keyboard and a screen reader: this is a picture -->
           <a class="hero-still" href="code.html" tabindex="-1">
             <picture>
-              <source media="(prefers-color-scheme: dark)" srcset="site/media/home/tilburg-2-dark.webp">
-              <img src="site/media/home/tilburg-2-light.webp" alt="Sonic Pi running Tilburg 2 by Sam Aaron: its code, scopes, log and its loops on a timeline" width="1280" height="799" loading="lazy">
+              <source media="(prefers-color-scheme: dark)" srcset="site/media/home/blockgame-dark.webp">
+              <img src="site/media/home/blockgame-light.webp" alt="Sonic Pi running Blockgame by DJ_Dave: its code, scopes, log and its loops on a timeline" width="1280" height="800" loading="lazy">
             </picture>
           </a>
           <!-- Sonic Pi, running: the app itself in a frame, playing a piece with no sound until it is asked for
                (site.js mountShowcase, showcase.js), as the plugin page opens. data-wide: a wide screen's only, loaded
                once it is on show (at a phone's width the app is too small to read, and the engine is 1.7 MB) -->
           <figure class="showcase-fig">
-            <div class="showcase" data-view="timeline" data-wide data-title="Sonic Pi running Tilburg 2 by Sam Aaron: its code, scopes, log and its loops on a timeline">
-              {{showcase tilburg_2}}
+            <div class="showcase" data-view="timeline" data-wide data-line="15" data-title="Sonic Pi running Blockgame by DJ_Dave: its code, scopes, log and its loops on a timeline">
+              {{showcase blockgame}}
               <button type="button" class="showcase-sound" aria-pressed="false"><span data-off="Sound on" data-on="Sound off">Sound on</span></button>
             </div>
             <div class="showcase-views seg" role="group" aria-label="What the preview shows">
@@ -70,7 +70,7 @@
               <button type="button" data-view="processes" title="Switch to the node tree of running threads, FX and synths" aria-pressed="false">Processes</button>
               <button type="button" data-view="roll" title="Switch to notes on a piano roll" aria-pressed="false">Piano roll</button>
             </div>
-            <figcaption>Sonic Pi running Tilburg 2 by Sam Aaron. Try the different views, and click the preview to turn its sound on and off.</figcaption>
+            <figcaption>Sonic Pi running Blockgame by <a href="https://djdave.xyz" target="_blank" rel="noopener">DJ_Dave</a>. Try the different views, and click the preview to turn its sound on and off.</figcaption>
           </figure>
         </article>
         <!-- what Sonic Pi is, and for whom: four words, each the toolbar's own glyph, the word, and whom it is for. All
