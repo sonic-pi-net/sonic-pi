@@ -17,6 +17,12 @@ test("each setting that is on puts its own call on line 1", () => {
   assert.equal(runPrefix({ ...none, externalSynths: true }), "use_external_synths true; ");
 });
 
+test("the Logging switches, turned off, open the run as native's do: no synth lines, no cue lines", () => {
+  assert.equal(runPrefix({ ...none, logSynths: false }), "use_debug false; ");
+  assert.equal(runPrefix({ ...none, logCues: false }), "use_cue_logging false; ");
+  assert.equal(runPrefix({ ...none, logSynths: true, logCues: true }), "");
+});
+
 test("Run on the next beat has a buffer's run wait for the beat, as link 1 at the top of its code would", () => {
   assert.equal(runPrefix({ ...none, onBeat: true, buffer: true }), "link 1; ");
 });
@@ -32,8 +38,8 @@ test("a buffer the DAW's transport starts is never held for the beat: it starts 
 });
 
 test("the wait comes after the settings, and the prefix stays on one line so every line of the code keeps its number", () => {
-  const all = runPrefix({ safe: true, warnUnknownOpts: true, externalSynths: true, onBeat: true, buffer: true });
-  assert.equal(all, "use_arg_checks true; __warn_unknown_opts true; use_external_synths true; link 1; ");
+  const all = runPrefix({ safe: true, warnUnknownOpts: true, externalSynths: true, logSynths: false, logCues: false, onBeat: true, buffer: true });
+  assert.equal(all, "use_arg_checks true; __warn_unknown_opts true; use_external_synths true; use_debug false; use_cue_logging false; link 1; ");
   assert.ok(!all.includes("\n"));
 });
 

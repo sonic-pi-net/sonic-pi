@@ -725,6 +725,9 @@ if (inPlugin) { sendStopKeys(); keys.onChange(sendStopKeys); }
 // the web's own, on by default and apart from Safe mode (native says nothing of it): an opt no synth, FX or sample
 // takes is warned of, as the misspelling it most likely is
 const unknownOpts = { warn: store.get("sp-warn-unknown-opts", true) };
+// native's Logging switches, with its defaults (mainwindow.cpp): a line in the log for each synth and sample, none for
+// each cue (the cues pane has them), and the log cleared at each Run. The first two go in every run's prefix.
+const logPrefs = { synths: store.get("sp-log-synths", true), cues: store.get("sp-log-cues", false), clearOnRun: store.get("sp-clear-log-on-run", true) };
 // On by default: an instrument should be as quick as the browser will allow. Turning it off asks for a larger
 // buffer, which is the cure for a machine that crackles under a heavy patch — and nothing at all in Safari, which
 // gives its smallest buffer either way.
@@ -734,7 +737,7 @@ const lowLatency = { on: store.get("sp-low-latency", true) };   // read at the e
 const runOnBeat = { on: store.get("sp-run-on-beat", onBeatByDefault({ inPlugin })) };
 // What every run opens with, for the player's settings: on line 1, so every line keeps its number. `buffer`: the
 // run is a buffer's, and waits for the beat when that is asked for.
-const runPrefix = (buffer = false, byTransport = false) => prefixFor({ safe: safeMode.on, warnUnknownOpts: unknownOpts.warn, externalSynths: externalSynths.on, onBeat: runOnBeat.on, buffer, byTransport });
+const runPrefix = (buffer = false, byTransport = false) => prefixFor({ safe: safeMode.on, warnUnknownOpts: unknownOpts.warn, externalSynths: externalSynths.on, logSynths: logPrefs.synths, logCues: logPrefs.cues, onBeat: runOnBeat.on, buffer, byTransport });
 async function play(code, { buffer = null, scopeSlot = null, label = null, group = buffer != null ? BUFFER_GROUP + buffer : scopeSlot != null ? CARDS_GROUP : 0 } = {}) {   // a card's run is the one with a scope slot of its own
   // the code the editor has now, if this is it (a buffer's Run: a card's code is its own), taken before the session
   // is waited for, as the code was
@@ -997,6 +1000,7 @@ function flashRunButton() {
 
 async function run() {
   clearError();
+  if (logPrefs.clearOnRun) { clearPane(logBox); breakLog(); }   // as native's Run clears its log: the log, not the cues
   if (editorPrefs.autoIndent) editor.command("Align");
   if (!motionPrefs.reduce) { if (flashPrefs.run) editor.flash({ edges: flashPrefs.style === "clockwork" }); flashRunButton(); }   // Flash code on run (the Run button's own flash stays: it says the press was taken)
   announce("Run started", false, Announcement.Transport);
@@ -1173,11 +1177,15 @@ function logHead(r) {
   append(logBox, { make: () => el("div", "log-head", head) });
 }
 
+// One of Sonic Pi's own samples by its name, as the code calls it: the runtime says its folder and its file
+// (sample "<samples>", "bd_haus.flac"), on two lines
+const sampleByName = (text) => text.replace(/^sample "<samples>",\s*"([^"]+)\.\w+"/, "sample :$1");
+
 // A line under its header: the one before it becomes ├─, as native draws the tree
 function logLine(text, cls) {
   // the line before this one becomes ├─ — said on the entry, and on its node when it is one you can see
   if (lastLine) { lastLine.mid = true; lastLine.node?.classList.add("mid"); }
-  const body = String(text).replace(/\n[ \t]+/g, "\n");   // the runtime's continuation indent, set for its own column: the line wraps to ours
+  const body = sampleByName(String(text)).replace(/\n[ \t]+/g, "\n");   // the runtime's continuation indent, set for its own column: the line wraps to ours
   const line = { mid: false, make: () => el("div", line.mid ? `${cls} mid` : cls, body) };   // itself, not whatever lastLine is by then
   lastLine = line;
   append(logBox, line);
@@ -1186,9 +1194,8 @@ function logLine(text, cls) {
 // The log line for a phone (style.css shows one or the other): the time, the thread in brackets,
 // then the call on one line — a sample by its name, options without their braces, numbers in the accent
 function logRow(r, out = false) {
-  let text = String(r.text).replace(/\s+/g, " ").trim();
-  text = text.replace(/^sample "<samples>", "([^"]+)\.\w+"(?:, \{(.*)\})?$/, (_, name, opts) => `sample :${name}${opts ? `, ${opts}` : ""}`);
-  text = text.replace(/^(synth :\S+|control \S+|kill \S+), \{(.*)\}$/, "$1, $2");
+  let text = sampleByName(String(r.text).replace(/\s+/g, " ").trim());
+  text = text.replace(/^(synth :\S+|sample :\S+|control \S+|kill \S+), \{(.*)\}$/, "$1, $2");
   const t = fmtTime(r.t ?? 0), who = r.name ? `[${loopName(r.name) ?? r.name}]` : "";
   append(logBox, { make: () => {
     const row = el("div", `log-row${out ? " log-row-out" : ""}`);
@@ -3465,8 +3472,6 @@ function buildPrefs() {
     reset: { label: "Reset code size", tip: "Reset the code size.", onReset: () => editor.resetFontSize() } });
   showCodeSize = () => codeSize.setValue(editor.fontSize());
   box.appendChild(codeSize);
-  // right is bigger, its end the code's own size (native's Preferences > Logging)
-  box.appendChild(slider("Log text size", { min: -LOG_SMALLER.max, max: 0, value: -editor.logSmaller(), format: (v) => (v ? `${-v}px smaller` : "Same as the code"), tip: "How much smaller the log text is than the code.", onInput: (v) => editor.setLogSmaller(-v) }));
   box.appendChild(toggle("Virtual keyboard", codeKeyboard.virtual, (on) => { codeKeyboard.setVirtual(on); buildPrefs(); }, "Use Sonic Pi's live coding keyboard in place of the system keyboard", "pref-keyboard"));
   box.appendChild(slider("Keyboard delay", { min: 0, max: 500, step: 50, value: codeKeyboard.delay, format: (v) => `${v} ms`, tip: "How long to hold a touch before the keyboard appears", onInput: (v) => codeKeyboard.setDelay(v) }));
   box.appendChild(toggle("Auto-indent on run", editorPrefs.autoIndent, (on) => { editorPrefs.autoIndent = on; store.set("sp-auto-indent-on-run", on); }, keys.title("Align the code every time you run it. When off, use Align Code", "Align"), "pref-auto-indent"));
@@ -3477,6 +3482,13 @@ function buildPrefs() {
   box.appendChild(toggle("Show metronome controls", !document.body.classList.contains("no-metro"), (on) => { document.body.classList.toggle("no-metro", !on); store.set("sp-metro-shown", on); }, "Toggle visibility of the metronome controls.", "pref-metro"));
   box.appendChild(toggle("Show live loop scopes", loopScopePrefs.show, (on) => { loopScopePrefs.show = on; store.set("sp-loop-scopes", on); paintLoopScopes(); }, "When enabled, each live loop shows a small scope next to its code.", "pref-loop-scopes"));
   box.appendChild(toggle("Scrolling live loop scopes", loopScopePrefs.scroll, (on) => { loopScopePrefs.scroll = on; store.set("sp-loop-scope-scroll", on); }, "When enabled, live loop scopes scroll like a strip chart.", "pref-loop-scroll"));
+  // native's Preferences > Logging, its words
+  h("Logging");
+  // right is bigger, its end the code's own size (native's Preferences > Logging)
+  box.appendChild(slider("Log text size", { min: -LOG_SMALLER.max, max: 0, value: -editor.logSmaller(), format: (v) => (v ? `${-v}px smaller` : "Same as the code"), tip: "How much smaller the log text is than the code.", onInput: (v) => editor.setLogSmaller(-v) }));
+  box.appendChild(toggle("Log synths", logPrefs.synths, (on) => { logPrefs.synths = on; store.set("sp-log-synths", on); saveArmedSoon(); }, "If disabled, activity such as synth and sample triggering will not be printed to the log by default.", "pref-log-synths"));
+  box.appendChild(toggle("Log cues", logPrefs.cues, (on) => { logPrefs.cues = on; store.set("sp-log-cues", on); saveArmedSoon(); }, "If disabled, cues will still trigger. However, they will not be visible in the logs.", "pref-log-cues"));
+  box.appendChild(toggle("Clear log on run", logPrefs.clearOnRun, (on) => { logPrefs.clearOnRun = on; store.set("sp-clear-log-on-run", on); }, "If enabled, the log is cleared each time the run button is pressed.", "pref-clear-log"));
   // the code's flashes: as it plays, and as it is run (Run, and a card's Play)
   h("Flash");
   // a list's element is lit with the code flash, so it has nothing to do without it
