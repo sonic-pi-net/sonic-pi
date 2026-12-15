@@ -1298,6 +1298,7 @@ body:is(.no-scope, .scope-line) #scope-divider, body:is(.no-log, .no-cues) #log-
 .log-line::before { content: "└─ "; }
 .log-line.mid::before { content: "├─ "; }
 .log-out { color: var(--LogForeground_1); }
+.log-count { color: var(--HighlightedBackground); }   /* how many times a block has been said, on it (main.js putBlock) */
 .log-info { margin-top: 14px; color: var(--LogInfoForeground_1); }
 .log-info span { background: var(--LogInfoBackground_1); padding: 0 6px; }
 

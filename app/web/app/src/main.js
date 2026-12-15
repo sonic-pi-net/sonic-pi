@@ -1000,7 +1000,7 @@ function flashRunButton() {
 
 async function run() {
   clearError();
-  if (logPrefs.clearOnRun) { clearPane(logBox); breakLog(); }   // as native's Run clears its log: the log, not the cues
+  if (logPrefs.clearOnRun) clearLog();   // as native's Run clears its log: the log, not the cues
   if (editorPrefs.autoIndent) editor.command("Align");
   if (!motionPrefs.reduce) { if (flashPrefs.run) editor.flash({ edges: flashPrefs.style === "clockwork" }); flashRunButton(); }   // Flash code on run (the Run button's own flash stays: it says the press was taken)
   announce("Run started", false, Announcement.Transport);
@@ -1167,14 +1167,27 @@ const clearPane = (box) => { const p = paneOf(box); p.rows.length = 0; p.pending
 
 // Native's times: to four places, trimmed, a whole second as 270.0
 const fmtTime = (t) => { const x = Math.round(t * 10000) / 10000; return Number.isInteger(x) ? x.toFixed(1) : String(x); };
-const breakLog = () => { lastHead = ""; lastLine = null; };
+// What comes next in the log stands apart from what came before (a run started or stopped, an error): what was being
+// gathered goes in first, and the next line has a header of its own. A block before it still counts its repeats
+// (putBlock): they are its run's, and a run's first lines come before its "Starting run".
+const breakLog = () => { putBlock(); lastHead = ""; lastLine = null; lastBlock = null; };
+// The log emptied (its Clear, a Run with Clear log on run): what was being gathered for it goes too
+const clearLog = () => { block = null; clearPane(logBox); breakLog(); repeats.clear(); };
+const headText = (job, t, name) => `{run: ${job}, time: ${fmtTime(t ?? 0)}${name ? `, thread: :${name}` : ""}}`;
+// A header, null when the record goes on under the last one (the same thread at the same time). Said more than once
+// (putBlock), it says how many times, and the time of the latest.
 function logHead(r) {
-  const thread = r.name ? `, thread: :${r.name}` : "";
-  const head = `{run: ${r.job}, time: ${fmtTime(r.t ?? 0)}${thread}}`;
-  if (head === lastHead) return;
+  const head = headText(r.job, r.t, r.name);
+  if (head === lastHead) return null;
   lastHead = head;
   lastLine = null;
-  append(logBox, { make: () => el("div", "log-head", head) });
+  const entry = { job: r.job, t: r.t, name: r.name, count: 1, make: () => {
+    const n = el("div", "log-head", headText(entry.job, entry.t, entry.name));
+    if (entry.count > 1) n.appendChild(el("span", "log-count", ` ×${entry.count}`));
+    return n;
+  } };
+  append(logBox, entry);
+  return entry;
 }
 
 // One of Sonic Pi's own samples by its name, as the code calls it: the runtime says its folder and its file
@@ -1193,33 +1206,98 @@ function logLine(text, cls) {
 
 // The log line for a phone (style.css shows one or the other): the time, the thread in brackets,
 // then the call on one line — a sample by its name, options without their braces, numbers in the accent
+// (a block's first row says how many times the block has been said, when more than once: putBlock)
 function logRow(r, out = false) {
   let text = sampleByName(String(r.text).replace(/\s+/g, " ").trim());
   text = text.replace(/^(synth :\S+|sample :\S+|control \S+|kill \S+), \{(.*)\}$/, "$1, $2");
-  const t = fmtTime(r.t ?? 0), who = r.name ? `[${loopName(r.name) ?? r.name}]` : "";
-  append(logBox, { make: () => {
+  const who = r.name ? `[${loopName(r.name) ?? r.name}]` : "";
+  const entry = { t: r.t, count: 1, make: () => {
     const row = el("div", `log-row${out ? " log-row-out" : ""}`);
-    row.appendChild(el("span", "log-t", t));
+    row.appendChild(el("span", "log-t", fmtTime(entry.t ?? 0)));
     row.appendChild(el("span", "log-th", who));
+    if (entry.count > 1) row.appendChild(el("span", "log-count", `×${entry.count}`));
     const msg = el("span", "log-msg");
     for (const part of text.split(/(-?\b\d+(?:\.\d+)?\b)/)) msg.appendChild(/^-?\d/.test(part) ? el("span", "log-num", part) : document.createTextNode(part));
     row.appendChild(msg);
     return row;
-  } });
+  } };
+  append(logBox, entry);
+  return entry;
 }
 
-function log(r) {
-  logHead(r);
-  logLine(r.text, "log-line");
-  logRow(r);
+// A thread's lines at one time are a block: its header, the lines under it, and a phone's rows for them. The runtime's
+// records come a batch to a task (web/sonic_pi.js deliver), so a block is gathered as they come and put in the log
+// once the task is done (a microtask), before anything is drawn.
+// A block that says just what one of its thread's last few blocks said, while that one is still near the log's end,
+// is not put in again: that one counts it (×2, ×3 ...) and shows the latest time. A live loop that plays the same
+// each time round has one block, counting; one that goes round a ring of four has four. The log moves on when
+// something changes.
+const REPEAT_NEAR = 60;    // entries from the log's end (its lines, a phone's rows, the headers): one still on show
+const REPEAT_KEEP = 8;     // a thread's blocks looked back at: a loop that comes back to the same within 8 times round
+const repeats = new Map(); // "job thread" → its last blocks in the log, oldest first: { says, head, rows }
+let block = null;          // being gathered: { r, head, items: [{ r, out }] }
+let lastBlock = null;      // the block last put in, which a later task's lines at its time go on under
+
+function gather(r, out) {
+  const head = headText(r.job, r.t, r.name);
+  if (block && block.head !== head) putBlock();
+  if (!block) { block = { r, head, items: [] }; queueMicrotask(putBlock); }
+  block.items.push({ r, out });
 }
 
-
-function output(r) {
-  logHead(r);
-  logLine(r.text, "log-line log-out");
-  logRow(r, true);
+// An entry within REPEAT_NEAR of the log's end, among those drawn or still to be
+function nearEnd(entry) {
+  const p = paneOf(logBox), coming = p.pending.lastIndexOf(entry);
+  if (coming >= 0) return p.pending.length - coming <= REPEAT_NEAR;
+  const at = p.rows.lastIndexOf(entry);
+  return at >= 0 && p.rows.length - at + p.pending.length <= REPEAT_NEAR;
 }
+
+function putBlock() {
+  const b = block;
+  if (!b) return;
+  block = null;
+  const key = `${b.r.job} ${b.r.thread}`, says = b.items.map(({ r, out }) => `${out ? "puts" : "log"} ${r.text}`).join("\0");
+  const kept = repeats.get(key) ?? [];
+  const same = b.head !== lastHead && kept.find((k) => k.says === says && nearEnd(k.head));
+  if (same) {
+    // counted on the block said before, and shown on it where it is drawn: its header's text and count, its rows' times
+    const t = b.r.t, n = ++same.head.count;
+    same.head.t = t;
+    const h = same.head.node;
+    if (h) {
+      h.firstChild.nodeValue = headText(same.head.job, t, same.head.name);
+      let c = h.querySelector(".log-count");
+      if (!c) h.appendChild((c = el("span", "log-count")));
+      c.textContent = ` ×${n}`;
+    }
+    same.rows.forEach((e, i) => {
+      e.t = t;
+      if (i === 0) e.count = n;
+      if (!e.node) return;
+      e.node.querySelector(".log-t").textContent = fmtTime(t);
+      if (i > 0) return;
+      let c = e.node.querySelector(".log-count");
+      if (!c) e.node.querySelector(".log-th").after((c = el("span", "log-count")));
+      c.textContent = `×${n}`;
+    });
+    return;
+  }
+  const head = logHead(b.r);
+  const rows = b.items.map(({ r, out }) => { logLine(r.text, out ? "log-line log-out" : "log-line"); return logRow(r, out); });
+  if (!head) {
+    // more lines of the last block, from a later task: they are part of what it says
+    if (lastBlock?.key === key) { lastBlock.says += `\0${says}`; lastBlock.rows.push(...rows); }
+    return;
+  }
+  lastBlock = { key, says, head, rows };
+  kept.push(lastBlock);
+  if (kept.length > REPEAT_KEEP) kept.shift();
+  repeats.set(key, kept);
+}
+
+function log(r) { gather(r, false); }
+function output(r) { gather(r, true); }
 
 function logInfo(text) {
   breakLog();
@@ -1286,7 +1364,7 @@ function addCue(path, data, t = null) {
   }).observe(chars);
 }
 
-$("log-clear").addEventListener("click", () => { clearPane(logBox); breakLog(); });
+$("log-clear").addEventListener("click", clearLog);
 $("cue-clear").addEventListener("click", () => clearPane(cueBox));
 
 let errorLine = null;
