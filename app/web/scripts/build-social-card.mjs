@@ -289,7 +289,10 @@ const CSS = `
   /* Helvetica Neue Light is close to the wordmark's lettering */
   .pl-kind { margin: 10px 0 0; font: 300 72px/1 "Helvetica Neue", var(--prose-font); letter-spacing: -0.01em; color: ${LOGO.tile.fill}; }
   .pl-formats { display: flex; gap: 12px; margin: 30px 0 0; padding: 0; list-style: none; }
-  .pl-formats li { padding: 9px 18px; border: 2px solid rgba(255, 255, 255, 0.3); border-radius: 999px; font: 600 22px/1 var(--prose-font); color: #fff; }
+  /* as the plugin page's chips are (app/src/shared.css .plugin-formats): two corners cut off, the edge drawn on across them */
+  .pl-formats li { --cut: 10px; padding: 9px 18px; border: 2px solid var(--HighlightedBackground); font: 700 20px/1 var(--prose-font); letter-spacing: 0.08em; text-transform: uppercase; color: var(--HighlightedBackground);
+    clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+    background: linear-gradient(225deg, var(--HighlightedBackground) calc(var(--cut) * 0.7071 + 2px), transparent 0) border-box, linear-gradient(45deg, var(--HighlightedBackground) calc(var(--cut) * 0.7071 + 2px), transparent 0) border-box; }
   .pl .v2-url { margin-top: 30px; font-size: 24px; }
   /* the window: a 1px dark grey edge and a pink glow; it runs off the right and bottom of the frame */
   .pl-shot { position: absolute; left: 470px; top: 70px; width: 900px; overflow: hidden; border-radius: 18px 0 0 0; box-shadow: 0 0 0 1px #3a3a3a, 0 0 140px rgba(232, 71, 139, 0.3); }
@@ -391,22 +394,58 @@ const ICON_ARCS = ({ brackets }) => {
 };
 
 // Screenshot of the showcase on plugin.html (site.js mountShowcase: the app in an iframe, in plugin mode, playing the
-// piece plugin.html names) at 2x, as a PNG data URL. Waits until the framed app's body has the class sounding, then
-// SETTLE_MS more so the scope, log and process tree have something in them. Before the screenshot it removes two
+// piece plugin.html names) at 2x, as a PNG data URL. Its sound is turned on, since a silent showcase has no engine and
+// its scope is empty; the browser is muted, so nothing is heard. Waits until the framed app is running on the page's
+// audio context, then SETTLE_MS more so the scope, log and process tree have something in them. Before the screenshot it removes two
 // borders: the 2px frame site.css draws round .showcase (the card draws a 1px edge instead), and the same .showcase
 // rule matching the framed app's body, which main.js gives the class showcase.
 const SETTLE_MS = 5000;
+const TAKES = 40;   // pictures taken, and the one kept is the one whose live loop's line (.sp-loop-scope) is the liveliest: Code Trap's is all but flat except as its hi-hats sound
 async function captureShowcase(browser) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   await ctx.addInitScript(() => { try { localStorage.setItem("sp-theme", JSON.stringify({ scheme: "dark" })); localStorage.removeItem("sp-theme-vars"); } catch {} });
   const page = await ctx.newPage();
   await page.goto(BASE + "plugin.html");
-  const frame = await (await page.waitForSelector(".showcase iframe")).contentFrame();
-  await frame.waitForSelector("body.showcased.sounding", { timeout: 30000 });
+  const playing = (loud) => page.waitForFunction((l) => { const w = document.querySelector(".showcase iframe")?.contentWindow; return w?.document.getElementById("statusbar")?.textContent.trim().startsWith("running") && (!l || w.spAudioContext?.state === "running"); }, loud, { timeout: 30000 });
+  await page.waitForSelector(".showcase iframe");
+  await playing(false);
+  await page.click(".showcase-sound");
+  await playing(true);
+  await page.mouse.move(2, 2);
   await page.waitForTimeout(SETTLE_MS);
   await page.addStyleTag({ content: ".showcase { border: 0 !important; border-radius: 0 !important; clip-path: none !important; } .showcase::after, .showcase-sound { display: none !important; }" });
   await page.waitForTimeout(300);
-  const png = await page.locator(".showcase").screenshot();
+  // where the first live loop's line is drawn, as shares of the picture
+  const at = await page.evaluate(() => {
+    const w = document.querySelector(".showcase iframe").contentWindow;
+    for (const el of w.document.getElementById("main").querySelectorAll("*")) {
+      const r = el.shadowRoot?.querySelector(".sp-loop-scope")?.getBoundingClientRect();
+      if (r?.width) return { x: r.x / w.innerWidth, y: r.y / w.innerHeight, w: r.width / w.innerWidth, h: r.height / w.innerHeight };
+    }
+    return null;
+  });
+  if (!at) throw new Error("plugin-window: no live loop's line in the showcase");
+  let png = null, best = -1;
+  for (let i = 0; i < TAKES; i++) {
+    const take = await page.locator(".showcase").screenshot();
+    // how far up and down the line goes along its length: the brightest pixel of each column, and the steps between them
+    const lively = await page.evaluate(async ([data, at]) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${data}`;
+      await img.decode();
+      const w = Math.round(at.w * img.width), h = Math.round(at.h * img.height), c = Object.assign(document.createElement("canvas"), { width: w, height: h }), g = c.getContext("2d");
+      g.drawImage(img, Math.round(at.x * img.width), Math.round(at.y * img.height), w, h, 0, 0, w, h);
+      const px = g.getImageData(0, 0, w, h).data;
+      let sum = 0, last = null;
+      for (let x = 0; x < w; x++) {
+        let top = 0, light = 120;
+        for (let y = 0; y < h; y++) { const p = (y * w + x) * 4, l = px[p] + px[p + 1] + px[p + 2]; if (l > light) { light = l; top = y; } }
+        if (light > 120) { if (last != null) sum += Math.abs(top - last); last = top; }
+      }
+      return sum;
+    }, [take.toString("base64"), at]);
+    if (lively > best) { best = lively; png = take; }
+  }
   await ctx.close();
   return `data:image/png;base64,${png.toString("base64")}`;
 }
@@ -463,7 +502,7 @@ async function render(browser, name, file) {
   console.log(`${name}: ${path.relative(process.cwd(), file)} (${Math.round(fs.statSync(file).size / 1024)} KB) — ${d.what}`);
 }
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ["--mute-audio"] });
 if (OPTIONS) {
   const only = arg("--only", null)?.split(",");   // just these, to look again at a few
   for (const name of Object.keys(DESIGNS).filter((n) => !only || only.includes(n))) await render(browser, name, path.join(OPTIONS, `${name}.png`));
