@@ -3079,6 +3079,16 @@ async function showInfoPage(key) {
   page.replaceChildren(infoPages[key]);
   page.scrollTop = 0;
 }
+// In the plugin, About has a History tab with the plugin's changelog (info/history.html, build-info.mjs), as the
+// desktop app's About has its History. The web app has no changelog, so it has no History tab.
+if (inPlugin) {
+  const history = el("button", "", "History");
+  history.type = "button";
+  history.dataset.info = "history";
+  history.setAttribute("role", "tab");
+  history.setAttribute("aria-selected", "false");
+  $("about-overlay").querySelector(".info-tabs").append(history);
+}
 for (const b of $("about-overlay").querySelectorAll("[data-info]")) b.addEventListener("click", () => showInfoPage(b.dataset.info));
 // a link within the dialog: the site's pages by their hash (#windows the downloads, #support the ask), the history's own anchors in place
 $("info-page").addEventListener("click", (e) => {
@@ -3086,7 +3096,9 @@ $("info-page").addEventListener("click", (e) => {
   const href = a.getAttribute("href");
   if (!href.startsWith("#")) return;
   e.preventDefault();
-  const here = $("info-page").querySelector(`[id="${CSS.escape(href.slice(1))}"]`);
+  // an element with that id, or an <a name> as the changelog marks each version with
+  const name = CSS.escape(href.slice(1));
+  const here = $("info-page").querySelector(`[id="${name}"], a[name="${name}"]`);
   if (here) return here.scrollIntoView({ block: "start" });
   showAbout(false); showSiteNav(true);
   const to = href.slice(1);

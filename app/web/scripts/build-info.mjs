@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The Info dialog's pages (the λ button, main.js showAbout), as native's InfoWidget has them: Community, Core
-// Team, Contributors, License and History, read from the Sonic Pi checkout beside this repository (NATIVE_DIR)
-// — COMMUNITY.md, CORETEAM.html, CONTRIBUTORS.md and CHANGELOG.md — and this repository's own LICENSE.md (the
-// web app's, with the SuperSonic it serves) into web/info/*.html, with the
-// images they show. The About page is the app's own (index.html).
+// The About dialog's pages (the λ button, main.js showAbout): Supporters, from CONTRIBUTORS.md; License, from
+// LICENSE.md and COPYING; and History, from the plugin's changelog app/plugin/CHANGELOG.md, which main.js shows
+// only in the plugin. Read from the Sonic Pi checkout (NATIVE_DIR) into web/info/*.html, with the images they
+// show. The About page itself is in index.html.
 //
 //   node scripts/build-info.mjs
 import fs from "node:fs";
@@ -28,6 +27,7 @@ const PAGES = [
       `<div class="info-dl info-join"><a class="info-support" href="https://patreon.com/samaaron"><svg class="tb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/></svg><span>Join them on Patreon</span></a></div>\n`;
   }],
   ["license", "LICENSE.md", NATIVE],   // one licence for Sonic Pi: the web app has its own section in it
+  ["history", "app/plugin/CHANGELOG.md", NATIVE],   // the plugin's changelog: its History tab (main.js)
 ];
 
 // The SuperSonic this copy serves (scripts/lib/runtime-assets.mjs: the checkout beside this repository, or

@@ -407,7 +407,7 @@ const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
 // that reopens on a page of the site, CHECK_ONLY=corner the status bar's right end, CHECK_ONLY=tempo a plugin's tempo
 // field when its host says the tempo, CHECK_ONLY=share a plugin's Save and Share links, CHECK_ONLY=hint a first
 // visit's pointer to Help, CHECK_ONLY=brand Sonic Pi's icon and name on a phone, CHECK_ONLY=scope the main scope's
-// resting out of sight and in silence, CHECK_ONLY=record Record's run of the code, and CHECK_ONLY=layout runs the layout
+// resting out of sight and in silence, CHECK_ONLY=record Record's run of the code, CHECK_ONLY=history the plugin's History page in About, and CHECK_ONLY=layout runs the layout
 // checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide window's), without the rest of the
 // run.
 const ONLY = process.env.CHECK_ONLY ?? "";
@@ -1536,6 +1536,46 @@ const reopenChecks = async (browser) => {
 // animations run on the browser's own clock, not on Playwright's, so each moment's are ended by the check as the
 // moment passes: none ends by itself, and one the flash left to end by itself would have been cancelled at its
 // next hit as still under way.
+// In the plugin, About has a History tab with the plugin's changelog (app/plugin/CHANGELOG.md, build-info.mjs), as the
+// desktop app's About has its History. A link in its list of versions scrolls to that version and leaves About open
+// (main.js's info-page click handler finds the changelog's <a name> anchors). The web app has no History tab.
+const historyChecks = async (browser) => {
+  for (const plugin of [true, false]) {
+    const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1440, height: 900 } });
+    ctx.setDefaultTimeout(HANG);
+    if (plugin) await asPlugin(ctx, "");
+    const pg = await ctx.newPage();
+    const errors = [];
+    pg.on("pageerror", (e) => errors.push(e.message));
+    await pg.goto(BASE + "code.html");
+    await pg.click("#btn-info");
+    await pg.waitForSelector("#about-overlay:not([hidden]) #info-page");
+    const tab = await pg.$('#about-overlay [data-info="history"]');
+    if (!plugin) {
+      check("on the web, About has no History tab", !tab, JSON.stringify({ tab: !!tab }));
+      await ctx.close();
+      continue;
+    }
+    if (tab) await tab.click();
+    const loaded = tab && await pg.waitForFunction(() => /Version 6\.0\.0/.test(document.getElementById("info-page").textContent), null, { timeout: HANG }).then(() => true, () => false);
+    let jumped = null;
+    if (loaded) {
+      await pg.click('#info-page a[href="#v6.0.0"]');
+      // scrollIntoView is synchronous: the target is in place by the time the click's handler returns
+      jumped = await pg.evaluate(() => {
+        const page = document.getElementById("info-page"), at = page.querySelector('a[name="v6.0.0"]');
+        const top = at ? at.getBoundingClientRect().top - page.getBoundingClientRect().top : null;
+        return { open: !document.getElementById("about-overlay").hidden, scrolled: page.scrollTop, top };
+      });
+    }
+    const ok = !!tab && loaded && jumped?.open && jumped.scrolled > 0 && jumped.top !== null && Math.abs(jumped.top) < 40;
+    check("in the plugin, About's History tab shows the plugin's changelog, and a version in its list scrolls to that version with About still open",
+      ok, JSON.stringify({ tab: !!tab, loaded, jumped }));
+    check("no uncaught errors in About's History", errors.length === 0, errors.slice(0, 3).join(" | "));
+    await ctx.close();
+  }
+};
+
 // Record runs the code when nothing is playing, so a take starts with the music; with a run live, or with its
 // preference off, it records what is there (main.js toggleRecording, native's MainWindow::recordingStarted). It logs
 // its run in the step that lights the button: once the button is lit, the line is there or never will be.
@@ -1941,6 +1981,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
   }
   try {
     if (ONLY === "record") { await recordChecks(browser); continue; }   // Record runs the code when nothing is playing
+    if (ONLY === "history") { await historyChecks(browser); continue; }   // the plugin's changelog in About
     if (ONLY === "flashes") { await flashLeftChecks(browser); continue; }   // a lit shape no longer drawn has nothing left animating
     if (ONLY === "layout") { await layoutChecks(browser); continue; }
     if (ONLY === "panes") { await paneChecks(browser); continue; }
@@ -5937,6 +5978,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await phone.close();
     await flashLeftChecks(browser);
     await recordChecks(browser);
+    await historyChecks(browser);
     await layoutChecks(browser);
     await paneChecks(browser);
     await docsChecks(browser);
