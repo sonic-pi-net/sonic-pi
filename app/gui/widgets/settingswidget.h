@@ -159,6 +159,7 @@ private slots:
     void logCues();
     void logSynths();
     void clearOutputOnRun();
+    void recordRunsCode();
     void autoIndentOnRun();
 #if defined(Q_OS_MAC) || defined(Q_OS_WIN)
     void recordingTypeChanged(int index);
@@ -229,6 +230,7 @@ signals:
     void logCuesChanged();
     void logSynthsChanged();
     void clearOutputOnRunChanged();
+    void recordRunsCodeChanged();
     void autoIndentOnRunChanged();
 #if defined(Q_OS_MAC) || defined(Q_OS_WIN)
     // Recording → Type radio toggled. MainWindow::setRecordingMode
@@ -298,6 +300,7 @@ private:
     QCheckBox *log_synths;
     QCheckBox *check_args;
     QCheckBox *clear_output_on_run;
+    QCheckBox *record_runs_code;
     QCheckBox *log_cues;
     QCheckBox *log_auto_scroll;
     SizeRow *code_size_row = nullptr;

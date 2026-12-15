@@ -117,11 +117,13 @@ void setSyphonShowCursor(bool showCursor);
 // path) — Windows / Linux implementations would land in sibling files.
 // onFailed hears, on the GUI thread, of a recording that could not start
 // or died after startSessionRecording returned true (the capture is set up
-// asynchronously), with the reason in plain words.
+// asynchronously), with the reason in plain words. onStarted hears, on the
+// GUI thread, once the capture is live and the audio read from now on.
 bool startSessionRecording(void* nsViewPtr, const std::string& filePath,
                            bool showCursor,
                            shm_audio_buffer_reader audio,
-                           std::function<void(const std::string&)> onFailed);
+                           std::function<void(const std::string&)> onFailed,
+                           std::function<void()> onStarted);
 
 // Stop and finalise the recording. Asynchronous — the file isn't valid
 // until AVAssetWriter's finishWriting completion fires. Safe to call

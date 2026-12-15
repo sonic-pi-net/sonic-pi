@@ -889,6 +889,7 @@ void MainWindow::setupWindowStructure()
     connect(settingsWidget, SIGNAL(logCuesChanged()), this, SLOT(changeLogCues()));
     connect(settingsWidget, SIGNAL(logSynthsChanged()), this, SLOT(changeLogSynths()));
     connect(settingsWidget, SIGNAL(clearOutputOnRunChanged()), this, SLOT(changeClearOutputOnRun()));
+    connect(settingsWidget, SIGNAL(recordRunsCodeChanged()), this, SLOT(changeRecordRunsCode()));
     connect(settingsWidget, SIGNAL(autoIndentOnRunChanged()), this, SLOT(changeAutoIndentOnRun()));
 
     connect(settingsWidget, SIGNAL(driverChanged(QString)), this, SLOT(switchAudioDriver(QString)));
@@ -5811,6 +5812,18 @@ void MainWindow::changeClearOutputOnRun()
     clearOutputOnRunAct->setChecked(piSettings->clear_output_on_run);
 }
 
+void MainWindow::recordRunsCodeMenuChanged()
+{
+    piSettings->record_runs_code = recordRunsCodeAct->isChecked();
+    emit settingsChanged();
+}
+
+void MainWindow::changeRecordRunsCode()
+{
+    QSignalBlocker blocker(recordRunsCodeAct);
+    recordRunsCodeAct->setChecked(piSettings->record_runs_code);
+}
+
 void MainWindow::autoIndentOnRunMenuChanged()
 {
     piSettings->auto_indent_on_run = autoIndentOnRunAct->isChecked();
@@ -7452,6 +7465,11 @@ void MainWindow::createToolBar()
     connect(spoutShowCursorAct, SIGNAL(triggered()), this, SLOT(spoutShowCursorMenuChanged()));
 #endif
 
+    recordRunsCodeAct = new QAction(tr("Run Code When Recording Starts"), this);
+    recordRunsCodeAct->setCheckable(true);
+    recordRunsCodeAct->setChecked(piSettings->record_runs_code);
+    connect(recordRunsCodeAct, SIGNAL(triggered()), this, SLOT(recordRunsCodeMenuChanged()));
+
 #if defined(Q_OS_MAC) || defined(Q_OS_WIN)
     recordShowCursorAct = new QAction(tr("Include Mouse Cursor in Session Recording"), this);
     recordShowCursorAct->setCheckable(true);
@@ -7462,13 +7480,19 @@ void MainWindow::createToolBar()
     recordFlashIconAct->setCheckable(true);
     recordFlashIconAct->setChecked(piSettings->record_flash_icon);
     connect(recordFlashIconAct, SIGNAL(triggered()), this, SLOT(recordFlashIconMenuChanged()));
+#endif
 
     // IO menu recording / publishing tail — appended here so the
-    // QActions exist.
+    // QActions exist. What Record does is on every platform; what it
+    // captures, only where a window can be captured.
     ioMenu->addSection(tr("Recording"));
+#if defined(Q_OS_MAC) || defined(Q_OS_WIN)
     QMenu* recModeSubmenu = ioMenu->addMenu(tr("Recording Mode"));
     recModeSubmenu->addAction(recAudioModeAct);
     recModeSubmenu->addAction(recAudioVideoModeAct);
+#endif
+    ioMenu->addAction(recordRunsCodeAct);
+#if defined(Q_OS_MAC) || defined(Q_OS_WIN)
     ioMenu->addAction(recordShowCursorAct);
     ioMenu->addAction(recordFlashIconAct);
 #endif
@@ -8022,6 +8046,17 @@ void MainWindow::toggleRecordingOnIcon()
     recAct->setIcon(theme->getRecIcon(true, show_rec_icon_a));
 }
 
+// The recording is taking sound now: an audio recording at once, one of
+// audio and video once its capture is live (startSessionRecording's
+// onStarted). With nothing playing, Record runs the code too, so the take
+// starts with the music; a performance under way is recorded as it is
+// (utils/recordstartpolicy.h).
+void MainWindow::recordingStarted()
+{
+    if (is_recording && recordingRunsCode(piSettings->record_runs_code, !m_jobWorkspaces.isEmpty()))
+        runCode();
+}
+
 /**
  * Start or Stop recording
  */
@@ -8052,6 +8087,7 @@ void MainWindow::toggleRecording()
         oscpkt::Message msg("/start-recording");
         msg.pushInt32(guiID);
         sendOSC(msg);
+        recordingStarted();
     }
     else
     {
@@ -8123,6 +8159,9 @@ void MainWindow::startSessionRecordingFlow()
         [this](const std::string& reason) {
             const QString why = QString::fromStdString(reason);
             QMetaObject::invokeMethod(this, [this, why] { recordingFailed(why); }, Qt::QueuedConnection);
+        },
+        [this]() {
+            QMetaObject::invokeMethod(this, [this] { recordingStarted(); }, Qt::QueuedConnection);
         });
     if (!started)
         recordingFailed(QString());
@@ -8322,6 +8361,7 @@ void MainWindow::readSettings()
     piSettings->syphon_show_cursor = gui_settings->value("prefs/syphon_show_cursor", false).toBool();
     piSettings->record_show_cursor = gui_settings->value("prefs/record_show_cursor", true).toBool();
     piSettings->record_flash_icon  = gui_settings->value("prefs/record_flash_icon", true).toBool();
+    piSettings->record_runs_code   = gui_settings->value("prefs/record_runs_code", true).toBool();
     piSettings->recording_type = static_cast<SonicPiSettings::RecordingType>(
         gui_settings->value("prefs/recording_type",
                             static_cast<int>(SonicPiSettings::Audio)).toInt());
@@ -8434,6 +8474,7 @@ void MainWindow::writeSettings()
     gui_settings->setValue("prefs/syphon_show_cursor", piSettings->syphon_show_cursor);
     gui_settings->setValue("prefs/record_show_cursor", piSettings->record_show_cursor);
     gui_settings->setValue("prefs/record_flash_icon", piSettings->record_flash_icon);
+    gui_settings->setValue("prefs/record_runs_code", piSettings->record_runs_code);
     gui_settings->setValue("prefs/recording_type", static_cast<int>(piSettings->recording_type));
     gui_settings->setValue("prefs/spout_show_cursor", piSettings->spout_show_cursor);
     gui_settings->setValue("prefs/theme", SonicPiTheme::colourSchemeToName(piSettings->colourScheme));

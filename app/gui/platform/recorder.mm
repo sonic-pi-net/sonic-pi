@@ -103,11 +103,13 @@ using namespace SonicPi::objc;
     std::vector<float> _audioPullBuf;   // the tap's frames, every device channel
     std::vector<float> _audioMixBuf;    // the recorded channels of them (recorder_audio_mix.h)
     void (^_onFailed)(NSString *);      // the recording could not start or died: once
+    void (^_onStarted)(void);           // the capture is live, the audio read from now on: once
     bool _failed;
 }
 
 - (instancetype)initWithWindow:(NSWindow *)window
                       onFailed:(void (^)(NSString *))onFailed
+                     onStarted:(void (^)(void))onStarted
                        fileURL:(NSURL *)fileURL
                     showCursor:(BOOL)showCursor
                          audio:(shm_audio_buffer_reader)audio
@@ -121,6 +123,7 @@ using namespace SonicPi::objc;
     _running = false;
     _writerStarted = 0;  // kIdle
     _onFailed = onFailed;
+    _onStarted = onStarted;
     _failed = false;
     _audioReader = std::move(audio);
     // The stereo mix, however wide the device (recorder_audio_mix.h).
@@ -490,6 +493,12 @@ using namespace SonicPi::objc;
                 }));
                 dispatch_resume(self->_audioTimer);
             }
+
+            // Live: what sounds from here on is in the recording. Say so once,
+            // on the main thread (MainWindow::recordingStarted).
+            void (^onStarted)(void) = self->_onStarted;
+            if (onStarted)
+                dispatch_async(dispatch_get_main_queue(), guarded("recording started", ^{ onStarted(); }));
         })];
     })];
 }
@@ -654,7 +663,8 @@ namespace SonicPi {
 
 bool startSessionRecording(void *nsViewPtr, const std::string &filePath,
                            bool showCursor, shm_audio_buffer_reader audio,
-                           std::function<void(const std::string&)> onFailed)
+                           std::function<void(const std::string&)> onFailed,
+                           std::function<void()> onStarted)
 {
     if (!nsViewPtr) {
         RECORDER_LOG("null view pointer");
@@ -698,8 +708,13 @@ bool startSessionRecording(void *nsViewPtr, const std::string &filePath,
     if (onFailed) {
         failed = guarded("report failure", ^(NSString *reason) { onFailed(std::string([reason UTF8String])); });
     }
+    void (^started)(void) = nil;
+    if (onStarted) {
+        started = guarded("report start", ^{ onStarted(); });
+    }
     gRecorder = [[SonicPiRecorder alloc] initWithWindow:window
                                                onFailed:failed
+                                              onStarted:started
                                                 fileURL:fileURL
                                              showCursor:showCursor ? YES : NO
                                                   audio:std::move(audio)];

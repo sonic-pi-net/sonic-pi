@@ -42,6 +42,7 @@
 
 #include "config.h"
 #include "utils/announcementpolicy.h"
+#include "utils/recordstartpolicy.h"
 #include "utils/tutorialdocs.h"
 
 class QAction;
@@ -491,6 +492,8 @@ private slots:
     void changeLogSynths();
     void clearOutputOnRunMenuChanged();
     void changeClearOutputOnRun();
+    void recordRunsCodeMenuChanged();
+    void changeRecordRunsCode();
     void autoIndentOnRunMenuChanged();
     void changeAutoIndentOnRun();
     void cycleThemes();
@@ -671,6 +674,9 @@ private:
     QWidget* makeControlTitleBar(const QString& title, QLabel*& outLabel,
                                  const QVector<QWidget*>& controls);
 
+    // The recording is taking sound: with nothing playing, Record runs the
+    // code too (utils/recordstartpolicy.h).
+    void recordingStarted();
 #if defined(Q_OS_MAC) || defined(Q_OS_WIN)
     // A+V session-recorder branch of toggleRecording. Write to a temp
     // file; rename or delete it once the user picks a save location.
@@ -1054,6 +1060,7 @@ private:
     QAction* shareAct = nullptr;
     QAction* openLinkAct = nullptr;
     QAction* recAct = nullptr;
+    QAction* recordRunsCodeAct = nullptr;
     QAction* textAlignAct = nullptr;
     QAction* textCommentAct = nullptr;
     QAction* textTransposeAct = nullptr;

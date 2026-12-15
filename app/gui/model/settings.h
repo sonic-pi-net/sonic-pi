@@ -61,6 +61,7 @@ public:
     bool syphon_show_cursor;
     bool record_show_cursor;
     bool record_flash_icon;
+    bool record_runs_code;   // Record runs the code when nothing is playing
     RecordingType recording_type;
     bool spout_show_cursor;
     bool full_screen;

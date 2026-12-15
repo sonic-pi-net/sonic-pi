@@ -52,11 +52,14 @@ void setSpoutShowCursor(bool showCursor);
 // reader keeps its mapping alive, so a recording survives a cold swap.
 // onFailed hears, on the GUI thread, of a recording that could not start
 // or died after startSessionRecording returned true (the capture is set up
-// asynchronously), with the reason in plain words.
+// asynchronously), with the reason in plain words. onStarted hears once the
+// capture is live and the audio read from now on: here, before
+// startSessionRecording returns true.
 bool startSessionRecording(void* hwndPtr, const std::string& filePath,
                            bool showCursor,
                            shm_audio_buffer_reader audio,
-                           std::function<void(const std::string&)> onFailed);
+                           std::function<void(const std::string&)> onFailed,
+                           std::function<void()> onStarted);
 
 // Stop and finalise the recording. Blocks until IMFSinkWriter::Finalize
 // completes so the file is closed by the time this returns.

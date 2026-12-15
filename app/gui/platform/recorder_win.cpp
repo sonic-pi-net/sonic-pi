@@ -904,7 +904,8 @@ namespace SonicPi {
 
 bool startSessionRecording(void* hwndPtr, const std::string& filePath,
                            bool showCursor, shm_audio_buffer_reader audio,
-                           std::function<void(const std::string&)> onFailed)
+                           std::function<void(const std::string&)> onFailed,
+                           std::function<void()> onStarted)
 {
     (void)onFailed;   // every failure here is synchronous: a false return
     if (!hwndPtr) {
@@ -930,6 +931,10 @@ bool startSessionRecording(void* hwndPtr, const std::string& filePath,
         return false;
     }
     g_recorder = std::move(rec);
+    // Start is synchronous: the capture is live and the audio read from now
+    // on (MainWindow::recordingStarted).
+    if (onStarted)
+        onStarted();
     return true;
 }
 

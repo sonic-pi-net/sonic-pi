@@ -86,6 +86,7 @@ const PATHS = {
   "scope-line": '<path d="M3 12h5l1.5 -3l2 6l2 -6l1.5 3h6"/>',
   "scope-stereo": '<path d="M3 10l3 -3l3 3l3 -3l3 3l3 -3l3 3"/><path d="M3 17l3 -3l3 3l3 -3l3 3l3 -3l3 3"/>',
   "scope-lissajous": '<path d="M14 12a2 2 0 1 0 -4 0a2 2 0 0 0 4 0"/><path d="M12 21c-3.314 0 -6 -2.462 -6 -5.5s2.686 -5.5 6 -5.5"/><path d="M21 12c0 3.314 -2.462 6 -5.5 6s-5.5 -2.686 -5.5 -6"/><path d="M12 14c3.314 0 6 -2.462 6 -5.5s-2.686 -5.5 -6 -5.5"/><path d="M14 12c0 -3.314 -2.462 -6 -5.5 -6s-5.5 2.686 -5.5 6"/>',
+  "pref-record-runs": '<path d="M7 4v16l13 -8z"/>',
   "pref-latency": '<path d="M5 13a7 7 0 1 0 14 0a7 7 0 0 0 -14 0"/> <path d="M14.5 10.5l-2.5 2.5"/> <path d="M17 8l1 -1"/> <path d="M14 3h-4"/>',
 };
 /** An icon's paths alone, for an <svg> already on the page. */

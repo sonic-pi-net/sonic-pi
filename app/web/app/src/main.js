@@ -3203,6 +3203,9 @@ function setGamepadOn(name, on) {
 // SuperSonic's capture is a ring a second long, read from the page: the recording drains it every quarter
 // second into 16-bit chunks, so a take can run as long as memory allows (an hour is ~700 MB as floats, ~350 MB here)
 let recording = null;   // { chunks: Int16Array[], frames, sampleRate, channels, tick }
+// Record runs the code too when nothing is playing, so a take starts with the music; a performance under way is
+// recorded as it is, its edits not yet run left alone (native's MainWindow::recordingStarted). A preference turns it off.
+const recordPrefs = { runsCode: store.get("sp-record-runs-code", true) };
 const recBtn = $("btn-record");
 const REC_MAX_SECS = 60 * 60;
 function recordingUnavailable() {
@@ -3222,6 +3225,12 @@ async function toggleRecording() {
   recBtn.title = keys.title("Stop recording and save the WAV", "Record");
   toast("Recording");   // said once (toast speaks it)
   recording.tick = setInterval(() => { drainCapture(); if (recording && recording.frames / (recording.sampleRate || 48000) >= REC_MAX_SECS) { toast("Recording stopped after an hour"); stopRecording(); } }, 250);
+  // the capture is taking sound: the run's first note is in it. Logged in this step, the one that lights the button,
+  // so a check that sees the button lit sees the line or knows it will not come (browser-check.mjs recordChecks)
+  if (recordPrefs.runsCode && !liveJobs) {
+    logs.add("GUI", "recording started with nothing playing: running the code");
+    run();
+  }
 }
 // the ring's contents since the last drain, as 16-bit PCM; the capture restarted at once so the next drain follows on
 function drainCapture(final = false) {
@@ -3537,6 +3546,9 @@ function buildPrefs() {
   h("Audio");
   box.appendChild(toggle("Low latency", lowLatency.on, (on) => { lowLatency.on = on; store.set("sp-low-latency", on); },
     "Use the smallest audio buffer for the lowest latency. Turn this off if the sound crackles. Applies after a reload.", "pref-latency"));
+  // native's Preferences > Audio > Recording; a plugin records nothing (the host records the track)
+  if (!inPlugin) box.appendChild(toggle("Run code when recording starts", recordPrefs.runsCode, (on) => { recordPrefs.runsCode = on; store.set("sp-record-runs-code", on); },
+    "When enabled, starting a recording while nothing is playing also runs the current buffer, so the recording begins with the music.", "pref-record-runs"));
 
   // native's View > Accessibility
   h("Accessibility");
@@ -3874,6 +3886,9 @@ window.sonicPi = { editor, workspace, keyboard: codeKeyboard, api, theme, get se
   // whether a message is showing in the status bar in place of the engine's state (toast): it goes after a set time,
   // which changes the page, so a check that watches the page for changes waits for it to go first
   get statusMessageShowing() { return messageTimer != null; },
+  // how many runs the runtime last said are live (showJobs): Record runs the code only when there are none, and a
+  // check of that waits for a run to be live first
+  get liveJobs() { return liveJobs; },
   // how many line flashes wait for their moment (flashLine): a stopped run's go on lighting lines until they have
   // all come, so a check of what a new run lights waits for none to be waiting first
   get flashesWaiting() { return flashes.size; },

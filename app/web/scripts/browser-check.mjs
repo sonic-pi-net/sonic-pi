@@ -407,7 +407,7 @@ const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
 // that reopens on a page of the site, CHECK_ONLY=corner the status bar's right end, CHECK_ONLY=tempo a plugin's tempo
 // field when its host says the tempo, CHECK_ONLY=share a plugin's Save and Share links, CHECK_ONLY=hint a first
 // visit's pointer to Help, CHECK_ONLY=brand Sonic Pi's icon and name on a phone, CHECK_ONLY=scope the main scope's
-// resting out of sight and in silence, and CHECK_ONLY=layout runs the layout
+// resting out of sight and in silence, CHECK_ONLY=record Record's run of the code, and CHECK_ONLY=layout runs the layout
 // checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide window's), without the rest of the
 // run.
 const ONLY = process.env.CHECK_ONLY ?? "";
@@ -955,6 +955,13 @@ const layoutChecks = async (browser) => {
       await run("live_loop :quiet do\n  play 60, release: 3\n  sleep 1\nend");
       await pg.waitForFunction(() => document.getElementById("scope-canvas")?.dataset.sound === "on" && window.sonicPi.editor.view.root.querySelector(".sp-loop-scope")?.dataset.sound === "on", null, { timeout: HANG }).catch(timedOut);
       const playing = await scopes();
+      // A live loop that plays the same each time round keeps one block in the log, which counts the times round
+      // (main.js putBlock): its header says ×3 by the third, and no other block of the loop's says the same
+      const quietHeads = () => [...document.getElementById("log").shadowRoot.querySelectorAll(".log-head")].filter((h) => h.textContent.includes("thread: :live_loop_quiet")).map((h) => h.textContent);
+      await pg.waitForFunction(`(${quietHeads})().some((h) => Number(/×(\\d+)/.exec(h)?.[1] ?? 0) >= 3)`, null, { timeout: HANG }).catch(timedOut);
+      const counted = await pg.evaluate(`(${quietHeads})()`);
+      check("a live loop that plays the same each time round keeps one block in the log, its header counting the times round",
+        counted.length === 1 && Number(/×(\d+)/.exec(counted[0])?.[1] ?? 0) >= 3, JSON.stringify(counted));
       // and "off" once silent for a while after the stop, on a timer of the page's own (loopscope.js SILENT_HOLD_MS):
       // that it comes is checked here, not how long it takes
       await tap(pg, "#btn-stop");
@@ -1521,6 +1528,42 @@ const reopenChecks = async (browser) => {
 // animations run on the browser's own clock, not on Playwright's, so each moment's are ended by the check as the
 // moment passes: none ends by itself, and one the flash left to end by itself would have been cancelled at its
 // next hit as still under way.
+// Record runs the code when nothing is playing, so a take starts with the music; with a run live, or with its
+// preference off, it records what is there (main.js toggleRecording, native's MainWindow::recordingStarted). It logs
+// its run in the step that lights the button: once the button is lit, the line is there or never will be.
+const recordChecks = async (browser) => {
+  const RAN = "recording started with nothing playing: running the code";
+  const take = async ({ prefOff = false, playing = false } = {}) => {
+    const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1400, height: 900 } });
+    ctx.setDefaultTimeout(HANG);
+    await ctx.addInitScript((off) => { try { localStorage.setItem("sp-help-seen", "true"); if (off) localStorage.setItem("sp-record-runs-code", "false"); } catch {} }, prefOff);
+    const pg = await ctx.newPage();
+    const errors = [];
+    pg.on("pageerror", (e) => errors.push(e.message));
+    try {
+      await pg.goto(BASE + "#app");
+      await pg.waitForFunction(() => window.sonicPi?.keys, null, { timeout: HANG });
+      if (playing) {
+        await pg.evaluate(() => window.sonicPi.editor.setCode("live_loop :held do\n  play 60, release: 0.1\n  sleep 1\nend"));
+        await pg.click("#btn-run");
+        await pg.waitForFunction(() => window.sonicPi.liveJobs > 0, null, { timeout: HANG });
+      } else {
+        await pg.evaluate(() => window.sonicPi.editor.setCode("play 60, release: 0.1"));
+      }
+      await pg.click("#btn-record");
+      const lit = await pg.waitForFunction(() => document.getElementById("btn-record").classList.contains("on"), null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
+      const ran = await pg.evaluate((line) => window.sonicPi.logs.recent("GUI", 500).some((l) => l.includes(line)), RAN);
+      const started = ran && await pg.waitForFunction(() => window.sonicPi.logs.recent("Runtime", 500).some((l) => /\brun \d+ started from buffer/.test(l)), null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
+      return { lit, ran, started, errors };
+    } finally { await ctx.close(); }
+  };
+  const fresh = await take();
+  check("Record, with nothing playing, runs the code", fresh.lit && fresh.ran && fresh.started && !fresh.errors.length, JSON.stringify(fresh));
+  const off = await take({ prefOff: true });
+  check("Record, with its preference off, only records", off.lit && !off.ran && !off.errors.length, JSON.stringify(off));
+  const live = await take({ playing: true });
+  check("Record, with a loop playing, records it as it is", live.lit && !live.ran && !live.errors.length, JSON.stringify(live));
+};
 const flashLeftChecks = async (browser) => {
   const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1400, height: 900 } });
   ctx.setDefaultTimeout(HANG);
@@ -1889,6 +1932,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     browser.newPage = async (...a) => { const p = await newPage(...a); await p.context().addInitScript(mute); return p; };
   }
   try {
+    if (ONLY === "record") { await recordChecks(browser); continue; }   // Record runs the code when nothing is playing
     if (ONLY === "flashes") { await flashLeftChecks(browser); continue; }   // a lit shape no longer drawn has nothing left animating
     if (ONLY === "layout") { await layoutChecks(browser); continue; }
     if (ONLY === "panes") { await paneChecks(browser); continue; }
@@ -5884,6 +5928,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     check("no uncaught errors on the phone page", phoneErrors.length === 0, phoneErrors.slice(0, 3).join(" | "));
     await phone.close();
     await flashLeftChecks(browser);
+    await recordChecks(browser);
     await layoutChecks(browser);
     await paneChecks(browser);
     await docsChecks(browser);

@@ -304,6 +304,11 @@ const char* kClearLogSvg = SP_TABLER_SVG(
     "<path d='M18 13.3l-6.3 -6.3' />"
 );
 
+// player-play: the code run as a recording starts
+const char* kRecordRunsCodeSvg = SP_TABLER_SVG(
+    "<path d='M7 4v16l13 -8z' />"
+);
+
 // speakerphone: cues announcing themselves in the log
 const char* kLogCuesSvg = SP_TABLER_SVG(
     "<path d='M18 8a3 3 0 0 1 0 6' />"
@@ -1100,11 +1105,14 @@ QGroupBox* SettingsWidget::createAudioPrefsTab() {
     connect(audio_sample_rate_combo, SIGNAL(activated(int)), this, SLOT(audioSampleRateChanged(int)));
     connect(audio_buffer_size_combo, SIGNAL(activated(int)), this, SLOT(audioBufferSizeChanged(int)));
 
+    // --- Recording: what Record does, on every platform (audio records
+    // everywhere), and what it captures where a window can be captured. ---
+    QGroupBox *recordingGroup = new QGroupBox(tr("Recording"));
+    QVBoxLayout *recordingGroupLayout = new QVBoxLayout;
 #if defined(Q_OS_MAC) || defined(Q_OS_WIN)
     // --- Recording mode — same setting is reachable from the IO menubar
     // submenu and the rec-button right-click menu. Segmented pill toggle
     // in the same style as the Shortcuts tab's mode control. ---
-    QGroupBox *recordingGroup = new QGroupBox(tr("Recording"));
     recordingGroup->setToolTip(tr("Choose what the rec button captures."));
 
     // Icons tinted with the themed foreground so they read on both the resting
@@ -1162,15 +1170,21 @@ QGroupBox* SettingsWidget::createAudioPrefsTab() {
     recording_type_group->addButton(recording_type_av_radio,
         static_cast<int>(SonicPiSettings::AudioAndVideo));
 
-    QHBoxLayout *recordingGroupLayout = new QHBoxLayout;
-    recordingGroupLayout->addStretch(1);
-    recordingGroupLayout->addWidget(recSegControl);
-    recordingGroupLayout->addStretch(1);
-    recordingGroup->setLayout(recordingGroupLayout);
+    QHBoxLayout *recSegRow = new QHBoxLayout;
+    recSegRow->addStretch(1);
+    recSegRow->addWidget(recSegControl);
+    recSegRow->addStretch(1);
+    recordingGroupLayout->addLayout(recSegRow);
 
     connect(recording_type_group, SIGNAL(idClicked(int)),
             this, SLOT(recordingTypeChanged(int)));
 #endif
+    // Same setting as the IO menu's Run Code When Recording Starts.
+    record_runs_code = new QCheckBox(tr("Run code when recording starts"));
+    setCheckIcon(record_runs_code, kRecordRunsCodeSvg);
+    record_runs_code->setToolTip(tr("When enabled, starting a recording while nothing is playing also runs the current buffer, so the recording begins with the music."));
+    recordingGroupLayout->addWidget(record_runs_code);
+    recordingGroup->setLayout(recordingGroupLayout);
 
     // --- SuperSonic info panel (ASCII art + version, tooltip = detailed info) ---
     supersonicBox = new QGroupBox();
@@ -1244,9 +1258,7 @@ QGroupBox* SettingsWidget::createAudioPrefsTab() {
     audioDeviceBox->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
     mixBox->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     volBox->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-#if defined(Q_OS_MAC) || defined(Q_OS_WIN)
     recordingGroup->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-#endif
     supersonicBox->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
 
     // Two independent columns, not a grid: nothing on the left lines up with
@@ -1267,10 +1279,8 @@ QGroupBox* SettingsWidget::createAudioPrefsTab() {
     left_col->addWidget(volBox);
     left_col->addSpacing(ScaleHeightForDPI(14));
     left_col->addWidget(synthsGroup);
-#if defined(Q_OS_MAC) || defined(Q_OS_WIN)
     left_col->addSpacing(ScaleHeightForDPI(14));
     left_col->addWidget(recordingGroup);
-#endif
     left_col->addStretch(1);
 
     QVBoxLayout *right_col = new QVBoxLayout;
@@ -4022,6 +4032,10 @@ void SettingsWidget::clearOutputOnRun() {
   emit clearOutputOnRunChanged();
 }
 
+void SettingsWidget::recordRunsCode() {
+  emit recordRunsCodeChanged();
+}
+
 
 void SettingsWidget::autoIndentOnRun() {
   emit autoIndentOnRunChanged();
@@ -4097,6 +4111,7 @@ void SettingsWidget::updateSettings() {
     piSettings->full_screen = full_screen->isChecked();
     piSettings->log_synths = log_synths->isChecked();
     piSettings->clear_output_on_run = clear_output_on_run->isChecked();
+    piSettings->record_runs_code = record_runs_code->isChecked();
     piSettings->log_cues = log_cues->isChecked();
     piSettings->log_auto_scroll = log_auto_scroll->isChecked();
     piSettings->gui_transparency = gui_transparency_slider->value();
@@ -4169,6 +4184,7 @@ void SettingsWidget::settingsChanged() {
     full_screen->setChecked(piSettings->full_screen);
     log_synths->setChecked(piSettings->log_synths);
     clear_output_on_run->setChecked(piSettings->clear_output_on_run);
+    record_runs_code->setChecked(piSettings->record_runs_code);
     log_cues->setChecked(piSettings->log_cues);
     log_auto_scroll->setChecked(piSettings->log_auto_scroll);
     gui_transparency_slider->setValue(piSettings->gui_transparency);
@@ -4256,6 +4272,7 @@ void SettingsWidget::connectAll() {
     connect(full_screen, SIGNAL(clicked()), this, SLOT(updateSettings()));
     connect(log_synths, SIGNAL(clicked()), this, SLOT(updateSettings()));
     connect(clear_output_on_run, SIGNAL(clicked()), this, SLOT(updateSettings()));
+    connect(record_runs_code, SIGNAL(clicked()), this, SLOT(updateSettings()));
     connect(log_cues, SIGNAL(clicked()), this, SLOT(updateSettings()));
     connect(log_auto_scroll, SIGNAL(clicked()), this, SLOT(updateSettings()));
     connect(lightModeCheck, SIGNAL(clicked()), this, SLOT(updateSettings()));
@@ -4331,6 +4348,7 @@ void SettingsWidget::connectAll() {
     connect(log_cues, SIGNAL(clicked()), this, SLOT(logCues()));
     connect(log_synths, SIGNAL(clicked()), this, SLOT(logSynths()));
     connect(clear_output_on_run, SIGNAL(clicked()), this, SLOT(clearOutputOnRun()));
+    connect(record_runs_code, SIGNAL(clicked()), this, SLOT(recordRunsCode()));
     connect(auto_indent_on_run, SIGNAL(clicked()), this, SLOT(autoIndentOnRun()));
 
     // Prefs checkboxes: focus only via keyboard (Tab), not a mouse click. A click
