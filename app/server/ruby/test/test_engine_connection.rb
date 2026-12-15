@@ -82,6 +82,42 @@ class EngineConnectionTest < Minitest::Test
     conn.close
   end
 
+  # SonicPiAPI::RequestLinkAudioChannels (GUI) and LinkAPI#link_audio_channels
+  # (called by link_audio when the engine refuses a stream) both send
+  # /clockwork/clock/audio/channels/get on Spider's engine connection, so both
+  # replies arrive at /clockwork/clock/audio/channels.reply, and
+  # spider-server.rb forwards every reply on that address to the GUI.
+  # SupersonicComms#rpc appends a token, the engine echoes it as the reply's
+  # last argument, and rpc ignores replies whose last argument doesn't match.
+  # The GUI's request has no token, so its reply must not complete the rpc.
+  def test_rpc_ignores_a_channels_reply_without_its_token
+    link = SonicPi::SupersonicComms.new('127.0.0.1', @port, address_space: "/clockwork/clock", name: "link")
+    conn = accept
+    assert_equal "/clockwork/auth", read_packet(conn)[0]
+    # the listener spider-server.rb adds to forward this address to the GUI
+    forwarded = Queue.new
+    SonicPi::EngineConnection.client('127.0.0.1', @port, name: "forward")
+      .add_listener("/clockwork/clock/audio/channels.reply") { |args| forwarded << args }
+
+    rpc_thread = Thread.new { link.rpc("/clockwork/clock/audio/channels/get", expect: "/clockwork/clock/audio/channels.reply", timeout: 5) }
+    addr, args = read_packet(conn)
+    assert_equal "/clockwork/clock/audio/channels/get", addr
+    token = args.last
+    assert_kind_of Integer, token
+
+    gui_reply = [1, "0a0b", "Main", "feed", "Live"]
+    rpc_reply = [1, "1a1b", "Drums", "beef", "Bitwig", token]
+    enc = SonicPi::OSC::OscEncode.new(false)
+    [gui_reply, rpc_reply].each do |reply|
+      payload = enc.encode_single_message("/clockwork/clock/audio/channels.reply", reply)
+      conn.write([payload.bytesize].pack("N") + payload)
+    end
+
+    assert_equal [1, "1a1b", "Drums", "beef", "Bitwig"], Timeout.timeout(5) { rpc_thread.value }
+    assert_equal [gui_reply, rpc_reply], [Timeout.timeout(5) { forwarded.pop }, Timeout.timeout(5) { forwarded.pop }]
+    conn.close
+  end
+
   def test_every_reconnect_hook_runs_after_the_secret_is_presented_again
     client = SonicPi::EngineConnection.client('127.0.0.1', @port, name: 'c', connect_timeout: 5)
     ran = Queue.new
