@@ -64,8 +64,9 @@ members = ["licence", "lockdown"]
 exclude = ["fuzz", "external"]
 
 [patch.crates-io]
-# Clockwork's decoder rides a patched FLAC bundle (clockwork/rust/Cargo.toml).
+# Clockwork's decoder rides a patched FLAC bundle and a patched WAV and AIFF reader (clockwork/rust/Cargo.toml).
 symphonia-bundle-flac = { path = "../external/supersonic/clockwork/external/symphonia-bundle-flac" }
+symphonia-format-riff = { path = "../external/supersonic/clockwork/external/symphonia-format-riff" }
 # objc2 with each copy of the plugin in a process making its own Objective-C classes (external/README.md).
 objc2 = { path = "external/objc2" }
 
