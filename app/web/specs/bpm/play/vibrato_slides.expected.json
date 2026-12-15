@@ -1,0 +1,58 @@
+{
+  "events": [
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-blade",
+      "args": {
+        "note": 60.0,
+        "sustain": 2.0,
+        "vibrato_rate_slide": 1.0,
+        "vibrato_depth_slide": 0.5,
+        "release": 0.5
+      },
+      "now": false
+    },
+    {
+      "kind": "control",
+      "t": 0.5,
+      "beat": 1.0,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-blade",
+      "of": {
+        "t": 0.0,
+        "thread": "0.0"
+      },
+      "args": {
+        "vibrato_rate": 12,
+        "vibrato_rate_slide": 1.0,
+        "vibrato_depth": 0.5,
+        "vibrato_depth_slide": 0.5
+      }
+    }
+  ],
+  "errors": [
+
+  ],
+  "output": [
+
+  ],
+  "log": [
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "synth :blade, {note: 60.0, sustain: 2.0, vibrato_rate_slide: 1.0, vibrato_depth_slide: 0.5, release: 0.5}"
+    },
+    {
+      "t": 0.5,
+      "thread": "0.0",
+      "name": "",
+      "text": "control node 1004, {vibrato_rate: 12, vibrato_rate_slide: 1.0, vibrato_depth: 0.5, vibrato_depth_slide: 0.5}"
+    }
+  ]
+}

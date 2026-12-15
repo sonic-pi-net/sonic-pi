@@ -2093,9 +2093,11 @@ Also, note that audio in isn't yet supported on Raspberry Pi."
           :cutoff_slide_curve => 0,
 
           :vibrato_rate => 6,
+          :vibrato_rate_slide => 0,
           :vibrato_rate_slide_shape => 1,
           :vibrato_rate_slide_curve => 0,
           :vibrato_depth => 0.15,
+          :vibrato_depth_slide => 0,
           :vibrato_depth_slide_shape => 1,
           :vibrato_depth_slide_curve => 0,
           :vibrato_delay => 0.5,
@@ -2110,11 +2112,25 @@ Also, note that audio in isn't yet supported on Raspberry Pi."
             :validations => [v_greater_than_oet(:vibrato_rate, 0.0), v_less_than_oet(:vibrato_rate, 20.0)],
             :modulatable => true
           },
+          :vibrato_rate_slide =>
+          {
+            :doc => generic_slide_doc(:vibrato_rate),
+            :validations => [v_positive(:vibrato_rate_slide)],
+            :modulatable => true,
+            :bpm_scale => true
+          },
           :vibrato_depth =>
           {
             :doc => "Amount of variation around the central note. 1 is the sensible maximum (but you can go up to 5 if you want a special effect), 0 would mean no vibrato. Works well around 0.15 but you can experiment.",
             :validations => [v_greater_than_oet(:vibrato_depth, 0.0), v_less_than_oet(:vibrato_depth, 5.0)],
             :modulatable => true
+          },
+          :vibrato_depth_slide =>
+          {
+            :doc => generic_slide_doc(:vibrato_depth),
+            :validations => [v_positive(:vibrato_depth_slide)],
+            :modulatable => true,
+            :bpm_scale => true
           },
           :vibrato_delay =>
           {

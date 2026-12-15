@@ -4564,16 +4564,18 @@ SYNTHS = {
       cutoff_slide_shape: 1,
       cutoff_slide_curve: 0,
       vibrato_rate: 6,
+      vibrato_rate_slide: 0,
       vibrato_rate_slide_shape: 1,
       vibrato_rate_slide_curve: 0,
       vibrato_depth: 0.15,
+      vibrato_depth_slide: 0,
       vibrato_depth_slide_shape: 1,
       vibrato_depth_slide_curve: 0,
       vibrato_delay: 0.5,
       vibrato_onset: 0.1
     },
-    bpm_scale_args: [:note_slide, :amp_slide, :pan_slide, :attack, :decay, :sustain, :release, :cutoff_slide],
-    slide_args: [:note_slide, :amp_slide, :pan_slide, :cutoff_slide],
+    bpm_scale_args: [:note_slide, :amp_slide, :pan_slide, :attack, :decay, :sustain, :release, :cutoff_slide, :vibrato_rate_slide, :vibrato_depth_slide],
+    slide_args: [:note_slide, :amp_slide, :pan_slide, :cutoff_slide, :vibrato_rate_slide, :vibrato_depth_slide],
     rules: {
       note: [{
         kind: :positive,
@@ -4672,6 +4674,11 @@ SYNTHS = {
         max: 20.0,
         incl: true
       }],
+      vibrato_rate_slide: [{
+        kind: :positive,
+        min: 0,
+        incl: true
+      }],
       vibrato_depth: [{
         kind: :min,
         min: 0.0,
@@ -4679,6 +4686,11 @@ SYNTHS = {
       }, {
         kind: :max,
         max: 5.0,
+        incl: true
+      }],
+      vibrato_depth_slide: [{
+        kind: :positive,
+        min: 0,
         incl: true
       }],
       vibrato_delay: [{
