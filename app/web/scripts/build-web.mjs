@@ -32,7 +32,9 @@ execFileSync(process.execPath, [path.join(ROOT, "scripts/build-app.mjs")], { std
 if (OUT.startsWith(path.join(ROOT, "build") + path.sep)) fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 for (const f of ["app.js", "app.js.map", "app.css", "specs.html", "sonic_pi.js", "runtime.js", "live-core.js", "live-worker.js", "osc.js", "gui-stream.js", "examples.js", "manifest.webmanifest", "simple-keyboard.css"]) fs.copyFileSync(path.join(ROOT, "web", f), path.join(OUT, f));
-fs.cpSync(path.join(ROOT, "web/chunks"), path.join(OUT, "chunks"), { recursive: true });   // what app.js loads when first used (build-app.mjs)
+// what app.js loads when first used (build-app.mjs): the hologram's 3D is the home page's, which the plugin has not got
+const inPlugin = flagValue(process.argv, "--target") === "plugin";
+fs.cpSync(path.join(ROOT, "web/chunks"), path.join(OUT, "chunks"), { recursive: true, filter: (f) => !(inPlugin && path.basename(f).startsWith("holo-kit-")) });
 for (const d of ["data", "theme", "info", "fonts"]) {   // info: the About, Supporters and License pages (build-info.mjs); fonts: Hack, the code's
   const from = path.join(ROOT, "web", d);
   if (fs.existsSync(from)) fs.cpSync(from, path.join(OUT, d), { recursive: true });

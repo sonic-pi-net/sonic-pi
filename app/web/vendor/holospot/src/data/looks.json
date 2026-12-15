@@ -1,0 +1,287 @@
+{
+  "card": {
+    "title": "Holographic card",
+    "material": "prism",
+    "quality": "medium",
+    "surfaces": {
+      "prism": {
+        "values": {
+          "scene.orbitGlide": 0.56,
+          "scene.autoMotion": false,
+          "scene.background": "colour",
+          "scene.bgColor": "#ffffff",
+          "studio.panel.dir": {
+            "x": -0.64,
+            "y": 0.22
+          },
+          "studio.spotA.dir": {
+            "x": -0.6,
+            "y": 0.32
+          },
+          "studio.spotB.dir": {
+            "x": -0.26,
+            "y": -0.48
+          },
+          "studio.spotC.on": true,
+          "studio.spotC.dir": {
+            "x": -0.65,
+            "y": 0.47
+          },
+          "studio.ambient.rims": 1,
+          "studio.ambient.fill": 0.8,
+          "studio.ambient.scrim": 0.5,
+          "studio.ambient.cameraSide": 0.019,
+          "studio.ambient.cameraTexture": 0.85,
+          "studio.ambient.backdrop": 0.84,
+          "studio.ambient.rotation": -61,
+          "studio.flash.size": 11,
+          "studio.flash.distance": 0.33,
+          "grain.amount": 0.07,
+          "card.emboss": "lines",
+          "card.embossPitch": 0.26,
+          "card.border": "foil",
+          "card.edgeSilver": false,
+          "card.wear": 0,
+          "bump.strength": 0.31,
+          "bump.tiling": 2.5,
+          "motion.pose": {
+            "x": -25,
+            "y": -20.5
+          },
+          "prism.pitch": 1765,
+          "prism.pattern": "concentric",
+          "prism.nc": 1.56,
+          "prism.waviness": 0,
+          "prism.coatAlpha": 0.01,
+          "prism.orangePeel": 0,
+          "prism.seed": 291
+        },
+        "view": {
+          "az": 14.77,
+          "el": 14.33,
+          "zoom": 1,
+          "offset": [
+            0,
+            0,
+            0
+          ]
+        },
+        "pose": {
+          "rx": -20.5,
+          "ry": -25,
+          "rz": 0,
+          "flip": false
+        }
+      }
+    }
+  },
+  "object": {
+    "title": "3D object",
+    "material": "nebula",
+    "quality": "low",
+    "surfaces": {
+      "prism": {
+        "values": {
+          "scene.object": "model",
+          "scene.orbitGlide": 0.67,
+          "scene.autoMotion": false,
+          "dof.on": true,
+          "dof.fstop": "2.2",
+          "dof.focus": "point",
+          "dof.point": {
+            "x": 0.41,
+            "y": 0.178
+          },
+          "dof.pointZ": 0.175,
+          "dof.distance": 138,
+          "dof.offset": 1,
+          "dof.lens": 200,
+          "dof.blades": "5",
+          "dof.bladeCurve": 0.48,
+          "dof.bladeAngle": 6,
+          "dof.catsEye": 0.62,
+          "dof.rim": 0.24,
+          "dof.loca": 0.37,
+          "scene.background": "colour",
+          "scene.bgColor": "#ffffff",
+          "object.crumple": 0.28,
+          "object.seed": 999,
+          "studio.panel.dir": {
+            "x": 0.03,
+            "y": -0.07
+          },
+          "studio.spotA.dir": {
+            "x": -0.55,
+            "y": 1
+          },
+          "studio.spotA.size": 3.2,
+          "studio.spotA.radiance": 1440,
+          "studio.spotB.dir": {
+            "x": -0.4,
+            "y": 0.95
+          },
+          "studio.spotB.size": 2.2,
+          "studio.spotB.radiance": 1720,
+          "studio.spotB.distance": 1.85,
+          "studio.spotC.on": true,
+          "studio.spotC.dir": {
+            "x": 0.88,
+            "y": -0.53
+          },
+          "studio.spotC.size": 0.2,
+          "studio.spotC.radiance": 1300,
+          "studio.spotC.distance": 0.7,
+          "studio.ambient.rims": 0.9,
+          "studio.ambient.fill": 0.45,
+          "studio.ambient.scrim": 2,
+          "studio.ambient.cameraSide": 0.019,
+          "studio.ambient.cameraTexture": 0.5,
+          "studio.ambient.backdrop": 0.27,
+          "studio.ambient.rotation": 122,
+          "studio.flash.size": 7.5,
+          "studio.flash.distance": 0.33,
+          "display.ev": 0.8,
+          "display.glare": 0.075,
+          "grain.amount": 0.07,
+          "bump.strength": 1.35,
+          "motion.pose": {
+            "x": -27,
+            "y": 2.5
+          },
+          "prism.pitch": 1765,
+          "prism.pattern": "concentric",
+          "prism.nc": 1.56,
+          "prism.waviness": 0,
+          "prism.coatAlpha": 0.01,
+          "prism.orangePeel": 0,
+          "prism.seed": 291
+        },
+        "view": {
+          "az": 10.68,
+          "el": 13.82,
+          "zoom": 0.899,
+          "offset": [
+            -0.83,
+            5.99,
+            -1.43
+          ]
+        },
+        "pose": {
+          "rx": 2.5,
+          "ry": -27,
+          "rz": 0,
+          "flip": false
+        }
+      }
+    }
+  },
+  "cloth": {
+    "title": "Holo cloth",
+    "material": "emboss",
+    "quality": "medium",
+    "surfaces": {
+      "prism": {
+        "values": {
+          "scene.orbitGlide": 0.67,
+          "scene.autoMotion": false,
+          "dof.on": true,
+          "dof.fstop": "5.6",
+          "dof.focus": "point",
+          "dof.point": {
+            "x": -0.184,
+            "y": 0.555
+          },
+          "dof.pointZ": -0.067,
+          "dof.distance": 138,
+          "dof.offset": -3.5,
+          "dof.lens": 86,
+          "dof.blades": "5",
+          "dof.bladeCurve": 0.48,
+          "dof.bladeAngle": 6,
+          "dof.catsEye": 0.62,
+          "dof.rim": 0.24,
+          "dof.loca": 0.37,
+          "scene.background": "colour",
+          "scene.bgColor": "#ffffff",
+          "object.clothSmoothing": 0,
+          "object.clothShadow": 0.53,
+          "studio.panel.dir": {
+            "x": -0.39,
+            "y": -0.37
+          },
+          "studio.panel.width": 22,
+          "studio.panel.length": 8,
+          "studio.panel.radiance": 6,
+          "studio.panel.distance": 0.45,
+          "studio.spotA.dir": {
+            "x": -0.64,
+            "y": 0.25
+          },
+          "studio.spotA.size": 2.7,
+          "studio.spotA.radiance": 1560,
+          "studio.spotA.distance": 0.85,
+          "studio.spotB.dir": {
+            "x": -0.4,
+            "y": 0.95
+          },
+          "studio.spotB.size": 0.2,
+          "studio.spotB.radiance": 1720,
+          "studio.spotB.distance": 1.85,
+          "studio.spotC.on": true,
+          "studio.spotC.dir": {
+            "x": 0.88,
+            "y": -0.53
+          },
+          "studio.spotC.size": 0.2,
+          "studio.spotC.radiance": 2800,
+          "studio.spotC.distance": 0.7,
+          "studio.ambient.rims": 0.9,
+          "studio.ambient.fill": 0.45,
+          "studio.ambient.scrim": 0.35,
+          "studio.ambient.cameraSide": 0.019,
+          "studio.ambient.cameraTexture": 0.5,
+          "studio.ambient.backdrop": 0.27,
+          "studio.ambient.rotation": -28,
+          "studio.flash.size": 7.5,
+          "studio.flash.distance": 0.33,
+          "display.ev": 0.8,
+          "display.glare": 0.075,
+          "grain.amount": 0.07,
+          "bump.strength": 1.35,
+          "motion.pose": {
+            "x": 6,
+            "y": -0.5
+          },
+          "prism.pitch": 1350,
+          "prism.grooveAngle": 86,
+          "prism.pattern": "concentric",
+          "prism.depth": 177,
+          "prism.fan": 15.7,
+          "prism.sigTheta": 2.35,
+          "prism.sigPitch": 2,
+          "prism.nc": 1.56,
+          "prism.waviness": 0,
+          "prism.coatAlpha": 0.01,
+          "prism.orangePeel": 0,
+          "prism.seed": 291
+        },
+        "view": {
+          "az": 13.3,
+          "el": -7.65,
+          "zoom": 0.7543,
+          "offset": [
+            -1.77,
+            3.43,
+            2.97
+          ]
+        },
+        "pose": {
+          "rx": -0.5,
+          "ry": 6,
+          "rz": 0,
+          "flip": false
+        }
+      }
+    }
+  }
+}

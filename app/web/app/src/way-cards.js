@@ -8,15 +8,18 @@
 // tick is an even step, then still. The timings are the code's own (each line's data-hit and data-sleep, home.html), at
 // BPM; a line with data-on sounds only on the rounds whose step in it is a 1, as `on: kick.tick` does. A ring the code
 // ticks through (its elements marked data-step) has the editor's light on an element (look-fade.js), one on at each
-// round. With Reduce motion (main.js, body.reduce-motion) it stays still. The Web's and the App's cards have no code:
+// round; and the loop's scope shows what its sounds would be (card-scope.js). With Reduce motion (main.js, body.reduce-motion) it stays still. The Web's and the App's cards have no code:
 // only their edge is drawn here.
 import { flashCore, litShapes, LINE_REF } from "./flash-fade.js";
-import { LOOK_TRAIL, lookFadeIn, newLookPatch, placeLookPatch } from "./look-fade.js";
+import { cardScope } from "./card-scope.js";
+import { mountHoloBar } from "./holo-bar.js";
+import { LOOK_TRAIL, lookFadeIn, newLookPatch } from "./look-fade.js";
 
 // flash-fade.js's (DASH_STEP, DASH_MS, DASH_PERIOD, REST), in px on a line of LINE_REF: a shape's own are these times its k
 const STEP = 5, TICK_MS = 80, PERIOD = 20, REST = 0.5;
 const CUT = 14;                         // px: the card's two cut corners (site.css .wc-face --cut)
 const BPM = 60;
+const MOST = 0.6;                       // how much of a card is on screen for its code to run, where there is no mouse
 const AHEAD = 100;                      // ms: how far ahead the moments are put on the page's timeline
 const NS = "http://www.w3.org/2000/svg";
 const shapesOf = flashCore({ still: () => false, fadeMs: () => 0, litLines: null });   // its shapes' elements alone (shapeEl, drop)
@@ -54,7 +57,7 @@ function wayCard(card) {
   const hits = [];
   let beats = 0;
   for (const l of lines) {
-    if (l.hasAttribute("data-hit")) hits.push({ line: n(l), beat: beats, on: l.dataset.on ? [...l.dataset.on].map(Number) : null });
+    if (l.hasAttribute("data-hit")) hits.push({ line: n(l), beat: beats, voice: l.dataset.voice, on: l.dataset.on ? [...l.dataset.on].map(Number) : null });
     beats += Number(l.dataset.sleep) || 0;
   }
   const round = beats || 1;
@@ -66,8 +69,10 @@ function wayCard(card) {
     for (let j = m; j < lines.length; j++) if (inOf(lines[j]) === at) return lines[j].textContent.trim() === "end" ? j + 1 : 0;
     return 0;
   };
+  const scope = lines.length ? cardScope() : null;
   let shapes = new Map(), k = 1;   // line -> its shape's <svg>
-  const steps = [...card.querySelectorAll("[data-step]")], lights = steps.map(newLookPatch);   // the ring's elements, and each one's light
+  // the ring's elements, each with its light in it (site.css), so it is on it however the window is turned or its letters come out
+  const lights = [...card.querySelectorAll("[data-step]")].map((s) => s.appendChild(newLookPatch()));
 
   const draw = () => {
     const { width: w, height: h } = card.getBoundingClientRect(), c = CUT;   // to the fraction of a pixel: a thin edge shows it
@@ -85,12 +90,6 @@ function wayCard(card) {
     };
     if (!lines.length) return;   // no code
     k = lines[0].offsetHeight / LINE_REF;
-    const frame = art.getBoundingClientRect();
-    steps.forEach((s, i) => {   // to the fraction of a pixel: a light a pixel off its number shows
-      const r = s.getBoundingClientRect();
-      placeLookPatch(lights[i], { left: r.left - frame.left, top: r.top - frame.top, width: r.width, height: r.height });
-      if (!lights[i].parentNode) layer.append(lights[i]);
-    });
     const kept = new Map([...shapes].map(([m, el]) => [m, el.sp_at ?? 0]));
     for (const el of shapes.values()) { shapesOf.drop(el); el.remove(); }
     shapes = new Map();
@@ -104,7 +103,7 @@ function wayCard(card) {
       layer.append(el);
       shapes.set(sh.line, el);
     }
-    // the loop's line, the editor's (alive-lines.js), from its do to the window's edge: still, as nothing sounds
+    // the loop's scope, from its do to the window's edge: a line while the code is still
     const loop = lit.find((m) => byOf(m) === "block"), o = loop && shapes.get(loop);
     layer.querySelector(".wc-alive")?.remove();
     if (o) {
@@ -112,7 +111,8 @@ function wayCard(card) {
       const line = document.createElement("span");
       line.className = "wc-alive";
       Object.assign(line.style, { left: `${x}px`, top: `${y}px` });
-      layer.append(line);
+      Object.assign(scope.el.style, { left: `${x}px`, top: `${r.top}px`, width: `calc(100% - ${x + 8}px)`, height: `${r.boxes[0].height}px` });
+      layer.append(line, scope.el);
     }
   };
   new ResizeObserver(draw).observe(card);
@@ -132,20 +132,25 @@ function wayCard(card) {
     /** The i-th sound of round `r`, at `at`: its line's dashes tick, if it sounds on that round. */
     hit(i, at, r) {
       const h = hits[i], el = shapes.get(h.line);
-      if (el && (!h.on || h.on[r % h.on.length])) tick(el, k, at);
+      if (h.on && !h.on[r % h.on.length]) return;
+      if (el) tick(el, k, at);
+      scope.hit(h.voice, at);
     },
+    /** Its code begins to run, or stops. */
+    run(on) { scope?.run(on); },
   };
 }
 
 /**
- * A card's code running while a mouse is over the card, or the keyboard's focus is on it, from its first round each time;
- * still otherwise, and wherever there is no mouse.
+ * A card's code running while a mouse is over the card, or the keyboard's focus is on it, or, where there is no mouse,
+ * while most of it is on screen; from its first round each time, and still otherwise.
  */
 function runWhilePointedAt(el, card) {
   if (!card.moments.length) return;   // no code
   const beat = 60000 / BPM;
   const still = () => document.body.classList.contains("reduce-motion") || matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let pointed = false, focused = false, timer = 0, start = 0, r = 0, i = 0;   // the next moment: its round, and its sound in that round
+  const noMouse = matchMedia("(hover: none)");
+  let pointed = false, focused = false, seen = false, timer = 0, start = 0, r = 0, i = 0;   // the next moment: its round, and its sound in that round
   const pass = () => {
     const now = performance.now();
     for (;;) {
@@ -160,10 +165,11 @@ function runWhilePointedAt(el, card) {
     timer = setTimeout(pass, AHEAD / 2);
   };
   const set = () => {
-    const on = (pointed || focused) && !document.hidden && !still();
+    const on = (pointed || focused || (seen && noMouse.matches)) && !document.hidden && !still();
     if (on === (timer !== 0)) return;
     clearTimeout(timer);
     timer = r = i = 0;
+    card.run(on);
     if (on) { start = performance.now(); pass(); }
   };
   el.addEventListener("pointerenter", (e) => { pointed = e.pointerType !== "touch"; set(); });
@@ -171,10 +177,12 @@ function runWhilePointedAt(el, card) {
   el.addEventListener("focus", () => { focused = el.matches(":focus-visible"); set(); });
   el.addEventListener("blur", () => { focused = false; set(); });
   document.addEventListener("visibilitychange", set);
+  new IntersectionObserver((all) => { seen = all.at(-1).intersectionRatio >= MOST; set(); }, { threshold: MOST }).observe(el);
 }
 
 /** The cards in `host` (home.html .way-cards), drawn. */
 export function mountWayCards(host) {
   for (const el of host.querySelectorAll(".way-card")) runWhilePointedAt(el, wayCard(el));
+  for (const c of host.querySelectorAll(".wc-foil")) mountHoloBar(c.closest(".way-card"), c);
   host.classList.add("wc-drawn");
 }

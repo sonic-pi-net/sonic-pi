@@ -564,5 +564,52 @@
         "file": "app/licence-page/licences/bravura-OFL.txt"
       }
     ]
+  },
+  {
+    "part": "web",
+    "name": "three.js",
+    "version": "0.187.0",
+    "licence": "MIT",
+    "copies": [
+      "web"
+    ],
+    "texts": [
+      {
+        "id": "MIT",
+        "file": "app/web/node_modules/three/LICENSE"
+      }
+    ]
+  },
+  {
+    "part": "web",
+    "name": "holospot",
+    "version": "0.1.0",
+    "licence": "MIT",
+    "copies": [
+      "web"
+    ],
+    "texts": [
+      {
+        "id": "MIT",
+        "file": "app/web/vendor/holospot/LICENSE"
+      }
+    ]
+  },
+  {
+    "part": "web",
+    "name": "Linearly Transformed Cosines",
+    "licence": "BSD 2-Clause, asking for a reference to the paper",
+    "copies": [
+      "web"
+    ],
+    "copyright": [
+      "Copyright (c) 2017, Eric Heitz, Jonathan Dupuy, Stephen Hill and David Neubelt."
+    ],
+    "texts": [
+      {
+        "id": "LTC",
+        "file": "app/web/vendor/holospot/LICENSE-ltc"
+      }
+    ]
   }
 ]

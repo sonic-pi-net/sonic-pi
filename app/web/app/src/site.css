@@ -188,7 +188,7 @@
 .way-card { --c: var(--HighlightedBackground); --on: var(--onAccent, var(--Background)); --mark: var(--c); --tall: 186px; position: relative; display: block; min-width: 0; font-size: var(--t-ui); color: var(--Foreground); text-decoration: none; }
 .way-card[data-way="app"] { --c: var(--KeywordForeground); --on: var(--onKeyword, var(--Background)); --mark: var(--keywordOnTint, var(--c)); }
 .way-card[data-way="plugin"] { --c: var(--NumberForeground); --on: var(--onNumber, var(--Background)); }
-@media (hover: hover) { .way-card:hover { color: var(--Foreground); } }   /* not the links' colour on hover: the card's edge and tint say it */
+.way-card:hover { color: var(--Foreground); }   /* not the links' colour on hover, nor on a phone once touched: the card's edge and tint say it */
 .way-card:focus-visible { outline: none; }
 /* and it comes up a little, at once. What is drawn moves, not the link itself, which would slip out from under a pointer
    at its foot, drop back, and come up again */
@@ -219,10 +219,10 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
 .wc-cost { flex: none; color: var(--mark); font: 700 var(--t-lead)/1 var(--prose-font); }
 /* the Plugin's code, in a window: the window's bar along its top with its name, and under it the pane, its code in the
    editor's colours on the page's ground, its lit lines drawn by the editor's own code in a layer under it (way-cards.js;
-   style.css .sp-flash-wash). The window's border is its own ground, 2px of it left showing round the bar and the pane,
+   style.css .sp-flash-wash). The window's border is its own ground, 1px of it left showing round the bar and the pane,
    which are cut at the same corners (--corner, the cut less what the border takes of it, so the border is as thick on
-   the slants). White on a dark page; on a light one, where the pane is white, the words' grey */
-.wc-art { --cut: 8px; --corner: 6.8px; position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: 2px; background: light-dark(var(--Foreground), #fff); color: var(--DefaultForeground, var(--Foreground)); font: var(--t-label)/1.75 var(--code-font); clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
+   the slants). A dark grey, on a dark page and on a light one */
+.wc-art { --cut: 8px; --corner: 7.4px; position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: 1px; background: light-dark(var(--Foreground), color-mix(in srgb, var(--Foreground) 28%, var(--Background))); color: var(--DefaultForeground, var(--Foreground)); font: var(--t-label)/1.75 var(--code-font); clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
 .wc-code { position: relative; display: block; white-space: pre; }
 .wc-line { display: block; width: max-content; margin-left: calc(var(--in, 0) * 2ch); }   /* indented as the editor indents it: a margin, so a lit line is outlined round its code and not its indent */
 .t-f { color: var(--DefaultForeground, var(--Foreground)); }
@@ -230,11 +230,25 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
 .t-n { color: var(--NumberForeground); }
 .t-k { color: var(--KeywordForeground); }
 .wc-lit { position: absolute; inset: 0; pointer-events: none; }
-/* a live loop's line, from its do on, as the editor draws one (alive-lines.js): still, as nothing sounds */
-.wc-alive { position: absolute; right: 8px; height: 2px; margin-top: -1px; background: var(--KeywordForeground); }
-.wc-bar { clip-path: polygon(0 0, calc(100% - var(--corner)) 0, 100% var(--corner), 100% 100%, 0 100%); flex: none; display: flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; background: color-mix(in srgb, var(--Foreground) 13%, var(--Background)); color: var(--softForeground); font: 600 var(--t-label)/1 var(--prose-font); }
-.wc-bar i { width: 7px; height: 7px; background: color-mix(in srgb, var(--Foreground) 32%, var(--Background)); }
-.wc-bar span { flex: 1; margin-right: 30px; text-align: center; }   /* centred on the window, not on the room the buttons leave */
+/* the light on a ring's element (way-cards.js), under its number and as far past it as the editor's is (look-fade.js ROOM_X, ROOM_Y) */
+.wc-line [data-step] { position: relative; z-index: 0; }
+.wc-line .sp-look { inset: -0.21em -0.13em; z-index: -1; }
+/* a live loop's scope, from its do on: a line while its code is still, and the editor's own once it runs (card-scope.js) */
+.wc-alive { position: absolute; right: 8px; height: 2px; margin-top: -1px; background: var(--KeywordForeground); transition: opacity 0.25s; }
+.wc-scope { position: absolute; opacity: 0; transition: opacity 0.25s; }
+.wc-scope.on { opacity: 1; }
+.wc-lit:has(.wc-scope.on) .wc-alive { opacity: 0; }
+.wc-bar { position: relative; clip-path: polygon(0 0, calc(100% - var(--corner)) 0, 100% var(--corner), 100% 100%, 0 100%); flex: none; display: flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; background: color-mix(in srgb, var(--Foreground) 13%, var(--Background)); color: var(--softForeground); font: 600 var(--t-label)/1 var(--prose-font); }
+.wc-bar i { position: relative; width: 7px; height: 7px; background: color-mix(in srgb, var(--Foreground) 32%, var(--Background)); }
+/* a hologram on it (holo-bar.js), once it is drawn, with the window's buttons and its name embossed in it in their place */
+.wc-foil { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.4s; }
+.wc-foil.on { opacity: 1; }
+.wc-foil.on ~ :not(.wc-foil) { opacity: 0; }
+/* with it, the window can be taken hold of and turned: sideways by a finger, whose other way scrolls the page */
+.way-card:has(.wc-foil.on) { user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
+.wc-art:has(.wc-foil.on) { cursor: grab; touch-action: pan-y; }
+.way-card.held, .way-card.held * { cursor: grabbing; }
+.wc-bar span { position: relative; margin: 0 auto; left: -14.5px; font-size: 14.5px; font-weight: 700; letter-spacing: 0.9px; }   /* centred on the window, not on the room the buttons leave */
 .wc-pane { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; container-type: inline-size; background: var(--Background); clip-path: polygon(0 0, 100% 0, 100% 100%, var(--corner) 100%, 0 calc(100% - var(--corner))); }
 /* the code's letters shrink with the window, so all of it fits whatever room the card leaves it: the room inside its
    margins, over its longest line (the Plugin's midi, 19.8em, and its lit outline) with a tenth spare (23em), and over its
@@ -270,7 +284,7 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
    what this card holds, less the padding and half the gap between those two */
 .way-card[data-way="plugin"] .wc-face { grid-template-columns: minmax(0, 1fr) calc(50% - var(--pad) - var(--gap) / 2); grid-template-rows: auto auto 1fr auto; column-gap: 34px; }
 .way-card[data-way="plugin"] .wc-face > * { grid-column: 2; }
-.way-card[data-way="plugin"] .wc-art { --room: calc(var(--tall) - 2 * var(--pad) - 26px); grid-column: 1; grid-row: 1 / -1; }   /* less the card's padding, the window's border and its bar */
+.way-card[data-way="plugin"] .wc-art { --room: calc(var(--tall) - 2 * var(--pad) - 28px); grid-column: 1; grid-row: 1 / -1; }   /* less the card's padding, the window's border and its bar */
 @container hero (max-width: 899.98px) {
   .way-cards { --gap: 20px; --pad: 20px; }
   .way-card[data-way="plugin"] { --tall: 274px; }
@@ -289,7 +303,7 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
   .way-card[data-way="plugin"] { --tall: 0px; }
   .way-card[data-way="plugin"] .wc-face { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .way-card[data-way="plugin"] .wc-face > * { grid-column: 1; }
-  .way-card[data-way="plugin"] .wc-art { --room: 194px; grid-row: 3; height: 220px; }
+  .way-card[data-way="plugin"] .wc-art { --room: 196px; grid-row: 3; height: 224px; }
   .wc-go { padding-block: 13px; }
   .wc-face .plugin-formats { gap: 8px 10px; font-size: var(--t-small); }
 }

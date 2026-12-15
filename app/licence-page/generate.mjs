@@ -23,7 +23,7 @@
 //   build. The documents are written from the lists and lockfiles alone, so this needs no build, but it does need the
 //   submodules, `npm ci` in app/web and app/external/supersonic, and cargo (which fetches the crates).
 // - The desktop app's GUI, Ruby server and aubio_onset have no SBOM yet. components.json, beside this file, lists
-//   their components by hand, and the one component of the web app that no list has.
+//   their components by hand, and the components of the web app that no list has.
 //
 // LICENSE.md holds a pair of markers for each section, <!-- generated:NAME --> and <!-- /generated:NAME -->. The
 // headings and the prose around them are written by hand. NAME is a part of Sonic Pi (PARTS below) or "texts".
@@ -110,14 +110,14 @@ const NAMES = {
   "EPL-2.0": "Eclipse Public License 2.0", "CC0-1.0": "CC0 1.0 Universal", "BSL-1.0": "Boost Software License 1.0",
   Hack: "Hack: MIT License and Bitstream Vera License", Rouge: "Rouge: MIT License and BSD 2-Clause License",
   libgit2: "libgit2: GNU GPL v2 with a linking exception, and the licences of the code it bundles",
-  "OFL-1.1": "SIL Open Font License 1.1",
+  "OFL-1.1": "SIL Open Font License 1.1", LTC: "Linearly Transformed Cosines: BSD 2-Clause License with a reference to the paper",
 };
 // The order of the texts on the page. A licence that is not here comes after these, by name.
 const ORDER = ["GPL-3.0", "LGPL-3.0", "LGPL-2.1", "MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "MPL-2.0",
-  "BSD-3-Clause", "BSD-2-Clause", "ISC", "Unicode-3.0", "Zlib", "Ruby", "Scintilla", "EPL-2.0", "Hack", "OFL-1.1", "Rouge", "libgit2"];
+  "BSD-3-Clause", "BSD-2-Clause", "ISC", "Unicode-3.0", "Zlib", "Ruby", "Scintilla", "EPL-2.0", "Hack", "OFL-1.1", "Rouge", "libgit2", "LTC"];
 // Texts shown whole. Any other text is shown without the copyright lines above its terms, since several components
 // share it and each component's lines are in its entry.
-const WHOLE = new Set(["GPL-3.0", "LGPL-3.0", "LGPL-2.1", "MPL-2.0", "EPL-2.0", "Hack", "OFL-1.1", "Rouge", "libgit2"]);
+const WHOLE = new Set(["GPL-3.0", "LGPL-3.0", "LGPL-2.1", "MPL-2.0", "EPL-2.0", "Hack", "OFL-1.1", "Rouge", "libgit2", "LTC"]);
 // A dedication to the public domain, which asks for no notice: the entry names it and the page has no text for it.
 const NO_TEXT = new Set(["CC0-1.0"]);
 

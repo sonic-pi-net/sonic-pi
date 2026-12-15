@@ -43,6 +43,15 @@ const externals = {
   },
 };
 
+// The hologram's shaders (vendor/holospot) go into the bundle as text: without their comments.
+const shaders = {
+  name: "shaders",
+  setup(build) {
+    const bare = (s) => s.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, "").replace(/^[ \t]+|[ \t]+$/gm, "").replace(/\n{2,}/g, "\n");
+    build.onLoad({ filter: /\.(glsl|vert|frag)$/ }, (args) => ({ contents: bare(fs.readFileSync(args.path, "utf8")), loader: "text" }));
+  },
+};
+
 fs.rmSync(path.join(WEB, "chunks"), { recursive: true, force: true });   // the last build's: their names change with their contents
 
 const options = {
@@ -51,7 +60,7 @@ const options = {
   format: "esm",
   target: "es2022",
   // app.js and app.css, and beside them in chunks/ what the app loads only when it is first used (the code keyboard,
-  // the QR codes): named for their contents, so a server can keep them for good (package-web.mjs's nginx lines)
+  // the QR codes, the hologram's 3D): named for their contents, so a server can keep them for good (package-web.mjs's nginx lines)
   outdir: WEB,
   entryNames: "app",
   chunkNames: "chunks/[name]-[hash]",
@@ -62,7 +71,7 @@ const options = {
   // ... and Sonic Pi's mark, from native's square logo as the site's pages have it (lib/site/logo.mjs), for the
   // plugin's licence screen (licence.js)
   define: { __SONIC_PI_VERSIONS__: JSON.stringify(pageVersions(ROOT)), __SONIC_PI_LOGO__: JSON.stringify(logo(path.resolve(process.env.NATIVE_DIR || path.join(ROOT, "../.."), "app/gui/images/logo-square.svg"))?.punched ?? "") },
-  plugins: [externals, { name: "static", setup(b) { b.onEnd(async (r) => { if (!r.errors.length) { await copyStatic(); console.log("built web/app.js, web/app.css"); } }); } }],
+  plugins: [externals, shaders, { name: "static", setup(b) { b.onEnd(async (r) => { if (!r.errors.length) { await copyStatic(); console.log("built web/app.js, web/app.css"); } }); } }],
 };
 
 if (process.argv.includes("--watch")) {

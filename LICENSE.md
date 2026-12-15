@@ -279,12 +279,15 @@ Sonic Pi includes the components below.
 - **&#64;marijn/find-cluster-break** 1.0.4 · [MIT](#t-mit)<br>Copyright (C) 2024 by Marijn Haverbeke &lt;marijn&#64;haverbeke.berlin&gt;
 - **Bravura** 1.482 · [OFL-1.1](#t-ofl-1-1)<br>Copyright © 2026, Steinberg Media Technologies GmbH (http://www.steinberg.net/), with Reserved Font Name "Bravura".
 - **crelt** 1.0.7 · [MIT](#t-mit)<br>Copyright (C) 2020 by Marijn Haverbeke &lt;marijn&#64;haverbeke.berlin&gt;
+- **holospot** 0.1.0 · [MIT](#t-mit) · web app<br>Copyright (c) 2026 Dmitry Kurash
+- **Linearly Transformed Cosines** · [BSD 2-Clause, asking for a reference to the paper](#t-ltc) · web app<br>Copyright (c) 2017, Eric Heitz, Jonathan Dupuy, Stephen Hill and David Neubelt.
 - **mruby** c363c04 · [MIT](#t-mit) and [BSD-2-Clause](#t-bsd-2-clause-2)<br>Copyright (c) 2010- mruby developers
 - **mruby-compiler2** · [MIT](#t-mit)<br>Copyright (c) HASUMI Hitoshi 2024
 - **prism** 2.1.0 · [MIT](#t-mit)<br>Copyright 2022-present, Ruby developers
 - **QR Code generator** 1.8.0 · [MIT](#t-mit)<br>Copyright (c) Project Nayuki. (MIT License)
 - **simple-keyboard** 3.8.132 · [MIT](#t-mit)<br>Copyright (c) 2019 Francisco Hodge and project contributors.
 - **style-mod** 4.1.3 · [MIT](#t-mit)<br>Copyright (C) 2018 by Marijn Haverbeke &lt;marijn&#64;haverbeke.berlin&gt; and others
+- **three.js** 0.187.0 · [MIT](#t-mit) · web app<br>Copyright © 2010-2026 three.js authors
 - **w3c-keyname** 2.2.8 · [MIT](#t-mit)<br>Copyright (C) 2016 by Marijn Haverbeke &lt;marijn&#64;haverbeke.berlin&gt; and others
 - **zlib** v1.3.1 · [Zlib](#t-zlib-2)<br>(C) 1995-2022 Jean-loup Gailly and Mark Adler
 - **zstd** 1.5.7 · [BSD-3-Clause](#t-bsd-3-clause-7)<br>Copyright (c) Meta Platforms, Inc. and affiliates. All rights reserved.
@@ -7165,6 +7168,46 @@ NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
+~~~~
+
+</details>
+
+### <a id="t-ltc" name="t-ltc"></a>Linearly Transformed Cosines: BSD 2-Clause License with a reference to the paper
+
+<details markdown="1"><summary>31 lines</summary>
+
+~~~~
+Copyright (c) 2017, Eric Heitz, Jonathan Dupuy, Stephen Hill and David Neubelt.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* If you use (or adapt) the source code in your own work, please include a 
+  reference to the paper:
+
+  Real-Time Polygonal-Light Shading with Linearly Transformed Cosines.
+  Eric Heitz, Jonathan Dupuy, Stephen Hill and David Neubelt.
+  ACM Transactions on Graphics (Proceedings of ACM SIGGRAPH 2016) 35(4), 2016.
+  Project page: https://eheitzresearch.wordpress.com/415-2/
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~~
 
 </details>

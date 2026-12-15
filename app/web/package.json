@@ -19,7 +19,8 @@
     "esbuild": "^0.28.2",
     "jsqr": "^1.4.0",
     "marked": "^15.0.12",
-    "playwright": "^1.62.1"
+    "playwright": "^1.62.1",
+    "three": "0.187.0"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.3",
