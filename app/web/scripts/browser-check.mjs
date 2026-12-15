@@ -962,6 +962,14 @@ const layoutChecks = async (browser) => {
       const counted = await pg.evaluate(`(${quietHeads})()`);
       check("a live loop that plays the same each time round keeps one block in the log, its header counting the times round",
         counted.length === 1 && Number(/×(\d+)/.exec(counted[0])?.[1] ?? 0) >= 3, JSON.stringify(counted));
+      // and the run's "=> Starting run N" is above its first lines, though the run's number comes back after the runtime
+      // has started it, and what it played first can be in the log by then (main.js announceRun)
+      const order = await pg.evaluate(() => {
+        const said = [...document.getElementById("log").shadowRoot.querySelectorAll(".log-head, .log-info")].map((n) => n.textContent);
+        const run = /^=> Starting run (\d+)$/.exec(said.findLast((t) => t.startsWith("=> Starting run")) ?? "")?.[1];
+        return { run, info: said.indexOf(`=> Starting run ${run}`), head: said.findIndex((t) => t.startsWith(`{run: ${run},`)), said: said.slice(0, 3) };
+      });
+      check("a run's \"=> Starting run\" line is above its first lines in the log", order.run != null && order.info >= 0 && order.head > order.info, JSON.stringify(order));
       // and "off" once silent for a while after the stop, on a timer of the page's own (loopscope.js SILENT_HOLD_MS):
       // that it comes is checked here, not how long it takes
       await tap(pg, "#btn-stop");

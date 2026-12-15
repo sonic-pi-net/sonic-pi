@@ -1004,9 +1004,10 @@ async function run() {
   if (editorPrefs.autoIndent) editor.command("Align");
   if (!motionPrefs.reduce) { if (flashPrefs.run) editor.flash({ edges: flashPrefs.style === "clockwork" }); flashRunButton(); }   // Flash code on run (the Run button's own flash stays: it says the press was taken)
   announce("Run started", false, Announcement.Transport);
+  const from = logEnd();   // the run's lines come after this
   const job = await play(editor.getCode(), { buffer: editor.active });
   if (job != null && audioRestarted) { audioRestarted = false; setEngineStatus("running"); }
-  if (job != null) logInfo(`Starting run ${job}`);
+  if (job != null) announceRun(job, from);
   logs.add("Runtime", job != null ? `run ${job} started from buffer ${editor.active}` : `a run from buffer ${editor.active} did not start`);
 }
 
@@ -1169,7 +1170,7 @@ const clearPane = (box) => { const p = paneOf(box); p.rows.length = 0; p.pending
 const fmtTime = (t) => { const x = Math.round(t * 10000) / 10000; return Number.isInteger(x) ? x.toFixed(1) : String(x); };
 // What comes next in the log stands apart from what came before (a run started or stopped, an error): what was being
 // gathered goes in first, and the next line has a header of its own. A block before it still counts its repeats
-// (putBlock): they are its run's, and a run's first lines come before its "Starting run".
+// (putBlock): they are its run's.
 const breakLog = () => { putBlock(); lastHead = ""; lastLine = null; lastBlock = null; };
 // The log emptied (its Clear, a Run with Clear log on run): what was being gathered for it goes too
 const clearLog = () => { block = null; clearPane(logBox); breakLog(); repeats.clear(); };
@@ -1299,13 +1300,43 @@ function putBlock() {
 function log(r) { gather(r, false); }
 function output(r) { gather(r, true); }
 
+const infoEntry = (text) => ({ make: () => {
+  const line = el("div", "log-info");
+  line.appendChild(el("span", "", `=> ${text}`));
+  return line;
+} });
 function logInfo(text) {
   breakLog();
-  append(logBox, { make: () => {
-    const line = el("div", "log-info");
-    line.appendChild(el("span", "", `=> ${text}`));
-    return line;
-  } });
+  append(logBox, infoEntry(text));
+}
+
+// The log's last entry, drawn or still to be, or null for none: where what comes next begins
+const logEnd = () => { const p = paneOf(logBox); return p.pending.at(-1) ?? p.rows.at(-1) ?? null; };
+
+// "=> Starting run N", above the run's first header. The run's number comes back once the runtime has started it,
+// and what it played first can be in the log by then: still to be drawn (pending), or drawn. Drawn, the line goes in
+// above that header's node, and into the window there (drawPane keeps the window a run of the buffer's lines), with
+// none of the lines around it put in again. With nothing of the run's in the log yet, it goes at the end, as any.
+// Looked for after `from`, the log's end as the run began: a run before it with the same number (a session started
+// again counts from 0) is not this one.
+function announceRun(job, from) {
+  putBlock();
+  const p = paneOf(logBox), info = infoEntry(`Starting run ${job}`), ofRun = (e) => e.job === job;
+  const inPending = from ? p.pending.indexOf(from) : -1;
+  const rowsFrom = inPending >= 0 ? p.rows.length : from ? p.rows.indexOf(from) + 1 : 0;
+  const atRows = p.rows.findIndex((e, i) => i >= rowsFrom && ofRun(e));
+  if (atRows >= 0) {
+    const first = p.rows[atRows];
+    p.rows.splice(atRows, 0, info);
+    if (atRows < p.first) p.first++;
+    const shownAt = p.shown.indexOf(first);
+    if (first.node && shownAt >= 0) { first.node.before((info.node = info.make())); p.shown.splice(shownAt, 0, info); }
+    drawPane(logBox, p);
+    return;
+  }
+  const atPending = p.pending.findIndex((e, i) => i > inPending && ofRun(e));
+  if (atPending >= 0) return void p.pending.splice(atPending, 0, info);
+  logInfo(`Starting run ${job}`);
 }
 
 // A cue as native lists it: its path, then its data ([] for none)
