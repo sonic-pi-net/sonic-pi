@@ -180,7 +180,7 @@ module SonicPi
         p = 0
         d = 0
         b = 0
-        m = 60
+        m = :link   # from outside the code: the session's clock (Runtime#__register_outside_cue)
         @register_cue_event_lambda.call(Time.now, p, @scsynth_thread_id, d, b, m, address, args) if address == "/clockwork/statechange" || address == "/clockwork/setup"
       end
 

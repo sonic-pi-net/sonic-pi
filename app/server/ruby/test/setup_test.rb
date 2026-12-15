@@ -96,6 +96,7 @@ module SonicPi
       @msg_queue = Queue.new
       __set_default_user_thread_locals!
       @system_init_thread_id = ThreadId.new(-1)
+      @system_cue_stamper = CueStamper.new
 
       @settings = Config::Settings.new("/bogus/path/to/default/to/empty/settings.txt")
       @version = Version.new(0, 0, 0, "test")

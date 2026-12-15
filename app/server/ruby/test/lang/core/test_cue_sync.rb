@@ -106,5 +106,20 @@ module SonicPi
       end
     end
 
+    # A cue from outside the code (an OSC message, a MIDI note) has no
+    # thread, so no tempo of its own: it carries the session's clock, as a
+    # cue from a thread at the default does. sync_bpm on one puts the thread
+    # on that clock, here from a tempo of its own.
+    def test_sync_bpm_on_a_cue_from_outside_puts_the_thread_on_the_session_clock
+      state = {}
+      @lang.run do
+        use_bpm 90
+        __register_outside_cue("/midi:keys:1/note_on", [60, 100])
+        sync_bpm "/midi:keys:1/note_on"
+        state[:mode] = current_bpm_mode
+      end
+      assert_equal(:link, state[:mode])
+    end
+
   end
 end

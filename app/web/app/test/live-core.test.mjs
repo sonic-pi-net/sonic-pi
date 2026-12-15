@@ -572,6 +572,23 @@ test("a thread woken by a cue from outside sleeps and plays on", { skip, timeout
   assert.ok(Math.abs(beeps[1] - beeps[0] - 0.25) < 1e-3 && Math.abs(beeps[2] - beeps[1] - 0.25) < 1e-3, `a quarter of a second apart: ${beeps.join(", ")}`);
 });
 
+// A cue from outside has no thread, so no tempo of its own: it carries the session's clock, as a cue from a thread at
+// the default does, and sync_bpm on one puts the thread on that clock. Here the session is at 120 and the loop at 90
+// of its own: after the note, a beat is half a second (at 90 it would be two thirds, at a fixed 60 a whole second).
+test("sync_bpm on a cue from outside puts the thread on the session's tempo", { skip, timeout: 10000 }, async () => {
+  const { core, sent, advance, now } = await session(slowLoader({ has: () => true, add() {} }));
+  core.setLinkBpm(120);
+  await core.run('use_bpm 90\nlive_loop :keys do\n  sync_bpm "/midi:daw:1/note_on"\n  3.times do\n    play 72\n    sleep 1\n  end\nend');
+  for (let s = 0; s < 1; s += 0.05) { advance(0.05); core.tick(); }
+  const t = now();
+  core.cue("/midi:daw:1/note_on", [60, 100]);
+  for (let s = 0; s < 3.5; s += 0.05) { advance(0.05); core.tick(); }
+  const beeps = synths(sent).filter((x) => x.def === "sonic-pi-beep" && x.time > t).map((x) => +(x.time - t).toFixed(3)).slice(0, 3);
+  core.stop();
+  assert.equal(beeps.length, 3, `three notes after the cue, at ${beeps.join(", ")} s`);
+  assert.ok(Math.abs(beeps[1] - beeps[0] - 0.5) < 1e-3 && Math.abs(beeps[2] - beeps[1] - 0.5) < 1e-3, `half a second apart: ${beeps.join(", ")}`);
+});
+
 // The same fault without a cue from outside: the thread that cues counts its own beats (use_bpm), the thread that
 // syncs is on the session's timeline. Native puts a synced thread on the timeline at the cue's time (core.rb sync,
 // runtime.rb __change_spider_bpm_time_and_beat!); taking the cue's beat for its own, its next sleep lands where that

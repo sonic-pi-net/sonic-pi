@@ -1380,7 +1380,10 @@ module SonicPi
     def external_cue(address, val, now)
       @external_seq = (@external_seq || 0) + 1
       at = now + lead   # where the threads have run to: one waiting on it began its wait there or before
-      ev = CueEvent.new(at, -100, [], @external_seq, 0, 60.0, address, val)
+      # Its tempo is the session's clock, as a cue from a thread at the default carries: no thread sent it, so it has
+      # no tempo of its own, and sync_bpm on one puts the thread on that clock, as native has it (runtime.rb
+      # __register_outside_cue). A fixed 60 made a loop syncing its tempo on a MIDI note fall to 60.
+      ev = CueEvent.new(at, -100, [], @external_seq, 0, :link, address, val)
       ev.wall = at
       @history.add(ev)
       # A cue from outside — a MIDI controller, the host — is recorded like any other, so the GUI hears about it
