@@ -21,24 +21,29 @@ fn offline() -> Instance {
 
 /// Renders `blocks` buffers and returns the left channel.
 fn render(instance: &Instance, blocks: usize) -> Vec<f32> {
-    render_stereo(instance, blocks, None).0
+    render_stereo(instance, blocks, None, None).0
 }
 
-/// Renders `blocks` buffers and returns both channels. `input`: the pitch of a sine at half scale handed to the
-/// instance on its left input, its right input silent.
-fn render_stereo(instance: &Instance, blocks: usize, input: Option<f64>) -> (Vec<f32>, Vec<f32>) {
+/// Renders `blocks` buffers and returns both channels. `in_left`, `in_right`: the pitch of a sine at half scale
+/// passed to the instance on that input, or None for silence. With both None the instance gets no input at all.
+fn render_stereo(instance: &Instance, blocks: usize, in_left: Option<f64>, in_right: Option<f64>) -> (Vec<f32>, Vec<f32>) {
     let (mut left, mut right) = (vec![0.0f32; BLOCK], vec![0.0f32; BLOCK]);
     let (mut out_left, mut out_right) = (Vec::with_capacity(blocks * BLOCK), Vec::with_capacity(blocks * BLOCK));
+    let tone = |pitch: Option<f64>, frame: u64| -> Vec<f32> {
+        (0..BLOCK)
+            .map(|i| match pitch {
+                Some(p) => (0.5 * ((frame + i as u64) as f64 * p * std::f64::consts::TAU / RATE).sin()) as f32,
+                None => 0.0,
+            })
+            .collect()
+    };
     let mut frame = 0u64;
     for _ in 0..blocks {
-        match input {
-            Some(pitch) => {
-                let tone: Vec<f32> = (0..BLOCK)
-                    .map(|i| (0.5 * ((frame + i as u64) as f64 * pitch * std::f64::consts::TAU / RATE).sin()) as f32)
-                    .collect();
-                instance.render_with(&mut left, &mut right, Some((&tone, &[0.0f32; BLOCK])));
-            }
-            None => instance.render(&mut left, &mut right),
+        if in_left.is_none() && in_right.is_none() {
+            instance.render(&mut left, &mut right);
+        } else {
+            let (l, r) = (tone(in_left, frame), tone(in_right, frame));
+            instance.render_with(&mut left, &mut right, Some((&l, &r)));
         }
         frame += BLOCK as u64;
         out_left.extend_from_slice(&left);
@@ -931,7 +936,7 @@ fn sound_out_plays_on_the_output_it_names_and_not_the_other() {
     // on output 2 alone: amp: 0 keeps the fx from passing the sound on to both
     instance.run("with_fx :sound_out, output: 2, amp: 0 do\n  synth :sine, note: 69, sustain: 6, release: 0.2, amp: 0.5\nend\n");
     render(&instance, seconds(1.0));
-    let (left, right) = render_stereo(&instance, seconds(1.0), None);
+    let (left, right) = render_stereo(&instance, seconds(1.0), None, None);
     assert!(peak(&right) > 0.05, "sound_out's sound is on output 2, peak {}", peak(&right));
     assert!((frequency(&right) - 440.0).abs() < 3.0, "output 2 plays the sine, heard {:.1} Hz", frequency(&right));
     assert!(peak(&left) < 1e-3, "and not on output 1, peak {}", peak(&left));
@@ -941,19 +946,73 @@ fn sound_out_plays_on_the_output_it_names_and_not_the_other() {
 fn the_hosts_input_is_heard_through_live_audio_and_only_while_it_is_asked_for() {
     let instance = offline();
     render_until_loaded(&instance);
-    let quiet = render_stereo(&instance, seconds(0.5), Some(330.0)).0;
+    let quiet = render_stereo(&instance, seconds(0.5), Some(330.0), None).0;
     assert!(peak(&quiet) < 1e-6, "the host's input is not heard until a program asks for it, peak {}", peak(&quiet));
 
     instance.run("live_audio :in\n");
-    render_stereo(&instance, seconds(1.0), Some(330.0));
-    let heard = render_stereo(&instance, seconds(1.0), Some(330.0)).0;
+    render_stereo(&instance, seconds(1.0), Some(330.0), None);
+    let heard = render_stereo(&instance, seconds(1.0), Some(330.0), None).0;
     assert!(peak(&heard) > 0.05, "live_audio plays the host's input, peak {}", peak(&heard));
     assert!((frequency(&heard) - 330.0).abs() < 3.0, "what live_audio plays is the input at 330 Hz, heard {:.1} Hz", frequency(&heard));
 
     instance.run("live_audio :in, :stop\n");
-    render_stereo(&instance, seconds(1.0), Some(330.0));
-    let after = render_stereo(&instance, seconds(0.5), Some(330.0)).0;
+    render_stereo(&instance, seconds(1.0), Some(330.0), None);
+    let after = render_stereo(&instance, seconds(0.5), Some(330.0), None).0;
     assert!(peak(&after) < 1e-3, "stopped, the input is not heard, peak {}", peak(&after));
+}
+
+/// Plays `code`, renders a second for it to start, then returns a second of both outputs. The inputs carry 330 Hz on
+/// the left and 440 Hz on the right, so a test can tell which input reached which output.
+fn stereo_after(code: &str) -> (Vec<f32>, Vec<f32>) {
+    let instance = offline();
+    render_until_loaded(&instance);
+    instance.run(code);
+    render_stereo(&instance, seconds(1.0), Some(330.0), Some(440.0));
+    render_stereo(&instance, seconds(1.0), Some(330.0), Some(440.0))
+}
+
+fn assert_tone(samples: &[f32], hz: f64, what: &str) {
+    assert!(peak(samples) > 0.05, "{what}: silent, peak {}", peak(samples));
+    let heard = frequency(samples);
+    assert!((heard - hz).abs() < 3.0, "{what}: expected {hz} Hz, heard {heard:.1} Hz");
+}
+
+#[test]
+fn sound_out_with_no_output_plays_on_output_1() {
+    // amp: 0 keeps the fx from passing the sound on to both outputs
+    let (left, right) = stereo_after("with_fx :sound_out, amp: 0 do\n  synth :sine, note: 69, sustain: 6, release: 0.2, amp: 0.5\nend\n");
+    assert_tone(&left, 440.0, "output 1");
+    assert!(peak(&right) < 1e-3, "output 2 is silent, peak {}", peak(&right));
+}
+
+#[test]
+fn sound_out_stereo_plays_left_on_output_1_and_right_on_output_2() {
+    let (left, right) = stereo_after(
+        "with_fx :sound_out_stereo, output: 1, amp: 0 do\n  synth :sine, note: 69, pan: -1, sustain: 6, release: 0.2, amp: 0.5\n  synth :sine, note: 76, pan: 1, sustain: 6, release: 0.2, amp: 0.5\nend\n",
+    );
+    assert_tone(&left, 440.0, "output 1 (note 69 panned left)");
+    assert_tone(&right, 659.3, "output 2 (note 76 panned right)");
+}
+
+#[test]
+fn live_audio_stereo_keeps_the_left_input_on_the_left_and_the_right_on_the_right() {
+    let (left, right) = stereo_after("live_audio :in, stereo: true\n");
+    assert_tone(&left, 330.0, "left output (left input)");
+    assert_tone(&right, 440.0, "right output (right input)");
+}
+
+#[test]
+fn sound_in_stereo_keeps_the_left_input_on_the_left_and_the_right_on_the_right() {
+    let (left, right) = stereo_after("synth :sound_in_stereo, sustain: 8, release: 0\n");
+    assert_tone(&left, 330.0, "left output (left input)");
+    assert_tone(&right, 440.0, "right output (right input)");
+}
+
+#[test]
+fn sound_in_with_input_2_plays_the_right_input_on_both_outputs() {
+    let (left, right) = stereo_after("synth :sound_in, input: 2, sustain: 8, release: 0\n");
+    assert_tone(&left, 440.0, "left output (right input)");
+    assert_tone(&right, 440.0, "right output (right input)");
 }
 
 /// Starts listening to `instance`. The returned Heard must outlive the listening: call `deaf` before it is dropped.
