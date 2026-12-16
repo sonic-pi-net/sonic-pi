@@ -100,12 +100,17 @@ module SonicPi
     def __rand = __p.rand
     def __local(k) = __p.locals[k]
     def __set_local(k, v) = (__p.locals[k] = v)
+    # Runs the block with a local set to v, then puts back the value it had. A block can be left before its end (by
+    # break, return or throw, or by an error the program rescues) and the thread then carries on, so whatever a with_
+    # fn changes for its block has to be put back in an ensure.
     def __with_local(k, v)
       old = __local(k)
       __set_local(k, v)
-      res = yield
-      __set_local(k, old)
-      res
+      begin
+        yield
+      ensure
+        __set_local(k, old)
+      end
     end
 
     # ── Output ────────────────────────────────────────────────────────────
@@ -182,9 +187,11 @@ module SonicPi
       bpm = __resolve_bpm(bpm)
       current = current_bpm_mode
       use_bpm bpm
-      res = block.call
-      use_bpm current
-      res
+      begin
+        block.call
+      ensure
+        use_bpm current
+      end
     end
 
     def use_bpm_mul(mul, &block)
@@ -202,9 +209,11 @@ module SonicPi
     def __with_density(d)
       prev = __p.density
       __p.density = (prev * d).to_f
-      res = yield
-      __p.density = prev
-      res
+      begin
+        yield
+      ensure
+        __p.density = prev
+      end
     end
 
     def density(d, &block)
@@ -223,8 +232,11 @@ module SonicPi
     def __with_preserved_time
       p = __p
       time, beat = p.time, p.beat
-      yield
-      p.time, p.beat = time, beat
+      begin
+        yield
+      ensure
+        p.time, p.beat = time, beat
+      end
     end
 
     def time_warp(times = 0, params = nil, &block)
@@ -238,20 +250,25 @@ module SonicPi
       already = p.in_time_warp
       p.time_warp_start = p.time unless already   # where the outermost warp began: get checks it (native's)
       p.in_time_warp = true
-      times.each_with_index do |delta, idx|
-        __with_preserved_time do
-          sleep delta
-          case block.arity
-          when 0 then block.call
-          when 1 then block.call(params[idx % params_size])
-          when 2 then had_params ? block.call(delta, params[idx % params_size]) : block.call(delta, idx)
-          when 3 then block.call(delta, params[idx % params_size], idx)
-          else raise ArgumentError, "block for time_warp should only accept 0, 1, 2 or 3 parameters. You gave: #{block.arity}."
+      begin
+        times.each_with_index do |delta, idx|
+          __with_preserved_time do
+            sleep delta
+            case block.arity
+            when 0 then block.call
+            when 1 then block.call(params[idx % params_size])
+            when 2 then had_params ? block.call(delta, params[idx % params_size]) : block.call(delta, idx)
+            when 3 then block.call(delta, params[idx % params_size], idx)
+            else raise ArgumentError, "block for time_warp should only accept 0, 1, 2 or 3 parameters. You gave: #{block.arity}."
+            end
           end
         end
+      ensure
+        # left set, the warp would have every later sleep return at once, and a live_loop would never give way
+        p.in_time_warp = already
+        p.synced, p.slept = prev_synced, prev_slept
       end
-      p.in_time_warp = already
-      p.synced, p.slept = prev_synced, prev_slept
+      nil
     end
 
     def at(times = 0, params = nil, &block)

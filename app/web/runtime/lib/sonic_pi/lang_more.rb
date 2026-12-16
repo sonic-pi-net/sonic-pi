@@ -1268,9 +1268,11 @@ module SonicPi
       p = __p
       sat = p.own_sched_ahead   # its own, or nil: after the block it follows the session's again
       p.sched_ahead = 0.0
-      res = __with_local(:real_time, true) { blk.call }
-      p.sched_ahead = sat
-      res
+      begin
+        __with_local(:real_time, true) { blk.call }
+      ensure
+        p.sched_ahead = sat
+      end
     end
 
     def with_sched_ahead_time(t, &blk)
@@ -1278,9 +1280,11 @@ module SonicPi
       p = __p
       sat = p.own_sched_ahead
       p.sched_ahead = t.to_f
-      res = blk.call
-      p.sched_ahead = sat
-      res
+      begin
+        blk.call
+      ensure
+        p.sched_ahead = sat
+      end
     end
 
     def wait(time) = time.is_a?(Symbol) ? sync(time) : sleep(time)

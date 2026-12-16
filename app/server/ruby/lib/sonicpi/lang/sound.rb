@@ -710,11 +710,7 @@ sample :loop_amen  #=> unless time is too far behind, this will trigger even whe
 
       def with_timing_guarantees(v, &block)
         raise "with_timing_guarantees requires a do/end block. Perhaps you meant use_timing_guarantees" unless block
-        current = __thread_locals.get(:sonic_pi_mod_sound_timing_guarantees)
-        __thread_locals.set(:sonic_pi_mod_sound_timing_guarantees, v)
-        res = block.call
-        __thread_locals.set(:sonic_pi_mod_sound_timing_guarantees, current)
-        res
+        __with_thread_local(:sonic_pi_mod_sound_timing_guarantees, v, &block)
       end
       doc name:           :with_timing_guarantees,
           introduced:     Version.new(2,10,0),
@@ -751,11 +747,7 @@ end"]
 
       def with_timing_warnings(v, &block)
         raise "with_timing_warnings requires a do/end block. Perhaps you meant use_timing_warnings" unless block
-        current = __thread_locals.get(:sonic_pi_mod_sound_disable_timing_warnings)
-        __thread_locals.set(:sonic_pi_mod_sound_disable_timing_warnings, !v)
-        res = block.call
-        __thread_locals.set(:sonic_pi_mod_sound_disable_timing_warnings, current)
-        res
+        __with_thread_local(:sonic_pi_mod_sound_disable_timing_warnings, !v, &block)
       end
 
 
@@ -765,10 +757,7 @@ end"]
 
         # Don't use sample_duration as that is stretched to the current
         # bpm!
-        scaling = __thread_locals.get(:sonic_pi_spider_arg_bpm_scaling)
-        __thread_locals.set(:sonic_pi_spider_arg_bpm_scaling, false)
-        sd = sample_duration(sample_name, *args)
-        __thread_locals.set(:sonic_pi_spider_arg_bpm_scaling, scaling)
+        sd = __with_thread_local(:sonic_pi_spider_arg_bpm_scaling, false) { sample_duration(sample_name, *args) }
         use_bpm(num_beats * (60.0 / sd))
       end
       doc name:           :use_sample_bpm,
@@ -879,12 +868,7 @@ sleep rt(2)             # still sleeps for 2 seconds"]
 
       def with_arg_bpm_scaling(bool, &block)
         raise "with_arg_bpm_scaling must be called with a do/end block. Perhaps you meant use_arg_bpm_scaling" unless block
-        current_scaling = __thread_locals.get(:sonic_pi_spider_arg_bpm_scaling)
-
-        __thread_locals.set(:sonic_pi_spider_arg_bpm_scaling, bool)
-        res = block.call
-        __thread_locals.set(:sonic_pi_spider_arg_bpm_scaling, current_scaling)
-        res
+        __with_thread_local(:sonic_pi_spider_arg_bpm_scaling, bool, &block)
       end
       doc name:           :with_arg_bpm_scaling,
           introduced:     Version.new(2,0,0),
@@ -1682,11 +1666,7 @@ control s, note: 82                      # immediately start sliding note.
 
       def with_debug(v, &block)
         raise "with_debug requires a do/end block. Perhaps you meant use_debug" unless block
-        current = __thread_locals.get(:sonic_pi_mod_sound_synth_silent)
-        __thread_locals.set(:sonic_pi_mod_sound_synth_silent, !v)
-        res = block.call
-        __thread_locals.set(:sonic_pi_mod_sound_synth_silent, current)
-       res
+        __with_thread_local(:sonic_pi_mod_sound_synth_silent, !v, &block)
       end
       doc name:          :with_debug,
           introduced:    Version.new(2,0,0),
@@ -1742,11 +1722,7 @@ play 50, release: 10 # Args are not checked"]
       def with_arg_checks(v, &block)
         raise "with_arg_checks requires a do/end block. Perhaps you meant use_arg_checks" unless block
 
-        current = __thread_locals.get(:sonic_pi_mod_sound_check_synth_args)
-        __thread_locals.set(:sonic_pi_mod_sound_check_synth_args, v)
-        res = block.call
-        __thread_locals.set(:sonic_pi_mod_sound_check_synth_args, current)
-        res
+        __with_thread_local(:sonic_pi_mod_sound_check_synth_args, v, &block)
       end
       doc name:           :with_arg_checks,
           introduced:     Version.new(2,0,0),
@@ -1803,11 +1779,7 @@ play 50 # Plays with mod_sine synth"]
       def with_synth(synth_name, *args, &block)
         raise "with_synth does not accept opts such as #{arg_h_pp(resolve_synth_opts_hash_or_array(args))}. \n Consider using with_synth_defaults." unless args.empty?
         raise "with_synth must be called with a do/end block. Perhaps you meant use_synth" unless block
-        orig_synth = current_synth_name
-        set_current_synth synth_name
-        res = block.call
-        set_current_synth orig_synth
-        res
+        __with_thread_local(:sonic_pi_mod_sound_current_synth_name, synth_name, &block)
       end
       doc name:           :with_synth,
           arg_kinds:     [:synth],
@@ -1994,7 +1966,7 @@ set_mixer_control! lpf: 30, lpf_slide: 32 # slide the global lpf to 30 over 32 b
 
 
         args_h = resolve_synth_opts_hash_or_array(args)
-        tls = __thread_locals.get(:sonic_pi_mod_sound_synth_defaults, {})
+        tls = __thread_locals.get(:sonic_pi_mod_sound_synth_defaults) || {}
 
         args_h = tls.merge(args_h).to_h
 
@@ -2415,10 +2387,7 @@ play 50 #=> Plays note 50 with amp 0.7, cutoff 80 and pan -1"]
 
         args_h = resolve_synth_opts_hash_or_array(args)
         merged_defs = (current_defs || {}).merge(args_h)
-        __thread_locals.set :sonic_pi_mod_sound_synth_defaults, SonicPi::Core::SPMap.new(merged_defs)
-        res = block.call
-        __thread_locals.set :sonic_pi_mod_sound_synth_defaults, current_defs
-        res
+        __with_thread_local(:sonic_pi_mod_sound_synth_defaults, SonicPi::Core::SPMap.new(merged_defs), &block)
       end
       doc name:           :with_merged_synth_defaults,
           introduced:     Version.new(2,0,0),
@@ -2536,12 +2505,8 @@ sample :loop_amen  # plays amen break with a cutoff of 90 and and an amp of 0.5 
 
       def with_sample_defaults(*args, &block)
         raise "with_sample_defaults must be called with a do/end block. Perhaps you meant use_sample_defaults" unless block
-        current_defs = __thread_locals.get(:sonic_pi_mod_sound_sample_defaults)
         args_h = resolve_synth_opts_hash_or_array(args)
-        __thread_locals.set :sonic_pi_mod_sound_sample_defaults, SonicPi::Core::SPMap.new(args_h)
-        res = block.call
-        __thread_locals.set :sonic_pi_mod_sound_sample_defaults, current_defs
-        res
+        __with_thread_local(:sonic_pi_mod_sound_sample_defaults, SonicPi::Core::SPMap.new(args_h), &block)
       end
       doc name:           :with_sample_defaults,
           introduced:     Version.new(2,5,0),
@@ -2573,10 +2538,7 @@ sample :loop_amen  # plays amen break with a cutoff of 70 and amp is 0.5 again a
         current_defs = __thread_locals.get(:sonic_pi_mod_sound_sample_defaults)
         args_h = resolve_synth_opts_hash_or_array(args)
         merged_defs = (current_defs || {}).merge(args_h)
-        __thread_locals.set :sonic_pi_mod_sound_sample_defaults, SonicPi::Core::SPMap.new(merged_defs)
-        res = block.call
-        __thread_locals.set :sonic_pi_mod_sound_sample_defaults, current_defs
-        res
+        __with_thread_local(:sonic_pi_mod_sound_sample_defaults, SonicPi::Core::SPMap.new(merged_defs), &block)
       end
       doc name:           :with_merged_sample_defaults,
           introduced:     Version.new(2,9,0),
@@ -2605,13 +2567,8 @@ sample :loop_amen  # plays amen break with a cutoff of 70 and amp is 0.5 again a
 
       def with_synth_defaults(*args, &block)
         raise "with_synth_defaults must be called with a do/end block" unless block
-        current_defs = __thread_locals.get(:sonic_pi_mod_sound_synth_defaults)
-
         args_h = resolve_synth_opts_hash_or_array(args)
-        __thread_locals.set :sonic_pi_mod_sound_synth_defaults, SonicPi::Core::SPMap.new(args_h)
-        res = block.call
-        __thread_locals.set :sonic_pi_mod_sound_synth_defaults, current_defs
-        res
+        __with_thread_local(:sonic_pi_mod_sound_synth_defaults, SonicPi::Core::SPMap.new(args_h), &block)
       end
       doc name:           :with_synth_defaults,
           introduced:     Version.new(2,0,0),

@@ -638,10 +638,7 @@ eval_file \"~/path/to/sonic-pi-code.rb\" #=> will run the contents of this file"
 
       def with_osc_logging(v, &block)
         raise ArgumentError, "with_osc_logging requires a do/end block. Perhaps you meant use_osc_logging" unless block
-        current = __thread_locals.get(:sonic_pi_suppress_osc_logging)
-        __thread_locals.set(:sonic_pi_suppress_osc_logging, !v)
-        block.call
-        __thread_locals.set(:sonic_pi_suppress_osc_logging, current)
+        __with_thread_local(:sonic_pi_suppress_osc_logging, !v, &block)
       end
       doc name:          :with_osc_logging,
           introduced:    Version.new(3,0,0),
@@ -793,12 +790,8 @@ osc \"/foo/baz\"             # Send another OSC message to port 7010
 
       def with_osc(host, port=4560, &block)
         raise ArgumentError, "with_osc must be called with a do/end block. Perhaps you meant use_osc" unless block
-        host = host.to_s.strip
-        current_host_and_port = __thread_locals.get(:sonic_pi_osc_client)
-        use_osc(host, port)
-        res = block.call
-        __thread_locals.set(:sonic_pi_osc_client, current_host_and_port)
-        res
+        host_and_port = __osc_host_and_port(host.to_s.strip, port)
+        __with_thread_local(:sonic_pi_osc_client, host_and_port.freeze, &block)
       end
       doc name:           :with_osc,
           introduced:     Version.new(3,0,0),
@@ -1105,35 +1098,45 @@ end"
 
         __system_thread_locals.set(:sonic_pi_spider_time_warp_start, __get_spider_time) unless  already_in_time_warp
         __system_thread_locals.set_local :sonic_pi_spider_in_time_warp, true
-        times.each_with_index do |delta, idx|
-          __with_preserved_spider_time_and_beat do
-            sleep delta
+        begin
+          times.each_with_index do |delta, idx|
+            __with_preserved_spider_time_and_beat do
+              begin
+                sleep delta
 
-            case block.arity
-            when 0
-              block.call
-            when 1
-              block.call(params[idx % params_size])
-            when 2
-              if had_params
-                block.call(delta, params[idx % params_size])
-              else
-                block.call(delta, idx)
+                case block.arity
+                when 0
+                  block.call
+                when 1
+                  block.call(params[idx % params_size])
+                when 2
+                  if had_params
+                    block.call(delta, params[idx % params_size])
+                  else
+                    block.call(delta, idx)
+                  end
+                when 3
+                  block.call(t, params[idx % params_size], idx)
+                else
+                  raise ArgumentError, "block for time_warp should only accept 0, 1, 2 or 3 parameters. You gave: #{block.arity}."
+                end
+              ensure
+                # What the block logged and lit is sent while the thread is
+                # still at the block's time. A stopped run sends no more.
+                __schedule_delayed_blocks_and_messages! unless __thread_killed?
               end
-            when 3
-              block.call(t, params[idx % params_size], idx)
-            else
-              raise ArgumentError, "block for time_warp should only accept 0, 1, 2 or 3 parameters. You gave: #{block.arity}."
             end
-            __schedule_delayed_blocks_and_messages!
           end
+        ensure
+          # Left set, the warp would have every later sleep return at once,
+          # and a live_loop would go round without ever waiting.
+          __system_thread_locals.set_local :sonic_pi_spider_in_time_warp, already_in_time_warp
+          __system_thread_locals.set_local :sonic_pi_local_control_deltas, prev_ctl_deltas
+          __system_thread_locals.set_local(:sonic_pi_spider_time_state_cache, prev_cache)
+          __system_thread_locals.set(:sonic_pi_spider_synced, prev_synced)
+          __system_thread_locals.set(:sonic_pi_spider_slept, prev_slept)
         end
-
-        __system_thread_locals.set_local :sonic_pi_spider_in_time_warp, already_in_time_warp
-        __system_thread_locals.set_local :sonic_pi_local_control_deltas, prev_ctl_deltas
-        __system_thread_locals.set_local(:sonic_pi_spider_time_state_cache, prev_cache)
-        __system_thread_locals.set(:sonic_pi_spider_synced, prev_synced)
-        __system_thread_locals.set(:sonic_pi_spider_slept, prev_slept)
+        nil
       end
       doc name:           :time_warp,
           introduced:     Version.new(2,11,0),
@@ -3653,10 +3656,12 @@ print rand_i_look(5) # will print either 0, 1, 2, 3, or 4 to the output pane"
         current_seed, current_idx = SonicPi::Core::SPRand.get_seed_and_idx
         SonicPi::Core::SPRand.set_seed! seed
         __thread_locals.set :sonic_pi_spider_new_thread_random_gen_idx, 0
-        res = block.call
-        SonicPi::Core::SPRand.set_seed! current_seed, current_idx
-        __thread_locals.set :sonic_pi_spider_new_thread_random_gen_idx, new_thread_gen_idx
-        res
+        begin
+          block.call
+        ensure
+          SonicPi::Core::SPRand.set_seed! current_seed, current_idx
+          __thread_locals.set :sonic_pi_spider_new_thread_random_gen_idx, new_thread_gen_idx
+        end
       end
       doc name:           :with_random_seed,
           introduced:     Version.new(2,0,0),
@@ -3785,9 +3790,11 @@ You can see the 'buckets' that the numbers between 0 and 1 fall into with the fo
         new_thread_gen_type = SonicPi::Core::SPRand.get_random_number_distribution
 
         SonicPi::Core::SPRand.set_random_number_distribution!(noise_type)
-        res = block.call
-        SonicPi::Core::SPRand.set_random_number_distribution!(new_thread_gen_type)
-        res
+        begin
+          block.call
+        ensure
+          SonicPi::Core::SPRand.set_random_number_distribution!(new_thread_gen_type)
+        end
       end
       doc name:           :with_random_source,
           introduced:     Version.new(3,3,0),
@@ -3849,10 +3856,7 @@ You can see the 'buckets' that the numbers between 0 and 1 fall into with the fo
 
       def with_cue_logging(v, &block)
         raise ArgumentError, "with_cue_logging requires a do/end block. Perhaps you meant use_cue_logging" unless block
-        current = __thread_locals.get(:sonic_pi_suppress_cue_logging)
-        __thread_locals.set(:sonic_pi_suppress_cue_logging, !v)
-        block.call
-        __thread_locals.set(:sonic_pi_suppress_cue_logging, current)
+        __with_thread_local(:sonic_pi_suppress_cue_logging, !v, &block)
       end
       doc name:          :with_cue_logging,
           introduced:    Version.new(2,6,0),
@@ -4094,9 +4098,13 @@ end
         bpm = __resolve_bpm_arg(bpm, port, opts[:quantum])
         current_bpm = __get_spider_bpm_mode
         use_bpm bpm
-        res = block.call
-        use_bpm current_bpm
-        res
+        begin
+          block.call
+        ensure
+          # Going back to :link or :midi can ask the engine for the beat, and
+          # a killed thread has no more beats to play.
+          use_bpm current_bpm unless __thread_killed?
+        end
       end
       doc name:           :with_bpm,
           introduced:     Version.new(2,0,0),
@@ -4150,11 +4158,7 @@ end
       def with_bpm_mul(mul, &block)
         raise ArgumentError, "with_bpm_mul must be called with a do/end block. Perhaps you meant use_bpm_mul" unless block
         raise ArgumentError, "with_bpm_mul's mul should be a positive value. You tried to use: #{mul}" unless mul > 0
-        res = nil
-        __with_spider_time_density(mul) do
-          res = block.call
-        end
-        res
+        __with_spider_time_density(mul, &block)
       end
       doc name:           :with_bpm_mul,
           introduced:     Version.new(2,3,0),
@@ -4568,11 +4572,12 @@ See `use_sched_ahead_time` for a version of this function which allows you to se
         current_rtm = __system_thread_locals.get(:sonic_pi_spider_real_time_mode)
         __system_thread_locals.set(:sonic_pi_spider_sched_ahead_time, 0)
         __system_thread_locals.set(:sonic_pi_spider_real_time_mode, true)
-        res = blk.call
-        __system_thread_locals.set(:sonic_pi_spider_sched_ahead_time, current_sat)
-        __system_thread_locals.set(:sonic_pi_spider_real_time_mode, current_rtm)
-        res
-
+        begin
+          blk.call
+        ensure
+          __system_thread_locals.set(:sonic_pi_spider_sched_ahead_time, current_sat)
+          __system_thread_locals.set(:sonic_pi_spider_real_time_mode, current_rtm)
+        end
       end
       doc name:          :with_real_time,
           introduced:    Version.new(3,0,0),
@@ -4601,9 +4606,11 @@ play 70  # Sound will happen with the default latency (0.5s)."]
         raise ArgumentError, "with_sched_ahead_time must be called with a do/end block. Perhaps you meant use_sched_ahead_time" unless blk
         current_sat = __system_thread_locals.get(:sonic_pi_spider_sched_ahead_time)
         __system_thread_locals.set(:sonic_pi_spider_sched_ahead_time, t)
-        res = blk.call
-        __system_thread_locals.set(:sonic_pi_spider_sched_ahead_time, current_sat)
-        res
+        begin
+          blk.call
+        ensure
+          __system_thread_locals.set(:sonic_pi_spider_sched_ahead_time, current_sat)
+        end
       end
       doc name:          :with_sched_ahead_time,
           introduced:    Version.new(3,0,0),

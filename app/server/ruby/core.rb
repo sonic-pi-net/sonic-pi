@@ -152,8 +152,9 @@ module SonicPi
         NOISE_TYPES[type_idx]
       end
 
+      # nil, what a thread has after clear, is no type set: the default is used
       def self.set_random_number_distribution!(noise_type)
-        __thread_locals.set :sonic_pi_spider_random_gen_type, NOISE_TYPES.key(noise_type.to_sym)
+        __thread_locals.set :sonic_pi_spider_random_gen_type, NOISE_TYPES.key(noise_type&.to_sym)
       end
 
       def self.random_numbers

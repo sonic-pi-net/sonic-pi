@@ -297,11 +297,7 @@ play 50 # Plays note 50.01"]
       def with_cent_tuning(shift, &block)
         raise "with_cent_tuning requires a do/end block. Perhaps you meant use_cent_tuning" unless block
         raise "Cent tuning value must be a number, got #{shift.inspect}" unless shift.is_a?(Numeric)
-        curr = __thread_locals.get(:sonic_pi_mod_sound_cent_tuning)
-        __thread_locals.set(:sonic_pi_mod_sound_cent_tuning, shift)
-        res = block.call
-        __thread_locals.set(:sonic_pi_mod_sound_cent_tuning, curr)
-        res
+        __with_thread_local(:sonic_pi_mod_sound_cent_tuning, shift, &block)
       end
       doc name:           :with_cent_tuning,
       introduced:     Version.new(2,9,0),
@@ -359,11 +355,7 @@ play 62 # Plays note 86"]
       def with_octave(shift, &block)
         raise "with_octave requires a do/end block. Perhaps you meant use_octave" unless block
         raise "Octave shift must be a number, got #{shift.inspect}" unless shift.is_a?(Numeric)
-        curr = __thread_locals.get(:sonic_pi_mod_sound_octave_shift)
-        __thread_locals.set(:sonic_pi_mod_sound_octave_shift, shift)
-        res = block.call
-        __thread_locals.set(:sonic_pi_mod_sound_octave_shift, curr)
-        res
+        __with_thread_local(:sonic_pi_mod_sound_octave_shift, shift, &block)
       end
       doc name:          :with_octave,
       introduced:    Version.new(2,9,0),
@@ -420,11 +412,7 @@ play 62 # Plays note 65"]
       def with_transpose(shift, &block)
         raise "with_transpose requires a do/end block. Perhaps you meant use_transpose" unless block
         raise "Transpose value must be a number, got #{shift.inspect}" unless shift.is_a?(Numeric)
-        curr = __thread_locals.get(:sonic_pi_mod_sound_transpose)
-        __thread_locals.set(:sonic_pi_mod_sound_transpose, shift)
-        res = block.call
-        __thread_locals.set(:sonic_pi_mod_sound_transpose, curr)
-        res
+        __with_thread_local(:sonic_pi_mod_sound_transpose, shift, &block)
       end
       doc name:           :with_transpose,
       introduced:     Version.new(2,0,0),
@@ -483,11 +471,7 @@ play 64 # Plays note 64"]
       def with_tuning(tuning, fundamental_note = :c, &block)
         raise "with_tuning requires a do/end block. Perhaps you meant use_tuning" unless block
         raise "tuning value must be a symbol like :just or :equal, got #{tuning.inspect}" unless tuning.is_a?(Symbol)
-        curr_tuning_info = __thread_locals.get(:sonic_pi_mod_sound_tuning)
-        __thread_locals.set(:sonic_pi_mod_sound_tuning, [tuning, fundamental_note].freeze)
-        res = block.call
-        __thread_locals.set(:sonic_pi_mod_sound_tuning, curr_tuning_info)
-        res
+        __with_thread_local(:sonic_pi_mod_sound_tuning, [tuning, fundamental_note].freeze, &block)
       end
       doc name:          :with_tuning,
       introduced:    Version.new(2,6,0),

@@ -95,10 +95,12 @@ module SonicPi
       saved = [r.seed, r.idx, r.new_thread_idx]
       r.set_seed!(seed)
       r.new_thread_idx = 0
-      res = block.call
-      r.set_seed!(saved[0], saved[1])
-      r.new_thread_idx = saved[2]
-      res
+      begin
+        block.call
+      ensure
+        r.set_seed!(saved[0], saved[1])
+        r.new_thread_idx = saved[2]
+      end
     end
 
     def use_random_source(noise_type, &block)
@@ -112,9 +114,11 @@ module SonicPi
       raise ArgumentError, "invalid noise type '#{noise_type}' - #{NOISE_ERROR}" unless SonicPi::Rand::SOURCES.map(&:to_s).include?(noise_type.to_s)
       saved = __rand.source
       __rand.source = noise_type.to_s.to_sym
-      res = block.call
-      __rand.source = saved
-      res
+      begin
+        block.call
+      ensure
+        __rand.source = saved
+      end
     end
 
     def quantise(n, step)

@@ -95,6 +95,26 @@ module SonicPi
 
 
 
+    # Runs the block with a thread local set to val, then puts back the value
+    # it had. A block can be left before its end - by break, return or throw,
+    # or by an error the program rescues - and the thread then carries on, so
+    # whatever a with_ fn changes for its block has to be put back in an ensure.
+    def __with_thread_local(name, val, &blk)
+      prev = __thread_locals.get(name)
+      __thread_locals.set(name, val)
+      begin
+        blk.call
+      ensure
+        __thread_locals.set(name, prev)
+      end
+    end
+
+    # True in a thread that has been killed (its run was stopped) and is only
+    # running its ensure blocks.
+    def __thread_killed?
+      Thread.current.status == "aborting"
+    end
+
     ### Start - Spider Time Management functions
     ###
     def __layer_spider_time_density!(density)
@@ -109,8 +129,11 @@ module SonicPi
     def __with_spider_time_density(density, &blk)
       prev_density = __get_spider_time_density
       __layer_spider_time_density!(density)
-      blk.call
-      __change_spider_time_density!(prev_density)
+      begin
+        blk.call
+      ensure
+        __change_spider_time_density!(prev_density)
+      end
     end
 
     def __in_link_bpm_mode
@@ -351,8 +374,11 @@ module SonicPi
     def __with_preserved_spider_time_and_beat(&blk)
       time = __get_spider_time
       beat = __get_spider_beat
-      blk.call
-      __change_spider_time_and_beat!(time, beat)
+      begin
+        blk.call
+      ensure
+        __change_spider_time_and_beat!(time, beat)
+      end
     end
     ### End - Spider Time Management functions
     ###

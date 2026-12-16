@@ -75,10 +75,7 @@ module SonicPi
 
       def with_midi_logging(v, &block)
         raise ArgumentError, "with_midi_logging requires a do/end block. Perhaps you meant use_midi_logging" unless block
-        current = __thread_locals.get(:sonic_pi_suppress_midi_logging)
-        __thread_locals.set(:sonic_pi_suppress_midi_logging, !v)
-        block.call
-        __thread_locals.set(:sonic_pi_suppress_midi_logging, current)
+        __with_thread_local(:sonic_pi_suppress_midi_logging, !v, &block)
       end
       doc name:          :with_midi_logging,
           introduced:    Version.new(3,0,0),
@@ -142,14 +139,10 @@ midi_note_on :e2 # Sends MIDI :e2 note_on to channel 1. Note that the port is ba
 
       def with_midi_defaults(*args, &block)
         raise "with_midi_defaults must be called with a do/end block" unless block
-        current_defs = __thread_locals.get(:sonic_pi_mod_midi_defaults)
         args_h = resolve_synth_opts_hash_or_array(args)
         args_h.each { |k, v|  v.freeze }
 
-        __thread_locals.set :sonic_pi_mod_midi_defaults, SonicPi::Core::SPMap.new(args_h)
-        res = block.call
-        __thread_locals.set :sonic_pi_mod_midi_defaults, current_defs
-        res
+        __with_thread_local(:sonic_pi_mod_midi_defaults, SonicPi::Core::SPMap.new(args_h), &block)
       end
       doc name:           :with_midi_defaults,
           introduced:     Version.new(3,0,0),
@@ -229,10 +222,7 @@ midi_note_on :e2 # Sends MIDI :e2 note_on to channel 1 on port \"foo\".
 
         args_h = resolve_synth_opts_hash_or_array(args)
         merged_defs = (current_defs || {}).merge(args_h)
-        __thread_locals.set :sonic_pi_mod_midi_defaults, SonicPi::Core::SPMap.new(merged_defs)
-        res = block.call
-        __thread_locals.set :sonic_pi_mod_midi_defaults, current_defs
-        res
+        __with_thread_local(:sonic_pi_mod_midi_defaults, SonicPi::Core::SPMap.new(merged_defs), &block)
       end
       doc name:           :with_merged_midi_defaults,
           introduced:     Version.new(3,0,0),
