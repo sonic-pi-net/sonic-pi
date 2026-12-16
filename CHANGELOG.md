@@ -46,9 +46,15 @@ Welcome to Sonic Pi 5.1 beta 1
 
 ### Breaking Changes
 * macOS 14.4 or later is now required (previously 14.0).
+* The default tempo is now 120 bpm (previously 60). Add `use_bpm 60` to the top of an older piece that doesn't set its own tempo to hear it as before.
+* MIDI is now sent on channel 1 by default (previously all 16). Use `channel: "*"` to send on every channel.
+* The `:rodeo` synth now has its chorus on by default, and the `:tremolo` FX now defaults to a triangle wave. Use `use_chorus: 0` and `wave: 4` for the previous sounds.
+* The `vibrato_rate_slide:` and `vibrato_depth_slide:` opts of the `:blade` synth are now measured in beats, like every other slide.
 
 ### New
 * Save and Share. Share the current buffer, or the whole set, as a link, a QR code or a file.
+* Starting a recording when nothing is playing now also runs your code, so the recording begins with the music. Turn this off with Run Code When Recording Starts in the IO menu or in Preferences.
+* Stop now sends All Notes Off to every MIDI output, so notes no longer hang. Turn this off with Send All Notes Off on Stop in the IO menu or in Preferences.
 
 ### Improvements
 * GUI zooming has been overhauled. All buffers now share one code size. Reset Code Size is in the View menu and in Preferences, and the log's text size is set relative to the code size.
@@ -56,6 +62,8 @@ Welcome to Sonic Pi 5.1 beta 1
 * Live loop scopes and the log use less CPU.
 * Clearer log colours in the Signal, Mild Dark and Phosphor themes.
 * Ableton Link updated to 4.1.1 (from 4.0).
+* Sonic Pi now starts without an audio device, and begins to make sound once you connect one.
+* The examples and tutorial have been reworked for the new default tempo of 120 bpm.
 
 ### Bugfixes
 * Fixed a crash when an audio device is unplugged.
@@ -73,6 +81,18 @@ Welcome to Sonic Pi 5.1 beta 1
 * With Reduce animations on, code no longer flashes as it runs.
 * Undo now works after typing over a completion preview.
 * Choosing only an input device no longer changes the output device.
+* `with_bpm` and `sync` no longer speed up the tempo when used inside `density` or `with_bpm_mul`, or after `use_bpm_mul`. Pieces that did this will now play slower, at the correct tempo.
+* Leaving a `with_*` block, `density` or `time_warp` early (with `break`, `return` or a rescued error, for example) now puts the previous settings back.
+* `time_warp` no longer raises an error when its block takes three arguments.
+* `sync_bpm` on a MIDI, OSC or game controller event now follows the session's tempo rather than dropping to 60 bpm.
+* Reading a range from a ring, such as `(ring 1, 2, 3, 4, 5)[2..3]`, no longer returns too many values.
+* `take_last` now returns the whole ring when asked for as many values as it holds, or more.
+* The `:sound_out` and `:sound_out_stereo` FX now default to the first output.
+* Synths loaded with `load_synthdef` are no longer lost when the audio device changes.
+* A live loop's scope no longer keeps showing its last wave after the sound stops.
+* The Lissajous scope is now drawn round whatever the shape of its panel.
+* The editor toolbar no longer starts out faint when there is no code beneath it.
+* Choosing a completion in the middle of a word no longer deletes the rest of the word.
 
 <a name="v5.0.0"></a>
 
