@@ -194,6 +194,9 @@ const openPrefs = async (pg) => {
       atButton: at && (at.id || String(at.className) || at.tagName) };
   }));
 };
+// One of its tabs shown (main.js PREF_TABS), and a control in it by its group's heading and its own name: "Glow" is in three
+const prefTab = (pg, id) => pg.click(`#pref-tab-${id}`).catch(timedOut);
+const prefIn = (pg, group) => pg.locator("#prefs-pane .pref-group", { has: pg.locator("h3", { hasText: group }) });
 // What appears in the editor's code (its .cm-content, editable) from before `act` until the playing program has sent
 // SOUNDS more sounds after it, each kind counted: nothing, where the code stays still. iOS Safari takes a tap that sees
 // an element appear in editable text for a hover and sends it no click (WebKit's ContentChangeObserver counts anything
@@ -409,7 +412,7 @@ const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
 // field when its host says the tempo, CHECK_ONLY=share a plugin's Save and Share links, CHECK_ONLY=hint a first
 // visit's pointer to Help, CHECK_ONLY=brand Sonic Pi's icon and name on a phone, CHECK_ONLY=scope the main scope's
 // resting out of sight and in silence, CHECK_ONLY=record Record's run of the code, CHECK_ONLY=history the plugin's History page in About,
-// CHECK_ONLY=home the home page's three cards and its demo on a phone, CHECK_ONLY=learn the Learn page's ways in, CHECK_ONLY=height a phone's page when Safari has
+// CHECK_ONLY=home the home page's three cards and its demo on a phone, CHECK_ONLY=learn the Learn page's ways in, CHECK_ONLY=prefs the preferences' tabs, CHECK_ONLY=height a phone's page when Safari has
 // its height wrong, and CHECK_ONLY=layout runs the layout
 // checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide window's), without the rest of the
 // run.
@@ -1078,7 +1081,7 @@ const paneChecks = async (browser) => {
     await tap(pg, "#btn-info"); await settled(pg);
     seen.info = (await switchesShown(pg)).filter((g) => /info-tabs/.test(g.name));
     await pg.keyboard.press("Escape"); await settled(pg);
-    if (!narrow) { await tap(pg, "#btn-prefs"); await settled(pg); seen.prefs = (await switchesShown(pg)).filter((g) => !/tabs|views|pause/.test(g.name)); await tap(pg, "#btn-prefs"); await settled(pg); }
+    if (!narrow) { await tap(pg, "#btn-prefs"); await prefTab(pg, "scope"); await settled(pg); seen.prefs = (await switchesShown(pg)).filter((g) => !/tabs|views|pause/.test(g.name)); await tap(pg, "#btn-prefs"); await settled(pg); }
     const tabs = [seen.docs.find((g) => /docs-tabs/.test(g.name)), seen.insight.find((g) => /insight-views/.test(g.name)), seen.info[0], ...(narrow ? [seen.output.find((g) => /strip-tabs/.test(g.name)), seen.debug.find((g) => /debug-tabs/.test(g.name))] : [seen.prefs?.[0]])];
     const sizes = [...new Set(tabs.filter(Boolean).flatMap((g) => g.buttons.map((b) => b.size)))], heights = [...new Set(tabs.filter(Boolean).filter((g) => !/prefs|seg-glyphs/.test(g.name)).flatMap((g) => g.buttons.map((b) => b.h)))];
     check(`${where}: every row of tabs is the one switch — a track, its buttons with no borders, the chosen one alone filled — and all of them one size`,
@@ -1628,6 +1631,112 @@ const homeChecks = async (browser) => {
   }
 };
 
+// The preferences (main.js buildPrefs): seven tabs, each laid out on one right edge with nothing cut off; a switch's own
+// settings show while it is on; the scope, the log and the cues stay in view under them; the tab is kept
+const prefsChecks = async (browser) => {
+  for (const width of [1440, 1100, 390]) {
+    const ctx = await browser.newContext({ ...HTTPS, viewport: { width, height: 900 }, reducedMotion: "reduce" }), pg = await ctx.newPage(), errors = [];
+    ctx.setDefaultTimeout(HANG);
+    pg.on("pageerror", (e) => errors.push(e.message));
+    const open = async () => { await pg.goto(BASE + "code.html"); await pg.waitForFunction(() => window.sonicPi?.keys, null, { timeout: HANG }).catch(timedOut); await pg.addStyleTag({ content: "#help-hint { display: none !important }" }); return openPrefs(pg); };   // the hint: a first visit's, over the pane (hintChecks)
+    const shut = await open(), bad = [];
+    for (const id of ["code", "run", "animate", "scope", "log", "controllers", "keys"]) {
+      await prefTab(pg, id);
+      bad.push(...await pg.evaluate((id) => {
+        const pane = document.getElementById("prefs-pane"), shown = (e) => e.getClientRects().length > 0, out = [];
+        const words = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+        if (document.activeElement?.id !== `pref-tab-${id}` || document.activeElement.getAttribute("aria-selected") !== "true") out.push(`${id}: its tab not chosen and focused`);
+        if (pane.scrollWidth > pane.clientWidth) out.push(`${id}: goes off the side`);
+        for (const b of pane.querySelectorAll(".pref-tabs button")) { const w = words(b), r = b.getBoundingClientRect(); if (w.left < r.left || w.right > r.right) out.push(`${id}: the tab ${b.textContent} cut off`); }
+        const edge = pane.querySelector(".pref-body").getBoundingClientRect().right;
+        for (const row of [...pane.querySelectorAll(".pref-row")].filter(shown)) {
+          const control = row.querySelector(".track") ?? row.lastElementChild, off = control.getBoundingClientRect().right - edge;
+          if (Math.abs(off) > 1) out.push(`${id}: ${row.textContent.trim()} ends ${off}px from the edge`);
+        }
+        if (![...pane.querySelectorAll(".pref-group")].filter(shown).length) out.push(`${id}: nothing in it`);
+        return out;
+      }, id));
+    }
+    check(`Preferences at ${width}px: each tab named in full, chosen and focused by a click, every control ending on one edge, nothing off the side`, !shut && !bad.length, JSON.stringify({ shut, bad }));
+
+    // the code's size changed, with code shorter than the editor: its content's height stays the editor's, so nothing but
+    // the size says the lines have changed. Every line's number beside it still
+    await prefTab(pg, "code");
+    await pg.evaluate(() => window.sonicPi.editor.setCode("live_loop :a do\n  play 60\n  sleep 1\nend\n"));
+    const numbersAt = async (px) => {
+      await pg.locator('#prefs-pane input[aria-label="Code size"]').evaluate((i, v) => { i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); }, String(px));
+      await settled(pg);
+      return pg.evaluate(() => {
+        const r = document.querySelector("#editor-mount").shadowRoot, tops = (sel) => [...r.querySelectorAll(sel)].filter((e) => getComputedStyle(e).visibility !== "hidden").map((e) => e.getBoundingClientRect().top);
+        const lines = tops(".cm-line"), numbers = tops(".cm-lineNumbers .cm-gutterElement"), view = window.sonicPi.editor.view;
+        return { off: lines.length === numbers.length ? Math.max(...lines.map((t, i) => Math.abs(t - numbers[i]))) : `${lines.length} lines, ${numbers.length} numbers`, high: lines[1] - lines[0], short: lines.at(-1) < view.scrollDOM.getBoundingClientRect().bottom - 60 };
+      });
+    };
+    const small = await numbersAt(10), large = await numbersAt(26);
+    check(`Preferences at ${width}px: the code's size changed, smaller or larger, each line's number stays beside it`, [small, large].every((z) => z.short && z.off < 1) && small.high < large.high, JSON.stringify({ small, large }));
+    await pg.click('#prefs-pane button[aria-label="Reset code size"]').catch(timedOut);
+
+    await prefTab(pg, "animate");
+    const group = prefIn(pg, "Clockwork Animation"), heading = group.locator("h3 button.switch"), list = group.locator("button.switch", { hasText: "List elements" }), invert = group.locator("button.switch", { hasText: "Invert" });
+    const seen = async () => [await list.isVisible(), await invert.isVisible()];
+    const parts = [await seen()];
+    await list.click().catch(timedOut); parts.push(await seen());
+    await heading.click().catch(timedOut); parts.push(await seen());
+    await heading.click().catch(timedOut); await list.click().catch(timedOut); parts.push(await seen());
+    check(`Preferences at ${width}px: a switch's own settings show while it is on, and a heading's switch hides its whole group`, JSON.stringify(parts) === JSON.stringify([[true, true], [true, false], [false, false], [true, true]]), JSON.stringify(parts));
+
+    await pg.locator("#pref-tab-animate").press("ArrowRight").catch(timedOut);
+    // the scope, the log and the cues under every tab, in the same places; a phone's tabs cover them (its scope is in its top bar)
+    const under = {}, tabsAt = {}, scrolls = {};
+    for (const id of ["scope", "log", "code", "run", "animate", "controllers", "keys"]) {
+      await prefTab(pg, id); await settled(pg);
+      tabsAt[id] = await pg.evaluate(() => [...[...document.querySelectorAll(".pref-tabs button")].map((b) => b.getBoundingClientRect().left), document.querySelector(".pref-body").getBoundingClientRect().right].map((x) => Math.round(x * 10) / 10).join());
+      scrolls[id] = await pg.evaluate(() => { const p = document.getElementById("prefs-pane"); return p.scrollHeight > p.clientHeight; });
+      under[id] = await pg.evaluate(() => ["scope-section", "log-section", "cue-section"].map((id) => {
+        const r = document.getElementById(id).getBoundingClientRect(), hit = r.height > 0 && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return hit && document.getElementById(id).contains(hit) ? [Math.round(r.top), Math.round(r.height)] : null;
+      }));
+    }
+    check(`Preferences at ${width}px: the tabs and the settings' edge stay where they are from a tab that scrolls to one that does not`,
+      new Set(Object.values(tabsAt)).size === 1 && new Set(Object.values(scrolls)).size === 2, JSON.stringify({ tabsAt, scrolls }));
+    const places = new Set(Object.values(under).map((u) => JSON.stringify(u)));
+    check(`Preferences at ${width}px: ${width > 760 ? "the scope, the log and the cues stay in view under every tab, and none moves" : "every tab covers the column"}`,
+      places.size === 1 && under.scope.every((p) => (width > 760 ? p && p[1] >= 60 : p === null)), JSON.stringify(under));
+    await prefTab(pg, "scope");
+    await pg.locator("#pref-tab-scope").press("ArrowRight").catch(timedOut);
+    check(`Preferences at ${width}px: the right arrow goes on from Scope to Log`, await pg.evaluate(() => document.activeElement?.id) === "pref-tab-log");
+    if (width > 760) {
+      const pane = prefIn(pg, "Cues").locator("button.switch"), cues = async () => [await pg.evaluate(() => document.getElementById("cue-section").offsetHeight >= 60), await pane.getAttribute("aria-checked")], seen = [await cues()];
+      await pane.click().catch(timedOut); seen.push(await cues());
+      await pg.keyboard.press("ControlOrMeta+Shift+C"); await settled(pg); seen.push(await cues());
+      check(`Preferences at ${width}px: the cues pane comes and goes with its switch, and the switch with the pane's shortcut`, JSON.stringify(seen) === JSON.stringify([[true, "true"], [false, "false"], [true, "true"]]), JSON.stringify(seen));
+    }
+    await prefTab(pg, "scope");
+    if (width > 760) {
+      const tall = () => pg.evaluate(() => document.getElementById("scope-container").offsetHeight), heights = {};
+      for (const kind of ["Line", "Bars"]) {
+        await prefIn(pg, "Main scope").locator(".seg button").nth(kind === "Line" ? 4 : 0).click().catch(timedOut);
+        heights[kind] = [await tall(), await prefIn(pg, "Main scope").locator("input[type=range]").count()];
+      }
+      check(`Preferences at ${width}px: the scope stays in view as Line is chosen, its other settings away while it is`, heights.Line[0] >= 60 && heights.Line[1] === 0 && heights.Bars[0] >= 60 && heights.Bars[1] === 3, JSON.stringify(heights));
+      // the window resized while another tab covers the scope: the scope has its height when the preferences go
+      await prefTab(pg, "code");
+      await pg.setViewportSize({ width, height: 860 }); await settled(pg);
+      await tap(pg, "#btn-prefs"); await settled(pg);
+      const after = await tall();
+      check(`Preferences at ${width}px: the window resized under them leaves the scope its height`, after >= 60, String(after));
+      await tap(pg, "#btn-prefs"); await prefTab(pg, "scope");
+    }
+    await pg.setViewportSize({ width, height: 420 }); await settled(pg);
+    const short = await pg.evaluate(() => { const p = document.getElementById("prefs-pane"), s = document.getElementById("sidebar"); return { pane: p.offsetHeight, column: s.clientHeight }; });
+    check(`Preferences at ${width}px, in a window 420px high: a tab has the whole column`, short.column > 0 && short.pane >= short.column - 1, JSON.stringify(short));
+    await pg.setViewportSize({ width, height: 900 }); await settled(pg);
+    const again = await open();
+    check(`Preferences at ${width}px: they open again on the tab they were left on`, !again && await pg.evaluate(() => document.querySelector(".pref-tabs [aria-selected=true]")?.id) === "pref-tab-scope", JSON.stringify(again));
+    check(`no uncaught errors from the preferences at ${width}px`, errors.length === 0, errors.join(" | "));
+    await ctx.close();
+  }
+};
 // The Learn page's ways in (site/pages/learn.html): its first live loop, there to play and change; a card for each of the
 // other ways, which goes to its section; and the tutorial's chapters, each with a line of its own code. On a laptop, an
 // upright tablet and a phone, with no name or line cut short and nothing run off the side.
@@ -2293,6 +2402,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (ONLY === "record") { await recordChecks(browser); continue; }   // Record runs the code when nothing is playing
     if (ONLY === "history") { await historyChecks(browser); continue; }   // the plugin's changelog in About
     if (ONLY === "home") { await homeChecks(browser); await homeDemoChecks(browser); await windowChecks(browser); continue; }   // the home page's three cards, and its demo on a phone
+    if (ONLY === "prefs") { await prefsChecks(browser); continue; }   // the preferences' tabs
     if (ONLY === "learn") { await learnChecks(browser); continue; }   // the Learn page's ways in
     if (ONLY === "flashes") { await flashLeftChecks(browser); continue; }   // a lit shape no longer drawn has nothing left animating
     if (ONLY === "height") { await pageHeightChecks(browser); continue; }   // a keyboard gone, its room still counted
@@ -3131,10 +3241,11 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await setCode(paneCodeWas);
     // native's flash settings, the web's too (settingswidget.cpp; main.js flashPrefs)
     const prefsShut = await openPrefs(page);
-    const prefSwitch = (words) => page.locator("#prefs-pane button.switch", { hasText: words });
-    const brightness = page.locator('#prefs-pane input[aria-label="Flash brightness"]');
+    await prefTab(page, "animate");
+    const onSound = prefIn(page, "Clockwork Animation"), prefSwitch = (words) => onSound.locator("button.switch", { hasText: words });
+    const brightness = onSound.locator('input[aria-label="Brightness"]');
     const setBrightness = (v) => brightness.evaluate((i, v) => { i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); }, v);
-    const codeSwitch = prefSwitch("Flash code on sound trigger");
+    const codeSwitch = prefSwitch("Clockwork Animation");
     const hasFlashPrefs = (await codeSwitch.count()) === 1 && (await brightness.count()) === 1;
     // Flash code off, as native's: switched off as a loop plays, the lines the loop keeps lit go out (main.js paintHeld
     // lets go of them) and no more light (flashLine). Once nothing is lit and no flash waits, the loop's next SOUNDS
@@ -3173,7 +3284,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // The lines are held lit (editor.setHeld), as a playing loop holds its own, so they stay lit however long the
     // switch takes; each look two frames on, once the editor has drawn. Started once no other run's flash is still to
     // come (flashQuiet): the run stopped above goes on lighting its lines until its last flash has come
-    const glowSwitch = prefSwitch("Flash glow on code");
+    const glowSwitch = prefSwitch("Glow");
     let glow = null;
     if ((await glowSwitch.count()) === 1) {
       const glowWas = (await glowSwitch.getAttribute("aria-checked")) === "true";
@@ -3203,7 +3314,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // 100%, where a sound's wash is the accent itself, a block's the keyword's colour, and Run's the accent too (twice
     // the brightness, up to RUN_MOST): a symbol drawn in the accent would vanish into it. Each piece of the code, and
     // the line's own text, at 4.5:1 or better against the ground its shape draws there: the shape's fill (Clockwork's
-    // faint, Standard's the wash itself) over the editor's background, read from the shape. The caret is on a line not
+    // faint, Flash's the wash itself) over the editor's background, read from the shape. The caret is on a line not
     // lit, so no line's band lies over the shapes. The lines are lit by hand, as a sound lights them (editor.flashLines,
     // drawn on the next frame: read two frames on, well inside Flash fade), and as Run does (editor.flash), so nothing
     // sounds; Run's letters are read with their animation held at its start (style.css sp-ink), where they are on Run's
@@ -3211,7 +3322,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // for as long as its flash (editor.js flash), and a line drawn again meanwhile starts its animation again, so a lit
     // line read then was read in Run's colours.
     let litReads = null;
-    const styleButton = (label) => page.locator("#prefs-pane .pref-row", { hasText: "Flash style" }).locator("button", { hasText: label });
+    const styleButton = (label) => onSound.locator(".pref-row", { hasText: "Style" }).locator("button", { hasText: label });
     // each scheme's reads: a sound's and a block's lit lines ("lit"), or Run's ("run")
     const readLit = (what) => page.evaluate(async (what) => {
       const { editor, theme } = window.sonicPi, was = theme.settings(), view = editor.view;
@@ -3263,12 +3374,12 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       theme.set(was);
       return out;
     }, what);
-    if (hasFlashPrefs && (await styleButton("Standard").count()) === 1) {
-      const styleWas = (await styleButton("Standard").getAttribute("aria-pressed")) === "true" ? "Standard" : "Clockwork";
+    if (hasFlashPrefs && (await styleButton("Flash").count()) === 1) {
+      const styleWas = (await styleButton("Flash").getAttribute("aria-pressed")) === "true" ? "Flash" : "Cogs";
       await setCode("live_loop :drive do\n  sample :bd_haus, amp: 3, cutoff: 100\n  sleep 0.5\nend");
       await setBrightness(100);
       litReads = {};
-      for (const style of ["Clockwork", "Standard"]) {
+      for (const style of ["Cogs", "Flash"]) {
         await styleButton(style).click();
         litReads[style] = await readLit("lit");
       }
@@ -3280,15 +3391,15 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     const reads = (r) => !!r?.what && r.least >= 4.5;
     const schemesOf = (pass) => Object.entries(pass ?? {}).filter(([k]) => k !== "inked").map(([, v]) => v);
     check("a lit line's code reads on its wash in every scheme at Flash Brightness 100%, in both Flash styles, a sound's, a block's and Run's: nothing vanishes into the accent",
-      !!litReads && ["Clockwork", "Standard", "Run"].every((p) => litReads[p] && !litReads[p].inked && schemesOf(litReads[p]).length > 0)
-        && ["Clockwork", "Standard"].every((p) => schemesOf(litReads[p]).every((s) => reads(s.sound) && reads(s.block)))
+      !!litReads && ["Cogs", "Flash", "Run"].every((p) => litReads[p] && !litReads[p].inked && schemesOf(litReads[p]).length > 0)
+        && ["Cogs", "Flash"].every((p) => schemesOf(litReads[p]).every((s) => reads(s.sound) && reads(s.block)))
         && schemesOf(litReads.Run).every((s) => reads(s.run) && s.held > 0),
       JSON.stringify(litReads));
     // Flash fade (main.js flashPrefs.fade): after a sound its line's wash comes up from where it rests to full, then
     // fades to nothing, the browser fading it (flash-fade.js): one fade, of opacity alone, as long as the slider says,
     // read from the fade itself once drawn, then set to points along it. How long a line stays lit, and that nothing in
     // the editor changes as it fades, is the check on a clock of its own below ("how a flash lights and fades").
-    const fadeSlider = page.locator('#prefs-pane input[aria-label="Flash fade"]');
+    const fadeSlider = onSound.locator('input[aria-label="Fade"]');
     let fade = null, edges = null, followed = null;
     if ((await fadeSlider.count()) === 1) {
       const codeWas = await page.evaluate(() => window.sonicPi.editor.getCode());
@@ -3439,7 +3550,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // than a beat, and its note is on a beat of the loop's.
     {
       const codeWas = await page.evaluate(() => window.sonicPi.editor.getCode());
-      const beatSwitch = prefSwitch("Run on the next beat");
+      await prefTab(page, "run");
+      const beatSwitch = page.locator("#prefs-pane button.switch", { hasText: "Run on next beat" });
       const hasBeatSwitch = (await beatSwitch.count()) === 1 && (await beatSwitch.getAttribute("aria-checked")) === "false";
       // the code each Run gives the session, as given (main.js run: the switch's prefix on line 1 with it)
       await page.evaluate(() => {
@@ -3494,7 +3606,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // same Run without it lights all three, and the same program lights its lines once it is turned off again, so the
     // watches are seen to see them. Its lines are none the program before lit: a flash of that one, sent before its
     // Stop, may land after it, and is not this run's
-    const motionSwitch = prefSwitch("Reduce animations");
+    await prefTab(page, "animate");
+    const motionSwitch = prefIn(page, "Motion").locator("button.switch", { hasText: "Reduce animations" });
     const hasMotion = (await motionSwitch.count()) === 1;
     const stillLines = [6, 7, 9];
     let runMoving = null, runStill = null, playStill = null, playMoving = null;
@@ -4935,6 +5048,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await homeChecks(browser);
       await homeDemoChecks(browser);
       await learnChecks(browser);
+      await prefsChecks(browser);
       await windowChecks(browser);
 
       {
@@ -5862,7 +5976,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
 
       // how far under the code's size the log is, in Preferences, kept across a reload and on a phone's layout
       await sz.click("#btn-prefs");
-      const logSlider = sz.locator('#prefs-pane input[aria-label="Log text size"]');
+      const logSlider = prefIn(sz, "Log").locator('input[aria-label="Text size"]');
+      await prefTab(sz, "log");
       const slideTo = (v) => logSlider.evaluate((i, v) => { i.value = String(v); i.dispatchEvent(new Event("input", { bubbles: true })); }, v);
       await slideTo(0);
       const sameLog = await logPx(), sameSaid = await logSlider.getAttribute("aria-valuetext");
@@ -5870,6 +5985,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       const leastLog = await logPx(), leastSaid = await logSlider.getAttribute("aria-valuetext");
       check("Preferences set how far under the code's size the log is, and say so", sameLog === grown && leastLog === grown - 12 && sameSaid === "Same as the code" && leastSaid === "12px smaller", JSON.stringify({ grown, sameLog, sameSaid, leastLog, leastSaid }));
       // the code's size in Preferences follows its keys, and its Reset puts the stylesheet's own back, the log with it
+      await prefTab(sz, "code");
       const codeSlider = sz.locator('#prefs-pane input[aria-label="Code size"]');
       await sz.evaluate(() => document.activeElement?.blur());
       await sz.keyboard.press(mac ? "Control+Equal" : "Alt+Equal");

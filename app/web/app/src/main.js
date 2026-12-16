@@ -733,7 +733,7 @@ const logPrefs = { synths: store.get("sp-log-synths", true), cues: store.get("sp
 // buffer, which is the cure for a machine that crackles under a heavy patch — and nothing at all in Safari, which
 // gives its smallest buffer either way.
 const lowLatency = { on: store.get("sp-low-latency", true) };   // read at the engine's boot
-// "Run on the next beat", on by default in a plugin and off on the web: a buffer's run waits for the next beat of
+// "Run on next beat", on by default in a plugin and off on the web: a buffer's run waits for the next beat of
 // the session's count, which in a DAW is the DAW's while it plays (run-prefix.js).
 const runOnBeat = { on: store.get("sp-run-on-beat", onBeatByDefault({ inPlugin })) };
 // What every run opens with, for the player's settings: on line 1, so every line keeps its number. `buffer`: the
@@ -2144,7 +2144,8 @@ const paneFloor = () => PANE_HEAD + 14 + 5 * (parseFloat(getComputedStyle($("log
 function scopeMax() {
   const panes = ["log-section", "cue-section"].filter(laidOut).length;
   // what the column holds besides the scope and the two panes: the scope's head, the dividers, the metronome
-  const fixed = [...sidebar.children].reduce((sum, el) => sum + (/^(scope|log|cue)-section$/.test(el.id) ? 0 : el.offsetHeight), 0);
+  // (not the preferences while they cover the column: they take no room in it then)
+  const fixed = [...sidebar.children].reduce((sum, el) => sum + (/^(scope|log|cue)-section$/.test(el.id) || getComputedStyle(el).position === "absolute" ? 0 : el.offsetHeight), 0);
   const room = sidebar.clientHeight - fixed - $("scope-section").querySelector(".pane-head").offsetHeight;
   const roomy = room - panes * paneFloor();
   return Math.max(0, roomy >= SCOPE_LEAST ? roomy : Math.min(SCOPE_LEAST, room - panes * PANE_HEAD));
@@ -2181,7 +2182,9 @@ const scopeWanted = () => scopeBox.classList.contains("half") ? 110
 // the side column laid out again: on load, whenever its height changes (a zoom, the window, a panel opening below it),
 // and when what is in it changes (the log or the cues shown or hidden, the scope's half)
 function layOutSide() { if (sidebar.clientHeight > 0) showScopeHeight(scopeWanted()); }
-new ResizeObserver(layOutSide).observe(sidebar);
+const sideSizes = new ResizeObserver(layOutSide);
+sideSizes.observe(sidebar);
+sideSizes.observe($("prefs-pane"));   // open, it takes some of the column's room
 if (sizes.logShare) setLogShare(sizes.logShare);
 const logShareAt = (y) => { const a = $("log-section").getBoundingClientRect(), b = $("cue-section").getBoundingClientRect(); return (y - a.top) / Math.max(1, b.bottom - a.top); };
 dragDivider(scopeDivider, (m) => setScopeHeight(m.clientY - scopeBox.getBoundingClientRect().top), () => store.set("sp-sizes", sizes));
@@ -2989,6 +2992,12 @@ $("strip-clear").addEventListener("click", () => $(document.body.classList.conta
 const NAV_FRAMES = 4096;
 const navScope = { canvas: siteNav.querySelector(".sn-scope"), state: new LoopScopeState(), engine: null };
 sayHeard(navScope.canvas);   // silent until it hears the engine (loopscope.js)
+// The same line in the scope's own pane while the preferences are open (style.css), so choosing Line there
+// shows it where the other kinds show
+navScope.beside = Object.assign(document.createElement("canvas"), { id: "scope-line-canvas" });
+navScope.beside.setAttribute("aria-hidden", "true");
+$("scope-container").append(navScope.beside);
+sayHeard(navScope.beside);
 // The bar's stop wears the card's rings (ui/card.js cardRings), the mix's left channel outside and right inside,
 // read off the engine's device scope while anything sounds.
 const stopRings = (() => {
@@ -3030,7 +3039,10 @@ function attachNavScope(engine) {
     const c = navScope.canvas;
     const frame = navScope.engine.getDeviceScope(0, NAV_FRAMES);   // the state mixes its channels, and holds still while it does not move
     const buf = frame?.interleaved ?? [];
-    if (navScope.state.feed(frame, false) || !c.dataset.painted) { drawLoopScope(c, navScope.state); c.dataset.painted ||= "1"; }   // said once: a write is a change to the page, even of the same value
+    if (navScope.state.feed(frame, false) || !c.dataset.painted) {
+      drawLoopScope(c, navScope.state); c.dataset.painted ||= "1";
+      if (document.body.classList.contains("prefs-open")) drawLoopScope(navScope.beside, navScope.state);   // draws nothing while it has no size
+    }   // said once: a write is a change to the page, even of the same value
     let loud = false;
     for (let i = 0; i < buf.length; i += 7) if (Math.abs(buf[i]) > 1e-4) { loud = true; break; }   // odd: both channels
     quiet = loud ? 0 : quiet + 1;
@@ -3419,16 +3431,17 @@ function slider(label, { min, max, step = 1, value, format = (v) => v, onInput, 
   row.append(el("span", "", label), input, out);
   row.setValue = (v) => { input.value = String(v); show(Number(input.value)); };
   if (reset) {
-    const b = el("button", "sp-mini-btn", "Reset");
+    const b = el("button", "round-btn square pref-reset");
+    b.innerHTML = icon("reset");
     b.type = "button";
     b.setAttribute("aria-label", reset.label);
     if (reset.tip) b.title = reset.tip;
     b.addEventListener("click", reset.onReset);
-    row.append(b);
+    input.before(b);
   }
   return row;
 }
-// a switch: its track, the preference's glyph (native v5's, icons.js pref-…, lit while on as native tints it), its words
+// a switch: its track, its glyph if it has one (the theme menu's, icons.js pref-…, lit while on as native tints it), its words
 function toggle(label, on, onChange, tip = null, glyph = null) {
   const b = el("button", `switch${on ? " on" : ""}`);
   b.type = "button";
@@ -3542,13 +3555,13 @@ editor.onFontSize(() => showCodeSize());
 // The switch for it, in the MIDI preferences of both the web and the plugin
 function midiNotesOffSwitch() {
   return toggle("Send All Notes Off on Stop", midiNotesOffOnStop(), (on) => { store.set("sp-midi-notes-off-on-stop", on); if (inPlugin) sendStopKeys(); },
-    "When enabled, Stop sends All Notes Off to every MIDI output, so no notes are left hanging.", "pref-midi-notes-off");
+    "When enabled, Stop sends All Notes Off to every MIDI output, so no notes are left hanging.");
 }
 
 function midiPrefs(box) {
   const midiOn = !!store.get("sp-midi", false);
   const midiSwitch = toggle("Enable MIDI", midiOn && !!navigator.requestMIDIAccess, (on) => (on ? enableMidi() : disableMidi()),
-    "Enable communication with connected MIDI devices. Incoming MIDI events (note on, cc, etc) are received as cues. Outgoing MIDI is via the midi functions (see the reference)", "pref-midi");
+    "Enable communication with connected MIDI devices. Incoming MIDI events (note on, cc, etc) are received as cues. Outgoing MIDI is via the midi functions (see the reference)");
   // no Web MIDI: Safari on a Mac (another browser has it, or the app), or any browser on an iPhone or iPad (none has)
   const iosDevice = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   const noMidi = iosDevice ? "Apologies, MIDI is not supported in the browser on your device."
@@ -3569,162 +3582,240 @@ function midiPrefs(box) {
   }
 }
 
+// The preferences' tabs, by what the player wants to change: each its name and its glyph (icons.js); what each shows is buildPrefs'
+const PREF_TABS = [["code", "Code", "file-code"], ["run", "Run", "player-play"], ["animate", "Animate", "pref-flash-bright"], ["scope", "Scope", "scope-levels"], ["log", "Log", "pref-log"], ["controllers", "Controllers", "pref-gamepad"], ["keys", "Keyboard", "pref-keyboard"]];
+let prefTab = store.get("sp-pref-tab", "code");
+if (!PREF_TABS.some(([id]) => id === prefTab)) prefTab = "code";
+function showPrefTab(id) {
+  if (id === prefTab) return;
+  prefTab = id; store.set("sp-pref-tab", id);
+  buildPrefs();
+  $("prefs-pane").scrollTop = 0;
+}
+// what a control in the preferences is, the same in a pane built again: its group, and what it is and is called
+const prefName = (e) => [e.closest(".pref-group")?.getAttribute("aria-labelledby"), e.tagName, e.type, e.getAttribute("aria-label") ?? e.textContent.trim()].join("|");
+
 function buildPrefs() {
   const pane = $("prefs-pane");
   if (!document.body.classList.contains("prefs-open")) return;
-  // Rebuilt whole (a switch that changes what is offered, a device plugged in, a keymap changed): the control that
-  // had focus is found again in the new one by what it is and says, so a keyboard or screen reader user stays put,
-  // as native's preferences, which change in place, keep them
-  const had = pane.contains(document.activeElement) ? document.activeElement : null;
-  const twin = had && { tag: had.tagName, text: (had.closest("label") ?? had).textContent.trim(), type: had.type };
+  // Rebuilt whole (a tab chosen, a device plugged in, a keymap changed): the control that had focus is found again in
+  // the new one by what it is and says, so a keyboard or screen reader user stays put, as native's preferences, which
+  // change in place, keep them
+  const had = pane.contains(document.activeElement) ? prefName(document.activeElement) : null;
   const scroll = pane.scrollTop;
   pane.textContent = "";
-  // each section is a block of its own, so a wide pane lays them out in columns (style.css)
-  const body = el("div", "pref-body");
-  pane.appendChild(body);
+  showCodeSize = () => {};
+
+  const tabs = el("div", "pref-tabs"), body = el("div", "pref-body");
+  tabs.setAttribute("role", "tablist");
+  tabs.setAttribute("aria-label", "Preferences");
+  for (const [id, name, glyph] of PREF_TABS) {
+    const on = id === prefTab, b = el("button", on ? "active" : "");
+    b.innerHTML = icon(glyph);
+    b.append(el("span", "", name));
+    b.type = "button"; b.id = `pref-tab-${id}`; b.dataset.pref = id; b.tabIndex = on ? 0 : -1;
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", String(on));
+    b.setAttribute("aria-controls", "pref-body");
+    b.addEventListener("click", () => { showPrefTab(id); $(`pref-tab-${id}`).focus(); });
+    tabs.append(b);
+  }
+  // a tablist's keys: the arrows, Home and End choose
+  tabs.addEventListener("keydown", (e) => {
+    const at = PREF_TABS.findIndex(([id]) => id === prefTab), n = PREF_TABS.length;
+    const to = { ArrowRight: (at + 1) % n, ArrowLeft: (at + n - 1) % n, Home: 0, End: n - 1 }[e.key];
+    if (to === undefined || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    showPrefTab(PREF_TABS[to][0]);
+    $(`pref-tab-${PREF_TABS[to][0]}`).focus();
+  });
+  body.id = "pref-body";
+  body.setAttribute("role", "tabpanel");
+  body.setAttribute("aria-labelledby", `pref-tab-${prefTab}`);
+  pane.append(tabs, body);
+
+  // A group: its heading, and its settings in `box`. With no name it is the tab's own, under no heading. Given `on`, the heading is the group's own switch, and its
+  // settings show only while it is on
   let box = body;
-  const h = (t) => {
-    box = el("section", "pref-group");
-    box.appendChild(el("h3", "", t));
-    body.appendChild(box);
+  const group = (name = null, on = null, onChange = null, tip = null) => {
+    const section = el("section", "pref-group"), head = el("h3"), rows = el("div", "pref-rows");
+    box = rows;
+    section.setAttribute("role", "group");
+    body.append(section);
+    if (!name) { section.setAttribute("aria-labelledby", `pref-tab-${prefTab}`); section.append(rows); return; }
+    head.id = `pref-${prefTab}-${name.toLowerCase().replace(/[^a-z]+/g, "-")}`;
+    section.setAttribute("aria-labelledby", head.id);
+    if (on === null) head.textContent = name;
+    else {
+      head.append(toggle(name, on, (v) => { rows.hidden = !v; onChange(v); }, tip).firstChild);
+      rows.hidden = !on;
+    }
+    section.append(head, rows);
+  };
+  // The settings that belong to one switch, under it and showing only while it is on: gives the box for them
+  const under = (row, into = box) => {
+    const b = row.firstChild, rows = el("div", "pref-under");
+    const show = () => { rows.hidden = b.getAttribute("aria-checked") !== "true"; };
+    b.addEventListener("click", show);
+    show();
+    into.append(row, rows);
+    return rows;
+  };
+  // a setting that is a choice of a few: its name, and the choices
+  const choice = (name, tip, seg) => {
+    const row = el("div", "pref-row");
+    row.title = tip;
+    seg.setAttribute("role", "group");
+    seg.setAttribute("aria-label", name);
+    row.append(el("span", "", name), seg);
+    box.append(row);
   };
 
-  h("Scope");
-  const modeRow = el("div", "pref-row");
-  modeRow.title = "Select scope type";
-  modeRow.append(el("span", "", "View"), segmented(SCOPE_MODES, scope.mode, (m) => { scope.mode = m; paintScopeMode(); saveScope(); }));
-  box.appendChild(modeRow);
-  box.appendChild(slider("Line width", { min: 1, max: 6, step: 0.5, value: scope.lineWidth, tip: "Width of the scope's lines", onInput: (v) => { scope.lineWidth = v; saveScope(); } }));
-  box.appendChild(slider("Glow", { min: 0, max: 24, value: scope.glow, tip: "How much the scope's lines glow", onInput: (v) => { scope.glow = v; saveScope(); } }));
-  box.appendChild(slider("Trail", { min: 0, max: 95, value: Math.round(scope.trail * 100), format: (v) => `${v}%`, tip: "How long the scope's lines take to fade", onInput: (v) => { scope.trail = v / 100; saveScope(); } }));
+  const TABS = {
+    code() {
+      group();
+      const codeSize = slider("Code size", { min: 8, max: 40, value: editor.fontSize(), format: (v) => `${v}px`, tip: sizeTitle("The size of the code in every buffer.", "TextZoomOut", "TextZoomIn"), onInput: (v) => editor.setFontSize(v),
+        reset: { label: "Reset code size", tip: "Reset the code size.", onReset: () => editor.resetFontSize() } });
+      showCodeSize = () => codeSize.setValue(editor.fontSize());
+      box.append(codeSize);
+      box.append(toggle("Indent on run", editorPrefs.autoIndent, (on) => { editorPrefs.autoIndent = on; store.set("sp-auto-indent-on-run", on); }, keys.title("Align the code every time you run it. When off, use Align Code", "Align")));
 
-  h("Editor");
-  const codeSize = slider("Code size", { min: 8, max: 40, value: editor.fontSize(), format: (v) => `${v}px`, tip: sizeTitle("The size of the code in every buffer.", "TextZoomOut", "TextZoomIn"), onInput: (v) => editor.setFontSize(v),
-    reset: { label: "Reset code size", tip: "Reset the code size.", onReset: () => editor.resetFontSize() } });
-  showCodeSize = () => codeSize.setValue(editor.fontSize());
-  box.appendChild(codeSize);
-  box.appendChild(toggle("Virtual keyboard", codeKeyboard.virtual, (on) => { codeKeyboard.setVirtual(on); buildPrefs(); }, "Use Sonic Pi's live coding keyboard in place of the system keyboard", "pref-keyboard"));
-  box.appendChild(slider("Keyboard delay", { min: 0, max: 500, step: 50, value: codeKeyboard.delay, format: (v) => `${v} ms`, tip: "How long to hold a touch before the keyboard appears", onInput: (v) => codeKeyboard.setDelay(v) }));
-  box.appendChild(toggle("Auto-indent on run", editorPrefs.autoIndent, (on) => { editorPrefs.autoIndent = on; store.set("sp-auto-indent-on-run", on); }, keys.title("Align the code every time you run it. When off, use Align Code", "Align"), "pref-auto-indent"));
-  box.appendChild(toggle("Run on the next beat", runOnBeat.on, (on) => { runOnBeat.on = on; store.set("sp-run-on-beat", on); saveArmedSoon(); }, "Run code quantised to the next beat.", "pref-run-beat"));
-  box.appendChild(toggle("Show code context", !document.body.classList.contains("no-caret-pos"), (on) => { document.body.classList.toggle("no-caret-pos", !on); store.set("sp-caret-pos-shown", on); }, "When enabled, Sonic Pi's editor will show a pane which will display context-specific information for the code such as the current line and position of the cursor.", "pref-context"));
-  box.appendChild(toggle("Show block guides", !document.body.classList.contains("no-guides"), (on) => { document.body.classList.toggle("no-guides", !on); store.set("sp-block-guides", on); }, "When enabled, a faint line runs down the left of each do ... end block, where the block's own line is drawn as it plays.", "pref-block-guides"));
-  box.appendChild(toggle("Colour the current line", !document.body.classList.contains("grey-line"), (on) => { document.body.classList.toggle("grey-line", !on); store.set("sp-line-outline-accent", on); }, "When enabled, the outline around the line with the cursor is drawn in the theme's accent colour. When disabled, it is drawn in grey.", "pref-line-outline"));
-  box.appendChild(toggle("Show metronome controls", !document.body.classList.contains("no-metro"), (on) => { document.body.classList.toggle("no-metro", !on); store.set("sp-metro-shown", on); }, "Toggle visibility of the metronome controls.", "pref-metro"));
-  box.appendChild(toggle("Show live loop scopes", loopScopePrefs.show, (on) => { loopScopePrefs.show = on; store.set("sp-loop-scopes", on); paintLoopScopes(); }, "When enabled, each live loop shows a small scope next to its code.", "pref-loop-scopes"));
-  box.appendChild(toggle("Scrolling live loop scopes", loopScopePrefs.scroll, (on) => { loopScopePrefs.scroll = on; store.set("sp-loop-scope-scroll", on); }, "When enabled, live loop scopes scroll like a strip chart.", "pref-loop-scroll"));
-  // native's Preferences > Logging, its words
-  h("Logging");
-  // right is bigger, its end the code's own size (native's Preferences > Logging)
-  box.appendChild(slider("Log text size", { min: -LOG_SMALLER.max, max: 0, value: -editor.logSmaller(), format: (v) => (v ? `${-v}px smaller` : "Same as the code"), tip: "How much smaller the log text is than the code.", onInput: (v) => editor.setLogSmaller(-v) }));
-  box.appendChild(toggle("Log synths", logPrefs.synths, (on) => { logPrefs.synths = on; store.set("sp-log-synths", on); saveArmedSoon(); }, "If disabled, activity such as synth and sample triggering will not be printed to the log by default.", "pref-log-synths"));
-  box.appendChild(toggle("Log cues", logPrefs.cues, (on) => { logPrefs.cues = on; store.set("sp-log-cues", on); saveArmedSoon(); }, "If disabled, cues will still trigger. However, they will not be visible in the logs.", "pref-log-cues"));
-  box.appendChild(toggle("Clear log on run", logPrefs.clearOnRun, (on) => { logPrefs.clearOnRun = on; store.set("sp-clear-log-on-run", on); }, "If enabled, the log is cleared each time the run button is pressed.", "pref-clear-log"));
-  // the code's flashes: as it plays, and as it is run (Run, and a card's Play)
-  h("Flash");
-  // a list's element is lit with the code flash, so it has nothing to do without it
-  const lookRow = toggle("Flash list elements", flashPrefs.look, (on) => { flashPrefs.look = on; store.set("sp-flash-look", on); if (!on) clearLooks(); lookParts(); }, "When enabled, the element a list gives is lit in the code.", "pref-flash-look");
-  const invertRow = toggle("Invert list elements", flashPrefs.lookInvert, (on) => { flashPrefs.lookInvert = on; store.set("sp-flash-look-invert", on); $("editor-mount").classList.toggle("look-invert", on); }, "When enabled, the element a list gives is shown with its colours inverted, not with a box round it.", "pref-flash-look");
-  // the inverting is the lit element's look, so it has nothing to do without one
-  const lookParts = () => { lookRow.firstChild.disabled = !flashPrefs.code; invertRow.firstChild.disabled = !flashPrefs.code || !flashPrefs.look; };
-  lookParts();
-  // Clockwork or Standard: how a line looks as it flashes (Run's flash has its own preferences, below)
-  const styleRow = el("div", "pref-row");
-  styleRow.title = "How code looks as it flashes";
-  styleRow.append(el("span", "", "Flash style"), segmented([
-    ["clockwork", "Clockwork", null, "A dashed border that ticks round each time the code triggers a sound, and stays lit while the sound or loop is going."],
-    ["standard", "Standard", null, "A plain wash over the code that fades after each sound."],
-  ], flashPrefs.style, (s) => { flashPrefs.style = s; store.set("sp-flash-style", s); applyFlashStyle(); runParts(); if (aliveFrame) cancelAnimationFrame(aliveFrame); paintHeld(); }));
-  box.appendChild(styleRow);
-  box.appendChild(toggle("Flash code on sound trigger", flashPrefs.code, (on) => { flashPrefs.code = on; store.set("sp-flash-code", on); lookParts(); }, "When enabled, the code that triggers a sound flashes.", "pref-flash-code"));
-  box.appendChild(lookRow);
-  box.appendChild(invertRow);
-  box.appendChild(slider("List element trail", { min: LOOK_TRAIL.least, max: LOOK_TRAIL.most, step: LOOK_TRAIL.step, value: flashPrefs.lookTrail, format: (v) => `${v} ms`, tip: "Drag or scroll to change how long a list element takes to fade after the list moves on.", onInput: (v) => { flashPrefs.lookTrail = v; store.set("sp-flash-look-trail", v); editor.setLookTrail(v); } }));
-  // (the gutter's own flash is gone, the flash being on the code: its row here with it)
-  box.appendChild(toggle("Flash glow on code", flashPrefs.rings, (on) => { flashPrefs.rings = on; store.set("sp-flash-glow-code", on); editor.setFlashGlow(on); }, "When enabled, code glows softly as it flashes: a line that triggers a sound, and a live_loop or with_fx block.", "pref-flash-rings"));
-  box.appendChild(slider("Flash brightness", { min: 5, max: 100, value: flashPrefs.brightness, format: (v) => `${v}%`, tip: "Drag or scroll to change how bright the code flash is.", onInput: (v) => { flashPrefs.brightness = v; store.set("sp-flash-brightness", v); theme.setFlashBrightness(v); } }));
-  box.appendChild(slider("Flash fade", { min: FLASH_FADE.least, max: FLASH_FADE.most, step: FLASH_FADE.step, value: flashPrefs.fade, format: (v) => `${v} ms`, tip: "Drag or scroll to change how long the code flash takes to fade.", onInput: (v) => { flashPrefs.fade = v; store.set("sp-flash-fade", v); editor.setFlashFade(v); } }));
-  // the glow is the border's, so it has nothing to do without one
-  // brightness, the border and its glow are the run flash's, so they have nothing to do without it; the border and
-  // its glow are the bright flash's
-  const runParts = () => { brightRow.firstChild.disabled = !flashPrefs.run; borderRow.firstChild.disabled = !flashPrefs.run || !flashPrefs.bright; glowRow.firstChild.disabled = !flashPrefs.run || !flashPrefs.bright || !flashPrefs.border; };
-  box.appendChild(toggle("Flash code on run", flashPrefs.run, (on) => { flashPrefs.run = on; store.set("sp-flash-run", on); runParts(); }, "When enabled, the code you run flashes.", "pref-flash-run"));
-  const glowRow = toggle("Flash glow on run", flashPrefs.glow, (on) => { flashPrefs.glow = on; store.set("sp-flash-run-glow", on); editor.setRunFlash(flashPrefs); }, "When enabled, the border round the code you run glows.", "pref-flash-glow");
-  const brightRow = toggle("Bright flash on run", flashPrefs.bright, (on) => { flashPrefs.bright = on; store.set("sp-flash-run-bright", on); editor.setRunFlash(flashPrefs); runParts(); }, "When enabled, the code you run flashes brightly in the theme's accent colour: a big cue for an audience. When disabled, it flashes softly in the text's colour.", "pref-flash-bright");
-  const borderRow = toggle("Flash border on run", flashPrefs.border, (on) => { flashPrefs.border = on; store.set("sp-flash-run-border", on); editor.setRunFlash(flashPrefs); runParts(); }, "When enabled, a border flashes round the code you run.", "pref-flash-border");
-  runParts();
-  box.appendChild(brightRow);
-  box.appendChild(borderRow);
-  box.appendChild(glowRow);
+      group("Display");
+      box.append(toggle("Block guides", !document.body.classList.contains("no-guides"), (on) => { document.body.classList.toggle("no-guides", !on); store.set("sp-block-guides", on); }, "When enabled, a faint line runs down the left of each do ... end block, where the block's own line is drawn as it plays."));
+      box.append(toggle("Coloured current line", !document.body.classList.contains("grey-line"), (on) => { document.body.classList.toggle("grey-line", !on); store.set("sp-line-outline-accent", on); }, "When enabled, the outline around the line with the cursor is drawn in the theme's accent colour. When disabled, it is drawn in grey."));
+      box.append(toggle("Cursor position", !document.body.classList.contains("no-caret-pos"), (on) => { document.body.classList.toggle("no-caret-pos", !on); store.set("sp-caret-pos-shown", on); }, "When enabled, Sonic Pi's editor will show a pane which will display context-specific information for the code such as the current line and position of the cursor."));
+      box.append(toggle("Metronome controls", !document.body.classList.contains("no-metro"), (on) => { document.body.classList.toggle("no-metro", !on); store.set("sp-metro-shown", on); }, "Toggle visibility of the metronome controls."));
+    },
 
-  // native's Studio > Synths and FX
-  h("Synths and FX");
-  box.appendChild(toggle("Safe mode", safeMode.on, (on) => { safeMode.on = on; store.set("sp-safe-mode", on); saveArmedSoon(); }, "Checks synth arguments before triggering. If disabled, certain synth opt values may create unexpectedly loud or uncomfortable sounds.", "pref-safe"));
-  box.appendChild(toggle("Warn about unknown opts", unknownOpts.warn, (on) => { unknownOpts.warn = on; store.set("sp-warn-unknown-opts", on); saveArmedSoon(); },
-    "When enabled, Sonic Pi warns you about opts a synth, FX or sample doesn't have (usually a typo).", "pref-warn"));
-  box.appendChild(toggle("Enable external synths/FX", externalSynths.on, (on) => { externalSynths.on = on; store.set("sp-external-synths", on); saveArmedSoon(); },
-    "When enabled, Sonic Pi will allow synths and FX loaded via load_synthdefs to be triggered.\n\nWhen disabled, Sonic Pi will complain when you attempt to use a synth or FX which isn't recognised.", "pref-external"));
+    run() {
+      group();
+      box.append(toggle("Run on next beat", runOnBeat.on, (on) => { runOnBeat.on = on; store.set("sp-run-on-beat", on); saveArmedSoon(); }, "Run code quantised to the next beat."));
+      // a plugin records nothing (the host records the track)
+      if (!inPlugin) box.append(toggle("Run on record", recordPrefs.runsCode, (on) => { recordPrefs.runsCode = on; store.set("sp-record-runs-code", on); },
+        "When enabled, starting a recording while nothing is playing also runs the current buffer, so the recording begins with the music."));
+      box.append(toggle("Speak run and stop", a11yPrefs.speakTransport, (on) => { a11yPrefs.speakTransport = on; store.set("sp-speak-transport", on); setSpeakTransport(on); }, "When enabled, a screen reader says \"Run started\" and \"Stopped\"."));
 
-  h("Audio");
-  box.appendChild(toggle("Low latency", lowLatency.on, (on) => { lowLatency.on = on; store.set("sp-low-latency", on); },
-    "Use the smallest audio buffer for the lowest latency. Turn this off if the sound crackles. Applies after a reload.", "pref-latency"));
-  // native's Preferences > Audio > Recording; a plugin records nothing (the host records the track)
-  if (!inPlugin) box.appendChild(toggle("Run code when recording starts", recordPrefs.runsCode, (on) => { recordPrefs.runsCode = on; store.set("sp-record-runs-code", on); },
-    "When enabled, starting a recording while nothing is playing also runs the current buffer, so the recording begins with the music.", "pref-record-runs"));
+      group("Checks");
+      box.append(toggle("Safe mode", safeMode.on, (on) => { safeMode.on = on; store.set("sp-safe-mode", on); saveArmedSoon(); }, "Checks synth arguments before triggering. If disabled, certain synth opt values may create unexpectedly loud or uncomfortable sounds."));
+      box.append(toggle("Warn about unknown opts", unknownOpts.warn, (on) => { unknownOpts.warn = on; store.set("sp-warn-unknown-opts", on); saveArmedSoon(); },
+        "When enabled, Sonic Pi warns you about opts a synth, FX or sample doesn't have (usually a typo)."));
+      box.append(toggle("External synths and FX", externalSynths.on, (on) => { externalSynths.on = on; store.set("sp-external-synths", on); saveArmedSoon(); },
+        "When enabled, Sonic Pi will allow synths and FX loaded via load_synthdefs to be triggered.\n\nWhen disabled, Sonic Pi will complain when you attempt to use a synth or FX which isn't recognised."));
 
-  // native's View > Accessibility
-  h("Accessibility");
-  box.appendChild(toggle("Speak run and stop", a11yPrefs.speakTransport, (on) => { a11yPrefs.speakTransport = on; store.set("sp-speak-transport", on); setSpeakTransport(on); }, "When enabled, a screen reader says \"Run started\" and \"Stopped\".", "pref-speak"));
-  box.appendChild(toggle("Reduce animations", motionPrefs.reduce, (on) => setReduceMotion(on, true), "When enabled, nothing in Sonic Pi's interface moves or flashes. It follows your system's reduce motion setting unless you change it here.", "pref-motion"));
+      group("Audio");
+      box.append(toggle("Low latency", lowLatency.on, (on) => { lowLatency.on = on; store.set("sp-low-latency", on); },
+        "Use the smallest audio buffer for the lowest latency. Turn this off if the sound crackles. Applies after a reload."));
+      const flightParts = under(toggle("Flight recorder", flight.recording, (on) => { store.set("sp-flight", on); if (on) flight.start(); else flight.stop(); buildPrefs(); },
+        "When enabled, Sonic Pi records its timing ten times a second, for a flight report."));
+      const flightRow = el("div", "pref-row pref-buttons");
+      const markBtn = el("button", "sp-mini-btn", "Mark this moment");
+      markBtn.title = keys.title("Mark this moment in the flight recorder", "FlightMark");
+      markBtn.addEventListener("click", () => { if (flightOff()) return; flight.mark("heard", "the player heard something"); toast("marked"); });
+      const saveBtn = el("button", "sp-mini-btn", "Save report");
+      saveBtn.title = keys.title("Save a flight report to share when something goes wrong", "FlightSave");
+      saveBtn.addEventListener("click", () => { if (!flightOff()) flight.save(); });
+      markBtn.disabled = saveBtn.disabled = !flight.recording;
+      flightRow.append(markBtn, saveBtn);
+      flightParts.append(flightRow);
+    },
 
-  h("Shortcuts");
-  shortcutPrefs(box);
+    // the code's flashes: as it plays, and as it is run (Run, and a card's Play)
+    animate() {
+      group("Clockwork Animation", flashPrefs.code, (on) => { flashPrefs.code = on; store.set("sp-flash-code", on); }, "When enabled, the code that triggers a sound flashes.");
+      // Cogs (the clockwork style in the code) or Flash (standard): how a line looks as it flashes (Run's flash has its own preferences, below)
+      choice("Style", "How code looks as it flashes", segmented([
+        ["clockwork", "Cogs", null, "A dashed border that ticks round each time the code triggers a sound, and stays lit while the sound or loop is going."],
+        ["standard", "Flash", null, "A plain wash over the code that fades after each sound."],
+      ], flashPrefs.style, (s) => { flashPrefs.style = s; store.set("sp-flash-style", s); applyFlashStyle(); if (aliveFrame) cancelAnimationFrame(aliveFrame); paintHeld(); }));
+      box.append(slider("Brightness", { min: 5, max: 100, value: flashPrefs.brightness, format: (v) => `${v}%`, tip: "Drag or scroll to change how bright the code flash is.", onInput: (v) => { flashPrefs.brightness = v; store.set("sp-flash-brightness", v); theme.setFlashBrightness(v); } }));
+      box.append(slider("Fade", { min: FLASH_FADE.least, max: FLASH_FADE.most, step: FLASH_FADE.step, value: flashPrefs.fade, format: (v) => `${v} ms`, tip: "Drag or scroll to change how long the code flash takes to fade.", onInput: (v) => { flashPrefs.fade = v; store.set("sp-flash-fade", v); editor.setFlashFade(v); } }));
+      box.append(toggle("Glow", flashPrefs.rings, (on) => { flashPrefs.rings = on; store.set("sp-flash-glow-code", on); editor.setFlashGlow(on); }, "When enabled, code glows softly as it flashes: a line that triggers a sound, and a live_loop or with_fx block."));
+      const looks = under(toggle("List elements", flashPrefs.look, (on) => { flashPrefs.look = on; store.set("sp-flash-look", on); if (!on) clearLooks(); }, "When enabled, the element a list gives is lit in the code."), box);
+      looks.append(toggle("Invert", flashPrefs.lookInvert, (on) => { flashPrefs.lookInvert = on; store.set("sp-flash-look-invert", on); $("editor-mount").classList.toggle("look-invert", on); }, "When enabled, the element a list gives is shown with its colours inverted, not with a box round it."));
+      looks.append(slider("Trail", { min: LOOK_TRAIL.least, max: LOOK_TRAIL.most, step: LOOK_TRAIL.step, value: flashPrefs.lookTrail, format: (v) => `${v} ms`, tip: "Drag or scroll to change how long a list element takes to fade after the list moves on.", onInput: (v) => { flashPrefs.lookTrail = v; store.set("sp-flash-look-trail", v); editor.setLookTrail(v); } }));
 
-  // native's MIDI: on or off (the first time on, the browser asks), then the ports it found
-  h("MIDI");
-  // A plugin's MIDI is its host's, always on and with nothing to choose: the one port is said, and that is all.
-  if (inPlugin) {
-    box.appendChild(el("div", "device-list", `MIDI in and out to the host DAW is enabled under the port name "${HOST_MIDI_PORT}"`));
-    box.appendChild(midiNotesOffSwitch());
-  } else midiPrefs(box);
+      // the border is the bright flash's, and the glow the border's
+      group("Run Animation", flashPrefs.run, (on) => { flashPrefs.run = on; store.set("sp-flash-run", on); }, "When enabled, the code you run flashes.");
+      const bright = under(toggle("Bright", flashPrefs.bright, (on) => { flashPrefs.bright = on; store.set("sp-flash-run-bright", on); editor.setRunFlash(flashPrefs); }, "When enabled, the code you run flashes brightly in the theme's accent colour: a big cue for an audience. When disabled, it flashes softly in the text's colour."), box);
+      const border = under(toggle("Border", flashPrefs.border, (on) => { flashPrefs.border = on; store.set("sp-flash-run-border", on); editor.setRunFlash(flashPrefs); }, "When enabled, a border flashes round the code you run."), bright);
+      border.append(toggle("Glow", flashPrefs.glow, (on) => { flashPrefs.glow = on; store.set("sp-flash-run-glow", on); editor.setRunFlash(flashPrefs); }, "When enabled, the border round the code you run glows."));
 
-  // native's Game Controllers: incoming cues on or off, and each pad there now, on or off
-  // the switch is there from the start (it is kept, and asked of the engine when it boots); the pads once it has
-  // A plugin reads the controllers itself, always: its section says so and names them, with no switch (gamepad-prefs.js).
-  h("Game controllers");
-  const pads = gamepadSection({
-    inPlugin, browserApi: !!navigator.getGamepads, cues: gamepadPrefs.cues, engine: !!engineRef, engineGamepad: !!engineRef?.gamepad,
-    engineError: engineRef?.gamepadError ?? null, pads: inPlugin ? pluginPads : gamepads, describe,
-  });
-  if (pads.toggle) {
-    const padSwitch = toggle("Enable incoming gamepad cues", pads.toggle.on, (on) => { setGamepadCues(on); buildPrefs(); },
-      "Automatically route incoming game controller events to cues.", "pref-gamepad");
-    if (pads.toggle.disabled) padSwitch.querySelector("button").disabled = true;
-    box.appendChild(padSwitch);
-  }
-  for (const note of pads.notes) box.appendChild(el("div", "device-list", note));
-  for (const [name] of pads.pads) {
-    if (pads.padSwitches) box.appendChild(toggle(name, !gamepadPrefs.off.has(name), (on) => setGamepadOn(name, on), "Untick to ignore this device", "pref-gamepad"));
-    else box.appendChild(el("div", "device-list", name));
-  }
+      group("Motion");
+      box.append(toggle("Reduce animations", motionPrefs.reduce, (on) => setReduceMotion(on, true), "When enabled, nothing in Sonic Pi's interface moves or flashes. It follows your system's reduce motion setting unless you change it here."));
+    },
 
-  h("Flight recorder");
-  box.appendChild(toggle("Record performance", flight.recording, (on) => { store.set("sp-flight", on); if (on) flight.start(); else flight.stop(); buildPrefs(); },
-    "When enabled, Sonic Pi records its timing ten times a second, for a flight report."));
-  const flightRow = el("div", "pref-row");
-  const markBtn = el("button", "sp-mini-btn", "Mark this moment");
-  markBtn.title = keys.title("Mark this moment in the flight recorder", "FlightMark");
-  markBtn.addEventListener("click", () => { if (flightOff()) return; flight.mark("heard", "the player heard something"); toast("marked"); });
-  const saveBtn = el("button", "sp-mini-btn", "Save report");
-  saveBtn.title = keys.title("Save a flight report to share when something goes wrong", "FlightSave");
-  saveBtn.addEventListener("click", () => { if (!flightOff()) flight.save(); });
-  markBtn.disabled = saveBtn.disabled = !flight.recording;
-  flightRow.append(markBtn, saveBtn);
-  box.appendChild(flightRow);
+    scope() {
+      group("Main scope");
+      choice("View", "Select scope type", segmented(SCOPE_MODES, scope.mode, (m) => { const line = scope.mode === "line"; scope.mode = m; paintScopeMode(); saveScope(); if (line !== (m === "line")) buildPrefs(); }));
+      if (scope.mode !== "line") {   // the bar's line has none of these
+        box.append(slider("Line width", { min: 1, max: 6, step: 0.5, value: scope.lineWidth, tip: "Width of the scope's lines", onInput: (v) => { scope.lineWidth = v; saveScope(); } }));
+        box.append(slider("Glow", { min: 0, max: 24, value: scope.glow, tip: "How much the scope's lines glow", onInput: (v) => { scope.glow = v; saveScope(); } }));
+        box.append(slider("Trail", { min: 0, max: 95, value: Math.round(scope.trail * 100), format: (v) => `${v}%`, tip: "How long the scope's lines take to fade", onInput: (v) => { scope.trail = v / 100; saveScope(); } }));
+      }
+
+      group("Live loop scopes", loopScopePrefs.show, (on) => { loopScopePrefs.show = on; store.set("sp-loop-scopes", on); paintLoopScopes(); }, "When enabled, each live loop shows a small scope next to its code.");
+      box.append(toggle("Scrolling", loopScopePrefs.scroll, (on) => { loopScopePrefs.scroll = on; store.set("sp-loop-scope-scroll", on); }, "When enabled, live loop scopes scroll like a strip chart."));
+    },
+
+    log() {
+      group("Log");
+      // right is bigger, its end the code's own size (native's Preferences > Logging)
+      box.append(slider("Text size", { min: -LOG_SMALLER.max, max: 0, value: -editor.logSmaller(), format: (v) => (v ? `${-v}px smaller` : "Same as the code"), tip: "How much smaller the log text is than the code.", onInput: (v) => editor.setLogSmaller(-v) }));
+      box.append(toggle("Print synths", logPrefs.synths, (on) => { logPrefs.synths = on; store.set("sp-log-synths", on); saveArmedSoon(); }, "If disabled, activity such as synth and sample triggering will not be printed to the log by default."));
+      box.append(toggle("Print cues", logPrefs.cues, (on) => { logPrefs.cues = on; store.set("sp-log-cues", on); saveArmedSoon(); }, "If disabled, cues will still trigger. However, they will not be visible in the logs."));
+      box.append(toggle("Clear on run", logPrefs.clearOnRun, (on) => { logPrefs.clearOnRun = on; store.set("sp-clear-log-on-run", on); }, "If enabled, the log is cleared each time the run button is pressed."));
+
+      // the pane under the log, as native's "Show cue log" and its shortcut (ShowCueLog). A narrow page has the cues in a tab of their own
+      if (!phoneMedia.matches) {
+        group("Cues");
+        box.append(toggle("Cues pane", shown.cues, (on) => toggleShown("cues", on), "Toggle visibility of cue log which displays internal cues & incoming OSC/MIDI messages."));
+      }
+    },
+
+    controllers() {
+      // on or off (the first time on, the browser asks), then the ports it found
+      group("MIDI");
+      // A plugin's MIDI is its host's, always on and with nothing to choose: the one port is said, and that is all.
+      if (inPlugin) {
+        box.appendChild(el("div", "device-list", `MIDI in and out to the host DAW is enabled under the port name "${HOST_MIDI_PORT}"`));
+        box.appendChild(midiNotesOffSwitch());
+      } else midiPrefs(box);
+
+
+      // native's Game Controllers: incoming cues on or off, and each pad there now, on or off
+      // the switch is there from the start (it is kept, and asked of the engine when it boots); the pads once it has
+      // A plugin reads the controllers itself, always: its section says so and names them, with no switch (gamepad-prefs.js).
+      group("Game controllers");
+      const pads = gamepadSection({
+        inPlugin, browserApi: !!navigator.getGamepads, cues: gamepadPrefs.cues, engine: !!engineRef, engineGamepad: !!engineRef?.gamepad,
+        engineError: engineRef?.gamepadError ?? null, pads: inPlugin ? pluginPads : gamepads, describe,
+      });
+      if (pads.toggle) {
+        const padSwitch = toggle("Gamepad cues", pads.toggle.on, (on) => { setGamepadCues(on); buildPrefs(); },
+          "Automatically route incoming game controller events to cues.");
+        if (pads.toggle.disabled) padSwitch.querySelector("button").disabled = true;
+        box.appendChild(padSwitch);
+      }
+      for (const note of pads.notes) box.appendChild(el("div", "device-list", note));
+      for (const [name] of pads.pads) {
+        if (pads.padSwitches) box.appendChild(toggle(name, !gamepadPrefs.off.has(name), (on) => setGamepadOn(name, on), "Untick to ignore this device"));
+        else box.appendChild(el("div", "device-list", name));
+      }
+    },
+
+    keys() {
+      group("Shortcuts");
+      shortcutPrefs(box);
+
+      group("Touch");
+      box.append(toggle("Virtual keyboard", codeKeyboard.virtual, (on) => { codeKeyboard.setVirtual(on); buildPrefs(); }, "Use Sonic Pi's live coding keyboard in place of the system keyboard"));
+      box.append(slider("Keyboard delay", { min: 0, max: 500, step: 50, value: codeKeyboard.delay, format: (v) => `${v} ms`, tip: "How long to hold a touch before the keyboard appears", onInput: (v) => codeKeyboard.setDelay(v) }));
+    },
+  };
+  TABS[prefTab]();
 
   pane.scrollTop = scroll;
-  if (twin) [...pane.querySelectorAll(twin.tag)].find((e) => e.type === twin.type && (e.closest("label") ?? e).textContent.trim() === twin.text)?.focus({ preventScroll: true });
-
+  if (had) [...pane.querySelectorAll("button, input")].find((e) => prefName(e) === had)?.focus({ preventScroll: true });
 }
 
 // ── Keyboard shortcuts ────────────────────────────────────────────────────
@@ -3747,6 +3838,7 @@ const SHOWN_NAMES = { log: "log", cues: "cue log", buttons: "buttons" };
 const toggleShown = (k, on = !shown[k]) => {
   if (shown[k] !== on) status(`${on ? "Showing" : "Hiding"} ${SHOWN_NAMES[k] ?? k}...`);
   shown[k] = on; store.set("sp-shown", shown); paintShown();
+  buildPrefs();   // its switch there follows the shortcut
 };
 paintShown();
 

@@ -1259,6 +1259,10 @@ body.scope-line #scope-section { flex: none !important; height: auto !important;
 body.resizing #sidebar .side-divider { pointer-events: auto; }   /* the sidebar under the drag takes none (body.resizing), its own dividers still do */
 body.resizing #scope-container { transition: none; }   /* dragged, it follows the pointer */
 body:is(.no-scope, .scope-line) #scope-divider, body:is(.no-log, .no-cues) #log-divider { display: none; }   /* nothing either side to share */
+/* with the preferences open the line is drawn in the pane too, large, where the other kinds are */
+#scope-line-canvas { display: none; width: 100%; height: 100%; }
+body.scope-line.prefs-open :is(#scope-container, #scope-line-canvas) { display: block; }
+body.scope-line.prefs-open #scope-canvas { display: none; }
 /* a short sidebar: the log and the cues keep their heads at least, each in its own box (so a head never spills out
    over the metronome below it); the scope gives up height before they do, sized for it by main.js (scopeMax) */
 #log-section, #cue-section { min-height: 30px; overflow: hidden; }
@@ -1348,12 +1352,21 @@ body.host-tempo #lk-bpm { cursor: default; border-color: color-mix(in srgb, var(
    theme's slider groove colour, no fill, a handle in the accent that takes the hover colour under the pointer or with
    the focus. A fixed width, as the preferences' sliders, not the whole of whatever room the pane has */
 .lk-slider { flex: 1 1 200px; min-width: 40px; max-width: 200px; }   /* 200px at most; in a narrow pane it gives up its width, the row stays one row */
+/* Every slider's shape, the app's cut corners: its thumb clipped, its track drawn with them (a track clipped would clip
+   its thumb too, which stands inside it), in two halves, a corner each. In
+   the colour of native's groove's border (app.qss): high contrast's fill is white on white */
+:is(.lk-slider, .pref-row input[type="range"], .cm-tooltip.sp-slider input) {
+  --cut: 5px; --track: var(--SliderBorder, var(--WindowBorder));
+  --thumb-cut: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+  --track-ends: linear-gradient(45deg, transparent 2.5px, var(--track) 0) left / 51% 100% no-repeat, linear-gradient(225deg, transparent 2.5px, var(--track) 0) right / 51% 100% no-repeat;
+}
+.cm-tooltip.sp-slider input { --cut: 3px; }
 .lk-slider, .pref-row input[type="range"] { height: 26px; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; }
-:is(.lk-slider, .pref-row input[type="range"])::-webkit-slider-runnable-track { box-sizing: border-box; height: 6px; border: 1px solid var(--SliderBorder, var(--SliderBackground)); border-radius: 3px; background: var(--SliderBackground, var(--WindowBorder)); }   /* native's groove: its fill and its border (app.qss), which high contrast darkens on white */
-:is(.lk-slider, .pref-row input[type="range"])::-moz-range-track { box-sizing: border-box; height: 6px; border: 1px solid var(--SliderBorder, var(--SliderBackground)); border-radius: 3px; background: var(--SliderBackground, var(--WindowBorder)); }   /* native's groove: its fill and its border (app.qss), which high contrast darkens on white */
+:is(.lk-slider, .pref-row input[type="range"])::-webkit-slider-runnable-track { box-sizing: border-box; height: 6px; border: none; border-radius: 0; background: var(--track-ends); }
+:is(.lk-slider, .pref-row input[type="range"])::-moz-range-track { box-sizing: border-box; height: 6px; border: none; border-radius: 0; background: var(--track-ends); }
 :is(.lk-slider, .pref-row input[type="range"])::-moz-range-progress { background: none; }
-:is(.lk-slider, .pref-row input[type="range"])::-webkit-slider-thumb { width: 14px; height: 22px; margin-top: -9px; border: none; border-radius: var(--r-s); background: var(--HighlightedBackground); -webkit-appearance: none; appearance: none; }
-:is(.lk-slider, .pref-row input[type="range"])::-moz-range-thumb { width: 14px; height: 22px; border: none; border-radius: var(--r-s); background: var(--HighlightedBackground); }
+:is(.lk-slider, .pref-row input[type="range"])::-webkit-slider-thumb { width: 14px; height: 22px; margin-top: -9px; border: none; border-radius: 0; clip-path: var(--thumb-cut); background: var(--HighlightedBackground); -webkit-appearance: none; appearance: none; }
+:is(.lk-slider, .pref-row input[type="range"])::-moz-range-thumb { width: 14px; height: 22px; border: none; border-radius: 0; clip-path: var(--thumb-cut); background: var(--HighlightedBackground); }
 :is(.lk-slider, .pref-row input[type="range"]):is(:hover, :focus-visible)::-webkit-slider-thumb { background: var(--HoverButton); }
 :is(.lk-slider, .pref-row input[type="range"]):is(:hover, :focus-visible)::-moz-range-thumb { background: var(--HoverButton); }
 :is(.lk-slider, .pref-row input[type="range"]):focus { outline: none; }
@@ -1481,37 +1494,67 @@ body.host-tempo .link-bar #lk-bpm { --edge: color-mix(in srgb, var(--Highlighted
 #prefs-pane {
   position: absolute;
   inset: 0;
-  overflow: auto;
+  overflow: hidden scroll;   /* the scrollbar's room kept on every tab, so none moves another's icons and rows */
   background: var(--PaneBackground);
   padding: 8px 16px 24px;
   display: none;
   z-index: 5;
 }
 body.prefs-open #prefs-pane { display: block; }
-/* One column of settings, capped at a readable measure and centred, as every
- * settings pane worth copying does it: a wide pane gives margin either side
- * rather than a stretched row, and nothing moves between columns as it resizes. */
-.pref-body { max-width: 640px; margin-inline: auto; }
-.pref-group { margin: 0 0 18px; }
-#prefs-pane .pref-group h3 { margin-top: 0; }
-/* Each setting is a row of its own, so the sections are told apart by the air
- * between them; the notes are prose, small and quiet, under the rows they are about */
+/* The preferences stand over the scope, the log and the cues, which stay in view to be seen changing: the same room for
+   every tab, so nothing moves as they change. A phone, or a short window (a plugin made small), has no room to share:
+   there they cover the column */
+@media (min-width: 761px) and (min-height: 561px) {
+  body.prefs-open #prefs-pane { position: relative; inset: auto; order: -1; flex: 0 0 50%; padding-bottom: 12px; border-bottom: 1px solid var(--WindowBorder); }
+  body.prefs-open #link-section { display: none; }
+}
+/* One column of settings, capped at a readable measure and centred: a wide pane gives margin either side rather than a
+ * stretched row, and nothing moves between columns as it resizes. */
+.pref-body { max-width: 520px; margin-inline: auto; }
+/* The tabs (main.js PREF_TABS): one row, always in view and all named, the chosen one lined as the top bar's is. Not the
+   .seg: its filled blocks are the settings' own choices, under these */
+#prefs-pane { container-type: inline-size; padding-top: 0; }
+.pref-tabs { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; max-width: 520px; margin: 0 auto 16px;
+  background: var(--PaneBackground); border-bottom: 1px solid var(--WindowBorder); }
+.pref-tabs button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 10px 2px 8px; margin-bottom: -1px; border: 0; border-bottom: 3px solid transparent;
+  background: none; color: var(--softForeground); font: 600 var(--t-label)/1.3 var(--prose-font); white-space: nowrap; cursor: pointer; }
+.pref-tabs button:hover { color: var(--WindowForeground); }
+.pref-tabs button.active { color: var(--HighlightedBackground); border-bottom-color: currentColor; }
+.pref-tabs button:focus-visible { outline: 2px solid var(--HighlightedBackground); outline-offset: -2px; }
+.pref-tabs .tb-icon { width: 20px; height: 20px; }
+.pref-group { margin: 0 0 20px; }
+.pref-group:last-child { margin-bottom: 0; }
 #prefs-pane h3 {
-  margin: 26px 0 10px;
+  margin: 0 0 4px; padding-bottom: 5px;
+  border-bottom: 1px solid color-mix(in srgb, var(--WindowBorder) 60%, transparent);
   font: 600 var(--t-label) var(--prose-font);
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--HighlightedBackground);
 }
-#prefs-pane h3:first-child { margin-top: 6px; }
+#prefs-pane h3 .switch { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; }   /* a heading that turns its group on and off */
 .pref-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
-/* one label column, so every track starts and every value ends on the same line down the pane */
 .pref-row > span:first-child { flex: 0 0 8.5em; color: var(--mutedForeground); }
-/* A slider is as long as the range it covers deserves: capped, so a six-step
- * setting is not a track the width of the pane, and its label, track and value
- * stay one group. It still gives way on a narrow pane. */
 .pref-row input[type="range"] { flex: 1 1 140px; min-width: 0; max-width: 280px; }
-.pref-val { flex: none; min-width: 4em; text-align: right; white-space: nowrap; color: var(--NumberForeground); }   /* room for "2000 ms", on one line, so the sliders above and below one another are as long; in a narrow pane the slider gives way */
+.pref-val { flex: none; min-width: 4em; text-align: right; white-space: nowrap; color: var(--NumberForeground); }   /* room for "2000 ms", on one line */
+/* In the preferences every row is one shape: its name on the left, its control ending on the pane's right edge */
+#prefs-pane .pref-row { min-height: 30px; margin: 0; }
+#prefs-pane .pref-row > span:first-child { flex: 1 1 auto; color: var(--WindowForeground); }
+#prefs-pane .pref-row input[type="range"] { flex: 0 1 130px; min-width: 60px; }
+#prefs-pane .pref-row:has(> .seg) { flex-wrap: wrap; justify-content: space-between; row-gap: 4px; padding-bottom: 4px; }   /* a choice too wide for beside its name goes under it */
+#prefs-pane .pref-row:has(> .seg) > span:first-child { flex: none; }
+#prefs-pane .pref-row .seg { flex: 0 1 auto; margin-left: auto; }
+#prefs-pane .pref-val { min-width: 4.4em; }
+#prefs-pane .switch { width: 100%; flex-direction: row-reverse; justify-content: space-between; text-align: left; }
+#prefs-pane .switch .track { flex: none; }
+#prefs-pane .pref-row .switch { min-height: 30px; }
+#prefs-pane .pref-buttons { justify-content: flex-end; }
+#prefs-pane .pref-buttons > :first-child { flex: none; }
+/* settings that belong to the switch over them, showing while it is on */
+.pref-under { margin-left: 2px; padding-left: 14px; border-left: 2px solid var(--WindowBorder); }
+.pref-rows[hidden], .pref-under[hidden] { display: none; }
+.pref-reset { flex: none; }
+.pref-reset svg { width: 16px; height: 16px; }
 /* native's theme cards (settingswidget.cpp ThemeCard): each scheme in its own colours, the toolbar's λ Δ π glyphs
    tinted in its accent above its name (main.js buildThemeMenu) */
 .scheme-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -2493,10 +2536,10 @@ li[aria-selected] .sp-kind-icon.k-clock, li.sp-ac-point .sp-kind-icon.k-clock { 
    than filling the room between the lines */
 .cm-tooltip.sp-slider { box-sizing: border-box; height: 21px; padding: 0 9px; line-height: 1; translate: 0 -4px; }
 .cm-tooltip.sp-slider input { height: 14px; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; }   /* native's slider, as the metronome's and the preferences': a thin groove, the accent's handle */
-.cm-tooltip.sp-slider input::-webkit-slider-runnable-track { box-sizing: border-box; height: 5px; border: 1px solid var(--SliderBorder, var(--SliderBackground)); border-radius: 3px; background: var(--SliderBackground, var(--WindowBorder)); }
-.cm-tooltip.sp-slider input::-moz-range-track { box-sizing: border-box; height: 5px; border: 1px solid var(--SliderBorder, var(--SliderBackground)); border-radius: 3px; background: var(--SliderBackground, var(--WindowBorder)); }
-.cm-tooltip.sp-slider input::-webkit-slider-thumb { width: 9px; height: 13px; margin-top: -5px; border: none; border-radius: var(--r-s); background: var(--HighlightedBackground); -webkit-appearance: none; appearance: none; }
-.cm-tooltip.sp-slider input::-moz-range-thumb { width: 9px; height: 13px; border: none; border-radius: var(--r-s); background: var(--HighlightedBackground); }
+.cm-tooltip.sp-slider input::-webkit-slider-runnable-track { box-sizing: border-box; height: 5px; border: none; border-radius: 0; background: var(--track-ends); }
+.cm-tooltip.sp-slider input::-moz-range-track { box-sizing: border-box; height: 5px; border: none; border-radius: 0; background: var(--track-ends); }
+.cm-tooltip.sp-slider input::-webkit-slider-thumb { width: 9px; height: 13px; margin-top: -5px; border: none; border-radius: 0; clip-path: var(--thumb-cut); background: var(--HighlightedBackground); -webkit-appearance: none; appearance: none; }
+.cm-tooltip.sp-slider input::-moz-range-thumb { width: 9px; height: 13px; border: none; border-radius: 0; clip-path: var(--thumb-cut); background: var(--HighlightedBackground); }
 /* at rest while the caret sits on a value: faded, out of the code's way; pointed at, or held (Tab), it is all there
    (completion/cm.js holdSlider) */
 .cm-tooltip.sp-slider { opacity: 0.3; transition: opacity 0.15s; }   /* the slider is the tooltip itself (CodeMirror adds cm-tooltip to it) */

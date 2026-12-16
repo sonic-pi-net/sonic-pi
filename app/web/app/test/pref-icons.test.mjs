@@ -6,14 +6,14 @@ import { paths } from "../src/icons.js";
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
 
-// A preference's row names its icon (main.js toggle's glyph, and the rows like it). An icon icons.js lacks throws as
-// the panel is built, and every row after it is left out: "Show block guides" did, 13 Dec 2026.
-test("every icon the preferences name is one icons.js has", () => {
+// The preferences' tabs (main.js PREF_TABS) and the theme menu's switches name their icons. An icon icons.js lacks
+// throws as the panel is built, and everything after it is left out: "Show block guides" did, 13 Dec 2026.
+test("every icon the preferences and the theme menu name is one icons.js has", () => {
   const src = read("../src/main.js");
-  const named = [...new Set([...src.matchAll(/"(pref-[\w-]+)"/g)].map((m) => m[1]))];
-  const classes = new Set([...src.matchAll(/\bel\([^()]*,\s*"(pref-[\w-]+)"\)/g)].map((m) => m[1]));   // an element's class, not an icon
-  const glyphs = named.filter((n) => !classes.has(n));
-  assert.ok(glyphs.length > 20, `the preferences' icons were found: ${glyphs.length}`);
-  const missing = glyphs.filter((n) => { try { paths(n); return false; } catch { return true; } });
+  const tabs = [...(src.match(/^const PREF_TABS = (.*);$/m)?.[1] ?? "").matchAll(/\["\w+", "[^"]+", "([\w-]+)"\]/g)].map((m) => m[1]);
+  assert.equal(tabs.length, 7, `the tabs' icons were found: ${tabs}`);
+  const rows = ["pref-monochrome", "pref-invert"];
+  for (const n of rows) assert.ok(src.includes(`"${n}"`), `main.js names ${n}`);
+  const missing = [...tabs, ...rows].filter((n) => { try { paths(n); return false; } catch { return true; } });
   assert.deepEqual(missing, []);
 });
