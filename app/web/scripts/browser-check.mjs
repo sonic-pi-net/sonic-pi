@@ -1614,26 +1614,31 @@ const homeChecks = async (browser) => {
     await pg.close();
   }
   // the top bar on a phone: one row, the theme's palette at its end whole, and nothing over its neighbour. In this
-  // machine's font, and with its words a tenth and a fifth wider, as other machines' fonts draw them (CI's is a tenth
-  // wider than a Mac's): it fits by measuring itself (main.js fitBar), so the width of the words is not to matter
+  // machine's own font, and with its words set to the widths a Mac's font gives them, then a tenth and a fifth wider, as
+  // other phones' fonts draw them. Those are the same on every machine: a share of its own font's width was not (CI's is
+  // already a tenth wider than a Mac's). It fits by measuring itself (main.js fitBar)
+  const MAC_EMS = { Examples: 4.72, Learn: 2.8, Tutorial: 3.78, Support: 3.97, Plugin: 3.08 };
   for (const width of [320, 360, 375, 390, 393, 402, 440]) {
     const pg = await browser.newPage({ ...HTTPS, viewport: { width, height: 800 } });
     pg.setDefaultTimeout(HANG);
     await pg.goto(BASE + "index.html");
     await pg.waitForSelector("#site-nav .sn-theme", { timeout: HANG }).catch(timedOut);
-    for (const wider of [0, 0.1, 0.2]) {
-      const fits = await pg.evaluate(async (wider) => {
+    for (const wider of [null, 0, 0.1, 0.2]) {
+      const fits = await pg.evaluate(async ([wider, ems]) => {
         const words = [...document.querySelectorAll("#site-nav .ic-tab:not(.ic-tab-home, .ic-tab-code)")];
         for (const w of words) w.style.letterSpacing = "";
-        // a share of each word's own width, over its letters, in em: it scales with whatever size the bar gives the words
-        for (const w of words) { const n = w.textContent.trim().length; w.style.letterSpacing = `${(w.offsetWidth * wider) / n / parseFloat(getComputedStyle(w).fontSize)}em`; }
+        // the difference shared over its letters, in em: it scales with whatever size the bar gives the words
+        if (wider !== null) for (const w of words) {
+          const word = w.textContent.trim(), own = w.getBoundingClientRect().width / parseFloat(getComputedStyle(w).fontSize);
+          w.style.letterSpacing = `${(ems[word] * (1 + wider) - own) / word.length}em`;
+        }
         for (let i = 0; i < 4; i++) await new Promise((done) => requestAnimationFrame(done));   // the bar hears of it, and measures
         const at = [...document.querySelectorAll("#site-nav :is(.sn-stop, .ic-tab, .sn-code, .sn-theme)")].map((e) => [e, e.getBoundingClientRect()]).filter(([, b]) => b.width).sort(([, a], [, b]) => a.left - b.left);
         const boxes = at.map(([, b]) => b);
         return { words: at.filter(([e]) => words.includes(e)).length, home: at.some(([e]) => e.matches(".ic-tab-home")), count: at.length, first: boxes[0].left, last: boxes.at(-1).right,
           closest: Math.min(...boxes.slice(1).map((b, i) => b.left - boxes[i].right)), size: getComputedStyle(words[0]).fontSize, tight: document.getElementById("site-nav").dataset.tight ?? "" };
-      }, wider);
-      check(`home page at ${width}px${wider ? `, its words ${wider * 100}% wider` : ""}: the top bar fits, its first and last buttons whole and none over another`,
+      }, [wider, MAC_EMS]);
+      check(`home page at ${width}px, its words ${wider === null ? "in this machine's font" : wider ? `${wider * 100}% wider than a Mac's` : "as wide as a Mac's"}: the top bar fits, its first and last buttons whole and none over another`,
         fits.words === 5 && fits.count === (fits.home ? 9 : 8) && fits.first >= 0 && fits.last <= width && fits.closest >= 0, JSON.stringify(fits));
     }
     await pg.close();
