@@ -1613,6 +1613,26 @@ const homeChecks = async (browser) => {
       laid === rows && cards.every((c) => c.whole) && plugin?.formats === 2 && plugin.px >= 6 && plugin.cut === 0, `${laid}: ${JSON.stringify(cards)}`);
     await pg.close();
   }
+  // the logo on a phone: at the right of the headline, level with it and ending where the cards do; on one too narrow for
+  // the two side by side, above it, at the left
+  for (const [width, place] of [[440, "beside"], [320, "above"]]) {
+    const pg = await browser.newPage({ ...HTTPS, viewport: { width, height: 900 } });
+    pg.setDefaultTimeout(HANG);
+    await pg.goto(BASE + "index.html");
+    await pg.waitForSelector(".way-cards.wc-drawn", { timeout: HANG }).catch(timedOut);
+    const r = await pg.evaluate(() => {
+      const at = (el) => { const { left, top, right, bottom } = el.getBoundingClientRect(); return { left, top, right, bottom }; };
+      const title = document.querySelector("#intro .hero-title"), words = document.createRange();
+      words.setStart(title.querySelector("br").previousSibling, 0);   // past its name, which is there for a screen reader alone
+      words.setEndAfter(title.lastChild);
+      return { logo: at(document.querySelector("#intro .logo")), words: at(words), cards: at(document.querySelector(".way-cards")) };
+    });
+    const { logo, words, cards } = r, middle = (b) => (b.top + b.bottom) / 2;
+    const ok = place === "beside" ? logo.left >= words.right + 10 && Math.abs(logo.right - cards.right) < 1 && Math.abs(middle(logo) - middle(words)) < 2
+      : logo.bottom <= words.top + 4 && Math.abs(logo.left - cards.left) < 1;   // a line of text's box stands a little over its letters
+    check(`home page at ${width}px: the logo is ${place} the headline`, ok && logo.right - logo.left >= 50 && words.right <= cards.right, JSON.stringify(r));
+    await pg.close();
+  }
   for (const [scheme, options] of [["Dark", { colorScheme: "dark" }], ["Light", { colorScheme: "light" }], ["High Contrast", { colorScheme: "light", contrast: "more" }]]) {
     const pg = await browser.newPage({ ...HTTPS, ...options });
     pg.setDefaultTimeout(HANG);
@@ -1946,7 +1966,7 @@ const windowChecks = async (browser) => {
   {
     const { ctx, pg, errors } = await open(phone);
     const runs = await comes(pg, () => !!document.querySelector(".wc-scope.on"));
-    await pg.evaluate(() => document.querySelector('.way-card[data-way="web"]').scrollIntoView({ block: "end" }));
+    await pg.evaluate(() => document.querySelector('.way-card[data-way="app"]').scrollIntoView({ block: "start" }));   // the card under it, so it is off the top
     const stops = await comes(pg, () => !document.querySelector(".wc-scope.on"));
     check("on a phone the home page's plugin card runs its code while it is on screen", runs && stops, JSON.stringify({ runs, stops }));
     const words = [];

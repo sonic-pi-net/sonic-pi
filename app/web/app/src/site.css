@@ -331,7 +331,14 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
   .hero-words #intro .way-cards { margin-top: 36px; }
 }
 @container hero (min-width: 900px) { .hero-words #intro .u8 { --logo: 140px; column-gap: 24px; } .hero-words #intro .way-cards { margin-top: 44px; } }
-@container hero (max-width: 639.98px) { .hero-words #intro header .image.logo { width: 64px; } .hero-words #intro p.tagline { font-size: 17px; line-height: 1.35; } }
+/* a phone: the logo at the right of the title, ending where the cards do. Where the two don't fit side by side (the
+   smallest phones, or a browser that draws the title wider) it wraps to a line above, at the left. 52 to 64px, as there is room */
+@container hero (max-width: 639.98px) {
+  .hero-words #intro header { display: flex; flex-wrap: wrap-reverse; align-items: center; justify-content: space-between; gap: 9px 12px; margin-bottom: 8px; }
+  .hero-words #intro .hero-title { margin: 0; }
+  .hero-words #intro header .image.logo { order: 1; flex: 1 0 52px; max-width: 64px; margin: 0; }
+  .hero-words #intro p.tagline { font-size: 17px; line-height: 1.35; }
+}
 /* the supporters' strip at a page's foot: a section's title and line, then the button, close under them */
 .ic-support header { margin: 0; }
 .ic-support .button { display: inline-block; margin-top: 1.2em; }
