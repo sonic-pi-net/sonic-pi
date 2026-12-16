@@ -1100,8 +1100,11 @@ const paneChecks = async (browser) => {
     check(`${where}: Pause is a toggle the height of the Threads views beside it, lit only while it holds; Clear is a quiet icon, not part of a switch`,
       Math.abs(off.h - off.views) <= 1 && !off.filled && off.pressed === "false" && on.filled && on.pressed === "true" && !off.clearInTrack && off.clearQuiet, JSON.stringify({ off, on }));
     if (narrow) {
-      // the docs' picker is a field the pane's width, not another tab
+      // the docs' picker is a field the pane's width, not another tab: on a function's page, as a synth's has its card's title
       await openPane(pg, "docs");
+      await pg.waitForFunction(() => window.sonicPi.docs(), null, { timeout: HANG });
+      await pg.evaluate(() => window.sonicPi.docs().show("lang", "play"));
+      await settled(pg);
       const picker = await pg.evaluate(() => {
         const pane = document.getElementById("docs-pane"), fold = [...pane.querySelectorAll(".ic-fold")].find((f) => f.getBoundingClientRect().width > 0), tab = pane.querySelector(".docs-tabs button");
         if (!fold) return null;
@@ -1229,11 +1232,11 @@ const docsChecks = async (browser) => {
   const closed = await longH();
   check("a phone, a synth's docs: each opt is a line (name, default and range) and two lines of its words until tapped, which opens it, and again shuts it; the card's head does not say the synth's name again",
     shut.n > 3 && shut.tallest <= 84 && shut.sameRow && !shut.cardTitle && opened > before + 10 && near(closed, before, 1), JSON.stringify({ shut, before, opened, closed }));
-  // the picker's list: a solid sheet over the screen, with a way to shut it; a page picked from it shows and shuts it
+  // the picker's list (on a synth's page the picker is its card's title, docs.js renderInstrument): a solid sheet over the screen, with a way to shut it; a page picked from it shows and shuts it
   const sheetLook = () => pg.evaluate(() => { const side = [...document.querySelectorAll("#docs-pane .ic-side")].find((s) => s.classList.contains("open")), r = side?.getBoundingClientRect(), bg = side && getComputedStyle(side).backgroundColor, x = side?.querySelector(".ic-sheet-close");
-    const picker = [...document.querySelectorAll("#docs-pane .ic-fold")].find((f) => f.getBoundingClientRect().width > 0);
+    const picker = [...document.querySelectorAll("#docs-pane :is(.ic-fold, .pg-pick)")].find((f) => f.getBoundingClientRect().width > 0);
     return { open: !!side, box: r && { top: r.top, left: r.left, right: r.right, bottom: r.bottom }, solid: !!bg && !/rgba\(.*, ?0(\.\d+)?\)$/.test(bg) && bg !== "transparent", close: x && { label: x.getAttribute("aria-label"), shown: x.getBoundingClientRect().width >= 28 }, vw: innerWidth, vh: innerHeight, picker: picker?.querySelector("span").textContent }; });
-  const pickerTap = () => pg.evaluate(() => [...document.querySelectorAll("#docs-pane .ic-fold")].find((f) => f.getBoundingClientRect().width > 0).click());
+  const pickerTap = () => pg.evaluate(() => [...document.querySelectorAll("#docs-pane :is(.ic-fold, .pg-pick)")].find((f) => f.getBoundingClientRect().width > 0).click());
   const at0 = await sheetLook();
   await pickerTap(); await settled(pg);
   const sheet = await sheetLook();
@@ -1705,12 +1708,13 @@ const windowChecks = async (browser) => {
     for (const way of ["web", "plugin", "app"]) {
       const card = pg.locator(`.way-card[data-way="${way}"]`);
       const colours = () => card.evaluate((c) => { for (const a of c.getAnimations({ subtree: true })) if (a instanceof CSSTransition) a.finish(); return [...c.querySelectorAll(".wc-name, .wc-lead")].map((e) => getComputedStyle(e).color).join(" "); });
-      await card.evaluate((c) => { c.addEventListener("click", (e) => e.preventDefault()); c.scrollIntoView({ block: "center" }); });
+      await card.evaluate((c) => { c.addEventListener("click", (e) => { e.preventDefault(); c.dataset.tapped = "1"; }); c.scrollIntoView({ block: "center" }); });
       const before = await colours(), r = await card.locator(".wc-name").boundingBox();
       await pg.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2);
-      words.push({ way, before, after: await colours(), hover: await card.evaluate((c) => c.matches(":hover")) });
+      const tapped = await comes(pg, (w) => document.querySelector(`.way-card[data-way="${w}"]`).dataset.tapped === "1", way);   // the last of a tap is its click
+      words.push({ way, tapped, before, after: await colours(), hover: await card.evaluate((c) => c.matches(":hover")) });
     }
-    check("on a phone each of the home page's cards, once touched, keeps its words' colours", words.every((w) => w.hover && w.after === w.before), JSON.stringify(words));
+    check("on a phone each of the home page's cards, once touched, keeps its words' colours", words.every((w) => w.tapped && w.hover && w.after === w.before), JSON.stringify(words));
     check("no uncaught errors from the home page's cards on a phone", errors.length === 0, errors.slice(0, 3).join(" | "));
     await ctx.close();
   }
@@ -2378,7 +2382,12 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     check("the editor's code stays still as a program plays and as Run is pressed again (on iOS, an element appearing in it under a tap takes the tap's click)", still(heardCode), JSON.stringify(heardCode));
     const runs = await page.locator("#status-jobs").textContent();
     check("the status bar says the runs going as their ids alone", /^\[\d+(, \d+)*\]$/.test(runs), runs);
-    check("the log shows what played", (await page.locator("#log .log-line").count()) > 3);
+    // each loop's line once, with a count for its repeats (main.js putBlock)
+    const logged = await page.waitForFunction(() => {
+      const log = document.getElementById("log").shadowRoot, lines = [...log.querySelectorAll(".log-line")].map((l) => l.textContent);
+      return ["bd_haus", "drum_cymbal_closed"].every((name) => lines.some((l) => l.includes(name))) && !!log.querySelector(".log-count");
+    }, null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
+    check("the log shows what played: each loop's sample, and how many times a line has come round", logged);
     // the main scope draws what the engine sent to the audio output (its device scope, which a plugin's page reads
     // too): the kick and the hats as they play, not a flat line. Waited for in the scope's copy of the output (scope.js
     // read), not looked for over so many frames: the output is the real-time engine's, so how soon it shows is not
@@ -3351,7 +3360,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         && !stillLines.some((n) => playStill?.washed.includes(n))
         && !playMoving?.hung && stillLines.every((n) => playMoving?.washed.includes(n)), JSON.stringify({ hasMotion, runMoving, runStill, playStill, playMoving }));
     // live lines, the threads view, and more of the runtime's verbs
-    await setCode("live_loop :kick do\n  sample :bd_haus\n  sleep 0.5\nend\nlive_loop :bass do\n  use_synth :tb303; use_sched_ahead_time 1\n  play rrand_i(40, 52), release: 0.2\n  sleep 0.25\nend");   // the bass a second ahead: notes on the roll still to sound when Stop is pressed (the default lead is too short to be sure of one)
+    await setCode("live_loop :kick do\n  sample :bd_haus\n  sleep 0.5\nend\nlive_loop :bass do\n  use_synth :tb303; use_sched_ahead_time 1\n  play rrand_i(40, 52), attack: 0, release: 0.2\n  sleep 0.25\nend");   // the bass a second ahead: notes on the roll still to sound when Stop is pressed (the default lead is too short to be sure of one)
     await page.click("#btn-run");
     // Debug, as native's: the engine's metrics, and under them what went to SuperSonic (the runtime's bundles too) and
     // what came back. The logs listen from the engine's boot, held in memory while the pane is closed: opened now, with
