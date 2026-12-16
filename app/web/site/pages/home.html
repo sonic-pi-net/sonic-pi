@@ -9,7 +9,7 @@
                   <!-- the page's one h1, its name in words (the logo above it is a picture of them) -->
                   <h1 class="sec-title hero-title"><span class="sr-only">Sonic Pi: </span>Express yourself <br><strong>with code</strong>.</h1>
                 </header>
-                <p class="tagline">Sonic Pi is a free instrument that you play by writing code: compose, perform and learn to program as you go.</p>
+                <p class="tagline"><span>Sonic Pi is a free instrument that you play by writing code:</span> <span>compose, perform and learn to program as you go.</span></p>
                 <!-- The three ways in, as three cards: each its name, what it costs in its corner, the one thing that tells it from
                      the others, and what a press does. The Plugin's has its code too, Code Trap's drums, lit, and ticking in time
                      with it as the plugin's editor draws them (way-cards.js): the one picture here -->
@@ -17,21 +17,21 @@
                   <a class="way-card" data-way="web" href="code.html" aria-label="Launch Sonic Pi Web: free, in your browser">
                     <div class="wc-face">
                       <span class="wc-top"><span class="wc-name">Sonic Pi Web</span><span class="wc-cost">Free</span></span>
-                      <span class="wc-lead">Code music in your browser</span>
-                      <span class="wc-go">Launch Web</span>
+                      <span class="wc-lead">Live code music<br>in your browser</span>
+                      <span class="wc-foot"><span class="wc-go">Launch Web</span><span class="wc-os"><span title="Chrome">{{icon brand-chrome}}</span><span title="Safari">{{icon brand-safari}}</span><span title="Firefox">{{icon brand-firefox}}</span></span></span>
                     </div>
                   </a>
                   <a class="way-card" data-way="app" href="#get-sonic-pi" aria-label="Download Sonic Pi Desktop App: free, for Windows, macOS and Linux">
                     <div class="wc-face">
                       <span class="wc-top"><span class="wc-name">Sonic Pi Desktop App</span><span class="wc-cost">Free</span></span>
-                      <span class="wc-os"><span>{{icon brand-windows}}Windows</span><span>{{icon brand-apple}}macOS</span><span>{{icon brand-ubuntu}}Linux</span></span>
-                      <span class="wc-go">Download App</span>
+                      <span class="wc-lead">Live code music<br>underground</span>
+                      <span class="wc-foot"><span class="wc-go">Download App</span><span class="wc-os"><span title="Windows">{{icon brand-windows}}</span><span title="macOS">{{icon brand-apple}}</span><span title="Linux">{{icon brand-ubuntu}}</span></span></span>
                     </div>
                   </a>
                   <a class="way-card" data-way="plugin" href="plugin.html" aria-label="Explore Sonic Pi Plugin: {{price}}, VST3 and Audio Unit, in your DAW">
                     <div class="wc-face">
                       <span class="wc-top"><span class="wc-name">Sonic Pi Plugin</span><span class="wc-cost">{{price}}</span></span>
-                      <span class="wc-lead">A full live coding studio on a track in your DAW</span>
+                      <span class="wc-lead">Live code music<br>in your DAW</span>
                       <span class="wc-art" aria-hidden="true"><span class="wc-bar"><canvas class="wc-foil"></canvas><i></i><i></i><i></i><span></span></span><span class="wc-pane"><span class="wc-code"><span class="wc-line wc-ring">kick = (<span class="t-f">ring</span> <span class="t-n" data-step>1</span>,<span class="t-n" data-step>0</span>,<span class="t-n" data-step>0</span>,<span class="t-n" data-step>1</span>, <span class="t-n" data-step>0</span>,<span class="t-n" data-step>0</span>,<span class="t-n" data-step>1</span>,<span class="t-n" data-step>0</span>)</span><span class="wc-line" data-block="loop"><span class="t-f">live_loop</span> <span class="t-s">:drums</span> <span class="t-k">do</span></span><span class="wc-line" style="--in: 1" data-hit data-voice="kick" data-on="10010010"><span class="t-f">sample</span> <span class="t-s">:bd_808</span>, <span class="t-s">on:</span> kick.tick</span><span class="wc-line" style="--in: 1" data-hit data-voice="hat"><span class="t-f">synth</span> <span class="t-s">:sc808_closed_hihat</span></span><span class="wc-line" style="--in: 1" data-hit="midi"><span class="t-f">midi</span> (<span class="t-f">scale</span> <span class="t-s">:e3</span>, <span class="t-s">:minor</span>).choose</span><span class="wc-line" style="--in: 1" data-sleep="0.25"><span class="t-f">sleep</span> <span class="t-n">0.25</span></span><span class="wc-line"><span class="t-k">end</span></span></span></span></span>
                       <ul class="plugin-formats" aria-label="Formats and systems"><li title="VST3 for macOS and Windows"><span class="fmt">VST3</span><span class="oses">{{icon brand-apple}}{{icon brand-windows}}<span class="sr-only">for macOS and Windows</span></span></li><li title="Audio Unit for macOS"><span class="fmt">Audio Unit</span><span class="oses">{{icon brand-apple}}<span class="sr-only">for macOS</span></span></li></ul>
                       <span class="wc-go">Explore Plugin</span>

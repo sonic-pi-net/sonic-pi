@@ -261,14 +261,16 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
    words in the page's ground, or in white or black where the ground would not read on it (--on: theme.js wordsOnFill) */
 .wc-go { --cut: 9px; justify-self: start; align-self: end; box-sizing: border-box; min-width: 132px; padding: 11px 26px; background: var(--c); color: var(--on); font: 700 var(--t-lead)/1 var(--prose-font); text-align: center;
   clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
-/* the one thing that tells it from the others: the Web's and the Plugin's in a line, large; the App's the systems it is
-   for, each with its own mark */
+/* the one thing that tells it from the others, large: the same words on each, then where */
 .wc-lead { font: 700 var(--t-title)/1.14 var(--prose-font); letter-spacing: -0.015em; text-wrap: balance; }
-.wc-os { display: flex; flex-wrap: wrap; gap: 8px 26px; font: 600 var(--t-lead)/1 var(--prose-font); }
-.wc-os > span { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+/* the Web's and the App's button, with the marks of the browsers or systems it runs on beside it */
+.wc-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wc-foot .wc-go { flex: none; white-space: nowrap; }
+.wc-os { display: flex; gap: 14px; }
+.wc-os > span { display: flex; }
 .wc-os .tb-icon { flex: none; width: 28px; height: 28px; color: var(--mark); }
 /* the Plugin's formats, the chips its own page has (shared.css), in the card's colour, under its line */
-.wc-face .plugin-formats { align-self: start; justify-content: start; margin: 2px 0 0; }
+.wc-face .plugin-formats { align-self: center; justify-content: start; margin: 0; }   /* midway between the line over them and the button */
 .wc-face .plugin-formats li { --e: var(--c); border-color: var(--c); }
 .wc-face .plugin-formats :is(.fmt, .oses) { border-color: var(--c); color: var(--c); }
 /* The cards laid out: the Web's and the App's side by side, the Plugin's under them across both columns, its code beside
@@ -278,21 +280,23 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
    All three are on a laptop's first screen (1440 by 900) */
 .hero-words { container: hero / inline-size; }
 .way-cards { --gap: 30px; --pad: 28px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: var(--gap); width: 100%; max-width: 980px; margin: 12px auto 0; }
-.way-card:not([data-way="plugin"]) :is(.wc-lead, .wc-os) { align-self: center; }
+.way-card:not([data-way="plugin"]) .wc-lead { align-self: center; }
 .way-card[data-way="plugin"] { --tall: 300px; grid-column: 1 / -1; }
 /* its words as wide as what the App's card over them holds, so the two start and end on the same lines: half of
    what this card holds, less the padding and half the gap between those two */
 .way-card[data-way="plugin"] .wc-face { grid-template-columns: minmax(0, 1fr) calc(50% - var(--pad) - var(--gap) / 2); grid-template-rows: auto auto 1fr auto; column-gap: 34px; }
 .way-card[data-way="plugin"] .wc-face > * { grid-column: 2; }
+.way-card[data-way="plugin"] .wc-lead { font-size: 36px; line-height: 1.1; letter-spacing: -0.02em; }   /* a step up from the other two's */
 .way-card[data-way="plugin"] .wc-art { --room: calc(var(--tall) - 2 * var(--pad) - 28px); grid-column: 1; grid-row: 1 / -1; }   /* less the card's padding, the window's border and its bar */
 @container hero (max-width: 899.98px) {
   .way-cards { --gap: 20px; --pad: 20px; }
   .way-card[data-way="plugin"] { --tall: 274px; }
   .way-card[data-way="plugin"] .wc-face { column-gap: 22px; }
   .wc-lead { font-size: 26px; }
+  .way-card[data-way="plugin"] .wc-lead { font-size: 32px; }
   .wc-name { font-size: var(--t-lead); }   /* the longest (the App's) beside its price, with room for Safari's wider letters */
-  .wc-os { gap: 8px 14px; font-size: var(--t-ui); }
-  .wc-os > span { gap: 5px; }
+  .wc-foot .wc-go { padding-inline: 16px; }   /* on one line beside the marks, with room for Safari's wider letters */
+  .wc-os { gap: 8px; }
   .wc-os .tb-icon { width: 20px; height: 20px; }
   .wc-face .plugin-formats { gap: 6px; font-size: var(--t-label); }   /* the two on one line */
 }
@@ -313,6 +317,7 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
 .hero-words #intro header .image.logo { width: 76px; margin-block: 0 0.5em; }
 .hero-words #intro .hero-title { font-size: clamp(34px, 6.2cqi, var(--t-display)); line-height: 1.08; margin: 0 0 0.25em; }
 .hero-words #intro p.tagline { margin-block: 0 0.5em; text-wrap: balance; }
+@container hero (min-width: 640px) { .hero-words #intro p.tagline > span { display: inline-block; } }   /* a line each: it breaks after "code:", not before it */
 /* from the left, as the cards under it read: the logo in a column of its own, beside the title and the line under it.
    The title is on one line with a fifth of its width to spare, for Safari, which can draw it that much wider */
 @container hero (min-width: 640px) {
