@@ -5,7 +5,7 @@
 // re-indent and its editing commands, which native's shortcuts run in
 // whichever keymap the player picked (./shortcuts.js; main.js presses them
 // through command()).
-import { EditorState, StateField, StateEffect, RangeSet, ChangeSet, MapMode } from "@codemirror/state";
+import { EditorState, Compartment, StateField, StateEffect, RangeSet, ChangeSet, MapMode } from "@codemirror/state";
 import { icon } from "./icons.js";
 import { EditorView, ViewPlugin, layer, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, Decoration, WidgetType, GutterMarker, gutterLineClass } from "@codemirror/view";
 import {
@@ -890,7 +890,12 @@ export function createEditor(mount, { api, hooks, workspace }) {
   };
 
   let nudgeSlider = () => false;   // slider mode's keyboard step (completion/cm.js), once the completion is set up
+  // CodeMirror measures its lines again when its content's height changes, or its theme. Code shorter than the editor
+  // is always the editor's height, whatever its size: so a new size is said as a change of theme, between two that
+  // style nothing (remeasure, below)
+  const sizeTheme = new Compartment(), sizeThemes = [EditorView.theme({}), EditorView.theme({})];
   const extensions = [
+    sizeTheme.of(sizeThemes[0]),
     // The foot floats over the code's last lines (style.css #editor-foot, its height in --editor-foot-h on the
     // column): the caret is kept above it when the editor scrolls it into view
     EditorView.scrollMargins.of(() => ({ bottom: parseFloat(getComputedStyle(mount).getPropertyValue("--editor-foot-h")) || 0 })),
@@ -978,6 +983,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
   // hearing of it (a font arriving late, the page's zoom, a text size set while the editor was out of sight) would
   // leave the numbers drifting from their lines, so any change in the code's own size has it measure again
   new ResizeObserver(() => view.requestMeasure()).observe(view.contentDOM);
+  const remeasure = () => view.dispatch({ effects: sizeTheme.reconfigure(sizeThemes[sizeTheme.get(view.state) === sizeThemes[0] ? 1 : 0]) });
   document.fonts?.addEventListener?.("loadingdone", () => view.requestMeasure());
   const toolbar = editToolbar(view);
   root.appendChild(toolbar);
@@ -1017,7 +1023,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
   const sizeShown = new Set();
   function sized() {
     applyLogSize();
-    view.requestMeasure();
+    remeasure();
     for (const show of sizeShown) show();
   }
   function setFontSize(px) {
