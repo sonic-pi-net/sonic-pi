@@ -1,13 +1,15 @@
 # Sonic Pi Plugin History
 
-- [Unreleased](#unreleased)
+- [v6.1.0](#v6.1.0), 16th Dec, 2026
 - [v6.0.0](#v6.0.0), 14th Dec, 2026
 
 The full detail is in the git history.
 
-<a name="unreleased"></a>
+<a name="v6.1.0"></a>
 
-## Unreleased
+## Version 6.1.0
+
+16th Dec, 2026
 
 ### Changes
 
