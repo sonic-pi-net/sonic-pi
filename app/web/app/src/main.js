@@ -2783,11 +2783,22 @@ const SPREAD_MAX = 48;
     code.classList.remove("cramped");
     if (!phoneWidth.matches && row.scrollWidth > row.clientWidth + 1) code.classList.add("cramped");
   };
+  // A phone's bar, at the largest size its width holds (style.css [data-tight]): full size, then smaller, closer together,
+  // without the mark (Home), and the words at their least. Found by trying each in turn, from full size every time, so
+  // a phone turned on its side has its full size back
+  const TIGHT = ["small", "closer", "no-home", "least"];
+  const fitBar = () => {
+    delete siteNav.dataset.tight;
+    if (!phoneWidth.matches || siteNav.classList.contains("folded")) return;
+    for (let n = 1; n <= TIGHT.length && siteNav.scrollWidth > siteNav.clientWidth; n++) siteNav.dataset.tight = TIGHT.slice(0, n).join(" ");
+  };
   if (row) {
-    const fit = new ResizeObserver(() => requestAnimationFrame(() => { fitCode(); spread(); }));
+    const fitAll = () => { fitBar(); fitCode(); spread(); };
+    const fit = new ResizeObserver(() => requestAnimationFrame(fitAll));
     fit.observe(row);
     fit.observe(siteNav);
-    document.fonts?.ready.then(() => { fitCode(); spread(); });
+    for (const el of siteNav.querySelectorAll(".ic-tab, .sn-code, .sn-close")) fit.observe(el);   // a phone's row is no box of its own (display: contents): its words are watched, and the fold that takes the code icon's place
+    document.fonts?.ready.then(fitAll);
   }
 }
 let info = null, infoApi = null;   // the promise of the page made live, and what it resolved to

@@ -2999,22 +2999,19 @@ html.qs-max-open .sn-stop { visibility: hidden; }   /* the nav's stop shows itse
    code icon is the editor's way in whatever the width */
 @media (max-width: 760px) { #site-nav .ic-tab-code { display: none; } }
 #site-nav .ic-tab-code.cramped { display: none; }
-/* a phone up to 400px: the bar's icons and words a size down together, so the row fits its width (at full size it needs 397px) */
-@media (max-width: 400px) {
-  #site-nav .sn-stop, #site-nav .sn-code, #site-nav .sn-theme { width: 24px; height: 24px; }
-  #site-nav .sn-code .tb-icon, #site-nav .sn-theme .tb-icon { width: 18px; height: 18px; }
-  #site-nav .ic-tab-home .logo-icon { width: 18px; height: 18px; }
-  #site-nav { padding-left: 10px; padding-right: 10px; }
-  #site-nav .ic-tab:not(.ic-tab-home) { font-size: var(--t-label); }
-}
-/* the smallest phones (320px): closer together too, and the icons' boxes and the words smaller again */
-@media (max-width: 350px) {
-  #site-nav { padding-left: 8px; padding-right: 8px; gap: 2px; }
-  #site-nav .ic-tab:not(.ic-tab-home) { font-size: 11px; }
-  #site-nav .sn-code + .sn-theme { margin-left: 0; }
-  #site-nav .sn-stop, #site-nav .sn-code, #site-nav .sn-theme { width: 20px; }
-  #site-nav .sn-stop { height: 20px; }
-}
+/* a phone whose width does not hold the row at full size: smaller a step at a time, each step with the ones before it,
+   as main.js fitBar finds it needs (measured: the words' width is the font's, and differs from one phone to the next) */
+#site-nav[data-tight] { padding-left: 10px; padding-right: 10px; }
+#site-nav[data-tight] :is(.sn-stop, .sn-code, .sn-theme) { width: 24px; height: 24px; }
+#site-nav[data-tight] :is(.sn-code, .sn-theme) .tb-icon { width: 18px; height: 18px; }
+#site-nav[data-tight] .ic-tab-home .logo-icon { width: 18px; height: 18px; }
+#site-nav[data-tight] .ic-tab:not(.ic-tab-home) { font-size: var(--t-label); }
+#site-nav[data-tight~="closer"] { padding-left: 8px; padding-right: 8px; gap: 2px; }
+#site-nav[data-tight~="closer"] .sn-code + .sn-theme { margin-left: 0; }
+#site-nav[data-tight~="closer"] :is(.sn-stop, .sn-code, .sn-theme) { width: 20px; }
+#site-nav[data-tight~="closer"] .sn-stop { height: 20px; }
+#site-nav[data-tight~="no-home"] .ic-tab-home { display: none; }
+#site-nav[data-tight~="least"] .ic-tab:not(.ic-tab-home) { font-size: 10px; }
 /* a wide screen: the wordmark is Home (the π mark is the phone's, where there is no wordmark) */
 @media (min-width: 761px) { #site-nav .ic-tab-home { display: none; } }
 /* a wide screen's editor as a phone's: the code icon's place is the fold's (the up chevron), in the code icon's size and

@@ -1613,17 +1613,29 @@ const homeChecks = async (browser) => {
       laid === rows && cards.every((c) => c.whole) && plugin?.formats === 2 && plugin.px >= 6 && plugin.cut === 0, `${laid}: ${JSON.stringify(cards)}`);
     await pg.close();
   }
-  // the top bar on a phone: one row, the theme's palette at its end whole, and nothing over its neighbour
+  // the top bar on a phone: one row, the theme's palette at its end whole, and nothing over its neighbour. In this
+  // machine's font, and with its words a tenth and a fifth wider, as other machines' fonts draw them (CI's is a tenth
+  // wider than a Mac's): it fits by measuring itself (main.js fitBar), so the width of the words is not to matter
   for (const width of [320, 360, 375, 390, 393, 402, 440]) {
     const pg = await browser.newPage({ ...HTTPS, viewport: { width, height: 800 } });
     pg.setDefaultTimeout(HANG);
     await pg.goto(BASE + "index.html");
     await pg.waitForSelector("#site-nav .sn-theme", { timeout: HANG }).catch(timedOut);
-    const r = await pg.evaluate(() => {
-      const at = [...document.querySelectorAll("#site-nav :is(.sn-stop, .ic-tab, .sn-code, .sn-theme)")].map((e) => e.getBoundingClientRect()).filter((b) => b.width).sort((a, b) => a.left - b.left);
-      return { count: at.length, first: at[0].left, last: at.at(-1).right, closest: Math.min(...at.slice(1).map((b, i) => b.left - at[i].right)) };
-    });
-    check(`home page at ${width}px: the top bar fits, its first and last buttons whole and none over another`, r.count === 9 && r.first >= 0 && r.last <= width && r.closest >= 0, JSON.stringify(r));
+    for (const wider of [0, 0.1, 0.2]) {
+      const fits = await pg.evaluate(async (wider) => {
+        const words = [...document.querySelectorAll("#site-nav .ic-tab:not(.ic-tab-home, .ic-tab-code)")];
+        for (const w of words) w.style.letterSpacing = "";
+        // a share of each word's own width, over its letters, in em: it scales with whatever size the bar gives the words
+        for (const w of words) { const n = w.textContent.trim().length; w.style.letterSpacing = `${(w.offsetWidth * wider) / n / parseFloat(getComputedStyle(w).fontSize)}em`; }
+        for (let i = 0; i < 4; i++) await new Promise((done) => requestAnimationFrame(done));   // the bar hears of it, and measures
+        const at = [...document.querySelectorAll("#site-nav :is(.sn-stop, .ic-tab, .sn-code, .sn-theme)")].map((e) => [e, e.getBoundingClientRect()]).filter(([, b]) => b.width).sort(([, a], [, b]) => a.left - b.left);
+        const boxes = at.map(([, b]) => b);
+        return { words: at.filter(([e]) => words.includes(e)).length, home: at.some(([e]) => e.matches(".ic-tab-home")), count: at.length, first: boxes[0].left, last: boxes.at(-1).right,
+          closest: Math.min(...boxes.slice(1).map((b, i) => b.left - boxes[i].right)), size: getComputedStyle(words[0]).fontSize, tight: document.getElementById("site-nav").dataset.tight ?? "" };
+      }, wider);
+      check(`home page at ${width}px${wider ? `, its words ${wider * 100}% wider` : ""}: the top bar fits, its first and last buttons whole and none over another`,
+        fits.words === 5 && fits.count === (fits.home ? 9 : 8) && fits.first >= 0 && fits.last <= width && fits.closest >= 0, JSON.stringify(fits));
+    }
     await pg.close();
   }
   // the logo on a phone: at the right of the headline, level with it and ending where the cards do; on one too narrow for
