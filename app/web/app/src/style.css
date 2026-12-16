@@ -1580,10 +1580,13 @@ body.prefs-open #prefs-pane { display: block; }
 @media (prefers-reduced-motion: reduce) { .scheme-btn:hover { transform: none; } }
 body.reduce-motion .scheme-btn:hover { transform: none; }
 .switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; background: none; border: none; padding: 0; color: var(--WindowForeground); }
-.switch .track { width: 28px; height: 14px; border-radius: var(--r-pill); background: var(--WindowBorder); position: relative; transition: background 0.15s; }
-.switch .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--WindowForeground); transition: transform 0.15s; }
+/* a switch, in the app's cut corners as the sliders are: its track, and the block that slides in it. On
+   and off are one drawing, the track's colour and the block's end the difference: a faint track left the block alone */
+.switch .track, .switch .track::after { clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
+.switch .track { --cut: 4px; width: 28px; height: 14px; background: color-mix(in srgb, var(--WindowForeground) 45%, var(--PaneBackground)); position: relative; transition: background 0.15s; }
+.switch .track::after { --cut: 3px; content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 10px; background: var(--accentContrastText); transition: transform 0.15s; }
 .switch.on .track { background: var(--HighlightedBackground); }
-.switch.on .track::after { transform: translateX(14px); background: var(--accentContrastText); }
+.switch.on .track::after { transform: translateX(12px); }
 /* the preference's glyph, native v5's: between the switch and its words, quiet at rest, lit while on (main.js toggle) */
 .switch .pref-icon { display: inline-flex; flex: none; width: 1.25em; height: 1.25em; color: var(--mutedForeground); transition: color 0.15s; }
 .switch .pref-icon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
