@@ -364,17 +364,18 @@ body.zen #sidebar, body.zen #panel-divider { display: none; }
 :host(#editor-mount) .cm-editor.cm-focused { outline: none; }
 
 /* Over the foot of the editor: where the caret is, and the ten buffers. It floats on the code's last lines,
-   transparent, rather than taking a row of its own, and the code is padded by its height (--editor-foot-h) so the
+   frosted over its whole width, rather than taking a row of its own, and the code is padded by its height (--editor-foot-h) so the
    last line can always scroll clear of it. */
 #editor-foot {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 12px;
-  padding: 6px 14px 8px;
+  padding: 6px 14px 10px;
   flex-shrink: 0;
-  position: absolute; left: 0; right: 0; bottom: 0; z-index: 2;
-  background: transparent;   /* the code shows through whole: the chips carry their own pills and borders */
+  position: absolute; left: 0; right: 0; bottom: -2px; z-index: 2;   /* 2px past the editor's end, which falls between two pixels: a blur is cut to whole ones, and left a line of code clear under it */
+  background: color-mix(in srgb, var(--Background) 62%, transparent);
+  -webkit-backdrop-filter: blur(9px) saturate(1.2); backdrop-filter: blur(9px) saturate(1.2);
   pointer-events: none;      /* the gaps between the chips are the code's: a click there reaches it */
 }
 #editor-foot > * { pointer-events: auto; }
@@ -382,7 +383,7 @@ body.zen #sidebar, body.zen #panel-divider { display: none; }
 :host(#editor-mount) .cm-line { padding-left: var(--sp-line-pad); }   /* room at the left for a lit shape's edge, which stands 11px off its code (flash-fade.js PAD_X): at CodeMirror's own 6px a line at the margin had its shape's left edge cut off */
 :host(#editor-mount) .cm-content { padding-bottom: var(--editor-foot-h, 48px); }   /* the room under the code for the foot */
 #error-strip:not([hidden]) { margin-bottom: var(--editor-foot-h, 48px); }   /* the strip, when shown, sits above the foot, not under it */
-#caret-pos { font: var(--t-small) var(--code-font); color: var(--mutedForeground); white-space: pre; overflow: hidden; text-overflow: ellipsis; min-width: 0; justify-self: start; padding: 2px 8px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--Background) 90%, transparent); }   /* a solid pill, as the chips: readable over the code the foot floats on (a blur of code text smears) */   /* small and quiet: where the caret is, not what to read */
+#caret-pos { font: var(--t-small) var(--code-font); color: var(--WindowForeground); white-space: pre; overflow: hidden; text-overflow: ellipsis; min-width: 0; justify-self: start; padding: 2px 8px; }   /* small, and in the full text colour: the code's blur is behind it */
 body.no-caret-pos #caret-pos { visibility: hidden; }   /* hidden until the preference shows it (main.js); its room is kept, so the buffer pads stay centred */
 body.no-metro #link-section { display: none; }   /* hidden until the preference shows it (main.js) */
 /* The buffer tabs, in the theme's colours. Pads 0-9 between thin bars, each a small pill behind its digit, the
@@ -2717,7 +2718,7 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
      a desktop's). A row, where a wide page's foot floats over the code: with a panel open the code is a few lines
      tall, and a foot floating there covered most of them. Gone while the code keyboard is up, where a row of digits
      over its keys would read as more keys */
-  #editor-foot { position: static; display: flex; justify-content: center; padding: 4px 8px 6px; border-top: 1px solid var(--WindowBorder); background: var(--Background); pointer-events: auto; }
+  #editor-foot { position: static; display: flex; justify-content: center; padding: 4px 8px 6px; border-top: 1px solid var(--WindowBorder); background: var(--Background); -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: auto; }
   :host(#editor-mount) .cm-content { padding-bottom: 6px; }   /* no foot over the code to scroll clear of (main.js says --editor-foot-h is 0 here) */
   #caret-pos { display: none; }
   body.kbd-open #editor-foot { display: none; }

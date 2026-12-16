@@ -391,7 +391,8 @@ const footFloats = async (pg, where) => {
     ed.setCode(before);
     return out;
   });
-  check(`${where}: the editor's foot floats over the code's last lines`, r.position === "absolute" && Math.abs(r.footBottom - r.columnBottom) < 1,
+  // past the column's end by a whole pixel at least: a blur is cut to whole ones, and the column ends between two
+  check(`${where}: the editor's foot floats over the code's last lines, to their very end`, r.position === "absolute" && r.footBottom - r.columnBottom >= 1 && r.footBottom - r.columnBottom <= 3,
     `${r.position}, foot ends at ${r.footBottom}, the column at ${r.columnBottom}`);
   check(`${where}: the code is padded by the foot's height, as measured`, r.footH === r.measured && r.pad === r.footH,
     `--editor-foot-h ${r.footH}, foot ${r.measured}, padding ${r.pad}`);
