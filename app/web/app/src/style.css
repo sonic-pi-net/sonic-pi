@@ -2075,6 +2075,7 @@ body.reduce-motion :is(.dial, .choice).pg-in { animation: none; }
 .home-synth .pg-face { margin: 0; }
 .home-synth :is(.pg-group, .pg-groups, .pg-pad) { margin: 0; }
 .home-synth .pg-pad { margin-top: 10px; }
+.home-synth .pg-deck > .pg-pad { margin-top: 0; }   /* beside Out: level with it */
 .pg-face .pg-piano { flex: 1 1 auto; overflow: hidden; }   /* fitted to its room (createInstrument fit): the keys fill it */
 .home-synth .pg-group { flex: 1 1 auto; }   /* the groups fill each row they share: no row left ragged */
 .home-synth .pg-dials { justify-content: center; }
@@ -2892,17 +2893,17 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 @media (max-width: 760px) { .pg-card .qs-blurb { display: none; } }   /* a phone: the page around it says what it is; the room is the controls' */
 .pg-deck-left:empty, .pg-deck-left:not(:has(> :not([hidden]))) { display: none; }   /* an FX with no keys hides its octave buttons: the empty box would still take the row's gap, and shift the rack */
 .pg-deck.rack-in > .pg-universal { flex: 0 0 auto; }   /* its own width while the row is tried (docs.js placeRack), so a row it overruns shows it */
-/* the octave buttons in a slim bar over the keys (docs.js placeRack), when the row over the keys is every knob's: − over
-   the low end, + over the high, the keys the full width under them */
-/* keySide (docs.js): the keyboard size switch above the octave buttons, at the left of the row above the keys */
-.pg-key-side { flex: none; display: grid; grid-template-columns: auto auto; align-content: end; justify-items: center; gap: 4px 2px; }   /* size switch on row 1, − and + on row 2 */
+/* keySide (docs.js), on a synth's maximised phone card: the keyboard size switch above the octave buttons */
+.pg-key-side { flex: none; align-self: flex-end; display: grid; grid-template-columns: auto auto; align-content: end; justify-items: center; gap: 4px 2px; }   /* size switch on row 1, − and + on row 2 */
 .pg-key-side > .pg-size { grid-column: 1 / -1; }
 .pg-key-side kbd { display: none; }
 .pg-key-side .zoom-btn { width: 34px; height: 34px; min-width: 0; }
 .pg-key-side .zoom-btn svg { width: 24px; height: 24px; }
-.pg-region-pitch > .pg-key-side, .pg-deck-left > .pg-key-side { align-self: flex-end; }
-.pg-groups > .pg-key-side { align-self: flex-end; }   /* a synth with no note opt has keySide directly in groups: bottom-aligned in the last row */
-.pg-octave-bar { display: flex; justify-content: space-between; margin: 0 0 4px; }
+.pg-region-pitch > .pg-key-side .zoom-btn { width: 28px; height: 28px; }   /* in the Pitch module, as tall as its knob */
+.pg-region-pitch > .pg-key-side .zoom-btn svg { width: 22px; height: 22px; }
+/* the octave buttons in a slim bar over the keys (docs.js placeRack), when the row over the keys is every knob's, and on
+   a phone: − over the low end, + over the high, the keyboard size switch between them, the keys the full width under */
+.pg-octave-bar { display: flex; align-items: center; justify-content: space-between; margin: 0 0 4px; }
 .pg-octave-bar > .pg-octave { flex: none; }
 .pg-octave-bar kbd { display: none; }
 .pg-octave-bar .zoom-btn { width: 30px; height: 30px; min-width: 0; }
@@ -2913,12 +2914,6 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 .pg-region-pitch .pg-octave { align-self: center; }
 .pg-region-pitch .zoom-btn { min-width: 0; }
 .pg-face .pg-region[hidden] { display: none; }
-@media (max-width: 760px) {
-  .pg-region-pitch kbd { display: none; }
-  .pg-region-pitch .zoom-btn { width: 28px; height: 28px; }
-  .pg-face.pg-basic-row .pg-deck { gap: 4px; }
-  .pg-region-pitch .zoom-btn svg { width: 22px; height: 22px; }
-}
 .qs-card.pg-card .qs-card-body .cm-editor .cm-content { white-space: pre-wrap; overflow-wrap: anywhere; }   /* the synth's program wraps: its dials make long lines, and nothing scrolls sideways */
 /* the synth card's bar: its name in the bar's contrast whatever heading it is (the docs page's h1 has a style of its
    own), and the Basic switch at the bar's centre, still as Reset comes and goes at its right */
@@ -3043,9 +3038,9 @@ body.in-plugin #info-about .info-panels { display: none; }
    - a dial is its ring, a thumb's size, its number under it (no ring holds "10000", and a thumb on the ring hides
      what is in it) and its name, whole: a dial is as wide as its name
    - In runs across the card, its inputs small chips that scroll within it, its switch inside the card's edge
-   - an FX's Basic face is rows that fill the card: In, then its own dials and Out side by side at one height, then
-     its keys with their octave buttons at the keys' two ends. (Its parts sit in several wrappers, for the wide
-     page's row: here the wrappers stand aside and the parts are laid out as one row that wraps.)
+   - Basic is the same rows on every card, a synth's and an FX's, each filling the card (docs.js placeRack): In, if it
+     has one; one row of knobs, its own and Out side by side at one height, the knobs evenly spaced across both (Out
+     goes under its own only where the card is too narrow for them all); then the keys, under their octave buttons
    - the All face's groups are rows as wide as their names and dials need, the dials across and wrapping */
 @media (max-width: 760px) {
   .pg-card .pg-face .dial, .pg-card .pg-face :is(.pg-region, .pg-universal, .pg-dials) > .dial { flex: 0 0 auto; width: auto; min-width: 48px; max-width: none; }
@@ -3060,19 +3055,15 @@ body.in-plugin #info-about .info-panels { display: none; }
   .pg-card .pg-face .pg-inputs { flex-wrap: nowrap; justify-content: flex-start; gap: 3px; max-width: 100%; padding: 0; clip-path: none; background: none; overflow-x: auto; scrollbar-width: none; }
   .pg-card .pg-face .pg-inputs button { flex: none; min-width: 0; padding: 2px 8px; background: color-mix(in srgb, var(--WindowForeground) 12%, transparent); box-shadow: none; font: 600 var(--t-label)/1.5 var(--prose-font); letter-spacing: 0; text-transform: none; }
   .pg-card .pg-face .pg-inputs button.active { background: var(--HighlightedBackground); }
-  .pg-card .pg-face.basic :is(.pg-modules, .pg-basic, .pg-basic > .pg-region) { flex: 1 1 auto; min-width: 0; }
-  .pg-card .pg-face.basic .pg-basic > .pg-region { justify-content: space-around; }
-  .pg-card .pg-face.basic :is(.pg-region:not(.pg-region-in), .pg-universal) { column-gap: 10px; }
-  .pg-card .pg-face.pg-fx.basic { flex-direction: row; flex-wrap: wrap; align-items: stretch; gap: 8px; }
-  .pg-card .pg-face.pg-fx.basic > * { flex: 1 1 100%; order: 3; }
-  .pg-card .pg-face.pg-fx.basic :is(.pg-pad, .pg-modules, .pg-basic, .pg-deck, .pg-deck-left) { display: contents; }
-  .pg-card .pg-face.pg-fx.basic .pg-region-in { order: 0; flex: 1 1 100%; }
-  .pg-card .pg-face.pg-fx.basic .pg-region-spare { order: 1; flex: 3 1 auto; justify-content: space-around; }
-  .pg-card .pg-face.pg-fx.basic .pg-universal { order: 1; flex: 2 1 auto; justify-content: space-around; }
-  .pg-card .pg-face.pg-fx.basic:has(.pg-keys) .pg-region-spare { flex-basis: 30%; }
-  .pg-card .pg-face.pg-fx.basic .pg-keys { order: 2; flex: 1 1 100%; box-sizing: border-box; min-width: 0; max-width: 100%; overflow: hidden; }
-  .pg-card .pg-face.pg-fx.basic :is(.pg-octave-bar, .pg-octaves, .pg-octave):not(.pg-keys *) { order: 2; }
-  .pg-card .pg-face.pg-fx.basic .pg-octaves:not(.pg-keys *) { display: flex; flex: 1 1 100%; justify-content: space-between; margin-bottom: -4px; }
+  .pg-card .pg-face.basic .pg-deck { flex-wrap: wrap; align-items: stretch; gap: 8px; }
+  .pg-card .pg-face.basic .pg-deck > .pg-deck-left { flex: 1 1 100%; align-self: stretch; }
+  .pg-card .pg-face.basic .pg-region-in { flex: 1 1 auto; }
+  .pg-card .pg-face.basic .pg-deck > .pg-pad { flex: var(--n, 1) 1 auto; }
+  .pg-card .pg-face.basic :is(.pg-modules, .pg-basic, .pg-basic > .pg-region) { flex: 1 1 auto; min-width: 0; align-items: stretch; }
+  .pg-card .pg-face.basic .pg-deck > .pg-universal { flex: var(--n, 1) 1 auto; }
+  .pg-card .pg-face.basic :is(.pg-basic > .pg-region, .pg-universal) { align-items: flex-end; justify-content: space-around; gap: 0; }
+  .pg-card .pg-face.basic :is(.pg-region, .pg-universal) > .dial .dial-label { padding: 0 2px; }
+  .pg-card .pg-face.basic .pg-keys { box-sizing: border-box; min-width: 0; max-width: 100%; overflow: hidden; }
   .pg-card .pg-face:not(.basic) .pg-groups { display: flex; flex-flow: row wrap; align-items: stretch; gap: 8px; }
   .pg-card .pg-face:not(.basic) .pg-group { flex: 1 1 auto; width: max-content; min-width: 0; max-width: 100%; padding: 6px 6px 8px; justify-content: flex-start; }   /* keep the module's name and dials at the top when its row is taller than it */
   .pg-card .pg-face:not(.basic) .pg-group .pg-group-name { position: static; display: block; margin: 0 0 4px 3px; white-space: nowrap; }

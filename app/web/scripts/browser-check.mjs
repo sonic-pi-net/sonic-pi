@@ -2146,8 +2146,8 @@ const cardChecks = async (browser) => {
   const { ctx, pg, errors } = await appPage(browser, { ...devices["iPhone 15"] });
   await openPane(pg, "docs");
   await pg.waitForFunction(() => window.sonicPi.docs(), null, { timeout: HANG });
-  const faceLook = () => pg.evaluate(() => {
-    const face = document.querySelector(".pg-card.qs-max .pg-face") ?? document.querySelector("#docs-pane .pg-face"), card = face.getBoundingClientRect(), shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const faceLook = (on = pg, place = "#docs-pane") => on.evaluate((place) => {
+    const face = document.querySelector(".pg-card.qs-max .pg-face") ?? document.querySelector(`${place} .pg-face`), card = face.getBoundingClientRect(), shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
     const out = (sel) => [...face.querySelectorAll(sel)].filter(shown).filter((e) => { const r = e.getBoundingClientRect(); return r.left < card.left - 1 || r.right > card.right + 1; }).map((e) => e.className.split(" ")[0]);
     const dials = [...face.querySelectorAll(".dial")].filter(shown), row = (sel) => { const e = [...face.querySelectorAll(sel)].find(shown); const r = e?.getBoundingClientRect(); return r ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right } : null; };
     const view = face.closest(".qs-card")?.querySelector(".qs-card-maximize");
@@ -2156,23 +2156,44 @@ const cardChecks = async (browser) => {
       cutNames: [...face.querySelectorAll(".pg-group-name, .pg-module-name")].filter(shown).filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent),
       inRing: dials.filter((d) => { const v = d.querySelector(".dial-val")?.getBoundingClientRect(), ring = d.querySelector("svg")?.getBoundingClientRect(); return v && ring && v.height > 0 && v.top < ring.bottom - 1; }).length, dials: dials.length,
       ring: dials[0] ? dials[0].querySelector("svg").getBoundingClientRect().width : 0,
+      keyBar: [...face.querySelectorAll(".pg-keys")].some(shown) ? { octaves: [...face.querySelectorAll(".pg-octave .zoom-btn")].filter(shown).map((b) => { const r = b.getBoundingClientRect(); return { says: b.getAttribute("aria-label"), mid: r.left + r.width / 2, top: r.top, bottom: r.bottom }; }), size: row(".pg-size"), keys: row(".pg-piano") } : null,
       inRow: row(".pg-region-in"), own: row(".pg-region-spare, .pg-region-core"), outRow: row(".pg-universal"), padL: parseFloat(getComputedStyle(face).paddingLeft),
       view: view && { says: view.getAttribute("aria-label"), pressed: view.getAttribute("aria-pressed"), screen: face.closest(".qs-card").classList.contains("qs-max-screen") } };
-  });
+  }, place);
   const whole = (f) => f.outside.length === 0 && f.cut.length === 0 && f.cutNames.length === 0 && f.inRing === 0 && f.dials > 0 && f.ring >= 38;
   const faces = {};
-  for (const [section, key] of [["synths", "bass_foundation"], ["fx", "echo"], ["fx", "bitcrusher"], ["fx", "autotuner"]]) {
+  for (const [section, key] of [["synths", "bass_foundation"], ["synths", "rhodey"], ["synths", "noise"], ["fx", "echo"], ["fx", "bitcrusher"], ["fx", "autotuner"]]) {
     await pg.evaluate(([section, key]) => window.sonicPi.docs().show(section, key), [section, key]);
     await pg.waitForSelector("#docs-pane .pg-face .dial", { timeout: HANG }).catch(timedOut);
     await settled(pg);
     faces[key] = await faceLook();
   }
+  // the home page's synth is the same card, in the page's own styles
+  const home = await ctx.newPage();
+  home.on("pageerror", (e) => errors.push(String(e)));
+  await home.goto(BASE + "index.html", { waitUntil: "load" });
+  await home.waitForSelector(".home-synth.live .pg-piano .sp-key", { timeout: HANG }).catch(timedOut);
+  await settled(home);
+  faces["the home page's"] = await faceLook(home, ".home-synth");   // (the docs pane is open on this page too)
+  await home.close();
   check("a phone, an instrument's Basic face: nothing hangs out of the card, every dial's name is whole and its number is under its ring, the rings a thumb's size",
     Object.values(faces).every((f) => f.basic && whole(f)), JSON.stringify(Object.fromEntries(Object.entries(faces).map(([k, f]) => [k, { outside: f.outside, cut: f.cut, cutNames: f.cutNames, inRing: f.inRing, dials: f.dials, ring: f.ring }]))));
-  const rowsFill = (f) => !!f.inRow && !!f.own && !!f.outRow && f.inRow.right - f.inRow.left >= f.w - 2 * f.padL - 2 && near(f.own.top, f.outRow.top, 2) && near(f.own.bottom, f.outRow.bottom, 2) && f.inRow.bottom <= f.own.top + 1
-    && Math.max(f.own.right, f.outRow.right) - Math.min(f.own.left, f.outRow.left) >= f.w - 2 * f.padL - 2;
-  check("a phone, an FX's Basic face: In runs across the card; under it the effect's own dials and Out share a row, one height, that fills the card",
-    ["echo", "bitcrusher", "autotuner"].every((k) => rowsFill(faces[k])), JSON.stringify(Object.fromEntries(["echo", "bitcrusher", "autotuner"].map((k) => [k, { w: faces[k].w, inRow: faces[k].inRow, own: faces[k].own, outRow: faces[k].outRow }]))));
+  // The rows of a Basic face, the same on every card: In across it, on an FX's; one row of knobs, its own and Out's,
+  // one height, filling the card (the widest names are Rhodey's); the keys' own controls in a row over the keys, − at
+  // their low end, the keyboard size switch between, + at their high end
+  const oneRow = (f) => !!f.own && !!f.outRow && near(f.own.top, f.outRow.top, 2) && near(f.own.bottom, f.outRow.bottom, 2) && f.own.right <= f.outRow.left && f.outRow.right - f.own.left >= f.w - 2 * f.padL - 2;
+  const inAcross = (f) => !!f.inRow && f.inRow.right - f.inRow.left >= f.w - 2 * f.padL - 2 && f.inRow.bottom <= f.own.top + 1;
+  check("a phone, an instrument's Basic face is one row of knobs, its own and Out's at one height, filling the card, with an FX's In across the card above it",
+    Object.values(faces).every(oneRow) && ["echo", "bitcrusher", "autotuner"].every((k) => inAcross(faces[k])), JSON.stringify(Object.fromEntries(Object.entries(faces).map(([k, f]) => [k, { w: f.w, inRow: f.inRow, own: f.own, outRow: f.outRow }]))));
+  const barOver = ({ keyBar: b, outRow }) => {
+    if (b?.octaves.length !== 2 || !b.size || !b.keys) return false;
+    const [down, up] = b.octaves, key = (b.keys.right - b.keys.left) / 8;   // eight white keys: an octave and its top note
+    return down.says === "Octave down" && up.says === "Octave up" && near(down.top, up.top, 1) && down.mid < b.keys.left + key && up.mid > b.keys.right - key && near((b.size.left + b.size.right) / 2, (down.mid + up.mid) / 2, 4)
+      && down.top >= outRow.bottom && b.size.top >= outRow.bottom && Math.max(down.bottom, b.size.bottom) <= b.keys.top + 1;
+  };
+  const keyed = ["bass_foundation", "rhodey", "noise", "autotuner", "the home page's"];
+  check("a phone, the keys of a synth's card and an FX's have the same controls in the same places: between the knobs and the keys, octave down over the low end, the keyboard size in the middle, octave up over the high end",
+    keyed.every((k) => barOver(faces[k])) && faces.echo.keyBar === null, JSON.stringify(Object.fromEntries(keyed.map((k) => [k, faces[k].keyBar]))));
   // Maximise: Basic in its place, All as a screen of its own, and back
   await pg.evaluate(() => window.sonicPi.docs().show("fx", "echo"));
   await settled(pg);

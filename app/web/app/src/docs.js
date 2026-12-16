@@ -842,10 +842,9 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
   const [downKey, upKey] = [...octaves.children];
   const octaveBar = el("div", "pg-octave-bar");
   const flank = (on) => {
-    if (keySide.isConnected) return;   // on a phone the octave buttons are in keySide (pitchMode)
+    if (keySide.isConnected) return;   // a synth's maximised card on a phone: the octave buttons are in keySide (pitchMode)
     if (on) { octaves.remove(); octaveBar.append(downKey, ...size, upKey); keysWrap.prepend(octaveBar); }   // above the middle of the keys
     else { octaveBar.remove(); octaves.append(downKey, upKey, ...size); left.appendChild(octaves); }
-    face.classList.toggle("pg-octaves-flank", on);
   };
   // Basic, for a synth: the row over the keys holds its opts, the pitch at its bottom left — the octave buttons and
   // the note — and release and amp at its bottom right; the synth's own knobs between them, or on a line above where
@@ -853,15 +852,17 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
   const pitch = el("div", "pg-region pg-region-pitch");
   pitch.setAttribute("role", "group");
   pitch.appendChild(el("span", "pg-module-name", "Pitch"));
-  // On a phone, keySide holds the keyboard size switch and the octave buttons, in both views. pitchMode puts it at the
-  // start of the Pitch module, left of Note; for a synth with no note opt (the noises), at the start of the row above
-  // the keys. Either way the keys get the full width. On a maximised phone card, arrange() puts whichever module holds
-  // keySide first in the last row.
+  // On a phone Basic is the same on every card, a synth's and an FX's: one row of knobs, its own and then Out's, and the
+  // bar over the keys (octaveBar): − over the low end, the keyboard size switch, + over the high. So a synth has no
+  // Pitch module there: its note is in Out.
+  // On a synth's maximised phone card there is no room for a bar: keySide holds the size switch and the octave buttons,
+  // at the start of the Pitch module, left of Note, or in the rack for a synth with no note opt (the noises). arrange()
+  // puts whichever module holds it first in the last row.
   const keySide = el("div", "pg-key-side");
   keySide.setAttribute("role", "group"); keySide.setAttribute("aria-label", "Keyboard size and octave");
   // The Pitch module is the same in Basic and in All (the maximised card), in the same place. The Out module next to it
   // holds release and amp in Basic, and amp and pan in All, where release goes back to the Envelope module.
-  let pitchOn = "", pitchAt = "";   // pitchOn: "basic", "all" or "" (no Pitch module: an FX, or a synth with no note opt); pitchAt: the layout pitchMode last applied
+  let pitchOn = "", pitchAt = "";   // pitchOn: "basic", "all" or "" (no Pitch module: an FX, a synth with no note opt, or Basic on a phone); pitchAt: the layout pitchMode last applied
   const byName = (n) => dials.find((d) => d.name === n);
   // In All, the rack's PITCH and OUT dials (detune, mix, …) move into the pitch and universal modules, so the card shows
   // one module of each name. Back in Basic, any of those dials that paintView hasn't put in the Basic row goes back to
@@ -873,23 +874,25 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
     row.insertBefore(d.root, after?.root ?? null);
   };
   function pitchMode(on) {
-    const view = on ? (showBasic ? "basic" : "all") : "";
-    const phoneSynth = !isFx && phone.matches;   // a synth on a phone: the keyboard size switch and octave buttons go in keySide
+    const phoneSynth = !isFx && phone.matches, oneRow = phoneSynth && showBasic;
+    const view = on && !oneRow ? (showBasic ? "basic" : "all") : "";
     const all = !isFx && !showBasic, phoneAll = phoneSynth && all;   // a phone in All: Pitch and Out are packed with the rack's modules
     const at = `${view} ${phoneSynth} ${all}`;
     if (at === pitchAt && (!all || merged())) return;   // (paintView moves every dial back to its rack row)
     pitchAt = at;
     if (!all) for (const [box, into] of [[pitchBox, pitch], [outBox, universal]]) for (const d of homeIn(box)) if (d.root.parentNode === into) homes.get(d).row.appendChild(d.root);
     pitchOn = view;
-    face.classList.toggle("pg-basic-row", view === "basic");
-    if (phoneSynth) {
-      octaves.remove(); octaveBar.remove(); face.classList.remove("pg-octaves-flank");
+    if (phoneAll) {
+      octaves.remove(); octaveBar.remove();
       keySide.append(...size, downKey, upKey);
-      if (on) pitch.querySelector(":scope > .pg-module-name").after(keySide);
-      else if (phoneAll) groups.prepend(keySide);
-      else left.prepend(keySide);
+      if (on) pitch.querySelector(":scope > .pg-module-name").after(keySide); else groups.prepend(keySide);
     } else keySide.remove();
-    if (on) {
+    if (oneRow) {
+      pitch.remove();
+      universal.append(...CORE.map(byName).filter(Boolean).map((d) => d.root));
+      byName("pan")?.root.remove();   // pan shows in All only
+      universal.setAttribute("aria-label", byName("note") ? "Note, release and amp" : "Release and amp");
+    } else if (on) {
       if (!phoneSynth) { octaves.remove(); octaveBar.remove(); pitch.append(downKey, upKey, ...size); }
       pitch.setAttribute("aria-label", phoneSynth ? "Pitch" : "Octave and note");
       pitch.append(...[byName("note")].filter(Boolean).map((d) => d.root));
@@ -913,7 +916,7 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
     }
     // a phone in All: Pitch and Out go into groups, and arrange() packs them with the rack's modules
     if (phoneAll) { if (on) groups.prepend(pitch); groups.append(universal); deckRow.hidden = true; }
-    else if (!isFx) { if (on) deckRow.prepend(pitch); deckRow.append(universal); deckRow.hidden = false; }
+    else if (!isFx) { if (view) deckRow.prepend(pitch); deckRow.append(universal); deckRow.hidden = false; }
     else if (universal.parentNode !== deckRow) deckRow.append(universal);
     coreRegion.hidden = !coreRegion.querySelector(".dial");
   }
@@ -998,7 +1001,8 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
     // In is a module like the rest, and it sits in the same place in both views: at the head of the rack, whichever
     // rack is showing — Basic's line of the FX's own knobs, or All's grid. An FX with no keys has nothing else in the
     // row under All's rack, so that row goes.
-    if (isFx && keysWrap.hidden) {
+    const small = phone.matches, oneRow = small && showBasic;   // a phone's Basic: In, if it has one, then one row of knobs
+    if (isFx && keysWrap.hidden && !oneRow) {
       const row = showBasic ? basicLine : groups;
       if (inputBox.parentNode !== row) row.prepend(inputBox);
       if (!showBasic) {
@@ -1013,8 +1017,16 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
       deckRow.hidden = false;
     } else if (isFx && (deckRow.hidden || inputBox.parentNode !== left)) { deckRow.hidden = false; left.appendChild(inputBox); }   // a synth has no In module: its empty box would sit in the row
     pitchMode(!isFx && !!byName("note"));
+    pad.hidden = oneRow && coreRegion.hidden && spareRegion.hidden;   // no knobs of its own: Out has the row
+    if (oneRow) {
+      flank(true);
+      deckRow.classList.remove("rack-in");
+      universal.before(pad);   // beside Out, under In (style.css), each as much of the row as it has knobs
+      for (const m of [pad, universal]) m.style.setProperty("--n", [...m.querySelectorAll(".dial")].filter((d) => !d.hidden).length);
+      if (had && document.activeElement !== had) had.focus({ preventScroll: true });
+      return;
+    }
     if (pitchOn === "all" || (!isFx && !showBasic && phone.matches)) {   // All: the rack goes on its own line above; Pitch and Out stay in the row above the keys, except on a phone, where arrange() packs them with the modules
-      face.classList.remove("pg-octaves-flank");
       deckRow.classList.remove("rack-in");
       face.insertBefore(pad, deckRow);
       pack(groups);
@@ -1022,7 +1034,6 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
       return;
     }
     if (pitchOn === "basic") {
-      face.classList.remove("pg-octaves-flank");   // the octave buttons are the pitch module's
       deckRow.classList.add("rack-in");
       universal.before(pad);
       if (deckRow.scrollWidth > deckRow.clientWidth + 1) { deckRow.classList.remove("rack-in"); face.insertBefore(pad, deckRow); }   // the synth's own on a line above
@@ -1039,7 +1050,7 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
     for (const one of [true, false]) { setCols(one); if (tryRow(true) || tryRow(false)) { placed = true; break; } }
     if (!placed) {
       deckRow.classList.remove("rack-in");
-      flank(phone.matches && !face.classList.contains("fullscreen"));   // a phone's keys take them: Out has the row
+      flank(small);   // a phone's keys take them
       face.insertBefore(pad, deckRow);
       pack(showBasic ? basicLine : groups);   // the rack on its own line, with its rows planned for the full width
     }
