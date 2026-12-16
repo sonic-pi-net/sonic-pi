@@ -1,0 +1,191 @@
+{
+  "events": [
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 60.0,
+        "release": 0.16666666666666666
+      },
+      "now": false
+    },
+    {
+      "kind": "synth",
+      "t": 0.166667,
+      "beat": 0.5,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 62.0,
+        "release": 0.25
+      },
+      "now": false
+    },
+    {
+      "kind": "synth",
+      "t": 0.416667,
+      "beat": 1.0,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 60.0,
+        "release": 0.16666666666666666
+      },
+      "now": false
+    },
+    {
+      "kind": "synth",
+      "t": 0.583333,
+      "beat": 1.5,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 62.0,
+        "release": 0.25
+      },
+      "now": false
+    },
+    {
+      "kind": "sample_load",
+      "t": 1.5,
+      "beat": 2.666667,
+      "thread": "0.0",
+      "name": "",
+      "path": "loop_amen.flac"
+    },
+    {
+      "kind": "synth",
+      "t": 4.084437,
+      "beat": 5.0,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 64.0
+      },
+      "now": false
+    },
+    {
+      "kind": "synth",
+      "t": 5.084437,
+      "beat": 7.0,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 65.0
+      },
+      "now": false
+    }
+  ],
+  "errors": [
+
+  ],
+  "output": [
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "\"in with_bpm, in density\" 360.0"
+    },
+    {
+      "t": 0.1667,
+      "thread": "0.0",
+      "name": "",
+      "text": "\"in density\" 240.0"
+    },
+    {
+      "t": 0.4167,
+      "thread": "0.0",
+      "name": "",
+      "text": "\"in with_bpm, in density\" 360.0"
+    },
+    {
+      "t": 0.5833,
+      "thread": "0.0",
+      "name": "",
+      "text": "\"in density\" 240.0"
+    },
+    {
+      "t": 0.8333,
+      "thread": "0.0",
+      "name": "",
+      "text": "\"after density\" 120.0"
+    },
+    {
+      "t": 1.1667,
+      "thread": "0.0",
+      "name": "",
+      "text": "\"in with_bpm_mul\" 360.0"
+    },
+    {
+      "t": 1.5,
+      "thread": "0.0",
+      "name": "",
+      "text": "\"in with_bpm_mul\" 360.0"
+    },
+    {
+      "t": 2.0844,
+      "thread": "0.0",
+      "name": "",
+      "text": "\"in with_bpm_mul, after with_sample_bpm\" 360.0"
+    },
+    {
+      "t": 2.0844,
+      "thread": "0.0",
+      "name": "",
+      "text": "\"after with_bpm_mul\" 120.0"
+    },
+    {
+      "t": 4.0844,
+      "thread": "0.0",
+      "name": "",
+      "text": "\"after use_bpm_mul\" 60.0"
+    }
+  ],
+  "log": [
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "synth :beep, {note: 60.0, release: 0.1667}"
+    },
+    {
+      "t": 0.1667,
+      "thread": "0.0",
+      "name": "",
+      "text": "synth :beep, {note: 62.0, release: 0.25}"
+    },
+    {
+      "t": 0.4167,
+      "thread": "0.0",
+      "name": "",
+      "text": "synth :beep, {note: 60.0, release: 0.1667}"
+    },
+    {
+      "t": 0.5833,
+      "thread": "0.0",
+      "name": "",
+      "text": "synth :beep, {note: 62.0, release: 0.25}"
+    },
+    {
+      "t": 4.0844,
+      "thread": "0.0",
+      "name": "",
+      "text": "synth :beep, {note: 64.0}"
+    },
+    {
+      "t": 5.0844,
+      "thread": "0.0",
+      "name": "",
+      "text": "synth :beep, {note: 65.0}"
+    }
+  ]
+}

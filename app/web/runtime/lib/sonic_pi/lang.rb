@@ -185,12 +185,13 @@ module SonicPi
     def with_bpm(bpm, *args, &block)
       raise ArgumentError, "with_bpm must be called with a do/end block. Perhaps you meant use_bpm" unless block
       bpm = __resolve_bpm(bpm)
-      current = current_bpm_mode
+      # the tempo as it was set: current_bpm has any density multiplied in, and setting that would multiply it in again
+      prev = __p.bpm
       use_bpm bpm
       begin
         block.call
       ensure
-        use_bpm current
+        use_bpm prev
       end
     end
 

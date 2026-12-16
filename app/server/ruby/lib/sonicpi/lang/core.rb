@@ -4096,14 +4096,16 @@ end
         raise ArgumentError, "with_bpm must be called with a do/end block. Perhaps you meant use_bpm" unless block
         port, opts = nil, port if port.is_a?(Hash) && opts.empty?
         bpm = __resolve_bpm_arg(bpm, port, opts[:quantum])
-        current_bpm = __get_spider_bpm_mode
+        # The tempo as it was set. current_bpm has any density multiplied in,
+        # and setting that would multiply it in again.
+        prev_bpm = __system_thread_locals.get(:sonic_pi_spider_bpm)
         use_bpm bpm
         begin
           block.call
         ensure
           # Going back to :link or :midi can ask the engine for the beat, and
           # a killed thread has no more beats to play.
-          use_bpm current_bpm unless __thread_killed?
+          use_bpm prev_bpm unless __thread_killed?
         end
       end
       doc name:           :with_bpm,
@@ -4855,7 +4857,8 @@ puts current_sched_ahead_time # Prints 0.5"]
         __system_thread_locals.set_local :sonic_pi_local_last_sync, se
 
         __system_thread_locals.set(:sonic_pi_spider_synced, true)
-        bpm_mode = current_bpm_mode
+        # As it was set, without the density (see with_bpm)
+        bpm_mode = __system_thread_locals.get(:sonic_pi_spider_bpm)
         __change_spider_bpm_time_and_beat!(60, se.time, se.beat) if __in_clock_bpm_mode
         if bpm_sync
           raise StandardError, "Incorrect bpm value. Expecting :link, :midi, [:midi, port], or a number such as 120" unless ((se.bpm == :link) || (se.bpm.is_a?(Array) && se.bpm[0] == :midi) || se.bpm.is_a?(Numeric))
