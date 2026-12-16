@@ -266,10 +266,14 @@ end</code></pre>
           <p class="sp-ways-about">Each key plays its own eight note melody. A key always plays the same melody.</p>
         </div>
         <p>Algorithmically generate MIDI and send it to other instruments in your DAW</p>
-        <div class="hero-example sp-snips"><div class="qs-grid"><pre class="sp-card" data-title="MIDI out" data-key="plugin-midi-out"><code>live_loop :bass do
+        <div class="hero-example sp-snips"><div class="qs-grid"><pre class="sp-card" data-title="MIDI out" data-key="plugin-midi-out" data-blurb="Here you hear one of Sonic Pi's synths. In your DAW, midi sends the same notes to any other instrument."><code>live_loop :bass do
   notes = scale(:e2, :minor_pentatonic)
   16.times do
-    midi notes.choose, sustain: 0.1 if spread(5, 16).tick
+    if spread(5, 16).tick
+      n = notes.choose
+      midi n, sustain: 0.1
+      synth :tb303, note: n, release: 0.2
+    end
     sleep 0.25
   end
 end</code></pre></div></div>
