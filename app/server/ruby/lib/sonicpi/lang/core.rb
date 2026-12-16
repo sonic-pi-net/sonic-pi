@@ -1116,7 +1116,7 @@ end"
                     block.call(delta, idx)
                   end
                 when 3
-                  block.call(t, params[idx % params_size], idx)
+                  block.call(delta, params[idx % params_size], idx)
                 else
                   raise ArgumentError, "block for time_warp should only accept 0, 1, 2 or 3 parameters. You gave: #{block.arity}."
                 end
