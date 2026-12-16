@@ -43,25 +43,16 @@
           </article>
         </div>
         <!-- Sonic Pi, running, after the hero rather than in it: the first screen is the mark, the words and the three ways
-             in. The live picture loads once it is scrolled to (data-wide), so a visit that stays up top never fetches it -->
+             in. The live picture loads once it is scrolled to (data-lazy), so a visit that stays up top never fetches it -->
         <article class="container small" id="see-it-running" data-icon="player-play">
           <header>
             <h2 class="sec-title">Code. Music. Live.</h2>
             <p>Used in classrooms, on stages and in studios around the world, Sonic Pi is a live coding instrument that anyone can pick up.</p>
           </header>
-          <!-- a phone's picture of it: the same piece, still (the live one below is a wide screen's), the way in on a tap.
-               The hero's Web button is the way in for the keyboard and a screen reader: this is a picture -->
-          <a class="hero-still" href="code.html" tabindex="-1">
-            <picture>
-              <source media="(prefers-color-scheme: dark)" srcset="site/media/home/blockgame-dark.webp">
-              <img src="site/media/home/blockgame-light.webp" alt="Sonic Pi running Blockgame by DJ_Dave: its code, scopes, log and its loops on a timeline" width="1280" height="800" loading="lazy">
-            </picture>
-          </a>
           <!-- Sonic Pi, running: the app itself in a frame, playing a piece with no sound until it is asked for
-               (site.js mountShowcase, showcase.js), as the plugin page opens. data-wide: a wide screen's only, loaded
-               once it is on show (at a phone's width the app is too small to read, and the engine is 1.7 MB) -->
+               (site.js mountShowcase, showcase.js), as the plugin page opens. data-lazy: loaded once it is on show -->
           <figure class="showcase-fig">
-            <div class="showcase" data-view="timeline" data-wide data-line="15" data-title="Sonic Pi running Blockgame by DJ_Dave: its code, scopes, log and its loops on a timeline">
+            <div class="showcase" data-view="timeline" data-lazy data-line="15" data-title="Sonic Pi running Blockgame by DJ_Dave: its code, scopes, log and its loops on a timeline">
               {{showcase blockgame}}
               <button type="button" class="showcase-sound" aria-pressed="false"><span data-off="Sound on" data-on="Sound off">Sound on</span></button>
             </div>

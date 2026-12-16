@@ -409,8 +409,8 @@ const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
 // field when its host says the tempo, CHECK_ONLY=share a plugin's Save and Share links, CHECK_ONLY=hint a first
 // visit's pointer to Help, CHECK_ONLY=brand Sonic Pi's icon and name on a phone, CHECK_ONLY=scope the main scope's
 // resting out of sight and in silence, CHECK_ONLY=record Record's run of the code, CHECK_ONLY=history the plugin's History page in About,
-// CHECK_ONLY=home the home page's three cards, CHECK_ONLY=height a phone's page when Safari has its height wrong, and
-// CHECK_ONLY=layout runs the layout
+// CHECK_ONLY=home the home page's three cards and its demo on a phone, CHECK_ONLY=height a phone's page when Safari has
+// its height wrong, and CHECK_ONLY=layout runs the layout
 // checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide window's), without the rest of the
 // run.
 const ONLY = process.env.CHECK_ONLY ?? "";
@@ -1628,6 +1628,32 @@ const homeChecks = async (browser) => {
   }
 };
 
+// The home page's demo on a phone (Code. Music. Live.): the app in a frame, as on a wide screen and as the plugin page
+// has it, playing Blockgame with no sound once it is scrolled to, the whole of it in its box. Until then it is not there
+// and nothing of it is fetched: a visit that stays up top does not pay for it.
+const homeDemoChecks = async (browser) => {
+  const ctx = await browser.newContext({ ...HTTPS, ...devices["iPhone 15"] }), pg = await ctx.newPage(), errors = [];
+  ctx.setDefaultTimeout(HANG);
+  pg.on("pageerror", (e) => errors.push(e.message));
+  await pg.goto(BASE + "index.html");
+  // the page's parts are mounted in one pass (info.js adopt), the hero's example card after the demo
+  await pg.waitForSelector("#sp-hero-card .qs-card", { timeout: HANG }).catch(timedOut);
+  await twoFrames(pg);   // what is on show has been told so (its IntersectionObserver)
+  const top = await pg.evaluate(() => ({ below: document.querySelector("#see-it-running .showcase").getBoundingClientRect().top > innerHeight, frame: !!document.querySelector("#see-it-running .showcase iframe"), fetched: performance.getEntriesByType("resource").some((e) => /\/code\.html(\?|#|$)/.test(e.name)) }));
+  check("on a phone the home page's demo is neither there nor fetched before it is scrolled to", top.below && !top.frame && !top.fetched, JSON.stringify(top));
+  await pg.waitForFunction(() => { const box = document.querySelector("#see-it-running .showcase"); box.scrollIntoView({ block: "center" }); return box.querySelector("iframe")?.contentWindow?.document.getElementById("statusbar")?.textContent.trim().startsWith("running"); }, null, { timeout: HANG }).catch(timedOut);
+  const demo = await pg.evaluate(() => {
+    const box = document.querySelector("#see-it-running .showcase"), f = box.querySelector("iframe"), w = f?.contentWindow, b = box.getBoundingClientRect(), r = f?.getBoundingClientRect(), edge = parseFloat(getComputedStyle(box).borderLeftWidth);
+    let code = null;
+    for (const el of w?.document.getElementById("main")?.querySelectorAll("*") ?? []) { const cm = el.shadowRoot?.querySelector(".cm-content"); if (cm?.offsetParent) { code = cm.textContent.slice(0, 18); break; } }
+    return { width: Math.round(b.width), off: r ? [r.left - b.left - edge, b.right - edge - r.right, r.top - b.top - edge, b.bottom - edge - r.bottom].map((d) => +d.toFixed(1)) : null, code, silent: !!w && !w.spAudioContext, pictures: document.querySelectorAll("#see-it-running img").length, statements: document.querySelectorAll("#for-whom .facet-list li").length };
+  });
+  check("on a phone the home page's demo, scrolled to, is the app itself, playing Blockgame with no press and no sound, the whole of it in its box, with no picture in its place",
+    demo.width > 300 && !!demo.off && demo.off.every((d) => Math.abs(d) <= 2) && demo.code === "# Coded by DJ_Dave" && demo.silent && demo.pictures === 0 && demo.statements === 4, JSON.stringify(demo));
+  check("no uncaught errors from the home page's demo on a phone", errors.length === 0, errors.slice(0, 3).join(" | "));
+  await ctx.close();
+};
+
 // A phone's page is as tall as what shows of it (visible.js): above the system's keyboard while that is up, and the
 // whole screen otherwise. Safari can go on counting a keyboard that has gone, through a reload too: the app stopped a
 // keyboard's height short of the screen's foot, on Sam's iPhone (16 December 2026). Here the page is told that much
@@ -2189,7 +2215,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
   try {
     if (ONLY === "record") { await recordChecks(browser); continue; }   // Record runs the code when nothing is playing
     if (ONLY === "history") { await historyChecks(browser); continue; }   // the plugin's changelog in About
-    if (ONLY === "home") { await homeChecks(browser); await windowChecks(browser); continue; }   // the home page's three cards
+    if (ONLY === "home") { await homeChecks(browser); await homeDemoChecks(browser); await windowChecks(browser); continue; }   // the home page's three cards, and its demo on a phone
     if (ONLY === "flashes") { await flashLeftChecks(browser); continue; }   // a lit shape no longer drawn has nothing left animating
     if (ONLY === "height") { await pageHeightChecks(browser); continue; }   // a keyboard gone, its room still counted
     if (ONLY === "layout") { await layoutChecks(browser); continue; }
@@ -4795,10 +4821,9 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await home.close();
 
       {
-        // The home page's picture, in Code. Music. Live. after the hero (data-wide): on a wide screen the app in a frame,
-        // playing Blockgame with no sound once it is scrolled to (kept in view while it starts: the page puts itself back
-        // at its top as it opens); at a phone's width neither shown nor loaded (the app too small to read, and its
-        // engine 1.7 MB), its still in its place
+        // The home page's picture, in Code. Music. Live. after the hero: the app in a frame, playing Blockgame with no
+        // sound once it is scrolled to (kept in view while it starts: the page puts itself back at its top as it opens).
+        // On a phone: homeDemoChecks
         const wide = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
         wide.setDefaultTimeout(HANG);
         await wide.goto(BASE + "index.html");
@@ -4807,9 +4832,9 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           const w = document.querySelector("#see-it-running .showcase iframe")?.contentWindow;
           let code = null;
           for (const el of w?.document.getElementById("main")?.querySelectorAll("*") ?? []) { const cm = el.shadowRoot?.querySelector(".cm-content"); if (cm?.offsetParent) { code = cm.textContent.slice(0, 18); break; } }
-          return { code, silent: !!w && !w.spAudioContext, still: !!document.querySelector("#see-it-running .hero-still")?.offsetParent, statements: document.querySelectorAll("#for-whom .facet-list li").length };
+          return { code, silent: !!w && !w.spAudioContext, statements: document.querySelectorAll("#for-whom .facet-list li").length };
         });
-        check("the home page shows the app in a frame on a wide screen, once scrolled to, playing Blockgame with no press and no sound", shown.code === "# Coded by DJ_Dave" && shown.silent && !shown.still && shown.statements === 4, JSON.stringify(shown));
+        check("the home page shows the app in a frame on a wide screen, once scrolled to, playing Blockgame with no press and no sound", shown.code === "# Coded by DJ_Dave" && shown.silent && shown.statements === 4, JSON.stringify(shown));
         // a view chosen, then Sound on: the piece starts again out loud in the view chosen, not the one it opened on (the
         // picture, its own data-view the view it opens on, was counted among its view buttons and pressed with Sound on)
         await wide.click('#see-it-running .showcase-views [data-view="processes"]');
@@ -4819,21 +4844,6 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         check("a view chosen, Sound on starts the piece out loud in that view; the picture is not one of its own view buttons", kept === "processes" && host.pressed == null && !host.active, JSON.stringify({ view: kept, ...host }));
         await wide.click("#see-it-running .showcase-sound").catch(() => {});
         await wide.close();
-        const narrow = await browser.newPage({ ...HTTPS, viewport: { width: 390, height: 844 } });
-        narrow.setDefaultTimeout(HANG);
-        const asked = [];
-        narrow.on("request", (r) => { if (/\/code\.html(\?|#|$)/.test(r.url())) asked.push(r.url()); });
-        narrow.setDefaultTimeout(HANG);
-        await narrow.goto(BASE + "index.html");
-        // The home page's parts are mounted in one pass (info.js adopt): the hero's example card (mountExamples) after
-        // the showcase (mountShowcase). Below 761 px the showcase never loads its frame (site.js mountShowcase: its
-        // matchMedia), so once the card is there nothing can load it after. The frame is made before it asks for
-        // code.html, so the page's own frame and its own list of what it fetched say whether it loaded; a request is
-        // heard here only after the page made it, so the requests heard are a second witness, not the first
-        await narrow.waitForSelector("#sp-hero-card .qs-card", { timeout: HANG }).catch(timedOut);
-        const phone = await narrow.evaluate(async () => { const img = document.querySelector("#see-it-running .hero-still img"); await img?.decode().catch(() => {}); return { frame: !!document.querySelector("#see-it-running .showcase iframe"), fetched: performance.getEntriesByType("resource").some((e) => /\/code\.html(\?|#|$)/.test(e.name)), shown: getComputedStyle(document.querySelector("#see-it-running .showcase-fig")).display !== "none", still: !!img?.naturalWidth && !!img.offsetParent, statements: document.querySelectorAll("#for-whom .facet-list li").length }; });
-        check("at a phone's width the home page's live picture is neither shown nor loaded, its still is in its place, and its four statements are there", !phone.frame && !phone.fetched && !phone.shown && phone.still && asked.length === 0 && phone.statements === 4, JSON.stringify({ ...phone, asked: asked.length }));
-        await narrow.close();
       }
       // A page on Playwright's fake clock from before it opens (on a page of its own: the clock cannot be taken off; and
       // no waitForFunction on it after, as that waits on frames, which the clock holds). onClock stops the clock before
@@ -4845,6 +4855,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       const stepUntil = async (p, ready) => !!(await until(async () => (await p.evaluate(ready).catch(() => false)) || void (await p.clock.runFor(16))));
       const openStepped = async (p, url, ready) => { await p.goto(BASE + url, { waitUntil: "domcontentloaded" }); return stepUntil(p, ready); };
       await homeChecks(browser);
+      await homeDemoChecks(browser);
       await windowChecks(browser);
 
       {

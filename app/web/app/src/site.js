@@ -334,14 +334,15 @@ export function mountShowcase(host, root = document) {
   // out loud, it gives way: to the page's own sound (its synth, its cards), and when it is no longer on show
   new MutationObserver(() => { if (audio && root.body.classList.contains("sounding")) sound(false); }).observe(root.body, { attributes: true, attributeFilter: ["class"] });
   setInterval(() => { if (audio && !host.offsetParent) sound(false); }, 500);
-  if (host.dataset.wide == null) return load();
-  // data-wide: a wide screen's only (the home page's: at a phone's width the app is too small to read, and its engine
-  // is 1.7 MB), loaded the first time it is on show (site.css hides it below 761 px, the site's phone width)
-  const wide = matchMedia("(min-width: 761px)");
-  let seen = false;
-  const maybe = () => { if (!frame && seen && wide.matches) load(); };
-  new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) { seen = true; maybe(); } }).observe(host);
-  wide.addEventListener("change", maybe);
+  if (host.dataset.lazy == null) return load();
+  // data-lazy (the home page's, down its page): loaded the first time it is on show, so a visit that stays up top does
+  // not fetch it
+  const shown = new IntersectionObserver((entries) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    shown.disconnect();
+    if (!frame) load();
+  });
+  shown.observe(host);
   paint();
 }
 

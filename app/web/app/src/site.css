@@ -149,11 +149,8 @@
 #intro, #intro .u8, #intro header { text-align: var(--align); }
 #intro .u8 > p.tagline { margin-inline: var(--align-inset); }
 .ic-main > .wrapper.style1.first { display: block; min-height: 0; padding: 1em 0 3em !important; }   /* the hero starts at the top, close under the page bar; the page flows on */
-/* the picture in See It Running, after the hero: the app itself, playing (site.js mountShowcase). A wide screen's only: at a
-   phone's width the app is too small to read (data-wide; it is not loaded there either) */
+/* the picture in See It Running, after the hero: the app itself, playing (site.js mountShowcase) */
 #see-it-running .showcase-fig { margin: 0; }
-@media (max-width: 760px) { .showcase-fig:has(> .showcase[data-wide]) { display: none; } }
-.hero-still { display: none; }   /* a phone's (below) */
 /* what Sonic Pi is, and for whom (its own section, after the hero): four words side by side, each the toolbar's own
    glyph in the accent, the word, and under it whom it is for. Read, not pressed: nothing here looks like a control */
 .facet-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.6em 1.8em; max-width: 760px; margin-block: 0; margin-inline: var(--align-inset); padding: 0; list-style: none; text-align: var(--align); }
@@ -393,8 +390,6 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
   #intro .u8 > p.tagline { line-height: 1.4; margin-block: 0 0.6em; margin-inline: var(--align-inset); max-width: 30ch; }
   #intro header .image.logo { width: 110px; margin-block: 0 0.8em; margin-inline: var(--align-inset); }
   .facet-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4em 1em; }   /* two by two at a phone's width */
-  .hero-still { display: block; margin: 0; border: 2px solid var(--softForeground); border-radius: var(--r-m); overflow: hidden; }   /* framed as the live picture is (.showcase: its text colour), whatever state a tap leaves the link in */
-  .hero-still img { display: block; width: 100%; height: auto; }
 }
 
 .connectivity-diagram { display: block; width: 100%; height: auto; color: var(--Foreground); }
