@@ -1412,6 +1412,9 @@ const insertDragChecks = async (browser) => {
 // wakeEditor); every request is then refused, as by a stopped server (the context's route), and the site page is
 // closed. Nothing here waits an amount of time: the waits are for the status line's error, for the refused request for
 // the completion's data and, once the route is removed, for the list and for the program's line in the log.
+// A route set or removed reaches Chromium's page a moment after Playwright says it has (in CI the page's first requests
+// got through one just set), so the page itself is asked until it is so: `file` refused, or reached.
+const serverIs = (pg, refused, file = "live-core.js") => until(() => pg.evaluate(([refused, file]) => fetch(file, { cache: "no-store" }).then(() => !refused, () => refused), [refused, file]), pg);
 const lostServerChecks = async (browser) => {
   const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1280, height: 900 } });
   ctx.setDefaultTimeout(HANG);
@@ -1423,6 +1426,7 @@ const lostServerChecks = async (browser) => {
   await pg.goto(BASE + "examples.html");
   await pg.waitForFunction(() => window.sonicPi?.keys, null, { timeout: HANG });
   await ctx.route("**/*", (route) => route.abort("connectionrefused"));
+  await serverIs(pg, true);
   await pg.keyboard.press("Escape");   // the site page closed: the editor shows, and its runtime and its data are fetched
   await pg.waitForFunction(() => /could not load/.test(document.getElementById("status-engine").textContent), null, { timeout: HANG }).catch(timedOut);
   await until(async () => refused.includes("data/completion.json"), pg);
@@ -1430,6 +1434,7 @@ const lostServerChecks = async (browser) => {
   check("the server not reached as the editor first shows: the status line gives the runtime's load error, and the completion has no data",
     /could not load/.test(lost.status) && lost.data === false && ["sonic_pi.js", "live-worker.js", "data/completion.json"].every((f) => refused.includes(f)), `${lost.status}; data ${lost.data}; refused ${refused.join(" ")}`);
   await ctx.unroute("**/*");
+  await serverIs(pg, false);
   // `sample ` typed, where a list opens: the data is fetched again, and the list opens once it has loaded
   await pg.evaluate(() => { const ed = window.sonicPi.editor; ed.setCode(""); ed.view.focus(); });
   await pg.keyboard.type("sample ");
@@ -1448,6 +1453,33 @@ const lostServerChecks = async (browser) => {
   const back = await pg.evaluate(() => ({ status: document.getElementById("status-engine").textContent, error: !document.getElementById("error-pane").hidden, worker: !!window.sonicPi.session?.bridge }));
   check("…and a Run loads the runtime and plays", printed && back.status === "running" && !back.error, `printed ${printed}; ${JSON.stringify(back)}`);
   check("the page throws no errors through the loss of its server and its return", errors.length === 0, errors.join("; "));
+  await ctx.close();
+};
+// The server lost part way: sonic_pi.js arrives, and what it imports does not. A browser keeps a module's failed fetch
+// for the life of the page, so a Run that asked for those again at the same addresses failed until a reload.
+const partLoadedChecks = async (browser) => {
+  const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+  ctx.setDefaultTimeout(HANG);
+  await ctx.addInitScript(() => { try { localStorage.setItem("sp-help-seen", "true"); } catch {} });
+  const pg = await ctx.newPage(), errors = [], arrived = [];
+  // WebKit reports on the page, in these words, that the runtime's worker did not load: live-core.js is the worker's too
+  pg.on("pageerror", (e) => { if (e.message !== "Importing a module script failed.") errors.push(e.message); });
+  ctx.on("requestfinished", (r) => arrived.push(r.url().replace(BASE, "")));
+  await pg.goto(BASE + "examples.html");
+  await pg.waitForFunction(() => window.sonicPi?.keys, null, { timeout: HANG });
+  const parts = /\/(supersonic|gui-stream|live-core)\.js(\?|$)/;
+  await ctx.route(parts, (route) => route.abort("connectionrefused"));
+  await serverIs(pg, true);
+  await pg.keyboard.press("Escape");
+  const lost = await pg.waitForFunction(() => /could not load/.test(document.getElementById("status-engine").textContent), null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
+  const part = arrived.includes("sonic_pi.js");
+  await ctx.unroute(parts);
+  await serverIs(pg, false);
+  await pg.evaluate(() => window.sonicPi.editor.setCode('puts "back"'));
+  await pg.click("#btn-run");
+  const printed = await pg.waitForFunction(() => [...document.getElementById("log").shadowRoot.querySelectorAll(".log-line")].some((l) => l.textContent.trim().replace(/^"(.*)"$/s, "$1") === "back"), null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
+  const status = await pg.evaluate(() => document.getElementById("status-engine").textContent);
+  check("the server lost with the runtime part loaded, and reached again: a Run loads the rest and plays", lost && part && printed && status === "running" && !errors.length, JSON.stringify({ lost, part, printed, status, errors }));
   await ctx.close();
 };
 // A context's pages as a plugin's are, with no instance behind them: `place` is where the last window was left, handed
@@ -2463,7 +2495,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (ONLY === "panes") { await paneChecks(browser); continue; }
     if (ONLY === "docs") { await docsChecks(browser); await insertDragChecks(browser); continue; }
     if (ONLY === "cards") { await cardChecks(browser); continue; }
-    if (ONLY === "server") { await lostServerChecks(browser); continue; }
+    if (ONLY === "server") { await lostServerChecks(browser); await partLoadedChecks(browser); continue; }
     if (ONLY === "reopen") { await reopenChecks(browser); continue; }
     if (ONLY === "corner") { await cornerChecks(browser); continue; }
     if (ONLY === "tempo") { await hostTempoChecks(browser); continue; }
@@ -6439,6 +6471,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await insertDragChecks(browser);
     await cardChecks(browser);
     await lostServerChecks(browser);
+    await partLoadedChecks(browser);
     await reopenChecks(browser);
     await cornerChecks(browser);
     await hostTempoChecks(browser);

@@ -6,6 +6,7 @@
  * the engine before it runs. Nothing here touches SuperSonic or the page, so
  * a worker loads it as the page does (live-worker.js).
  */
+import "./osc.js";   // used by sonic_pi.js and live-core.js: here so that it comes with the page, and a runtime loaded again never waits on it (sonic_pi.js)
 
 // SuperSonic is engine/ beside this page: the client module the page
 // imports, and version.json, which says where the rest is — the local build

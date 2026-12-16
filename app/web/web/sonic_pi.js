@@ -16,11 +16,19 @@
  *
  * Shared by the app (index.html) and the spec browser (specs.html).
  */
-import { SuperSonic } from "./engine/supersonic.js";   // SUPERSONIC_BASE (runtime.js)
 import { decode } from "./osc.js";
-import { createRecordReader } from "./gui-stream.js";
 import { SUPERSONIC_BASE, supersonicInfo, OWN_SYNTHDEFS, synthdefsOnCdn, PROCESS_FIELDS, liveRuns, programNeeds, workerSettled, TABLES, inPlugin, STOP_FADE } from "./runtime.js";
-import { LiveCore, freshPerf, addPerf, countHeadroom, nodeReport, clockSettled } from "./live-core.js";
+
+// The rest of what this module is made of, each asked for with this module's own ?again=1 (main.js needEngineModule).
+// A browser keeps a module's failed fetch for the life of the page, an imported one's too: with this module fetched
+// again and these at the addresses that had failed, a Run could not load the runtime until the page was reloaded.
+// osc.js and runtime.js are not among them: they come with the page itself (runtime.js), so they are there already.
+const again = new URL(import.meta.url).search;
+const [{ SuperSonic }, { createRecordReader }, { LiveCore, freshPerf, addPerf, countHeadroom, nodeReport, clockSettled }] = await Promise.all([
+  import(`./engine/supersonic.js${again}`),   // SUPERSONIC_BASE (runtime.js)
+  import(`./gui-stream.js${again}`),
+  import(`./live-core.js${again}`),
+]);
 
 const TRACE_GROUP = 999;       // a trace's synths (Bridge#playTrace), by hand, clear of the runtime's own: the spec page's Stop frees them
 

@@ -153,8 +153,11 @@ export function supersonicVersionJSON(r) {
  *  A module missing here is a 404 on the CDN build only, where the local dist serves everything: a new import
  *  of SuperSonic's (live-worker.js) is added here too. */
 const SHIMMED = ["supersonic.js", "osc_channel.js", "osc_in_pump.js", "midi_event.js", "metrics_component.js"];
+// The client's passes its own ?again=1 on: a browser keeps a failed fetch from the CDN for the life of the page, so the
+// page's next try has to be at another address (web/sonic_pi.js). The others are a worker's, which is made anew.
+const clientShim = (url) => `export const { SuperSonic, OscChannel, osc } = await import("${url}" + new URL(import.meta.url).search);\n`;
 export const supersonicShims = (r) => (r.source === "cdn"
-  ? Object.fromEntries(SHIMMED.map((name) => [name, `export * from "${r.base}${name}";\n`]))
+  ? Object.fromEntries(SHIMMED.map((name) => [name, name === "supersonic.js" ? clientShim(r.base + name) : `export * from "${r.base}${name}";\n`]))
   : {});
 
 /** The option value after a flag, "" when the flag stands alone, null when absent. */
