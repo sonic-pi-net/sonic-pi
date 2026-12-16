@@ -1613,6 +1613,19 @@ const homeChecks = async (browser) => {
       laid === rows && cards.every((c) => c.whole) && plugin?.formats === 2 && plugin.px >= 6 && plugin.cut === 0, `${laid}: ${JSON.stringify(cards)}`);
     await pg.close();
   }
+  // the top bar on a phone: one row, the theme's palette at its end whole, and nothing over its neighbour
+  for (const width of [320, 360, 375, 390, 393, 402, 440]) {
+    const pg = await browser.newPage({ ...HTTPS, viewport: { width, height: 800 } });
+    pg.setDefaultTimeout(HANG);
+    await pg.goto(BASE + "index.html");
+    await pg.waitForSelector("#site-nav .sn-theme", { timeout: HANG }).catch(timedOut);
+    const r = await pg.evaluate(() => {
+      const at = [...document.querySelectorAll("#site-nav :is(.sn-stop, .ic-tab, .sn-code, .sn-theme)")].map((e) => e.getBoundingClientRect()).filter((b) => b.width).sort((a, b) => a.left - b.left);
+      return { count: at.length, first: at[0].left, last: at.at(-1).right, closest: Math.min(...at.slice(1).map((b, i) => b.left - at[i].right)) };
+    });
+    check(`home page at ${width}px: the top bar fits, its first and last buttons whole and none over another`, r.count === 9 && r.first >= 0 && r.last <= width && r.closest >= 0, JSON.stringify(r));
+    await pg.close();
+  }
   // the logo on a phone: at the right of the headline, level with it and ending where the cards do; on one too narrow for
   // the two side by side, above it, at the left
   for (const [width, place] of [[440, "beside"], [320, "above"]]) {

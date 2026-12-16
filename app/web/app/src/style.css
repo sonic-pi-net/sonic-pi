@@ -2999,13 +2999,21 @@ html.qs-max-open .sn-stop { visibility: hidden; }   /* the nav's stop shows itse
    code icon is the editor's way in whatever the width */
 @media (max-width: 760px) { #site-nav .ic-tab-code { display: none; } }
 #site-nav .ic-tab-code.cramped { display: none; }
-/* a small phone (an iPhone SE): the bar's four icons a size down together, so the row still fits its width */
-@media (max-width: 360px) {
+/* a phone up to 400px: the bar's icons and words a size down together, so the row fits its width (at full size it needs 397px) */
+@media (max-width: 400px) {
   #site-nav .sn-stop, #site-nav .sn-code, #site-nav .sn-theme { width: 24px; height: 24px; }
   #site-nav .sn-code .tb-icon, #site-nav .sn-theme .tb-icon { width: 18px; height: 18px; }
   #site-nav .ic-tab-home .logo-icon { width: 18px; height: 18px; }
   #site-nav { padding-left: 10px; padding-right: 10px; }
-  #site-nav .ic-tab:not(.ic-tab-home) { font-size: var(--t-label); }   /* the four words a step smaller, so the longest (Tutorial) fits */
+  #site-nav .ic-tab:not(.ic-tab-home) { font-size: var(--t-label); }
+}
+/* the smallest phones (320px): closer together too, and the icons' boxes and the words smaller again */
+@media (max-width: 350px) {
+  #site-nav { padding-left: 8px; padding-right: 8px; gap: 2px; }
+  #site-nav .ic-tab:not(.ic-tab-home) { font-size: 11px; }
+  #site-nav .sn-code + .sn-theme { margin-left: 0; }
+  #site-nav .sn-stop, #site-nav .sn-code, #site-nav .sn-theme { width: 20px; }
+  #site-nav .sn-stop { height: 20px; }
 }
 /* a wide screen: the wordmark is Home (the π mark is the phone's, where there is no wordmark) */
 @media (min-width: 761px) { #site-nav .ic-tab-home { display: none; } }
