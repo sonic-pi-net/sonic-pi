@@ -1800,11 +1800,11 @@ const windowChecks = async (browser) => {
   {
     const { ctx, pg, errors } = await open(desk, true);
     const asked = await comes(pg, () => window.glAsked);
-    const bar = await pg.evaluate(() => { const s = document.querySelector(".wc-bar span"); return { on: !!document.querySelector(".wc-foil.on"), title: getComputedStyle(s).opacity, words: s.textContent }; });
+    const bar = await pg.evaluate(() => ({ on: !!document.querySelector(".wc-foil.on"), buttons: getComputedStyle(document.querySelector(".wc-bar i")).opacity }));
     await pg.mouse.click(...await middle(pg));
     const opened = await comes(pg, () => /plugin\.html$/.test(location.pathname));
-    check("in a browser with no WebGL the home page's plugin window has its printed title, and opens the plugin's page",
-      asked && !bar.on && bar.title === "1" && bar.words === "Sonic Pi VST" && opened && errors.length === 0, JSON.stringify({ asked, ...bar, opened, errors }));
+    check("in a browser with no WebGL the home page's plugin window has its printed buttons, and opens the plugin's page",
+      asked && !bar.on && bar.buttons === "1" && opened && errors.length === 0, JSON.stringify({ asked, ...bar, opened, errors }));
     await ctx.close();
   }
 };
