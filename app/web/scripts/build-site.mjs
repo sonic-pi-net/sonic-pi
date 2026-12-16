@@ -55,12 +55,12 @@ if (TARGET !== "site" && TARGET !== "plugin") throw new Error(`--target ${TARGET
 // ── the pages, in the order of the bar's tabs ──
 const ALL_PAGES = [
   // Home's own title and words: what a search result shows for sonic-pi.net
-  { key: "about", title: "Home", tip: "Discover Sonic Pi", file: "index.html", lead: "Discover", docTitle: "Sonic Pi - Code. Music. Live.",
-    description: "Sonic Pi - Code. Music. Live." },
+  { key: "about", title: "Home", tip: "Discover Sonic Pi", file: "index.html", lead: "Discover", docTitle: "Sonic Pi - Live code music in your browser, desktop or DAW",
+    description: "Sonic Pi is a free instrument that you play by writing code: compose, perform and learn in your browser or on your desktop, or use the plugin in your DAW." },
   { key: "examples", plugin: true, title: "Examples", tip: "Pieces of music to play, change and learn from", file: "examples.html", list: "All examples", description: "Explore some of the different ways to work with Sonic Pi" },
   { key: "learn", title: "Learn", tip: "The tutorial, lessons, books and talks", file: "learn.html", lead: "Start here", description: "Learn Sonic Pi: the tutorial, the video course, the book, and Sonic Pi in the classroom." },
   { key: "support", title: "Support", tip: "Help keep Sonic Pi free for everyone", file: "support.html", lead: "Support", description: "Sonic Pi is free because it is supported by the community." },
-  { key: "plugin", title: "Plugin", tip: "Sonic Pi as a plugin in your DAW", file: "plugin.html", lead: "Sonic Pi Plugin", card: "plugin", description: "Sonic Pi as a plugin for your DAW, a VST3 and an Audio Unit: live code music in time with your session." },
+  { key: "plugin", title: "Plugin", tip: "Sonic Pi as a plugin in your DAW", file: "plugin.html", lead: "Sonic Pi Plugin", docTitle: "Sonic Pi Plugin - Live code music in your DAW (VST3, Audio Unit)", card: "plugin", description: "Sonic Pi as a plugin for your DAW, a VST3 and an Audio Unit: live code music in time with your session." },
   // the terms the plugin is sold on: a page with no tab of its own, reached from the plugin's page, whose tab it lights
   { key: "plugin-terms", untabbed: true, tab: "plugin", title: "Plugin terms", file: "plugin-terms.html", lead: "Plugin terms", description: "The terms of sale, privacy notice and refund policy for Sonic Pi Plugin." },
   // where a buyer lands after the checkout: thanks, and what happens next
