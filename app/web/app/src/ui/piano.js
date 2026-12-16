@@ -106,7 +106,8 @@ export const QWERTY_KEYS = "awsedftgyhujkolp";
 
 // Pressed, and swept held down: each key the pointer comes onto plays once, until it is let go. The key is found
 // under the pointer (not by the key's own events), so a touch — which the browser keeps on the key it began on — sweeps
-// as a mouse does.
+// as a mouse does. The latest touch is the one heard, whatever became of the one before: Safari on a phone can leave a
+// lift untold, and a keyboard waiting for it would play nothing again.
 function sweep(keys, play) {
   let held = null, last = null;
   const keyAt = (x, y) => {
@@ -130,7 +131,7 @@ function sweep(keys, play) {
   };
   keys.addEventListener("pointerdown", (e) => {
     const k = e.target.closest?.(".sp-key");
-    if (!k || e.button > 0 || held != null) return;
+    if (!k || e.button > 0) return;
     e.preventDefault();
     k.releasePointerCapture?.(e.pointerId);   // a touch is captured by the key it began on: let it go, so the others hear it
     held = e.pointerId;
