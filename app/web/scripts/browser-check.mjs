@@ -409,7 +409,8 @@ const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
 // field when its host says the tempo, CHECK_ONLY=share a plugin's Save and Share links, CHECK_ONLY=hint a first
 // visit's pointer to Help, CHECK_ONLY=brand Sonic Pi's icon and name on a phone, CHECK_ONLY=scope the main scope's
 // resting out of sight and in silence, CHECK_ONLY=record Record's run of the code, CHECK_ONLY=history the plugin's History page in About,
-// CHECK_ONLY=home the home page's three cards, and CHECK_ONLY=layout runs the layout
+// CHECK_ONLY=home the home page's three cards, CHECK_ONLY=height a phone's page when Safari has its height wrong, and
+// CHECK_ONLY=layout runs the layout
 // checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide window's), without the rest of the
 // run.
 const ONLY = process.env.CHECK_ONLY ?? "";
@@ -1627,6 +1628,58 @@ const homeChecks = async (browser) => {
   }
 };
 
+// A phone's page is as tall as what shows of it (visible.js): above the system's keyboard while that is up, and the
+// whole screen otherwise. Safari can go on counting a keyboard that has gone, through a reload too: the app stopped a
+// keyboard's height short of the screen's foot, on Sam's iPhone (16 December 2026). Here the page is told that much
+// is covered (window.__covered) from before it opens.
+const pageHeightChecks = async (browser) => {
+  const ctx = await browser.newContext({ ...HTTPS, ...devices["iPhone 15"], reducedMotion: "reduce" });   // a card goes full size at once
+  ctx.setDefaultTimeout(HANG);
+  const COVERED = 300;
+  await ctx.addInitScript((covered) => {
+    try { localStorage.setItem("sp-help-seen", "true"); } catch {}
+    window.__covered = covered;
+    const { get } = Object.getOwnPropertyDescriptor(VisualViewport.prototype, "height");
+    Object.defineProperty(VisualViewport.prototype, "height", { configurable: true, get() { return get.call(this) - window.__covered; } });
+  }, COVERED);
+  const pg = await ctx.newPage(), errors = [];
+  pg.on("pageerror", (e) => errors.push(e.message));
+  await pg.goto(BASE + "code.html");
+  await pg.waitForFunction(() => window.sonicPi?.keys, null, { timeout: HANG }).catch(timedOut);
+  // the page told of its height again, as the browser tells it, and how far short of the screen's foot it then stops
+  const look = () => pg.evaluate(() => {
+    visualViewport.dispatchEvent(new Event("resize"));
+    const strip = document.getElementById("drawer-divider").getBoundingClientRect(), sheet = document.querySelector("#docs-pane .ic-side.ic-sheet"), max = document.querySelector(".qs-max-screen");
+    const short = (el) => (el ? Math.round(innerHeight - el.getBoundingClientRect().bottom) : null);
+    return { short: innerHeight - document.body.offsetHeight, strip: strip.height > 0, typing: document.body.classList.contains("keyboard-open"), sheet: short(sheet), card: short(max) };
+  });
+  const gone = await look();
+  check("a phone's page, opened with a keyboard that has gone still counted: it fills the screen, the strip at its foot there", gone.short === 0 && gone.strip && !gone.typing, JSON.stringify(gone));
+  // the player's choice of the system's keyboard for code (Preferences): up for the code, it has its room
+  const system = await pg.evaluate(() => { const k = window.sonicPi.keyboard; k.setVirtual(false); window.sonicPi.editor.focus(); return k.virtual; });
+  const up = await look();
+  check("a phone's page while the system's keyboard is up for the code stops at the keyboard's top, the strip put away", system === false && up.short === COVERED && !up.strip && up.typing, JSON.stringify(up));
+  await pg.evaluate(() => window.sonicPi.keyboard.setVirtual(true));
+  const back = await look();
+  check("…and has the whole screen again once the code is typed with the app's own keyboard", back.short === 0 && back.strip && !back.typing, JSON.stringify(back));
+  // what opens over the whole of a phone's screen goes by the same height: the docs' contents, and a card made full size
+  await openPane(pg, "docs");
+  await pg.evaluate(() => document.querySelector("#docs-pane .ic-fold").click());
+  await pg.waitForFunction(() => !!document.querySelector("#docs-pane .ic-side.ic-sheet"), null, { timeout: HANG }).catch(timedOut);
+  const list = await look();
+  await pg.evaluate(() => document.querySelector("#docs-pane .ic-side input").focus());
+  const filtered = await look();
+  check("a phone's list of the docs fills the screen with a gone keyboard still counted, and stops at the keyboard's top while its filter is typed in",
+    list.sheet !== null && list.sheet >= 0 && list.sheet < 20 && filtered.sheet === list.sheet + COVERED && filtered.short === COVERED, JSON.stringify({ list, filtered }));
+  await pg.evaluate(() => document.querySelector("#docs-pane .ic-sheet-close").click());
+  await pg.evaluate(() => document.querySelector("#docs-pane .qs-card-maximize").click());
+  await pg.waitForFunction(() => !!document.querySelector(".qs-max-screen"), null, { timeout: HANG }).catch(timedOut);
+  const card = await look();
+  check("a phone's card made full size fills the screen with a gone keyboard still counted", card.card !== null && card.card >= 0 && card.card < 20, JSON.stringify(card));
+  check("no uncaught errors from a phone's page told of a keyboard", errors.length === 0, errors.slice(0, 3).join(" | "));
+  await ctx.close();
+};
+
 // The Plugin card's window (holo-bar.js, way-cards.js). With a mouse: dragged, it turns and stays on the page, its ring's
 // lights stay on their numbers when the page is resized meanwhile (measured while turned, they landed on the commas),
 // and let go it lies flat. Its code runs under the mouse, and, where there is no mouse, while the card is on screen. A
@@ -2138,6 +2191,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (ONLY === "history") { await historyChecks(browser); continue; }   // the plugin's changelog in About
     if (ONLY === "home") { await homeChecks(browser); await windowChecks(browser); continue; }   // the home page's three cards
     if (ONLY === "flashes") { await flashLeftChecks(browser); continue; }   // a lit shape no longer drawn has nothing left animating
+    if (ONLY === "height") { await pageHeightChecks(browser); continue; }   // a keyboard gone, its room still counted
     if (ONLY === "layout") { await layoutChecks(browser); continue; }
     if (ONLY === "panes") { await paneChecks(browser); continue; }
     if (ONLY === "docs") { await docsChecks(browser); await insertDragChecks(browser); continue; }
@@ -6131,6 +6185,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await hostTempoChecks(browser);
     await pluginShareChecks(browser);
     await brandChecks(browser);
+    await pageHeightChecks(browser);
     await scopeRestChecks(browser);
   } finally {
     await browser.close();

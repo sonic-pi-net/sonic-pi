@@ -57,6 +57,7 @@ import { createInfo } from "./info.js";
 import { themedIcon } from "./themed-icon.js";
 import { announce, Announcement, setSpeakTransport } from "./announce.js";
 import { origin, deepActive, shadowFor, shadowPane, eachShadowRoot } from "./shadow.js";
+import { visiblePage } from "./visible.js";
 import { userScrolling } from "./user-scroll.js";
 import { createLoadingStop } from "./loading-stop.js";
 import { icon } from "./icons.js";
@@ -2606,12 +2607,17 @@ for (const type of ["dragover", "drop"]) {
 $("install-overlay").addEventListener("click", (e) => { if (e.target === $("install-overlay")) showDialog("install-overlay", false); });
 
 // ── The on-screen keyboard ────────────────────────────────────────────────
-// On an iPad or a phone the keyboard covers the page without resizing it:
-// Safari's layout viewport stays put and only the visual viewport shrinks.
-// The app takes the visible height, and while the keyboard is up for the
-// editor the panel below it hides, so the code being typed is what shows. For
-// a card's code in the panel it is the other way about: the buffer gives way,
-// the panel has the room, and the card is scrolled into it (editing-card).
+// The code keyboard (keyboard.js): on a touch screen, in place of the
+// system keyboard below, unless the player prefers the system one. With a panel open on a narrow page it takes the
+// panel's room, and ⌄ gives it back; a panel's Insert dragged into the code is how to put code somewhere else
+const codeKeyboard = createCodeKeyboard({ editor, dock: $("input-dock"), mount: $("editor-mount"), store });
+
+// On an iPad or a phone the system's keyboard covers the page without
+// resizing it. The app takes the height that shows (visible.js), and while
+// that keyboard is up for the editor the panel below it hides, so the code
+// being typed is what shows. For a card's code in the panel it is the other
+// way about: the buffer gives way, the panel has the room, and the card is
+// scrolled into it (editing-card).
 // It holds while the keyboard is up: a tap to place the caret can move focus
 // for a moment (to the card, a button of it), and the panel must not go then.
 // Another editor's focus ends it, and so does the keyboard going away.
@@ -2629,12 +2635,12 @@ const showEditedCard = () => requestAnimationFrame(() => editedCard?.scrollIntoV
 const vv = window.visualViewport;
 if (vv) {
   const fitKeyboard = () => {
-    const covered = window.innerHeight - vv.height;
-    const typing = !!deepActive()?.closest?.(".cm-editor") || (!!editedCard && covered > 120);   // a caret tap's moment away from the card's code is still typing
-    document.body.style.setProperty("--app-height", `${Math.round(vv.height)}px`);   // on the body, which alone reads it (style.css @property --app-height)
-    document.body.classList.toggle("keyboard-open", covered > 120 && typing);
+    const inCard = !!editedCard && !codeKeyboard.virtual;   // a caret tap's moment away from the card's code is still typing
+    const { height, keyboard } = visiblePage(inCard || undefined);
+    document.body.style.setProperty("--app-height", `${Math.round(height)}px`);   // on the body, which alone reads it (style.css @property --app-height)
+    document.body.classList.toggle("keyboard-open", keyboard && (inCard || !!deepActive()?.closest?.(".cm-editor")));
     if (vv.offsetTop > 0) window.scrollTo(0, 0);
-    if (covered > 120 && editedCard) showEditedCard();
+    if (keyboard && editedCard) showEditedCard();
   };
   vv.addEventListener("resize", fitKeyboard);
   vv.addEventListener("scroll", fitKeyboard);
@@ -2642,11 +2648,6 @@ if (vv) {
   document.addEventListener("focusout", () => setTimeout(fitKeyboard, 60));
   fitKeyboard();
 }
-
-// The code keyboard (keyboard.js): on a touch screen, in place of the
-// system keyboard above, unless the player prefers the system one. With a panel open on a narrow page it takes the
-// panel's room, and ⌄ gives it back; a panel's Insert dragged into the code is how to put code somewhere else
-const codeKeyboard = createCodeKeyboard({ editor, dock: $("input-dock"), mount: $("editor-mount"), store });
 
 // ── Share: the buffer in the link (share.js) ──────────────────────────────
 

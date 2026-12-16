@@ -33,6 +33,7 @@ import { cardKick } from "../run-kick.js";
 import { flashCore, litShapes, runOutlines, blockEndLine, statementEnd, blockGuides, guideBox, litRow, LINE_REF } from "../flash-fade.js";
 import { createLitLines } from "../lit-lines.js";
 import { createDueQueue } from "../due-queue.js";
+import { visiblePage } from "../visible.js";
 import { lookSpan, lookHold, lookLight } from "../look-spans.js";
 import { LOOK_TRAIL, lookLevel, lookFadeIn, lookFadeOut, newLookPatch, fillLookPatch, placeLookPatch } from "../look-fade.js";
 import { carry, carryNothing } from "../drop-preview.js";
@@ -892,11 +893,11 @@ export function createCard(o) {
     let home = null;
     if (art.showPopover) { art.popover = "manual"; art.showPopover(); }
     else { home = document.createComment("card"); art.before(home); (root === document ? document.body : root).appendChild(art); }
-    // the height of what shows (Safari's toolbar floats over the layout viewport's foot, and moves): the visual viewport's
+    // the height of what shows (Safari's toolbar floats over the layout viewport's foot, and moves)
     const vv = window.visualViewport;
     const fit = () => {
       if (!art.isConnected) return maximise(false);
-      const z = scaleOf(art), y = vv?.offsetTop ?? 0, h = vv?.height ?? window.innerHeight;
+      const z = scaleOf(art), { top: y, height: h } = visiblePage();
       art.style.setProperty("--max-y", `${y / z}px`);
       art.style.setProperty("--max-h", `${h / z}px`);
       art.style.setProperty("--max-foot", `${Math.max(0, window.innerHeight - y - h) / z}px`);

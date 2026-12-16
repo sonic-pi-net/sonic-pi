@@ -3,6 +3,8 @@
 // as the page scrolls, behind a chip that drops it open over the page; an item picked, or a tap elsewhere,
 // folds it away. On a wide screen the strip is the list's column and the chip is not shown. The site pages,
 // the tutorial and the app's docs pane fold alike, from here and shared.css.
+import { visiblePage } from "./visible.js";
+
 const el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 
 /** Wraps `side` (given .ic-side) in the strip, in its place if it is in a document, and returns the strip. */
@@ -29,7 +31,7 @@ function wire(bar) {
   // a container, which holds a fixed box to itself), fitted to what shows of the screen, so it ends at the on-screen
   // keyboard's top when that is up for the filter.
   const narrow = window.matchMedia("(max-width: 760px)"), vv = window.visualViewport;
-  const fit = () => { side.style.setProperty("--sheet-top", `${(vv?.offsetTop ?? 0) + 8}px`); side.style.setProperty("--sheet-h", `${(vv?.height ?? window.innerHeight) - 16}px`); };
+  const fit = () => { const { top, height } = visiblePage(); side.style.setProperty("--sheet-top", `${top + 8}px`); side.style.setProperty("--sheet-h", `${height - 16}px`); };
   let closer = null;
   const sheet = (on) => {
     if (on && bar.dataset.sheet != null && narrow.matches && side.showPopover) {
