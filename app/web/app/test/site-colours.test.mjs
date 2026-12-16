@@ -56,7 +56,7 @@ test("the site's styles take their colours from the theme, but for the few liste
       ".site-heart: #ff2d92",
       ".site-heart: rgba(255, 45, 146, 0.6)",
       // the forum's screenshot, lit in the forum's own green
-      "#in_thread_img: rgba(0, 255, 0, 0.67)",
+      "a:has(> #in_thread_img): rgba(0, 255, 0, 0.67)",
     ],
     "../src/site.css": [],
   };

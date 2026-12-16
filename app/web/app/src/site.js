@@ -74,7 +74,7 @@ export function mountSnippets(pres, hooks, host, root) {
     const open = opens(pre, hooks);   // asked while the block is still in its article
     const slot = el("div");   // the card takes the block into its body, so the block's place is held first
     pre.replaceWith(slot);
-    const card = deck.add(createCard({ title: n > 1 ? `${section} · ${n}` : section, code: codeOf(pre).replace(/^\n/, "").replace(/\n$/, ""), key: pre.dataset.key ?? `snippet-${i}`, hooks, sizes: true, actions: ["edit", "reset", "copy"], open, root, playable: !("still" in pre.dataset), level: levelOf(pre) }));   // a fragment (data-still) to read, not a program to play   // a <pre><code> keeps a leading newline the page never shows
+    const card = deck.add(createCard({ title: n > 1 ? `${section} · ${n}` : section, code: codeOf(pre).replace(/^\n/, "").replace(/\n$/, ""), blurb: pre.dataset.blurb ?? "", key: pre.dataset.key ?? `snippet-${i}`, hooks, sizes: true, actions: ["edit", "reset", "copy"], open, root, playable: !("still" in pre.dataset), level: levelOf(pre) }));   // a fragment (data-still) to read, not a program to play   // a <pre><code> keeps a leading newline the page never shows
     slot.replaceWith(card.el);
     playIfPressed(card);
   });

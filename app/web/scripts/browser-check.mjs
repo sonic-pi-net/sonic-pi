@@ -409,7 +409,7 @@ const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
 // field when its host says the tempo, CHECK_ONLY=share a plugin's Save and Share links, CHECK_ONLY=hint a first
 // visit's pointer to Help, CHECK_ONLY=brand Sonic Pi's icon and name on a phone, CHECK_ONLY=scope the main scope's
 // resting out of sight and in silence, CHECK_ONLY=record Record's run of the code, CHECK_ONLY=history the plugin's History page in About,
-// CHECK_ONLY=home the home page's three cards and its demo on a phone, CHECK_ONLY=height a phone's page when Safari has
+// CHECK_ONLY=home the home page's three cards and its demo on a phone, CHECK_ONLY=learn the Learn page's ways in, CHECK_ONLY=height a phone's page when Safari has
 // its height wrong, and CHECK_ONLY=layout runs the layout
 // checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide window's), without the rest of the
 // run.
@@ -1628,6 +1628,62 @@ const homeChecks = async (browser) => {
   }
 };
 
+// The Learn page's ways in (site/pages/learn.html): its first live loop, there to play and change; a card for each of the
+// other ways, which goes to its section; and the tutorial's chapters, each with a line of its own code. On a laptop, an
+// upright tablet and a phone, with no name or line cut short and nothing run off the side.
+const learnChecks = async (browser) => {
+  for (const [width, rows, across] of [[1440, 1, 3], [834, 2, 2], [390, 2, 1]]) {
+    const ctx = await browser.newContext({ ...HTTPS, viewport: { width, height: 900 }, reducedMotion: "reduce" }), pg = await ctx.newPage(), errors = [];
+    ctx.setDefaultTimeout(HANG);
+    pg.on("pageerror", (e) => errors.push(e.message));
+    await pg.goto(BASE + "learn.html");
+    await pg.waitForSelector("#learn-why .qs-card .qs-transport", { timeout: HANG }).catch(timedOut);
+    await pg.waitForSelector(".learn-ways.wc-drawn", { timeout: HANG }).catch(timedOut);
+    const laid = await pg.evaluate(() => {
+      const at = (el) => el.getBoundingClientRect(), words = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); };
+      const ways = [...document.querySelectorAll(".learn-ways .way-card")], chapters = [...document.querySelectorAll(".tut-chapter")], main = document.getElementById("learn-content");
+      const cut = [...document.querySelectorAll("#learn-content .way-card, .tut-chapter")].flatMap((card) => [...card.querySelectorAll(".wc-name, .wc-go, .tut-name, .tut-line")].filter((el) => { const w = words(el), c = at(card); return w.right > c.right - 4 || w.bottom > c.bottom || el.scrollWidth > el.clientWidth + 1; }).map((el) => el.textContent));
+      return { ways: ways.length, rows: new Set(ways.map((w) => Math.round(at(w).top))).size, across: new Set(chapters.map((c) => Math.round(at(c).left))).size, cut, sideways: main.scrollWidth - main.clientWidth };
+    });
+    check(`Learn at ${width}px: its four cards in ${rows} row${rows > 1 ? "s" : ""}, the tutorial's chapters ${across} across, no name or line of code cut short, nothing off the side`,
+      laid.ways === 4 && laid.rows === rows && laid.across === across && !laid.cut.length && laid.sideways <= 0, JSON.stringify(laid));
+    if (width !== 834) {
+      const card = pg.locator("#learn-why .qs-card"), box = () => card.evaluate((c) => { const r = c.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); });
+      await card.locator(".qs-run:not(.qs-stop)").click().catch(timedOut);
+      const plays = await pg.waitForFunction(() => document.querySelector("#learn-why .qs-card.playing"), null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
+      await card.locator(".qs-stop").click().catch(timedOut);
+      const stops = await pg.waitForFunction(() => !document.querySelector("#learn-why .qs-card.playing"), null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
+      const was = await box();
+      await card.locator(".qs-card-maximize").click().catch(timedOut);
+      const big = await box(), seen = await card.evaluate((c) => { const r = c.getBoundingClientRect(); return [[20, 20], [r.width - 20, r.height - 20]].every(([x, y]) => c.contains(document.elementFromPoint(r.left + x, r.top + y))); });
+      await card.locator(".qs-card-maximize").click().catch(timedOut);
+      const back = await box();
+      check(`Learn at ${width}px: its first live loop plays and stops, and its card goes full size, all of it on show, and back`, plays && stops && big[3] > 600 && seen && back[2] === was[2] && back[3] === was[3], JSON.stringify({ plays, stops, was, big, seen, back }));
+    }
+    if (width === 1440) {
+      // each card's press lands its section's title at the top of what shows, and the address says so
+      const went = [];
+      for (const id of await pg.evaluate(() => [...document.querySelectorAll(".learn-ways .way-card")].map((a) => a.hash.slice(1)))) {
+        await pg.evaluate(() => { document.getElementById("learn-content").scrollTop = 0; });
+        await pg.click(`.learn-ways .way-card[href="#${id}"]`).catch(timedOut);
+        went.push([id, await pg.waitForFunction((i) => { const t = document.querySelector(`#${i} .sec-title`)?.getBoundingClientRect(); return location.hash === `#${i}` && t && t.top > 60 && t.bottom < innerHeight / 2; }, id, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; })]);
+      }
+      check("each of Learn's four cards goes to its section: the course, the book, the classroom and the community", went.map(([id, ok]) => ok && id).join() === "course,book,teachers,community", JSON.stringify(went));
+      const chapters = await pg.evaluate(async () => {
+        const all = (await (await fetch("data/tutorial/en/index.json")).json()).chapters.filter((c) => /^\d+-/.test(c.key)).length;
+        const lost = await Promise.all([...document.querySelectorAll(".tut-chapter")].map(async (a) => {
+          const r = await fetch(a.href), page = new DOMParser().parseFromString(await r.text(), "text/html"), line = a.querySelector(".tut-line").textContent;
+          return r.ok && line && page.querySelector(".tut-page").textContent.includes(line) ? null : `${a.getAttribute("href")}: ${line}`;
+        }));
+        return { all, shown: lost.length, lost: lost.filter(Boolean) };
+      });
+      check("Learn has every chapter of the tutorial, each with a line that is on the page it opens", chapters.all > 10 && chapters.shown === chapters.all && !chapters.lost.length, JSON.stringify(chapters));
+    }
+    check(`no uncaught errors from Learn at ${width}px`, errors.length === 0, errors.slice(0, 3).join(" | "));
+    await ctx.close();
+  }
+};
+
 // The home page's demo on a phone (Code. Music. Live.): the app in a frame, as on a wide screen and as the plugin page
 // has it, playing Blockgame with no sound once it is scrolled to, the whole of it in its box. Until then it is not there
 // and nothing of it is fetched: a visit that stays up top does not pay for it.
@@ -2237,6 +2293,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (ONLY === "record") { await recordChecks(browser); continue; }   // Record runs the code when nothing is playing
     if (ONLY === "history") { await historyChecks(browser); continue; }   // the plugin's changelog in About
     if (ONLY === "home") { await homeChecks(browser); await homeDemoChecks(browser); await windowChecks(browser); continue; }   // the home page's three cards, and its demo on a phone
+    if (ONLY === "learn") { await learnChecks(browser); continue; }   // the Learn page's ways in
     if (ONLY === "flashes") { await flashLeftChecks(browser); continue; }   // a lit shape no longer drawn has nothing left animating
     if (ONLY === "height") { await pageHeightChecks(browser); continue; }   // a keyboard gone, its room still counted
     if (ONLY === "layout") { await layoutChecks(browser); continue; }
@@ -4877,6 +4934,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       const openStepped = async (p, url, ready) => { await p.goto(BASE + url, { waitUntil: "domcontentloaded" }); return stepUntil(p, ready); };
       await homeChecks(browser);
       await homeDemoChecks(browser);
+      await learnChecks(browser);
       await windowChecks(browser);
 
       {

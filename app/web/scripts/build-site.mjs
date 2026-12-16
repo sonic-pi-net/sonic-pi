@@ -104,6 +104,11 @@ const TUTORIAL = [];
 const CHAPTER_ICON = { "01": "icosahedron", "02": "wave-saw-tool", "03": "vinyl", "04": "dice-5", "05": "brackets", "06": "wand",
   "07": "adjustments-horizontal", "08": "list-details", "09": "repeat", "10": "clock", "11": "piano", "12": "network",
   "13": "device-speaker", "99": "flag", A: "article", B: "bulb" };
+// a line of each chapter's own code, for Learn's way in to it; the last has no code, and is given what it ends on
+const CHAPTER_LINE = { "01": "live_loop :flibble do", "02": "use_synth :prophet", "03": "sample :loop_amen", "04": "play rrand(50, 95)",
+  "05": "if one_in(2)", "06": "with_fx :reverb do", "07": "control s, note: 65", "08": "(ring 52, 55, 59)", "09": "live_loop :arp do",
+  "10": "set :intensity, 3000", "11": "midi_note_on :e3, 50", "12": 'osc "/hello/world"', "13": "live_audio :foo",
+  "99": "There are no mistakes, only opportunities." };
 for (const c of tutorialIndex) {
   const code = chapterOf(c.key);
   let t = TUTORIAL.find((x) => x.code === code);
@@ -251,7 +256,12 @@ const helpers = {
   // are not asked for support, nor offered a copy
   include: (name, opts = {}) => (opts.only && opts.only !== TARGET ? "" : render(read(SITE, "partials", `${name}.html`), helpers, `site/partials/${name}.html`)),
   stats,
-  chapters: () => TUTORIAL.filter((t) => /^\d+$/.test(t.code)).map((t) => `<a class="tut-chapter" href="${t.file}"><span class="tut-num">${esc(t.code.replace(/^0/, ""))}</span>${esc(t.name)}</a>`).join(""),
+  chapters: () => TUTORIAL.filter((t) => /^\d+$/.test(t.code)).map((t) => {
+    const line = CHAPTER_LINE[t.code], blocks = t.parts.flatMap((p) => tutorialPart(p.key).blocks);
+    const code = blocks.some((b) => b.type === "code" && b.source.split("\n").some((l) => l.trim() === line));
+    if (!code && !blocks.some((b) => b.type === "prose" && line && b.html.includes(line))) throw new Error(`chapter ${t.code} of the tutorial does not have the line Learn shows for it: ${line}`);
+    return `<a class="tut-chapter" href="${t.file}"><span class="tut-num">${esc(t.code.replace(/^0/, ""))}</span><span class="tut-name">${esc(t.name)}</span>${code ? `<code class="tut-line sp-inline" aria-hidden="true">${highlightHTML(line)}</code>` : `<span class="tut-line">${esc(line)}</span>`}</a>`;
+  }).join(""),
   "supporters-intro": () => esc(supporters?.intro ?? "").replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" rel="noopener" target="_blank">$1</a>'),
   supporters: () => (supporters?.names ?? []).map((n) => `          <li>${esc(n)}</li>`).join("\n"),
   // a live synth's own page of the reference, in the page (a <script type="application/json">): the home page's synth

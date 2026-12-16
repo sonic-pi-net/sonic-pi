@@ -286,13 +286,11 @@ img {
 /* ------------------------------------------------------------------ */
 
 /* rows of boxes get equal heights, with trailing notes tucked below */
-.row:has(> * > .box),
-.row:has(> * > .dark-box) {
+.row:has(> * > .box) {
   align-items: stretch;
 }
 
-.row:has(> * > .box) > *,
-.row:has(> * > .dark-box) > * {
+.row:has(> * > .box) > * {
   display: flex;
   flex-direction: column;
   gap: 0.75em;
@@ -341,27 +339,7 @@ img {
   margin-bottom: 0;
 }
 
-.dark-box {
-  background: var(--raisedSurface);
-  box-shadow: inset 0px 0px 0px 1px rgba(0, 0, 0, 0.15),
-    0px 2px 6px 0px rgba(0, 0, 0, 0.1);
-  border-radius: var(--r-s);
-  text-align: var(--align);
-  flex: 1;
-  color: var(--Foreground);
-  padding: 2.5em 2em;
-  display: flex;
-  flex-direction: column;
-  align-items: var(--align);
-}
-
-.dark-box .button {
-  margin-top: auto;
-}
-
-.dark-box h3 {
-  font-style: normal;
-}/* ------------------------------------------------------------------ */
+/* ------------------------------------------------------------------ */
 /* Wrappers                                                           */
 /* ------------------------------------------------------------------ */
 
@@ -560,9 +538,13 @@ pre {
 /* Misc                                                               */
 /* ------------------------------------------------------------------ */
 
+/* its glow is the link's, round the picture as it is cut (shared.css): a shadow of its own would be cut off with the corners */
 #in_thread_img {
-  border-radius: var(--r-m);
-  box-shadow: 0px 0px 30px 0px rgba(0, 255, 0, 0.67);
+  display: block;
+}
+a:has(> #in_thread_img) {
+  display: block;
+  filter: drop-shadow(0 0 15px rgba(0, 255, 0, 0.67));
 }
 
 .sponsors {

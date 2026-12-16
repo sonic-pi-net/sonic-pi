@@ -34,12 +34,11 @@
 .site-body em, .site-body h1, .site-body h2, .site-body h3 { font-style: normal; }   /* the app does not italicise */
 :where(.site-body) :where(h1, h2, h3, h4, h5, h6) { font-size: inherit; font-weight: 700; }   /* the size of what it heads, not the browser's steps */
 .site-body .ic-main :where(.wrapper) { font-size: var(--t-lead); }
-.site-body .ic-main :where(.button, .showcase-sound, .flip-bar, .qs-card, .course-card, .course-copy, .dark-box, .again-form, .conn-table, .dl > header p, .dl-rows, .facet-list span, .highlights a, .thanks-licence-foot, .tut-part, .tut-next) { font-size: var(--t-ui); }   /* .course-copy: a still card's words, in the body a live card has its code in (the code's size) */
-.site-body .ic-main :where(figcaption, .site-footer, .conn-more, .supporter-names, .dl-meta, .dl-hint, .dl-chiptag, .dl-go, .os-stats dd, .os-ways a, .highlights span, .learn-paths a, .tut-chapter, .plugin-small, .plugin-top-facts, .plugin-formats, .thanks-licence-box) { font-size: var(--t-small); }
+.site-body .ic-main :where(.button, .showcase-sound, .flip-bar, .qs-card, .course-card, .course-copy, .again-form, .conn-table, .dl > header p, .dl-rows, .facet-list span, .highlights a, .thanks-licence-foot, .tut-part, .tut-next) { font-size: var(--t-ui); }   /* .course-copy: a still card's words, in the body a live card has its code in (the code's size) */
+.site-body .ic-main :where(figcaption, .site-footer, .conn-more, .supporter-names, .dl-meta, .dl-hint, .dl-chiptag, .dl-go, .os-stats dd, .os-ways a, .highlights span, .tut-chapter, .plugin-small, .plugin-top-facts, .plugin-formats, .thanks-licence-box) { font-size: var(--t-small); }
 .site-body .ic-main :where(.conn-note, .tut-num) { font-size: var(--t-label); }
 .site-body .ic-main :where(.sec-title, .course-cover h3) { font-size: var(--t-title); }
 .site-body .ic-main :where(h1, .learn-mark) { font-size: var(--t-display); }
-.site-body .ic-main :where(#learn-why h1) { font-size: var(--t-title); }   /* Learn's headline is its mark (.learn-mark): the words after it a title */
 .site-body .ic-main :where(.tut-lead, .again-email) { font-size: var(--t-lead); }   /* a chapter part's opening line; a field: under 16px, iOS zooms the page into it */
 @container (max-width: 820px) {
   .site-body .ic-main :where(h1, .learn-mark) { font-size: var(--t-title); }   /* the display size would take a phone's screen */
@@ -75,17 +74,21 @@
 .ic-main header p { max-width: 40em; margin-block: 0.75em 0; margin-inline: var(--align-inset); color: var(--softForeground); }   /* one strapline measure under every title */
 #connectivity .row { align-items: center; }
 /* the course's two cards (site/pages/learn.html): the page's card, with a picture where the code would be */
-/* Learn's tutorial teaser: a live loop to play now beside the chapters, each a way straight in */
-.tut-teaser { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.4em; align-items: start; margin: 1.6em 0 1.8em; text-align: left; }
-.tut-chapters { display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; }
-.tut-chapter { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border: 1px solid var(--WindowBorder); border-radius: var(--r-pill); background: var(--surface1); color: var(--Foreground); font-weight: 600; line-height: normal; text-decoration: none; transition: border-color 0.15s, background-color 0.15s; }
-.tut-chapter:hover, .tut-chapter:focus-visible { border-color: var(--HighlightedBackground); background: var(--accentTint); outline: none; }
-.tut-num { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 4px; box-sizing: border-box; border-radius: var(--r-pill); background: var(--secondTint); color: var(--second); font-weight: 700; font-family: var(--code-font); line-height: normal; }   /* a chapter's number: a figure, in the second colour */
-@container (max-width: 820px) { .tut-teaser { grid-template-columns: minmax(0, 1fr); } }
+/* Learn's tutorial: its chapters, each a way straight in, with a line of the chapter's own code (build-site.mjs
+   CHAPTER_LINE) in the editor's colours. The last has the width that is left: the line the tutorial ends on */
+.tut-chapters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 14px 0 0; }
+.tut-chapter { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px 10px; padding: 16px 18px 17px; border: 2px solid var(--e); background-color: var(--surface1); color: var(--Foreground); line-height: 1.25; text-decoration: none; transition: border-color 0.15s, background-color 0.15s; }
+.tut-chapter:hover, .tut-chapter:focus-visible { --e: var(--HighlightedBackground); background-color: var(--accentTint); color: var(--Foreground); outline: none; }
+.tut-chapter:last-child { grid-column: span 2; }
+.tut-name { font-size: var(--t-ui); font-weight: 700; }
+.tut-num { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 4px; box-sizing: border-box; background: var(--secondTint); color: var(--second); font-weight: 700; font-family: var(--code-font); line-height: normal; }   /* a chapter's number: a figure, in the second colour */
+.tut-line { grid-column: 1 / -1; overflow: hidden; color: var(--softForeground); font-size: var(--t-ui); white-space: nowrap; text-overflow: ellipsis; }
+.site-body code.tut-line { padding: 0; border: 0; background: none; color: var(--DefaultForeground, var(--Foreground)); }
 .course-cards { margin-top: 2em; align-items: stretch; }
 .course-card { margin: 0; text-align: left; }   /* the site's section margin would leave the first card short */
 /* the picture leads: the lesson's frame, the stage; the card's name set over its foot on a fade, like a poster */
 .course-media { position: relative; aspect-ratio: 16 / 9; background: var(--PaneBackground); overflow: hidden; }
+@container (max-width: 360px) { .course-media { aspect-ratio: 4 / 3; } }   /* the smallest phones: room for the title over it */
 .course-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .course-media .videoWrapper { position: absolute; inset: 0; padding: 0; height: 100%; }
 .course-media .videoWrapper .yt-lite { border-radius: 0; }
@@ -183,19 +186,19 @@
    does; the Plugin's has its code too (way-cards.js).
    --tall is a card's least height, more than its words need: room round them */
 .way-card { --c: var(--HighlightedBackground); --on: var(--onAccent, var(--Background)); --mark: var(--c); --tall: 186px; position: relative; display: block; min-width: 0; font-size: var(--t-ui); color: var(--Foreground); text-decoration: none; }
-.way-card[data-way="app"] { --c: var(--KeywordForeground); --on: var(--onKeyword, var(--Background)); --mark: var(--keywordOnTint, var(--c)); }
-.way-card[data-way="plugin"] { --c: var(--NumberForeground); --on: var(--onNumber, var(--Background)); }
+:is(.way-card[data-way="app"], .in-keyword) { --c: var(--KeywordForeground); --on: var(--onKeyword, var(--Background)); --mark: var(--keywordOnTint, var(--c)); }
+:is(.way-card[data-way="plugin"], .in-number) { --c: var(--NumberForeground); --on: var(--onNumber, var(--Background)); }
 .way-card:hover { color: var(--Foreground); }   /* not the links' colour on hover, nor on a phone once touched: the card's edge and tint say it */
 .way-card:focus-visible { outline: none; }
 /* and it comes up a little, at once. What is drawn moves, not the link itself, which would slip out from under a pointer
    at its foot, drop back, and come up again */
 .way-card > :is(.wc-face, .wc-edge) { transition: transform 0.12s ease-out; }
-@media (hover: hover) { .way-card:hover > :is(.wc-face, .wc-edge) { transform: translateY(-3px); } }
+@media (hover: hover) { a.way-card:hover > :is(.wc-face, .wc-edge) { transform: translateY(-3px); } }
 .way-card:focus-visible > :is(.wc-face, .wc-edge) { transform: translateY(-3px); }
 @media (prefers-reduced-motion: reduce) { .way-card > :is(.wc-face, .wc-edge) { transition: none; } }
 body.reduce-motion .way-card > :is(.wc-face, .wc-edge) { transition: none; }
 .wc-face { --cut: 14px; position: relative; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; row-gap: 14px; height: 100%; min-height: var(--tall); padding: var(--pad); background: color-mix(in srgb, var(--c) 8%, var(--Background)); text-align: left; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
-@media (hover: hover) { .way-card:hover .wc-face { background: color-mix(in srgb, var(--c) 15%, var(--Background)); } }
+@media (hover: hover) { a.way-card:hover .wc-face { background: color-mix(in srgb, var(--c) 15%, var(--Background)); } }
 .way-card:focus-visible .wc-face { background: color-mix(in srgb, var(--c) 15%, var(--Background)); }
 /* the card's edge (way-cards.js): a line in the card's colour. Pointed at, or with the keyboard's focus, it is dashed as
    a lit block's is, in the editor's proportions at --k (style.css .sp-flash-body), its gaps opening as the dashes start
@@ -204,7 +207,7 @@ body.reduce-motion .way-card > :is(.wc-face, .wc-edge) { transition: none; }
 .wc-edge { --k: 1.25; --cut: 14px; position: absolute; opacity: 0.8; inset: 0; width: 100%; height: 100%; pointer-events: none; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
 @keyframes wc-edge-glide { to { stroke-dashoffset: calc(-20px * var(--k)); } }
 .wc-edge path { fill: none; stroke: var(--c); stroke-width: 4px; stroke-dasharray: calc(20px * var(--k)) 0px; stroke-linejoin: miter; animation: wc-edge-glide 1s linear infinite paused; transition: stroke-dasharray 0.2s; }
-@media (hover: hover) { .way-card:hover .wc-edge path { stroke-dasharray: calc(14px * var(--k)) calc(6px * var(--k)); animation-play-state: running; } }
+@media (hover: hover) { a.way-card:hover .wc-edge path { stroke-dasharray: calc(14px * var(--k)) calc(6px * var(--k)); animation-play-state: running; } }
 .way-card:focus-visible .wc-edge { opacity: 1; }
 .way-card:focus-visible .wc-edge path { stroke: var(--HoverButton); stroke-dasharray: calc(14px * var(--k)) calc(6px * var(--k)); animation-play-state: running; }
 @media (prefers-reduced-motion: reduce) { .way-card .wc-edge path { animation: none !important; transition: none; } }
@@ -472,16 +475,86 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
 .os-repos .dl-chiptag .tb-icon { width: 1.4em; height: 1.4em; color: var(--second); }
 .os-repos .dl-chiptag .os-logo { width: 1.6em; height: 1.6em; object-fit: contain; }   /* a project with a mark of its own: its mark, as it has it */
 
-/* the Learn page's heading (site/pages/learn.html): Sonic Pi above it, as its mark; one heading to a
-   screen reader ("Sonic Pi is Made for Learning") */
-.learn-mark { display: block; margin: 0 0 0.1em; line-height: 1.05; color: var(--HighlightedBackground); }   /* in a title's voice (the type, above) */
-
-/* Learn's ways in (site/pages/learn.html): the paths spaced out, each its own step, not a sentence of links */
-.learn-paths { display: flex; flex-wrap: wrap; justify-content: var(--align); gap: 14px; margin: 1.6em 0 0.4em; }
-.learn-paths a { display: inline-flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; width: 7.6em; padding: 16px 8px; border: 1px solid var(--WindowBorder); border-radius: var(--r-m); color: var(--Foreground); font-weight: 600; line-height: normal; text-decoration: none; }
-.learn-paths a:hover, .learn-paths a:focus-visible { border-color: var(--HighlightedBackground); color: var(--HighlightedBackground); outline: none; }
-.learn-paths .tb-icon { width: 26px; height: 26px; color: var(--HighlightedBackground); }
-@media (max-width: 760px) { .learn-paths { gap: 8px; } .learn-paths a { width: 6.4em; padding: 12px 6px; } .learn-paths .tb-icon { width: 22px; height: 22px; } }
+/* ── The Learn page (site/pages/learn.html): the home page's cards (.way-card) for its ways in, its book and its
+   classroom, and the same colours on the course's two ── */
+/* its heading: Sonic Pi above it, as its mark; one heading to a screen reader ("Sonic Pi is Made for Learning") */
+#learn-why h1 { margin: 0 0 0.3em; line-height: 1.05; }
+#learn-why header { margin-bottom: 0; }
+#learn-why header p { margin-top: 0.4em; }
+.ic-main > .wrapper:has(> #learn-why) { padding-top: 44px; }   /* its cards all on a laptop's first screen (1440 by 900), as the home page's are */
+.learn-mark { display: block; line-height: 1.05; color: var(--HighlightedBackground); }   /* in a title's voice (the type, above) */
+#learn-content .way-cards { --gap: 22px; --pad: 26px; max-width: none; margin: 30px 0 0; }
+#learn-content .way-card { --tall: 0px; }
+/* the tutorial's first live loop: a code card as any other, over the way on to the rest */
+#learn-why .tut-teaser { margin: 26px 0 16px; }
+#learn-why .button { margin: 0 0 6px; }
+/* the other four, in a row: each one's own picture, its name under it */
+.learn-more { container: learn / inline-size; }
+#learn-content .learn-ways { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: var(--gap); }
+.learn-ways .wc-face { grid-template-rows: 100px auto; row-gap: 0; padding: 0; }
+.learn-ways .wc-face > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* the book, the article and the forum: each whole, standing on the name, its foot behind it */
+.learn-ways .wc-face > img.way-object { width: 116px; height: 86px; margin: 14px auto 0; object-position: top; }
+.learn-ways .wc-face > img.way-forum { --cut: 8px; width: 78%; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%); }
+.learn-ways .wc-name { padding: 12px 16px 14px; font-size: var(--t-lead); }
+/* a card that holds links, not one itself: what it says, then what a press does */
+.way-card :is(p, h3) { margin: 0; color: var(--Foreground); text-align: left; }
+.way-card p { line-height: 1.55; }
+.way-card h3.wc-name { font: 700 var(--t-heading)/1.2 var(--prose-font); letter-spacing: -0.015em; }
+.way-card h3.wc-name a { color: inherit; text-decoration: none; }
+.way-card p a { color: var(--mark); font-weight: 600; text-decoration-color: color-mix(in srgb, var(--mark) 55%, transparent); text-underline-offset: 3px; }
+#learn-content a.wc-go { color: var(--on); font-size: var(--t-ui); line-height: 1.3; text-align: left; text-wrap: balance; text-decoration: none; transition: background-color 0.12s; }
+@media (hover: hover) {
+  #learn-content a.wc-go:hover { background: color-mix(in srgb, var(--c) 82%, var(--Foreground)); }
+  .way-card h3.wc-name a:hover { text-decoration: underline; text-decoration-color: var(--mark); text-underline-offset: 4px; }
+}
+#learn-content a.wc-go:focus-visible { outline: 2px solid var(--on); outline-offset: -6px; }   /* inside: one round it is cut away with the corners */
+/* the book: its cover beside its words, as the Plugin's window is beside its own */
+#learn-content .learn-book { grid-column: 1 / -1; }
+.learn-book .wc-face { grid-template-columns: 230px minmax(0, 1fr); grid-template-rows: auto; column-gap: 40px; align-items: center; }
+.book-cover img { display: block; width: 100%; height: auto; }
+.book-words { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; max-width: 34em; }
+.learn-book .book-words p { font-size: var(--t-lead); line-height: 1.5; }
+.book-words .wc-go { align-self: flex-start; margin-top: 6px; }
+/* the classroom's three: their buttons on one line along the foot */
+#learn-content .learn-class { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.learn-class .wc-face { row-gap: 18px; }
+/* the article, its page beside what is said of it */
+.learn-article { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 40px; align-items: center; margin-top: 28px; }
+.learn-article > a > img { display: block; width: 100%; height: auto; }
+.learn-article p { margin: 0 0 1em; }
+.learn-article .videoWrapper { margin-top: 1.6em; }
+/* the talks: a quote over the two, room under it, their names as the home page's videos have theirs */
+#talks > h3.sub { margin: 1em 0 1.6em; color: var(--softForeground); }
+#talks .u6 h3.sub { margin: 14px 0 0; text-wrap: balance; }
+#talks .u6 h3.sub a { color: var(--Foreground); text-decoration: none; }
+#talks .u6 h3.sub a:is(:hover, :focus-visible) { text-decoration: underline; text-decoration-color: var(--HighlightedBackground); text-underline-offset: 3px; }
+#community .button { margin-top: 1.2em; }
+/* laid out by the room each section has, not the window's: an upright tablet has the list of pages beside them. Not the
+   first section: a container holds what is placed in it, and its code card maximises out of it (card.css .qs-max) */
+:is(#learn-tutorial, #book, #teachers, #creativeintro) { container: learn / inline-size; }
+@container learn (max-width: 760px) {
+  .tut-chapters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .tut-chapter { align-content: start; }
+  .tut-chapter:last-child { grid-column: auto; }
+  span.tut-line { white-space: normal; }
+}
+@container learn (max-width: 720px) { #learn-content .learn-class { grid-template-columns: minmax(0, 1fr); } }
+@container learn (max-width: 580px) {
+  #learn-content .way-cards { --gap: 14px; --pad: 20px; margin-top: 28px; }
+  #learn-content .learn-ways { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: var(--gap); }
+  .learn-ways .wc-name { font-size: clamp(15px, 5.2cqi, var(--t-lead)); }   /* Community on half a small phone, with room for Safari's wider letters */
+  .tut-chapter { padding: 13px 14px; row-gap: 9px; }
+  .tut-line { font-size: 13px; }   /* the longest on half an upright iPad, with room for Safari's wider letters */
+  .learn-book .wc-face { grid-template-columns: minmax(0, 1fr); row-gap: 18px; }
+  .book-cover { width: 190px; }
+  .learn-article { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .learn-article > a { max-width: 360px; }
+}
+@container learn (max-width: 430px) {
+  .tut-chapters { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .tut-line { font-size: var(--t-ui); }
+}
 /* a phone: the hero's code card inset from the screen's edges, as the live synth's card below it is */
 @media (max-width: 760px) { .hero-example { margin-inline: 12px; } }
 /* the site's cards at their own size from the start: a card is skipped while off screen (card.css content-visibility,
@@ -525,11 +598,13 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
    container (#info-body): the reading area is that less the chapter list's 320px */
 @container (min-width: 1280px) { .tut-page .tut-part, .tut-page .tut-next { zoom: calc(19 / 15); } }
 @container (min-width: 1470px) { .tut-page .tut-part, .tut-page .tut-next { max-width: 56em; } }
-/* the course's cards crisp in either theme: the page's own ground inside a clean edge (the card's tint would wash the light
-   theme's out), the words full strength, the poster's title white on its shade. Its #id: landing.css's course card
-   pads and colours every p and h2 in one, and its rules would otherwise win. */
-.site-body #course .course-card { padding-bottom: 0; border: 1px solid var(--WindowBorder); background: var(--PaneBackground); }
-.site-body #course .course-card .qs-card-foot { background: none; border-top: 1px solid var(--WindowBorder); }
+/* the course's cards: an edge and a ground of their colour, as the home page's cards have, the words full strength, the
+   poster's title white on its shade. Its #id: landing.css's course card pads and colours every p and h2 in one, and its
+   rules would otherwise win. */
+.site-body #course .course-card { --kicker-color: var(--c); padding-bottom: 0; border: 2px solid var(--e); background: color-mix(in srgb, var(--c) 8%, var(--Background)); }
+.site-body #course .course-card .qs-card-foot { justify-content: flex-start; padding: 8px 20px 22px; background: none; }
+#course .yt-play { background: var(--c); }
+#course .yt-play svg { fill: var(--on); }
 .site-body #course .course-copy p { padding: 0; color: var(--Foreground); }
 .site-body #course .course-cover h3 { padding: 0; font-weight: 700; color: #fff; }
 .site-body #course .course-media img { height: 100%; border-radius: 0; }

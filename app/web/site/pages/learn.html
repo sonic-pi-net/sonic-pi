@@ -1,16 +1,24 @@
     <div class="wrapper style2">
-      <article class="container small centred" id="learn-why" data-icon="school">
+      <article class="container small" id="learn-why" data-icon="school">
         <header>
           <h1 class="sec-title"><span class="learn-mark">Sonic Pi</span><span class="sr-only"> is</span> Made for Learning</h1>
           <p>There are many ways to learn Sonic Pi. Pick the one that suits you the most.</p>
           <p>The most important thing is to experiment and have fun.</p>
         </header>
-        <nav class="learn-paths" aria-label="Ways to learn">
-          <a href="#learn-tutorial">{{icon book}}<span>Tutorial</span></a>
-          <a href="#course">{{icon certificate}}<span>Video course</span></a>
-          <a href="#book">{{icon book-2}}<span>Book</span></a>
-          <a href="#teachers">{{icon chalkboard}}<span>Classroom</span></a>
-          <a href="#community">{{icon users}}<span>Community</span></a>
+        <!-- the tutorial first: its first live loop, there to play and change -->
+        <div class="tut-teaser"><pre class="sp-card" data-title="Your first live loop" data-key="learn-first-loop" data-blurb="Sonic Pi's friendly tutorial takes you from your first beep to live coding a set, one short chapter at a time."><code>live_loop :first_steps do
+  play chord(:e3, :minor7).choose
+  sleep 0.25
+end</code></pre></div>
+        <a href="tutorial.html" class="button medium">Read the tutorial</a>
+        <!-- the other ways to learn, as the home page's cards (site.css .way-card), each in the colour its section below has -->
+        <nav class="learn-more" aria-label="Ways to learn">
+          <div class="way-cards learn-ways">
+            <a class="way-card in-keyword" href="#course"><div class="wc-face"><img src="site/media/learn/course.webp" width="640" height="352" alt=""><span class="wc-name">Video course</span></div></a>
+            <a class="way-card in-number" href="#book"><div class="wc-face"><img class="way-object" src="site/media/learn/book.webp" width="300" height="400" alt=""><span class="wc-name">Book</span></div></a>
+            <a class="way-card" href="#teachers"><div class="wc-face"><img class="way-object" src="site/media/learn/classroom.webp" width="320" height="456" alt=""><span class="wc-name">Classroom</span></div></a>
+            <a class="way-card in-keyword" href="#community"><div class="wc-face"><img class="way-object way-forum" src="site/media/learn/community.webp" width="480" height="297" alt=""><span class="wc-name">Community</span></div></a>
+          </div>
         </nav>
       </article>
     </div>
@@ -22,15 +30,15 @@
         </header>
 
         <div class="qs-grid course-cards">
-          <section class="qs-card qs-still course-card">
+          <section class="qs-card qs-still course-card in-keyword">
             <div class="course-media"><img src="site/media/external/rpaYqtyeRYeBfAsm75zX_Jfokus_day21-11.jpg" alt="Sam Aaron live coding on stage"><div class="course-cover"><span class="course-kicker">The course · Sonic Pi: Introduction</span><h3>Learn to express yourself with code</h3></div></div>
             <div class="qs-card-body course-copy"><p>The basics of live coding your own performances and compositions, taught by Sam, at your own pace.</p></div>
-            <footer class="qs-card-foot"><p class="qs-blurb"></p><a class="button" href="https://sonic-pi-studio.teachable.com/p/sonic-pi-introduction" target="_blank" rel="noopener">Buy the course</a></footer>
+            <footer class="qs-card-foot"><a class="wc-go" href="https://sonic-pi-studio.teachable.com/p/sonic-pi-introduction" target="_blank" rel="noopener">Buy the course</a></footer>
           </section>
-          <section class="qs-card qs-still course-card">
+          <section class="qs-card qs-still course-card in-keyword">
             <div class="course-media"><div class="videoWrapper">{{youtube sHeTmUyttjQ "YouTube video player"}}</div><div class="course-cover"><span class="course-kicker">Free lesson · Lesson 4</span><h3>Exploring Synths</h3></div></div>
             <div class="qs-card-body course-copy"><p>Trigger expressive synth sounds with simple code.</p></div>
-            <footer class="qs-card-foot"><p class="qs-blurb"></p><a class="button course-watch" href="https://www.youtube.com/watch?v=sHeTmUyttjQ" target="_blank" rel="noopener">Watch the lesson</a></footer>
+            <footer class="qs-card-foot"><a class="wc-go" href="https://www.youtube.com/watch?v=sHeTmUyttjQ" target="_blank" rel="noopener">Watch the lesson</a></footer>
           </section>
         </div>
       </article>
@@ -39,54 +47,24 @@
       <article class="container small" id="learn-tutorial" data-icon="book">
         <header>
           <h2 class="sec-title">The Tutorial</h2>
-          <p>Sonic Pi's friendly tutorial takes you from your first beep to live coding a set, one short chapter at a time.</p>
         </header>
-        <div class="tut-teaser">
-          <pre class="sp-card" data-title="Your first live loop" data-key="learn-first-loop"><code>live_loop :first_steps do
-  play chord(:e3, :minor7).choose
-  sleep 0.25
-end</code></pre>
-          <nav class="tut-chapters" aria-label="The tutorial's chapters">{{chapters}}</nav>
-        </div>
-        <a href="tutorial.html" class="button medium">Read the tutorial</a>
+        <nav class="tut-chapters" aria-label="The tutorial's chapters">{{chapters}}</nav>
       </article>
     </div>
     <div class="wrapper style3">
       <article id="book" class="container small" data-icon="book-2">
         <header>
           <h2 class="sec-title">The Book</h2>
-
-          <p>
-            Sam Aaron, creator of Sonic Pi, has written this book to<br />
-            <a href="tutorial.html"
-              >complement the built-in tutorial</a
-            >.
-          </p>
-          <p>
-            Master live loops, code drum breaks, compose your own melodies make
-            random riffs and loops, learn to shape and sculpt sounds and much,
-            much more...
-          </p>
         </header>
-        <div>
-          <div class="row">
-            <div class="u12">
-              <a
-                href="https://magpi.raspberrypi.com/books/essentials-sonic-pi-v1/pdf/download"
-              >
-                <img
-                  src="site/media/images/home/book.png"
-                  width="300"
-                  alt="Code Music with Sonic Pi book cover"
-                />
-              </a>
-              <p>
-                <a
-                  href="https://magpi.raspberrypi.com/books/essentials-sonic-pi-v1/pdf/download"
-                  class="button medium"
-                  >Download the free PDF</a
-                >
-              </p>
+        <div class="way-cards">
+          <div class="way-card in-number learn-book">
+            <div class="wc-face">
+              <a class="book-cover" href="https://magpi.raspberrypi.com/books/essentials-sonic-pi-v1/pdf/download"><img src="site/media/images/home/book.png" width="350" height="467" alt="Code Music with Sonic Pi book cover"></a>
+              <div class="book-words">
+                <p>Sam Aaron, creator of Sonic Pi, has written this book to <a href="tutorial.html">complement the built-in tutorial</a>.</p>
+                <p>Master live loops, code drum breaks, compose your own melodies, make random riffs and loops, learn to shape and sculpt sounds and much, much more...</p>
+                <a class="wc-go" href="https://magpi.raspberrypi.com/books/essentials-sonic-pi-v1/pdf/download">Download the free PDF</a>
+              </div>
             </div>
           </div>
         </div>
@@ -102,73 +80,26 @@ end</code></pre>
             with teachers for use in the classroom.
           </p>
         </header>
-        <div>
-          <div class="row">
-            <div class="u4">
-              <section class="dark-box style1">
-                <a href="https://www.sonicpiliveandcoding.com"
-                  ><img
-                    src="site/media/images/home/music_note.png"
-                    height="190"
-                    width="190"
-                    alt="Music note"
-                /></a>
-                <h3 class="sub">Music Live Coding</h3>
-
-                <p>
-                  Sonic Pi is a new kind of musical instrument which enables
-                  exciting new learning pathways in the classroom.
-                </p>
-                <a href="https://sonic-pi.mehackit.org" class="button"
-                  >Music programming workshop by Mehackit</a
-                >
-              </section>
+        <div class="way-cards learn-class">
+          <div class="way-card">
+            <div class="wc-face">
+              <h3 class="wc-name"><a href="https://www.sonicpiliveandcoding.com">Music Live Coding</a></h3>
+              <p>Sonic Pi is a new kind of musical instrument which enables exciting new learning pathways in the classroom.</p>
+              <a class="wc-go" href="https://sonic-pi.mehackit.org">Music programming workshop by Mehackit</a>
             </div>
-
-            <div class="u4">
-              <section class="dark-box style1">
-                <img
-                  src="site/media/images/home/blackboard.png"
-                  height="190"
-                  width="190"
-                  alt="Blackboard"
-                />
-                <h3 class="sub">Classroom Ready</h3>
-                <p>
-                  Sonic Pi was designed, implemented and developed with
-                  extensive classroom trials in close collaboration with
-                  teachers.
-                </p>
-                <a
-                  href="https://sonic-pi.net/files/articles/Live-Coding-Education.pdf"
-                  class="button"
-                  >Introduction for Teachers</a
-                >
-              </section>
+          </div>
+          <div class="way-card in-keyword">
+            <div class="wc-face">
+              <h3 class="wc-name">Classroom Ready</h3>
+              <p>Sonic Pi was designed, implemented and developed with extensive classroom trials in close collaboration with teachers.</p>
+              <a class="wc-go" href="https://sonic-pi.net/files/articles/Live-Coding-Education.pdf">Introduction for Teachers</a>
             </div>
-
-            <div class="u4">
-              <section class="dark-box style1">
-                <a
-                  href="https://github.com/raspberrypilearning/sonic-pi-lessons"
-                >
-                  <img
-                    src="site/media/images/home/code-border.png"
-                    height="190"
-                    width="190"
-                    alt="Code"
-                /></a>
-                <h3 class="sub">Creative Computing</h3>
-                <p>
-                  Sonic Pi comes with a scheme of work targetted for KS3
-                  Computing developed in harmony with the new UK curriculum.
-                </p>
-                <a
-                  href="https://github.com/raspberrypilearning/sonic-pi-lessons"
-                  class="button"
-                  >Scheme of Work for Computing Lessons</a
-                >
-              </section>
+          </div>
+          <div class="way-card in-number">
+            <div class="wc-face">
+              <h3 class="wc-name">Creative Computing</h3>
+              <p>Sonic Pi comes with a scheme of work targeted for KS3 Computing developed in harmony with the new UK curriculum.</p>
+              <a class="wc-go" href="https://github.com/raspberrypilearning/sonic-pi-lessons">Scheme of Work for Computing Lessons</a>
             </div>
           </div>
         </div>
@@ -182,46 +113,12 @@ end</code></pre>
         <header>
           <h2 class="sec-title">Live Coding Education</h2>
         </header>
-        <div>
-          <div class="row">
-            <div class="u6">
-              <section>
-                <a
-                  href="https://sonic-pi.net/files/articles/Live-Coding-Education.pdf"
-                  target="_blank"
-                >
-                  <img
-                    src="site/media/images/home/live-coding-education.png"
-                    width="100%"
-                    alt="Live Coding Education article"
-                  />
-                </a>
-              </section>
-            </div>
-
-            <div class="u6">
-              <section>
-                <p>
-                  Sonic Pi helps you engage students in Computing through music.
-                  Read how in the article
-                  <a
-                    href="https://sonic-pi.net/files/articles/Live-Coding-Education.pdf"
-                    target="_blank"
-                    >'Live Coding Education'</a
-                  >.
-                </p>
-                <p>
-                  Watch this introductory
-                  <a
-                    href="https://youtu.be/7sEMKXrRaAs?list=LLQB04t2hxSBVTjxpbIHdI-w"
-                    target="_blank"
-                    >CAS TV interview</a
-                  >
-                  with Sonic Pi creator Sam Aaron.
-                </p>
-                <div class="videoWrapper">{{youtube 7sEMKXrRaAs "CAS TV interview with Sam Aaron"}}</div>
-              </section>
-            </div>
+        <div class="learn-article">
+          <a href="https://sonic-pi.net/files/articles/Live-Coding-Education.pdf" target="_blank"><img src="site/media/images/home/live-coding-education.png" width="800" height="1140" alt="Live Coding Education article"></a>
+          <div>
+            <p>Sonic Pi helps you engage students in Computing through music. Read how in the article <a href="https://sonic-pi.net/files/articles/Live-Coding-Education.pdf" target="_blank">'Live Coding Education'</a>.</p>
+            <p>Watch this introductory <a href="https://youtu.be/7sEMKXrRaAs?list=LLQB04t2hxSBVTjxpbIHdI-w" target="_blank">CAS TV interview</a> with Sonic Pi creator Sam Aaron.</p>
+            <div class="videoWrapper">{{youtube 7sEMKXrRaAs "CAS TV interview with Sam Aaron"}}</div>
           </div>
         </div>
       </article>
@@ -284,11 +181,7 @@ end</code></pre>
                   />
                 </a>
               </p>
-              <h3 class="sub">
-                <a href="https://in-thread.sonic-pi.net"
-                  >Come and join the conversation...</a
-                >
-              </h3>
+              <p><a class="button medium" href="https://in-thread.sonic-pi.net">Come and join the conversation...</a></p>
             </div>
           </div>
         </div>

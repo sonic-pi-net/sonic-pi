@@ -186,16 +186,20 @@ mark.hit.current { background: var(--FindCurrentMatchBackground, var(--Highlight
    left, --cut from the corner. One with an edge has it drawn on across each cut, a background in the edge's colour
    (--e) as wide as the edge (--w), and --e follows the edge as it is hovered or pressed. A frame whose picture would
    cover that background has it on an ::after over the picture. A ring round one (a hover's, a focus's, a shadow) is
-   cut away with the corners: its fill or its edge says it instead. Help and learning keep their round corners, as the
-   cards and the videos do: a button in a card, or on the Learn or tutorial pages, is not cut (Sam, 12 Dec).
+   cut away with the corners: its fill or its edge says it instead. Help and the tutorial keep their round corners, as
+   the cards and the videos do: a button in a card, or on the tutorial's pages, is not cut (Sam, 12 Dec).
    So does the app shown live on the home page (site.css .showcase; Sam, 13 Dec). The
-   Support page's buttons are cut, as its two cards are (Sam, 13 Dec). */
-:is(#info-about :is(.info-versions, .info-panel, .info-dl a), .plugin-formats li, .site-body .button:not(:is(.qs-card, .course-card, #learn-content, #tutorial-content) *), .dl-rows, .dl-chiptag, .dl-go, .os-stats > div, .os-ways a, .plugin-roles li, .support-way, .showcase-sound span, .plugin-shot, .plugin-supersonic, .highlights img) {   /* each its own --cut, below: one set here would outweigh them */
+   Support page's buttons are cut, as its two cards are (Sam, 13 Dec), and all of the Learn page is, its cards and its
+   videos too, but for its code card, round as code cards are everywhere (Sam, 16 Dec). */
+:is(#info-about :is(.info-versions, .info-panel, .info-dl a), .plugin-formats li, .site-body .button:not(:is(.qs-card, .course-card, #tutorial-content) *), .dl-rows, .dl-chiptag, .dl-go, .os-stats > div, .os-ways a, .plugin-roles li, .support-way, .showcase-sound span, .plugin-shot, .plugin-supersonic, .highlights img),
+#learn-content :is(.button, .course-card, .tut-num, .yt-lite:not(.course-card *), .yt-play, #in_thread_img) {   /* each its own --cut, below: one set here would outweigh them */
   border-radius: 0;
   clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
 }
-:is(#info-about :is(.info-panel, .info-dl a:not(.info-main)), .plugin-formats li, .site-body .button:not(:is(.qs-card, .course-card, #learn-content, #tutorial-content) *):is(.quiet, .thanks-copy), .dl-rows, .dl-chiptag, .dl-go, .os-stats > div, .os-ways a, .plugin-roles li, .support-way),
-:is(.plugin-shot, .highlights a)::after {
+:is(#info-about :is(.info-panel, .info-dl a:not(.info-main)), .plugin-formats li, .site-body .button:not(:is(.qs-card, .course-card, #tutorial-content) *):is(.quiet, .thanks-copy), .dl-rows, .dl-chiptag, .dl-go, .os-stats > div, .os-ways a, .plugin-roles li, .support-way),
+#learn-content .tut-chapter,
+:is(.plugin-shot, .highlights a, #learn-content .course-card)::after,
+#learn-content .yt-lite:not(.course-card *):focus-visible::after {
   background-image: linear-gradient(225deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0), linear-gradient(45deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0);
   background-origin: border-box;
 }
@@ -220,3 +224,17 @@ mark.hit.current { background: var(--FindCurrentMatchBackground, var(--Highlight
 .plugin-shot { --cut: 14px; --e: currentColor; --w: 2px; }
 .showcase-sound span { --cut: 7px; }
 .plugin-supersonic { --cut: 12px; }
+/* the Learn page (its .way-cards are cut as the home page's are, site.css): an edge follows a hover there, by its own rules */
+.tut-chapter { --cut: 10px; --e: var(--WindowBorder); --w: 2px; }
+.tut-num { --cut: 5px; }
+#learn-content .course-card { --cut: 14px; --e: color-mix(in srgb, var(--c) 80%, var(--Background)); --w: 2px; }
+#learn-content :is(.yt-lite, #in_thread_img) { --cut: 14px; }
+#learn-content .yt-play { --cut: 9px; }
+/* a share of its row, so rarely a whole number of pixels wide: cut a pixel out from its straight sides, along the same
+   slants, or the right edge lost part of its line */
+#learn-content .tut-chapter { clip-path: polygon(-1px -1px, calc(100% - var(--cut) - 1px) -1px, calc(100% + 1px) calc(var(--cut) + 1px), calc(100% + 1px) calc(100% + 1px), calc(var(--cut) + 1px) calc(100% + 1px), -1px calc(100% - var(--cut) - 1px)); }
+/* the keyboard's ring on a video: inside it, over the picture, as one round it is cut away */
+#learn-content .yt-lite:focus-visible::after { --e: var(--HighlightedBackground); --w: 3px; content: ""; position: absolute; inset: 0; border: var(--w) solid var(--e); pointer-events: none; }
+/* a course card's edge across its cuts, over its picture */
+#learn-content .course-card { position: relative; }
+#learn-content .course-card::after { content: ""; position: absolute; inset: calc(-1 * var(--w)); pointer-events: none; }

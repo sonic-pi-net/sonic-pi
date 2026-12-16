@@ -27,7 +27,7 @@ const TOKENS = {
 // become tinted sections: a step off the pane for the panel, a step further for its boxes, the foreground for text.
 const PANEL = { "#303030": "subtleFill", "#535353": "raisedSurface", "#fff": "Foreground", "#ffffff": "Foreground", white: "Foreground", "#999": "mutedForeground", "#181818": null };
 const ACCENT = /\.button|\.qs-card-header|\.qs-copy|\.qs-glyph|\.qs-run|\.qs-tab|\.qs-disc|\.yt-play|\.course-card-action|(^|[\s,>+~])h1\b|\.copy-button|error_description|\.ic-try/;
-const DARK_PANEL = /\.wrapper\.style4|\.dark-box|#nav\b/;
+const DARK_PANEL = /\.wrapper\.style4|#nav\b/;
 
 export function themeCSS(css) {
   return css.replace(/([^{}]+)\{([^{}]*)\}/g, (m, sel, body) => {
