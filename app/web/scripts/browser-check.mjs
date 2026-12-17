@@ -1943,7 +1943,9 @@ const homeDemoChecks = async (browser) => {
     await held.waitForFunction(() => document.body.style.getPropertyValue("--app-height"), null, { timeout: HANG });
     const cdp = await hand.newCDPSession(held);
     await held.evaluate(() => { window.putBack = 0; const was = window.scrollTo; window.scrollTo = function (...a) { window.putBack++; return was.apply(this, a); }; });
-    await cdp.send("Input.synthesizePinchGesture", { x: 180, y: 300, scaleFactor: 2.5, gestureSourceType: "touch" });
+    // a trackpad's pinch: a touch one made this way does nothing in Chromium on Linux, which CI runs, on any page. What
+    // the app hears of either is the same, the visual viewport's resize (visible.js)
+    await cdp.send("Input.synthesizePinchGesture", { x: 180, y: 300, scaleFactor: 2.5, gestureSourceType: "mouse" });
     const zoomed = await held.evaluate(() => ({ scale: visualViewport.scale, top: visualViewport.offsetTop, putBack: window.putBack, app: document.body.style.getPropertyValue("--app-height"), page: Math.round(visualViewport.height * visualViewport.scale) }));
     check("a page pinched bigger on a phone stays where the fingers leave it", zoomed.scale > 1.5 && zoomed.top > 0 && zoomed.putBack === 0 && zoomed.app === `${zoomed.page}px`, JSON.stringify(zoomed));
     await hand.close();
