@@ -413,7 +413,7 @@ const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
 // field when its host says the tempo, CHECK_ONLY=share a plugin's Save and Share links, CHECK_ONLY=hint a first
 // visit's pointer to Help, CHECK_ONLY=brand Sonic Pi's icon and name on a phone, CHECK_ONLY=scope the main scope's
 // resting out of sight and in silence, CHECK_ONLY=record Record's run of the code, CHECK_ONLY=history the plugin's History page in About,
-// CHECK_ONLY=home the home page's three cards and its demo on a phone, CHECK_ONLY=learn the Learn page's ways in, CHECK_ONLY=prefs the preferences' tabs, CHECK_ONLY=height a phone's page when Safari has
+// CHECK_ONLY=home the home page's three cards, its demo on a phone and the headline's place on every page, CHECK_ONLY=learn the Learn page's ways in, CHECK_ONLY=prefs the preferences' tabs, CHECK_ONLY=height a phone's page when Safari has
 // its height wrong, and CHECK_ONLY=layout runs the layout
 // checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide window's), without the rest of the
 // run.
@@ -1618,6 +1618,41 @@ const historyChecks = async (browser) => {
   }
 };
 
+// Going from page to page by the bar, the headline stays where it is: the same left edge, height and size of letters on
+// each (site.css .wrapper:has(h1)). And all three of the home page's cards are on a laptop's first screen.
+const headlineChecks = async (browser) => {
+  for (const [width, height] of [[1440, 900], [834, 1112], [390, 844]]) {
+    const pg = await browser.newPage({ ...HTTPS, viewport: { width, height } });
+    pg.setDefaultTimeout(HANG);
+    await pg.goto(BASE + "index.html");
+    await pg.waitForSelector(".way-cards.wc-drawn", { timeout: HANG }).catch(timedOut);
+    // the first letter's box: what is seen, where a page is zoomed too (the tutorial's)
+    const headline = () => pg.evaluate(() => {
+      const h = document.querySelector(".site-body:not([hidden]) .ic-main h1"), words = h && document.createTreeWalker(h, NodeFilter.SHOW_TEXT).nextNode();
+      if (!words) return null;
+      const letter = document.createRange();
+      letter.setStart(words, 0);
+      letter.setEnd(words, 1);
+      const { left, top, height } = letter.getBoundingClientRect();
+      return [left, top, height].map((v) => Math.round(v * 10) / 10);
+    });
+    const at = { home: await headline() };
+    if (width === 1440) {
+      const room = await pg.evaluate(() => ({ cards: Math.max(...[...document.querySelectorAll(".way-card")].map((c) => c.getBoundingClientRect().bottom)), foot: document.querySelector(".site-body:not([hidden]) .ic-main").getBoundingClientRect().bottom }));
+      check("home page at 1440 by 900: all three cards are on the first screen", room.cards > 0 && room.cards <= room.foot, JSON.stringify(room));
+    }
+    for (const tab of ["learn", "tutorial", "support", "plugin"]) {
+      await tap(pg, `#site-nav .ic-tab[data-tab="${tab}"]`);
+      await pg.waitForFunction((t) => location.pathname.endsWith(`${t}.html`) && document.querySelector(".site-body:not([hidden]) .ic-page")?.dataset.tab === t, tab, { timeout: HANG }).catch(timedOut);
+      await settled(pg);
+      at[tab] = await headline();
+    }
+    check(`at ${width}px the headline is in one place, and one size, on Home, Learn, Tutorial, Support and Plugin`,
+      Object.values(at).every((one) => one && one.every((v, i) => Math.abs(v - at.home[i]) < 1)), JSON.stringify(at));
+    await pg.close();
+  }
+};
+
 // The home page's three cards (way-cards.js), laid out by the room they have (site.css @container hero): on a laptop and
 // a tablet on its side, Web and the App side by side and the Plugin under them; on an upright tablet and a phone, one
 // under another: Web, the Plugin, the App. Each button, name and price inside its card, the Plugin's formats inside its
@@ -1673,26 +1708,6 @@ const homeChecks = async (browser) => {
       check(`home page at ${width}px, its words ${wider === null ? "in this machine's font" : wider ? `${wider * 100}% wider than a Mac's` : "as wide as a Mac's"}: the top bar fits, its first and last buttons whole and none over another`,
         fits.words === 5 && fits.count === (fits.home ? 9 : 8) && fits.first >= 0 && fits.last <= width && fits.closest >= 0, JSON.stringify(fits));
     }
-    await pg.close();
-  }
-  // the logo on a phone: at the right of the headline, level with it and ending where the cards do; on one too narrow for
-  // the two side by side, above it, at the left
-  for (const [width, place] of [[440, "beside"], [320, "above"]]) {
-    const pg = await browser.newPage({ ...HTTPS, viewport: { width, height: 900 } });
-    pg.setDefaultTimeout(HANG);
-    await pg.goto(BASE + "index.html");
-    await pg.waitForSelector(".way-cards.wc-drawn", { timeout: HANG }).catch(timedOut);
-    const r = await pg.evaluate(() => {
-      const at = (el) => { const { left, top, right, bottom } = el.getBoundingClientRect(); return { left, top, right, bottom }; };
-      const title = document.querySelector("#intro .hero-title"), words = document.createRange();
-      words.setStart(title.querySelector("br").previousSibling, 0);   // past its name, which is there for a screen reader alone
-      words.setEndAfter(title.lastChild);
-      return { logo: at(document.querySelector("#intro .logo")), words: at(words), cards: at(document.querySelector(".way-cards")) };
-    });
-    const { logo, words, cards } = r, middle = (b) => (b.top + b.bottom) / 2;
-    const ok = place === "beside" ? logo.left >= words.right + 10 && Math.abs(logo.right - cards.right) < 1 && Math.abs(middle(logo) - middle(words)) < 2
-      : logo.bottom <= words.top + 4 && Math.abs(logo.left - cards.left) < 1;   // a line of text's box stands a little over its letters
-    check(`home page at ${width}px: the logo is ${place} the headline`, ok && logo.right - logo.left >= 50 && words.right <= cards.right, JSON.stringify(r));
     await pg.close();
   }
   for (const [scheme, options] of [["Dark", { colorScheme: "dark" }], ["Light", { colorScheme: "light" }], ["High Contrast", { colorScheme: "light", contrast: "more" }]]) {
@@ -2501,7 +2516,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
   try {
     if (ONLY === "record") { await recordChecks(browser); continue; }   // Record runs the code when nothing is playing
     if (ONLY === "history") { await historyChecks(browser); continue; }   // the plugin's changelog in About
-    if (ONLY === "home") { await homeChecks(browser); await homeDemoChecks(browser); await windowChecks(browser); continue; }   // the home page's three cards, and its demo on a phone
+    if (ONLY === "home") { await homeChecks(browser); await headlineChecks(browser); await homeDemoChecks(browser); await windowChecks(browser); continue; }   // the home page's three cards, and its demo on a phone
     if (ONLY === "prefs") { await prefsChecks(browser); continue; }   // the preferences' tabs
     if (ONLY === "learn") { await learnChecks(browser); continue; }   // the Learn page's ways in
     if (ONLY === "flashes") { await flashLeftChecks(browser); continue; }   // a lit shape no longer drawn has nothing left animating
@@ -5146,6 +5161,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       const stepUntil = async (p, ready) => !!(await until(async () => (await p.evaluate(ready).catch(() => false)) || void (await p.clock.runFor(16))));
       const openStepped = async (p, url, ready) => { await p.goto(BASE + url, { waitUntil: "domcontentloaded" }); return stepUntil(p, ready); };
       await homeChecks(browser);
+      await headlineChecks(browser);
       await homeDemoChecks(browser);
       await learnChecks(browser);
       await prefsChecks(browser);

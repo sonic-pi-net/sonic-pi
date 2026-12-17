@@ -224,25 +224,6 @@ ul.plain {
   padding: 0;
 }
 
-/* ------------------------------------------------------------------ */
-/* Image                                                              */
-/* ------------------------------------------------------------------ */
-
-.image {
-  display: inline-block;
-  position: relative;
-}
-
-.image img {
-  display: block;
-  width: 100%;
-}
-
-.image.fit {
-  display: block;
-  width: 100%;
-}
-
 img {
   max-width: 100%;
   height: auto;
@@ -379,7 +360,7 @@ img {
   color: var(--HighlightedBackground);
 }
 
-.wrapper.style4 p {
+.wrapper.style4 p:not(:where(header > p)) {   /* a header's words are one colour on every page (site.css .ic-main header p) */
   color: var(--Foreground);
 }
 
@@ -479,26 +460,6 @@ img {
   text-align: left;
 }
 
-#intro .image {
-  border-radius: 50%;
-  width: 20em;
-  height: 20em;
-  margin: 0;
-  max-width: 100%;
-}
-
-#intro .image img {
-  border-radius: 50%;
-}
-
-#intro h1 {
-  margin-top: 0.35em;
-}
-
-#intro p {
-  line-height: 1.75em;
-}
-
 #intro p a {
   text-decoration: none;
 }
@@ -511,10 +472,6 @@ img {
 @container (max-width: 980px) {
   #intro {
     text-align: var(--align);
-  }
-  #intro .image {
-    width: 14em;
-    height: 14em;
   }
 }
 
@@ -635,7 +592,7 @@ iframe {
   list-style: disc;
 }
 /* Sonic Pi's heart, as the plugin thanks with it (app/src/style.css .licence-heart): over the page a buyer lands on,
-   and over the Support page's ask */
+   and beside the Support page's ask */
 .site-heart {
   width: 132px;
   margin-block: 0 28px;
@@ -648,6 +605,27 @@ iframe {
   display: block;
   width: 100%;
   height: auto;
+}
+/* the Support page's, to the right of its title and line, so that the title starts where the other pages' do */
+#communitysponsors > header {
+  --heart: 120px;
+  --beside: 36px;
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding-right: calc(var(--heart) + var(--beside));
+}
+#communitysponsors .site-heart {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  width: var(--heart);
+  height: var(--heart);
+  margin-block: auto;
+}
+@container page (max-width: 820px) {
+  #communitysponsors > header { --heart: 76px; --beside: 12px; }
 }
 @keyframes heart-beat {
   0% { transform: scale(1); }

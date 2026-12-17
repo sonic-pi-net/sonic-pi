@@ -195,7 +195,7 @@ function tutorialBody(page) {
   const main = page.parts.map((part, i) => `<div class="wrapper style1 tut-wrap"><article class="container tut-part" id="${part.id}" data-icon="book">\n<header><h${i ? 2 : 1} class="sec-title">${esc(part.title)}</h${i ? 2 : 1}></header>\n${WEB_NOTES[part.key] ? `<p class="tut-note"><strong>On the web:</strong> ${WEB_NOTES[part.key]}</p>\n` : ""}${tutorialBlocks(part, i ? 2 : 1)}\n</article></div>`).join("\n");
   // the way on, as a book's: the chapter before and the one after
   const at = TUTORIAL.indexOf(page), step = (t, cls, label) => (t ? `<a class="tut-step ${cls}" href="${t.file}"><span class="tut-step-k">${label}</span><span>${esc(`${t.n} ${t.name}`)}</span></a>` : "<span></span>");
-  const way = `<nav class="tut-next" aria-label="The tutorial, before and after this chapter">${step(TUTORIAL[at - 1], "prev", "Previous chapter")}${step(TUTORIAL[at + 1], "next", "Next chapter")}</nav>`;
+  const way = `<div class="tut-foot"><nav class="tut-next" aria-label="The tutorial, before and after this chapter">${step(TUTORIAL[at - 1], "prev", "Previous chapter")}${step(TUTORIAL[at + 1], "next", "Next chapter")}</nav></div>`;
   return `<div class="ic-page ic-split" data-tab="tutorial">${sideList(entries, "The tutorial")}<main class="ic-main tut-page" id="${page.key}-content" tabindex="-1" aria-label="${esc(page.title)}">\n${staticCards(main)}\n${way}\n</main></div>`;
 }
 
