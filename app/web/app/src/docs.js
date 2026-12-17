@@ -464,7 +464,7 @@ function curveKnob(opt, onChange) {
   return { root, name: opt.name, get value() { return value; }, get changed() { return value !== def; }, text: () => String(value), reset: () => set(def, false), set };
 }
 
-export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "docs", heading = 1, open = null, insert = !open } = {}) {
+export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "docs", heading = 1, open = null, insert = !open, through = "" } = {}) {
   // The synth is a code card (ui/card.js): its name in the card's bar with the card's actions (Maximise shows every dial), the
   // synth itself — its knobs and keys — the card's panel, the code they make the card's code, and the card's foot
   // (the words, Play and Stop with their rings, the strip of its sounds). `face` is the panel.
@@ -636,7 +636,8 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
     }
     const n = note ?? (noteDial() ? noteDial().text() : lastNote ?? 52);
     const opts = optsText(true);
-    return `use_synth :${p.key}\nplay ${n}${opts ? `, ${opts}` : ""}`;
+    const played = `use_synth :${p.key}\nplay ${n}${opts ? `, ${opts}` : ""}`;
+    return through ? `${through} do\n  ${played.replace(/\n/g, "\n  ")}\nend` : played;   // through: a with_fx to wrap the synth in (the page's data-through), shown in the card's code too
   };
 
   // The card: the code the dials make its code (reset puts the dials back; copy and insert take the code), Play and
@@ -684,6 +685,7 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
   let keyNote = null;   // a key being played: the demo runs its note (demo.code)
   const demo = {
     el: card.el, key: `instrument/${p.key}`, title: p.title, job: null, onRun: null, onStop: null, onReset: null,
+    ...(through && { most: 32 }),   // each note runs in its own FX, and a reverb rings on for 11 beats: without a limit, sweeping the keys uses every audio bus
     code: () => {
       if (keyNote != null) return `use_real_time\nuse_debug false\n${programFor(keyNote)}`;   // a key: its note, in the demo's group and scope, so the rings show it and Stop stops it
       sent.clear(); for (const d of dials) sent.set(d.name, d.text());   // what the demo starts with

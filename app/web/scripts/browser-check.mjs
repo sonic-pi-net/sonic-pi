@@ -2425,6 +2425,13 @@ const cardChecks = async (browser) => {
   await home.waitForSelector(".home-synth.live .pg-piano .sp-key", { timeout: HANG }).catch(timedOut);
   await settled(home);
   faces["the home page's"] = await faceLook(home, ".home-synth");   // (the docs pane is open on this page too)
+  // the plugin page's pluck is wrapped in the with_fx given in data-through
+  await home.goto(BASE + "plugin.html", { waitUntil: "load" });
+  await home.waitForSelector(".home-synth.live .pg-piano .sp-key", { timeout: HANG }).catch(timedOut);
+  await settled(home);
+  faces["the plugin page's"] = await faceLook(home, ".home-synth");
+  const inReverb = await home.evaluate(() => document.querySelector(".home-synth .qs-card-body")?.innerText.trim());
+  check("the plugin page's pluck shows its reverb in the card's code", inReverb === "with_fx :reverb, room: 1 do\n  use_synth :pluck\n  play 52\nend", JSON.stringify(inReverb));
   await home.close();
   check("a phone, an instrument's Basic face: nothing hangs out of the card, every dial's name is whole and its number is under its ring, the rings a thumb's size",
     Object.values(faces).every((f) => f.basic && whole(f)), JSON.stringify(Object.fromEntries(Object.entries(faces).map(([k, f]) => [k, { outside: f.outside, cut: f.cut, cutNames: f.cutNames, inRing: f.inRing, dials: f.dials, ring: f.ring }]))));

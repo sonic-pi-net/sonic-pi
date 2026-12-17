@@ -104,6 +104,8 @@ export function createDeck(hooks, host = null, where = hooks.where ?? null) {
     }
     if (playing !== g) { hooks.stopRun(job, 0); return; }   // stopped while its head ran
     g.jobs.set(job, code);
+    // card.most is how many runs can sound at once (docs.js createInstrument sets it with `through`): past it, fade out the oldest
+    while (g.jobs.size > (card.most ?? Infinity)) { const [oldest] = g.jobs.keys(); g.jobs.delete(oldest); letGo.add(oldest); hooks.stopRun(oldest, FADE); }
     g.last = job;
     card.job = job;
     card.setPlaying(true, readFrame);
