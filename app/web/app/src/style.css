@@ -1617,11 +1617,11 @@ body.showcased #statusbar { display: none; }   /* the app framed as a picture (s
  * Following the playing line moves it as before. The code and the panel are in shadow roots, which a property reaches. */
 body.showcased { --hand-scroll: hidden; height: var(--shown, var(--app-height, 100dvh)); }   /* --shown: where the frame goes on below what shows of it (showcase.js fillShown) */
 /* A showcase on a touch screen is drawn in one layer (showcase.js drawFlat says why): nothing in it asks for one of its
- * own, and what fades does so by --lit. Nothing sticks either, as nothing scrolls. */
-@property --lit { syntax: "<number>"; inherits: false; initial-value: 0; }
+ * own, and what fades does so by --flat-opacity. Nothing sticks either, as nothing scrolls. */
+@property --flat-opacity { syntax: "<number>"; inherits: false; initial-value: 0; }
 :is(body.flat, body.flat *), :is(body.flat, body.flat *)::before, :is(body.flat, body.flat *)::after { will-change: auto !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 :host([data-page~="flat"]) *, :host([data-page~="flat"]) *::before, :host([data-page~="flat"]) *::after { will-change: auto !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-:host([data-page~="flat"]) :is(.sp-flash-wash, .sp-flash-ring, .sp-look, .sp-kick-shape) { opacity: var(--lit) !important; }
+:host([data-page~="flat"]) :is(.sp-flash-wash, .sp-flash-ring, .sp-look, .sp-kick-shape) { opacity: var(--flat-opacity) !important; }
 body.flat #site-nav, :host([data-page~="flat"]) :is(.cm-gutters, th) { position: relative !important; }
 @media (max-width: 760px) { body.showcased #editor-foot { display: none; } body.showcased #main { --drawer-size: 220px; } body.showcased { --ptree-right: 56px; } }   /* on a phone, its room is the code's: no row of buffers, and the panel lower; and the process tree ends short of the sound button, over the picture's bottom right corner (site.css .showcase-sound) */
 #statusbar {

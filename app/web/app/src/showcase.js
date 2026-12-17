@@ -91,13 +91,13 @@ export function quietInput(target) {
  * The showcase drawn flat: on a touch screen, in one layer. The app fades what it lights in layers of their own, which
  * costs less work a frame, and a copy of the pixels under each. Pinched bigger, a page has every layer drawn again at
  * every size on the way, whole until it is very big, and the app's 35 took two gigabytes in an iPhone's Safari, which
- * ended the page (17 December 2026). Flat, what fades is drawn with the code it is on: an opacity is animated as --lit,
+ * ended the page (17 December 2026). Flat, what fades is drawn with the code it is on: an opacity is animated as --flat-opacity,
  * a property of ours, as a browser gives anything whose opacity it animates a layer (style.css body.flat).
  */
 export function drawFlat(win) {
   const animate = win.Element.prototype.animate;
   win.Element.prototype.animate = function (keyframes, timing) {
-    const flat = Array.isArray(keyframes) ? keyframes.map(({ opacity, ...rest }) => (opacity === undefined ? rest : { ...rest, "--lit": opacity })) : keyframes;
+    const flat = Array.isArray(keyframes) ? keyframes.map(({ opacity, ...rest }) => (opacity === undefined ? rest : { ...rest, "--flat-opacity": opacity })) : keyframes;
     return animate.call(this, flat, timing);
   };
 }
