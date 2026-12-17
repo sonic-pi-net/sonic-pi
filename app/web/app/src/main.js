@@ -206,6 +206,9 @@ const BUILD_NAME = buildName(OWN_VERSION, PLUGIN_FORMAT);
 const VERSION_LINE = versionLine(OWN_VERSION, PLUGIN_FORMAT);
 const TARGET_VERSION = targetVersion(PLUGIN_FORMAT, __SONIC_PI_VERSIONS__.build);
 $("status-version").textContent = VERSION_LINE;   // build-site.mjs already wrote the web line into the HTML; this also covers the VST
+// and at the left of a phone's bottom strip, which has no status bar (style.css). A showcase of the plugin has the web's own
+// number, the major alone, with the plugin's format
+$("drawer-divider").dataset.version = showcase?.plugin ? `${SONIC_PI} · ${showcase.plugin}` : VERSION_LINE;
 // In a plugin: a corner to drag for its size, for a host that gives its window no handles (plugin-grip.js)
 if (inPlugin && window.__sonicPiPlugin) { document.body.classList.add("in-plugin"); createResizeGrip({ plugin: window.__sonicPiPlugin, document }); }
 // In a plugin: its licence. Unlicensed, a screen over the page asks for one (licence.js; the plugin itself runs no code

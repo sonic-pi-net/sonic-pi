@@ -409,7 +409,7 @@ const ENGINES = (process.env.CHECK_ENGINES ?? "chromium,webkit").split(",");
 const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
 // CHECK_ONLY=panes runs the panes' controls checks alone, CHECK_ONLY=docs the docs pane's (Insert dragged too),
 // CHECK_ONLY=cards the instrument cards', CHECK_ONLY=server the lost server's, CHECK_ONLY=reopen a plugin's window's
-// that reopens on a page of the site, CHECK_ONLY=corner the status bar's right end, CHECK_ONLY=tempo a plugin's tempo
+// that reopens on a page of the site, CHECK_ONLY=corner the status bar's version, CHECK_ONLY=tempo a plugin's tempo
 // field when its host says the tempo, CHECK_ONLY=share a plugin's Save and Share links, CHECK_ONLY=hint a first
 // visit's pointer to Help, CHECK_ONLY=brand Sonic Pi's icon and name on a phone, CHECK_ONLY=scope the main scope's
 // resting out of sight and in silence, CHECK_ONLY=record Record's run of the code, CHECK_ONLY=history the plugin's History page in About,
@@ -2216,7 +2216,7 @@ const flashLeftChecks = async (browser) => {
     gone.goneShapes >= 2 * ROUNDS + 1 && gone.goneBlocks >= 1 && gone.drawnNow === 0 && gone.left === 0, JSON.stringify(gone));
   await ctx.close();
 };
-// The status bar's right end, with the help panel shut: the chevron that brings the panel back sits on the bar's top
+// The status bar's version, with the help panel shut: the chevron that brings the panel back sits on the bar's top
 // edge, half over it, and the version's words are clear of it (in a plugin, of its resize grip too), with the side
 // column there and hidden. They overlapped in the plugin (11 December 2026).
 const cornerChecks = async (browser) => {
@@ -2329,8 +2329,8 @@ const brandChecks = async (browser) => {
   });
   check("a phone's Home is Sonic Pi's icon, its π and arcs centred on the tile", !!mark && Math.abs(mark.off.x) < 1 && Math.abs(mark.off.y) < 1, JSON.stringify(mark?.off ?? null));
   check("…and drawn at 3:1 or more on it in every colour scheme", !!mark && mark.schemes > 0 && mark.low.length === 0, JSON.stringify(mark));
-  const name = await pg.evaluate(() => { const d = document.getElementById("drawer-divider"), s = getComputedStyle(d, "::before"), r = d.getBoundingClientRect(); return { content: s.content, left: parseFloat(s.left), shown: r.height > 0 && s.display !== "none" }; });
-  check("…and the strip under the code says Sonic Pi at its left", name.shown && /"Sonic Pi"/.test(name.content) && name.left < 40, JSON.stringify(name));
+  const name = await pg.evaluate(() => { const d = document.getElementById("drawer-divider"), s = getComputedStyle(d, "::before"), r = d.getBoundingClientRect(); return { content: s.content, version: d.dataset.version, left: parseFloat(s.left), shown: r.height > 0 && !["none", "normal"].includes(s.content) && s.display !== "none" }; });
+  check("…and the strip under the code says Sonic Pi and its version at its left", name.shown && /^Sonic Pi \d/.test(name.version) && name.left < 40, JSON.stringify(name));
   await ctx.close();
 };
 // The main scope draws only while it can be seen and has something to show (scope.js start). It drew every frame,
