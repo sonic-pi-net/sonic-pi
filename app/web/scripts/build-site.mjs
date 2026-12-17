@@ -239,6 +239,15 @@ const YT_WEBP = (() => { try { execFileSync("cwebp", ["-version"], { stdio: "ign
 const tick = icon("check");
 const helpers = {
   version: RELEASE,
+  // the major versions: the desktop app's, and the web's and the plugin's, which are one number (versions.test.mjs)
+  "desktop-generation": RELEASE.split(".")[0],
+  generation: pageVersions(ROOT).version.split(".")[0],
+  // the oldest macOS the plugin runs on, from its own build
+  "plugin-macos": () => {
+    const floor = /^MACOSX_DEPLOYMENT_TARGET = "([\d.]+)"$/m.exec(read(ROOT, "../plugin/.cargo/config.toml"))?.[1];
+    if (!floor) throw new Error("no MACOSX_DEPLOYMENT_TARGET in app/plugin/.cargo/config.toml");
+    return floor;
+  },
   // the plugin's price, as every page says it: written here and nowhere else. "price-before" is the price a sale is
   // off (struck through beside it); with no sale on, price is the plugin's price and price-before is not used
   price: "$99",

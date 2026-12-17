@@ -1342,3 +1342,50 @@ iframe {
     background: linear-gradient(to bottom, var(--line), var(--HighlightedBackground, #ff1493));
   }
 }
+
+/* ── Get Sonic Pi (home.html): which version, and the plugin in a DAW ── */
+/* the version each build is, beside its name: 5 the desktop app, 6 the web and the plugin */
+.gen { color: var(--second); font-weight: 700; white-space: nowrap; }
+.dl-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.dl-name .gen { --cut: 7px; padding: 0.2em 0.8em; background: var(--secondTint); font-size: var(--t-ui); line-height: 1.5;
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
+#web-or-app thead .gen { display: block; margin-top: 2px; color: var(--mutedForeground); font-weight: 600; letter-spacing: 0; text-transform: none; }
+/* the table's first row, the plugin's alone: in the accent, its words larger, its tick filled */
+#web-or-app .in-daw > * { padding-block: 1em; border-bottom: 0; background: color-mix(in srgb, var(--HighlightedBackground) 10%, transparent); }
+#web-or-app .in-daw th { padding-left: 0.9em; }
+#web-or-app .in-daw a { color: var(--Foreground); font-size: var(--t-lead); font-weight: 700; text-decoration: none; }
+#web-or-app .in-daw a strong { font-weight: inherit; color: var(--HighlightedBackground); }
+#web-or-app .in-daw a:is(:hover, :focus-visible) { text-decoration: underline; }
+.in-daw-which { display: block; margin-top: 2px; font-size: var(--t-small); color: var(--softForeground); }
+#web-or-app .in-daw .conn-yes { display: inline-flex; padding: 7px; background: var(--HighlightedBackground); color: var(--accentContrastText, #fff); }
+
+/* a DAW's tracks, Sonic Pi one of them: the others in grey, its own in the accent with its code in the lane */
+.daw { --name: 7.5em; --cut: 12px; display: grid; gap: 3px; margin: 1.6em 0 0; padding: 3px; background: var(--WindowBorder); font-size: var(--t-small);
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
+.daw-track { display: grid; grid-template-columns: var(--name) minmax(0, 1fr); gap: 3px; min-height: 46px; }
+.daw-name { display: flex; align-items: center; padding: 0 14px; background: var(--Background); color: var(--softForeground); font-weight: 600; }
+.daw-lane { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; padding: 5px 0; background: var(--Background); }
+.daw-clip { overflow: hidden; background: color-mix(in srgb, var(--Foreground) 9%, transparent); }
+.daw-clip svg { display: block; width: 100%; height: 36px; fill: color-mix(in srgb, var(--Foreground) 38%, transparent); }
+.daw-sonic-pi .daw-name { background: var(--HighlightedBackground); color: var(--accentContrastText, #fff); font-size: var(--t-ui); font-weight: 700; }
+.daw-sonic-pi .daw-lane { display: block; padding: 14px 18px; background: color-mix(in srgb, var(--HighlightedBackground) 9%, var(--Background)); }
+.daw-code { display: block; overflow: hidden; font: 500 var(--t-ui)/1.6 var(--code-font); white-space: pre; color: var(--Foreground); }
+
+.plugin-in-daw { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 24px; margin: 1.4em 0 0; padding: 0; list-style: none; }
+.plugin-in-daw li { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 0; font-weight: 600; line-height: 1.4; color: var(--Foreground); }
+.plugin-in-daw .tb-icon { flex: none; width: 24px; height: 24px; color: var(--HighlightedBackground); }
+.plugin-needs { margin-top: 1.4em; }
+.plugin-needs .dl-row:hover { background: none; }   /* facts, not links */
+.plugin-needs .plugin-formats { flex: none; margin: 0; }
+@media (max-width: 760px) {
+  .daw { --name: 5.4em; }
+  .daw-name { padding: 0 8px; }
+  .daw-sonic-pi .daw-name { font-size: var(--t-small); }
+  .daw-sonic-pi .daw-lane { padding: 10px; }
+  .daw-code { font-size: var(--t-label); white-space: pre-wrap; }
+  .plugin-in-daw { grid-template-columns: minmax(0, 1fr); }
+  .plugin-needs .dl-row { flex-wrap: wrap; }
+  .plugin-needs .plugin-formats { flex-basis: 100%; }
+}
+@media (min-width: 761px) and (max-width: 1000px) { .site-body .container.dl { padding: 0 24px; } }   /* a tablet: off the screen's edge, as the sections over it are */
+:is(#connectivity, #web-or-app) .conn-table tbody th { letter-spacing: normal; }   /* a feature is a sentence: the column heads alone are spaced out (site.css, on a narrow page) */

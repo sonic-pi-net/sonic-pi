@@ -245,14 +245,15 @@
              Connect's table -->
         <section id="web-or-app">
           <table class="conn-table">
-            <thead><tr><th><span class="sr-only">Feature</span></th><th>{{icon device-desktop}}App</th><th>{{icon browser}}Web</th><th>{{icon plug-connected}}Plugin</th></tr></thead>
+            <thead><tr><th><span class="sr-only">Feature</span></th><th>{{icon device-desktop}}App<span class="gen">Sonic&nbsp;Pi&nbsp;{{desktop-generation}}</span></th><th>{{icon browser}}Web<span class="gen">Sonic&nbsp;Pi&nbsp;{{generation}}</span></th><th>{{icon plug-connected}}Plugin<span class="gen">Sonic&nbsp;Pi&nbsp;{{generation}}</span></th></tr></thead>
             <tbody>
+              <!-- the plugin's alone, and what it is for: first, and lit (landing.css .in-daw) -->
+              <tr class="in-daw"><th scope="row"><a href="#get-plugin">Runs inside your <strong>DAW</strong></a><span class="in-daw-which">Ableton&nbsp;Live, Logic&nbsp;Pro, GarageBand, REAPER and other DAWs</span></th><td>{{no}}</td><td>{{no}}</td><td>{{yes}}</td></tr>
               <tr><th scope="row"><strong>Live loops</strong>, synths, samples and FX</th><td>{{yes}}</td><td>{{yes}}</td><td>{{yes}}</td></tr>
               <tr><th scope="row"><strong>Deterministic</strong> randomness: a program plays exactly the same every time</th><td>{{yes}}</td><td>{{yes}}</td><td>{{yes}}</td></tr>
               <tr><th scope="row">Nothing to <strong>install</strong></th><td>{{no}}</td><td>{{yes}}</td><td>{{no}}</td></tr>
               <tr><th scope="row">Runs on a <strong>phone</strong> or tablet</th><td>{{no}}</td><td>{{yes}}</td><td>{{no}}</td></tr>
               <tr><th scope="row">Works <strong>offline</strong></th><td>{{yes}}</td><td>{{no}}</td><td>{{yes}}</td></tr>
-              <tr><th scope="row">Runs inside your <strong>DAW</strong></th><td>{{no}}</td><td>{{no}}</td><td>{{yes}}</td></tr>
             </tbody>
           </table>
           <p class="conn-more">App and Web differ in <a href="#connectivity">IO functionality</a> (MIDI, OSC, Link) too.</p>
@@ -263,31 +264,45 @@
       <article id="get-plugin" class="container small dl" data-icon="plug-connected">
         <header>
           {{icon plug-connected class="dl-glyph dl-platform" label="Plugin"}}
-          <div><h2 class="sec-title">Plugin</h2><p>Sonic Pi Plugin puts a whole live coding studio on a track in your DAW.</p></div>
+          <div><div class="dl-name"><h2 class="sec-title">Plugin</h2><span class="gen">Sonic&nbsp;Pi&nbsp;{{generation}}</span></div><p>Sonic Pi Plugin puts a whole live coding studio on a track in your DAW.</p></div>
         </header>
-        <!-- The way to the plugin's own page, which has the buttons that buy it: nothing here goes to the checkout.
-             Under the button, as under the plugin page's: the DAWs it is for, and a chip for each format holding the
-             systems it comes for. -->
+        {{include daw-track}}
+        <!-- what it does there: the plugin page's own words -->
+        <ul class="plugin-in-daw">
+          <li>{{icon clock}}<span>Follows your DAW's tempo and bars</span></li>
+          <li>{{icon piano}}<span>Instrument, FX and MIDI in one plugin</span></li>
+          <li>{{icon download}}<span>Drag samples from your DAW's browser straight into your code</span></li>
+        </ul>
+        <!-- The way to the plugin's own page, which has the buttons that buy it: nothing here goes to the checkout -->
         <div class="plugin-top-offer">
             <div class="hero-launch"><a class="button medium" href="plugin.html">Explore Sonic Pi Plugin</a></div>
         </div>
         <p class="plugin-top-facts">For Ableton&nbsp;Live, Logic&nbsp;Pro, GarageBand, REAPER and other DAWs.</p>
-        <ul class="plugin-formats" aria-label="Formats and systems">
-          <li title="VST3 for macOS and Windows"><span class="fmt">VST3</span><span class="oses">{{icon brand-apple}}{{icon brand-windows}}<span class="sr-only">for macOS and Windows</span></span></li>
-          <li title="Audio Unit for macOS"><span class="fmt">Audio Unit</span><span class="oses">{{icon brand-apple}}<span class="sr-only">for macOS</span></span></li>
-        </ul>
+        <!-- what it needs, a row for each system, with the formats it comes in there -->
+        <div class="dl-rows plugin-needs">
+          <div class="dl-row">
+            <span class="dl-chiptag">{{icon brand-apple class="dl-glyph" label="Mac"}}</span>
+            <span class="dl-what"><strong>macOS {{plugin-macos}} or later</strong><span class="dl-meta">Apple silicon or Intel</span></span>
+            <ul class="plugin-formats" aria-label="Formats"><li><span class="fmt">VST3</span></li><li><span class="fmt">Audio Unit</span></li></ul>
+          </div>
+          <div class="dl-row">
+            <span class="dl-chiptag">{{icon brand-windows class="dl-glyph" label="Windows"}}</span>
+            <span class="dl-what"><strong>Windows 10 or 11</strong><span class="dl-meta">Intel, AMD or Arm</span></span>
+            <ul class="plugin-formats" aria-label="Formats"><li><span class="fmt">VST3</span></li></ul>
+          </div>
+        </div>
       </article>
     </div>
     <div class="wrapper style2">
       <article id="web" class="container small dl" data-icon="browser">
         <header>
           {{icon browser class="dl-glyph dl-platform" label="Web"}}
-          <div><h2 class="sec-title">Web</h2><p>Sonic Pi running in the browser on your computer, tablet or phone. Nothing to install.</p></div>
+          <div><div class="dl-name"><h2 class="sec-title">Web</h2><span class="gen">Sonic&nbsp;Pi&nbsp;{{generation}}</span></div><p>Sonic Pi running in the browser on your computer, tablet or phone. Nothing to install.</p></div>
         </header>
         <div class="dl-rows">
           <a class="dl-row main" href="code.html">
             <span class="dl-chiptag">{{icon browser class="dl-glyph" label="A browser"}}</span>
-            <span class="dl-what"><strong>Sonic Pi in your browser</strong><span class="dl-meta">v{{version}} · Chrome, Safari, Edge or Firefox</span></span>
+            <span class="dl-what"><strong>Sonic Pi in your browser</strong><span class="dl-meta">Chrome, Safari, Edge or Firefox</span></span>
             <span class="dl-go">Launch{{icon chevron-right class="dl-mark"}}</span>
           </a>
         </div>
@@ -297,7 +312,7 @@
       <article id="windows" class="container small dl" data-icon="brand-windows">
         <header>
           {{icon brand-windows class="dl-glyph dl-platform" label="Windows"}}
-          <div><h2 class="sec-title">Windows</h2><p>Turn any PC into a full Sonic Pi workstation.</p></div>
+          <div><div class="dl-name"><h2 class="sec-title">Windows</h2><span class="gen">Sonic&nbsp;Pi&nbsp;{{desktop-generation}}</span></div><p>Turn any PC into a full Sonic Pi workstation.</p></div>
         </header>
         <div class="dl-rows">
           <a class="dl-row main" href="https://sonic-pi.net/files/releases/v{{version}}/Sonic-Pi-for-Win-x64-v{{version}}.msi" rel="noopener">
@@ -318,43 +333,43 @@
       <article id="mac" class="container small dl" data-icon="brand-apple">
         <header>
           {{icon brand-apple class="dl-glyph dl-platform" label="macOS"}}
-          <div><h2 class="sec-title">macOS</h2><p>Use the full power of your Mac to take Sonic Pi to the next level.</p></div>
+          <div><div class="dl-name"><h2 class="sec-title">macOS</h2><span class="gen">Sonic&nbsp;Pi&nbsp;{{desktop-generation}}</span></div><p>Use the full power of your Mac to take Sonic Pi to the next level.</p></div>
         </header>
         <div class="dl-rows">
           <a class="dl-row main" href="https://sonic-pi.net/files/releases/v{{version}}/Sonic-Pi-for-Mac-arm64-v{{version}}.dmg" rel="noopener">
             <span class="dl-chiptag">Apple</span>
-            <span class="dl-what"><strong>Apple silicon</strong><span class="dl-meta">v{{version}} · macOS 13 Ventura or later · M series Macs</span></span>
+            <span class="dl-what"><strong>Apple silicon</strong><span class="dl-meta">v{{version}} · macOS 14 Sonoma or later · M series Macs</span></span>
             <span class="dl-go">.dmg{{icon download class="dl-mark"}}</span>
           </a>
           <a class="dl-row" href="https://sonic-pi.net/files/releases/v{{version}}/Sonic-Pi-for-Mac-x64-v{{version}}.dmg" rel="noopener">
             <span class="dl-chiptag">x64</span>
-            <span class="dl-what"><strong>Intel</strong><span class="dl-meta">v{{version}} · macOS 13 Ventura or later · older Macs</span></span>
+            <span class="dl-what"><strong>Intel</strong><span class="dl-meta">v{{version}} · macOS 14 Sonoma or later · older Macs</span></span>
             <span class="dl-go">.dmg{{icon download class="dl-mark"}}</span>
           </a>
         </div>
-        <p class="dl-hint">Which chip? Apple menu › About This Mac. On macOS 12 or earlier, <a href="https://github.com/sonic-pi-net/sonic-pi/releases" rel="noopener" target="_blank">an earlier release</a>.</p>
+        <p class="dl-hint">Which chip? Apple menu › About This Mac. On macOS 13 or earlier, <a href="https://github.com/sonic-pi-net/sonic-pi/releases" rel="noopener" target="_blank">an earlier release</a>.</p>
       </article>
     </div>
     <div class="wrapper style2">
       <article id="rp" class="container small dl" data-icon="brand-ubuntu">
         <header>
           {{icon brand-ubuntu class="dl-glyph dl-platform" label="Linux"}}
-          <div><h2 class="sec-title">Linux</h2><p>Live code everything from a Raspberry Pi to a powerful desktop.</p></div>
+          <div><div class="dl-name"><h2 class="sec-title">Linux</h2><span class="gen">Sonic&nbsp;Pi&nbsp;{{desktop-generation}}</span></div><p>Live code everything from a Raspberry Pi to a powerful desktop.</p></div>
         </header>
         <div class="dl-rows">
           <a class="dl-row main" href="https://sonic-pi.net/files/releases/v{{version}}/Sonic-Pi-for-Linux-x64-v{{version}}.AppImage" rel="noopener">
             <span class="dl-chiptag">x64</span>
-            <span class="dl-what"><strong>Intel or AMD</strong><span class="dl-meta">v{{version}} · AppImage · most PCs</span></span>
+            <span class="dl-what"><strong>Intel or AMD</strong><span class="dl-meta">v{{version}} · Ubuntu 22.04, Debian 12 or later · most PCs</span></span>
             <span class="dl-go">AppImage{{icon download class="dl-mark"}}</span>
           </a>
           <a class="dl-row" href="https://sonic-pi.net/files/releases/v{{version}}/Sonic-Pi-for-Linux-arm64-v{{version}}.AppImage" rel="noopener">
             <span class="dl-chiptag">Arm64</span>
-            <span class="dl-what"><strong>Arm</strong><span class="dl-meta">v{{version}} · AppImage · Raspberry Pi and other Arm devices</span></span>
+            <span class="dl-what"><strong>Arm</strong><span class="dl-meta">v{{version}} · Ubuntu 24.04, Debian 13 or later · Raspberry Pi and other Arm devices</span></span>
             <span class="dl-go">AppImage{{icon download class="dl-mark"}}</span>
           </a>
           <a class="dl-row" href="https://sonic-pi.net/files/releases/v{{version}}/Sonic-Pi-for-Linux-x86-v{{version}}.AppImage" rel="noopener">
             <span class="dl-chiptag">x86</span>
-            <span class="dl-what"><strong>32 bit</strong><span class="dl-meta">v{{version}} · AppImage · older 32 bit PCs</span></span>
+            <span class="dl-what"><strong>32 bit</strong><span class="dl-meta">v{{version}} · Debian 12 or later · older 32 bit PCs</span></span>
             <span class="dl-go">AppImage{{icon download class="dl-mark"}}</span>
           </a>
         </div>
