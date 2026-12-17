@@ -3028,7 +3028,13 @@ html.qs-max-open .sn-stop { visibility: hidden; }   /* the nav's stop shows itse
 @media (max-width: 760px) { #site-nav .sn-code { margin-left: 0; } }   /* a phone: the room after the last word the code icon's edge, as before the first */
 /* Code as a word, after the site's: a wide screen's, and only while the row has room for it (main.js fitCode); the
    code icon is the editor's way in whatever the width */
-@media (max-width: 760px) { #site-nav .ic-tab-code { display: none; } }
+@media (max-width: 760px) { #site-nav:has([data-tab="learn"]) .ic-tab-code { display: none; } }   /* the website's bar, whose five words leave it no room; a plugin's three do */
+/* a plugin's three words do not fill a narrow bar as the website's five do: side by side after the stop, as on a wide one,
+   and the icons at the right */
+@media (max-width: 760px) {
+  #site-nav:not(.folded, :has([data-tab="learn"])) { justify-content: flex-start; column-gap: 20px; }
+  #site-nav:not(.folded, :has([data-tab="learn"])) .ic-tab-code { margin-right: auto; }
+}
 #site-nav .ic-tab-code.cramped { display: none; }
 /* a phone whose width does not hold the row at full size: smaller a step at a time, each step with the ones before it,
    as main.js fitBar finds it needs (measured: the words' width is the font's, and differs from one phone to the next) */
