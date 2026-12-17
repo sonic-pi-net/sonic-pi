@@ -1757,7 +1757,13 @@ body[data-drawer="logs"] #logs-pane { display: flex; }
 .insight-processes { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .ptree-head { display: flex; align-items: center; gap: 12px; padding: 4px 12px; flex-wrap: wrap; }
 .ptree-stats { display: flex; gap: 14px; flex-wrap: wrap; font: var(--t-small) var(--code-font); color: var(--mutedForeground); flex: 1; }
-.ptree-stat i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
+/* a count's mark, the shape its nodes have in the tree (process-tree.js): a run the biggest circle, a thread a smaller one, an
+   FX a square, empty as it is while its block's threads and sounds play on, a sound a diamond, and a ring for a wait */
+.ptree-stat i { box-sizing: border-box; display: inline-block; width: 8px; height: 8px; margin: 0 6px 0 1px; border-radius: 50%; background: currentColor; vertical-align: 0; }
+.ptree-stat .ptree-mark-run { width: 10px; height: 10px; margin: 0 5px 0 0; vertical-align: -1px; }
+.ptree-stat .ptree-mark-fx { border: 1.5px solid; border-radius: 0; background: none; }
+.ptree-stat .ptree-mark-sound { width: 6px; height: 6px; margin: 0 7px 0 2px; border-radius: 0; rotate: 45deg; vertical-align: 1px; }
+.ptree-stat .ptree-mark-waiting { border: 1.5px solid; background: none; }
 .ptree-waiting { color: var(--HoverButton); }
 .ptree-n { display: inline-block; min-width: 3ch; font-variant-numeric: tabular-nums; }   /* room for 999: a count's digits move nothing after it */
 /* The tree's Labels switch: a tag icon with no outline, in the accent colour while labels are shown and muted while
@@ -2846,7 +2852,7 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   .ptree-head { position: absolute; top: 6px; left: 10px; z-index: 1; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 6px; padding: 6px 8px; border: 1px solid var(--WindowBorder); border-radius: var(--r-s); background: var(--PaneBackground); }
   .ptree-stats { flex: none; flex-direction: column; flex-wrap: nowrap; gap: 1px; font-size: var(--t-label); line-height: 1.35; }
   .ptree-stat { display: flex; align-items: center; }
-  .ptree-stat i { flex: none; width: 6px; height: 6px; margin-right: 4px; }
+  .ptree-stat i { flex: none; }
   .ptree-n { margin-left: auto; padding-left: 8px; text-align: right; }
   .ptree-labels { align-self: flex-start; }
 }

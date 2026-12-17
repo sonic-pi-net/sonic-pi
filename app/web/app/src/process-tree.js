@@ -43,6 +43,9 @@ const MAX_ANIMATED = 200;
 // and go on every beat), off past the most, back only below fewer, so a count at the edge does not flash them
 const LABELS_OFF = 60, LABELS_ON = 48;
 const LINGER = 2.5;
+// the room round the tree: less above and below in a low pane, which is the tree's own height; and the least a level is
+// below the one above it for the names between them to be read
+const MARGIN = 26, MARGIN_LEAST = 12, LABEL_ROW = 12, LABELLED_LEVEL = 26;
 // the tree is drawn round the counts' box where that stands over it (drawFrame): the room kept round the box,
 // how far down past it a node comes before it has the full width again, and the least share of the width the rows
 // beside the box may have (with less, they are drawn as though the box were not there)
@@ -50,18 +53,19 @@ const BOX_PAD = 6, BOX_EASE = 24, BESIDE_LEAST = 0.25;
 const labelFont = () => `${typeSize("label")} ui-monospace, Menlo, monospace`;
 // a node's radius as drawn (an ended thread's then shrinks), and its label as drawn
 const radius = (n, dense) => {
-  const group = n.kind === KIND.run || n.kind === KIND.session, fx = n.kind === KIND.fx, sound = isSound(n);
-  return dense ? (group ? 4 : sound ? 2 : 3) : (group ? 6 : fx ? 5 : sound ? 2.5 : 4.5);
+  const run = n.kind === KIND.run, holder = n.kind === KIND.session || n.kind === KIND.group, fx = n.kind === KIND.fx, sound = isSound(n);
+  return dense ? (run ? 4 : sound ? 2 : 3) : (run ? 6 : fx ? 5 : holder ? 3.5 : sound ? 2.5 : 4.5);
 };
 const shortLabel = (n) => processLabel(n).replace(/^(live_loop|in_thread|with_fx) /, "");
 
 // Native's colours by kind: groups NumberForeground, synths
 // FunctionMethodNameForeground, fx KeywordForeground, samples
-// DoubleQuotedStringForeground. Runs are the groups; live loops the synths.
+// DoubleQuotedStringForeground. Runs are the groups; live loops the synths. What
+// only holds the runs (the session, the buffers) is grey and small: the blue is a run's alone, as the counts' key says.
 const KIND_COLOUR = {
-  [KIND.session]: "NumberForeground",
+  [KIND.session]: "mutedForeground",
   [KIND.run]: "NumberForeground",
-  [KIND.group]: "NumberForeground",
+  [KIND.group]: "mutedForeground",
   [KIND.liveLoop]: "FunctionMethodNameForeground",
   [KIND.named]: "KeywordForeground",
   [KIND.main]: "DoubleQuotedStringForeground",
@@ -137,14 +141,15 @@ const STATE_WORDS = ["running", "sleeping", "waiting on sync", "done", "failed",
 
 /**
  * @param root element to fill
- * @param hooks { read() → process rows, or null with no session; now() → engine clock; jump(line, job) }
+ * @param hooks { read() → process rows, or null with no session; now() → engine clock; jump(line, job); labels: whether it opens with its labels on, true unless said }
  */
 export function createProcessTree(root, hooks) {
   const layout = new Map();   // id → {cx, cy, tx, ty, visc, seeded}
   let nodes = [];
   let lastKey = "";
   let lastStep = null;
-  let labels = true;
+  let labels = hooks.labels ?? true;
+  let threadLevels = 0;   // how far down the tree goes, its sounds left out
   let crowded = false;   // too many to label (LABELS_OFF, LABELS_ON)
   let hover = null;
   const screen = new Map();   // id → {x, y, r}
@@ -158,11 +163,11 @@ export function createProcessTree(root, hooks) {
   const stats = document.createElement("div");
   stats.className = "ptree-stats";
   const labelToggle = document.createElement("button");
-  labelToggle.className = "sp-mini-btn ptree-labels on";
+  labelToggle.className = `sp-mini-btn ptree-labels${labels ? " on" : ""}`;
   labelToggle.type = "button";
   labelToggle.innerHTML = icon("tag");
   labelToggle.title = "Show labels";   // also its name for a screen reader (tooltip.js moves it to aria-label)
-  labelToggle.setAttribute("aria-pressed", "true");
+  labelToggle.setAttribute("aria-pressed", String(labels));
   labelToggle.addEventListener("click", () => {
     labels = !labels;
     labelToggle.classList.toggle("on", labels);
@@ -191,6 +196,14 @@ export function createProcessTree(root, hooks) {
     lastKey = key;
     const targets = layoutTargets(nodes.map((n) => ({ id: n.uid, parent: n.uid === 0 ? null : n.parent })));
     for (const id of [...layout.keys()]) if (!targets.has(id)) { layout.delete(id); labelWidths.delete(id); }
+    const up = new Map(nodes.map((n) => [n.uid, n.uid === 0 ? null : n.parent]));
+    threadLevels = 0;
+    for (const n of nodes) {
+      if (isSound(n)) continue;
+      let d = 0;
+      for (let p = up.get(n.uid); p != null && d < up.size; p = up.get(p)) d++;
+      threadLevels = Math.max(threadLevels, d);
+    }
     const snap = nodes.length > MAX_ANIMATED || still();
     for (const n of nodes) {
       const t = targets.get(n.uid);
@@ -277,15 +290,17 @@ export function createProcessTree(root, hooks) {
     const moveless = still();   // read once a frame
     const labelled = nodes.reduce((k, n) => k + (isSound(n) ? 0 : 1), 0);
     crowded = labelled > (crowded ? LABELS_ON : LABELS_OFF);
-    const margin = 26;
-    const pw = Math.max(1, w - 2 * margin), ph = Math.max(1, h - 2 * margin - (labels ? 12 : 0));
-    const px = (nx) => margin + nx * pw, py = (ny) => margin + ny * ph;
+    const margin = MARGIN, above = Math.max(MARGIN_LEAST, Math.min(MARGIN, 0.1 * h));
+    // named where the levels are far enough apart, counted with a level of sounds whether or not one is there now, as
+    // they come and go on every beat
+    const named = labels && !dense && !crowded && (h - 2 * above - LABEL_ROW) / (threadLevels + 1) >= LABELLED_LEVEL;
+    const pw = Math.max(1, w - 2 * margin), ph = Math.max(1, h - 2 * above - (named ? LABEL_ROW : 0));
+    const px = (nx) => margin + nx * pw, py = (ny) => above + ny * ph;
     // Where each node is drawn. Where the counts' box stands over the tree, a node level with the box is drawn in the
     // room beside it (its place across mapped onto what is right of the box, with room for its label), and one below
     // the box across the full width, the room widening over BOX_EASE as it comes down past the box: a node moving
     // between the two glides, and nothing moves for the box but what would be under it
     ctx.font = labelFont();
-    const named = labels && !dense && !crowded;
     const beside = box && (margin + pw - box.x1 - BOX_PAD) / pw >= BESIDE_LEAST ? box : null;
     const at = new Map();   // uid → [x, y]
     for (const n of nodes) {
@@ -388,7 +403,7 @@ export function createProcessTree(root, hooks) {
         ctx.lineWidth = 1.5;
         ctx.stroke();
       }
-      if (labels && !dense && !sound && !crowded) {
+      if (named && !sound) {
         ctx.fillStyle = css("mutedForeground");
         ctx.textAlign = "center";
         ctx.fillText(shortLabel(n), x, y + r + 12);
@@ -402,14 +417,16 @@ export function createProcessTree(root, hooks) {
   function renderStats(rows) {
     const count = (f) => (rows || []).filter(f).length;
     // each count in a box of its own width (style.css .ptree-n), so a count going from 9 to 12 moves nothing after it
-    const swatch = (key, label, n) => `<span class="ptree-stat"><i style="background:${css(key)}"></i>${label} <span class="ptree-n">${n}</span></span>`;
-    const html = swatch("NumberForeground", "Runs", count((r) => r.kind === KIND.run && r.state === STATE.running))
+    // each with its mark as the tree draws it (style.css .ptree-mark-*)
+    const swatch = (key, label, n, mark = "thread") => `<span class="ptree-stat"><i class="ptree-mark-${mark}" style="color:${css(key)}"></i>${label} <span class="ptree-n">${n}</span></span>`;
+    const html = swatch("NumberForeground", "Runs", count((r) => r.kind === KIND.run && r.state === STATE.running), "run")
       + swatch("FunctionMethodNameForeground", "Live loops", count((r) => r.kind === KIND.liveLoop && r.ended < 0))
       + swatch("KeywordForeground", "Named", count((r) => r.kind === KIND.named && r.ended < 0))
       + swatch("DoubleQuotedStringForeground", "Threads", count((r) => (r.kind === KIND.thread || r.kind === KIND.main) && r.ended < 0))
-      + swatch("KeywordForeground", "FX", count((r) => r.kind === KIND.fx && r.ended < 0))
-      + swatch("FunctionMethodNameForeground", "Synths", count((r) => isSound(r) && r.state === STATE.running))
-      + `<span class="ptree-stat ptree-waiting">waiting on sync <span class="ptree-n">${count((r) => r.state === STATE.waiting)}</span></span>`;
+      + swatch("KeywordForeground", "FX", count((r) => r.kind === KIND.fx && r.ended < 0), "fx")
+      + swatch("FunctionMethodNameForeground", "Synths", count((r) => r.kind === KIND.synth && r.state === STATE.running), "sound")
+      + swatch("DoubleQuotedStringForeground", "Samples", count((r) => r.kind === KIND.sample && r.state === STATE.running), "sound")
+      + `<span class="ptree-stat ptree-waiting" title="Waiting on a sync"><i class="ptree-mark-waiting"></i>Sync <span class="ptree-n">${count((r) => r.state === STATE.waiting)}</span></span>`;
     if (stats.innerHTML !== html) stats.innerHTML = html;
   }
 

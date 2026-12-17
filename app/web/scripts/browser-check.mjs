@@ -6508,7 +6508,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
             return n.x + half > b.x0 && n.x - half < b.x1 && n.y - n.r < b.y1 && n.y + n.r + (sound ? 0 : 15) > b.y0;
           }).map((n) => n.label);
           return { oneRow: pause.top < tabs.bottom && pause.bottom > tabs.top, sameHeight: Math.abs(pause.height - tabs.height) < 1.5, boxOver: box.top >= canvas.top - 1,
-            treeShare: Math.round((100 * canvas.height) / (pane.bottom - head.bottom)), table: counts.length === 7 && counts.every((r) => r === counts[0]), nodes: tree.length, under };
+            treeShare: Math.round((100 * canvas.height) / (pane.bottom - head.bottom)), table: counts.length === 8 && counts.every((r) => r === counts[0]), nodes: tree.length, under };
         }));
         await ph.evaluate(() => new Promise((r) => { let n = 9; const on = () => (--n > 0 ? requestAnimationFrame(on) : r()); requestAnimationFrame(on); }));
       }

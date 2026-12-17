@@ -1639,6 +1639,7 @@ function readProcesses() {
 flight.on((e) => { if (e.type === "mark") logs.add("Host", `${e.mark.kind}: ${e.mark.detail}`); });
 
 const insight = createInsight(shadowPane($("insight-pane")), {   // in its shadow root (shadow.js)
+  labels: !(showcase && window.matchMedia("(max-width: 760px)").matches),   // a showcase on a phone: no room for the tree's labels, which ran into each other
   processes: readProcesses,
   synthDefaults: (synth) => synthOpts.get(synth.replace(/^sonic-pi-/, "")) ?? null,
   now: () => session?.clockNow() ?? null,
