@@ -53,7 +53,8 @@
 .site-body .ic-main :where(.sec-title, .course-cover h3) { font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; text-wrap: balance; color: var(--titleForeground); }
 .site-body .ic-main :where(h1) { line-height: 1.05; }   /* a page's headline, big: its lines closer */
 .site-body .ic-main :where(.sec-title strong) { font-weight: inherit; color: inherit; }
-.title-name { display: block; color: var(--HighlightedBackground); }   /* Sonic Pi, on the line above a page's headline: the home page's, Learn's and the plugin's */
+.title-name { color: var(--HighlightedBackground); }   /* Sonic Pi, in a page's headline: in the plugin's sentence, and on the line above the home page's and Learn's */
+:is(#intro, #learn-why) .title-name { display: block; }
 :is(#intro, #learn-why) header { margin-bottom: 0; }   /* what is under it close, so that each has its cards on a laptop's first screen (1440 by 900) */
 
 /* ── The pages ─────────────────────────────────────────────────────────────────────────────────────────────────────
