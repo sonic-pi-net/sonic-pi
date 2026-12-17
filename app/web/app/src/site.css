@@ -161,11 +161,6 @@
 .hero-launch { display: flex; flex-direction: column; justify-content: center; align-items: var(--align); gap: 12px; margin: 2.2em 0 0; }   /* the way in; the ask follows the code (info.js) */
 /* the opening view: the words, and the code — stacked, or side by side once the page is wide enough for both */
 .hero-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5em; }
-/* the hero is the first screen: the mark, the words and the three ways in, centred in what the bars above and the
-   status line below leave of it, all but the foot of the screen: there the next section's title shows (Code. Music.
-   Live.), an invitation to scroll, and its picture starts just below the fold. 278px: the bars and the status line
-   (about 125px), the grid's gap (5em), and the title's room (about 70px) */
-.hero-grid > .hero-words { min-height: calc(100dvh - 278px); display: flex; flex-direction: column; justify-content: center; }   /* the hero ends before the code begins: room enough to read as two things */
 .hero-grid #hear header { margin-bottom: 1.2em; }
 .ic-open-source .button { display: inline-flex; align-items: center; gap: 10px; }
 .ic-open-source .button .tb-icon { width: 20px; height: 20px; }

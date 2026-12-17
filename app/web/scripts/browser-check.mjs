@@ -1619,9 +1619,10 @@ const historyChecks = async (browser) => {
 };
 
 // Going from page to page by the bar, the headline stays where it is: the same left edge, height and size of letters on
-// each (site.css .wrapper:has(h1)). And all three of the home page's cards are on a laptop's first screen.
+// each (site.css .wrapper:has(h1)), a window taller than the home page's first screen included. And all three of the
+// home page's cards are on a laptop's first screen.
 const headlineChecks = async (browser) => {
-  for (const [width, height] of [[1440, 900], [834, 1112], [390, 844]]) {
+  for (const [width, height] of [[1920, 1300], [1440, 900], [834, 1112], [390, 844]]) {
     const pg = await browser.newPage({ ...HTTPS, viewport: { width, height } });
     pg.setDefaultTimeout(HANG);
     await pg.goto(BASE + "index.html");
