@@ -1737,10 +1737,18 @@ const prefsChecks = async (browser) => {
           if (Math.abs(off) > 1) out.push(`${id}: ${row.textContent.trim()} ends ${off}px from the edge`);
         }
         if (![...pane.querySelectorAll(".pref-group")].filter(shown).length) out.push(`${id}: nothing in it`);
+        // the X, at the top right, however far down the tab is scrolled
+        pane.scrollTop = pane.scrollHeight;
+        const x = pane.querySelector('button[aria-label="Close"]')?.getBoundingClientRect(), top = pane.getBoundingClientRect().top;
+        if (!x || !document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2)?.closest('button[aria-label="Close"]') || x.top - top > 20 || Math.abs(x.right - edge) > 1) out.push(`${id}: no X at its top right`);
+        pane.scrollTop = 0;
         return out;
       }, id));
     }
-    check(`Preferences at ${width}px: each tab named in full, chosen and focused by a click, every control ending on one edge, nothing off the side`, !shut && !bad.length, JSON.stringify({ shut, bad }));
+    check(`Preferences at ${width}px: each tab named in full, chosen and focused by a click, every control ending on one edge, nothing off the side, the X to close them always in view`, !shut && !bad.length, JSON.stringify({ shut, bad }));
+    const closed = await tap(pg, '#prefs-pane button[aria-label="Close"]') && await pg.evaluate(() => [document.body.classList.contains("prefs-open"), document.activeElement?.id]);
+    check(`Preferences at ${width}px: the X closes them, and the focus goes to the button that opens them`, JSON.stringify(closed) === JSON.stringify([false, "btn-prefs"]), JSON.stringify(closed));
+    if (closed) await openPrefs(pg);
 
     // the code's size changed, with code shorter than the editor: its content's height stays the editor's, so nothing but
     // the size says the lines have changed. Every line's number beside it still

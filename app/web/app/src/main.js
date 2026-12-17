@@ -3484,20 +3484,24 @@ function segmented(options, current, onPick) {
   return seg;
 }
 
+// A panel's head: its title, and a dialog's close, as About's: the X at the top right closes it, and the focus goes back
+// to the button that opens it
+function panelTop(title, close, opener) {
+  const top = el("div", "panel-top"), shut = el("button", "round-btn square dialog-close");
+  shut.type = "button"; shut.title = "Close (Esc)"; shut.setAttribute("aria-label", "Close");
+  shut.innerHTML = icon("x");
+  shut.addEventListener("click", () => { close(); opener.focus(); });
+  top.append(el("h2", "panel-title", title), shut);
+  return top;
+}
+
 // The colour theme, the bar's own widget (its palette button, at the right of the site's bar): the schemes, each
 // shown in its own colours, then the hue, its spread, monochrome and invert, as native's theme preferences have them
 const themeButton = siteNav.querySelector(".sn-theme"), themeMenu = $("theme-menu");
 function buildThemeMenu() {
   const st = theme.settings();
   themeMenu.textContent = "";
-  // its head: the title, and a dialog's close, as About's: the X at the top right closes it, and the focus goes back to
-  // the palette, as Escape's does
-  const top = el("div", "tm-top"), shut = el("button", "round-btn square dialog-close");
-  shut.type = "button"; shut.title = "Close (Esc)"; shut.setAttribute("aria-label", "Close");
-  shut.innerHTML = icon("x");
-  shut.addEventListener("click", () => { showThemeMenu(false); themeButton.focus(); });
-  top.append(el("h2", "tm-title", "Colour theme"), shut);
-  themeMenu.append(top);
+  themeMenu.append(panelTop("Colour theme", () => showThemeMenu(false), themeButton));
   const grid = el("div", "scheme-grid");
   for (const s of theme.schemes()) {
     const b = el("button", `scheme-btn${s.id === st.scheme ? " active" : ""}`);
@@ -3617,7 +3621,7 @@ function buildPrefs() {
   pane.textContent = "";
   showCodeSize = () => {};
 
-  const tabs = el("div", "pref-tabs"), body = el("div", "pref-body");
+  const head = el("div", "pref-head"), tabs = el("div", "pref-tabs"), body = el("div", "pref-body");
   tabs.setAttribute("role", "tablist");
   tabs.setAttribute("aria-label", "Preferences");
   for (const [id, name, glyph] of PREF_TABS) {
@@ -3643,7 +3647,8 @@ function buildPrefs() {
   body.id = "pref-body";
   body.setAttribute("role", "tabpanel");
   body.setAttribute("aria-labelledby", `pref-tab-${prefTab}`);
-  pane.append(tabs, body);
+  head.append(panelTop("Preferences", () => showPrefs(false), $("btn-prefs")), tabs);
+  pane.append(head, body);
 
   // A group: its heading, and its settings in `box`. With no name it is the tab's own, under no heading. Given `on`, the heading is the group's own switch, and its
   // settings show only while it is on

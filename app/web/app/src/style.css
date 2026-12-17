@@ -215,8 +215,8 @@ body.scope-line:not(.info-open, .no-scope) #site-nav .ic-tabs { flex: 0 1 auto; 
 #theme-menu .scheme-btn.active { outline: none; }
 #theme-menu .scheme-btn.active::after { --e: var(--HighlightedBackground); --w: 3px; border-width: 3px; }
 #theme-menu .tm-reset { --cut: 7px; --w: 2px; --b: 2px; --e: var(--Button); }
-#theme-menu .tm-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }   /* the title, and the close at the right (as .sm-top) */
-#theme-menu .tm-title { margin: 0; }
+.panel-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }   /* a panel's title, and its close at the right (main.js panelTop; as .sm-top) */
+.panel-title { margin: 0; }
 #theme-menu .scheme-grid { margin-bottom: 10px; }
 #theme-menu .pref-row > span:first-child { flex-basis: 6.5em; }
 #site-nav .sn-stop { order: -1; visibility: visible; width: 24px; height: 24px; margin: 0 14px 4px 0; color: var(--faintText); }
@@ -1515,8 +1515,9 @@ body.prefs-open #prefs-pane { display: block; }
 /* The tabs (main.js PREF_TABS): one row, always in view and all named, the chosen one lined as the top bar's is. Not the
    .seg: its filled blocks are the settings' own choices, under these */
 #prefs-pane { container-type: inline-size; padding-top: 0; }
-.pref-tabs { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; max-width: 520px; margin: 0 auto 16px;
-  background: var(--PaneBackground); border-bottom: 1px solid var(--WindowBorder); }
+.pref-head { position: sticky; top: 0; z-index: 1; max-width: 520px; margin: 0 auto 16px; padding-top: 10px; background: var(--PaneBackground); }   /* the title, the X and the tabs, in view however far a tab is scrolled */
+.pref-head .panel-top { margin-bottom: 2px; }
+.pref-tabs { display: flex; justify-content: space-between; border-bottom: 1px solid var(--WindowBorder); }
 .pref-tabs button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 10px 2px 8px; margin-bottom: -1px; border: 0; border-bottom: 3px solid transparent;
   background: none; color: var(--softForeground); font: 600 var(--t-label)/1.3 var(--prose-font); white-space: nowrap; cursor: pointer; }
 .pref-tabs button:hover { color: var(--WindowForeground); }
