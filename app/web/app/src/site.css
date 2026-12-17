@@ -628,7 +628,7 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
    as radians, 14 December 2026: a scale of -5, the frame flipped and out of its box, and the box black.)
    The whole of it is one button, for its sound; what it does is said when pointed at */
 .showcase-fig { margin: 1.5em 0; }
-.showcase { position: relative; width: 100%; aspect-ratio: 1280 / 800; border: 2px solid currentColor; border-radius: var(--r-m); overflow: hidden; background: #000; }
+.showcase { position: relative; width: 100%; aspect-ratio: 1280 / 800; border: 2px solid currentColor; border-radius: var(--r-m); overflow: hidden; background: var(--Background); }   /* the code's own ground: an iPhone pinched quickly shows it for a moment where it has not drawn the frame yet */
 .showcase iframe { --window: calc(1280px / 0.9); display: block; width: var(--window); max-width: none; height: calc(800px / 0.9); border: 0; pointer-events: none; transform-origin: 0 0; transform: scale(var(--fit, 0)); }   /* nothing drawn until it is measured */
 .showcase-sound { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0 0 1.2em; border: 0; background: none; font: inherit; cursor: pointer; }
 .showcase-sound span { padding: 0.5em 1.1em; border-radius: var(--r-pill); background: var(--HighlightedBackground, #ff1493); color: var(--accentContrastText, #fff); font-weight: 600; opacity: 0; transition: opacity 0.15s; }
@@ -636,6 +636,18 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
 @media (hover: none) { .showcase-sound span { opacity: 1; } }   /* nothing to point with: the label is there */
 .showcase-views { display: flex; flex-wrap: wrap; justify-content: var(--align); gap: 0.5em; margin: 0.9em 0 0.6em; }
 .showcase-fig figcaption { opacity: 0.8; text-wrap: balance; }
+/* a phone: the frame is a phone's window, so the app in it is as a phone has it, near its own size: a desktop's was a
+   quarter of its size here, its code too small to read (Sam's iPhone, 17 December 2026). The app is 3px taller than
+   its share of the box, which has an edge to fill to.
+   The frame goes on below the app (--app: how tall the app in it is, showcase.js fillShown), out of sight. An iPhone's
+   Safari draws what is under 1280px a side whole, and pinched, whole again at each size on the way, until the page was
+   over its 2 GB and was ended; what is taller is in tiles, which it uses again. 1600: over that at the 0.8 a page
+   pinched small springs back from. The button is its mark alone, for the same reason (site.js takes a tap anywhere) */
+@media (max-width: 560px) {
+  .showcase { aspect-ratio: 430 / 620; cursor: pointer; }
+  .showcase iframe { --window: calc(430px / 0.8); --app: calc(623px / 0.8); height: 1600px; }   /* seen at 80% */
+  .showcase .showcase-sound { inset: auto 0 0 auto; }
+}
 /* a phone: a row of chips stays one row. The preview's five fit it, at the small chip's size and sharing its width;
    a card's choices that do not fit are reached by swiping the row along. The preview's label is a speaker in its
    corner (crossed while silent), in the colours of a wide screen's label: the accent, its mark in the accent's text

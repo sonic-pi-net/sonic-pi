@@ -150,6 +150,15 @@ body.info-open .sn-close { display: none; }
 :root { --nav-h: 38px; }
 @media (max-width: 760px) { :root { --nav-h: 45px; } }
 #info-card { position: fixed; z-index: 90; inset: var(--ic-top, var(--nav-h)) 0 0 0; display: flex; flex-direction: column; background: var(--PaneBackground); }
+/* On a phone the card covers the app, so the app is not drawn under it, and the card has the page's ground for its own:
+   each was a screen's worth of pixels that nobody saw, drawn again at every size a page is pinched to (site.css
+   .showcase iframe). The toolbar's menus are not in it: the palette opens over the site's pages */
+@media (max-width: 760px) and (pointer: coarse) {
+  body.info-open { background: var(--PaneBackground); }
+  body.info-open #info-card { background: none; }
+  body.info-open :is(#main, #toolbar, #statusbar) { visibility: hidden; }
+  body.info-open #toast { visibility: visible; }   /* in the toolbar, and shown over the page */
+}
 .ic-tabs { display: flex; flex: 1; min-width: 0; gap: 6px; overflow-x: auto; scrollbar-width: none; }   /* the .seg's gap */
 .ic-tabs::-webkit-scrollbar { display: none; }
 .ic-tab { flex-shrink: 0; }   /* the shared chip (shared.css): its size, colours and states are the docs pane's tabs' */
@@ -358,6 +367,7 @@ body.zen #sidebar, body.zen #panel-divider { display: none; }
 .shadow-pane { display: contents; }   /* a part's insides, in its shadow root, laid out as its host's own children (shadow.js) */
 #editor-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }   /* the editor with its foot: the foot is placed against this, not the column, so it stays on the code when the error pane opens under it */
 #editor-mount { flex: 1; min-height: 0; overflow: visible; position: relative; }   /* not hidden: the editor inside fills it and scrolls itself, and Safari's completion popup is positioned absolutely within it (CodeMirror's Safari fallback), so a clip here would cut the popup at the editor's foot */
+:host(#editor-mount) .cm-scroller { overflow: var(--hand-scroll, auto); }   /* hidden in a showcase (above #statusbar) */
 :host(#editor-mount) .cm-scroller, .qs-card-body { overscroll-behavior: none; }   /* code stops at its edges: no rubber band past them (iOS) — long lines still scroll, never wrap */
 /* the editor's insides are in a shadow root on its mount (shadow.js): its rules name the mount as their :host */
 :host(#editor-mount) .cm-editor { height: 100%; }
@@ -1602,6 +1612,18 @@ body.reduce-motion .scheme-btn:hover { transform: none; }
 
 /* ── Status bar ── */
 body.showcased #statusbar { display: none; }   /* the app framed as a picture (showcase.js) */
+/* Nobody scrolls the picture by hand, so nothing in it is a scroller: Safari on a phone keeps each one as a layer of its
+ * own, drawn well past what shows, again at every size it is pinched to. The code's was over half the picture's memory.
+ * Following the playing line moves it as before. The code and the panel are in shadow roots, which a property reaches. */
+body.showcased { --hand-scroll: hidden; height: var(--shown, var(--app-height, 100dvh)); }   /* --shown: where the frame goes on below what shows of it (showcase.js fillShown) */
+/* A showcase on a touch screen is drawn in one layer (showcase.js drawFlat says why): nothing in it asks for one of its
+ * own, and what fades does so by --lit. Nothing sticks either, as nothing scrolls. */
+@property --lit { syntax: "<number>"; inherits: false; initial-value: 0; }
+:is(body.flat, body.flat *), :is(body.flat, body.flat *)::before, :is(body.flat, body.flat *)::after { will-change: auto !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+:host([data-page~="flat"]) *, :host([data-page~="flat"]) *::before, :host([data-page~="flat"]) *::after { will-change: auto !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+:host([data-page~="flat"]) :is(.sp-flash-wash, .sp-flash-ring, .sp-look, .sp-kick-shape) { opacity: var(--lit) !important; }
+body.flat #site-nav, :host([data-page~="flat"]) :is(.cm-gutters, th) { position: relative !important; }
+@media (max-width: 760px) { body.showcased #editor-foot { display: none; } body.showcased #main { --drawer-size: 220px; } body.showcased { --ptree-right: 56px; } }   /* on a phone, its room is the code's: no row of buffers, and the panel lower; and the process tree ends short of the sound button, over the picture's bottom right corner (site.css .showcase-sound) */
 #statusbar {
   flex-shrink: 0;
   display: flex;
@@ -1746,12 +1768,13 @@ body[data-drawer="logs"] #logs-pane { display: flex; }
 .ptree-head .sp-mini-btn.ptree-labels:focus-visible { border-color: var(--HoverButton); }
 @media (hover: hover) { .ptree-head .sp-mini-btn.ptree-labels:hover { color: var(--HoverButton); } }
 .ptree-canvas { position: relative; flex: 1; min-height: 0; }
+.ptree-canvas { margin-right: var(--ptree-right, 0px); }
 .ptree-canvas canvas { position: absolute; inset: 0; }
 /* a readout following the pointer over a canvas (the thread tree's, the piano roll's): the floating surface, in the code font */
 .ptree-tip, .roll-tip { position: absolute; z-index: 2; pointer-events: none; white-space: pre; padding: 4px 8px; font: var(--t-small)/1.45 var(--code-font); color: var(--Foreground); background: var(--pop-bg); border: var(--pop-border); border-radius: var(--r-m); box-shadow: var(--pop-shadow); }
-.insight-canvas { position: relative; min-height: 0; border-bottom: 1px solid var(--WindowBorder); overflow: hidden auto; }   /* taller than the pane with many lanes: scrolls, never squeezes (insight.js LANE_H) */
+.insight-canvas { position: relative; min-height: 0; border-bottom: 1px solid var(--WindowBorder); overflow: hidden var(--hand-scroll, auto); }   /* taller than the pane with many lanes: scrolls, never squeezes (insight.js LANE_H) */
 .insight-canvas canvas { position: absolute; top: 0; left: 0; }
-.insight-table { overflow: auto; }
+.insight-table { overflow: var(--hand-scroll, auto); }
 .insight-table table { border-collapse: collapse; width: 100%; table-layout: fixed; font: var(--t-small) var(--code-font); }   /* fixed: the columns keep their widths whatever the values (insight.js renderTable) */
 .insight-table col.ic-thread { width: 22ch; }
 .insight-table col.ic-state { width: 17ch; }
@@ -1934,7 +1957,7 @@ svg.sp-flash-wash:is([data-by="fx"], [data-by="thread"]) .sp-flash-body { stroke
 .doc-meta { flex: none; padding: 1px 7px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--WindowForeground) 12%, transparent); color: var(--mutedForeground); font: 600 var(--t-label)/1.5 var(--prose-font); }
 .doc-usage { background: var(--subtleFill); border-radius: var(--r-s); padding: 2px 4px; margin: 8px 0; }
 .doc-usage pre.sp-code { background: transparent; }
-.table-wrap { overflow-x: auto; }
+.table-wrap { overflow-x: var(--hand-scroll, auto); }
 
 /* Snippets */
 pre.sp-code {

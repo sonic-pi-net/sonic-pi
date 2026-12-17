@@ -87,6 +87,29 @@ export function quietInput(target) {
   for (const type of HANDS) target.addEventListener(type, (e) => { if (!e.isTrusted) return; e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); }, { capture: true, passive: false });
 }
 
+/**
+ * The showcase drawn flat: on a touch screen, in one layer. The app fades what it lights in layers of their own, which
+ * costs less work a frame, and a copy of the pixels under each. Pinched bigger, a page has every layer drawn again at
+ * every size on the way, whole until it is very big, and the app's 35 took two gigabytes in an iPhone's Safari, which
+ * ended the page (17 December 2026). Flat, what fades is drawn with the code it is on: an opacity is animated as --lit,
+ * a property of ours, as a browser gives anything whose opacity it animates a layer (style.css body.flat).
+ */
+export function drawFlat(win) {
+  const animate = win.Element.prototype.animate;
+  win.Element.prototype.animate = function (keyframes, timing) {
+    const flat = Array.isArray(keyframes) ? keyframes.map(({ opacity, ...rest }) => (opacity === undefined ? rest : { ...rest, "--lit": opacity })) : keyframes;
+    return animate.call(this, flat, timing);
+  };
+}
+
+/** The app as tall as the framing page shows of the frame, where that is not all of it (--app on the frame, site.css), now
+ *  and as the frame changes (a phone turned on its side). */
+export function fillShown(win) {
+  const frame = win.frameElement, fill = () => win.document.body.style.setProperty("--shown", win.parent.getComputedStyle(frame).getPropertyValue("--app"));
+  fill();
+  win.addEventListener("resize", fill);
+}
+
 /** The page made a showcase, if it was asked for one: null otherwise, and nothing touched. */
 export function begin(win) {
   const asked = request(win);
@@ -95,6 +118,8 @@ export function begin(win) {
   const loud = asked.audio && asked.audio.state !== "closed" ? asked.audio : null;   // the framing page's, started in its press (the app resumes it again as it boots)
   if (loud) win.spAudioContext = loud;
   quietInput(win);
+  const flat = !!win.matchMedia?.("(pointer: coarse)").matches;
+  if (flat) drawFlat(win);
   // what the framing page keeps afterwards under a key it handed over: it says so (keep), and whoever follows is told
   const followers = new Set();
   const handed = new Set([...Object.keys(asked.storage ?? {}), ...(Array.isArray(asked.follows) ? asked.follows : [])]);
@@ -103,7 +128,7 @@ export function begin(win) {
     win.localStorage.setItem(key, text);
     for (const fn of followers) fn(key, text);
   };
-  return { code: asked.code, view: asked.view in VIEWS ? asked.view : "processes", loud: !!loud, line: Number.isInteger(asked.line) && asked.line > 1 ? asked.line : 1, plugin: FORMATS.includes(asked.plugin) ? asked.plugin : "",
+  return { code: asked.code, view: asked.view in VIEWS ? asked.view : "processes", loud: !!loud, flat, line: Number.isInteger(asked.line) && asked.line > 1 ? asked.line : 1, plugin: FORMATS.includes(asked.plugin) ? asked.plugin : "",
     keep, kept: (fn) => void followers.add(fn) };
 }
 

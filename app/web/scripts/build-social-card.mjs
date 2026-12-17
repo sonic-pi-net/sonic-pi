@@ -406,7 +406,7 @@ async function captureShowcase(browser) {
   await ctx.addInitScript(() => { try { localStorage.setItem("sp-theme", JSON.stringify({ scheme: "dark" })); localStorage.removeItem("sp-theme-vars"); } catch {} });
   const page = await ctx.newPage();
   await page.goto(BASE + "plugin.html");
-  const playing = (loud) => page.waitForFunction((l) => { const w = document.querySelector(".showcase iframe")?.contentWindow; return w?.document.getElementById("statusbar")?.textContent.trim().startsWith("running") && (!l || w.spAudioContext?.state === "running"); }, loud, { timeout: 30000 });
+  const playing = (loud) => page.waitForFunction((l) => { const w = document.querySelector(".showcase iframe")?.contentWindow; return w?.document.getElementById("status-engine")?.textContent.trim().startsWith("running") && (!l || w.spAudioContext?.state === "running"); }, loud, { timeout: 30000 });
   await page.waitForSelector(".showcase iframe");
   await playing(false);
   await page.click(".showcase-sound");

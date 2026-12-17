@@ -5,7 +5,7 @@
 //
 // The web build has no OSC in or out. MIDI comes in through Web MIDI and
 // shows as cues. Time is one global timeline every thread shares.
-import { showcase, VIEWS as SHOWCASE_VIEWS, dressAsPlugin, silentEngine } from "./showcase.js";   // first: a showcase's storage and audio context are in place before any other module looks (showcase.js)
+import { showcase, VIEWS as SHOWCASE_VIEWS, dressAsPlugin, fillShown, silentEngine } from "./showcase.js";   // first: a showcase's storage and audio context are in place before any other module looks (showcase.js)
 import { SUPERSONIC_BASE, SUPERSONIC_VERSION, supersonicVersion, PROCESS_FIELDS, engineWasm, workerSettled, inPlugin, STOP_FADE, synthdefUrl, parseSynthdef } from "./runtime.js";
 // the engine's side (sonic_pi.js, and with it SuperSonic): loaded with the runtime (startRuntime), so a page only read
 // never fetches it; `sp` is the module once it has arrived, for what runs only with an engine (oscSchedule). A load
@@ -57,7 +57,7 @@ import { createInfo } from "./info.js";
 import { themedIcon } from "./themed-icon.js";
 import { announce, Announcement, setSpeakTransport } from "./announce.js";
 import { origin, deepActive, shadowFor, shadowPane, eachShadowRoot } from "./shadow.js";
-import { visiblePage } from "./visible.js";
+import { pinched, visiblePage } from "./visible.js";
 import { userScrolling } from "./user-scroll.js";
 import { createLoadingStop } from "./loading-stop.js";
 import { icon } from "./icons.js";
@@ -74,8 +74,9 @@ const store = {
   get: (k, d = null) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
-// the window never scrolls (style.css clips it): a browser without clip, scrolled by a scrollIntoView, is put back
-for (const t of [window, document.body]) t.addEventListener("scroll", () => { if (document.scrollingElement.scrollTop || document.body.scrollTop) { document.scrollingElement.scrollTop = 0; document.body.scrollTop = 0; } }, { passive: true });
+// the window never scrolls (style.css clips it): a browser without clip, scrolled by a scrollIntoView, is put back.
+// Not while the page is pinched bigger: an iPhone then scrolls the window to follow the fingers
+for (const t of [window, document.body]) t.addEventListener("scroll", () => { if (!pinched() && (document.scrollingElement.scrollTop || document.body.scrollTop)) { document.scrollingElement.scrollTop = 0; document.body.scrollTop = 0; } }, { passive: true });
 // native's tooltips, in place of the browser's, for every control with a title (tooltip.js)
 const tips = installTooltips(document.body);
 eachShadowRoot((root) => tips.watch(root));   // and in the editor's and the panes' shadow roots (shadow.js)
@@ -2638,11 +2639,12 @@ const showEditedCard = () => requestAnimationFrame(() => editedCard?.scrollIntoV
 const vv = window.visualViewport;
 if (vv) {
   const fitKeyboard = () => {
+    if (pinched()) return;   // the page keeps the size it has, and stays where it is moved to
     const inCard = !!editedCard && !codeKeyboard.virtual;   // a caret tap's moment away from the card's code is still typing
     const { height, keyboard } = visiblePage(inCard || undefined);
     document.body.style.setProperty("--app-height", `${Math.round(height)}px`);   // on the body, which alone reads it (style.css @property --app-height)
     document.body.classList.toggle("keyboard-open", keyboard && (inCard || !!deepActive()?.closest?.(".cm-editor")));
-    if (vv.offsetTop > 0) window.scrollTo(0, 0);
+    if (vv.offsetTop > 0 || window.scrollY) window.scrollTo(0, 0);   // scrollY: left by a pinch, now undone
     if (keyboard && editedCard) showEditedCard();
   };
   vv.addEventListener("resize", fitKeyboard);
@@ -2907,6 +2909,7 @@ const infoOpen = () => !infoCard.hidden;
 // under the bar; the contents strip (a phone's) floats over the page's top as frosted glass, so the page starts under
 // it, padded by its height, and the list it opens drops from its foot (style.css, site.css: --strip-h, --list-top)
 const placeInfo = () => {
+  if (pinched()) return;   // the bar is then measured from what shows, not from the page: the card would follow it up, away from under the fingers
   const navBottom = Math.round(siteNav.getBoundingClientRect().bottom);
   const stripH = siteStrip && getComputedStyle(siteStrip).display !== "none" ? siteStrip.getBoundingClientRect().height : 0;   // exact: the CSS's own reckoning before this (style.css) is not rounded either
   infoCard.style.setProperty("--ic-top", `${navBottom}px`);
@@ -4136,6 +4139,8 @@ if (showcase) {
   window.spShowcase = { show, keep: showcase.keep };
   showcase.kept((key, text) => { if (key === theme.KEPT_KEYS[0]) theme.take(text); });   // the framing page's colours, when they change
   document.body.classList.add("showcased");   // a picture: no status bar (style.css). Not "showcase", the frame's own name on the page round it (site.css .showcase): its rules matched this body too, a second edge inside the frame
+  fillShown(window);
+  document.body.classList.toggle("flat", showcase.flat);   // drawn in one layer (showcase.js drawFlat)
   if (showcase.plugin) dressAsPlugin(document);   // a picture of the plugin: its bar
   show(showcase.view);
   run();

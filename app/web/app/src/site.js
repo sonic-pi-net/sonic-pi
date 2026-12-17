@@ -330,7 +330,7 @@ export function mountShowcase(host, root = document) {
     }
     paint();
   });
-  button?.addEventListener("click", () => sound(!audio));
+  host.addEventListener("click", () => sound(!audio));   // the button, or anywhere on the picture: on a phone the button is its mark alone (site.css)
   // out loud, it gives way: to the page's own sound (its synth, its cards), and when it is no longer on show
   new MutationObserver(() => { if (audio && root.body.classList.contains("sounding")) sound(false); }).observe(root.body, { attributes: true, attributeFilter: ["class"] });
   setInterval(() => { if (audio && !host.offsetParent) sound(false); }, 500);

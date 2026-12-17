@@ -1912,15 +1912,42 @@ const homeDemoChecks = async (browser) => {
   await twoFrames(pg);   // what is on show has been told so (its IntersectionObserver)
   const top = await pg.evaluate(() => ({ below: document.querySelector("#see-it-running .showcase").getBoundingClientRect().top > innerHeight, frame: !!document.querySelector("#see-it-running .showcase iframe"), fetched: performance.getEntriesByType("resource").some((e) => /\/code\.html(\?|#|$)/.test(e.name)) }));
   check("on a phone the home page's demo is neither there nor fetched before it is scrolled to", top.below && !top.frame && !top.fetched, JSON.stringify(top));
-  await pg.waitForFunction(() => { const box = document.querySelector("#see-it-running .showcase"); box.scrollIntoView({ block: "center" }); return box.querySelector("iframe")?.contentWindow?.document.getElementById("statusbar")?.textContent.trim().startsWith("running"); }, null, { timeout: HANG }).catch(timedOut);
+  await pg.waitForFunction(() => { const box = document.querySelector("#see-it-running .showcase"); box.scrollIntoView({ block: "center" }); return box.querySelector("iframe")?.contentWindow?.document.getElementById("status-engine")?.textContent.trim().startsWith("running"); }, null, { timeout: HANG }).catch(timedOut);
   const demo = await pg.evaluate(() => {
     const box = document.querySelector("#see-it-running .showcase"), f = box.querySelector("iframe"), w = f?.contentWindow, b = box.getBoundingClientRect(), r = f?.getBoundingClientRect(), edge = parseFloat(getComputedStyle(box).borderLeftWidth);
+    const foot = r && r.top + (w.document.body.getBoundingClientRect().height * r.height) / f.offsetHeight;   // the app's own: its frame goes on below it, out of sight (site.css .showcase iframe)
     let code = null;
     for (const el of w?.document.getElementById("main")?.querySelectorAll("*") ?? []) { const cm = el.shadowRoot?.querySelector(".cm-content"); if (cm?.offsetParent) { code = cm.textContent.slice(0, 18); break; } }
-    return { width: Math.round(b.width), off: r ? [r.left - b.left - edge, b.right - edge - r.right, r.top - b.top - edge, b.bottom - edge - r.bottom].map((d) => +d.toFixed(1)) : null, code, silent: !!w && !w.spAudioContext, pictures: document.querySelectorAll("#see-it-running img").length, statements: document.querySelectorAll("#for-whom .facet-list li").length };
+    return { width: Math.round(b.width), off: r ? [r.left - b.left - edge, b.right - edge - r.right, r.top - b.top - edge, b.bottom - edge - foot].map((d) => +d.toFixed(1)) : null, code, silent: !!w && !w.spAudioContext, pictures: document.querySelectorAll("#see-it-running img").length, statements: document.querySelectorAll("#for-whom .facet-list li").length };
   });
   check("on a phone the home page's demo, scrolled to, is the app itself, playing Blockgame with no press and no sound, the whole of it in its box, with no picture in its place",
     demo.width > 300 && !!demo.off && demo.off.every((d) => Math.abs(d) <= 2) && demo.code === "# Coded by DJ_Dave" && demo.silent && demo.pictures === 0 && demo.statements === 4, JSON.stringify(demo));
+  // The demo on a phone is the app as a phone has it, near its own size. It was a desktop's window at a quarter of its
+  // size, its code 3px high (Sam's iPhone, 17 December 2026)
+  const read = await pg.evaluate(() => {
+    const f = document.querySelector("#see-it-running .showcase iframe"), w = f.contentWindow, scale = f.getBoundingClientRect().width / f.offsetWidth;
+    for (const el of w.document.getElementById("main").querySelectorAll("*")) {
+      const cm = el.shadowRoot?.querySelector(".cm-content");
+      if (cm?.offsetParent) return { text: +(parseFloat(w.getComputedStyle(cm).fontSize) * scale).toFixed(1), lines: Math.floor(el.shadowRoot.querySelector(".cm-scroller").clientHeight / el.shadowRoot.querySelector(".cm-line").offsetHeight) };
+    }
+    return null;
+  });
+  check("on a phone the demo's code is big enough to read, with eight lines of it or more on show", !!read && read.text >= 8 && read.lines >= 8, JSON.stringify(read));
+  // A page pinched bigger is the reader's to move about: the app puts the page back at its top as a keyboard comes up,
+  // and took a pinch for one. (Playwright's WebKit has no pinch to make.)
+  if (browser.browserType().name() === "chromium") {
+    const hand = await browser.newContext({ ...HTTPS, viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true }), held = await hand.newPage();
+    // an iPhone's innerHeight is the part of the page on the screen, so it shrinks as the page is pinched bigger
+    await held.addInitScript(() => Object.defineProperty(window, "innerHeight", { configurable: true, get: () => Math.round(visualViewport.height) }));
+    await held.goto(BASE + "plugin.html");
+    await held.waitForFunction(() => document.body.style.getPropertyValue("--app-height"), null, { timeout: HANG });
+    const cdp = await hand.newCDPSession(held);
+    await held.evaluate(() => { window.putBack = 0; const was = window.scrollTo; window.scrollTo = function (...a) { window.putBack++; return was.apply(this, a); }; });
+    await cdp.send("Input.synthesizePinchGesture", { x: 180, y: 300, scaleFactor: 2.5, gestureSourceType: "touch" });
+    const zoomed = await held.evaluate(() => ({ scale: visualViewport.scale, top: visualViewport.offsetTop, putBack: window.putBack, app: document.body.style.getPropertyValue("--app-height"), page: Math.round(visualViewport.height * visualViewport.scale) }));
+    check("a page pinched bigger on a phone stays where the fingers leave it", zoomed.scale > 1.5 && zoomed.top > 0 && zoomed.putBack === 0 && zoomed.app === `${zoomed.page}px`, JSON.stringify(zoomed));
+    await hand.close();
+  }
   check("no uncaught errors from the home page's demo on a phone", errors.length === 0, errors.slice(0, 3).join(" | "));
   await ctx.close();
 };
@@ -5133,7 +5160,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         const wide = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
         wide.setDefaultTimeout(HANG);
         await wide.goto(BASE + "index.html");
-        await wide.waitForFunction(() => { document.querySelector("#see-it-running .showcase")?.scrollIntoView({ block: "center" }); return document.querySelector("#see-it-running .showcase iframe")?.contentWindow?.document.getElementById("statusbar")?.textContent.trim().startsWith("running"); }, null, { timeout: HANG }).catch(timedOut);
+        await wide.waitForFunction(() => { document.querySelector("#see-it-running .showcase")?.scrollIntoView({ block: "center" }); return document.querySelector("#see-it-running .showcase iframe")?.contentWindow?.document.getElementById("status-engine")?.textContent.trim().startsWith("running"); }, null, { timeout: HANG }).catch(timedOut);
         const shown = await wide.evaluate(() => {
           const w = document.querySelector("#see-it-running .showcase iframe")?.contentWindow;
           let code = null;
@@ -5145,7 +5172,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         // picture, its own data-view the view it opens on, was counted among its view buttons and pressed with Sound on)
         await wide.click('#see-it-running .showcase-views [data-view="processes"]');
         await wide.click("#see-it-running .showcase-sound");
-        const kept = await wide.waitForFunction(() => { try { const w = document.querySelector("#see-it-running .showcase iframe")?.contentWindow, pane = w?.document.getElementById("insight-pane"), r = pane?.shadowRoot ?? pane; return w && w.spAudioContext && w.document.getElementById("statusbar")?.textContent.trim().startsWith("running") ? r?.querySelector("[data-view].active")?.dataset.view ?? false : false; } catch { return false; } }, null, { timeout: HANG }).then((h) => h.jsonValue(), (e) => { timedOut(e); return null; });
+        const kept = await wide.waitForFunction(() => { try { const w = document.querySelector("#see-it-running .showcase iframe")?.contentWindow, pane = w?.document.getElementById("insight-pane"), r = pane?.shadowRoot ?? pane; return w && w.spAudioContext && w.document.getElementById("status-engine")?.textContent.trim().startsWith("running") ? r?.querySelector("[data-view].active")?.dataset.view ?? false : false; } catch { return false; } }, null, { timeout: HANG }).then((h) => h.jsonValue(), (e) => { timedOut(e); return null; });
         const host = await wide.evaluate(() => { const h = document.querySelector("#see-it-running .showcase"); return { pressed: h.getAttribute("aria-pressed"), active: h.classList.contains("active") }; });
         check("a view chosen, Sound on starts the piece out loud in that view; the picture is not one of its own view buttons", kept === "processes" && host.pressed == null && !host.active, JSON.stringify({ view: kept, ...host }));
         await wide.click("#see-it-running .showcase-sound").catch(() => {});
@@ -5460,7 +5487,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         const phone = await browser.newPage({ ...HTTPS, viewport: { width: 393, height: 659 } });
         phone.setDefaultTimeout(HANG);
         await phone.goto(BASE + "plugin.html");
-        await phone.waitForFunction(() => document.querySelector(".showcase iframe")?.contentWindow?.document.getElementById("statusbar")?.textContent.trim().startsWith("running"));
+        await phone.waitForFunction(() => document.querySelector(".showcase iframe")?.contentWindow?.document.getElementById("status-engine")?.textContent.trim().startsWith("running"));
         const opening = await phone.evaluate(() => ({ scrolled: Math.round(document.getElementById("info-body").scrollTop + document.scrollingElement.scrollTop), focus: document.activeElement?.tagName }));
         check("a phone opening the plugin page stays at its top as the showcase starts, and the showcase takes no focus", opening.scrolled === 0 && opening.focus !== "IFRAME", JSON.stringify(opening));
         await phone.close();
@@ -5478,7 +5505,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           localStorage.setItem("sp-theme-vars", JSON.stringify({ ...kept, vars: [...kept.vars, ["--editor-font-size", "31px"]] }));
         });
         await stale.goto(BASE + "plugin.html");
-        await stale.waitForFunction(() => document.querySelector(".showcase iframe")?.contentWindow?.document.getElementById("statusbar")?.textContent.trim().startsWith("running"));
+        await stale.waitForFunction(() => document.querySelector(".showcase iframe")?.contentWindow?.document.getElementById("status-engine")?.textContent.trim().startsWith("running"));
         const sized = await stale.evaluate(() => {
           const w = document.querySelector(".showcase iframe").contentWindow;
           let code = null;
@@ -5506,10 +5533,10 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           const pane = w.document.getElementById("insight-pane"), root = pane?.shadowRoot ?? pane;
           let code = null;
           for (const el of w.document.getElementById("main")?.querySelectorAll("*") ?? []) { const cm = el.shadowRoot?.querySelector(".cm-content"); if (cm?.offsetParent) { code = cm.textContent.slice(0, 18); break; } }
-          return { running: w.document.getElementById("statusbar").textContent.trim().startsWith("running"), loops: Number((root?.textContent.match(/Live loops\s*(\d+)/) ?? [])[1] ?? 0), code, pane: w.document.body.dataset.drawer, view: root?.querySelector("[data-view].active")?.dataset.view ?? null,
+          return { running: w.document.getElementById("status-engine").textContent.trim().startsWith("running"), loops: Number((root?.textContent.match(/Live loops\s*(\d+)/) ?? [])[1] ?? 0), code, pane: w.document.body.dataset.drawer, view: root?.querySelector("[data-view].active")?.dataset.view ?? null,
             silent: !w.spAudioContext, own: !!w.spAudioContext && w.spAudioContext === w.frameElement.showcase.audio };
         });
-        const playing = (extra = "true") => show.waitForFunction((cond) => { const w = document.querySelector(".showcase iframe")?.contentWindow, bar = w?.document.getElementById("statusbar"); return !!bar && bar.textContent.trim().startsWith("running") && new Function("w", `return ${cond}`)(w); }, extra, { timeout: HANG }).catch(timedOut);
+        const playing = (extra = "true") => show.waitForFunction((cond) => { const w = document.querySelector(".showcase iframe")?.contentWindow, bar = w?.document.getElementById("status-engine"); return !!bar && bar.textContent.trim().startsWith("running") && new Function("w", `return ${cond}`)(w); }, extra, { timeout: HANG }).catch(timedOut);
         // The tree is drawn only while it can be seen (ui/shown.js), and it is at the frame's foot, which can be under the
         // first screen: the frame kept in view while it starts (the page puts itself back at its top as it opens)
         await playing("(() => { document.querySelector('.showcase').scrollIntoView({ block: 'center', behavior: 'instant' }); const p = w.document.getElementById('insight-pane'); return Number((((p && p.shadowRoot) || p || {}).textContent || '').match(/Live loops\\s*(\\d+)/)?.[1] ?? 0) === 3; })()");   // running, and its three loops in the tree
@@ -5629,7 +5656,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         for (load = 1; load <= 5 && refusedAt == null && crashedAt == null; load++) {
           const came = await again.reload({ waitUntil: "load", timeout: HANG }).then(() => true, (e) => { cameNot = `load ${load} did not come: ${String(e?.message ?? e).split("\n")[0].slice(0, 160)}`; return false; });
           const ranOrRefused = came && crashedAt == null && await again.waitForFunction(() => {
-            try { const w = document.querySelector(".showcase iframe")?.contentWindow; return /Out of memory|BootError/.test(w?.document.body?.innerText ?? "") || !!w?.document.getElementById("statusbar")?.textContent.trim().startsWith("running"); } catch { return false; }
+            try { const w = document.querySelector(".showcase iframe")?.contentWindow; return /Out of memory|BootError/.test(w?.document.body?.innerText ?? "") || !!w?.document.getElementById("status-engine")?.textContent.trim().startsWith("running"); } catch { return false; }
           }, null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
           held.push(webProcessMB(engine));
           if (crashedAt != null) break;
