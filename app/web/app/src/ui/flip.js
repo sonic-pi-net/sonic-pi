@@ -146,7 +146,9 @@ export function createFlip(track, { levels, card, title, onChange = null, onJump
   new ResizeObserver(() => requestAnimationFrame(() => {
     if (!resized()) return;
     width = track.clientWidth;
-    if (on()) { const i = at < 0 ? 0 : at; at = -1; place(keys[i], false); }
+    // Its first width: the page may have gone to a card already (a window opened at an example), so the one at the
+    // front is the one there now, not the first
+    if (on()) { const i = at < 0 ? front() : at; at = -1; place(keys[i], false); }
   })).observe(track);
 
   return {

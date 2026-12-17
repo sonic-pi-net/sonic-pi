@@ -5887,6 +5887,45 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       }
 
       {
+        // A plugin's window opened again at an example (place.js) stays at it. The column's first width comes to it
+        // from its ResizeObserver (flip.js), before or after the page has gone to the example, as the browser has it.
+        // After, the column turned back to the first example (6.0.0 and 6.1.0; 11 of 24 opened so in WebKit, 17 Dec
+        // 2026). That order is made here: what the column's observer says is held until the example is at the top.
+        const ectx = await browser.newContext({ ...HTTPS, viewport: { width: 1400, height: 900 } });
+        ectx.setDefaultTimeout(HANG);
+        await asPlugin(ectx, "examples.html#example-snarefill");
+        await ectx.addInitScript(() => {
+          const Real = window.ResizeObserver, held = [];
+          window.__held = held;
+          window.__holding = true;
+          window.ResizeObserver = class extends Real {
+            constructor(fn) {
+              super((entries, ro) => {
+                if (window.__holding && entries.some((e) => e.target.matches(".qs-levels.flip"))) held.push(() => fn(entries, ro));
+                else fn(entries, ro);
+              });
+            }
+          };
+          // whether the example is at the column's top, the page shown
+          window.__there = () => {
+            const c = document.getElementById("example-snarefill"), t = c?.closest(".qs-levels.flip");
+            return !!t && document.body.classList.contains("info-open") && !document.documentElement.classList.contains("returning")
+              && Math.abs(c.getBoundingClientRect().top - t.getBoundingClientRect().top - parseFloat(getComputedStyle(t).paddingTop)) < 4;
+          };
+        });
+        const ep = await ectx.newPage();
+        await ep.goto(BASE + "code.html");
+        const opened = { came: await ep.waitForFunction(() => window.__there()).then(() => true, (e) => { timedOut(e); return false; }) };
+        opened.told = await ep.evaluate(() => { window.__holding = false; const n = window.__held.length; for (const tell of window.__held.splice(0)) tell(); return n; });
+        await twoFrames(ep);   // the column is placed in the frame after it is told its width
+        await twoFrames(ep);
+        Object.assign(opened, await ep.evaluate(() => ({ stays: window.__there(), front: document.querySelector(".qs-levels.flip .qs-card.flip-front")?.id ?? null })));
+        check("in the plugin, a window opened again at an example stays at it when the column is told its width late",
+          opened.came && opened.told > 0 && opened.stays && opened.front === "example-snarefill", JSON.stringify(opened));
+        await ectx.close();
+      }
+
+      {
         // An example picked from the list (code.html#examples at 1440 x 900, where the column flips): the list lights
         // the picked example and stays on it while the column glides there (flip.js). It lit the pick, then the card
         // the glide started from, then each card it passed, then the pick again (Sam, 12 Dec).
