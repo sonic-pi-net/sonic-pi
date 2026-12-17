@@ -3861,7 +3861,16 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     const toNewLine = () => page.waitForFunction(() => document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body").lastElementChild !== window.__lastToLine, null, { timeout: HANG })
       .then(() => true, (e) => { timedOut(e); return false; });
     await page.mouse.move(toLog.x, toLog.y);
-    await page.mouse.wheel(0, -300);
+    // WebKit drops a wheel's scroll when the log has just drawn a line, its end set by logs.js in the same frame: the
+    // page hears the wheel, and nothing moves (17 December 2026). So the wheel is turned until the log has left its
+    // end, as a person would: the log draws nothing for a second after a wheel it hears, so the next turn is not lost
+    for (let i = 0; i < 6; i++) {
+      await page.evaluate(() => { window.__wheeled = false; document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body").addEventListener("wheel", () => { window.__wheeled = true; }, { once: true, passive: true }); });
+      await page.mouse.wheel(0, -300);
+      await page.waitForFunction(() => window.__wheeled, null, { timeout: HANG }).catch(timedOut);
+      await twoFrames(page);
+      if (!(await oscTails())[0].atEnd) break;
+    }
     await page.waitForFunction(() => { const b = document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body"); return b.scrollTop + b.clientHeight < b.scrollHeight - 4; }, null, { timeout: HANG }).catch(timedOut);
     await lastToLine();
     const tailBack = (await oscTails())[0];
