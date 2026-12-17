@@ -467,7 +467,6 @@ export function createCard(o) {
     const stand = (shrunk, height = null) => {
       art.classList.toggle("qs-shrunk", shrunk);
       body.style.maxHeight = shrunk ? "" : `${height ?? body.scrollHeight}px`;
-      art.classList.toggle("qs-more", shrunk || (height != null && height < body.scrollHeight - 1));   // more code than shows: the footer's shadow says so
       b.setAttribute("aria-expanded", String(!shrunk));
       b.title = shrunk ? SIZE_LABELS.grow : SIZE_LABELS.shrink;
       b.setAttribute("aria-label", b.title);
@@ -477,7 +476,7 @@ export function createCard(o) {
       const size = sizeOf(code, dragged ? "grown" : kept);
       art.classList.toggle("qs-long", size.long);
       b.hidden = !size.long;
-      if (!size.long) { art.classList.remove("qs-shrunk", "qs-more"); body.style.maxHeight = ""; return; }
+      if (!size.long) { art.classList.remove("qs-shrunk"); body.style.maxHeight = ""; return; }
       stand(size.shrunk, dragged ? Number(dragged[1]) : null);
     };
     // a press toggles; a drag of more than a few px sizes the code to the pointer, between a few lines and all of it
