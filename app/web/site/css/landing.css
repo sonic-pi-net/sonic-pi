@@ -1220,7 +1220,11 @@ iframe {
 /* the plugin page's roles and history (plugin.html .plugin-roles, #history) */
 /* what the plugin is on a track: four ways at once, a box each, an icon in the accent over its name and a line */
 .plugin-roles {
+  container: roles / inline-size;
   margin: 2.6em 0 0;
+}
+.plugin-roles > p {
+  margin: 0.5em 0 0;
 }
 #plugin .plugin-roles h2 {   /* the #id: site.css sets every heading in a header's article */
   margin: 0;
@@ -1261,7 +1265,7 @@ iframe {
   line-height: 1.45;
   color: var(--softForeground);
 }
-@media (max-width: 760px) {
+@container roles (max-width: 760px) {   /* the section's width, not the window's: a tablet has the page's list beside it */
   .plugin-roles ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 }
 /* the history: the major releases on a line, a dot at each, the plugin's in the accent colour. Each item draws the

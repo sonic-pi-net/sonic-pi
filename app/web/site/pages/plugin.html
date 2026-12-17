@@ -11,7 +11,7 @@
               <a class="button medium plugin-buy" href="{{checkout}}">Buy Sonic Pi Plugin<span class="plugin-price">{{price}}</span></a>
             </div>
           </div>
-          <p class="plugin-top-facts">For Ableton&nbsp;Live, Logic&nbsp;Pro, GarageBand, REAPER and other DAWs.</p>
+          <p class="plugin-top-facts">For Ableton&nbsp;Live, Logic&nbsp;Pro, GarageBand, REAPER and other DAWs.<br>Runs on macOS&nbsp;{{plugin-macos}} or later and Windows&nbsp;10 or&nbsp;11.</p>
           <!-- what it loads in and runs on, at a glance, under the button that buys it and the DAWs it is for: a chip for each format, holding the systems it comes for -->
           <ul class="plugin-formats" aria-label="Formats and systems">
             <li title="VST3 for macOS and Windows"><span class="fmt">VST3</span><span class="oses">{{icon brand-apple}}{{icon brand-windows}}<span class="sr-only">for macOS and Windows</span></span></li>
@@ -30,14 +30,15 @@
             <button type="button" data-view="timeline" title="Switch to events on a timeline" aria-pressed="false">Timeline</button>
             <button type="button" data-view="roll" title="Switch to notes on a piano roll" aria-pressed="false">Piano roll</button>
           </div>
-          <figcaption>Sonic Pi running Code Trap by Sam Aaron. Try the different views, and click the preview to turn its sound on and off.</figcaption>
+          <figcaption>Sonic Pi running Code Trap by Sam Aaron. Try the different views, and click the preview to toggle the sound.</figcaption>
         </figure>
-        <!-- what the plugin is on a track, four ways at once. It loads as an instrument; its FX work on the audio sent into it -->
+        <!-- what the plugin does on a track, and the synth inside it. It loads as an instrument; its FX work on the audio sent into it -->
         <section class="plugin-roles" aria-labelledby="plugin-roles-title">
           <h2 id="plugin-roles-title">Instrument, FX and MIDI in one plugin</h2>
+          <p>The full power of Sonic Pi, running natively and tightly integrated into your DAW's audio callbacks.</p>
           <ul>
-            <li>{{icon piano}}<strong>Instrument</strong><span>Over 60 synths, and any sample you drag in from your DAW.</span></li>
-            <li>{{icon wave-sine}}<strong>FX</strong><span>40 FX to live code over your track's own audio.</span></li>
+            <li><img class="tb-icon" src="data/supersonic-logo.png" alt="" width="64" height="64"><strong>SuperSonic</strong><span>Powered by SuperSonic - SuperCollider's powerful scsynth DSP engine running natively inside your DAW.</span></li>
+            <li>{{icon piano}}<strong>Instrument &amp; FX</strong><span>Over 60 synths, and any sample you drag in from your DAW. 40 FX to live code over your track's own audio.</span></li>
             <li>{{icon login-2}}<strong>MIDI in</strong><span>Play your code from your keyboard and your clips.</span></li>
             <li>{{icon logout-2}}<strong>MIDI out</strong><span>Send MIDI to any other instrument in your session.</span></li>
           </ul>
@@ -299,7 +300,7 @@ end</code></pre></div></div>
     end
   end
 end</code></pre>
-          <p class="sp-ways-about">A random riff. Turn the seed for another one.</p>
+          <p class="sp-ways-about">A random riff. Change the seed to switch to a different 16 note riff. The code always produces the same sounds.</p>
           <pre class="sp-card" data-title="Drum break"><code>use_bpm 137
 
 live_loop :break do
@@ -390,7 +391,7 @@ end</code></pre>
         <header>
           <div class="plugin-logo" aria-hidden="true">{{logo}}</div>
           <h2 class="sec-title">Add a new dimension to your DAW for only {{price}}</h2>
-          <p>A licence for Sonic Pi Plugin on macOS (VST3 and AU) and Windows (VST3). Includes free updates for the lifetime of Sonic Pi 6 and access to the Plugin Lounge forum. No expiry and no internet connection required.</p>
+          <p>A licence for Sonic Pi Plugin on macOS {{plugin-macos}} or later (VST3 and AU) and Windows&nbsp;10 or&nbsp;11 (VST3). Includes free updates for the lifetime of Sonic Pi 6 and access to the Plugin Lounge forum. No expiry and no internet connection required.</p>
         </header>
         <div class="hero-launch">
           <!-- the checkout is Polar's (the seller of record): the button goes to it, and a buyer comes back to plugin-thanks.html -->
