@@ -2,7 +2,7 @@
   "name": "sonic-pi-web",
   "version": "6.0.0",
   "private": true,
-  "supersonicVersion": "0.106.2",
+  "supersonicVersion": "0.106.3",
   "type": "module",
   "description": "Sonic Pi on mruby and SuperSonic, in the browser; judged against Sonic Pi's own runtime",
   "scripts": {
