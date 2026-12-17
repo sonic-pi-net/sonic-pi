@@ -761,6 +761,7 @@ public:
     // state, which the host gives after this, is taken as it is.
     tresult PLUGIN_API initialize (FUnknown*) override
     {
+        sp_log_enable ("VST3");   // as the Sonic Pi does: a project can load this first
         const std::lock_guard<std::mutex> lock (sAllMutex);
         uint16_t sent = 0;
         for (const OutletProcessor* other : sAll)
@@ -799,7 +800,9 @@ public:
     {
         return index == 0 && getBusCount (type, dir) == 1 ? kResultOk : kInvalidArgument;
     }
-    tresult PLUGIN_API setActive (TBool) override { return kResultOk; }
+    // While the host is not processing it, it is sent none of the Sonic Pis' MIDI, until its next process
+    // (clockwork_embed.h, MIDI outlets).
+    tresult PLUGIN_API setActive (TBool state) override { if (!state) clockwork_midi_outlet_idle (mOutlet); return kResultOk; }
 
     // The state a host keeps in its project: "SPMO", a version, the channels as bits, low byte first, and whether
     // the window's list is shown.
@@ -835,7 +838,9 @@ public:
     }
     tresult PLUGIN_API canProcessSampleSize (int32 size) override { return size == kSample32 ? kResultTrue : kResultFalse; }
     uint32 PLUGIN_API getLatencySamples () override { return 0; }
-    uint32 PLUGIN_API getTailSamples () override { return 0; }
+    // It is sent its MIDI by the Sonic Pis and not by the host, to which it is an instrument with no input and a
+    // silent output. A host may stop processing one of those once its tail has passed, so its tail has no end.
+    uint32 PLUGIN_API getTailSamples () override { return kInfiniteTail; }
     // The outlet is made the first time the host says its rate, and joins its clock again when the rate changes.
     tresult PLUGIN_API setupProcessing (ProcessSetup& setup) override
     {
@@ -848,7 +853,8 @@ public:
         clockwork_midi_outlet_watch (mOutlet, mWatched.load (std::memory_order_relaxed) ? 1 : 0);
         return kResultOk;
     }
-    tresult PLUGIN_API setProcessing (TBool) override { return kResultOk; }
+    // the host's UI thread or its audio thread
+    tresult PLUGIN_API setProcessing (TBool state) override { if (!state) clockwork_midi_outlet_idle (mOutlet); return kResultOk; }
 
     tresult PLUGIN_API process (ProcessData& data) override
     {

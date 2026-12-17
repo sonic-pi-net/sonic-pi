@@ -263,6 +263,7 @@ int main (int argc, char** argv)
     Change off3 (3, 0.0);
     render (o, &off3, silent);
     check (channels (o) == 0x0210, "channels the host turns on and off with a buffer are taken");
+    check (o.processor->getTailSamples () == kInfiniteTail, "an endless tail, so a host that stops plugins it takes to be idle goes on rendering it");
     ProcessSetup faster { kRealtime, kSample32, 512, 96000.0 };
     o.processor->setProcessing (false);
     check (o.processor->setupProcessing (faster) == kResultOk, "takes a new rate");

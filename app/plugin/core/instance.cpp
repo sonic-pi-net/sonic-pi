@@ -249,13 +249,16 @@ public:
     }
     uint32_t midiOut(ClockworkEmbedMidi* events, uint32_t capacity) { return clockwork_embed_midi_out(m_embed, events, capacity); }
 #ifdef SP_MIDI_OUTLETS
-    // How many copies of this engine's MIDI sends Clockwork's MIDI outlets have lost, each because the outlet held
-    // too many (clockwork_embed.h, "MIDI outlets"). The engine makes the copies: the instance hands an outlet nothing.
-    uint64_t outletsDropped() const
+    // What has become of the copies of this engine's MIDI sends for Clockwork's MIDI outlets (clockwork_embed.h,
+    // "MIDI outlets"): how many were lost because an outlet held too many, how many an outlet missed because the
+    // host was not rendering it, and how many outlets that is so of. The engine makes the copies: the instance
+    // hands an outlet nothing. All 0 when there is no engine.
+    ClockworkEmbedMidiStats midiStats() const
     {
         ClockworkEmbedMidiStats stats{};
         stats.struct_bytes = sizeof stats;
-        return m_embed && clockwork_embed_midi_stats(m_embed, &stats) == CLOCKWORK_OK ? stats.outlet_dropped : 0;
+        if (m_embed) clockwork_embed_midi_stats(m_embed, &stats);
+        return stats;
     }
 #endif
 
@@ -519,7 +522,9 @@ struct SpInstance final : AssetLoader
     std::atomic<bool> alignBars{ true };     // the instance's beat follows its host's, and not its tempo alone
     std::atomic<bool> hostSaid{ false };     // a host has said its transport, and the runtime has taken it
 #ifdef SP_MIDI_OUTLETS
-    uint64_t outletsDropped = 0;   // the engine's count as logOutletsDropped last showed it
+    uint64_t outletsDropped = 0;   // the engine's count as logOutlets last showed it
+    uint64_t outletsMissed = 0;    // the engine's count as logOutlets last read it
+    bool outletIdle = false;       // logOutlets has said that an outlet is not running, and not yet that it is again
 #endif
     std::atomic<double> ahead{ AHEAD_LEAST };    // the schedule-ahead time the runtime has (setSchedAhead)
     std::atomic<bool> transportGiven{ false };   // sp_instance_transport has been called (the audio thread sets it)
@@ -728,11 +733,27 @@ struct SpInstance final : AssetLoader
     }
 
 #ifdef SP_MIDI_OUTLETS
-    // Shows the player how many of this instance's MIDI messages the MIDI outlets of its host lost because one held
-    // too many: the drops since the last error. Engine::afterReplies calls it.
-    void logOutletsDropped()
+    // What the MIDI outlets of its host did with this instance's MIDI. Engine::afterReplies calls it.
+    //
+    // One the host is not rendering misses what it is sent, which is the host's or the player's doing and no fault
+    // of the program's: a line in the log when it first misses a message, and another when no outlet is idle.
+    // Messages lost because an outlet held too many are an error the player is shown: the drops since the last.
+    void logOutlets()
     {
-        const uint64_t dropped = engine.outletsDropped();
+        const ClockworkEmbedMidiStats stats = engine.midiStats();
+        if (!outletIdle && stats.outlet_missed > outletsMissed)
+        {
+            outletIdle = true;
+            log("Sonic Pi Tap isn't running in your DAW, so it isn't sending MIDI. Check it's switched on.");
+        }
+        else if (outletIdle && stats.outlets_idle == 0)
+        {
+            outletIdle = false;
+            log("Sonic Pi Tap is running again.");
+        }
+        outletsMissed = stats.outlet_missed;
+
+        const uint64_t dropped = stats.outlet_dropped;
         if (dropped <= outletsDropped) return;
         const uint64_t more = dropped - outletsDropped;
         outletsDropped = dropped;
@@ -842,7 +863,7 @@ struct SpInstance final : AssetLoader
             logSendsDropped();
             logMidiDropped();
 #ifdef SP_MIDI_OUTLETS
-            logOutletsDropped();
+            logOutlets();
 #endif
             logStalls();
         });

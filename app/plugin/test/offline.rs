@@ -2656,6 +2656,47 @@ mod outlets {
         assert!(sent[3].is_empty(), "the other group's outlet: {:?}", sent[3]);
     }
 
+    /// A host can stop rendering an outlet and go on rendering the Sonic Pi. What is sent then goes out of the Sonic
+    /// Pi alone: it logs that once, and shows no error, however much it sends. Rendered again, the outlet ends the
+    /// note it left sounding, sends nothing from before, and sends what comes after on the Sonic Pi's frames.
+    #[test]
+    fn an_outlet_the_host_stops_rendering_misses_what_is_sent_and_is_itself_again_when_it_is_rendered() {
+        let logged = |heard: &Heard| -> Vec<String> {
+            heard.0.lock().unwrap().iter()
+                .filter(|(kind, _)| *kind == sonic_pi_plugin::instance::SAYS_LOG)
+                .map(|(_, line)| String::from_utf8_lossy(line).into_owned())
+                .filter(|line| line.contains("Sonic Pi Tap"))
+                .collect()
+        };
+        let mut rig = Rig::new(&[3], false);
+        let heard = listening(&rig.pi);
+        // a held note, and 200 messages a second: at 120 beats a minute a loop of 0.02 beats is 0.01 s
+        rig.pi.run("midi_note_on 50, 100, channel: 3\nlive_loop :l do\n  midi 60, sustain: 0.01, channel: 3\n  sleep 0.02\nend\n");
+        let (_, from_outlet) = rig.render(seconds(0.5));
+        assert!(bytes(&from_outlet).contains(&vec![0x92, 50, 100]), "the held note comes out: {from_outlet:?}");
+        assert!(logged(&heard).is_empty(), "{:?}", logged(&heard));
+
+        let alone = rig.set.render(&[Pi(&rig.pi)], seconds(8.0)).remove(0);
+        assert!(alone.len() > 1500, "the Sonic Pi sends more than an outlet holds: {}", alone.len());
+        let counts = rig.outlet.counts();
+        assert_eq!(counts.dropped, 0);
+        assert!(counts.missed > 1024, "missed: {}", counts.missed);
+        let shown: Vec<String> = errors(&heard).into_iter().filter(|e| e.contains("Sonic Pi Tap")).collect();
+        assert!(shown.is_empty(), "no error: {shown:?}");
+        const STOPPED: &str = "Sonic Pi Tap isn't running in your DAW, so it isn't sending MIDI. Check it's switched on.";
+        assert_eq!(logged(&heard), [STOPPED]);
+
+        let (from_pi, from_outlet) = rig.render(seconds(1.0));
+        deaf(&rig.pi);
+        assert_eq!(from_outlet[0].1, [0x82, 50, 0], "the held note ends first");
+        let first = from_outlet.iter().position(|(_, b)| b[0] == 0x92).expect("a note after it");
+        assert!(first <= 3, "and no burst of what it missed: {:?}", &from_outlet[..first]);
+        let since: Sent = from_pi.into_iter().filter(|(f, _)| *f >= from_outlet[first].0).collect();
+        assert!(since.len() > 150, "{} messages since", since.len());
+        assert_eq!(from_outlet[first..], since[..], "from there it sends what the Sonic Pi sends, on the same frames");
+        assert_eq!(logged(&heard), [STOPPED, "Sonic Pi Tap is running again."]);
+    }
+
     /// An outlet holds 1024 messages. A program that sends more than that at once loses the rest: the outlet counts
     /// them, and the Sonic Pi shows an error that gives how many.
     #[test]

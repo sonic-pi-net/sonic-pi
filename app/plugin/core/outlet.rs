@@ -13,13 +13,14 @@ pub struct RawOutlet {
     _private: [u8; 0],
 }
 
-/// `ClockworkMidiOutletCounts`: the messages that came out after their time, and the ones lost because the outlet
-/// held too many.
+/// `ClockworkMidiOutletCounts`: the messages that came out after their time, the ones lost because the outlet held
+/// too many, and the ones it missed while the host was not rendering it.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Counts {
     pub late: u64,
     pub dropped: u64,
+    pub missed: u64,
 }
 
 // `Midi` is laid out as ClockworkEmbedMidi is: a frame, three bytes, a length.
