@@ -4047,6 +4047,8 @@ window.sonicPi = { editor, workspace, keyboard: codeKeyboard, api, theme, get se
   // how many line flashes wait for their moment (flashLine): a stopped run's go on lighting lines until they have
   // all come, so a check of what a new run lights waits for none to be waiting first
   get flashesWaiting() { return flashes.size; },
+  // a row in the cue pane, as a program's cue adds one: the browser checks fill the pane with it (logScrollChecks)
+  addCue: (path, data) => addCue(path, data),
   // whether the log and the cues each follow their newest line (line-window.js): a pane the player scrolled back holds
   // where it was left, which a check reads here rather than waiting to see whether it moves. And how many lines each
   // remembers, of which WINDOW are in the page: a check of the older lines coming in waits for there to be some

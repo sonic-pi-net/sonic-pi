@@ -149,37 +149,15 @@ const settled = (pg) => pg.evaluate(async () => {
     await Promise.all(now.map((a) => a.finished.catch(() => {})));
   }
 });
-// The log and the cues as lines arrive (line-window.js draw), watched until each has had `rows` new rows put in: the rows
-// put into each, those put in again (a row already shown, taken out and put back: the browser lays every row it holds
-// out again for that), and those taken out. Each line should go in once, as it arrives, and none already shown go back
-// in: a window redrawn whole for every line was about 1,500 rows a second on a phone as a busy program played. A watch
-// that reaches HANG says so in `hung`.
-const paneWatch = (pg, rows) => pg.evaluate(({ rows, hang }) => new Promise((resolve) => {
-  const out = {}, watchers = [];
-  const finish = (hung) => { clearTimeout(guard); for (const mo of watchers) mo.disconnect(); resolve(hung ? { ...out, hung } : out); };
-  const guard = setTimeout(() => finish(true), hang);
-  for (const sel of ["#log", "#cues"]) {
-    const root = document.querySelector(sel).shadowRoot, seen = new WeakSet(), r = { added: 0, again: 0, removed: 0 };
-    for (const n of root.querySelectorAll(".shadow-pane > *")) seen.add(n);
-    const mo = new MutationObserver((list) => {
-      for (const m of list) {
-        for (const n of m.addedNodes) if (n.nodeType === 1) { if (seen.has(n)) r.again++; else { seen.add(n); r.added++; } }
-        for (const n of m.removedNodes) if (n.nodeType === 1) r.removed++;
-      }
-      if (Object.values(out).every((o) => o.added >= rows)) finish(false);
-    });
-    mo.observe(root, { childList: true, subtree: true });
-    out[sel] = r;
-    watchers.push(mo);
-  }
-}), { rows, hang: HANG });
-// the cues pane's window as the numbers its /cue/fill rows carry (a program cueing :fill with its tick), top to bottom,
-// how many rows it holds, the number at the top of what can be seen, and whether it is scrolled to its end
+// The cue pane's window: the numbers its /cue/fill rows carry (logScrollChecks adds them with sonicPi.addCue), top to
+// bottom; how many rows it holds; `seen`, the first row whose top edge is in view, and `seenAt`, how far that edge is
+// below the pane's top in px; and whether the pane is scrolled to its end
 const cueWindow = (pg) => pg.evaluate(() => {
   const box = document.querySelector("#cues"), rows = [...box.shadowRoot.querySelectorAll(".cue-row")], top = box.getBoundingClientRect().top;
   const n = (r) => +(r.textContent.match(/\/cue\/fill\[(\d+)\]$/)?.[1] ?? NaN);
-  return { ns: rows.map(n).filter((x) => !Number.isNaN(x)), rows: rows.length, seen: rows.filter((r) => r.querySelector(".cue-path").getBoundingClientRect().bottom > top + 1).map(n).find((x) => !Number.isNaN(x)),   // a row lays out as its cells (style.css)
-    atEnd: box.scrollHeight - box.scrollTop - box.clientHeight < 40 };
+  const first = rows.find((r) => !Number.isNaN(n(r)) && r.querySelector(".cue-path").getBoundingClientRect().top >= top - 0.5);
+  return { ns: rows.map(n).filter((x) => !Number.isNaN(x)), rows: rows.length, seen: first ? n(first) : null,
+    seenAt: first ? Math.round((first.querySelector(".cue-path").getBoundingClientRect().top - top) * 10) / 10 : null, atEnd: box.scrollHeight - box.scrollTop - box.clientHeight < 40 };
 });
 const runsOn = (ns) => ns.length > 1 && ns.every((n, i) => !i || n === ns[i - 1] + 1);   // one by one, none missing
 // Preferences opened from the bar and its groups waited for: null once they show, else what the page was doing (the
@@ -414,7 +392,7 @@ const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
 // visit's pointer to Help, CHECK_ONLY=brand Sonic Pi's icon and name on a phone, CHECK_ONLY=scope the main scope's
 // resting out of sight and in silence, CHECK_ONLY=record Record's run of the code, CHECK_ONLY=history the plugin's History page in About,
 // CHECK_ONLY=home the home page's three cards, its demo on a phone and the headline's place on every page, CHECK_ONLY=learn the Learn page's ways in, CHECK_ONLY=prefs the preferences' tabs, CHECK_ONLY=height a phone's page when Safari has
-// its height wrong, CHECK_ONLY=growth counts DOM elements after filling the six logs, CHECK_ONLY=logs scrolls a log back and to its end, and CHECK_ONLY=layout runs the layout
+// its height wrong, CHECK_ONLY=growth counts DOM elements after filling the six logs, CHECK_ONLY=logs scrolls the logs and the cues back and to their end, and CHECK_ONLY=layout runs the layout
 // checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide window's), without the rest of the
 // run.
 const ONLY = process.env.CHECK_ONLY ?? "";
@@ -2254,6 +2232,87 @@ const logScrollChecks = async (browser) => {
   const following = await read();
   check("scrolled back to its end, the log shows the lines added meanwhile and follows the next 5",
     end.atEnd && end.newest === held && following.atEnd && following.newest === more, JSON.stringify({ end, following }));
+  // The cue pane (main.js addCue, line-window.js), on the same clock. sonicPi.addCue() adds the cues: "/cue/fill" with
+  // its number as the data, which cueWindow reads. scrollTo() works as __log.scrollTo does, on #cues.
+  await pg.evaluate(() => {
+    const box = document.querySelector("#cues");
+    let n = 0;
+    window.__cues = {
+      add: (count) => { for (let i = 0; i < count; i++) window.sonicPi.addCue("/cue/fill", `[${++n}]`); return n; },
+      // count the rows put into the pane from here on, and the rows put in again (taken out and put back)
+      watch: () => {
+        const root = box.shadowRoot, seen = new WeakSet(root.querySelectorAll(".shadow-pane > *")), r = (window.__cueRows = { added: 0, again: 0 });
+        new MutationObserver((list) => { for (const m of list) for (const x of m.addedNodes) if (x.nodeType === 1) { if (seen.has(x)) r.again++; else { seen.add(x); r.added++; } } })
+          .observe(root, { childList: true, subtree: true });
+      },
+      scrollTo: (top, wheel) => new Promise((done) => {
+        box.addEventListener("scroll", () => done(), { once: true });
+        if (wheel) box.dispatchEvent(new WheelEvent("wheel", { deltaY: top === "end" ? 1000 : -1000, bubbles: true }));
+        box.scrollTop = top === "end" ? box.scrollHeight : top;
+      }),
+      offEnd: () => Math.round(box.scrollHeight - box.scrollTop - box.clientHeight),
+    };
+  });
+  const cues = async (count) => { const n = await pg.evaluate((c) => window.__cues.add(c), count); await pg.clock.runFor(50); return n; };   // main.js paintPanes draws on the next frame
+  const frames = () => pg.evaluate(() => window.__log.frames());
+  await cues(400);
+  await pg.evaluate(() => window.__cues.watch());
+  for (let i = 0; i < 10; i++) { await pg.evaluate(() => window.__cues.add(5)); await pg.clock.runFor(16); }   // 50 more, 5 a frame
+  await frames();
+  const filling = { ...(await pg.evaluate(() => window.__cueRows)), ...(await cueWindow(pg)) };
+  check("the cue pane puts each cue into the page once as it arrives, never puts back a row already shown, and follows its end",
+    filling.added === 50 && filling.again === 0 && runsOn(filling.ns) && filling.rows === 150 && filling.ns.at(-1) === 450 && filling.atEnd,
+    JSON.stringify({ ...filling, ns: `${filling.ns[0]}…${filling.ns.at(-1)} (${filling.ns.length})` }));
+  // scrolled back to its top at once with the wheel (a fling, or Home): older rows come in above, and the row that was
+  // at the top of the window stays at the top of the view, as far down as at scrollTop 0 (line-window.js scroll handler)
+  const cueBefore = await cueWindow(pg);
+  await pg.evaluate(() => window.__cues.scrollTo(0, true));
+  await frames();
+  const cueLeft = await cueWindow(pg);
+  await pg.clock.runFor(1100);
+  await cues(30);
+  await frames();
+  const cueHeld = await cueWindow(pg);
+  // to the top again, not by the player: the pane has let go of its end, and older rows come in again
+  await pg.evaluate(() => window.__cues.scrollTo(0, false));
+  await frames();
+  const cueOlder = await cueWindow(pg);
+  await pg.evaluate(() => window.__cues.scrollTo("end", true));
+  await frames();
+  const cueCaughtUp = await cueWindow(pg);
+  const span = (w) => `${w.ns[0]}…${w.ns.at(-1)} (${w.rows} rows, ${w.seen} at the top of the view, ${w.seenAt} px down${w.atEnd ? ", at its end" : ""})`;
+  check("scrolled back to its top, the cue pane brings older cues in above what is seen, which stays where it is, holds there as 30 cues are added, and follows again from the newest once scrolled to its end",
+    !cueLeft.atEnd && runsOn(cueLeft.ns) && cueLeft.ns[0] < cueBefore.ns[0] && cueLeft.seen === cueBefore.ns[0] && cueHeld.ns.join() === cueLeft.ns.join() && cueHeld.seenAt === cueLeft.seenAt && !cueHeld.atEnd
+      && runsOn(cueOlder.ns) && cueOlder.ns[0] < cueHeld.ns[0] && cueOlder.seen === cueHeld.ns[0] && cueOlder.seenAt === cueLeft.seenAt
+      && runsOn(cueCaughtUp.ns) && cueCaughtUp.atEnd && cueCaughtUp.rows === 150 && cueCaughtUp.ns.at(-1) === 480,
+    JSON.stringify({ before: span(cueBefore), left: span(cueLeft), held: span(cueHeld), older: span(cueOlder), caughtUp: span(cueCaughtUp) }));
+  // A wheel scroll the browser animates (WebKit on Linux, Chromium on Linux and Windows): a wheel event, then scrollTop
+  // moving up 10 px a frame, here for 30 frames with a cue added each frame. Within the second after the wheel,
+  // line-window.js draw() must not set scrollTop to the end: before 2026-11-17 it did, and the scroll stopped at its
+  // first frame. A second after, 10 more cues, and the pane is still off its end and no longer following.
+  await pg.clock.runFor(1100);
+  await cues(5);
+  await frames();
+  let stoppedAt = null;
+  await pg.evaluate(() => document.querySelector("#cues").dispatchEvent(new WheelEvent("wheel", { deltaY: -300, bubbles: true })));
+  for (let frame = 0; frame < 30 && stoppedAt === null; frame++) {
+    const expected = await pg.evaluate(() => { const box = document.querySelector("#cues"); box.scrollTop = Math.max(0, box.scrollTop - 10); return box.scrollTop; });
+    await frames();   // the scroll event, and the pane's scroll handler
+    await pg.evaluate(() => window.__cues.add(1));
+    await pg.clock.runFor(16);
+    if ((await pg.evaluate(() => document.querySelector("#cues").scrollTop)) > expected + 1) stoppedAt = frame;
+  }
+  await pg.clock.runFor(1100);
+  await cues(10);
+  await frames();
+  const animated = { stoppedAt, offEnd: await pg.evaluate(() => window.__cues.offEnd()), following: await pg.evaluate(() => window.sonicPi.panes().cues.following) };
+  check("an animated wheel scroll moves the cue pane off its end while cues are added, and the new cues do not move it back",
+    animated.stoppedAt === null && animated.offEnd >= 40 && animated.following === false, JSON.stringify(animated));
+  const cleared = await pg.evaluate(() => {
+    for (const id of ["log-clear", "cue-clear"]) document.getElementById(id).click();
+    return ["#log", "#cues"].map((s) => { const b = document.querySelector(s); return { rows: b.shadowRoot.querySelector(".shadow-pane").children.length, empty: b.hasAttribute("data-empty") }; });
+  });
+  check("Clear empties the log and the cues", cleared.every((c) => c.rows === 0 && c.empty), JSON.stringify(cleared));
   check("log scroll check: no uncaught errors on the page", errors.length === 0, errors.slice(0, 3).join(" | "));
   await ctx.close();
 };
@@ -2663,7 +2722,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (ONLY === "layout") { await layoutChecks(browser); continue; }
     if (ONLY === "panes") { await paneChecks(browser); continue; }
     if (ONLY === "growth") { await growthChecks(browser); continue; }   // DOM element count after filling the logs
-    if (ONLY === "logs") { await logScrollChecks(browser); continue; }   // a log scrolled back, then to its end
+    if (ONLY === "logs") { await logScrollChecks(browser); continue; }   // the logs and the cues scrolled back, then to their end
     if (ONLY === "docs") { await docsChecks(browser); await insertDragChecks(browser); continue; }
     if (ONLY === "cards") { await cardChecks(browser); continue; }
     if (ONLY === "server") { await lostServerChecks(browser); await partLoadedChecks(browser); continue; }
@@ -3382,119 +3441,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     check("flashed 4000 times, the editor keeps one wash a lit line, each with one fade, and holds no more Ranges than before",
       flashCost.washes > 0 && flashCost.washes === flashCost.lit && String(flashCost.fades) === "1" && flashCost.ranges[1] === flashCost.ranges[0],
       `${JSON.stringify(flashCost)} (ms: 300 changes to the page before and after, said only)`);
-    // The log and the cues as a program fills them fast (50 lines a second each, their windows full): each line goes in
-    // once as it arrives and no row already shown goes back in, the cues' window runs on one by one to its end, and it
-    // follows the end. Scrolled back by the player to its top, all the way at once from the end (a fling, or Home), and
-    // again from where that left it, a pane brings older lines in above what is seen, which stays where it is (the
-    // line that was at the top of the view still is), holds there while lines go on arriving, and follows again from
-    // the newest once scrolled back down. Cleared, both are empty. The buffer is put back as it was after.
+    // The log and cue panes scrolling as lines arrive are checked in logScrollChecks, with no program playing
     const paneCodeWas = await page.evaluate(() => window.sonicPi.editor.getCode());
-    await setCode("live_loop :fill do\n  cue :fill, tick\n  puts look\n  sleep 0.02\nend");
-    await page.click("#btn-run");
-    await page.waitForFunction(() => document.querySelector("#cues").shadowRoot.querySelectorAll(".cue-row").length >= 150, null, { timeout: HANG }).catch(timedOut);
-    const paneFilling = await paneWatch(page, 50);   // until each has had 50 new rows
-    const paneFollowing = await cueWindow(page);
-    check("the log and the cues put each line into the page once as it arrives, and never put back a row already shown",
-      !paneFilling.hung && ["#log", "#cues"].every((k) => paneFilling[k].added >= 50 && paneFilling[k].again === 0) && runsOn(paneFollowing.ns) && paneFollowing.rows === 150 && paneFollowing.atEnd,
-      JSON.stringify({ filling: paneFilling, following: { ...paneFollowing, ns: `${paneFollowing.ns[0]}…${paneFollowing.ns.at(-1)} (${paneFollowing.ns.length})` } }));
-    // Each step waits for what it looks at: the pane's rows as cueWindow reads them (its first and last numbers, and
-    // whether it is at its end), and lines arriving counted by the log, which follows its newest line all the while:
-    // its newest is the loop's `puts look`, its count of times round, and a time round's cue and line are drawn in the
-    // same frame (main.js paintPanes)
-    await page.evaluate(() => {
-      window.__cueWin = () => {
-        const box = document.querySelector("#cues"), ns = [...box.shadowRoot.querySelectorAll(".cue-row")].map((r) => +(r.textContent.match(/\/cue\/fill\[(\d+)\]$/)?.[1] ?? NaN)).filter((x) => !Number.isNaN(x));
-        return { first: ns[0], last: ns.at(-1), rows: box.shadowRoot.querySelectorAll(".cue-row").length, atEnd: box.scrollHeight - box.scrollTop - box.clientHeight < 40 };
-      };
-      window.__newestLook = () => Number(/(\d+)$/.exec([...document.getElementById("log").shadowRoot.querySelectorAll(".log-line.log-out")].at(-1)?.textContent.trim() ?? "")?.[1] ?? NaN);
-    });
-    const timesRound = (n) => page.waitForFunction((n) => window.__newestLook() >= n, n, { timeout: HANG }).catch(timedOut);
-    // Wheels the cue pane down to its end a wheel at a time, each waited on until the pane has scrolled (a browser may
-    // animate a wheel's scroll, and get there part way): six wheels at most. At its end means within 40 px, as
-    // line-window.js endWithin is for main.js's panes
-    const wheelToEnd = async () => {
-      for (let i = 0; i < 6; i++) {
-        const atEnd = await page.evaluate(() => {
-          const b = document.querySelector("#cues");
-          window.__scrolled = false;
-          b.addEventListener("scroll", () => { window.__scrolled = true; }, { once: true });
-          return b.scrollHeight - b.scrollTop - b.clientHeight < 40;
-        });
-        if (atEnd) return;
-        await page.mouse.wheel(0, 100000);
-        await page.waitForFunction(() => window.__scrolled, null, { timeout: HANG }).catch(timedOut);
-      }
-    };
-    // Older lines of this loop's to bring in, twice: a scroll to the top brings in half a window more (main.js, the
-    // panes' scroll), and the check scrolls to the top twice, so it starts once the loop has sent more than two
-    // windows' worth of its cues (one or more rows each, counted by the newest one's number: the pane also holds the
-    // cues of the checks before, which are not this loop's)
-    await page.waitForFunction(() => window.__cueWin().last > 2 * window.sonicPi.panes().cues.window, null, { timeout: HANG }).catch(timedOut);
-    await page.locator("#cues").hover();
-    const paneBefore = await cueWindow(page);
-    await page.mouse.wheel(0, -100000);   // the player scrolls back to the top at once: the pane lets go of the end
-    // it lets go of its end and brings the older lines in above, on the wheel's scroll (main.js, the panes' scroll)
-    await page.waitForFunction((first) => { const w = window.__cueWin(); return !w.atEnd && w.first < first; }, paneBefore.ns[0], { timeout: HANG }).catch(timedOut);
-    const paneLeft = await cueWindow(page);
-    const lookLeft = await page.evaluate(() => window.__newestLook());
-    await timesRound(lookLeft + 30);   // thirty more lines arrive
-    const paneHeld = await cueWindow(page);
-    const arrivedHeld = (await page.evaluate(() => window.__newestLook())) - lookLeft;
-    // to the top again, exactly: the older lines come in once the view is within 60 px of the top, keeping what is
-    // seen then, and a wheel's scroll can be animated (WebKit on Linux) and get there part way; the pane has let go of
-    // the end already, so the scroll need not be the player's
-    await page.evaluate(() => document.querySelector("#cues").scrollTo({ top: 0, behavior: "instant" }));
-    await page.waitForFunction((first) => window.__cueWin().first < first, paneHeld.ns[0], { timeout: HANG }).catch(timedOut);
-    const paneOlder = await cueWindow(page);
-    await wheelToEnd();   // back down to the end
-    await page.waitForFunction((last) => { const w = window.__cueWin(); return w.atEnd && w.rows === 150 && w.last > last; }, paneHeld.ns.at(-1), { timeout: HANG }).catch(timedOut);
-    const paneCaughtUp = await cueWindow(page);
-    const paneSpan = (w) => `${w.ns[0]}…${w.ns.at(-1)} (${w.rows} rows, ${w.seen} at the top of the view${w.atEnd ? ", at its end" : ""})`;
-    check("a pane scrolled back to its top brings older lines in above what is seen, which stays where it is, holds there as lines arrive, and follows again from the newest once scrolled down",
-      !paneLeft.atEnd && runsOn(paneLeft.ns) && paneLeft.ns[0] < paneBefore.ns[0] && paneLeft.seen > paneLeft.ns[0] && arrivedHeld >= 30 && paneHeld.ns.join() === paneLeft.ns.join()
-        && runsOn(paneOlder.ns) && paneOlder.ns[0] < paneHeld.ns[0] && paneOlder.seen === paneHeld.ns[0]
-        && runsOn(paneCaughtUp.ns) && paneCaughtUp.atEnd && paneCaughtUp.rows === 150 && paneCaughtUp.ns.at(-1) > paneHeld.ns.at(-1),
-      JSON.stringify({ before: paneSpan(paneBefore), left: paneSpan(paneLeft), held: `${paneSpan(paneHeld)}, ${arrivedHeld} lines after`, older: paneSpan(paneOlder), caughtUp: paneSpan(paneCaughtUp) }));
-    // A wheel scroll the browser animates (WebKit on Linux, Chromium on Linux and Windows): a wheel event, then
-    // scrollTop moving up 10 px a frame. Playwright's wheel is not animated in either browser here, so the animation
-    // is done in the page. It stops if scrollTop jumps towards the end, as a browser stops its own animation when code
-    // sets scrollTop. A move the other way is Chromium's scroll anchoring keeping the view still as the oldest row
-    // leaves the top, which a browser's animation carries on through, so this one does too. Before the fix, the first
-    // step left the pane within 40 px of the end, still following, and the next line's draw() (line-window.js) set scrollTop to the
-    // end, which stopped the scroll at its first frame (2026-11-17, WebKit in CI: the pane check above failed with the
-    // pane still at its end 900 ms after the wheel).
-    // Once the frames are done, ten more lines arrive (counted by the log), the pane is still off its end, and it has
-    // let go of its end (main.js panes(): no longer following), which is what keeps a line from moving it back once
-    // the second after the player's wheel is over (user-scroll.js).
-    const animatedScroll = await page.evaluate(() => new Promise((resolve) => {
-      const box = document.querySelector("#cues");
-      box.dispatchEvent(new WheelEvent("wheel", { deltaY: -300, bubbles: true }));
-      let frame = 0, expected = box.scrollTop, stoppedAt = null;
-      const finish = () => resolve({ stoppedAt, look: window.__newestLook() });
-      const step = () => {
-        if (box.scrollTop > expected + 1) { stoppedAt = frame; return finish(); }
-        if (frame++ >= 30) return finish();
-        box.scrollTop = expected = Math.max(0, box.scrollTop - 10);
-        requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
-    }));
-    await timesRound(animatedScroll.look + 10);
-    Object.assign(animatedScroll, await page.evaluate((look) => {
-      const box = document.querySelector("#cues");
-      return { fromBottom: Math.round(box.scrollHeight - box.scrollTop - box.clientHeight), following: window.sonicPi.panes().cues.following, arrived: window.__newestLook() - look };
-    }, animatedScroll.look));
-    check("an animated wheel scroll moves the cues pane off its end while lines arrive, and the new lines do not move it back",
-      animatedScroll.stoppedAt === null && animatedScroll.arrived >= 10 && animatedScroll.fromBottom >= 40 && animatedScroll.following === false, JSON.stringify(animatedScroll));
-    await page.click("#btn-stop");
-    // both Clears pressed and the panes read in the one moment: what the run sent before its Stop goes on arriving a
-    // while after it (each line at its own time), and would be counted otherwise
-    const paneCleared = await page.evaluate(() => {
-      for (const id of ["log-clear", "cue-clear"]) document.getElementById(id).click();
-      return ["#log", "#cues"].map((s) => { const b = document.querySelector(s); return { rows: b.shadowRoot.querySelector(".shadow-pane").children.length, empty: b.hasAttribute("data-empty") }; });
-    });
-    check("Clear empties the log and the cues", paneCleared.every((c) => c.rows === 0 && c.empty), JSON.stringify(paneCleared));
-    await setCode(paneCodeWas);
     // native's flash settings, the web's too (settingswidget.cpp; main.js flashPrefs)
     const prefsShut = await openPrefs(page);
     await prefTab(page, "animate");
