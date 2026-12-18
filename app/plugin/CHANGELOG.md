@@ -1,10 +1,25 @@
 # Sonic Pi Plugin History
 
+- [v6.1.2](#v6.1.2), 18th Dec, 2026
 - [v6.1.1](#v6.1.1), 17th Dec, 2026
 - [v6.1.0](#v6.1.0), 16th Dec, 2026
 - [v6.0.0](#v6.0.0), 14th Dec, 2026
 
 The full detail is in the git history.
+
+<a name="v6.1.2"></a>
+
+## Version 6.1.2
+
+18th Dec, 2026
+
+### Improvements
+
+- Overhaul icons and visual feel to match the new "slantified" direction.
+
+### Bugfixes
+
+- The Logs and Debug panes no longer slow the page down as they fill.
 
 <a name="v6.1.1"></a>
 
