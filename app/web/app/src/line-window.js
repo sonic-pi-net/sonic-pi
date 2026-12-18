@@ -32,6 +32,11 @@ const lineTop = (node) => ((node.getClientRects().length ? node : [...node.child
  */
 export function lineWindow(box, inner, { max, window = WINDOW, endWithin = 40 }) {
   const pane = { rows: [], first: 0, pending: [], following: true, shown: [], inner, byPlayer: userScrolling(box), window, add, take, draw, clear };
+  // Turn off the browser's scroll anchoring. draw() removes lines from the top as the window moves and keeps
+  // scrollTop where it is; with anchoring on, Chromium and WebKit also move scrollTop up by the removed lines' height.
+  // At the end of the pane, that moved it off the end straight after a wheel, so the scroll handler stopped following
+  // (the Debug pane's To SuperSonic log in WebKit, 2026-12-18).
+  box.style.overflowAnchor = "none";
 
   // The window is the last `window` lines while the pane follows the end, else the ones around where it was left.
   // What is in the page (pane.shown) and the window are each a run of the buffer's lines, so a change moves their

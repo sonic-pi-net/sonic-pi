@@ -414,7 +414,7 @@ const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
 // visit's pointer to Help, CHECK_ONLY=brand Sonic Pi's icon and name on a phone, CHECK_ONLY=scope the main scope's
 // resting out of sight and in silence, CHECK_ONLY=record Record's run of the code, CHECK_ONLY=history the plugin's History page in About,
 // CHECK_ONLY=home the home page's three cards, its demo on a phone and the headline's place on every page, CHECK_ONLY=learn the Learn page's ways in, CHECK_ONLY=prefs the preferences' tabs, CHECK_ONLY=height a phone's page when Safari has
-// its height wrong, CHECK_ONLY=growth counts DOM elements after filling the six logs, and CHECK_ONLY=layout runs the layout
+// its height wrong, CHECK_ONLY=growth counts DOM elements after filling the six logs, CHECK_ONLY=logs scrolls a log back and to its end, and CHECK_ONLY=layout runs the layout
 // checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide window's), without the rest of the
 // run.
 const ONLY = process.env.CHECK_ONLY ?? "";
@@ -2199,6 +2199,64 @@ const growthChecks = async (browser) => {
   check("log growth check: no uncaught errors on the page", errors.length === 0, errors.slice(0, 3).join(" | "));
   await ctx.close();
 };
+// ── A log scrolled back and scrolled back to its end ──
+// The Debug pane's To SuperSonic log (logs.js, line-window.js). Nothing plays: oscLogs.add() adds the lines, and the
+// page runs on Playwright's clock, so the second after a wheel that user-scroll.js counts as the player scrolling is
+// clock time. A scroll is a wheel event dispatched on the log, then scrollTop set, so no browser scroll animation is
+// involved. Each read waits two real frames first (requestAnimationFrame as it was before the clock was installed),
+// so the browser has laid out the log and sent any scroll event of its own, such as a scroll anchoring adjustment.
+// Before 2026-12-18, scroll anchoring moved the log up by the lines that came in while it was scrolled back, straight
+// after the scroll to its end, and the log stopped following (CI, WebKit).
+const logScrollChecks = async (browser) => {
+  const { ctx, pg, errors } = await appPage(browser, { viewport: { width: 1400, height: 900 } });
+  await pg.waitForFunction(() => /ready|Error/.test(document.getElementById("status-engine")?.textContent ?? ""), null, { timeout: HANG }).catch(timedOut);
+  await openPane(pg, "debug");
+  await pg.evaluate(() => {
+    const box = document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body"), frame = window.requestAnimationFrame.bind(window);
+    let n = 0;
+    const ours = /"sonic-pi-beep", (\d+), 0, 1$/;
+    window.__log = {
+      frames: () => new Promise((done) => frame(() => frame(done))),
+      add: (count) => { for (let i = 0; i < count; i++) window.sonicPi.oscLogs.add("To SuperSonic", `/s_new "sonic-pi-beep", ${++n}, 0, 1`); return n; },
+      // a wheel event in the log (user-scroll.js), then the scroll; resolves after the log's scroll handler has run
+      scrollTo: (end, by = 0) => new Promise((done) => {
+        box.addEventListener("scroll", () => done(), { once: true });
+        box.dispatchEvent(new WheelEvent("wheel", { deltaY: end ? 1000 : by, bubbles: true }));
+        box.scrollTop = end ? box.scrollHeight : box.scrollTop + by;
+      }),
+      state: () => {
+        const newest = [...box.querySelectorAll(".logs-line")].reverse().map((l) => ours.exec(l.textContent)).find(Boolean);
+        return { top: Math.round(box.scrollTop), client: box.clientHeight, height: box.scrollHeight, atEnd: box.scrollTop + box.clientHeight >= box.scrollHeight - 4,
+          waiting: window.sonicPi.oscLogs.counts()["To SuperSonic"].waiting, newest: newest ? Number(newest[1]) : null };
+      },
+    };
+  });
+  // From here the page runs on the fake clock: no waitForFunction on it (it waits on frames, which the clock holds)
+  const t0 = Date.now();
+  await pg.clock.install({ time: t0 });
+  await pg.clock.pauseAt(t0 + 1000);
+  const read = async () => { await pg.evaluate(() => window.__log.frames()); return pg.evaluate(() => window.__log.state()); };
+  const addAndDraw = async (count) => { const n = await pg.evaluate((c) => window.__log.add(c), count); await pg.clock.runFor(50); return n; };   // logs.js draws on the next frame
+  const filled = await addAndDraw(600);   // twice the lines logs.js IN_PAGE keeps in the DOM
+  const full = await read();
+  await pg.evaluate(() => window.__log.scrollTo(false, -300));
+  const back = await read();
+  await pg.clock.runFor(1100);   // past user-scroll.js USER_SCROLL_MS: logs.js holds new lines for that second after a wheel
+  const held = await addAndDraw(30);
+  const kept = await read();
+  check("a log scrolled back stays where it was as 30 lines are added",
+    full.atEnd && full.newest === filled && !back.atEnd && !kept.atEnd && kept.top === back.top && kept.waiting === 0 && kept.newest < held,
+    JSON.stringify({ full, back, kept }));
+  await pg.evaluate(() => window.__log.scrollTo(true));
+  const end = await read();
+  await pg.clock.runFor(1100);
+  const more = await addAndDraw(5);
+  const following = await read();
+  check("scrolled back to its end, the log shows the lines added meanwhile and follows the next 5",
+    end.atEnd && end.newest === held && following.atEnd && following.newest === more, JSON.stringify({ end, following }));
+  check("log scroll check: no uncaught errors on the page", errors.length === 0, errors.slice(0, 3).join(" | "));
+  await ctx.close();
+};
 const flashLeftChecks = async (browser) => {
   const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1400, height: 900 } });
   ctx.setDefaultTimeout(HANG);
@@ -2605,6 +2663,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (ONLY === "layout") { await layoutChecks(browser); continue; }
     if (ONLY === "panes") { await paneChecks(browser); continue; }
     if (ONLY === "growth") { await growthChecks(browser); continue; }   // DOM element count after filling the logs
+    if (ONLY === "logs") { await logScrollChecks(browser); continue; }   // a log scrolled back, then to its end
     if (ONLY === "docs") { await docsChecks(browser); await insertDragChecks(browser); continue; }
     if (ONLY === "cards") { await cardChecks(browser); continue; }
     if (ONLY === "server") { await lostServerChecks(browser); await partLoadedChecks(browser); continue; }
@@ -3350,17 +3409,17 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       window.__newestLook = () => Number(/(\d+)$/.exec([...document.getElementById("log").shadowRoot.querySelectorAll(".log-line.log-out")].at(-1)?.textContent.trim() ?? "")?.[1] ?? NaN);
     });
     const timesRound = (n) => page.waitForFunction((n) => window.__newestLook() >= n, n, { timeout: HANG }).catch(timedOut);
-    // Wheels a box down to its end a wheel at a time, each waited on until the box has scrolled (a browser may animate
-    // a wheel's scroll, and get there part way): six wheels at most, counted. "cues", or the Debug pane's To SuperSonic
-    // log ("to"), each at its end as its own code says (main.js, logs.js)
-    const wheelToEnd = async (which) => {
+    // Wheels the cue pane down to its end a wheel at a time, each waited on until the pane has scrolled (a browser may
+    // animate a wheel's scroll, and get there part way): six wheels at most. At its end means within 40 px, as
+    // line-window.js endWithin is for main.js's panes
+    const wheelToEnd = async () => {
       for (let i = 0; i < 6; i++) {
-        const atEnd = await page.evaluate((which) => {
-          const b = which === "cues" ? document.querySelector("#cues") : document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body");
+        const atEnd = await page.evaluate(() => {
+          const b = document.querySelector("#cues");
           window.__scrolled = false;
           b.addEventListener("scroll", () => { window.__scrolled = true; }, { once: true });
-          return which === "cues" ? b.scrollHeight - b.scrollTop - b.clientHeight < 40 : b.scrollTop + b.clientHeight >= b.scrollHeight - 4;
-        }, which);
+          return b.scrollHeight - b.scrollTop - b.clientHeight < 40;
+        });
         if (atEnd) return;
         await page.mouse.wheel(0, 100000);
         await page.waitForFunction(() => window.__scrolled, null, { timeout: HANG }).catch(timedOut);
@@ -3387,7 +3446,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await page.evaluate(() => document.querySelector("#cues").scrollTo({ top: 0, behavior: "instant" }));
     await page.waitForFunction((first) => window.__cueWin().first < first, paneHeld.ns[0], { timeout: HANG }).catch(timedOut);
     const paneOlder = await cueWindow(page);
-    await wheelToEnd("cues");   // back down to the end
+    await wheelToEnd();   // back down to the end
     await page.waitForFunction((last) => { const w = window.__cueWin(); return w.atEnd && w.rows === 150 && w.last > last; }, paneHeld.ns.at(-1), { timeout: HANG }).catch(timedOut);
     const paneCaughtUp = await cueWindow(page);
     const paneSpan = (w) => `${w.ns[0]}…${w.ns.at(-1)} (${w.rows} rows, ${w.seen} at the top of the view${w.atEnd ? ", at its end" : ""})`;
@@ -3907,40 +3966,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     check("the Debug pane's OSC logs still follow their newest line after another pane was shown and the Debug pane shown again",
       tailsBefore.length === 2 && tailsBefore[0].height > tailsBefore[0].client + 40 && tailsBefore.every((t) => t.atEnd)
         && tailsAfter.length === 2 && tailsAfter[0].lines > tailsBefore[0].lines && tailsAfter.every((t) => t.atEnd), JSON.stringify({ tailsBefore, tailsAfter }));
-    // And the player still scrolls a log back: a wheel over To SuperSonic lets go of its end, the log stays off its
-    // end while lines go on arriving (past the second in which a scroll counts as the player's, user-scroll.js), and
-    // follows again once scrolled back to its end. Within that second of a wheel the log takes no line (logs.js flush),
-    // so the next line it draws after a wheel comes after that second. Each read waits for counts().added -
-    // counts().waiting to go up (while scrolled back, new lines are kept but add no DOM row: line-window.js), then
-    // reads two frames later.
-    const toLog = await page.evaluate(() => { const r = document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
-    const lastToLine = () => page.evaluate(() => { window.__toTaken = () => ((c) => c.added - c.waiting)(window.sonicPi.oscLogs.counts()["To SuperSonic"]); window.__lastToLine = window.__toTaken(); });
-    const toNewLine = () => page.waitForFunction(() => window.__toTaken() > window.__lastToLine, null, { timeout: HANG })
-      .then(() => true, (e) => { timedOut(e); return false; });
-    await page.mouse.move(toLog.x, toLog.y);
-    // WebKit drops a wheel's scroll when the log has just drawn a line, its end set by logs.js in the same frame: the
-    // page hears the wheel, and nothing moves (17 December 2026). So the wheel is turned until the log has left its
-    // end, as a person would: the log draws nothing for a second after a wheel it hears, so the next turn is not lost
-    for (let i = 0; i < 6; i++) {
-      await page.evaluate(() => { window.__wheeled = false; document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body").addEventListener("wheel", () => { window.__wheeled = true; }, { once: true, passive: true }); });
-      await page.mouse.wheel(0, -300);
-      await page.waitForFunction(() => window.__wheeled, null, { timeout: HANG }).catch(timedOut);
-      await twoFrames(page);
-      if (!(await oscTails())[0].atEnd) break;
-    }
-    await page.waitForFunction(() => { const b = document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body"); return b.scrollTop + b.clientHeight < b.scrollHeight - 4; }, null, { timeout: HANG }).catch(timedOut);
-    await lastToLine();
-    const tailBack = (await oscTails())[0];
-    const drawnHeld = await toNewLine();
-    await twoFrames(page);
-    const tailHeld = { ...(await oscTails())[0], drawn: drawnHeld };
-    await wheelToEnd("to");   // back down to the end
-    await lastToLine();
-    const drawnDown = await toNewLine();
-    await twoFrames(page);
-    const tailDown = { ...(await oscTails())[0], drawn: drawnDown };
-    check("the To SuperSonic log scrolled back with the wheel stays off its end as lines arrive, and follows again once scrolled to its end",
-      !tailBack.atEnd && drawnHeld && !tailHeld.atEnd && drawnDown && tailDown.atEnd, JSON.stringify({ tailBack, tailHeld, tailDown }));
+    // Scrolling a log back with the wheel and back to its end is checked in logScrollChecks, with no program playing
     await openPane("insight");
     await page.waitForFunction(() => window.sonicPi.processTree().length > 0, null, { timeout: HANG }).catch(timedOut);
     await settled(page);
@@ -6633,6 +6659,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await layoutChecks(browser);
     await paneChecks(browser);
     await growthChecks(browser);
+    await logScrollChecks(browser);
     await docsChecks(browser);
     await insertDragChecks(browser);
     await cardChecks(browser);
