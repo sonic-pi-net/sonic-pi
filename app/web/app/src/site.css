@@ -36,7 +36,7 @@
 .site-body .ic-main :where(.wrapper) { font-size: var(--t-lead); }
 .site-body .ic-main :where(.button, .showcase-sound, .flip-bar, .qs-card, .course-card, .course-copy, .again-form, .conn-table, .dl > header p, .dl-rows, .facet-list span, .highlights a, .thanks-licence-foot, .tut-part, .tut-next) { font-size: var(--t-ui); }   /* .course-copy: a still card's words, in the body a live card has its code in (the code's size) */
 .site-body .ic-main :where(figcaption, .site-footer, .conn-more, .supporter-names, .dl-meta, .dl-hint, .dl-chiptag, .dl-go, .os-stats dd, .os-ways a, .highlights span, .tut-chapter, .plugin-small, .plugin-top-facts, .plugin-formats, .thanks-licence-box) { font-size: var(--t-small); }
-.site-body .ic-main :where(.conn-note, .tut-num) { font-size: var(--t-label); }
+.site-body .ic-main :where(.conn-note) { font-size: var(--t-label); }
 .site-body .ic-main :where(.sec-title, .course-cover h3) { font-size: var(--t-title); }
 .site-body .ic-main :where(h1) { font-size: var(--t-display); }
 .site-body .ic-main :where(.tut-lead, .again-email) { font-size: var(--t-lead); }   /* a chapter part's opening line; a field: under 16px, iOS zooms the page into it */
@@ -84,11 +84,11 @@
 /* Learn's tutorial: its chapters, each a way straight in, with a line of the chapter's own code (build-site.mjs
    CHAPTER_LINE) in the editor's colours. The last has the width that is left: the line the tutorial ends on */
 .tut-chapters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 14px 0 0; }
-.tut-chapter { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px 10px; padding: 16px 18px 17px; border: 2px solid var(--e); background-color: var(--surface1); color: var(--Foreground); line-height: 1.25; text-decoration: none; transition: border-color 0.15s, background-color 0.15s; }
+.tut-chapter { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 10px; padding: 16px 18px 17px; border: 2px solid var(--e); background-color: var(--surface1); color: var(--Foreground); line-height: 1.25; text-decoration: none; transition: border-color 0.15s, background-color 0.15s; }
 .tut-chapter:hover, .tut-chapter:focus-visible { --e: var(--HighlightedBackground); background-color: var(--accentTint); color: var(--Foreground); outline: none; }
 .tut-chapter:last-child { grid-column: span 2; }
-.tut-name { font-size: var(--t-ui); font-weight: 700; }
-.tut-num { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 4px; box-sizing: border-box; background: var(--secondTint); color: var(--second); font-weight: 700; font-family: var(--code-font); line-height: normal; }   /* a chapter's number: a figure, in the second colour */
+.tut-name { grid-area: 1 / 1; font-size: var(--t-ui); font-weight: 700; }
+.tut-icon { grid-area: 1 / 2; align-self: start; width: 20px; height: 20px; color: var(--mutedForeground); }   /* the chapter's icon from the tutorial's side list (build-site.mjs CHAPTER_ICON), in the tile's top right corner */
 .tut-line { grid-column: 1 / -1; overflow: hidden; color: var(--softForeground); font-size: var(--t-ui); white-space: nowrap; text-overflow: ellipsis; }
 .site-body code.tut-line { padding: 0; border: 0; background: none; color: var(--DefaultForeground, var(--Foreground)); }
 .course-cards { margin-top: 2em; align-items: stretch; }
@@ -456,10 +456,7 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
    classroom, and the same colours on the course's two ── */
 #learn-content .way-cards { --gap: 22px; --pad: 26px; max-width: none; margin: 30px 0 0; }
 #learn-content .way-card { --tall: 0px; }
-/* the tutorial's first live loop: a code card as any other, over the way on to the rest */
-#learn-why .tut-teaser { margin: 26px 0 16px; }
-#learn-why .button { margin: 0 0 6px; }
-/* the other four, in a row: each one's own picture, its name under it */
+/* Ways to learn: four columns, each card a picture with its name under it */
 .learn-more { container: learn / inline-size; }
 #learn-content .learn-ways { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: var(--gap); }
 .learn-ways .wc-face { grid-template-rows: 100px auto; row-gap: 0; padding: 0; }
@@ -468,6 +465,18 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
 .learn-ways .wc-face > img.way-object { width: 116px; height: 86px; margin: 14px auto 0; object-position: top; }
 .learn-ways .wc-face > img.way-forum { --cut: 8px; width: 78%; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%); }
 .learn-ways .wc-name { padding: 12px 16px 14px; font-size: var(--t-lead); }
+/* The tutorial card spans two columns and two rows, the screenshot filling the space above its text, with the other four
+   cards in a 2x2 grid to its right. Under 580px it spans the full width, above the other four. */
+.learn-ways-lead .learn-tut-card { grid-column: span 2; grid-row: span 2; }
+.learn-ways-lead .learn-tut-card .wc-face { grid-template-rows: minmax(0, 1fr) auto auto; }
+.learn-ways-lead .learn-tut-card .wc-face > img { min-height: 0; object-position: left top; }
+.learn-tut-card .wc-name { padding-bottom: 4px; }
+.learn-tut-card .tut-card-blurb { padding: 0 16px 16px; color: var(--softForeground); line-height: 1.35; }
+@container learn (max-width: 580px) {
+  .learn-ways-lead .learn-tut-card { grid-row: auto; }
+  .learn-ways-lead .learn-tut-card .wc-face { grid-template-rows: auto auto auto; }
+  .learn-ways-lead .learn-tut-card .wc-face > img { height: auto; aspect-ratio: 16 / 10; }
+}
 /* a card that holds links, not one itself: what it says, then what a press does */
 .way-card :is(p, h3) { margin: 0; color: var(--Foreground); text-align: left; }
 .way-card p { line-height: 1.55; }

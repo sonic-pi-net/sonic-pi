@@ -289,7 +289,7 @@ const helpers = {
     const line = CHAPTER_LINE[t.code], blocks = t.parts.flatMap((p) => tutorialPart(p.key).blocks);
     const code = blocks.some((b) => b.type === "code" && b.source.split("\n").some((l) => l.trim() === line));
     if (!code && !blocks.some((b) => b.type === "prose" && line && b.html.includes(line))) throw new Error(`chapter ${t.code} of the tutorial does not have the line Learn shows for it: ${line}`);
-    return `<a class="tut-chapter" href="${t.file}"><span class="tut-num">${esc(t.code.replace(/^0/, ""))}</span><span class="tut-name">${esc(t.name)}</span>${code ? `<code class="tut-line sp-inline" aria-hidden="true">${highlightHTML(line)}</code>` : `<span class="tut-line">${esc(line)}</span>`}</a>`;
+    return `<a class="tut-chapter" href="${t.file}">${icon(CHAPTER_ICON[t.code] ?? "book", { class: "tb-icon tut-icon" })}<span class="tut-name">${esc(t.code.replace(/^0/, ""))} ${esc(t.name)}</span>${code ? `<code class="tut-line sp-inline" aria-hidden="true">${highlightHTML(line)}</code>` : `<span class="tut-line">${esc(line)}</span>`}</a>`;
   }).join(""),
   "supporters-intro": () => esc(supporters?.intro ?? "").replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" rel="noopener" target="_blank">$1</a>'),
   supporters: () => (supporters?.names ?? []).map((n) => `          <li>${esc(n)}</li>`).join("\n"),

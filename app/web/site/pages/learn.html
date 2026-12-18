@@ -5,15 +5,11 @@
           <p>There are many ways to learn Sonic Pi. Pick the one that suits you the most.</p>
           <p>The most important thing is to experiment and have fun.</p>
         </header>
-        <!-- the tutorial first: its first live loop, there to play and change -->
-        <div class="tut-teaser"><pre class="sp-card" data-title="Your first live loop" data-key="learn-first-loop" data-blurb="Sonic Pi's friendly tutorial takes you from your first beep to live coding a set, one short chapter at a time."><code>live_loop :first_steps do
-  play chord(:e3, :minor7).choose
-  sleep 0.25
-end</code></pre></div>
-        <a href="tutorial.html" class="button medium">Read the tutorial</a>
-        <!-- the other ways to learn, as the home page's cards (site.css .way-card), each in the colour its section below has -->
+        <!-- Ways to learn, in the home page's card style (site.css .way-card). The tutorial card is first and largest, with a
+             screenshot of a tutorial page. The other four link to their sections below, in the same colours as those sections. -->
         <nav class="learn-more" aria-label="Ways to learn">
-          <div class="way-cards learn-ways">
+          <div class="way-cards learn-ways learn-ways-lead">
+            <a class="way-card learn-tut-card" href="tutorial.html"><div class="wc-face"><img src="site/media/learn/tutorial.webp" width="1800" height="1043" alt="A page of the tutorial: its chapters in a list, and 2.1, Your First Beeps, with code to play"><span class="wc-name">Tutorial</span><span class="tut-card-blurb">Sonic Pi's friendly tutorial takes you from your first beep to live coding a set, one short chapter at a time.</span></div></a>
             <a class="way-card in-keyword" href="#course"><div class="wc-face"><img src="site/media/learn/course.webp" width="640" height="352" alt=""><span class="wc-name">Video course</span></div></a>
             <a class="way-card in-number" href="#book"><div class="wc-face"><img class="way-object" src="site/media/learn/book.webp" width="300" height="400" alt=""><span class="wc-name">Book</span></div></a>
             <a class="way-card" href="#teachers"><div class="wc-face"><img class="way-object" src="site/media/learn/classroom.webp" width="320" height="456" alt=""><span class="wc-name">Classroom</span></div></a>

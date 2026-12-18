@@ -192,7 +192,7 @@ mark.hit.current { background: var(--FindCurrentMatchBackground, var(--Highlight
    Support page's buttons are cut, as its two cards are (Sam, 13 Dec), and all of the Learn page is, its cards and its
    videos too, but for its code card, round as code cards are everywhere (Sam, 16 Dec). */
 :is(#info-about :is(.info-versions, .info-panel, .info-dl a), .plugin-formats li, .site-body .button:not(:is(.qs-card, .course-card, #tutorial-content) *), .dl-rows, .dl-chiptag, .dl-go, .os-stats > div, .os-ways a, .plugin-roles li, .support-way, .showcase-sound span, .plugin-shot, .plugin-supersonic, .highlights img),
-#learn-content :is(.button, .course-card, .tut-num, .yt-lite:not(.course-card *), .yt-play, #in_thread_img) {   /* each its own --cut, below: one set here would outweigh them */
+#learn-content :is(.button, .course-card, .yt-lite:not(.course-card *), .yt-play, #in_thread_img) {   /* each its own --cut, below: one set here would outweigh them */
   border-radius: 0;
   clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
 }
@@ -226,7 +226,6 @@ mark.hit.current { background: var(--FindCurrentMatchBackground, var(--Highlight
 .plugin-supersonic { --cut: 12px; }
 /* the Learn page (its .way-cards are cut as the home page's are, site.css): an edge follows a hover there, by its own rules */
 .tut-chapter { --cut: 10px; --e: var(--WindowBorder); --w: 2px; }
-.tut-num { --cut: 5px; }
 #learn-content .course-card { --cut: 14px; --e: color-mix(in srgb, var(--c) 80%, var(--Background)); --w: 2px; }
 #learn-content :is(.yt-lite, #in_thread_img) { --cut: 14px; }
 #learn-content .yt-play { --cut: 9px; }

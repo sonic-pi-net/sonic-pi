@@ -195,11 +195,11 @@ export function createInfo(card, hooks) {
     for (const a of page.querySelectorAll('a[href^="http"]')) { a.target = "_blank"; a.rel = "noopener"; }   // off-site: a new tab, the music carrying on
     for (const a of page.querySelectorAll(".yt-lite")) facade(a);
 
-    // a page's own playable blocks (Learn's tutorial teaser): cards
-    const teaser = [...page.querySelectorAll(".tut-teaser .sp-card, .tut-page .sp-card, .sp-snips .sp-card")].filter((c) => !c.closest(".sp-ways"));   // and the tutorial's, every code block a card; and a page's own few (the plugin page's)
+    // Make code blocks playable cards: every code block in the tutorial pages, and the plugin page's .sp-snips examples
+    const blocks = [...page.querySelectorAll(".tut-page .sp-card, .sp-snips .sp-card")].filter((c) => !c.closest(".sp-ways"));
     // the page's decks keep what they have playing by the page's file (ui/deck.js: hooks.kept, a plugin's)
     const cardHooks = { ...hooks, where: fileOf(key) };
-    if (teaser.length) p.mounts.push(mountSnippets(teaser, cardHooks, host, document));
+    if (blocks.length) p.mounts.push(mountSnippets(blocks, cardHooks, host, document));
     // a keyboard that plays a card's code as a MIDI keyboard would (the plugin page's)
     for (const m of page.querySelectorAll(".midi-keys")) p.mounts.push(mountMidiKeys(m, hooks, host, document));
     // the app itself in a frame, playing a piece to be looked at (the plugin page's opening)

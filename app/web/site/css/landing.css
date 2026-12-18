@@ -1405,10 +1405,11 @@ iframe {
 }
 @media (min-width: 761px) and (max-width: 1000px) { .site-body .container.dl { padding: 0 24px; } }   /* a tablet: off the screen's edge, as the sections over it are */
 :is(#connectivity, #web-or-app) .conn-table tbody th { letter-spacing: normal; }   /* a feature is a sentence: the column heads alone are spaced out (site.css, on a narrow page) */
-/* a side list's icon, filled while the pointer is over its row: the site's own drawings have a solid one beside the line one (scripts/lib/site/icons.mjs) */
+/* Side list rows and Learn chapter tiles: on hover, show the filled drawing (.ic-solid) in place of the line one, for icons
+   with a .solid.svg in site/icons (scripts/lib/site/icons.mjs) */
 @media (hover: hover) {
-  .docs-item:hover .tb-icon:has(.ic-solid) .ic-line { display: none; }
-  .docs-item:hover .tb-icon .ic-solid { display: inline; }
+  :is(.docs-item, .tut-chapter):hover .tb-icon:has(.ic-solid) .ic-line { display: none; }
+  :is(.docs-item, .tut-chapter):hover .tb-icon .ic-solid { display: inline; }
 }
 /* SuperSonic's mark in a list: under the pointer its spiral winds a whole turn, past the end and back, and unwinds as
    the pointer leaves. Only the transform changes. */

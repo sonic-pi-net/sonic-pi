@@ -1844,42 +1844,30 @@ const prefsChecks = async (browser) => {
     await ctx.close();
   }
 };
-// The Learn page's ways in (site/pages/learn.html): its first live loop, there to play and change; a card for each of the
-// other ways, which goes to its section; and the tutorial's chapters, each with a line of its own code. On a laptop, an
-// upright tablet and a phone, with no name or line cut short and nothing run off the side.
+// The Learn page (site/pages/learn.html): the tutorial card is first and largest, shows a screenshot and opens
+// tutorial.html; the other four cards link to their sections; each chapter tile shows a line of code from its chapter.
+// Checked at laptop, upright tablet and phone widths for cut-off names or code and for horizontal overflow.
 const learnChecks = async (browser) => {
-  for (const [width, rows, across] of [[1440, 1, 3], [834, 2, 2], [390, 2, 1]]) {
+  for (const [width, rows, across] of [[1440, 2, 3], [834, 3, 2], [390, 3, 1]]) {
     const ctx = await browser.newContext({ ...HTTPS, viewport: { width, height: 900 }, reducedMotion: "reduce" }), pg = await ctx.newPage(), errors = [];
     ctx.setDefaultTimeout(HANG);
     pg.on("pageerror", (e) => errors.push(e.message));
     await pg.goto(BASE + "learn.html");
-    await pg.waitForSelector("#learn-why .qs-card .qs-transport", { timeout: HANG }).catch(timedOut);
     await pg.waitForSelector(".learn-ways.wc-drawn", { timeout: HANG }).catch(timedOut);
-    const laid = await pg.evaluate(() => {
-      const at = (el) => el.getBoundingClientRect(), words = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); };
+    const laid = await pg.evaluate(async () => {
+      const at = (el) => el.getBoundingClientRect(), area = (el) => at(el).width * at(el).height, words = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); };
       const ways = [...document.querySelectorAll(".learn-ways .way-card")], chapters = [...document.querySelectorAll(".tut-chapter")], main = document.getElementById("learn-content");
-      const cut = [...document.querySelectorAll("#learn-content .way-card, .tut-chapter")].flatMap((card) => [...card.querySelectorAll(".wc-name, .wc-go, .tut-name, .tut-line")].filter((el) => { const w = words(el), c = at(card); return w.right > c.right - 4 || w.bottom > c.bottom || el.scrollWidth > el.clientWidth + 1; }).map((el) => el.textContent));
-      return { ways: ways.length, rows: new Set(ways.map((w) => Math.round(at(w).top))).size, across: new Set(chapters.map((c) => Math.round(at(c).left))).size, cut, sideways: main.scrollWidth - main.clientWidth };
+      const cut = [...document.querySelectorAll("#learn-content .way-card, .tut-chapter")].flatMap((card) => [...card.querySelectorAll(".wc-name, .wc-go, .tut-card-blurb, .tut-name, .tut-line")].filter((el) => { const w = words(el), c = at(card); return w.right > c.right - 4 || w.bottom > c.bottom || el.scrollWidth > el.clientWidth + 1; }).map((el) => el.textContent));
+      const pic = ways[0]?.querySelector("img");
+      await pic?.decode().catch(() => {});
+      return { ways: ways.length, first: ways[0]?.getAttribute("href"), largest: ways.slice(1).every((w) => area(ways[0]) > 2 * area(w)), pic: pic?.naturalWidth ?? 0, rows: new Set(ways.map((w) => Math.round(at(w).top))).size, across: new Set(chapters.map((c) => Math.round(at(c).left))).size, cut, sideways: main.scrollWidth - main.clientWidth };
     });
-    check(`Learn at ${width}px: its four cards in ${rows} row${rows > 1 ? "s" : ""}, the tutorial's chapters ${across} across, no name or line of code cut short, nothing off the side`,
-      laid.ways === 4 && laid.rows === rows && laid.across === across && !laid.cut.length && laid.sideways <= 0, JSON.stringify(laid));
-    if (width !== 834) {
-      const card = pg.locator("#learn-why .qs-card"), box = () => card.evaluate((c) => { const r = c.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); });
-      await card.locator(".qs-run:not(.qs-stop)").click().catch(timedOut);
-      const plays = await pg.waitForFunction(() => document.querySelector("#learn-why .qs-card.playing"), null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
-      await card.locator(".qs-stop").click().catch(timedOut);
-      const stops = await pg.waitForFunction(() => !document.querySelector("#learn-why .qs-card.playing"), null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
-      const was = await box();
-      await card.locator(".qs-card-maximize").click().catch(timedOut);
-      const big = await box(), seen = await card.evaluate((c) => { const r = c.getBoundingClientRect(); return [[20, 20], [r.width - 20, r.height - 20]].every(([x, y]) => c.contains(document.elementFromPoint(r.left + x, r.top + y))); });
-      await card.locator(".qs-card-maximize").click().catch(timedOut);
-      const back = await box();
-      check(`Learn at ${width}px: its first live loop plays and stops, and its card goes full size, all of it on show, and back`, plays && stops && big[3] > 600 && seen && back[2] === was[2] && back[3] === was[3], JSON.stringify({ plays, stops, was, big, seen, back }));
-    }
+    check(`Learn at ${width}px: the tutorial card is first and largest with its screenshot loaded, the cards in ${rows} rows, the chapter tiles ${across} across, no cut-off names or code, no horizontal overflow`,
+      laid.ways === 5 && laid.first === "tutorial.html" && laid.largest && laid.pic > 0 && laid.rows === rows && laid.across === across && !laid.cut.length && laid.sideways <= 0, JSON.stringify(laid));
     if (width === 1440) {
       // each card's press lands its section's title at the top of what shows, and the address says so
       const went = [];
-      for (const id of await pg.evaluate(() => [...document.querySelectorAll(".learn-ways .way-card")].map((a) => a.hash.slice(1)))) {
+      for (const id of await pg.evaluate(() => [...document.querySelectorAll(".learn-ways .way-card[href^='#']")].map((a) => a.hash.slice(1)))) {
         await pg.evaluate(() => { document.getElementById("learn-content").scrollTop = 0; });
         await pg.click(`.learn-ways .way-card[href="#${id}"]`).catch(timedOut);
         went.push([id, await pg.waitForFunction((i) => { const t = document.querySelector(`#${i} .sec-title`)?.getBoundingClientRect(); return location.hash === `#${i}` && t && t.top > 60 && t.bottom < innerHeight / 2; }, id, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; })]);
@@ -1894,6 +1882,13 @@ const learnChecks = async (browser) => {
         return { all, shown: lost.length, lost: lost.filter(Boolean) };
       });
       check("Learn has every chapter of the tutorial, each with a line that is on the page it opens", chapters.all > 10 && chapters.shown === chapters.all && !chapters.lost.length, JSON.stringify(chapters));
+    }
+    if (width !== 834) {
+      // clicking the tutorial card loads tutorial.html into the site card (info.js)
+      await pg.evaluate(() => { document.getElementById("learn-content").scrollTop = 0; });
+      await pg.click(".learn-ways .way-card[href='tutorial.html']").catch(timedOut);
+      const opened = await pg.waitForFunction(() => location.pathname.endsWith("/tutorial.html") && !!document.querySelector(".tut-page .tut-part .sec-title"), null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
+      check(`Learn at ${width}px: clicking the tutorial card opens tutorial.html`, opened, await pg.evaluate(() => location.pathname));
     }
     check(`no uncaught errors from Learn at ${width}px`, errors.length === 0, errors.slice(0, 3).join(" | "));
     await ctx.close();
