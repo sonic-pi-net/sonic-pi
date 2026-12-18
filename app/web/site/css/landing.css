@@ -1381,8 +1381,15 @@ iframe {
 .daw-track { display: grid; grid-template-columns: var(--name) minmax(0, 1fr); gap: 3px; min-height: 46px; }
 .daw-name { display: flex; align-items: center; padding: 0 14px; background: var(--Background); color: var(--softForeground); font-weight: 600; }
 .daw-lane { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; padding: 5px 0; background: var(--Background); }
-.daw-clip { overflow: hidden; background: color-mix(in srgb, var(--Foreground) 9%, transparent); }
-.daw-clip svg { display: block; width: 100%; height: 36px; fill: color-mix(in srgb, var(--Foreground) 38%, transparent); }
+/* Track colours, as DAWs colour their tracks: each clip is tinted with its track colour and its waveform or notes are
+   drawn in it, with a stripe of it at the left of the track name. They are the syntax colours for keywords, numbers and
+   strings, so they change with the scheme. */
+.daw-drums { --track: var(--KeywordForeground); }
+.daw-bass { --track: var(--NumberForeground); }
+.daw-vocals { --track: var(--DoubleQuotedStringForeground); }
+.daw-track:not(.daw-sonic-pi) .daw-name { box-shadow: inset 4px 0 var(--track); }
+.daw-clip { overflow: hidden; background: color-mix(in srgb, var(--track) 14%, var(--Background)); }
+.daw-clip svg { display: block; width: 100%; height: 36px; fill: var(--track); }
 .daw-sonic-pi .daw-name { background: var(--HighlightedBackground); color: var(--accentContrastText, #fff); font-size: var(--t-ui); font-weight: 700; }
 .daw-sonic-pi .daw-lane { display: block; padding: 14px 18px; background: color-mix(in srgb, var(--HighlightedBackground) 9%, var(--Background)); }
 .daw-code { display: block; overflow: hidden; font: 500 var(--t-ui)/1.6 var(--code-font); white-space: pre; color: var(--Foreground); }
