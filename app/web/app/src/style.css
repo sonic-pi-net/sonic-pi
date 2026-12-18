@@ -1638,6 +1638,8 @@ body.flat #site-nav, :host([data-page~="flat"]) :is(.cm-gutters, th) { position:
 }
 #statusbar .spacer { flex: 1; }
 .status-version { flex: none; color: var(--mutedForeground); }   /* the version, first at the bar's left, as on a phone's strip (#drawer-divider::before); what is going on is said after it */
+/* the Plugin page sells the plugin: no "Sonic Pi 6 · Web" at the foot of the site's card (info.js lightTab sets data-tab) */
+body[data-tab="plugin"] #info-versions { visibility: hidden; }
 #status-engine { min-width: 0; overflow: hidden; text-overflow: ellipsis; }   /* a long message keeps the version in view */
 #status-engine.err { color: var(--HighlightedBackground); }
 

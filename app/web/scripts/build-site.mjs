@@ -258,12 +258,32 @@ const helpers = {
   // the plugin's checkout, Polar's (the seller of record): every Buy button goes straight to it, and a buyer comes
   // back to plugin-thanks.html. Written here and nowhere else
   checkout: "https://buy.polar.sh/polar_cl_EiREKfH1DNWN1bTqGRxTfv7E2FbXm6G77uQan49SnEI",
+  // a Buy button's href and ping: {{buy top}}. The browser POSTs to buy-click?from=<where> when the button is
+  // clicked, so the site's access log counts clicks per button (Firefox sends no ping by default)
+  buy: (from) => {
+    if (!/^[a-z-]+$/.test(from ?? "")) throw new Error(`{{buy}} needs the button's place, in lower case letters: ${from}`);
+    return `href="${helpers.checkout}" ping="buy-click?from=${from}"`;
+  },
+  // the plugin's latest release, from the first entry of its changelog's list: {{plugin-release version}} is "v6.1.1",
+  // {{plugin-release date}} "17th Dec, 2026"
+  "plugin-release": (part) => {
+    const m = /^- \[v([\d.]+)\]\(#v[\d.]+\), (.+)$/m.exec(read(ROOT, "../plugin/CHANGELOG.md"));
+    if (!m) throw new Error("no \"- [v6.1.1](#v6.1.1), 17th Dec, 2026\" line in app/plugin/CHANGELOG.md");
+    if (part !== "version" && part !== "date") throw new Error(`{{plugin-release}} takes version or date: ${part}`);
+    return part === "version" ? `v${m[1]}` : m[2];
+  },
   icon: (name, opts) => icon(name, opts),
   logo: mark.punched,
   svg: (file) => read(SITE, file).trimEnd(),
   // only="site": left out of the plugin's own pages. Its reader has bought the plugin and is running Sonic Pi: they
   // are not asked for support, nor offered a copy
-  include: (name, opts = {}) => (opts.only && opts.only !== TARGET ? "" : render(read(SITE, "partials", `${name}.html`), helpers, `site/partials/${name}.html`)),
+  // from: the partial's {{buy-here}} is {{buy <from>}}, so a Buy button in a partial is counted by where it was included.
+  // beside: the partial's {{beside}} is that other partial, or nothing, so one include of it can hold more than another
+  include: (name, opts = {}) => (opts.only && opts.only !== TARGET ? "" : render(read(SITE, "partials", `${name}.html`), {
+    ...helpers,
+    "buy-here": () => helpers.buy(opts.from),
+    beside: () => (opts.beside ? helpers.include(opts.beside) : ""),
+  }, `site/partials/${name}.html`)),
   stats,
   chapters: () => TUTORIAL.filter((t) => /^\d+$/.test(t.code)).map((t) => {
     const line = CHAPTER_LINE[t.code], blocks = t.parts.flatMap((p) => tutorialPart(p.key).blocks);

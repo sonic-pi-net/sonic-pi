@@ -1,0 +1,18 @@
+<!-- The plugin's offer, at the top and the bottom of its page (plugin.html): the Buy button and its price, where the
+     plugin runs, and a chip for each format and for the latest release.
+     Included with from="top" or from="bottom": `from` names the button in the Buy click count (build-site.mjs buy).
+     beside="<partial>": what goes beside the button; the bottom has what the licence gives (plugin-gives.html) -->
+<div class="plugin-top-offer">
+  <div class="hero-launch">
+    <!-- the checkout is Polar's (the seller of record): the button goes to it, and a buyer comes back to plugin-thanks.html -->
+    <a class="button medium plugin-buy" {{buy-here}}>Buy Sonic Pi Plugin<span class="plugin-price">{{price}}</span></a>
+  </div>
+  {{beside}}
+</div>
+<p class="plugin-top-facts">For Ableton&nbsp;Live, Logic&nbsp;Pro, GarageBand, REAPER and other DAWs.<br>Runs on macOS&nbsp;{{plugin-macos}} or later and Windows&nbsp;10 or&nbsp;11.</p>
+<!-- what it loads in and runs on, at a glance, under the button that buys it and the DAWs it is for: a chip for each format, holding the systems it comes for -->
+<ul class="plugin-formats" aria-label="Formats and systems">
+  <li title="VST3 for macOS and Windows"><span class="fmt">VST3</span><span class="oses">{{icon brand-apple}}{{icon brand-windows}}<span class="sr-only">for macOS and Windows</span></span></li>
+  <li title="Audio Unit for macOS"><span class="fmt">Audio Unit</span><span class="oses">{{icon brand-apple}}<span class="sr-only">for macOS</span></span></li>
+  <li class="plugin-release" title="The latest release"><span class="fmt">{{plugin-release version}}</span><span class="oses">{{plugin-release date}}</span></li>
+</ul>

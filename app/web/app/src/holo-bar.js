@@ -11,10 +11,17 @@
 // turns with the hand, and eases back when let go. The foil is turned by the same angles. It moves only as it is moved,
 // and lies flat otherwise. Where there is no mouse, the page's scrolling tips it. Without the engine's files or WebGL 2
 // the bar stays as site.css has it.
+// Sonic Pi's mark over the plugin page's offer (plugin.html .plugin-logo, landing.css) has the same foil under it, a
+// square of the card's middle seen through the glyphs its tile cuts out while it is held and turned, and tips and turns
+// the same way under the mouse and the hand (mountHoloLogo).
 const DEG = Math.PI / 180;
 const CARD = { w: 63, h: 88, thick: 0.33 };                   // mm: holo.spot's card
 const EYE = [0.07987526, 0.08003662, 0.30295794];             // metres: where holo.spot sees it from, its middle at 0 (its shotCamera)
-const STRIP = { y: 28.5, px: 9.28 };                          // the bar's middle, mm above the card's; and the px to each mm of it
+// what is shown of the card: its middle, `y` mm above the card's; `px(W)`, the px to each mm of it, `W` px wide; and the
+// height map's size, as wide as the card and repeated down it
+const BAR = { y: 28.5, px: () => 9.28, map: { w: 2048, h: 256 } };
+const LOGO_MM = 44;                                           // mm of the card across the mark
+const LOGO = { y: 0, px: (W) => W / LOGO_MM, map: { w: 1024, h: 1024 } };
 const HELD = { x: 0, y: -2.5 };                // degrees added to the card's own pose, the window flat: steel, with a little colour
 const TIP = { x: 5, y: 9 };                    // degrees the window tips at most: its top and bottom, its sides
 const ROLLED = { x: 6, y: 17 };                // degrees it tips as the page scrolls it, where there is no mouse: from the screen's middle to near its edges
@@ -25,7 +32,6 @@ const EASE = 9, EASE_BACK = 5;                 // per second: how quickly it fol
 const DRAGGED = 6;                             // px: a press that has moved this far is a drag and not a click
 
 // The height map: one strip as wide as the card, repeated down it (the engine's tiling 1), light where the foil is high.
-const MAP = { w: 2048, h: 256 }, MAP_MM = MAP.w / CARD.w;     // px, and the px to each mm
 const SCRATCHES_TOP = 160;                                     // the row of holo.spot's picture that ours starts at: it has only those the bar shows
 const RAISED = 0.105, BEVEL = 0.9;                            // mm the words stand up; px of the bar their edges slope over
 const BUMP_H0 = 0.0028;                                       // the engine's: a map's height at strength 1, of its width
@@ -40,15 +46,51 @@ function letter(g, { words, font, spacing, buttons, W }, px, mid, out) {
   for (const b of buttons) { const s = (b.size + 2 * out) * px; g.fillRect(mid.x + (b.x - W / 2) * px - s / 2, mid.y - s / 2, s, s); }
 }
 
-/** The map: holo.spot's scratches at holo.spot's size and depth, and the bar's `print` raised. */
-function heightMap(scratches, preset, print) {
+/** The window's words and buttons, as `print` draws them: `print.W` px wide. */
+function bar(print) {
+  return { W: print.W, draw: (g, px, mid, out) => letter(g, print, px, mid, out) };
+}
+
+/** The mark's π, waves and name, from its picture (`svg`, logo.mjs punched: the glyphs it cuts out), `W` px wide. */
+function mark(svg) {
+  const box = svg.viewBox.baseVal;
+  const glyphs = [...svg.querySelectorAll("mask use")].flatMap((u) => {
+    const path = svg.querySelector(`${u.getAttribute("href") ?? u.getAttribute("xlink:href")} path`);   // none for the name's space
+    return path ? [{ path: new Path2D(path.getAttribute("d")), x: Number(u.getAttribute("x")), y: Number(u.getAttribute("y")) }] : [];
+  });
+  return () => {
+    const W = svg.clientWidth, k = W / box.width;
+    return {
+      W,
+      draw(g, px, mid, out) {
+        g.save();
+        g.translate(mid.x - (box.width / 2) * k * px, mid.y - (box.height / 2) * k * px);
+        g.scale(k * px, k * px);
+        Object.assign(g, { lineJoin: "round", lineWidth: (2 * out) / k });
+        for (const s of glyphs) {
+          g.save();
+          g.translate(s.x, s.y);
+          if (out) g.stroke(s.path);
+          g.fill(s.path);
+          g.restore();
+        }
+        g.restore();
+      },
+    };
+  };
+}
+
+/** The map: holo.spot's scratches at holo.spot's size and depth, and `print` raised where `look` shows the card. */
+function heightMap(scratches, preset, print, look) {
+  const MAP = look.map, MAP_MM = MAP.w / CARD.w;   // px, and the px to each mm
   const canvas = () => Object.assign(document.createElement("canvas"), { width: MAP.w, height: MAP.h });
   const tiling = preset["bump.tiling"], cut = preset["bump.strength"] * BUMP_H0 * (CARD.w / tiling);   // mm their deepest goes
   const high = cut + RAISED, c = canvas(), g = c.getContext("2d");
-  const tw = MAP.w / tiling, size = Math.round(tw) / scratches.width;
+  const tw = MAP.w / tiling, size = Math.round(tw) / scratches.width, rows = scratches.height * size;
   for (let i = 0; i * tw < MAP.w; i++) {
     const x = Math.round(i * tw), wide = Math.round((i + 1) * tw) - x;   // whole px: a part of one shows as a line
-    g.drawImage(scratches, x, SCRATCHES_TOP * size, wide, scratches.height * size);
+    // at their own height in holo.spot's picture, and again above and below it, down a map taller than they are
+    for (let y = ((SCRATCHES_TOP * size) % rows) - rows; y < MAP.h; y += rows) g.drawImage(scratches, x, y, wide, rows);
   }
   g.globalCompositeOperation = "difference";   // in theirs dark is high
   g.fillStyle = "#fff";
@@ -57,14 +99,14 @@ function heightMap(scratches, preset, print) {
   g.globalAlpha = 1 - cut / high;
   g.fillStyle = "#000";
   g.fillRect(0, 0, MAP.w, MAP.h);
-  const px = MAP_MM / STRIP.px, tall = MAP.h / MAP_MM;   // the map's px to one of the bar's; its height, mm
-  const mid = { x: MAP.w / 2, y: MAP.h - (((STRIP.y + CARD.h / 2) / tall) % 1) * MAP.h };   // the bar's middle: the map starts at the card's bottom left
+  const px = MAP_MM / look.px(print.W), tall = MAP.h / MAP_MM;   // the map's px to one of the page's; its height, mm
+  const mid = { x: MAP.w / 2, y: MAP.h - (((look.y + CARD.h / 2) / tall) % 1) * MAP.h };   // the middle of what is shown: the map starts at the card's bottom left
   const up = canvas(), l = up.getContext("2d");
   const STEPS = 10;
   for (let i = 0; i <= STEPS; i++) {   // from their foot up, each step narrower and higher
     const v = Math.round(255 * (RAISED / high) * (0.5 - 0.5 * Math.cos((Math.PI * (i + 1)) / (STEPS + 1))));
     l.fillStyle = l.strokeStyle = `rgb(${v} ${v} ${v})`;
-    for (const dy of [-MAP.h, 0, MAP.h]) letter(l, print, px, { x: mid.x, y: mid.y + dy }, BEVEL * (1 - i / STEPS));
+    for (const dy of [-MAP.h, 0, MAP.h]) print.draw(l, px, { x: mid.x, y: mid.y + dy }, BEVEL * (1 - i / STEPS));
   }
   g.globalAlpha = 1;
   g.globalCompositeOperation = "lighter";
@@ -72,43 +114,58 @@ function heightMap(scratches, preset, print) {
   return { "bump.map": c.toDataURL("image/png"), "bump.tiling": 1, "bump.strength": high / (BUMP_H0 * CARD.w), "bump.invert": false };
 }
 
-/** Draws the foil on `canvas`, in `card` (.way-card), got ready once it is a screen away or nearer. */
-export function mountHoloBar(card, canvas) {
-  let scroller = card.parentElement;
+/** Calls `go` once `el` is a screen away or nearer. */
+function whenNear(el, go) {
+  let scroller = el.parentElement;
   while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
   const near = new IntersectionObserver((all) => {
     if (!all.some((e) => e.isIntersecting)) return;
     near.disconnect();
-    start(card, canvas).catch((e) => console.warn("holo bar: not drawn", e));
+    go().catch((e) => console.warn("hologram: not drawn", e));
   }, { root: scroller, rootMargin: "100% 0px" });
-  near.observe(canvas.parentElement);
+  near.observe(el);
 }
 
-async function start(card, canvas) {
+/** Draws the foil on `canvas`, in `card` (.way-card), got ready once it is a screen away or nearer. */
+export function mountHoloBar(card, canvas) {
+  const art = canvas.closest(".wc-art"), strip = canvas.parentElement, name = strip.querySelector("span"), squares = [...strip.querySelectorAll("i")];
+  const print = () => {
+    const css = getComputedStyle(name);
+    return bar({ W: strip.clientWidth, words: name.textContent, font: (px) => `${css.fontWeight} ${parseFloat(css.fontSize) * px}px ${css.fontFamily}`, spacing: parseFloat(css.letterSpacing) || 0, buttons: squares.map((s) => ({ x: s.offsetLeft + s.offsetWidth / 2, size: s.offsetWidth })) });
+  };
+  whenNear(strip, () => start(card, art, canvas, { ...BAR, print, faces: true }));
+}
+
+/** Draws the foil on `canvas`, under Sonic Pi's mark (`logo`, .plugin-logo), seen through the glyphs its tile has cut out
+ *  while it is held (landing.css), the glyphs raised in it; got ready once it is a screen away or nearer. */
+export function mountHoloLogo(logo, canvas) {
+  whenNear(logo, () => start(logo, logo, canvas, { ...LOGO, print: mark(logo.querySelector("svg")), faces: false }));
+}
+
+/** The foil on `canvas`, as `look` shows the card, its print raised (and printed, with look.faces); `art` tips as the
+ *  mouse crosses `card` and turns as it is dragged. */
+async function start(card, art, canvas, look) {
   const scratches = new Image();
   scratches.src = new URL("site/media/home/scratches.jpg", document.baseURI).href;
   const [kit] = await Promise.all([import("./holo-kit.js"), scratches.decode(), document.fonts.ready]), preset = kit.PRESET;
-  const art = canvas.closest(".wc-art"), bar = canvas.parentElement, name = bar.querySelector("span"), squares = [...bar.querySelectorAll("i")];
-  const print = () => {
-    const css = getComputedStyle(name);
-    return { W: bar.clientWidth, words: name.textContent, font: (px) => `${css.fontWeight} ${parseFloat(css.fontSize) * px}px ${css.fontFamily}`, spacing: parseFloat(css.letterSpacing) || 0, buttons: squares.map((s) => ({ x: s.offsetLeft + s.offsetWidth / 2, size: s.offsetWidth })) };
-  };
-  const raised = () => heightMap(scratches, preset.values, print());
+  const { print } = look;
+  const raised = () => heightMap(scratches, preset.values, print(), look);
   // their faces, printed where they are raised
-  const faces = canvas.cloneNode();
-  canvas.after(faces);
+  const faces = look.faces ? canvas.cloneNode() : null;
+  faces && canvas.after(faces);
   const printFaces = (W, H, scale) => {
+    if (!faces) return;
     faces.width = W * scale; faces.height = H * scale;
     const g = faces.getContext("2d");
     g.fillStyle = "#000";
-    letter(g, print(), scale, { x: faces.width / 2, y: faces.height / 2 }, 0);
+    print().draw(g, scale, { x: faces.width / 2, y: faces.height / 2 }, 0);
   };
 
   const renderer = new kit.WebGLRenderer({ canvas, antialias: true });
   const holo = new kit.Holo(renderer, { lights: "world" }), scene = new kit.Scene();
   const eye = new kit.Vector3(...EYE), camera = new kit.PerspectiveCamera(1, 1, 0.01, 10);
   const foil = holo.card({ settings: { ...preset, values: { ...preset.values, ...raised() } }, scene: true });
-  let mapped = bar.clientWidth;   // the bar's width the map was made for: the buttons are at its left
+  let mapped = print().W;   // the width the map was made for: the bar's buttons are at its left
   scene.add(foil);
   const obj = holo.get(foil), rest = kit.shotRotation(obj.pose);
   await obj.ready;
@@ -124,11 +181,11 @@ async function start(card, canvas) {
   const aim = (x, y, W, H) => {
     foil.rotation.set(rest.x + (HELD.x + x) * DEG, rest.y + (HELD.y + y) * DEG, rest.z, "XYZ");
     foil.updateMatrixWorld();
-    const e = eye.clone().applyMatrix4(foil.matrixWorld.clone().invert()), m = 1000 * STRIP.px, full = 4000;   // px to the metre of it; px of a view to crop from
+    const e = eye.clone().applyMatrix4(foil.matrixWorld.clone().invert()), m = 1000 * look.px(W), full = 4000;   // px to the metre of it; px of a view to crop from
     camera.position.copy(eye);
     camera.quaternion.copy(foil.quaternion);
     camera.fov = (2 * Math.atan(full / 2 / m / (e.z - front))) / DEG;
-    camera.setViewOffset(full, full, full / 2 - W / 2 - e.x * m, full / 2 - H / 2 - ((STRIP.y / 1000) - e.y) * m, W, H);
+    camera.setViewOffset(full, full, full / 2 - W / 2 - e.x * m, full / 2 - H / 2 - ((look.y / 1000) - e.y) * m, W, H);
   };
   const draw = (now) => {
     frame = 0;
@@ -195,5 +252,5 @@ async function start(card, canvas) {
   scrolled();
   new ResizeObserver(ask).observe(canvas);
   ask();
-  for (const c of [canvas, faces]) c.classList.add("on");
+  for (const c of [canvas, faces]) c?.classList.add("on");
 }

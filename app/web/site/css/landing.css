@@ -1052,8 +1052,9 @@ iframe {
 @media (prefers-reduced-motion: reduce) {
   .thanks-forming span { animation: none; }
 }
+/* the small print under the offer: the grey of the facts over it (.plugin-top-facts), not a second grey near it */
 .plugin-small {
-  opacity: 0.8;
+  color: var(--mutedForeground);
 }
 
 /* the plugin page's MIDI cards: room between a card and the words after it */
@@ -1150,6 +1151,28 @@ iframe {
   .site-body .button.plugin-buy:hover { transform: none; }
 }
 
+/* Buy, always in reach on a long page. On a wide window it is the side list's Buy entry, set apart at the foot of
+   the list as a small outlined button, filled while its section is the current one. */
+.ic-side:has(.docs-item[data-key="buy"]) .docs-list { display: flex; flex-direction: column; }
+.ic-side .docs-item[data-key="buy"] { order: 1; align-self: flex-start; width: auto; margin: 1.2em 0 0 12px; padding: 0.5em 1.1em; border: 2px solid var(--HighlightedBackground); border-radius: var(--r-s); color: var(--HighlightedBackground); font-weight: 700; }
+.ic-side .docs-item[data-key="buy"]:is(.active, [aria-current]) { border-color: transparent; color: var(--accentContrastText, #fff); }
+@media (max-width: 760px) {
+  .ic-side .docs-item[data-key="buy"] { order: 0; align-self: auto; margin: 0; padding: revert-layer; border: none; color: inherit; font-weight: inherit; }
+}
+/* the latest release, beside the format chips: the site's blue, so it is not read as a third format */
+.plugin-formats li.plugin-release { --e: var(--second); border-color: var(--second); }
+.plugin-formats li.plugin-release :is(.fmt, .oses) { border-color: var(--second); color: var(--second); }
+/* three whole facts, one a line, in the space beside the Buy button: no more height than the button on a wide page */
+.plugin-in-daw.plugin-gives { flex: none; grid-template-columns: minmax(0, 1fr); gap: 0.3em; margin: 0; }
+.plugin-in-daw.plugin-gives li { align-items: center; gap: 10px; font-size: 1rem; line-height: 1.3; white-space: nowrap; }
+.plugin-in-daw.plugin-gives .tb-icon { width: 20px; height: 20px; }
+@media (max-width: 760px) { .plugin-in-daw.plugin-gives { flex: 1 1 100%; gap: 0.5em; } .plugin-in-daw.plugin-gives li { white-space: normal; } .plugin-in-daw.plugin-gives li span { text-wrap: balance; } }
+
+/* the offer at the bottom is the top's (partials/plugin-offer.html): the same button and spacing */
+#buy .plugin-top-offer .hero-launch { margin: 0; }
+#buy .plugin-top-offer .button { padding: 0.75em 1.5em; }
+#buy .plugin-formats { margin-bottom: 1.8em; }
+
 #buy .plugin-small {
   margin: 0;
   line-height: 1.8;
@@ -1165,6 +1188,17 @@ iframe {
   width: 100%;
   height: auto;
 }
+/* the mark as a hologram (holo-bar.js mountHoloLogo): a tile in the titles' colour (black on a light page, light on a
+   dark one, so it stands out from either), its glyphs cut out of it. They show
+   the page through them, and the foil under them while the mark is held and turned (.held), fading out again as it is
+   let go. The foil has the tile's shape (its corners 18 of its 323 by 311), so none of it shows past the tile's edge.
+   Tipped under the mouse and turned by hand as the home page's Plugin window is */
+.plugin-logo { position: relative; color: var(--titleForeground); }
+.plugin-logo svg { position: relative; }
+.plugin-logo .logo-foil { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 5.57% / 5.79%; opacity: 0; transition: opacity 0.4s; }
+.plugin-logo.held .logo-foil.on { opacity: 1; }
+.plugin-logo:has(.logo-foil.on) { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.plugin-logo.held { cursor: grabbing; }
 
 
 /* The plugin page's cards: a thin grey line round each, so a card reads as one thing on the page's ground */
@@ -1186,7 +1220,7 @@ iframe {
   margin: 1.8em 0 0;
 }
 /* under the button: the DAWs it plays in and the formats it comes as, small, a line of facts rather than more to read */
-#plugin .plugin-top-facts, #get-plugin .plugin-top-facts {   /* the #ids: site.css sets every p in a header (.ic-main header p); the home page's Plugin section has the same line under its button */
+#plugin .plugin-top-facts, #buy .plugin-top-facts, #get-plugin .plugin-top-facts {   /* the #ids: site.css sets every p in a header (.ic-main header p); the home page's Plugin section has the same line under its button */
   max-width: none;
   margin: 1em 0 0;
   color: var(--mutedForeground);

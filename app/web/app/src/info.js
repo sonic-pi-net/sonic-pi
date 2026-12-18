@@ -14,6 +14,7 @@
 // pane, code.html is the editor, and anything off-site opens in a new tab so the music carries on.
 import { mountExamples, mountSnippets, mountMidiKeys, mountWays, mountSeedDial, mountShowcase } from "./site.js";
 import { mountWayCards } from "./way-cards.js";
+import { mountHoloLogo } from "./holo-bar.js";
 import { mountThanksLicence } from "./thanks.js";
 import { mountAgain } from "./again.js";
 import { mountNews } from "./news.js";
@@ -70,7 +71,7 @@ export function createInfo(card, hooks) {
     if (r.left < strip.left) tabsEl.scrollLeft -= Math.ceil(strip.left - r.left);
     else if (r.right > strip.right) tabsEl.scrollLeft += Math.ceil(r.right - strip.right);
   };
-  const lightTab = (key) => { const tab = tabOf(key); codeIcon?.classList.toggle("active", tab === "code"); if (tab === "code") codeIcon?.setAttribute("aria-current", "page"); else codeIcon?.removeAttribute("aria-current"); for (const b of tabsEl.querySelectorAll("[data-tab]")) { const on = b.dataset.tab === tab; b.classList.toggle("active", on); if (on) { b.setAttribute("aria-current", "page"); showTab(b); } else b.removeAttribute("aria-current"); } };
+  const lightTab = (key) => { const tab = tabOf(key); document.body.dataset.tab = tab;   /* style.css hides the status line's "· Web" on the Plugin page */ codeIcon?.classList.toggle("active", tab === "code"); if (tab === "code") codeIcon?.setAttribute("aria-current", "page"); else codeIcon?.removeAttribute("aria-current"); for (const b of tabsEl.querySelectorAll("[data-tab]")) { const on = b.dataset.tab === tab; b.classList.toggle("active", on); if (on) { b.setAttribute("aria-current", "page"); showTab(b); } else b.removeAttribute("aria-current"); } };
   const skip = document.querySelector(".skip-link");
 
   // ── another page: its document fetched, its content taken into the card ──
@@ -205,6 +206,8 @@ export function createInfo(card, hooks) {
     for (const m of page.querySelectorAll(".showcase")) mountShowcase(m, document);
     // the home page's three ways in, as cards, ticking in time with their code
     for (const m of page.querySelectorAll(".way-cards")) mountWayCards(m);
+    // Sonic Pi's mark as a hologram, tipped and turned by hand (the plugin page's, over its offer)
+    for (const c of page.querySelectorAll(".plugin-logo > .logo-foil")) mountHoloLogo(c.parentElement, c);
     // the buyer's own licence, on the page Polar's checkout sends them back to (the plugin's thank-you page)
     for (const m of page.querySelectorAll(".thanks-licence")) mountThanksLicence(m);
     // a buyer asking for their licence email again (the plugin's "Your licence" page)

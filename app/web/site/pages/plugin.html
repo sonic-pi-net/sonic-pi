@@ -4,19 +4,7 @@
           <h1 class="sec-title"><span class="title-name">Sonic Pi Plugin</span> puts a whole live coding studio on a track in your DAW.</h1>
           <p>Use the incredible <strong>mind-bending expressive</strong> power of <strong>code</strong> to add a whole new dimension to your tracks.</p>
           <p>No grid. No single BPM. No limits.</p>
-          <!-- the offer and the button, together, before the picture: the price seen without scrolling -->
-          <div class="plugin-top-offer">
-            <div class="hero-launch">
-              <!-- the checkout is Polar's (the seller of record): the button goes to it, and a buyer comes back to plugin-thanks.html -->
-              <a class="button medium plugin-buy" href="{{checkout}}">Buy Sonic Pi Plugin<span class="plugin-price">{{price}}</span></a>
-            </div>
-          </div>
-          <p class="plugin-top-facts">For Ableton&nbsp;Live, Logic&nbsp;Pro, GarageBand, REAPER and other DAWs.<br>Runs on macOS&nbsp;{{plugin-macos}} or later and Windows&nbsp;10 or&nbsp;11.</p>
-          <!-- what it loads in and runs on, at a glance, under the button that buys it and the DAWs it is for: a chip for each format, holding the systems it comes for -->
-          <ul class="plugin-formats" aria-label="Formats and systems">
-            <li title="VST3 for macOS and Windows"><span class="fmt">VST3</span><span class="oses">{{icon brand-apple}}{{icon brand-windows}}<span class="sr-only">for macOS and Windows</span></span></li>
-            <li title="Audio Unit for macOS"><span class="fmt">Audio Unit</span><span class="oses">{{icon brand-apple}}<span class="sr-only">for macOS</span></span></li>
-          </ul>
+          {{include plugin-offer from="top"}}
         </header>
         <!-- the plugin, running: the app itself in a frame, playing a piece with no sound until it is asked for
              (site.js mountShowcase, showcase.js). It is looked at, not used: the buttons here are its controls. -->
@@ -38,7 +26,7 @@
           <p>The full power of Sonic Pi, running natively and tightly integrated into your DAW's audio callbacks.</p>
           <ul>
             <li><img class="tb-icon" src="data/supersonic-logo.png" alt="" width="64" height="64"><strong>SuperSonic</strong><span>Powered by SuperSonic - SuperCollider's powerful scsynth DSP engine running natively inside your DAW.</span></li>
-            <li>{{icon piano}}<strong>Instrument &amp; FX</strong><span>Over 60 synths, and any sample you drag in from your DAW. 40 FX to live code over your track's own audio.</span></li>
+            <li>{{icon piano}}<strong>Instrument &amp; FX</strong><span>Over 60 synths, and any sample you drag in from your DAW. Route in audio from any track and live code 40 FX over it.</span></li>
             <li>{{icon login-2}}<strong>MIDI in</strong><span>Play your code from your keyboard and your clips.</span></li>
             <li>{{icon logout-2}}<strong>MIDI out</strong><span>Send MIDI to any other instrument in your session.</span></li>
           </ul>
@@ -46,6 +34,27 @@
       </article>
     </div>
     <div class="wrapper style2">
+      <article class="container small" data-stay id="in-your-daw" data-icon="bolt">
+        <header>
+          <h2 class="sec-title">Live Code your DAW</h2>
+        </header>
+        {{include daw-track}}
+        <ul class="plugin-list">
+          <li>Follows your DAW's tempo and bars</li>
+          <li>Starts and stops with your transport - arm a buffer with its sync button.</li>
+          <li>MIDI in from your keyboard and your clips.</li>
+          <li>MIDI out to any other instrument in your session.</li>
+          <li>Stereo audio in - modify your track’s audio live with code</li>
+          <li>Drag samples from your DAW's browser straight into your code.</li>
+          <li>Control your code with a game controller.</li>
+          <li>Run multiple instances of the plugin simultaneously, all in sync</li>
+          <li>A random part plays the same every time by default.</li>
+          <li>Nudge everything earlier or later by milliseconds to sit with your other tracks.</li>
+          <li>VST3 on macOS and Windows, Audio Unit on macOS.</li>
+        </ul>
+      </article>
+    </div>
+    <div class="wrapper style1">
       <article class="container small" data-stay id="ai" data-icon="sparkles">
         <header>
           <h2 class="sec-title">Can't code yet? Ask your AI</h2>
@@ -192,7 +201,7 @@ end</code></pre>
         <p>Your compositions are text - so they're easy to save, recall, share and collaborate on. It's as easy as sending an email.</p>
       </article>
     </div>
-    <div class="wrapper style1">
+    <div class="wrapper style2">
       <article class="container small" data-stay id="synths-fx" data-icon="wave-saw-tool">
         <header>
           <h2 class="sec-title">Synths, Samples &amp; FX</h2>
@@ -206,7 +215,7 @@ end</code></pre>
         </div>
       </article>
     </div>
-    <div class="wrapper style2">
+    <div class="wrapper style1">
       <article class="container small" data-stay id="midi" data-icon="piano" data-no-midi>
         <header>
           <h2 class="sec-title">Algorithmic MIDI</h2>
@@ -280,7 +289,7 @@ end</code></pre>
 end</code></pre></div></div>
       </article>
     </div>
-    <div class="wrapper style1">
+    <div class="wrapper style2">
       <article class="container small" data-stay id="randomisation" data-icon="dice-5">
         <header>
           <h2 class="sec-title">Deterministic randomisation</h2>
@@ -325,43 +334,23 @@ end</code></pre>
         </div>
       </article>
     </div>
-    <div class="wrapper style2">
+    <div class="wrapper style1">
       <article class="container small" data-stay id="tutorial" data-icon="book">
         <header>
           <h2 class="sec-title">Built-in tutorial</h2>
-          <p>The full Sonic Pi tutorial is built into the plugin, with the examples and the docs for every synth, FX and sample. You can also <a href="tutorial.html">read it here</a>.</p>
+          <p>The full Sonic Pi tutorial is built into the plugin, with the examples and the docs for every synth, FX and sample.</p>
         </header>
-        <a class="plugin-shot" href="tutorial.html"><img src="site/media/plugin/tutorial.webp" alt="The tutorial: its chapters in a list on the left, and chapter 2.1, Your First Beeps, with code to play" width="1800" height="1072" loading="lazy"></a>
-      </article>
-    </div>
-    <div class="wrapper style1">
-      <article class="container small" data-stay id="supersonic" data-icon="supersonic-logo">
-        <header>
-          <h2 class="sec-title">Powered by SuperSonic</h2>
-          <a class="plugin-supersonic" href="https://sonic-pi.net/supersonic/demo.html" target="_blank" rel="noopener"><img src="site/media/plugin/supersonic.png" alt="SuperSonic" width="1000" height="177" loading="lazy"></a>
-          <p>At the heart of the plugin is <a href="https://sonic-pi.net/supersonic/demo.html" target="_blank" rel="noopener">SuperSonic</a> - my variant of scsynth, the audio engine behind SuperCollider. For more than two decades scsynth has been the engine of choice for experimental electronic music and it is astonishingly capable - hundreds of building blocks that can be wired into any synth or effect you can imagine.</p>
-          <p>SuperSonic takes all of that power and reshapes it to run directly inside your DAW. And if you already design sounds in SuperCollider you can bring them with you - load your own scsynth synthdefs and play them from your code just like the built-in synths.</p>
-        </header>
+        <div class="plugin-shot"><img src="site/media/plugin/tutorial.webp" alt="The tutorial: its chapters in a list on the left, and chapter 2.1, Your First Beeps, with code to play" width="1800" height="1072" loading="lazy"></div>
       </article>
     </div>
     <div class="wrapper style2">
-      <article class="container small" data-stay id="in-your-daw" data-icon="bolt">
+      <article class="container small" data-stay id="supersonic" data-icon="supersonic-logo">
         <header>
-          <h2 class="sec-title">Live Code your DAW</h2>
+          <h2 class="sec-title">Powered by SuperSonic</h2>
+          <div class="plugin-supersonic"><img src="site/media/plugin/supersonic.png" alt="SuperSonic" width="1000" height="177" loading="lazy"></div>
+          <p>At the heart of the plugin is SuperSonic - my variant of scsynth, the audio engine behind SuperCollider. For more than two decades scsynth has been the engine of choice for experimental electronic music and it is astonishingly capable - hundreds of building blocks that can be wired into any synth or effect you can imagine.</p>
+          <p>SuperSonic takes all of that power and reshapes it to run directly inside your DAW. And if you already design sounds in SuperCollider you can bring them with you - load your own scsynth synthdefs and play them from your code just like the built-in synths.</p>
         </header>
-        <ul class="plugin-list">
-          <li>Follows your DAW's tempo and bars</li>
-          <li>Starts and stops with your transport - arm a buffer with its sync button.</li>
-          <li>MIDI in from your keyboard and your clips.</li>
-          <li>MIDI out to any other instrument in your session.</li>
-          <li>Stereo audio in - modify your track’s audio live with code</li>
-          <li>Drag samples from your DAW's browser straight into your code.</li>
-          <li>Control your code with a game controller.</li>
-          <li>Run multiple instances of the plugin simultaneously, all in sync</li>
-          <li>A random part plays the same every time by default.</li>
-          <li>Nudge everything earlier or later by milliseconds to sit with your other tracks.</li>
-          <li>VST3 on macOS and Windows, Audio Unit on macOS.</li>
-        </ul>
       </article>
     </div>
     <div class="wrapper style1">
@@ -387,17 +376,14 @@ end</code></pre>
       </article>
     </div>
     <div class="wrapper style2">
-      <article class="container small" data-stay id="buy" data-title="Buy" data-icon="shopping-cart">
+      <article class="container small" data-stay id="buy" data-title="Buy {{price}}" data-icon="shopping-cart">
         <header>
-          <div class="plugin-logo" aria-hidden="true">{{logo}}</div>
+          <!-- the mark, black, with a hologram seen through its glyphs (holo-bar.js mountHoloLogo) -->
+          <div class="plugin-logo" aria-hidden="true"><canvas class="logo-foil"></canvas>{{logo}}</div>
           <h2 class="sec-title">Add a new dimension to your DAW for only {{price}}</h2>
-          <p>A licence for Sonic Pi Plugin on macOS {{plugin-macos}} or later (VST3 and AU) and Windows&nbsp;10 or&nbsp;11 (VST3). Includes free updates for the lifetime of Sonic Pi 6 and access to the Plugin Lounge forum. No expiry and no internet connection required.</p>
         </header>
-        <div class="hero-launch">
-          <!-- the checkout is Polar's (the seller of record): the button goes to it, and a buyer comes back to plugin-thanks.html -->
-          <a class="button medium plugin-buy" href="{{checkout}}">Buy Sonic Pi Plugin</a>
-        </div>
-        <p class="plugin-small">The price includes tax. There is a 14 day refund.<br><a href="plugin-terms.html">Terms</a> &middot; <a href="plugin-terms.html#privacy">Privacy</a> &middot; <a href="plugin-terms.html#refunds">Refunds</a></p>
+        {{include plugin-offer from="bottom" beside="plugin-gives"}}
+        <p class="plugin-small">The price includes tax. Includes access to the Plugin Lounge forum.<br><a href="plugin-terms.html">Terms</a> &middot; <a href="plugin-terms.html#privacy">Privacy</a> &middot; <a href="plugin-terms.html#refunds">Refunds</a></p>
       </article>
     </div>
     <div class="wrapper style1">
