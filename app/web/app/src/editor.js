@@ -6,7 +6,7 @@
 // whichever keymap the player picked (./shortcuts.js; main.js presses them
 // through command()).
 import { EditorState, Compartment, StateField, StateEffect, RangeSet, ChangeSet, MapMode } from "@codemirror/state";
-import { icon } from "./icons.js";
+import { icon, inner, paths } from "./icons.js";
 import { EditorView, ViewPlugin, layer, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, Decoration, WidgetType, GutterMarker, gutterLineClass } from "@codemirror/view";
 import {
   history, historyKeymap, defaultKeymap, indentMore, indentLess, undo, redo, selectAll, transposeChars, moveLineUp, moveLineDown,
@@ -606,16 +606,8 @@ const blockGuideLayer = layer({
 
 // ── The editor's own toolbar, floating over the code as native's does ─────
 
-// native's editor toolbar glyphs (editortoolbar.cpp, tablericons.h): Tabler's arrow-back-up, arrow-forward-up,
-// scissors, copy, clipboard and search, on their 24-unit grid
-const EDIT_ICONS = {
-  undo: '<path d="M9 14l-4 -4l4 -4M5 10h10l3 3v2l-3 3h-1"/>',
-  redo: '<path d="M15 14l4 -4l-4 -4M19 10h-10l-3 3v2l3 3h1"/>',
-  cut: '<path d="M3 5h5v5h-5zM3 14h5v5h-5zM8 9l10.5 10.5M8 15l10.5 -10.5"/>',
-  copy: '<path d="M8 8h9l4 4v9h-9l-4 -4zM16 3h-13v13"/>',
-  paste: '<path d="M9 5h-4v12l4 4h10v-16h-4M9 3h6v4h-6z"/>',
-  search: '<path d="M7.5 3.5h5l4 4v5l-4 4h-5l-4 -4v-5zM15.5 15.5l5.5 5.5"/>',
-};
+// Toolbar icons come from icons.js: undo, redo, cut, copy, paste and search, the same six as native's editortoolbar.cpp.
+// inner() adds the solid drawing, shown on hover by style.css .sp-edit-btn.
 
 function editToolbar(view) {
   const bar = document.createElement("div");
@@ -647,7 +639,7 @@ function editToolbar(view) {
     // what titleKeys() puts the shortcut after: the button's words and native's command
     b.dataset.text = title.replace(/ \(.*\)$/, "");
     b.dataset.command = { undo: "Undo", redo: "Redo", cut: "Cut", copy: "Copy", paste: "Paste", search: "Find" }[id];
-    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${EDIT_ICONS[id]}</svg>`;
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${inner(id)}</svg>`;
     b.addEventListener("mousedown", (e) => e.preventDefault());   // the editor keeps its selection
     b.addEventListener("click", async () => { await run(); if (id !== "search") view.focus(); });
     bar.appendChild(b);
@@ -725,7 +717,7 @@ function findPanel(view) {
   const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const dom = make("div", "cm-search sp-find");
   const glass = make("span", "sp-find-icon");
-  glass.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${EDIT_ICONS.search}</svg>`;
+  glass.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${paths("search")}</svg>`;
   const input = make("input", "sp-find-input");
   Object.assign(input, { type: "text", placeholder: "Find", spellcheck: false, autocomplete: "off" });
   input.setAttribute("aria-label", "Find");

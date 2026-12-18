@@ -29,6 +29,11 @@ const PATHS = {
   // the cards' and the docs pane's actions (native's tablericons.h: SquareChevronsUp, Copy, Check, Texture; Tabler's arrow-back-up, pencil, external-link)
   insert: '<path d="M3 3h14l4 4v14h-14l-4 -4zM9 16l3 -3l3 3M9 11l3 -3l3 3"/>',
   copy: '<path d="M8 8h9l4 4v9h-9l-4 -4zM16 3h-13v13"/>',
+  // the editor's toolbar (native's editortoolbar.cpp: Tabler's arrow-back-up, arrow-forward-up, scissors, clipboard)
+  undo: '<path d="M9 14l-4 -4l4 -4M5 10h10l3 3v2l-3 3h-1"/>',
+  redo: '<path d="M15 14l4 -4l-4 -4M19 10h-10l-3 3v2l3 3h1"/>',
+  cut: '<path d="M3 5h5v5h-5zM3 14h5v5h-5zM8 9l10.5 10.5M8 15l10.5 -10.5"/>',
+  paste: '<path d="M9 5h-4v12l4 4h10v-16h-4M9 3h6v4h-6z"/>',
   check: '<path d="M5 12l5 5l10 -10"/>',
   drag: '<path d="M18 3l3 3M3 18l3 3M13 3l8 8M8 3l13 13M3 3l18 18M3 8l13 13M3 13l8 8"/>',
   reset: '<path d="M4.5 13v2l4 4h7l4 -4v-6l-4 -4h-8M10.5 2l-3 3l3 3"/>',
@@ -76,6 +81,11 @@ const SOLID = {
   reset: '<path d="M4.5 13v2l4 4h7l4 -4v-6l-4 -4h-8M10.5 2l-3 3l3 3" fill="none" stroke="currentColor"/><path d="M10.5 2l-3 3l3 3z"/>',
   edit: '<path d="M4 20v-4l11 -11l4 4l-11 11z" fill="none" stroke="currentColor"/><path d="M4 20v-4l11 -11l4 4l-11 11zM13.5 6.5l4 4l-1 1l-4 -4z"/>',
   open: '<path d="M10 6h-6v11l3 3h11v-6M11 13l9 -9M14 4h6v6" fill="none" stroke="currentColor"/><path d="M4 6h5v9h9v5h-11l-3 -3z"/>',
+  undo: '<path d="M9 14l-4 -4l4 -4M5 10h10l3 3v2l-3 3h-1" fill="none" stroke="currentColor"/><path d="M9 14l-4 -4l4 -4z"/>',
+  redo: '<path d="M15 14l4 -4l-4 -4M19 10h-10l-3 3v2l3 3h1" fill="none" stroke="currentColor"/><path d="M15 14l4 -4l-4 -4z"/>',
+  cut: '<path d="M3 5h5v5h-5zM3 14h5v5h-5z" stroke="currentColor"/><path d="M8 9l10.5 10.5M8 15l10.5 -10.5" fill="none" stroke="currentColor"/>',
+  paste: '<path d="M9 5h-4v12l4 4h10v-16h-4M9 3h6v4h-6z" fill="none" stroke="currentColor"/><path d="M5 5h14v16h-10l-4 -4zM9 5h6v2h-6z"/>',   // the board is filled; the clip is outlined with its inside left empty
+  search: '<path d="M7.5 3.5h5l4 4v5l-4 4h-5l-4 -4v-5z" stroke="currentColor"/><path d="M15.5 15.5l5.5 5.5" fill="none" stroke="currentColor"/>',
 };
 /** Whether the app has a drawing of this name. */
 export const has = (name) => name in PATHS;

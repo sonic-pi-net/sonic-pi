@@ -346,7 +346,7 @@ function sections(html, where) {
 }
 
 // ── a page's list: its sections, down the left on a wide screen, folded behind a chip on a phone (ui/submenu.js) ──
-const CHEVRON = '<svg class="tb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>';
+const CHEVRON = '<svg class="tb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>';
 function sideList(entries, label) {
   const items = entries.map((e) => (e.id == null
     ? `<div class="docs-group"${e.hidden ? " hidden" : ""}>${esc(e.group)}</div>`

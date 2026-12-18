@@ -1242,6 +1242,11 @@ canvas[data-sound="off"] { opacity: 0; transition: opacity 3s ease-out; }
 .sp-edit-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 2; }
 /* as native's (editortoolbar.cpp): no button filled at rest; the one pointed at lit its whole height */
 .sp-edit-btn:hover, .sp-edit-btn:focus-visible { background: var(--HoverButton); color: var(--ButtonText); outline: none; }
+/* on hover, show the icon's solid drawing (icons.js SOLID) instead of the line one */
+@media (hover: hover) {
+  .sp-edit-btn:hover .ic-line { display: none; }
+  .sp-edit-btn:hover .ic-solid { display: inline; }
+}
 .sp-edit-gap { width: 8px; }
 
 /* ── Sidebar: errors, scope, log, cues, Link, prefs ── */
