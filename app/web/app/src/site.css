@@ -554,6 +554,10 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
 /* words set apart: the web's own note (build-site.mjs WEB_NOTES), and a box (> in the tutorial's source) */
 .tut-page .tut-part > :is(p.tut-note, .tut-box) { padding: 0.8em 1.1em; border: 1px solid color-mix(in srgb, var(--HighlightedBackground) 45%, var(--Background)); border-radius: var(--r-s); background: var(--accentTint); }   /* a 1px border in the accent mixed 45% into the page background, over the accent tint */
 .tut-page .tut-part h2.sec-title { margin: 0; }
+/* The chapter icon (build-site.mjs CHAPTER_ICON) before a chapter title, half as tall again as the letters (1.5em), centred
+   on the capitals. The -0.3em margins above and below keep the line as tall as it is without the icon, so the title sits
+   where it does on every other page. A 2 stroke, at this size, is about as thick as the bold title's strokes. */
+.tut-page .tut-title-icon { width: 1.5em; height: 1.5em; margin: -0.3em 0.22em -0.3em 0; vertical-align: middle; position: relative; top: -0.08em; stroke-width: 2; }
 .tut-page .tut-part > :is(h2, h3, h4, h5) { margin: 1.3em 0 0.4em; font-weight: 700; line-height: normal; color: var(--titleForeground); text-align: left; }
 .tut-page :is(.tut-part, .tut-box) > p:not(.kicker), .tut-page :is(.tut-part, .tut-box) > :is(ul, ol) > li { margin: 0 0 0.9em; font-weight: 400; line-height: 1.6; color: var(--Foreground); text-align: left; }
 .tut-page :is(.tut-part, .tut-box) > :is(ul, ol) { margin: 0 0 1em; padding-left: 1.4em; text-align: left; }

@@ -192,7 +192,7 @@ function tutorialBody(page) {
   // the page bar: this chapter's parts
   bars.set(page.key, pageBar([{ group: `${page.n} ${page.name}` }, ...page.parts.map((part) => ({ id: part.id, title: part.title }))]));
   // the chapter's opening part is the page's h1 (it IS the chapter), its other parts h2s
-  const main = page.parts.map((part, i) => `<div class="wrapper style1 tut-wrap"><article class="container tut-part" id="${part.id}" data-icon="book">\n<header><h${i ? 2 : 1} class="sec-title">${esc(part.title)}</h${i ? 2 : 1}></header>\n${WEB_NOTES[part.key] ? `<p class="tut-note"><strong>On the web:</strong> ${WEB_NOTES[part.key]}</p>\n` : ""}${tutorialBlocks(part, i ? 2 : 1)}\n</article></div>`).join("\n");
+  const main = page.parts.map((part, i) => `<div class="wrapper style1 tut-wrap"><article class="container tut-part" id="${part.id}" data-icon="book">\n<header><h${i ? 2 : 1} class="sec-title">${i ? "" : icon(CHAPTER_ICON[page.code] ?? "book", { class: "tb-icon tut-title-icon" })}${esc(part.title)}</h${i ? 2 : 1}></header>\n${WEB_NOTES[part.key] ? `<p class="tut-note"><strong>On the web:</strong> ${WEB_NOTES[part.key]}</p>\n` : ""}${tutorialBlocks(part, i ? 2 : 1)}\n</article></div>`).join("\n");
   // the way on, as a book's: the chapter before and the one after
   const at = TUTORIAL.indexOf(page), step = (t, cls, label) => (t ? `<a class="tut-step ${cls}" href="${t.file}"><span class="tut-step-k">${label}</span><span>${esc(`${t.n} ${t.name}`)}</span></a>` : "<span></span>");
   const way = `<div class="tut-foot"><nav class="tut-next" aria-label="The tutorial, before and after this chapter">${step(TUTORIAL[at - 1], "prev", "Previous chapter")}${step(TUTORIAL[at + 1], "next", "Next chapter")}</nav></div>`;

@@ -1627,15 +1627,17 @@ const headlineChecks = async (browser) => {
     pg.setDefaultTimeout(HANG);
     await pg.goto(BASE + "index.html");
     await pg.waitForSelector(".way-cards.wc-drawn", { timeout: HANG }).catch(timedOut);
-    // the first letter's box: what is seen, where a page is zoomed too (the tutorial's)
+    // where the headline starts, as drawn, so a zoomed page counts too (the tutorial's): the left of the chapter icon
+    // before a tutorial chapter's title (build-site.mjs tutorialBody), or else of the first letter; the top and height
+    // of the first letter
     const headline = () => pg.evaluate(() => {
       const h = document.querySelector(".site-body:not([hidden]) .ic-main h1"), words = h && document.createTreeWalker(h, NodeFilter.SHOW_TEXT).nextNode();
       if (!words) return null;
       const letter = document.createRange();
       letter.setStart(words, 0);
       letter.setEnd(words, 1);
-      const { left, top, height } = letter.getBoundingClientRect();
-      return [left, top, height].map((v) => Math.round(v * 10) / 10);
+      const { left, top, height } = letter.getBoundingClientRect(), icon = h.querySelector(":scope > .tut-title-icon");
+      return [icon ? icon.getBoundingClientRect().left : left, top, height].map((v) => Math.round(v * 10) / 10);
     });
     const at = { home: await headline() };
     if (width === 1440) {
