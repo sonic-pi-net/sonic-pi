@@ -11,7 +11,7 @@ a stylesheet of the same name; nothing else styles its parts.
 | The event strip | `strip.js` (`createEventStrip`) | (in `card.css`: `.qs-strip`) | a card's footer: its own run's sounds scrolling by, a small piano roll on the Threads pane's model |
 | The submenu | `submenu.js` (`createSubmenu`) | `submenu.css` | the docs pane's topics (with its filter), a site page's sections, the examples by level, the web tutorial's contents |
 
-Also theirs: `../fold.js` (the fold a submenu makes on a phone) and `../icons.js` (Tabler's glyphs).
+Also theirs: `../fold.js` (the fold a submenu makes on a phone) and `../icons.js` (glyphs redrawn from Tabler's).
 
 ## The contract
 

@@ -17,7 +17,7 @@
 import { fold, adoptFold } from "../fold.js";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const SEARCH = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>';
+const SEARCH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 3.5h5l4 4v5l-4 4h-5l-4 -4v-5zM15.5 15.5l5.5 5.5"/></svg>';
 
 /**
  * @param o.label    the fold chip's word ("Contents", "All examples")

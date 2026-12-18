@@ -104,7 +104,7 @@ const store = {
   set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
 };
 
-import { icon, paths } from "../icons.js";   // the cards' action glyphs, from the one registry
+import { icon, inner } from "../icons.js";   // the cards' action glyphs, from the one registry
 
 // native's transportRing: the disc, and the glyph cut out of it
 export { TRANSPORT, TRANSPORT_STOP } from "./card-html.js";   // the one Play and Stop, the build's cards' too
@@ -424,8 +424,8 @@ export function createCard(o) {
     buttons.copy = action("copy", "Copy", "Copy this card's code to the clipboard.", async () => {
       try { await (hooks.copy ? hooks.copy(code()) : navigator.clipboard.writeText(code())); } catch {}
       buttons.copy.classList.add("done");
-      buttons.copy.querySelector("svg").innerHTML = paths("check");
-      setTimeout(() => { buttons.copy.classList.remove("done"); buttons.copy.querySelector("svg").innerHTML = paths("copy"); }, 1200);
+      buttons.copy.querySelector("svg").innerHTML = inner("check");
+      setTimeout(() => { buttons.copy.classList.remove("done"); buttons.copy.querySelector("svg").innerHTML = inner("copy"); }, 1200);
     });
   }
   if (actions.includes("insert")) {
@@ -939,7 +939,7 @@ export function createCard(o) {
     b.setAttribute("aria-pressed", String(on));
     b.setAttribute("aria-label", MAX_LABELS[says]);
     b.title = MAX_TIPS[says];
-    b.querySelector("svg").innerHTML = paths(on ? "minimize" : "maximize");
+    b.querySelector("svg").innerHTML = inner(on ? "minimize" : "maximize");
     api.onMaximise?.(on);
     max?.fit();
     if (!art.isConnected) return;

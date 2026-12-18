@@ -15,7 +15,7 @@ export function fold(side, label, { sheet = false } = {}) {
   if (side.parentNode) side.replaceWith(bar);
   bar.append(chip, side);
   chip.type = "button";
-  chip.innerHTML = `<span>${label}</span><svg class="tb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>`;
+  chip.innerHTML = `<span>${label}</span><svg class="tb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>`;
   chip.setAttribute("aria-expanded", "false");
   return wire(bar);
 }
@@ -39,7 +39,7 @@ function wire(bar) {
         closer = el("button", "ic-sheet-close");
         closer.type = "button";
         closer.setAttribute("aria-label", "Close");
-        closer.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>';
+        closer.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>';
         closer.addEventListener("click", (e) => { e.stopPropagation(); set(false); });
       }
       side.prepend(closer);

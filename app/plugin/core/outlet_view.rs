@@ -248,7 +248,7 @@ mod tests {
         std::fs::remove_dir_all(&root).unwrap();
     }
 
-    /// The window's icons are drawn as the main page draws its own: Tabler's paths as its icons.js has them, with
+    /// The window's icons are drawn as the main page draws its own: the paths its icons.js has, with
     /// its stroke. The help's question mark is the one typed character, in the prose font.
     #[test]
     fn the_windows_icons_are_drawn_as_the_main_pages_are() {
@@ -260,7 +260,7 @@ mod tests {
         let paths = [("x", from_icons("x", "  x: '".into())), ("chevron-right", from_icons("chevron-right", "\"chevron-right\": '".into())),
                      ("chevron-down", from_icons("chevron-down", "\"chevron-down\": '".into()))];
         for (name, path) in paths {
-            assert!(PAGE.contains(&format!("stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">{path}</svg>")), "{name}: {path}");
+            assert!(PAGE.contains(&format!("stroke-width=\"2\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" stroke-miterlimit=\"2\" aria-hidden=\"true\">{path}</svg>")), "{name}: {path}");
         }
         // no CSS shape and no typed cross for an icon (icons.js)
         assert!(!PAGE.contains("border-color: transparent") && !PAGE.contains('×'));

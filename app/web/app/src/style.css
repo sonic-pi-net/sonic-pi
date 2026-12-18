@@ -89,7 +89,7 @@ button.tb-icon {
   transition: transform 0.12s cubic-bezier(0, 0.8, 0.2, 1.4), background 0.1s, color 0.1s;
 }
 button.tb-icon svg { width: 24px; height: 24px; fill: currentColor; }
-button.tb-icon.stroke svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+button.tb-icon.stroke svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 2; }
 button.tb-icon:hover:not(:disabled) { color: var(--HoverButton); }
 button.tb-icon:active:not(:disabled) { transform: scale(0.9); }
 button.tb-icon:disabled { opacity: 0.35; cursor: not-allowed; }
@@ -616,7 +616,7 @@ body.resizing #main > :not(#drawer-divider):not(#panel-divider), body.resizing #
   -webkit-tap-highlight-color: transparent;
   transition: background 0.15s, color 0.15s;
 }
-.divider-grip svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s; }
+.divider-grip svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 2; transition: transform 0.2s; }
 /* the side column's, on its upright divider: the same grip turned on its side, its chevron pointing the way the column goes */
 #side-grip { right: auto; left: 50%; transform: translate(-50%, -50%); width: 16px; height: 36px; }
 body.side-shut:not(.prefs-open) #side-grip { left: auto; right: 0; transform: translateY(-50%); }
@@ -759,7 +759,7 @@ body.kbd-open #info-card { bottom: var(--kbd-h, 250px); }   /* a site page's car
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.zoom-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.zoom-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 2; }
 .zoom-btn:active { color: var(--HighlightedBackground); }
 @media (hover: hover) { .zoom-btn:hover { color: var(--HighlightedBackground); } }
 /* a finger (an iPad, a phone): the − and + each a 44px target with room between them, the glyph the same size */
@@ -832,8 +832,8 @@ body.kbd-open #info-card { bottom: var(--kbd-h, 250px); }   /* a site page's car
 .info-panel .info-checks { flex: 1; align-content: space-between; padding: 0; margin-inline: 0; }   /* the ticks share whatever height the panel is given */
 .info-panel .info-checks li { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; line-height: 1.3; }
 .info-checks li::before { content: ""; flex: none; width: 18px; height: 18px; background: var(--HighlightedBackground);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14'/%3E%3Cpath d='M9 12l2 2l4 -4'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14'/%3E%3Cpath d='M9 12l2 2l4 -4'/%3E%3C/svg%3E") center / contain no-repeat; }
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='butt' stroke-linejoin='miter' stroke-miterlimit='2'%3E%3Cpath d='M3 3h14l4 4v14h-14l-4 -4zM8 12l3 3l5 -5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='butt' stroke-linejoin='miter' stroke-miterlimit='2'%3E%3Cpath d='M3 3h14l4 4v14h-14l-4 -4zM8 12l3 3l5 -5'/%3E%3C/svg%3E") center / contain no-repeat; }
 /* the plugin's list: a few words in bold, its description under them, the tick beside the few words.
    The items share the panel's spare height evenly, so the space between items is more than within one */
 .info-panel .info-features { align-content: space-evenly; }
@@ -982,7 +982,7 @@ body.focus-mode #main { grid-template-columns: 1fr 0 0 !important; grid-template
 .sc-search { flex: 1 1 200px; min-width: 0; max-width: 320px; }
 .sc-search:focus-visible, .sc-select:focus-visible { outline: 2px solid var(--HighlightedBackground); outline-offset: -1px; }
 .sc-bykey { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 26px; padding: 0; border: 1px solid var(--WindowBorder); border-radius: var(--r-m); background: none; color: var(--mutedForeground); cursor: pointer; }
-.sc-bykey svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sc-bykey svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 2; }
 .sc-bykey:hover { border-color: var(--HoverButton); color: var(--Foreground); }
 .sc-bykey.listening { border-color: var(--HighlightedBackground); background: var(--HighlightedBackground); color: var(--accentContrastText); }
 .sc-chip { padding: 2px 10px; border: 1px solid var(--HighlightedBackground); border-radius: var(--r-pill); background: var(--accentTint); color: var(--Foreground); font: var(--t-small) var(--code-font); cursor: pointer; }
@@ -1115,7 +1115,7 @@ canvas[data-sound="off"] { opacity: 0; transition: opacity 3s ease-out; }
 @media (prefers-reduced-motion: reduce) { .sp-find { animation: none; } }
 .sp-find:focus-within { border-color: var(--HighlightedBackground); }   /* native's accent ring while the field has focus */
 .sp-find-icon { display: inline-flex; flex-shrink: 0; color: color-mix(in srgb, var(--Foreground) 45%, var(--Background)); }
-.sp-find-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sp-find-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 2; }
 .sp-find-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: none; outline: none; background: none; color: inherit; font: var(--t-ui)/1 var(--prose-font); }
 .sp-find-input::placeholder { color: color-mix(in srgb, var(--Foreground) 45%, var(--Background)); }
 .sp-find-count { flex-shrink: 0; color: var(--mutedForeground); font-size: var(--t-small); white-space: nowrap; }
@@ -1239,7 +1239,7 @@ canvas[data-sound="off"] { opacity: 0; transition: opacity 3s ease-out; }
   color: var(--WindowForeground);
   cursor: pointer;
 }
-.sp-edit-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.sp-edit-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 2; }
 /* as native's (editortoolbar.cpp): no button filled at rest; the one pointed at lit its whole height */
 .sp-edit-btn:hover, .sp-edit-btn:focus-visible { background: var(--HoverButton); color: var(--ButtonText); outline: none; }
 .sp-edit-gap { width: 8px; }
@@ -1602,7 +1602,7 @@ body.reduce-motion .scheme-btn:hover { transform: none; }
 .switch.on .track::after { transform: translateX(12px); }
 /* the preference's glyph, native v5's: between the switch and its words, quiet at rest, lit while on (main.js toggle) */
 .switch .pref-icon { display: inline-flex; flex: none; width: 1.25em; height: 1.25em; color: var(--mutedForeground); transition: color 0.15s; }
-.switch .pref-icon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.switch .pref-icon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 2; }
 .switch.on .pref-icon { color: var(--HighlightedBackground); }
 .switch:disabled { opacity: 0.45; cursor: default; }   /* a preference this browser cannot have (no Web MIDI, no Gamepad API): the words under it say why */
 .device-list { color: var(--mutedForeground); font-size: var(--t-small); margin: 4px 0; }
@@ -1654,7 +1654,7 @@ body[data-drawer="docs"] #drawer, body[data-drawer="quickstart"] #drawer, body[d
    tail with its bottom left corner cut off, as the app's chosen things are */
 #drawer-rail button { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: none; background: var(--WindowBorder); color: color-mix(in srgb, var(--Foreground) 80%, var(--WindowBorder)); cursor: pointer; }
 #drawer-rail::after { content: ""; flex: none; height: 12px; background: var(--WindowBorder); clip-path: polygon(0 0, 100% 0, 100% 100%, 12px 100%); }
-#drawer-rail svg { width: var(--glyph); height: var(--glyph); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }   /* the glyph a little over half the tab's side */
+#drawer-rail svg { width: var(--glyph); height: var(--glyph); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 2; }   /* the glyph a little over half the tab's side */
 #drawer-rail button.on { background: var(--TabSelected); color: var(--tabSelectedText); }
 /* the help panel full size (main.js setPanelFull): the code's room is the panel's; up has nowhere further to go */
 body.panel-full:not([data-drawer=""]) #main { grid-template-rows: 0 6px minmax(0, 1fr); }   /* the divider kept: its down chevron is the way back */
@@ -2274,7 +2274,7 @@ body.reduce-motion .opt-card.tip-landed { animation: none; border-color: var(--H
 .sample-row .sp-symbol { color: var(--Foreground); font-size: var(--t-ui); }
 .sample-dim { color: var(--mutedForeground); opacity: 0.6; }
 .sp-mini-btn.sample-insert { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: none; border-radius: 50%; background: color-mix(in srgb, var(--WindowForeground) 12%, transparent); color: var(--Foreground); }
-.sample-insert svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
+.sample-insert svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: butt; }
 @media (hover: hover) { .sample-row:hover { background: var(--accentTint); } }
 /* its button while the sample loads (a first play fetches it): the play glyph gives way to a turning arc, as a card's
    transport's (card.css qs-busy), and only for a wait worth showing */
@@ -2593,7 +2593,7 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
 .qs-desc-lead { font: 700 var(--t-heading)/1.25 var(--prose-font); }   /* the deck's first sentence */
 .qs-desc-body { max-width: 62ch; color: var(--softForeground); }
 .qs-desc-glyph { display: inline-flex; align-items: center; justify-content: center; width: 1.5em; height: 1.5em; margin: 0 0.15em 0 0.3em; vertical-align: -0.35em; border-radius: var(--r-s); background: var(--HighlightedBackground); color: var(--accentContrastText); }   /* the card's control the words name, as on the card */
-.qs-desc-glyph svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.qs-desc-glyph svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 2; }
 /* The deck's intro card (quickstart.js introCard): its words in the card's body, the body as tall as the other cards'
    code (scrolling if the words ever run longer), and Start in its foot */
 .qs .qs-intro .qs-card-body { padding: 16px 18px 8px; }
@@ -2625,7 +2625,7 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
 /* the next card, not yet dealt: a card-sized tile in the accent, what comes next and a disc to tap (quickstart.js) */
 .qs-next-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 220px; padding: 24px 16px; border: 2px dashed color-mix(in srgb, var(--HighlightedBackground) 55%, transparent); border-radius: var(--r-m); background: color-mix(in srgb, var(--HighlightedBackground) 6%, transparent); color: var(--Foreground); cursor: pointer; font: inherit; transition: background 0.15s, border-color 0.15s; }
 .qs-next-disc { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; margin-bottom: 6px; border-radius: 50%; background: var(--HighlightedBackground); color: var(--accentContrastText); transition: transform 0.15s; }
-.qs-next-disc svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.qs-next-disc svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 2; }
 .qs-next-label { font: 600 var(--t-label) var(--prose-font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--HighlightedBackground); }
 .qs-next-title { font: 700 var(--t-heading)/1.2 var(--prose-font); text-align: center; }
 .qs-next-count { font: var(--t-small) var(--code-font); color: var(--mutedForeground); }
@@ -2642,7 +2642,7 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
 .qs-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; min-height: 34px; }   /* the pages' pill at the bar's centre, whatever the deck's name */
 .qs-bar-start { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .qs-exit { display: inline-flex; align-items: center; gap: 5px; padding: 4px 12px 4px 8px; border: 1px solid var(--WindowBorder); border-radius: var(--r-pill); background: none; color: var(--Foreground); font: 600 var(--t-ui) var(--prose-font); cursor: pointer; }
-.qs-exit svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.qs-exit svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 2; }
 .qs-exit:hover, .qs-exit:focus-visible { border-color: var(--HighlightedBackground); color: var(--HighlightedBackground); }
 .qs-bar-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 var(--t-lead) var(--prose-font); }
 .qs-bar .qs-pager-pill { flex: none; }

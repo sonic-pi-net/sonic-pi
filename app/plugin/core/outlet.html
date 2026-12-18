@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Copyright (c) 2026 Sam Aaron -->
 <!-- The window of Sonic Pi Tap (outlet_view.rs): the channels it sends, each on or off, and a list of the channel
-     messages the Sonic Pis in the host send, on every channel, which can be hidden, and a page of help in their place. Its icons are Tabler's outline icons, drawn as the main page draws them (icons.js): x and the
+     messages the Sonic Pis in the host send, on every channel, which can be hidden, and a page of help in their place. Its icons are redrawn from Tabler's outline icons, drawn as the main page draws them (icons.js): x and the
      chevrons. The help's button is a question mark in a circle, and the same circle holds the x that closes it. The colours are the dark scheme's from the page's themes
      (theme/themes.json in the bundle), and the ones here stand until they are read. -->
 <html lang="en">
@@ -86,7 +86,7 @@
 <body>
 <header>
   <h1>Sonic Pi <span>Tap</span></h1>
-  <button id="help-button" title="Help" aria-label="Help" aria-expanded="false" aria-controls="help"><span aria-hidden="true">?</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg></button>
+  <button id="help-button" title="Help" aria-label="Help" aria-expanded="false" aria-controls="help"><span aria-hidden="true">?</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" aria-hidden="true"><path d="M6 6l12 12M18 6l-12 12"/></svg></button>
 </header>
 <div id="help" hidden>
   <h2>Welcome to Sonic Pi Tap</h2>
@@ -103,7 +103,7 @@
 <div id="main">
 <h2 id="label">Channels</h2>
 <div id="channels" role="group" aria-labelledby="label"></div>
-<button id="toggle" aria-expanded="false" aria-controls="list"><svg class="closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6l-6 6"/></svg><svg class="open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>MIDI Log</button>
+<button id="toggle" aria-expanded="false" aria-controls="list"><svg class="closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" aria-hidden="true"><path d="M9 6l6 6l-6 6"/></svg><svg class="open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>MIDI Log</button>
 <div id="list" hidden>
   <ol id="sent" aria-labelledby="toggle"></ol>
 </div>

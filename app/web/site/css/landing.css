@@ -837,7 +837,7 @@ iframe {
 .news .news-box:checked {
   border-color: var(--HighlightedBackground);
   background-color: var(--HighlightedBackground);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='butt' stroke-linejoin='miter' stroke-miterlimit='2'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
 }
 /* The status line keeps its height when empty, so the panel does not jump when "Saved." appears. */
 .news .news-choice .news-status {
@@ -1371,3 +1371,14 @@ iframe {
 }
 @media (min-width: 761px) and (max-width: 1000px) { .site-body .container.dl { padding: 0 24px; } }   /* a tablet: off the screen's edge, as the sections over it are */
 :is(#connectivity, #web-or-app) .conn-table tbody th { letter-spacing: normal; }   /* a feature is a sentence: the column heads alone are spaced out (site.css, on a narrow page) */
+/* a side list's icon, filled while the pointer is over its row: the site's own drawings have a solid one beside the line one (scripts/lib/site/icons.mjs) */
+@media (hover: hover) {
+  .docs-item:hover .tb-icon:has(.ic-solid) .ic-line { display: none; }
+  .docs-item:hover .tb-icon .ic-solid { display: inline; }
+}
+/* SuperSonic's mark in a list: under the pointer its spiral winds a whole turn, past the end and back, and unwinds as
+   the pointer leaves. Only the transform changes. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .docs-item .logo-icon-spin { transition: transform 0.7s cubic-bezier(0.3, 1.5, 0.5, 1); }
+  .docs-item:hover .logo-icon-spin { transform: rotate(360deg); }
+}

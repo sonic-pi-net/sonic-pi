@@ -72,7 +72,7 @@ export function createShortcutEditor({ keys, unavailable = {}, standalone = fals
   Object.assign(search, { type: "search", placeholder: "Search", spellcheck: false });
   search.setAttribute("aria-label", "Search commands and keys");
   const byKeyBtn = button("sc-bykey", "", "Find what a key does: press it");
-  byKeyBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M10 14h4"/></svg>';
+  byKeyBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h17l3 3v9h-17l-3 -3zM5 10h2M9 10h2M13 10h2M17 10h2M5 14h2M9 14h6M17 14h2"/></svg>';
   const byKeyChip = button("sc-chip", "");
   const showSeg = el("div", "seg sc-show");
   for (const [id, label] of [["all", "All"], ["changed", "Changed"], ["clashes", "Clashes"]]) {

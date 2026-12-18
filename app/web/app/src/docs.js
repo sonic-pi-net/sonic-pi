@@ -1272,7 +1272,7 @@ export function createDocs(root, ref, hooks) {
       const name = head.querySelector(".qs-card-title")?.textContent ?? displayName(p);
       picker = el("button", "pg-pick");
       picker.type = "button";
-      picker.innerHTML = `<span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>`;
+      picker.innerHTML = `<span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>`;
       picker.firstChild.textContent = name;
       picker.setAttribute("aria-label", `${name}: choose another ${isFx ? "FX" : "synth"}`);
       picker.setAttribute("aria-expanded", "false");

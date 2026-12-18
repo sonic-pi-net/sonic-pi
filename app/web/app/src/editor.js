@@ -609,12 +609,12 @@ const blockGuideLayer = layer({
 // native's editor toolbar glyphs (editortoolbar.cpp, tablericons.h): Tabler's arrow-back-up, arrow-forward-up,
 // scissors, copy, clipboard and search, on their 24-unit grid
 const EDIT_ICONS = {
-  undo: '<path d="M9 14l-4 -4l4 -4"/><path d="M5 10h11a4 4 0 1 1 0 8h-1"/>',
-  redo: '<path d="M15 14l4 -4l-4 -4"/><path d="M19 10h-11a4 4 0 1 0 0 8h1"/>',
-  cut: '<path d="M3 7a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M3 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M8.6 8.6l10.4 10.4"/><path d="M8.6 15.4l10.4 -10.4"/>',
-  copy: '<path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666"/><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"/>',
-  paste: '<path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2"/><path d="M9 5a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z"/>',
-  search: '<path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/>',
+  undo: '<path d="M9 14l-4 -4l4 -4M5 10h10l3 3v2l-3 3h-1"/>',
+  redo: '<path d="M15 14l4 -4l-4 -4M19 10h-10l-3 3v2l3 3h1"/>',
+  cut: '<path d="M3 5h5v5h-5zM3 14h5v5h-5zM8 9l10.5 10.5M8 15l10.5 -10.5"/>',
+  copy: '<path d="M8 8h9l4 4v9h-9l-4 -4zM16 3h-13v13"/>',
+  paste: '<path d="M9 5h-4v12l4 4h10v-16h-4M9 3h6v4h-6z"/>',
+  search: '<path d="M7.5 3.5h5l4 4v5l-4 4h-5l-4 -4v-5zM15.5 15.5l5.5 5.5"/>',
 };
 
 function editToolbar(view) {

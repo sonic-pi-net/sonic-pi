@@ -103,7 +103,9 @@ All three use [Hack](https://sourcefoundry.org/hack/), released under the
 ### Icons
 
 All three use icons from [Tabler Icons](https://tabler.io/icons), released under the
-[MIT License](#t-mit) (Copyright (c) 2020-2026 Paweł Kuna). See
+[MIT License](#t-mit) (Copyright (c) 2020-2026 Paweł Kuna). The web app and the plugin also use
+icons redrawn from them, which are under the
+[GNU Affero General Public License v3.0 or later](COPYING). See
 [app/gui/widgets/Tabler-Icons-License.md](https://github.com/sonic-pi-net/sonic-pi/blob/dev/app/gui/widgets/Tabler-Icons-License.md).
 
 ## Third-party software
