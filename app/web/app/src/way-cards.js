@@ -10,6 +10,8 @@
 // ticks through (its elements marked data-step) has the editor's light on an element (look-fade.js), one on at each
 // round; and the loop's scope shows what its sounds would be (card-scope.js). With Reduce motion (main.js, body.reduce-motion) it stays still. The Web's and the App's cards have no code:
 // only their edge is drawn here.
+// mountCodeLane() runs the same animation on the Sonic Pi track's code in the DAW diagram (partials/daw-track.html),
+// with no edge, whenever most of the track is on screen.
 import { flashCore, litShapes, LINE_REF } from "./flash-fade.js";
 import { cardScope } from "./card-scope.js";
 import { mountHoloBar } from "./holo-bar.js";
@@ -41,17 +43,18 @@ const tick = (el, k, at) => {
   play(el, "sp_tick", el.sp_edge, [{ strokeDashoffset: `${-from * k}px` }, { strokeDashoffset: `${-to * k}px` }], { duration: TICK_MS, easing: "linear", fill: "both" }, at);
 };
 
-/** One card: its edge and its code's lit lines drawn, and what each moment of its code does to them. */
-function wayCard(card) {
+/** One card: its edge and its code's lit lines drawn, and what each moment of its code does to them. edge: false leaves
+ *  out the card edge. Without a .wc-pane, the lit layer goes in `card` itself. */
+function wayCard(card, { edge = true } = {}) {
   // the code's own box, under the Plugin's window's bar; the Web's and the App's cards have none, and no lines
-  const art = card.querySelector(".wc-pane"), layer = document.createElement("span");
+  const art = card.querySelector(".wc-pane") ?? card, layer = document.createElement("span");
   const lines = [...card.querySelectorAll(".wc-line")];
   layer.className = "wc-lit";
   if (lines.length) art.prepend(layer);   // under the code, as the editor's layer is
   const edgeSvg = document.createElementNS(NS, "svg");   // the card's edge (site.css)
   edgeSvg.setAttribute("class", "wc-edge");
   edgeSvg.setAttribute("aria-hidden", "true");
-  card.append(edgeSvg);
+  if (edge) card.append(edgeSvg);
   const n = (l) => lines.indexOf(l) + 1;   // a line's number, as litShapes counts them
   // one round of the code: each line that sounds, at its beat; and the round's length in beats
   const hits = [];
@@ -77,10 +80,12 @@ function wayCard(card) {
   const draw = () => {
     const { width: w, height: h } = card.getBoundingClientRect(), c = CUT;   // to the fraction of a pixel: a thin edge shows it
     if (!w || !h) return;   // its page is not the one on show
-    edgeSvg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    const e = document.createElementNS(NS, "path");
-    e.setAttribute("d", `M0 0H${w - c}L${w} ${c}V${h}H${c}L0 ${h - c}Z`);
-    edgeSvg.replaceChildren(e);
+    if (edge) {
+      edgeSvg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+      const e = document.createElementNS(NS, "path");
+      e.setAttribute("d", `M0 0H${w - c}L${w} ${c}V${h}H${c}L0 ${h - c}Z`);
+      edgeSvg.replaceChildren(e);
+    }
     // the code's lines, measured in the pane's own frame, as the editor's rows (flash-fade.js litShapes)
     const rowOf = (m) => {
       const l = lines[m - 1];
@@ -145,7 +150,7 @@ function wayCard(card) {
  * A card's code running while a mouse is over the card, or the keyboard's focus is on it, or, where there is no mouse,
  * while most of it is on screen; from its first round each time, and still otherwise.
  */
-function runWhilePointedAt(el, card) {
+function runWhilePointedAt(el, card, { whenSeen = false } = {}) {
   if (!card.moments.length) return;   // no code
   const beat = 60000 / BPM;
   const still = () => document.body.classList.contains("reduce-motion") || matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -165,7 +170,7 @@ function runWhilePointedAt(el, card) {
     timer = setTimeout(pass, AHEAD / 2);
   };
   const set = () => {
-    const on = (pointed || focused || (seen && noMouse.matches)) && !document.hidden && !still();
+    const on = (pointed || focused || (seen && (whenSeen || noMouse.matches))) && !document.hidden && !still();
     if (on === (timer !== 0)) return;
     clearTimeout(timer);
     timer = r = i = 0;
@@ -185,4 +190,10 @@ export function mountWayCards(host) {
   for (const el of host.querySelectorAll(".way-card")) runWhilePointedAt(el, wayCard(el));
   for (const c of host.querySelectorAll(".wc-foil")) mountHoloBar(c.closest(".way-card"), c);
   host.classList.add("wc-drawn");
+}
+
+/** Runs the editor's animation on the code in the DAW diagram's Sonic Pi track (partials/daw-track.html .daw-lane),
+ *  without a card edge, whenever most of the track is on screen, with or without a mouse. */
+export function mountCodeLane(lane) {
+  runWhilePointedAt(lane, wayCard(lane, { edge: false }), { whenSeen: true });
 }

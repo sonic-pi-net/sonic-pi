@@ -36,21 +36,22 @@
     <div class="wrapper style2">
       <article class="container small" data-stay id="in-your-daw" data-icon="bolt">
         <header>
-          <h2 class="sec-title">Live Code your DAW</h2>
+          <h2 class="sec-title">Live Code in your DAW</h2>
         </header>
         {{include daw-track}}
-        <ul class="plugin-list">
-          <li>Follows your DAW's tempo and bars</li>
-          <li>Starts and stops with your transport - arm a buffer with its sync button.</li>
-          <li>MIDI in from your keyboard and your clips.</li>
-          <li>MIDI out to any other instrument in your session.</li>
-          <li>Stereo audio in - modify your track’s audio live with code</li>
-          <li>Drag samples from your DAW's browser straight into your code.</li>
-          <li>Control your code with a game controller.</li>
-          <li>Run multiple instances of the plugin simultaneously, all in sync</li>
-          <li>A random part plays the same every time by default.</li>
-          <li>Nudge everything earlier or later by milliseconds to sit with your other tracks.</li>
-          <li>VST3 on macOS and Windows, Audio Unit on macOS.</li>
+        <!-- what it does in a DAW: an icon and a line each, in two columns (landing.css .plugin-features) -->
+        <ul class="plugin-in-daw plugin-features">
+          <li>{{icon clock}}<span>Follows your DAW's tempo and bars</span></li>
+          <li>{{icon player-play}}<span>Starts and stops with your transport - arm a buffer with its sync button</span></li>
+          <li>{{icon piano}}<span>MIDI in from your keyboard and your clips</span></li>
+          <li>{{icon piano}}<span>MIDI out to any other instrument in your session</span></li>
+          <li>{{icon scope-stereo}}<span>Stereo audio in - modify your track’s audio live with code</span></li>
+          <li>{{icon download}}<span>Drag samples from your DAW's browser straight into your code</span></li>
+          <li>{{icon pref-gamepad}}<span>Control your code with a game controller</span></li>
+          <li>{{icon stack-2}}<span>Run multiple instances of the plugin simultaneously, all in sync</span></li>
+          <li>{{icon dice-5}}<span>A random part plays the same every time by default</span></li>
+          <li>{{icon arrow-bar-both}}<span>Nudge everything earlier or later by milliseconds to sit with your other tracks</span></li>
+          <li>{{icon plug-connected}}<span>VST3 on macOS and Windows, Audio Unit on macOS</span></li>
         </ul>
       </article>
     </div>

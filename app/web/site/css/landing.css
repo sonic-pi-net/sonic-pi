@@ -1074,19 +1074,6 @@ iframe {
   width: 100%;
   height: auto;
 }
-/* the plugin page's plain list of facts: a column of its own width, read from the left */
-.plugin-list {
-  max-width: var(--measure);
-  margin-block: 0;
-  margin-inline: var(--align-inset);
-  padding-left: 1.2em;
-  text-align: left;
-  list-style: disc;
-}
-.plugin-list li {
-  margin: 0.45em 0;
-  padding-left: 0.2em;
-}
 /* a screenshot on the plugin page, framed as the live picture is */
 .plugin-shot {
   display: block;
@@ -1391,12 +1378,15 @@ iframe {
 .daw-clip { overflow: hidden; background: color-mix(in srgb, var(--track) 14%, var(--Background)); }
 .daw-clip svg { display: block; width: 100%; height: 36px; fill: var(--track); }
 .daw-sonic-pi .daw-name { background: var(--HighlightedBackground); color: var(--accentContrastText, #fff); font-size: var(--t-ui); font-weight: 700; }
-.daw-sonic-pi .daw-lane { display: block; padding: 14px 18px; background: color-mix(in srgb, var(--HighlightedBackground) 9%, var(--Background)); }
-.daw-code { display: block; overflow: hidden; font: 500 var(--t-ui)/1.6 var(--code-font); white-space: pre; color: var(--Foreground); }
+.daw-sonic-pi .daw-lane { position: relative; display: block; padding: 14px 18px; background: color-mix(in srgb, var(--HighlightedBackground) 9%, var(--Background)); }
+.daw-code { position: relative; display: block; overflow: hidden; font: 500 var(--t-ui)/1.6 var(--code-font); white-space: pre; color: var(--Foreground); }
 
 .plugin-in-daw { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 24px; margin: 1.4em 0 0; padding: 0; list-style: none; }
 .plugin-in-daw li { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 0; font-weight: 600; line-height: 1.4; color: var(--Foreground); }
 .plugin-in-daw .tb-icon { flex: none; width: 24px; height: 24px; color: var(--HighlightedBackground); }
+/* The plugin page's list of what it does in a DAW: the home page's icon list in two columns, in regular weight */
+.plugin-in-daw.plugin-features { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 32px; }
+.plugin-in-daw.plugin-features li { font-weight: 400; }
 .plugin-needs { margin-top: 1.4em; }
 .plugin-needs .dl-row:hover { background: none; }   /* facts, not links */
 .plugin-needs .plugin-formats { flex: none; margin: 0; }
@@ -1406,7 +1396,7 @@ iframe {
   .daw-sonic-pi .daw-name { font-size: var(--t-small); }
   .daw-sonic-pi .daw-lane { padding: 10px; }
   .daw-code { font-size: var(--t-label); white-space: pre-wrap; }
-  .plugin-in-daw { grid-template-columns: minmax(0, 1fr); }
+  .plugin-in-daw, .plugin-in-daw.plugin-features { grid-template-columns: minmax(0, 1fr); }
   .plugin-needs .dl-row { flex-wrap: wrap; }
   .plugin-needs .plugin-formats { flex-basis: 100%; }
 }

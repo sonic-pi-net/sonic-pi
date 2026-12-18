@@ -7,10 +7,11 @@ import { LoopScopeState, LOOP_SCOPE_TINT, SWEEP_SEARCH, SWEEP_WINDOW, drawLoopSc
 const RATE = 48, FRAMES = SWEEP_WINDOW + SWEEP_SEARCH;   // frames a ms; as many as the editor's is given
 const FADE = 250;                                        // ms: how long it takes to go (site.css .wc-scope)
 const noise = (i) => { const v = Math.sin(i * 12.9898) * 43758.5453; return 2 * (v - Math.floor(v)) - 1; };   // the same each time
-/** Each sound (home.html data-voice): how long it lasts, ms, and its wave, -1 to 1, `t` ms and `i` frames after it is hit. */
+/** Each sound (data-voice in home.html and partials/daw-track.html): how long it lasts, ms, and its wave, -1 to 1, `t` ms and `i` frames after it is hit. */
 const VOICES = {
   kick: { ms: 900, wave: (t) => 0.9 * Math.min(1, t) * Math.exp(-t / 130) * Math.sin(2 * Math.PI * (0.05 * t + 2.4 * (1 - Math.exp(-t / 20)))) },   // falls to 50 Hz
   hat: { ms: 200, wave: (t, i) => 0.07 * Math.exp(-t / 28) * noise(i) },
+  tb303: { ms: 300, wave: (t) => 0.5 * Math.exp(-t / 90) * (2 * ((0.0824 * t) % 1) - 1) },   // a sawtooth at E2 (82.4 Hz), decaying over about 300 ms
 };
 // its frames, worked out once: worked out again for each picture, they were most of what the card cost to run
 const framesOf = (v) => (v.frames ??= Float32Array.from({ length: v.ms * RATE }, (_, i) => v.wave(i / RATE, i)));

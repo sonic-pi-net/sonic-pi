@@ -13,7 +13,7 @@
 // pages as they would between documents. Every other link is the card's: an anchor scrolls, #docs/… opens the docs
 // pane, code.html is the editor, and anything off-site opens in a new tab so the music carries on.
 import { mountExamples, mountSnippets, mountMidiKeys, mountWays, mountSeedDial, mountShowcase } from "./site.js";
-import { mountWayCards } from "./way-cards.js";
+import { mountWayCards, mountCodeLane } from "./way-cards.js";
 import { mountHoloLogo } from "./holo-bar.js";
 import { mountThanksLicence } from "./thanks.js";
 import { mountAgain } from "./again.js";
@@ -206,6 +206,8 @@ export function createInfo(card, hooks) {
     for (const m of page.querySelectorAll(".showcase")) mountShowcase(m, document);
     // the home page's three ways in, as cards, ticking in time with their code
     for (const m of page.querySelectorAll(".way-cards")) mountWayCards(m);
+    // the DAW diagram's Sonic Pi track: its code running the editor's animation, with no sound
+    for (const m of page.querySelectorAll(".daw-sonic-pi .daw-lane")) mountCodeLane(m);
     // Sonic Pi's mark as a hologram, tipped and turned by hand (the plugin page's, over its offer)
     for (const c of page.querySelectorAll(".plugin-logo > .logo-foil")) mountHoloLogo(c.parentElement, c);
     // the buyer's own licence, on the page Polar's checkout sends them back to (the plugin's thank-you page)
