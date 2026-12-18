@@ -58,7 +58,7 @@ import { themedIcon } from "./themed-icon.js";
 import { announce, Announcement, setSpeakTransport } from "./announce.js";
 import { origin, deepActive, shadowFor, shadowPane, eachShadowRoot } from "./shadow.js";
 import { pinched, visiblePage } from "./visible.js";
-import { userScrolling } from "./user-scroll.js";
+import { lineWindow, WINDOW } from "./line-window.js";
 import { createLoadingStop } from "./loading-stop.js";
 import { icon } from "./icons.js";
 import { createAlive } from "./alive-lines.js";
@@ -1062,114 +1062,32 @@ document.addEventListener("keydown", (e) => {
 const logBox = $("log"), cueBox = $("cues");
 let lastHead = "", lastLine = null;
 
-// A pane's lines live in a buffer; the document holds the window you can see.
-//
-// These panes take hundreds of lines a second from a controller, and a browser lays out a scrolling box every
-// time something is added to it, so the cost of one line grows with how many the box holds. The pane keeps its
-// lines here and the document holds WINDOW of them: what a line costs does not depend on how many came before
-// it, and the buffer can be large.
-//
-// The buffer is deliberately the whole state of the pane, in order, owned here. That is the shape a shared
-// memory segment would have (the runtime writing, the page rendering a window of it), so this can become that
-// without the rendering changing.
-const MAX_LOG = 4000;        // lines a pane remembers: nearly free, as only WINDOW of them are in the document
-const WINDOW = 150;          // lines in the document at once: a tall pane shows ~40
+// A pane's lines live in a buffer; the document holds the window you can see (line-window.js).
+const MAX_LOG = 4000;        // lines a pane remembers
 
-// An entry is a line's data and how to build it; its node exists only while the line is in the window.
 // The window is drawn in the box's shadow root (shadow.js: lines arriving as a program plays are out of sight of a
-// page-wide watcher's), and the box itself scrolls. It says when it has nothing to show (data-empty); an empty
-// pane stays blank.
-const panes = new Map();     // box → { rows, first, pending, following, shown, inner, byPlayer }
+// page-wide watcher's), and the box itself scrolls. An empty pane stays blank.
+const panes = new Map();     // box → its pane (line-window.js)
 const paneOf = (box) => {
   let pane = panes.get(box);
-  if (!pane) panes.set(box, (pane = { rows: [], first: 0, pending: [], following: true, shown: [], inner: shadowPane(box), byPlayer: userScrolling(box) }));
+  if (!pane) panes.set(box, (pane = lineWindow(box, shadowPane(box), { max: MAX_LOG })));
   return pane;
 };
 let painting = false;
 
-// The window is the last WINDOW lines while the pane follows the end, else the ones around where it was left.
-// What is in the page (pane.shown) and the window are each a run of the buffer's lines, so a change moves their ends:
-// lines that left come out, new ones go in before or after those that stay, and those stay where they are. Putting a
-// line back that is already in the page would have the browser lay out every line in the window again; a busy
-// program's log did that for every line it sent.
-function drawPane(box, pane) {
-  const rows = pane.rows;
-  const first = pane.following ? Math.max(0, rows.length - WINDOW) : Math.min(pane.first, Math.max(0, rows.length - WINDOW));
-  pane.first = first;
-  const want = rows.slice(first, first + WINDOW);
-  box.toggleAttribute("data-empty", !rows.length);   // only as it changes: the same state is no change to the page
-  const keep = new Set(want);
-  // a line that has left the window comes out, and gives its node back: the buffer keeps only what the line says
-  for (const e of pane.shown) if (!keep.has(e)) { e.node.remove(); e.node = null; }
-  // those that stay are a run of the window (two runs of the buffer share one), from `at`
-  const stay = pane.shown.filter((e) => keep.has(e));
-  const at = stay.length ? want.indexOf(stay[0]) : want.length;
-  const make = (list) => { const batch = document.createDocumentFragment(); for (const e of list) batch.appendChild(e.node = e.make()); return batch; };
-  if (at) pane.inner.insertBefore(make(want.slice(0, at)), pane.inner.firstChild);
-  if (at + stay.length < want.length) pane.inner.appendChild(make(want.slice(at + stay.length)));
-  pane.shown = want;
-  // Skip this just after a wheel, touch, key or pointer scroll (pane.byPlayer, user-scroll.js): setting scrollTop
-  // stops any scroll animation the browser is running (wheel scrolling on Linux and Windows), and its first frames
-  // are still within 40 px of the end, where pane.following stays true. Without the skip, the next line stopped the
-  // scroll at its first frame, and a filling pane could not be scrolled back with the wheel.
-  if (pane.following && !pane.byPlayer()) box.scrollTop = box.scrollHeight;
-}
-
 function paintPanes() {
   painting = false;
-  for (const [box, pane] of panes) {
-    if (!pane.pending.length) continue;
-    pane.rows.push(...pane.pending);
-    pane.pending.length = 0;
-    if (pane.rows.length > MAX_LOG) {
-      const drop = pane.rows.length - MAX_LOG;
-      pane.rows.splice(0, drop);   // any of them in the page come out as it is drawn
-      pane.first = Math.max(0, pane.first - drop);
-    }
-    drawPane(box, pane);
-  }
+  for (const pane of panes.values()) pane.take();
 }
 
 function append(box, entry) {
-  const pane = paneOf(box);
-  pane.pending.push(entry);
-  if (pane.pending.length > MAX_LOG) pane.pending.splice(0, pane.pending.length - MAX_LOG);
+  paneOf(box).add(entry);
   if (!painting) { painting = true; requestAnimationFrame(paintPanes); }
 }
 
-// Scrolled off the end: the pane stops following and shows where it was left, and older lines are brought in as
-// it reaches the top of the window. Scrolled back to the end: it follows again.
-// Only scrolling by the player lets go of the end: a wheel, a touch, a key, the scrollbar dragged (pane.byPlayer,
-// user-scroll.js). A scroll event from the browser moving the box does not, and the pane is put back at its end.
-// Where a line is in its pane, in the pane's own pixels (as its scrollTop is: the pane is zoomed to the log's size, and
-// a line's place on the screen is not): a cue's row lays out as its cells (style.css), so by the first that has a box.
-const lineTop = (node) => ((node.getClientRects().length ? node : [...node.children].find((c) => c.getClientRects().length)) ?? node).offsetTop;
-for (const box of [logBox, cueBox]) {
-  paneOf(box);   // its shadow root, and the watch for the player's scrolling, from the start
-  box.addEventListener("scroll", () => {
-    const pane = paneOf(box);
-    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
-    if (!atBottom && pane.following && !pane.byPlayer()) { box.scrollTop = box.scrollHeight; return; }   // not the player: back to the end
-    if (atBottom !== pane.following) {
-      pane.following = atBottom;
-      if (atBottom) { drawPane(box, pane); return; }
-      // let go of the end: scrolled straight to the top (a fling, Home), the older lines come in now, as no scroll
-      // follows to ask for them
-    }
-    if (!pane.following && box.scrollTop < 60 && pane.first > 0) {
-      // the older lines go above, and what is seen stays where it is: the window's first line stays in it, and the
-      // view moves down by as far as that line did
-      const mark = pane.shown[0]?.node, was = mark ? lineTop(mark) : 0;
-      pane.first = Math.max(0, pane.first - Math.floor(WINDOW / 2));
-      drawPane(box, pane);
-      if (mark?.isConnected) box.scrollTop += lineTop(mark) - was;
-    }
-  }, { passive: true });
-}
+for (const box of [logBox, cueBox]) paneOf(box);   // its shadow root, and the watch for the player's scrolling, from the start
 
-
-// Clearing a pane drops its buffer too, or what it was keeping would come back on the next line.
-const clearPane = (box) => { const p = paneOf(box); p.rows.length = 0; p.pending.length = 0; p.first = 0; p.following = true; drawPane(box, p); };
+const clearPane = (box) => paneOf(box).clear();
 
 // Native's times: to four places, trimmed, a whole second as 270.0
 const fmtTime = (t) => { const x = Math.round(t * 10000) / 10000; return Number.isInteger(x) ? x.toFixed(1) : String(x); };
@@ -1320,7 +1238,7 @@ const logEnd = () => { const p = paneOf(logBox); return p.pending.at(-1) ?? p.ro
 
 // "=> Starting run N", above the run's first header. The run's number comes back once the runtime has started it,
 // and what it played first can be in the log by then: still to be drawn (pending), or drawn. Drawn, the line goes in
-// above that header's node, and into the window there (drawPane keeps the window a run of the buffer's lines), with
+// above that header's node, and into the window there (line-window.js keeps the window a run of the buffer's lines), with
 // none of the lines around it put in again. With nothing of the run's in the log yet, it goes at the end, as any.
 // Looked for after `from`, the log's end as the run began: a run before it with the same number (a session started
 // again counts from 0) is not this one.
@@ -1336,7 +1254,7 @@ function announceRun(job, from) {
     if (atRows < p.first) p.first++;
     const shownAt = p.shown.indexOf(first);
     if (first.node && shownAt >= 0) { first.node.before((info.node = info.make())); p.shown.splice(shownAt, 0, info); }
-    drawPane(logBox, p);
+    p.draw();
     return;
   }
   const atPending = p.pending.findIndex((e, i) => i > inPending && ofRun(e));
@@ -4119,7 +4037,7 @@ if (!infoOpen()) wakeEditor();
 // session starts with the page, so its Stop reaches what plays, and the first Run waits for nothing
 if (inPlugin) ensureSession().catch(() => {});
 else for (const type of ["pointerover", "pointerdown", "focusin"]) infoCard.addEventListener(type, (e) => { if (e.target.closest?.(".qs-card, .home-synth")) startRuntime().catch(() => {}); }, { passive: true });
-window.sonicPi = { editor, workspace, keyboard: codeKeyboard, api, theme, get session() { return session; }, get runtimeVersion() { return versions.runtime; }, docs: () => docs, quickstart: () => quickstart, scope, logs, processTree: () => insight.tree.snapshot(), pianoRoll: () => insight.roll.snapshot(), flight, keys, shortcuts: shortcutEditor, get engine() { return engineRef; },
+window.sonicPi = { editor, workspace, keyboard: codeKeyboard, api, theme, get session() { return session; }, get runtimeVersion() { return versions.runtime; }, docs: () => docs, quickstart: () => quickstart, scope, logs, oscLogs, processTree: () => insight.tree.snapshot(), pianoRoll: () => insight.roll.snapshot(), flight, keys, shortcuts: shortcutEditor, get engine() { return engineRef; },
   // whether a message is showing in the status bar in place of the engine's state (toast): it goes after a set time,
   // which changes the page, so a check that watches the page for changes waits for it to go first
   get statusMessageShowing() { return messageTimer != null; },
@@ -4129,7 +4047,7 @@ window.sonicPi = { editor, workspace, keyboard: codeKeyboard, api, theme, get se
   // how many line flashes wait for their moment (flashLine): a stopped run's go on lighting lines until they have
   // all come, so a check of what a new run lights waits for none to be waiting first
   get flashesWaiting() { return flashes.size; },
-  // whether the log and the cues each follow their newest line (drawPane): a pane the player scrolled back holds
+  // whether the log and the cues each follow their newest line (line-window.js): a pane the player scrolled back holds
   // where it was left, which a check reads here rather than waiting to see whether it moves. And how many lines each
   // remembers, of which WINDOW are in the page: a check of the older lines coming in waits for there to be some
   panes() {

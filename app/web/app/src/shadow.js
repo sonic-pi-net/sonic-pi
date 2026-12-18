@@ -13,7 +13,7 @@
 // The parts in shadow roots, each for the third reason; a new one is added here, with its reason, when 1 and 2 cannot do:
 //
 //   #editor-mount                 the buffer's editor: CodeMirror's line flashes, loop scopes and marks (editor.js)
-//   #log, #cues                   their lines, as they arrive (main.js drawPane)
+//   #log, #cues                   their lines, as they arrive (line-window.js draw)
 //   #insight-pane                 the Threads pane: its tree and timeline (insight.js)
 //   #logs-pane, .debug-logs       the Logs, and the OSC to and from SuperSonic (logs.js)
 //

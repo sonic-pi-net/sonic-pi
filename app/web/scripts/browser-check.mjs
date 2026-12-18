@@ -149,7 +149,7 @@ const settled = (pg) => pg.evaluate(async () => {
     await Promise.all(now.map((a) => a.finished.catch(() => {})));
   }
 });
-// The log and the cues as lines arrive (main.js drawPane), watched until each has had `rows` new rows put in: the rows
+// The log and the cues as lines arrive (line-window.js draw), watched until each has had `rows` new rows put in: the rows
 // put into each, those put in again (a row already shown, taken out and put back: the browser lays every row it holds
 // out again for that), and those taken out. Each line should go in once, as it arrives, and none already shown go back
 // in: a window redrawn whole for every line was about 1,500 rows a second on a phone as a busy program played. A watch
@@ -414,7 +414,7 @@ const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
 // visit's pointer to Help, CHECK_ONLY=brand Sonic Pi's icon and name on a phone, CHECK_ONLY=scope the main scope's
 // resting out of sight and in silence, CHECK_ONLY=record Record's run of the code, CHECK_ONLY=history the plugin's History page in About,
 // CHECK_ONLY=home the home page's three cards, its demo on a phone and the headline's place on every page, CHECK_ONLY=learn the Learn page's ways in, CHECK_ONLY=prefs the preferences' tabs, CHECK_ONLY=height a phone's page when Safari has
-// its height wrong, and CHECK_ONLY=layout runs the layout
+// its height wrong, CHECK_ONLY=growth counts DOM elements after filling the six logs, and CHECK_ONLY=layout runs the layout
 // checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide window's), without the rest of the
 // run.
 const ONLY = process.env.CHECK_ONLY ?? "";
@@ -2145,6 +2145,60 @@ const recordChecks = async (browser) => {
   const live = await take({ playing: true });
   check("Record, with a loop playing, records it as it is", live.lit && !live.ran && !live.errors.length, JSON.stringify(live));
 };
+// ── The DOM element count stays flat as the logs fill ──
+// The four logs in the Logs pane and the two in the Debug pane each keep their last 5000 lines in memory and render
+// only the rows near the scroll position (line-window.js). Before 2026-12-18 the Debug pane rendered all 5000 rows of
+// each log: with a two-loop program playing and the pane open, the page dropped from 60 fps to 4 within a minute.
+// This check plays nothing and reads no clock. It calls logs.add() 6000 times per log, opens both panes, calls
+// logs.add() 6000 more times per log, then three times opens both panes and drags the panel divider. It counts DOM
+// elements (including those in shadow roots) and document.getAnimations() before and after the second 6000.
+const growthChecks = async (browser) => {
+  const { ctx, pg, errors } = await appPage(browser, { viewport: { width: 1440, height: 900 } });
+  const LINES = 6000;   // add() calls per log per round: more than the 5000 lines a log keeps
+  const IN_PAGE = 400;  // most rows one log may have in the DOM. Set here, not read from logs.js
+  const census = () => pg.evaluate(() => {
+    const count = (root) => { let n = 0; for (const el of root.querySelectorAll("*")) { n++; if (el.shadowRoot) n += count(el.shadowRoot); } return n; };
+    const inPage = (sel) => [...document.querySelector(sel).shadowRoot.querySelectorAll(".logs-body")].map((b) => b.querySelectorAll(".logs-line").length);
+    return { elements: count(document), animations: document.getAnimations().length, inPage: [...inPage("#logs-pane"), ...inPage("#debug-pane .debug-logs")],
+      logs: [...Object.values(window.sonicPi.logs.counts()), ...Object.values(window.sonicPi.oscLogs.counts())] };
+  });
+  // every tenth add() passes two lines of text, as an OSC bundle of two messages does
+  const addLines = (n, round) => pg.evaluate(([n, round]) => {
+    for (const logs of [window.sonicPi.logs, window.sonicPi.oscLogs]) for (const name of Object.keys(logs.counts())) for (let i = 0; i < n; i++) logs.add(name, i % 10 ? `${round} line ${i}` : `${round} line ${i}\n  and its second`);
+  }, [n, round]);
+  // open each pane and wait until its logs have drawn every added line (counts().waiting is 0)
+  const showBoth = async () => {
+    for (const [pane, logs] of [["debug", "oscLogs"], ["logs", "logs"]]) {
+      await openPane(pg, pane);
+      await pg.waitForFunction((logs) => Object.values(window.sonicPi[logs].counts()).every((c) => c.waiting === 0), logs, { timeout: HANG }).catch(timedOut);
+      await settled(pg);
+    }
+  };
+  await addLines(LINES, "first");
+  await showBoth();
+  const full = await census();
+  check(`after ${LINES} add() calls each, all six logs keep 5000 lines and have at most ${IN_PAGE} rows in the DOM`,
+    full.logs.length === 6 && full.logs.every((c, i) => c.lines === 5000 && c.inPage > 0 && c.inPage <= IN_PAGE && full.inPage[i] === c.inPage), JSON.stringify(full));
+  await addLines(LINES, "second");
+  for (let i = 0; i < 3; i++) {
+    await showBoth();
+    // drag the panel divider up 120px and back down
+    const d = await pg.locator("#drawer-divider").boundingBox(), x = d.x + d.width / 3, y = d.y + d.height / 2;
+    await pg.mouse.move(x, y);
+    await pg.mouse.down();
+    for (const dy of [-40, -80, -120, -80, -40, 0]) await pg.mouse.move(x, y + dy);
+    await pg.mouse.up();
+    await pg.mouse.move(700, 200);   // move off the divider so its tooltip hides
+    await settled(pg);
+  }
+  const after = await census();
+  // allow 20 extra elements for a tooltip or a status message
+  check(`after ${LINES} more add() calls each, opening both panes and dragging the divider three times: the DOM element count and the animation count have not grown`,
+    after.logs.every((c, i) => c.lines === 5000 && c.added > full.logs[i].added && c.waiting === 0 && after.inPage[i] > 0 && after.inPage[i] <= IN_PAGE) && after.elements <= full.elements + 20 && after.animations <= full.animations,
+    JSON.stringify({ elements: [full.elements, after.elements], animations: [full.animations, after.animations], inPage: after.inPage, added: after.logs.map((c) => c.added) }));
+  check("log growth check: no uncaught errors on the page", errors.length === 0, errors.slice(0, 3).join(" | "));
+  await ctx.close();
+};
 const flashLeftChecks = async (browser) => {
   const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1400, height: 900 } });
   ctx.setDefaultTimeout(HANG);
@@ -2550,6 +2604,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (ONLY === "height") { await pageHeightChecks(browser); continue; }   // a keyboard gone, its room still counted
     if (ONLY === "layout") { await layoutChecks(browser); continue; }
     if (ONLY === "panes") { await paneChecks(browser); continue; }
+    if (ONLY === "growth") { await growthChecks(browser); continue; }   // DOM element count after filling the logs
     if (ONLY === "docs") { await docsChecks(browser); await insertDragChecks(browser); continue; }
     if (ONLY === "cards") { await cardChecks(browser); continue; }
     if (ONLY === "server") { await lostServerChecks(browser); await partLoadedChecks(browser); continue; }
@@ -3346,7 +3401,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // is done in the page. It stops if scrollTop jumps towards the end, as a browser stops its own animation when code
     // sets scrollTop. A move the other way is Chromium's scroll anchoring keeping the view still as the oldest row
     // leaves the top, which a browser's animation carries on through, so this one does too. Before the fix, the first
-    // step left the pane within 40 px of the end, still following, and the next line's drawPane set scrollTop to the
+    // step left the pane within 40 px of the end, still following, and the next line's draw() (line-window.js) set scrollTop to the
     // end, which stopped the scroll at its first frame (2026-11-17, WebKit in CI: the pane check above failed with the
     // pane still at its end 900 ms after the wheel).
     // Once the frames are done, ten more lines arrive (counted by the log), the pane is still off its end, and it has
@@ -3801,12 +3856,13 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       window.__nodePostsOff = () => { Worker.prototype.postMessage = real; };
     });
     await page.click("#btn-run");
-    await page.waitForFunction(() => [...document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelectorAll(".logs-source")[1].querySelectorAll(".logs-line")].filter((l) => l.textContent.includes("/n_end ")).length >= 2, null, { timeout: HANG }).catch(timedOut);
+    await page.waitForFunction(() => window.sonicPi.oscLogs.recent("From SuperSonic", 5000).filter((l) => l.includes("/n_end ")).length >= 2, null, { timeout: HANG }).catch(timedOut);
     // the lines and the posts read in one task: each report is posted to the worker as the engine's message comes
-    // (web/sonic_pi.js, in:osc) and drawn in the log a frame later (logs.js flush), so every report drawn has been
-    // posted by then, wherever it was going to be
+    // (web/sonic_pi.js, in:osc), in the task that gives the log its line, so every report the log has was posted by
+    // then, wherever it was going to be. The lines are read with oscLogs.recent(), not from the DOM: the DOM has only
+    // the rows near the scroll position (line-window.js), so a node's /n_go row may be gone before its /n_end arrives
     const { reports, nodePosts } = await page.evaluate(() => {
-      const reports = [...document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelectorAll(".logs-source")[1].querySelectorAll(".logs-line")].map((l) => l.textContent);
+      const reports = window.sonicPi.oscLogs.recent("From SuperSonic", 5000);
       window.__nodePostsOff();
       return { reports, nodePosts: { posts: window.__nodePosts, shared: globalThis.crossOriginIsolated } };
     });
@@ -3824,8 +3880,10 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // the Debug pane shown again. The kick and the bass are still playing, so lines keep arriving. WebKit keeps a
     // hidden log's scroll position and puts it back when the pane is shown, short of the end by the height of the
     // log's horizontal scrollbar, with a scroll event: logs.js must not take that event for the reader scrolling back.
-    const oscTails = () => page.evaluate(() => [...document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelectorAll(".logs-body")].map((b) => ({
-      lines: b.querySelectorAll(".logs-line").length, top: Math.round(b.scrollTop), client: b.clientHeight, height: b.scrollHeight, atEnd: b.scrollTop + b.clientHeight >= b.scrollHeight - 4 })));
+    // (lines: counts().added - counts().waiting, the number of lines the log has drawn since the page loaded. The
+    // DOM row count can't be used: it stops at the window size, line-window.js)
+    const oscTails = () => page.evaluate(() => [...document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelectorAll(".logs-body")].map((b, i) => ({
+      lines: ((c) => c.added - c.waiting)(Object.values(window.sonicPi.oscLogs.counts())[i]), top: Math.round(b.scrollTop), client: b.clientHeight, height: b.scrollHeight, atEnd: b.scrollTop + b.clientHeight >= b.scrollHeight - 4 })));
     await page.waitForFunction(() => { const b = document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body"); return b.scrollHeight > b.clientHeight + 40; }, null, { timeout: HANG }).catch(timedOut);
     // The metrics above the logs load after the pane opens and take room from them, at no fixed time: the
     // checks start once that is over and both logs are at their end.
@@ -3843,7 +3901,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await openPane("logs");
     await twoFrames(page);
     await openPane("debug");
-    await page.waitForFunction((n) => document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body").querySelectorAll(".logs-line").length > n, tailsBefore[0]?.lines ?? 0, { timeout: HANG }).catch(timedOut);
+    await page.waitForFunction((n) => ((c) => c.added - c.waiting)(window.sonicPi.oscLogs.counts()["To SuperSonic"]) > n, tailsBefore[0]?.lines ?? 0, { timeout: HANG }).catch(timedOut);
     await twoFrames(page);
     const tailsAfter = await oscTails();
     check("the Debug pane's OSC logs still follow their newest line after another pane was shown and the Debug pane shown again",
@@ -3851,12 +3909,13 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         && tailsAfter.length === 2 && tailsAfter[0].lines > tailsBefore[0].lines && tailsAfter.every((t) => t.atEnd), JSON.stringify({ tailsBefore, tailsAfter }));
     // And the player still scrolls a log back: a wheel over To SuperSonic lets go of its end, the log stays off its
     // end while lines go on arriving (past the second in which a scroll counts as the player's, user-scroll.js), and
-    // follows again once scrolled back to its end. Within that second of a wheel no line is drawn (logs.js flush), so
-    // the next line drawn after a wheel comes after that second: each look waits for one, by the log's last line
-    // being another than it was (its count of lines stops growing at logs.js MAX_LINES), and reads two frames on.
+    // follows again once scrolled back to its end. Within that second of a wheel the log takes no line (logs.js flush),
+    // so the next line it draws after a wheel comes after that second. Each read waits for counts().added -
+    // counts().waiting to go up (while scrolled back, new lines are kept but add no DOM row: line-window.js), then
+    // reads two frames later.
     const toLog = await page.evaluate(() => { const r = document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
-    const lastToLine = () => page.evaluate(() => { window.__lastToLine = document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body").lastElementChild; });
-    const toNewLine = () => page.waitForFunction(() => document.querySelector("#debug-pane .debug-logs").shadowRoot.querySelector(".logs-body").lastElementChild !== window.__lastToLine, null, { timeout: HANG })
+    const lastToLine = () => page.evaluate(() => { window.__toTaken = () => ((c) => c.added - c.waiting)(window.sonicPi.oscLogs.counts()["To SuperSonic"]); window.__lastToLine = window.__toTaken(); });
+    const toNewLine = () => page.waitForFunction(() => window.__toTaken() > window.__lastToLine, null, { timeout: HANG })
       .then(() => true, (e) => { timedOut(e); return false; });
     await page.mouse.move(toLog.x, toLog.y);
     // WebKit drops a wheel's scroll when the log has just drawn a line, its end set by logs.js in the same frame: the
@@ -6573,6 +6632,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await historyChecks(browser);
     await layoutChecks(browser);
     await paneChecks(browser);
+    await growthChecks(browser);
     await docsChecks(browser);
     await insertDragChecks(browser);
     await cardChecks(browser);
