@@ -239,6 +239,15 @@ struct Host final : AssetLoader
         return false;
     }
 
+    // every file loadBuffer was asked for, in the order asked
+    std::vector<std::string> asked()
+    {
+        std::lock_guard<std::mutex> lk(mutex);
+        std::vector<std::string> out;
+        for (const auto& b : buffers) out.push_back(b.second);
+        return out;
+    }
+
     std::string askedFor()
     {
         std::lock_guard<std::mutex> lk(mutex);
@@ -492,8 +501,19 @@ int main(int argc, char** argv)
         const auto byName = stepped(etc, "sample " + quoted(ownDir + "/") + ", \"kick\"\n", 1.0);
         check("a sample is taken from a folder by a name", byName->playsFrom(ownDir + "/kick.flac"), byName->askedFor());
 
+        // A folder a program names is not loaded: only the files it plays from it are, each asked for as its sample
+        // call runs (the runtime's schedule-ahead time before the sound is due). A program naming many folders of
+        // samples used to have every one loaded whole before it ran, and filled the engine's sample memory.
+        check("a sample taken from a folder loads that file alone", byPlace->asked() == std::vector<std::string>{ ownDir + "/snare.flac" }, byPlace->askedFor());
+        check("a sample taken from a folder by a name loads that file alone", byName->asked() == std::vector<std::string>{ ownDir + "/kick.flac" }, byName->askedFor());
+        const auto named = stepped(etc, "kit = " + quoted(ownDir) + "\ndefine(:drums) { " + quoted(ownDir + "/") + " }\n", 1.0);
+        check("a folder a program names and never plays from loads nothing", named->asked().empty(), named->askedFor());
+        // a file it names is one file, and is asked for before the run starts
+        const auto namedFile = stepped(etc, "kick = " + quoted(ownDir + "/kick.flac") + "\n", 1.0);
+        check("a sound file a program names is loaded before it runs", namedFile->asked() == std::vector<std::string>{ ownDir + "/kick.flac" }, namedFile->askedFor());
+
         std::string all;
-        for (const Host* h : { played.get(), builtIn.get(), byPath.get(), byPlace.get(), byName.get() })
+        for (const Host* h : { played.get(), builtIn.get(), byPath.get(), byPlace.get(), byName.get(), named.get(), namedFile.get() })
             for (const auto& e : h->errors) all += e;
         check("none of these runs raised an error", all.empty(), all);
     }

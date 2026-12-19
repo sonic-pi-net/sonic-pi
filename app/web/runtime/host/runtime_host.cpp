@@ -1095,13 +1095,11 @@ void RuntimeHost::sendSound(Sound& q)
 
 // What a program names that it will need loaded, asked for before it runs so that its sounds find their samples in
 // the engine when they are due (web/runtime.js programNeeds): any `:name` that is a built-in sample, and any string
-// that is a sound file or a folder of them. A folder is loaded whole only while it is small — up to
-// PRELOAD_FOLDER_BYTES of samples as the engine holds them — since a line naming a library of long stems would
-// otherwise take the run's start and the engine's sample memory for every file in it, to play one or two; a folder
-// over the budget loads as its files are used. The synthdefs are all in the engine from boot. A path put together
-// at run time is the one thing this cannot see; its first sound may be late, and says so.
-constexpr uint64_t PRELOAD_FOLDER_BYTES = 64ull * 1024 * 1024;
-
+// that is a sound file. A folder it names is not loaded: naming one says nothing of which of its files will be
+// played, and a program that names its sample folders (ninety of them, in one player's) had every file of every
+// one loaded and the engine's sample memory filled before it made a sound. A folder's files load as they are
+// played, each asked for as its sample call runs, which is the schedule-ahead time before its sound is due; one
+// not in by then sounds late, and says so. The synthdefs are all in the engine from boot.
 void RuntimeHost::preload(const std::string& code)
 {
     auto* loader = m_deps.loader;
@@ -1139,23 +1137,7 @@ void RuntimeHost::preload(const std::string& code)
         if (lit.find('#') != std::string::npos) continue;                                   // interpolated: not a path yet
         if (lit.find('/') == std::string::npos && lit.find('\\') == std::string::npos && lit[0] != '~') continue;
         const std::string path = expandUserPath(lit);
-        if (files::isDirectory(path))
-        {
-            const auto found = files::soundFilesIn(path);
-            uint64_t bytes = 0;
-            for (const auto& f : found)
-            {
-                SoundFacts facts;
-                if (describeSample(f, facts)) bytes += uint64_t(facts.frames) * uint64_t(facts.channels) * sizeof(float);
-                if (bytes > PRELOAD_FOLDER_BYTES) break;
-            }
-            if (bytes > PRELOAD_FOLDER_BYTES) continue;
-            for (const auto& f : found) ask(f);
-        }
-        else if (files::isSoundFile(path) && files::isFile(path))
-        {
-            ask(path);
-        }
+        if (files::isSoundFile(path) && files::isFile(path)) ask(path);
     }
 }
 
