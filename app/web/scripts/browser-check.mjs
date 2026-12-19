@@ -107,8 +107,37 @@ const played = async (pg, n) => {
   const from = await pg.evaluate(() => window.sonicPi.session.bridge.sent);
   await pg.waitForFunction(([from, n]) => window.sonicPi.session.bridge.sent >= from + n, [from, n], { timeout: HANG }).catch(timedOut);
 };
+// A page on a fake clock (Playwright's, the whole context's: a page of its own context, see appPage): its timers,
+// its frames and its performance.now() move only when a check moves them, so what a timer in the page brings (a
+// completion list, CodeMirror's wait before working one out; a hover popup; a tooltip's second measure) comes after
+// the same amount of the page's time on every run and every machine. The helpers below move the clock for such a
+// page where they wait on the real one for any other. What the page itself awaits from outside (a fetch, the engine)
+// is waited for before the clock goes on.
+const CLOCKED = new WeakSet(), CLOCK_FRAME = 16;   // the fake clock's frames come every 16 ms of its time
+const clockOn = async (pg) => { const t = Date.now(); await pg.clock.install({ time: t }); await pg.clock.pauseAt(t + 1000); CLOCKED.add(pg); };
+// What `fn` says in the page once it says something truthy; false when it never does. On a clocked page it is asked
+// and the clock moved a frame, again and again, up to HANG of the page's time; on any other it is Playwright's wait.
+const seen = async (pg, fn, arg = null) => {
+  if (!CLOCKED.has(pg)) return pg.waitForFunction(fn, arg, { timeout: HANG }).then((h) => h.jsonValue(), (e) => { timedOut(e); return false; });
+  for (let t = 0; t <= HANG; t += CLOCK_FRAME) {
+    const said = await pg.evaluate(fn, arg);
+    if (said) return said;
+    await pg.clock.runFor(CLOCK_FRAME);
+  }
+  return false;
+};
+// What the page is working out over frames and timers of its own (`working`, a promise from pg.evaluate), its clock
+// moved a frame at a time until it has.
+const driven = async (pg, working) => {
+  if (!CLOCKED.has(pg)) return working;
+  let done = false;
+  const result = working.finally(() => { done = true; });
+  result.catch(() => {});
+  while (!done) await pg.clock.runFor(CLOCK_FRAME);
+  return result;
+};
 // Waits two animation frames in the page, so a change made just before has been rendered.
-const twoFrames = (pg) => pg.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+const twoFrames = (pg) => (CLOCKED.has(pg) ? pg.clock.runFor(2 * CLOCK_FRAME) : pg.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
 // The buffer's editor at rest, what floats over its code (the completion popup) placed where the editor as it now
 // stands puts it. CodeMirror places it in its measure (@codemirror/view): one is asked for by a scroll, as the scroll
 // is heard, and by a change, and EditorView.measureScheduled is -1 with none waiting. And its tooltips measure again
@@ -117,7 +146,7 @@ const twoFrames = (pg) => pg.evaluate(() => new Promise((r) => requestAnimationF
 // summary comes is first placed for its old size. So: a frame with no scroll since the frame before and neither
 // waiting, then an IntersectionObserver of this one's delivered (CodeMirror's, made before it, is delivered with it and
 // first) with still neither waiting; else again. True when it comes, false at HANG.
-const editorAtRest = (pg) => pg.evaluate((hang) => new Promise((resolve) => {
+const editorAtRest = (pg) => driven(pg, pg.evaluate((hang) => new Promise((resolve) => {
   const view = window.sonicPi.editor.view;
   const tooltipPlugins = () => (view.plugins ?? []).map((p) => p.value).filter((v) => v && typeof v.measureSoon === "function" && "measureTimeout" in v);
   let scrolled = true, done = false, guard = null;
@@ -133,12 +162,12 @@ const editorAtRest = (pg) => pg.evaluate((hang) => new Promise((resolve) => {
     io.observe(view.dom);
   };
   requestAnimationFrame(frame);
-}), HANG);
+}), HANG));
 // Waits for layout to finish after a resize, a drawer opening or a divider drag. A size change is handled one frame
 // later by ResizeObservers, which can then start a CSS transition, so one look at document.getAnimations() is not
 // enough. Loop: wait two frames, await every running finite animation, and stop after two consecutive passes with
 // none running. Infinite animations (spinners) are ignored. The 200-pass limit is a hang guard.
-const settled = (pg) => pg.evaluate(async () => {
+const settled = (pg) => driven(pg, pg.evaluate(async () => {
   const frames = (n) => new Promise((r) => { const step = () => (n-- > 0 ? requestAnimationFrame(step) : r()); step(); });
   const running = () => document.getAnimations().filter((a) => a.playState !== "finished" && Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity));
   for (let quiet = 0, looks = 0; quiet < 2 && looks < 200; looks++) {
@@ -148,7 +177,7 @@ const settled = (pg) => pg.evaluate(async () => {
     quiet = 0;
     await Promise.all(now.map((a) => a.finished.catch(() => {})));
   }
-});
+}));
 // The cue pane's window: the numbers its /cue/fill rows carry (logScrollChecks adds them with sonicPi.addCue), top to
 // bottom; how many rows it holds; `seen`, the first row whose top edge is in view, and `seenAt`, how far that edge is
 // below the pane's top in px; and whether the pane is scrolled to its end
@@ -420,26 +449,43 @@ const TOOLBAR = ["run", "stop", "record", "load", "share", "size-down", "size-up
 // A click on what should be there and shown: one that does not come by HANG leaves the page as it was, and the check
 // after it says so by what it reads.
 const tap = (pg, selector) => pg.click(selector).then(() => true, (e) => { timedOut(e); return false; });
-// A completion list opened as it is in use: the code typed at the caret, on the first line or (low) the last of
-// thirty. True when a list came up: the list worked out for all that was typed, not one kept up (greyed, CodeMirror's
-// cm-tooltip-autocomplete-disabled) while the last key's is still being worked out. The chosen row's docs come in the
-// same update as the list (CodeMirror adds them as it marks the row chosen, and completion/cm.js detailFor makes them
-// at once); the two frames are for CodeMirror to place them.
-// `before` is the code put in first, the caret at its end.
+// A completion list opened for the checks of how it looks and where it sits: the code put in the editor with the
+// caret at its end, on the first line or (low) the last of thirty, and the list asked for as the trigger key asks
+// (TriggerAutocomplete). No keys are typed: these checks are not about typing, and a typed key goes through the
+// browser's keyboard and CodeMirror's wait after a key before a list is worked out. The checks about typing type
+// their own keys. True when a list came up: the list worked out for the code, not one kept up (greyed, CodeMirror's
+// cm-tooltip-autocomplete-disabled) while it is still being worked out. The chosen row's docs come in the same update
+// as the list (CodeMirror adds them as it marks the row chosen, and completion/cm.js detailFor makes them at once).
+// `before` is the code ahead of `code`.
 const acOpen = async (pg, code, { low = false, before = low ? "\n".repeat(30) : "" } = {}) => {
   await pg.keyboard.press("Escape");
-  await pg.evaluate((before) => { const ed = window.sonicPi.editor, v = ed.view; ed.setCode(before); v.dispatch({ selection: { anchor: before.length }, scrollIntoView: true }); v.focus(); }, before);
-  await pg.keyboard.type(code);
+  await pg.evaluate((all) => {
+    const ed = window.sonicPi.editor, v = ed.view;
+    ed.setCode(all);
+    v.dispatch({ selection: { anchor: all.length }, scrollIntoView: true });
+    v.focus();
+    ed.command("TriggerAutocomplete");
+  }, before + code);
   return acListed(pg, code);
 };
 // True when the list is up for the code ending in `code`, and placed.
 const acListed = async (pg, code) => {
-  const listed = await pg.waitForFunction((code) => {
+  const listed = !!(await seen(pg, (code) => {
     const ed = window.sonicPi.editor, tip = ed.view.root.querySelector(".cm-tooltip-autocomplete");
     return ed.getCode().endsWith(code) && ed.completionStatus() === "active" && !!tip && !tip.classList.contains("cm-tooltip-autocomplete-disabled") && !!tip.querySelector("li[aria-selected]");
-  }, code, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
+  }, code));
   // the caret scrolled to (low down, the editor scrolls) and the popup placed for where the code then is
-  return listed && await editorAtRest(pg);
+  const rested = listed && await editorAtRest(pg);
+  // A list that did not come says what the editor held and how far the completion got: a typed letter lost and a
+  // list stuck being worked out both end as the same wait, and look the same in the popup read after it.
+  if (!rested) {
+    const held = await pg.evaluate(() => {
+      const ed = window.sonicPi.editor, v = ed.view, tip = v.root.querySelector(".cm-tooltip-autocomplete");
+      return { code: ed.getCode().slice(-60), caret: v.state.selection.main.head, length: v.state.doc.length, status: ed.completionStatus(), tip: !!tip, greyed: !!tip?.classList.contains("cm-tooltip-autocomplete-disabled"), chosen: !!tip?.querySelector("li[aria-selected]"), focused: v.hasFocus, composing: v.composing, measureScheduled: v.measureScheduled };
+    });
+    check(`the completion list came for the code typed, \`${code}\``, false, JSON.stringify({ gaveUp: listed ? "waiting for the editor to be at rest" : "waiting for the list", typed: code, ...held }));
+  }
+  return rested;
 };
 // The completion popup as it stands, its motion finished: the box, the list and its rows, the head (the List | Docs
 // switch and the chosen word's summary), the docs, and the room it is in.
@@ -469,6 +515,260 @@ const acLook = (pg) => pg.evaluate(() => {
 });
 const near = (a, b, by = 1) => Math.abs(a - b) <= by;
 const sameBox = (a, b, by = 1) => !!a && !!b && near(a.top, b.top, by) && near(a.left, b.left, by) && near(a.w, b.w, by) && near(a.h, b.h, by);
+// The completion popup's looks and place, each size of page on a fake clock (clockOn): a list is asked for and the
+// page's clock moved until it is up, so CodeMirror's waits (before a list is worked out, before one is shown, before
+// a tooltip is measured again) take the same of the page's time on every run. Before the clock goes on, on the real
+// one: the on-screen keyboard up where there is one, the engine booted (the last check here suspends its sound), and
+// the completion's data fetched, by asking for a list where one is offered.
+const completionPage = async (browser, opts) => {
+  const { ctx, pg, errors } = await appPage(browser, opts);
+  const touch = !!opts.hasTouch;
+  if (touch) { await pg.evaluate(() => window.sonicPi.keyboard.open()); await pg.waitForSelector("#input-dock:not([hidden])", { timeout: HANG }).catch(timedOut); }
+  await pg.evaluate(() => window.sonicPi.editor.setCode("sleep 0.1"));
+  await tap(pg, "#btn-run");   // the engine boots at the first Run
+  const booted = await seen(pg, () => window.sonicPi.engine?.audioContext?.state === "running", null).then(Boolean);
+  await pg.evaluate(() => { const ed = window.sonicPi.editor, v = ed.view; ed.setCode("sample "); v.dispatch({ selection: { anchor: 7 } }); v.focus(); ed.command("TriggerAutocomplete"); });
+  const data = await pg.waitForFunction(() => window.sonicPi.api.loaded, null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
+  await pg.keyboard.press("Escape");
+  await clockOn(pg);
+  return { ctx, pg, errors, touch, booted, data };
+};
+const completionChecks = async (browser) => {
+  for (const [where, opts] of NARROW) {
+    const { ctx, pg, errors, touch, booted, data } = await completionPage(browser, opts);
+    check(`${where}: the completion's data is fetched when a list is first asked for`, data, `loaded ${data}`);
+    // The completion popup where there is little room: a list of five whole rows as wide as its words, and under it a
+    // foot with the chosen word's summary and, at its far end, a List | Docs switch. It never covers the code with
+    // docs unasked. Docs shows the chosen word's docs in the list's place, the box the same size and the switch where
+    // it was; List brings the list back, and the trigger key (⌃Space) switches the two as well.
+    // On a touch screen, with the code keyboard up, as it is typed with.
+    for (const [what, code, low] of [["a function, the caret on the first line", "use_", false], ["a function, the caret low down", "use_", true], ["a sample", "sample :bd_", false]]) {
+      const listed = await acOpen(pg, code, { low });
+      const list = await acLook(pg);
+      // on a touch screen the keyboard is up (a dock that never came is a failure, not a popup clear of it)
+      const inRoom = (l) => !!l?.box && l.box.left >= -0.5 && l.box.right <= l.vw + 0.5 && l.box.top >= l.mount.top - 0.5 && l.box.bottom <= l.mount.bottom + 0.5 && (!touch || !!l.dock) && (!l.dock || l.box.bottom <= l.dock.top + 0.5);
+      const five = !!list?.list && list.rows >= 6 && list.shown === 5 && list.whole === 5 && near(list.list.h, 5 * list.rowH, 1.5);
+      const footed = !!list?.titleBox && !!list.sw && !!list.list && list.titleBox.top >= list.list.bottom - 0.5 && list.sw.top >= list.list.bottom - 0.5 && list.titleBox.right <= list.sw.left + 0.5 && near(list.sw.right, list.box.right, 8)
+        && list.views.join(" ") === "List* Docs" && !!list.title && list.title.says.length > 3 && list.title.italic && list.title.oneLine && /^[^A-Z]/.test(list.title.says);
+      const playable = code.startsWith("sample") ? list?.buttons.some((b) => /Play/.test(b)) : list?.buttons.length === 0;   // a sample's Play stays with the list: each can be heard without leaving it
+      check(`${where}, the completion list for ${what}: five whole rows as wide as its words, under them the word's summary on one line and a List | Docs switch at the far end, no docs over the code, inside the editor${touch ? " and off the keyboard" : ""}`,
+        listed && five && footed && inRoom(list) && list.words === 0 && !list.paneTitle && playable && list.box.w <= Math.min(list.vw, 420) && list.above === low,
+        JSON.stringify({ listed, five, footed, inRoom: inRoom(list), playable, list }));
+      // the switch's tip is the app's own hover popup (tooltip.js), its key as the shortcut chip
+      await pg.hover('.cm-tooltip-autocomplete .sp-ac-switch [data-view="docs"]');
+      const tipped = await seen(pg, () => { const t = document.querySelector(".sp-tip"); return !!t && !t.hidden && /Space/.test(t.querySelector(".sp-tip-chip")?.textContent ?? "") && t.textContent; }, null);
+      await tap(pg, '.cm-tooltip-autocomplete .sp-ac-switch [data-view="docs"]');
+      await twoFrames(pg);
+      const docs = await acLook(pg);
+      await tap(pg, '.cm-tooltip-autocomplete .sp-ac-switch [data-view="list"]');
+      await twoFrames(pg);
+      const back = await acLook(pg);
+      const viewNow = () => pg.evaluate(() => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete")?.classList.contains("sp-ac-docs") ?? null);
+      await pg.keyboard.press("Control+Space"); await twoFrames(pg);
+      const keyed = await viewNow();
+      await pg.keyboard.press("Control+Space"); await twoFrames(pg);
+      const unkeyed = await viewNow();
+      check(`${where}, the completion list for ${what}: Docs shows the word's docs in the list's place, the box as tall and where it was, the switch where it was and the editor still typed in; List brings the list back as it was; ⌃Space switches them too, and the switch's hover popup is the app's own, with ⌃Space`,
+        !!docs?.sw && !!list?.sw && sameBox(docs.sw, list.sw, 0.5) && near(docs.box.top, list.box.top, 0.5) && near(docs.box.h, list.box.h, 0.5) && near(docs.box.left, list.box.left, 0.5) && docs.views.join(" ") === "List Docs*" && !docs.list && !!docs.info && docs.words > 20 && inRoom(docs) && docs.focused && docs.title?.says === list.title?.says
+          && !!back?.sw && sameBox(back.sw, list.sw, 0.5) && back.views.join(" ") === "List* Docs" && sameBox(back.box, list.box) && sameBox(back.list, list.list) && back.words === 0 && back.focused && keyed === true && unkeyed === false && !!tipped,
+        JSON.stringify({ list: { sw: list?.sw, box: list?.box }, docs: docs && { sw: docs.sw, box: docs.box, views: docs.views, list: !!docs.list, words: docs.words, inRoom: inRoom(docs), focused: docs.focused, title: docs.title?.says }, back: back && { sw: back.sw, box: back.box, views: back.views, words: back.words }, keyed, unkeyed, tipped }));
+      await pg.keyboard.press("Escape");
+    }
+    // Typed at a person's pace, key by key, the list goes on being worked out between keys ("pending"), the popup
+    // up all the while: it keeps one foot, and its summary is the chosen word's, in lower case ("a loop", not "A loop").
+    // A person's pace is each key once the list for the keys before it has been worked out (CodeMirror does it a
+    // moment after a key, its typing delay): from the second key on, each comes with the popup up and sends it back to
+    // "pending". The key's own change makes the completion pending, so the code saying the key means the status read
+    // with it is that key's.
+    {
+      await pg.keyboard.press("Escape");
+      await pg.evaluate(() => { const ed = window.sonicPi.editor, v = ed.view; ed.setCode(""); v.focus(); });
+      let keys = "";
+      for (const k of "live_") {
+        keys += k;
+        await pg.keyboard.type(k);
+        await seen(pg, (keys) => { const ed = window.sonicPi.editor; return ed.getCode() === keys && ed.completionStatus() !== "pending"; }, keys);
+      }
+      await seen(pg, () => !!window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete li[aria-selected]"));
+      await twoFrames(pg);
+      const typed = await pg.evaluate(() => { const tip = window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete"); return { feet: tip?.querySelectorAll(".sp-ac-foot").length ?? 0, titles: [...(tip?.querySelectorAll(".sp-ac-title") ?? [])].map((t) => t.textContent), chosen: tip?.querySelector("li[aria-selected] .cm-completionLabel")?.textContent }; });
+      // a name in a summary keeps its capitals: only the first word is lower-cased
+      await pg.keyboard.press("Escape");
+      await pg.evaluate(() => { const ed = window.sonicPi.editor, v = ed.view; ed.setCode(""); v.focus(); });
+      await pg.keyboard.type("link");
+      await seen(pg, () => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete li[aria-selected] .cm-completionLabel")?.textContent === "link", null);
+      await twoFrames(pg);
+      const named = await pg.evaluate(() => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete .sp-ac-title")?.textContent ?? null);
+      check(`${where}, the completion list typed key by key: one foot, its summary the chosen word's in lower case but for the names in it`,
+        typed.feet === 1 && typed.chosen === "live_loop" && /^a loop/.test(typed.titles[0] ?? "") && /^use Ableton Link/.test(named ?? ""), JSON.stringify({ ...typed, named }));
+      await pg.keyboard.press("Escape");
+    }
+    if (touch) await pg.evaluate(() => window.sonicPi.keyboard.close());
+    // the editor's popups stay under the card that asks for a tap to resume the sound, as they do under a dialog
+    const listed = await acOpen(pg, "sample :bd_");
+    if (booted) await pg.evaluate(() => window.sonicPi.engine.audioContext.suspend());
+    // the card comes as SuperSonic tells the page its audio context was suspended (main.js audioLost)
+    const asked = booted && !!(await seen(pg, () => !document.getElementById("resume-overlay").hidden));
+    const tipShown = () => pg.evaluate(() => { const t = window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete"); return !!t && getComputedStyle(t).display !== "none"; });
+    const under = await tipShown();
+    if (asked) await tap(pg, "#resume-go");
+    await seen(pg, () => document.getElementById("resume-overlay").hidden, null);
+    const after = await tipShown();
+    check(`${where}: the completion list is hidden while the card asks for a tap to resume the sound, and back after it`, booted && listed && asked && !under && after, JSON.stringify({ booted, listed, asked, under, after }));
+    await pg.keyboard.press("Escape");
+    check(`${where}, the completion popup: no uncaught errors on the page`, errors.length === 0, errors.slice(0, 3).join(" | "));
+    await ctx.close();
+  }
+  {
+    const { ctx, pg, errors, data } = await completionPage(browser, { viewport: { width: 1440, height: 900 } });
+    check("a wide page: the completion's data is fetched when a list is first asked for", data, `loaded ${data}`);
+    // The completion popup with room: the word's docs beside the list as one box, the same box for every row of a
+    // list (its place, its size, the docs' title and usage each one line, the usage one size whatever its length),
+    // no taller than half the window and its docs no wider than 45% of the editor, the list whole rows; no switch needed.
+    {
+      const walk = async (code, n) => {
+        const listed = await acOpen(pg, code), looks = [await acLook(pg)];
+        for (let i = 1; i < n; i++) { await pg.keyboard.press("ArrowDown"); await seen(pg, (i) => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete > ul")?.children[i]?.hasAttribute("aria-selected"), i); await twoFrames(pg); await twoFrames(pg); looks.push(await acLook(pg)); }
+        return { listed, looks };
+      };
+      const fns = await walk("play", 4), samples = await walk("sample :bd_", 6);
+      const all = [...fns.looks, ...samples.looks];
+      const beside = (l) => !!l?.info && !!l.box && (near(l.info.left, l.box.right, 3) || near(l.info.right, l.box.left, 3)) && near(l.info.top, l.box.top, 3) && near(l.info.bottom, l.box.bottom, 3);
+      const bounded = (l) => !!l?.box && l.box.h <= l.vh / 2 + 1 && l.info.w <= 0.45 * l.mount.w + 1 && l.info.w <= 481 && l.shown === l.whole && l.box.top >= l.mount.top && l.info.right <= l.vw;
+      const steady = (looks) => looks.every((l) => sameBox(l?.box, looks[0]?.box, 0.5) && sameBox(l?.info, looks[0]?.info, 0.5));
+      const oneLine = (l) => !!l?.paneTitle && l.paneTitle.oneLine && l.paneTitle.italic && /^[^A-Z]/.test(l.paneTitle.says);
+      const usages = [...new Set(fns.looks.map((l) => l?.usage && `${l.usage.size} ${Math.round(l.usage.h)}`))];
+      check("a wide page: the docs stand beside the completion list as one box, the same for every row (place, size, a one-line title and usage of one size), no taller than half the window, the docs no wider than 45% of the editor, with no switch",
+        fns.listed && samples.listed && all.every((l) => beside(l) && bounded(l) && oneLine(l) && !l.head) && steady(fns.looks) && steady(samples.looks) && usages.length === 1 && !!fns.looks[0]?.usage && new Set(all.map((l) => l.paneText)).size === all.length,
+        JSON.stringify({ beside: all.map(beside), bounded: all.map(bounded), oneLine: all.map(oneLine), heads: all.filter((l) => l?.head).length, steady: [steady(fns.looks), steady(samples.looks)], usages, box: all[0]?.box, info: all[0]?.info, mount: all[0]?.mount, titles: all.map((l) => l?.paneTitle?.says) }));
+      // The docs' outer bottom corner is a grip. Dragged, the docs' width and the box's height follow it: the box in
+      // whole rows, still one box with the docs beside the list, no taller than half the window and the docs no wider
+      // than 60% of the editor, the code keeping the keys. The size is kept for the next popup and the next visit; a double
+      // click on the grip gives the popup back the size it works out for itself.
+      {
+        const cornerOf = (l) => ({ x: l.info.left >= l.box.right - 3 ? l.info.right - 4 : l.info.left + 4, y: l.info.bottom - 4, out: l.info.left >= l.box.right - 3 ? 1 : -1 });
+        const drag = async (l, dx, dy) => { const c = cornerOf(l); await pg.mouse.move(c.x, c.y); await pg.mouse.down(); await pg.mouse.move(c.x + c.out * dx, c.y + dy, { steps: 8 }); await pg.mouse.up(); await twoFrames(pg); await twoFrames(pg); return acLook(pg); };
+        const own = (await walk("play", 1)).looks[0];
+        const cursor = await pg.evaluate(({ x, y }) => { const at = window.sonicPi.editor.view.root.elementFromPoint(x, y); return at ? getComputedStyle(at.closest(".cm-completionInfo") ?? at).cursor : null; }, await (async () => { const c = cornerOf(own); await pg.mouse.move(c.x - 1, c.y - 1); await pg.mouse.move(c.x, c.y); await twoFrames(pg); return c; })());
+        const dragged = await drag(own, 90, -70);
+        const kept = () => pg.evaluate(() => localStorage.getItem("sp-ac-size"));
+        const stored = await kept();
+        const again = (await walk("play", 3)).looks;
+        const huge = await drag(again[2], 3000, 3000);
+        const c = cornerOf(huge); await pg.mouse.dblclick(c.x, c.y); await twoFrames(pg); await twoFrames(pg);
+        const reset = await acLook(pg), forgotten = await kept();
+        const rowsOf = (l) => l.box.h / l.rowH;
+        check("a wide page: the docs' corner drags the completion popup to a size (whole rows, one box, half the window at most, the docs 60% of the editor at most), which is kept; a double click there gives it back its own",
+          /resize/.test(cursor ?? "") && !!dragged && near(dragged.info.w, own.info.w + 90, 2) && dragged.box.h < own.box.h - 30 && near(dragged.box.h % dragged.rowH, 0, 3) && beside(dragged) && dragged.focused && dragged.selected === own.selected
+            && !!stored && again.every((l) => sameBox(l.box, dragged.box, 1) && near(l.info.w, dragged.info.w, 1) && beside(l))
+            && beside(huge) && huge.box.h <= huge.vh / 2 + 1 && huge.box.h > dragged.box.h && huge.info.w <= 0.6 * huge.mount.w + 1 && huge.info.w > dragged.info.w && huge.info.right <= huge.vw
+            && sameBox(reset.box, own.box, 1) && near(reset.info.w, own.info.w, 1) && forgotten == null,
+          JSON.stringify({ cursor, own: { box: own.box, info: own.info, rowH: own.rowH }, dragged: dragged && { box: dragged.box, info: dragged.info, beside: beside(dragged), focused: dragged.focused }, stored, again: again.map((l) => [l.box.h, l.info.w]), huge: { h: huge.box.h, w: huge.info.w, half: huge.vh / 2, most: 0.6 * huge.mount.w }, reset: { box: reset.box, w: reset.info.w }, forgotten }));
+      }
+      // A panel open under the code leaves the editor short (under 440px here) but still wide: the docs stand beside
+      // the list as they do over a tall editor, the box no taller than half the window (Sam, 13 Dec 2026: "odd that this
+      // is deemed too big to show the docs in the autocomplete by default")
+      {
+        if (!(await pg.evaluate(() => !!document.body.dataset.drawer))) { await tap(pg, "#btn-help"); await settled(pg); }
+        const short = (await walk("play", 1)).looks[0];
+        const shape = await pg.evaluate(() => window.sonicPi.editor.view.dom.dataset.ac);
+        check("a wide page, a panel open under the code: the completion docs still stand beside the list, no taller than half the window",
+          shape === "roomy" && !!short && short.mount.h < 440 && beside(short) && bounded(short) && !short.head,
+          JSON.stringify({ shape, box: short?.box, info: short?.info, mount: short?.mount, vh: short?.vh, head: !!short?.head }));
+        await pg.keyboard.press("Escape");
+        if (await pg.evaluate(() => !!document.body.dataset.drawer)) { await tap(pg, "#btn-help"); await settled(pg); }
+      }
+      // The docs of a one or two row list never cover the caret's line (Sam, 14 Dec 2026: "the autocomplete hides my
+      // cursor"). Three cases, typing `cutoff` for a supersaw:
+      //   - low down, key by key: CodeMirror moves the six row list for `c` over the line and keeps it there as it
+      //     narrows, so the docs go over the list;
+      //   - higher up, key by key: the list stays under the line, so the docs go under the list;
+      //   - near the bottom, the list opened at the last key: one row under the line with no room beneath it, so the
+      //     docs go over the line, apart from the list.
+      // After each key the popup comes to rest, its docs placed once: cm.js once took the box's scale from its own
+      // fractional width against its whole-pixel offsetWidth, which flipped between just over and just under 1, and
+      // the popup was placed again and again for as long as it was up.
+      {
+        const placed = () => pg.evaluate(() => {
+          const view = window.sonicPi.editor.view, tip = view.root.querySelector(".cm-tooltip-autocomplete"), info = tip?.querySelector(":scope > .cm-completionInfo");
+          if (!tip || !info) return null;
+          for (const a of tip.getAnimations({ subtree: true })) a.finish();
+          const c = view.coordsAtPos(view.state.selection.main.head), d = info.getBoundingClientRect();
+          return { rows: tip.querySelectorAll(":scope > ul > li").length, above: tip.classList.contains("cm-tooltip-above"), caret: { top: c.top, bottom: c.bottom, left: c.left }, info: { top: d.top, bottom: d.bottom, left: d.left, right: d.right, h: d.height }, vh: innerHeight };
+        });
+        // the docs on the caret's line, at or right of the caret, where the typing goes
+        const covers = (p) => p.info.top < p.caret.bottom - 0.5 && p.info.bottom > p.caret.top + 0.5 && p.info.right > p.caret.left;
+        const keyByKey = async (lines) => {
+          const steps = [];
+          let typed = "c";
+          await acOpen(pg, typed, { before: `use_synth :supersaw\n${"\n".repeat(lines)}play 60, ` });
+          for (const ch of "utoff") {
+            await pg.keyboard.type(ch);
+            typed += ch;
+            if (await acListed(pg, typed)) steps.push({ typed, ...(await placed()) });
+          }
+          return steps;
+        };
+        const low = await keyByKey(14), high = await keyByKey(12);
+        await acOpen(pg, "f", { before: `use_synth :supersaw\n${"\n".repeat(19)}play 60, cutof` });
+        const bottom = await placed();
+        const short = [...low, ...high, bottom].filter((p) => p?.rows <= 2);
+        const fine = (p) => !covers(p) && p.info.h >= 100 && p.info.top >= -0.5 && p.info.bottom <= p.vh + 0.5;
+        check("a wide page: the docs of a completion list of a row or two never cover the caret's line, whether the list is over the line, under it, or under it with no room beneath, and the popup comes to rest after every key",
+          low.length === 5 && high.length === 5 && low.some((p) => p.above && p.rows <= 2) && high.some((p) => !p.above && p.rows <= 2) && !!bottom && !bottom.above && bottom.rows <= 2 && bottom.info.bottom <= bottom.caret.top + 0.5
+            && short.length >= 3 && short.every(fine),
+          JSON.stringify({ low: low.map((p) => [p.typed, p.rows, p.above, covers(p), Math.round(p.info.h)]), high: high.map((p) => [p.typed, p.rows, p.above, covers(p), Math.round(p.info.h)]), bottom: bottom && { rows: bottom.rows, above: bottom.above, caret: bottom.caret, info: bottom.info } }));
+        await pg.keyboard.press("Escape");
+      }
+      // One highlight, the pointer's or the keys', whichever moved last. A row the pointer moves onto is lit, alone,
+      // and its docs follow; an arrow key moves the highlight from there, the pointer ignored until it moves again; a
+      // list that opens under a resting pointer is as if the pointer were not there; Return takes the lit row.
+      // a row's centre in whole pixels, so a mousemove sent there in the page (below) is where the pointer is, exactly
+      const rowAt = (i) => pg.evaluate((i) => { const r = window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete > ul").children[i].getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; }, i);
+      // a pointed row's selection, and its docs, follow a moment after the pointer stops on it (completion/cm.js INTENT)
+      const selectedIs = (i) => seen(pg, (i) => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete > ul")?.children[i]?.hasAttribute("aria-selected"), i).then(Boolean);
+      await pg.mouse.move(5, 5);
+      await acOpen(pg, "sample :bd_");
+      const unpointed = await acLook(pg);
+      const at3 = await rowAt(3);
+      await pg.mouse.move(at3.x - 3, at3.y - 2);
+      await pg.mouse.move(at3.x, at3.y);
+      const pointed = await acLook(pg);
+      const followed = await selectedIs(3);
+      await twoFrames(pg);
+      const docsOf3 = await acLook(pg);
+      await pg.keyboard.press("ArrowDown");
+      const keyed = await selectedIs(4);
+      const afterKey = await acLook(pg);
+      await acOpen(pg, "sample :bd_");   // a new list, the pointer where it was: over a row, and still
+      // What a browser sends when what lies under a pointer that has not moved changes (a list opening there): a
+      // mousemove where the pointer already is. Sent here rather than waited for, as when the browser sends its own
+      // is its own affair. The popup takes it for no move (completion/cm.js moved: the pointer where it last was), and
+      // only a row it points at is ever followed (point marks the row .sp-ac-point at once, then starts the wait), so
+      // what is lit straight after is what stays.
+      const restPointed = await pg.evaluate(({ x, y }) => {
+        const root = window.sonicPi.editor.view.root;
+        root.elementFromPoint(x, y)?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, composed: true, clientX: x, clientY: y }));
+        return !!root.querySelector(".sp-ac-point");
+      }, at3);
+      const resting = await acLook(pg);
+      const at2 = await rowAt(2);
+      await pg.mouse.move(at2.x - 3, at2.y - 2);
+      await pg.mouse.move(at2.x, at2.y);
+      // Return once the pointed row is followed: CodeMirror takes no row in a list's first 75 ms (Return is a new line
+      // then), and the follow comes a little later than that after a move made once the list was up
+      const followed2 = await selectedIs(2);
+      await pg.keyboard.press("Enter");
+      const took = await pg.evaluate(() => window.sonicPi.editor.getCode().trim());
+      check("a wide page: a completion row the pointer moves onto is the one lit row and its docs follow; an arrow key moves the highlight on from it; a list opening under a resting pointer keeps its first row; Return takes the lit row",
+        unpointed?.lit.join() === "0" && pointed?.lit.join() === "3" && followed && docsOf3?.lit.join() === "3" && !!docsOf3.paneText && docsOf3.paneText !== unpointed.paneText
+          && keyed && afterKey?.lit.join() === "4" && !restPointed && resting?.selected === 0 && resting.lit.join() === "0" && followed2 && took === `sample ${resting.labels[2]}`,
+        JSON.stringify({ pointed: pointed && { lit: pointed.lit, selected: pointed.selected }, followed, docsOf3: docsOf3 && { lit: docsOf3.lit, title: docsOf3.paneTitle?.says }, keyed, afterKey: afterKey?.lit, restPointed, resting: resting && { selected: resting.selected, lit: resting.lit }, followed2, took, want: resting && `sample ${resting.labels[2]}` }));
+    }
+    check("a wide page, the completion popup: no uncaught errors on the page", errors.length === 0, errors.slice(0, 3).join(" | "));
+    await ctx.close();
+  }
+};
 const layoutChecks = async (browser) => {
   for (const [where, opts] of NARROW) {
     const { ctx, pg, errors } = await appPage(browser, opts);
@@ -558,90 +858,6 @@ const layoutChecks = async (browser) => {
           && quiet.opacity === "0" && quiet.fade === "3s" && loud.opacity === "1" && loud.fade === "0.25s" && loud.h === quiet.h && loud.w === quiet.w,
         JSON.stringify({ quiet, loud: { opacity: loud.opacity, fade: loud.fade }, off: { shown: off.shown, on: off.on }, back: { shown: back.shown, on: back.on } }));
     }
-    // The completion popup where there is little room: a list of five whole rows as wide as its words, and under it a
-    // foot with the chosen word's summary and, at its far end, a List | Docs switch. It never covers the code with
-    // docs unasked. Docs shows the chosen word's docs in the list's place, the box the same size and the switch where
-    // it was; List brings the list back, and the trigger key (⌃Space) switches the two as well.
-    // On a touch screen, with the code keyboard up, as it is typed with.
-    const touch = !!opts.hasTouch;
-    if (touch) { await pg.evaluate(() => window.sonicPi.keyboard.open()); await pg.waitForSelector("#input-dock:not([hidden])", { timeout: HANG }).catch(timedOut); }
-    for (const [what, code, low] of [["a function, the caret on the first line", "use_", false], ["a function, the caret low down", "use_", true], ["a sample", "sample :bd_", false]]) {
-      const listed = await acOpen(pg, code, { low });
-      const list = await acLook(pg);
-      // on a touch screen the keyboard is up (a dock that never came is a failure, not a popup clear of it)
-      const inRoom = (l) => !!l?.box && l.box.left >= -0.5 && l.box.right <= l.vw + 0.5 && l.box.top >= l.mount.top - 0.5 && l.box.bottom <= l.mount.bottom + 0.5 && (!touch || !!l.dock) && (!l.dock || l.box.bottom <= l.dock.top + 0.5);
-      const five = !!list?.list && list.rows >= 6 && list.shown === 5 && list.whole === 5 && near(list.list.h, 5 * list.rowH, 1.5);
-      const footed = !!list?.titleBox && !!list.sw && !!list.list && list.titleBox.top >= list.list.bottom - 0.5 && list.sw.top >= list.list.bottom - 0.5 && list.titleBox.right <= list.sw.left + 0.5 && near(list.sw.right, list.box.right, 8)
-        && list.views.join(" ") === "List* Docs" && !!list.title && list.title.says.length > 3 && list.title.italic && list.title.oneLine && /^[^A-Z]/.test(list.title.says);
-      const playable = code.startsWith("sample") ? list?.buttons.some((b) => /Play/.test(b)) : list?.buttons.length === 0;   // a sample's Play stays with the list: each can be heard without leaving it
-      check(`${where}, the completion list for ${what}: five whole rows as wide as its words, under them the word's summary on one line and a List | Docs switch at the far end, no docs over the code, inside the editor${touch ? " and off the keyboard" : ""}`,
-        listed && five && footed && inRoom(list) && list.words === 0 && !list.paneTitle && playable && list.box.w <= Math.min(list.vw, 420) && list.above === low,
-        JSON.stringify({ listed, five, footed, inRoom: inRoom(list), playable, list }));
-      // the switch's tip is the app's own hover popup (tooltip.js), its key as the shortcut chip
-      await pg.hover('.cm-tooltip-autocomplete .sp-ac-switch [data-view="docs"]');
-      const tipped = await pg.waitForFunction(() => { const t = document.querySelector(".sp-tip"); return !!t && !t.hidden && /Space/.test(t.querySelector(".sp-tip-chip")?.textContent ?? "") && t.textContent; }, null, { timeout: HANG }).then((h) => h.jsonValue(), (e) => { timedOut(e); return null; });
-      await tap(pg, '.cm-tooltip-autocomplete .sp-ac-switch [data-view="docs"]');
-      await twoFrames(pg);
-      const docs = await acLook(pg);
-      await tap(pg, '.cm-tooltip-autocomplete .sp-ac-switch [data-view="list"]');
-      await twoFrames(pg);
-      const back = await acLook(pg);
-      const viewNow = () => pg.evaluate(() => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete")?.classList.contains("sp-ac-docs") ?? null);
-      await pg.keyboard.press("Control+Space"); await twoFrames(pg);
-      const keyed = await viewNow();
-      await pg.keyboard.press("Control+Space"); await twoFrames(pg);
-      const unkeyed = await viewNow();
-      check(`${where}, the completion list for ${what}: Docs shows the word's docs in the list's place, the box as tall and where it was, the switch where it was and the editor still typed in; List brings the list back as it was; ⌃Space switches them too, and the switch's hover popup is the app's own, with ⌃Space`,
-        !!docs?.sw && !!list?.sw && sameBox(docs.sw, list.sw, 0.5) && near(docs.box.top, list.box.top, 0.5) && near(docs.box.h, list.box.h, 0.5) && near(docs.box.left, list.box.left, 0.5) && docs.views.join(" ") === "List Docs*" && !docs.list && !!docs.info && docs.words > 20 && inRoom(docs) && docs.focused && docs.title?.says === list.title?.says
-          && !!back?.sw && sameBox(back.sw, list.sw, 0.5) && back.views.join(" ") === "List* Docs" && sameBox(back.box, list.box) && sameBox(back.list, list.list) && back.words === 0 && back.focused && keyed === true && unkeyed === false && !!tipped,
-        JSON.stringify({ list: { sw: list?.sw, box: list?.box }, docs: docs && { sw: docs.sw, box: docs.box, views: docs.views, list: !!docs.list, words: docs.words, inRoom: inRoom(docs), focused: docs.focused, title: docs.title?.says }, back: back && { sw: back.sw, box: back.box, views: back.views, words: back.words }, keyed, unkeyed, tipped }));
-      await pg.keyboard.press("Escape");
-    }
-    // Typed at a person's pace, key by key, the list goes on being worked out between keys ("pending"), the popup
-    // up all the while: it keeps one foot, and its summary is the chosen word's, in lower case ("a loop", not "A loop").
-    // A person's pace is each key once the list for the keys before it has been worked out (CodeMirror does it a
-    // moment after a key, its typing delay): from the second key on, each comes with the popup up and sends it back to
-    // "pending". The key's own change makes the completion pending, so the code saying the key means the status read
-    // with it is that key's.
-    {
-      await pg.keyboard.press("Escape");
-      await pg.evaluate(() => { const ed = window.sonicPi.editor, v = ed.view; ed.setCode(""); v.focus(); });
-      let keys = "";
-      for (const k of "live_") {
-        keys += k;
-        await pg.keyboard.type(k);
-        await pg.waitForFunction((keys) => { const ed = window.sonicPi.editor; return ed.getCode() === keys && ed.completionStatus() !== "pending"; }, keys, { timeout: HANG }).catch(timedOut);
-      }
-      await pg.waitForSelector(".cm-tooltip-autocomplete li[aria-selected]", { timeout: HANG }).catch(timedOut);
-      await twoFrames(pg);
-      const typed = await pg.evaluate(() => { const tip = window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete"); return { feet: tip?.querySelectorAll(".sp-ac-foot").length ?? 0, titles: [...(tip?.querySelectorAll(".sp-ac-title") ?? [])].map((t) => t.textContent), chosen: tip?.querySelector("li[aria-selected] .cm-completionLabel")?.textContent }; });
-      // a name in a summary keeps its capitals: only the first word is lower-cased
-      await pg.keyboard.press("Escape");
-      await pg.evaluate(() => { const ed = window.sonicPi.editor, v = ed.view; ed.setCode(""); v.focus(); });
-      await pg.keyboard.type("link");
-      await pg.waitForFunction(() => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete li[aria-selected] .cm-completionLabel")?.textContent === "link", null, { timeout: HANG }).catch(timedOut);
-      await twoFrames(pg);
-      const named = await pg.evaluate(() => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete .sp-ac-title")?.textContent ?? null);
-      check(`${where}, the completion list typed key by key: one foot, its summary the chosen word's in lower case but for the names in it`,
-        typed.feet === 1 && typed.chosen === "live_loop" && /^a loop/.test(typed.titles[0] ?? "") && /^use Ableton Link/.test(named ?? ""), JSON.stringify({ ...typed, named }));
-      await pg.keyboard.press("Escape");
-    }
-    if (touch) await pg.evaluate(() => window.sonicPi.keyboard.close());
-    // the editor's popups stay under the card that asks for a tap to resume the sound, as they do under a dialog
-    await pg.evaluate(() => window.sonicPi.editor.setCode("sleep 0.1"));
-    await tap(pg, "#btn-run");   // the engine boots at the first Run
-    const booted = await pg.waitForFunction(() => window.sonicPi.engine?.audioContext?.state === "running", null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
-    const listed = await acOpen(pg, "sample :bd_");
-    if (booted) await pg.evaluate(() => window.sonicPi.engine.audioContext.suspend());
-    // the card comes as SuperSonic tells the page its audio context was suspended (main.js audioLost)
-    const asked = booted && await pg.waitForSelector("#resume-overlay:not([hidden])", { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
-    const tipShown = () => pg.evaluate(() => { const t = window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete"); return !!t && getComputedStyle(t).display !== "none"; });
-    const under = await tipShown();
-    if (asked) await tap(pg, "#resume-go");
-    await pg.waitForFunction(() => document.getElementById("resume-overlay").hidden, null, { timeout: HANG }).catch(timedOut);
-    const after = await tipShown();
-    check(`${where}: the completion list is hidden while the card asks for a tap to resume the sound, and back after it`, booted && listed && asked && !under && after, JSON.stringify({ booted, listed, asked, under, after }));
-    await pg.keyboard.press("Escape");
     // the Info dialog's pages scroll down only: nothing in them is wider than the dialog, with every licence's text open.
     // A dialog that never opened fails (its hidden pages measure nothing, which would pass)
     await tap(pg, "#btn-info");
@@ -746,149 +962,6 @@ const layoutChecks = async (browser) => {
       check("a lit list element's box loses its outline while the caret is at its start or end, so the caret shows; the other elements keep theirs",
         before60["60"] === false && before60["64"] === true && after64["60"] === true && after64["64"] === false && away["60"] === true && away["64"] === true,
         JSON.stringify({ before60, after64, away }));
-    }
-    // The completion popup with room: the word's docs beside the list as one box, the same box for every row of a
-    // list (its place, its size, the docs' title and usage each one line, the usage one size whatever its length),
-    // no taller than half the window and its docs no wider than 45% of the editor, the list whole rows; no switch needed.
-    {
-      const walk = async (code, n) => {
-        const listed = await acOpen(pg, code), looks = [await acLook(pg)];
-        for (let i = 1; i < n; i++) { await pg.keyboard.press("ArrowDown"); await pg.waitForFunction((i) => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete > ul")?.children[i]?.hasAttribute("aria-selected"), i, { timeout: HANG }).catch(timedOut); await twoFrames(pg); await twoFrames(pg); looks.push(await acLook(pg)); }
-        return { listed, looks };
-      };
-      const fns = await walk("play", 4), samples = await walk("sample :bd_", 6);
-      const all = [...fns.looks, ...samples.looks];
-      const beside = (l) => !!l?.info && !!l.box && (near(l.info.left, l.box.right, 3) || near(l.info.right, l.box.left, 3)) && near(l.info.top, l.box.top, 3) && near(l.info.bottom, l.box.bottom, 3);
-      const bounded = (l) => !!l?.box && l.box.h <= l.vh / 2 + 1 && l.info.w <= 0.45 * l.mount.w + 1 && l.info.w <= 481 && l.shown === l.whole && l.box.top >= l.mount.top && l.info.right <= l.vw;
-      const steady = (looks) => looks.every((l) => sameBox(l?.box, looks[0]?.box, 0.5) && sameBox(l?.info, looks[0]?.info, 0.5));
-      const oneLine = (l) => !!l?.paneTitle && l.paneTitle.oneLine && l.paneTitle.italic && /^[^A-Z]/.test(l.paneTitle.says);
-      const usages = [...new Set(fns.looks.map((l) => l?.usage && `${l.usage.size} ${Math.round(l.usage.h)}`))];
-      check("a wide page: the docs stand beside the completion list as one box, the same for every row (place, size, a one-line title and usage of one size), no taller than half the window, the docs no wider than 45% of the editor, with no switch",
-        fns.listed && samples.listed && all.every((l) => beside(l) && bounded(l) && oneLine(l) && !l.head) && steady(fns.looks) && steady(samples.looks) && usages.length === 1 && !!fns.looks[0]?.usage && new Set(all.map((l) => l.paneText)).size === all.length,
-        JSON.stringify({ beside: all.map(beside), bounded: all.map(bounded), oneLine: all.map(oneLine), heads: all.filter((l) => l?.head).length, steady: [steady(fns.looks), steady(samples.looks)], usages, box: all[0]?.box, info: all[0]?.info, mount: all[0]?.mount, titles: all.map((l) => l?.paneTitle?.says) }));
-      // The docs' outer bottom corner is a grip. Dragged, the docs' width and the box's height follow it: the box in
-      // whole rows, still one box with the docs beside the list, no taller than half the window and the docs no wider
-      // than 60% of the editor, the code keeping the keys. The size is kept for the next popup and the next visit; a double
-      // click on the grip gives the popup back the size it works out for itself.
-      {
-        const cornerOf = (l) => ({ x: l.info.left >= l.box.right - 3 ? l.info.right - 4 : l.info.left + 4, y: l.info.bottom - 4, out: l.info.left >= l.box.right - 3 ? 1 : -1 });
-        const drag = async (l, dx, dy) => { const c = cornerOf(l); await pg.mouse.move(c.x, c.y); await pg.mouse.down(); await pg.mouse.move(c.x + c.out * dx, c.y + dy, { steps: 8 }); await pg.mouse.up(); await twoFrames(pg); await twoFrames(pg); return acLook(pg); };
-        const own = (await walk("play", 1)).looks[0];
-        const cursor = await pg.evaluate(({ x, y }) => { const at = window.sonicPi.editor.view.root.elementFromPoint(x, y); return at ? getComputedStyle(at.closest(".cm-completionInfo") ?? at).cursor : null; }, await (async () => { const c = cornerOf(own); await pg.mouse.move(c.x - 1, c.y - 1); await pg.mouse.move(c.x, c.y); await twoFrames(pg); return c; })());
-        const dragged = await drag(own, 90, -70);
-        const kept = () => pg.evaluate(() => localStorage.getItem("sp-ac-size"));
-        const stored = await kept();
-        const again = (await walk("play", 3)).looks;
-        const huge = await drag(again[2], 3000, 3000);
-        const c = cornerOf(huge); await pg.mouse.dblclick(c.x, c.y); await twoFrames(pg); await twoFrames(pg);
-        const reset = await acLook(pg), forgotten = await kept();
-        const rowsOf = (l) => l.box.h / l.rowH;
-        check("a wide page: the docs' corner drags the completion popup to a size (whole rows, one box, half the window at most, the docs 60% of the editor at most), which is kept; a double click there gives it back its own",
-          /resize/.test(cursor ?? "") && !!dragged && near(dragged.info.w, own.info.w + 90, 2) && dragged.box.h < own.box.h - 30 && near(dragged.box.h % dragged.rowH, 0, 3) && beside(dragged) && dragged.focused && dragged.selected === own.selected
-            && !!stored && again.every((l) => sameBox(l.box, dragged.box, 1) && near(l.info.w, dragged.info.w, 1) && beside(l))
-            && beside(huge) && huge.box.h <= huge.vh / 2 + 1 && huge.box.h > dragged.box.h && huge.info.w <= 0.6 * huge.mount.w + 1 && huge.info.w > dragged.info.w && huge.info.right <= huge.vw
-            && sameBox(reset.box, own.box, 1) && near(reset.info.w, own.info.w, 1) && forgotten == null,
-          JSON.stringify({ cursor, own: { box: own.box, info: own.info, rowH: own.rowH }, dragged: dragged && { box: dragged.box, info: dragged.info, beside: beside(dragged), focused: dragged.focused }, stored, again: again.map((l) => [l.box.h, l.info.w]), huge: { h: huge.box.h, w: huge.info.w, half: huge.vh / 2, most: 0.6 * huge.mount.w }, reset: { box: reset.box, w: reset.info.w }, forgotten }));
-      }
-      // A panel open under the code leaves the editor short (under 440px here) but still wide: the docs stand beside
-      // the list as they do over a tall editor, the box no taller than half the window (Sam, 13 Dec 2026: "odd that this
-      // is deemed too big to show the docs in the autocomplete by default")
-      {
-        if (!(await pg.evaluate(() => !!document.body.dataset.drawer))) { await tap(pg, "#btn-help"); await settled(pg); }
-        const short = (await walk("play", 1)).looks[0];
-        const shape = await pg.evaluate(() => window.sonicPi.editor.view.dom.dataset.ac);
-        check("a wide page, a panel open under the code: the completion docs still stand beside the list, no taller than half the window",
-          shape === "roomy" && !!short && short.mount.h < 440 && beside(short) && bounded(short) && !short.head,
-          JSON.stringify({ shape, box: short?.box, info: short?.info, mount: short?.mount, vh: short?.vh, head: !!short?.head }));
-        await pg.keyboard.press("Escape");
-        if (await pg.evaluate(() => !!document.body.dataset.drawer)) { await tap(pg, "#btn-help"); await settled(pg); }
-      }
-      // The docs of a one or two row list never cover the caret's line (Sam, 14 Dec 2026: "the autocomplete hides my
-      // cursor"). Three cases, typing `cutoff` for a supersaw:
-      //   - low down, key by key: CodeMirror moves the six row list for `c` over the line and keeps it there as it
-      //     narrows, so the docs go over the list;
-      //   - higher up, key by key: the list stays under the line, so the docs go under the list;
-      //   - near the bottom, the list opened at the last key: one row under the line with no room beneath it, so the
-      //     docs go over the line, apart from the list.
-      // After each key the popup comes to rest, its docs placed once: cm.js once took the box's scale from its own
-      // fractional width against its whole-pixel offsetWidth, which flipped between just over and just under 1, and
-      // the popup was placed again and again for as long as it was up.
-      {
-        const placed = () => pg.evaluate(() => {
-          const view = window.sonicPi.editor.view, tip = view.root.querySelector(".cm-tooltip-autocomplete"), info = tip?.querySelector(":scope > .cm-completionInfo");
-          if (!tip || !info) return null;
-          for (const a of tip.getAnimations({ subtree: true })) a.finish();
-          const c = view.coordsAtPos(view.state.selection.main.head), d = info.getBoundingClientRect();
-          return { rows: tip.querySelectorAll(":scope > ul > li").length, above: tip.classList.contains("cm-tooltip-above"), caret: { top: c.top, bottom: c.bottom, left: c.left }, info: { top: d.top, bottom: d.bottom, left: d.left, right: d.right, h: d.height }, vh: innerHeight };
-        });
-        // the docs on the caret's line, at or right of the caret, where the typing goes
-        const covers = (p) => p.info.top < p.caret.bottom - 0.5 && p.info.bottom > p.caret.top + 0.5 && p.info.right > p.caret.left;
-        const keyByKey = async (lines) => {
-          const steps = [];
-          let typed = "c";
-          await acOpen(pg, typed, { before: `use_synth :supersaw\n${"\n".repeat(lines)}play 60, ` });
-          for (const ch of "utoff") {
-            await pg.keyboard.type(ch);
-            typed += ch;
-            if (await acListed(pg, typed)) steps.push({ typed, ...(await placed()) });
-          }
-          return steps;
-        };
-        const low = await keyByKey(14), high = await keyByKey(12);
-        await acOpen(pg, "f", { before: `use_synth :supersaw\n${"\n".repeat(19)}play 60, cutof` });
-        const bottom = await placed();
-        const short = [...low, ...high, bottom].filter((p) => p?.rows <= 2);
-        const fine = (p) => !covers(p) && p.info.h >= 100 && p.info.top >= -0.5 && p.info.bottom <= p.vh + 0.5;
-        check("a wide page: the docs of a completion list of a row or two never cover the caret's line, whether the list is over the line, under it, or under it with no room beneath, and the popup comes to rest after every key",
-          low.length === 5 && high.length === 5 && low.some((p) => p.above && p.rows <= 2) && high.some((p) => !p.above && p.rows <= 2) && !!bottom && !bottom.above && bottom.rows <= 2 && bottom.info.bottom <= bottom.caret.top + 0.5
-            && short.length >= 3 && short.every(fine),
-          JSON.stringify({ low: low.map((p) => [p.typed, p.rows, p.above, covers(p), Math.round(p.info.h)]), high: high.map((p) => [p.typed, p.rows, p.above, covers(p), Math.round(p.info.h)]), bottom: bottom && { rows: bottom.rows, above: bottom.above, caret: bottom.caret, info: bottom.info } }));
-        await pg.keyboard.press("Escape");
-      }
-      // One highlight, the pointer's or the keys', whichever moved last. A row the pointer moves onto is lit, alone,
-      // and its docs follow; an arrow key moves the highlight from there, the pointer ignored until it moves again; a
-      // list that opens under a resting pointer is as if the pointer were not there; Return takes the lit row.
-      // a row's centre in whole pixels, so a mousemove sent there in the page (below) is where the pointer is, exactly
-      const rowAt = (i) => pg.evaluate((i) => { const r = window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete > ul").children[i].getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; }, i);
-      // a pointed row's selection, and its docs, follow a moment after the pointer stops on it (completion/cm.js INTENT)
-      const selectedIs = (i) => pg.waitForFunction((i) => window.sonicPi.editor.view.root.querySelector(".cm-tooltip-autocomplete > ul")?.children[i]?.hasAttribute("aria-selected"), i, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
-      await pg.mouse.move(5, 5);
-      await acOpen(pg, "sample :bd_");
-      const unpointed = await acLook(pg);
-      const at3 = await rowAt(3);
-      await pg.mouse.move(at3.x - 3, at3.y - 2);
-      await pg.mouse.move(at3.x, at3.y);
-      const pointed = await acLook(pg);
-      const followed = await selectedIs(3);
-      await twoFrames(pg);
-      const docsOf3 = await acLook(pg);
-      await pg.keyboard.press("ArrowDown");
-      const keyed = await selectedIs(4);
-      const afterKey = await acLook(pg);
-      await acOpen(pg, "sample :bd_");   // a new list, the pointer where it was: over a row, and still
-      // What a browser sends when what lies under a pointer that has not moved changes (a list opening there): a
-      // mousemove where the pointer already is. Sent here rather than waited for, as when the browser sends its own
-      // is its own affair. The popup takes it for no move (completion/cm.js moved: the pointer where it last was), and
-      // only a row it points at is ever followed (point marks the row .sp-ac-point at once, then starts the wait), so
-      // what is lit straight after is what stays.
-      const restPointed = await pg.evaluate(({ x, y }) => {
-        const root = window.sonicPi.editor.view.root;
-        root.elementFromPoint(x, y)?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, composed: true, clientX: x, clientY: y }));
-        return !!root.querySelector(".sp-ac-point");
-      }, at3);
-      const resting = await acLook(pg);
-      const at2 = await rowAt(2);
-      await pg.mouse.move(at2.x - 3, at2.y - 2);
-      await pg.mouse.move(at2.x, at2.y);
-      // Return once the pointed row is followed: CodeMirror takes no row in a list's first 75 ms (Return is a new line
-      // then), and the follow comes a little later than that after a move made once the list was up
-      const followed2 = await selectedIs(2);
-      await pg.keyboard.press("Enter");
-      const took = await pg.evaluate(() => window.sonicPi.editor.getCode().trim());
-      check("a wide page: a completion row the pointer moves onto is the one lit row and its docs follow; an arrow key moves the highlight on from it; a list opening under a resting pointer keeps its first row; Return takes the lit row",
-        unpointed?.lit.join() === "0" && pointed?.lit.join() === "3" && followed && docsOf3?.lit.join() === "3" && !!docsOf3.paneText && docsOf3.paneText !== unpointed.paneText
-          && keyed && afterKey?.lit.join() === "4" && !restPointed && resting?.selected === 0 && resting.lit.join() === "0" && followed2 && took === `sample ${resting.labels[2]}`,
-        JSON.stringify({ pointed: pointed && { lit: pointed.lit, selected: pointed.selected }, followed, docsOf3: docsOf3 && { lit: docsOf3.lit, title: docsOf3.paneTitle?.says }, keyed, afterKey: afterKey?.lit, restPointed, resting: resting && { selected: resting.selected, lit: resting.lit }, followed2, took, want: resting && `sample ${resting.labels[2]}` }));
     }
     // made narrow and wide again, the metronome goes under the code and back to the side column
     await pg.setViewportSize({ width: 600, height: 700 });
@@ -2720,6 +2793,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (ONLY === "flashes") { await flashLeftChecks(browser); continue; }   // a lit shape no longer drawn has nothing left animating
     if (ONLY === "height") { await pageHeightChecks(browser); continue; }   // a keyboard gone, its room still counted
     if (ONLY === "layout") { await layoutChecks(browser); continue; }
+    if (ONLY === "completion") { await completionChecks(browser); continue; }   // the completion popup's looks and place, on a fake clock
     if (ONLY === "panes") { await paneChecks(browser); continue; }
     if (ONLY === "growth") { await growthChecks(browser); continue; }   // DOM element count after filling the logs
     if (ONLY === "logs") { await logScrollChecks(browser); continue; }   // the logs and the cues scrolled back, then to their end
@@ -6605,6 +6679,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await recordChecks(browser);
     await historyChecks(browser);
     await layoutChecks(browser);
+    await completionChecks(browser);
     await paneChecks(browser);
     await growthChecks(browser);
     await logScrollChecks(browser);

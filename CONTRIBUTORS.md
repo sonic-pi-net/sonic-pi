@@ -142,6 +142,7 @@ especially the following individuals who have been remarkably generous:
 * Gerriet Selent
 * Gert Sylvest
 * [Godigital Media Group](godigitalmg.com)
+* Hannes Schnaitter
 * Isu Portu
 * Jafar Guliyev
 * James
