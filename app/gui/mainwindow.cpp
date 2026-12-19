@@ -2312,12 +2312,13 @@ void MainWindow::createDebugAndLogTabs()
     metricsPanel = new MetricsPanel(m_spAPI, this);
     metricsPanel->applyTheme(theme);
 
-    // Top-level south tabs in the order Docs, Logs, Debug (Docs was added at
-    // construction, so append these after it).
-    southTabs->setTabToolTip(southTabs->addTab(debugLogPanel, tr("Logs")),
-                             tr("A live view of Sonic Pi's log files."));
+    // Top-level south tabs in the web's order (index.html #drawer-rail): Cards,
+    // Docs, Debug, Logs. Cards and Docs were added at construction, so append
+    // these after them.
     southTabs->setTabToolTip(southTabs->addTab(metricsPanel, tr("Debug")),
                              tr("SuperSonic's metrics, node tree and logs."));
+    southTabs->setTabToolTip(southTabs->addTab(debugLogPanel, tr("Logs")),
+                             tr("A live view of Sonic Pi's log files."));
 
     // Tracks need plugin hosting: a build without it has no panel, so no
     // plugin scan and no rig to restore.

@@ -798,12 +798,14 @@ void MetricsPanel::drainEgressRing(bool nrt)
     QVector<QVector<LogRun>> debugLines, oscInLines;
     walkRing(rv, cur, m_scratch,
         [&](uint32_t /*seq*/, uint32_t src, const uint8_t* payload, uint32_t n) {
-            // NRT-out frames carry a leading [route:u32] word (OUT too once
-            // unified). OSC addresses start with '/', a route word doesn't, so
-            // skip 4 bytes when the first byte isn't '/'.
-            const uint8_t* osc  = payload;
-            uint32_t       oscN = n;
-            if (n >= 4 && payload[0] != '/') { osc += 4; oscN -= 4; }
+            // A frame on either egress ring starts with the engine's time
+            // (REPLY_TIME_BYTES, Clockwork's ring/ring.h), and the OSC follows.
+            // The segment refuses to open an engine whose egress frames carry
+            // any other number of time bytes (shared_memory.h), so this
+            // count is the engine's.
+            if (n <= REPLY_TIME_BYTES) return;
+            const uint8_t* osc  = payload + REPLY_TIME_BYTES;
+            const uint32_t oscN = n - REPLY_TIME_BYTES;
 
             oscpkt::PacketReader pr(osc, oscN);
             oscpkt::Message* msg = pr.isOk() ? pr.popMessage() : nullptr;
