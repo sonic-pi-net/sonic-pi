@@ -1,5 +1,5 @@
 # History
-- [v5.1.0 'Clockwork'](#v5.1.0), To be released...
+- [v5.1.0 'Clockwork'](#v5.1.0), 19th December, 2026
 - [v5.0.0 'SuperSonic'](#v5.0.0), 7th August, 2026
 - [v4.6.0 'Tuplet'](#v4.6.0), 26th June, 2025
 - [v4.5.1 '8oh8'](#v4.5.1), 26th April, 2024
@@ -42,7 +42,11 @@
 
 [(view commits)](https://github.com/sonic-pi-net/sonic-pi/commits/v5.1.0):
 
-Welcome to Sonic Pi 5.1 beta 1
+Sonic Pi v5.1 is named after Clockwork - the new audio core that now sits underneath SuperSonic and handles audio devices, MIDI, Ableton Link and timing. Sonic Pi now starts without an audio device and begins to make sound once you connect one, and unplugging a device or changing it mid-recording no longer crashes.
+
+There's also a new way to share your code - send a buffer or a whole set as a link, a QR code or a file. The default tempo is now 120 bpm, and the examples and tutorial have been reworked to match. Older pieces that don't set their own tempo will play twice as fast - add `use_bpm 60` at the top to hear them as before.
+
+Enjoy v5.1 and Happy Live Coding!
 
 ### Breaking Changes
 * macOS 14.4 or later is now required (previously 14.0).
