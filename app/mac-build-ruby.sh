@@ -24,6 +24,15 @@
 #      stdlib relative to its own path, so the tree works after we copy it
 #      into app/server/native/ruby/ regardless of the build --prefix.
 #
+#   4. No functions newer than the deployment target. Ruby's configure tests
+#      for a function by linking it, and the host SDK has functions the
+#      target macOS lacks: pipe2 and dup3 arrived in macOS 27. Ruby then
+#      calls them with no runtime check, the linker imports them weakly, and
+#      on an older macOS the call jumps to address 0: ruby dies as it starts
+#      (#3624: 5.1.0, built on macOS 27, did not start on macOS 15). Those
+#      two are switched off at configure, and a gate at the end fails the
+#      build if ruby imports any system function weakly.
+#
 # Output:
 #   app/server/native/ruby/{bin,include,lib,share}
 #
@@ -63,8 +72,16 @@ LIBYAML_ROOT="${SCRIPT_DIR}/external/libyaml-build"
 LIBYAML_SRC="${LIBYAML_ROOT}/src/yaml-${LIBYAML_VERSION}"
 LIBYAML_TARBALL="${LIBYAML_ROOT}/cache/yaml-${LIBYAML_VERSION}.tar.gz"
 
+# The weak imports of a Mach-O file from system libraries, one per line. An
+# extension's weak imports from the ruby executable (rb_define_method ...)
+# are Ruby's own and are left out.
+weak_system_imports() {
+    nm -m -u "$1" 2>/dev/null | grep 'weak external' | grep -v '(from executable)' || true
+}
+
 # ---------------------------------------------------------------------------
-# Skip if the bundle already holds the right version + minos + arch
+# Skip if the bundle already holds the right version + minos + arch, and
+# imports no system function weakly
 # ---------------------------------------------------------------------------
 BUNDLED_RUBY="${BUNDLE_DIR}/bin/ruby"
 if [ -x "${BUNDLED_RUBY}" ]; then
@@ -78,7 +95,8 @@ if [ -x "${BUNDLED_RUBY}" ]; then
 
     if [ "${actual_version}" = "${RUBY_VERSION}" ] \
        && [ "${minos_short}" = "${target_short}" ] \
-       && [ "${actual_arch}" = "${HOST_ARCH}" ]; then
+       && [ "${actual_arch}" = "${HOST_ARCH}" ] \
+       && [ -z "$(weak_system_imports "${BUNDLED_RUBY}")" ]; then
         echo "ruby ${RUBY_VERSION} already bundled at minos ${actual_minos} arch ${actual_arch} in ${BUNDLE_DIR}"
         exit 0
     fi
@@ -126,6 +144,7 @@ tar xzf "${LIBYAML_TARBALL}" -C "$(dirname "${LIBYAML_SRC}")"
 # --without-gmp               : keep Bignum on the built-in impl, never Homebrew gmp
 # --with-openssl-dir          : link our libssl/libcrypto, not Homebrew's
 # --with-libyaml-source-dir   : statically embed libyaml into psych
+# ac_cv_func_pipe2=no, ac_cv_func_dup3=no : macOS 27 functions (reason 4 above)
 BUILD_DIR="${BUILD_ROOT}/build/${RUBY_VERSION}"
 rm -rf "${BUILD_DIR}" "${PREFIX}"
 mkdir -p "${BUILD_DIR}"
@@ -140,7 +159,9 @@ MACOSX_DEPLOYMENT_TARGET="${TARGET_MINOS}" "${RUBY_SRC}/configure" \
     --without-gmp \
     --enable-yjit \
     --with-openssl-dir="${OPENSSL_DIR}" \
-    --with-libyaml-source-dir="${LIBYAML_SRC}" >/dev/null
+    --with-libyaml-source-dir="${LIBYAML_SRC}" \
+    ac_cv_func_pipe2=no \
+    ac_cv_func_dup3=no >/dev/null
 
 echo "Building ruby-${RUBY_VERSION}..."
 MACOSX_DEPLOYMENT_TARGET="${TARGET_MINOS}" make -j"$(sysctl -n hw.ncpu)" >/dev/null
@@ -191,6 +212,24 @@ done < <(find "${BUNDLE_DIR}" -type f \( -name '*.bundle' -o -name '*.dylib' -o 
 
 if [ -n "${offenders}" ]; then
     echo "PORTABILITY FAILURE — bundle links Homebrew / non-system paths:" >&2
+    printf '%b\n' "${offenders}" >&2
+    exit 1
+fi
+
+# ---------------------------------------------------------------------------
+# Deployment target gate: nothing in the bundle may import a system function
+# weakly (reason 4 at the top). For each one listed, add ac_cv_func_<name>=no
+# to the configure line above.
+# ---------------------------------------------------------------------------
+echo "Auditing bundle for functions newer than macOS ${TARGET_MINOS}..."
+offenders=""
+while IFS= read -r f; do
+    weak="$(weak_system_imports "$f")"
+    [ -n "${weak}" ] && offenders="${offenders}\n--- ${f}\n${weak}"
+done < <(find "${BUNDLE_DIR}" -type f \( -name '*.bundle' -o -name '*.dylib' -o -perm +111 \) 2>/dev/null)
+
+if [ -n "${offenders}" ]; then
+    echo "DEPLOYMENT TARGET FAILURE — bundle calls functions macOS ${TARGET_MINOS} may lack:" >&2
     printf '%b\n' "${offenders}" >&2
     exit 1
 fi

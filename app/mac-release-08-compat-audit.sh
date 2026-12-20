@@ -91,4 +91,30 @@ if [ "$violations" -gt 0 ]; then
     exit 1
 fi
 
-log_ok "stage 08 done — every Mach-O honours macOS ${declared}"
+# The bundled Ruby must import no system function weakly. `minos` does not
+# cover this: Ruby's configure finds functions the build host's SDK has and
+# the declared macOS lacks, Ruby calls them with no runtime check, and on the
+# older macOS the call jumps to address 0 (#3624: pipe2 and dup3, new in
+# macOS 27, stopped 5.1.0 starting on macOS 15). mac-build-ruby.sh switches
+# them off; this check is on the bundle that ships. The extensions' weak
+# imports from the ruby executable are Ruby's own and are left out.
+ruby_tree="${RELEASE_APP}/Contents/Resources/app/server/native/ruby"
+[ -d "${ruby_tree}" ] || die "no bundled Ruby at ${ruby_tree}"
+weak_found=0
+while IFS= read -r -d '' f; do
+    case "$f" in "${ruby_tree}"/*) ;; *) continue ;; esac
+    weak="$(nm -m -u "$f" 2>/dev/null | grep 'weak external' | grep -v '(from executable)' || true)"
+    if [ -n "$weak" ]; then
+        log_err "  ${f#${RELEASE_APP}/}"
+        log_err "$weak"
+        weak_found=$((weak_found + 1))
+    fi
+done < <(list_macho_files "${RELEASE_APP}")
+
+if [ "$weak_found" -gt 0 ]; then
+    log_err "${weak_found} file(s) of the bundled Ruby call functions macOS ${declared} may lack."
+    log_err "add ac_cv_func_<name>=no for each to mac-build-ruby.sh and rebuild Ruby."
+    exit 1
+fi
+
+log_ok "stage 08 done — every Mach-O honours macOS ${declared}, and the bundled Ruby imports no system function weakly"
