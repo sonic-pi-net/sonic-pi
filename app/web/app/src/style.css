@@ -1688,23 +1688,26 @@ body.panel-full #editor-column, body.panel-full #panel-divider, body.panel-full 
 body[data-drawer="docs"] #docs-pane { display: flex; }
 body[data-drawer="quickstart"] #quickstart-pane { display: flex; }
 body[data-drawer="insight"] #insight-pane { display: flex; }
-/* the metrics at the top, sized by their panels (and scrolling if the pane is short); the OSC logs under them take the rest */
+/* the metrics at the top, all of them in view at the pane's first height on a 1440px window (they scroll if the pane is shorter); the OSC logs under them take the rest */
 body[data-drawer="debug"] #debug-pane { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; }
-#debug-pane > clockwork-metrics { flex: 0 1 auto; min-height: 0; max-height: 55%; overflow: auto; }
+#debug-pane > clockwork-metrics { flex: 0 1 auto; min-height: 0; overflow: auto; }
 #debug-pane .debug-head { display: none; }   /* a narrow page's (below): the metrics and the messages one at a time */
-#debug-pane .debug-logs { display: flex; flex: 1 1 0; min-height: 140px; margin: 0 -12px -10px; border-top: 1px solid var(--WindowBorder); background: var(--LogBackground); }
+#debug-pane .debug-logs { display: flex; flex: 1 1 0; min-height: 120px; margin: 0 -12px -10px; border-top: 1px solid var(--WindowBorder); background: var(--LogBackground); }
 /* SuperSonic's metrics (its <clockwork-metrics>, ssm- classes), in the app's own look rather than the element's
    themes: panels as the app's surfaces, titles as its kickers, numbers in the code face, bars in the accent */
-.debug-idle { margin: 12px 4px; color: var(--mutedForeground); font: var(--t-ui) var(--prose-font); }
 /* a panel is wide enough for its longest row ("clock -99999 µs | 999 anchors"), and no row wraps: a row that
    wrapped when its number grew made its panel a line taller and moved every panel below it */
-clockwork-metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+/* the panels are packed: each goes under the shortest column so far, not into rows as tall as their tallest. A row
+   of the grid is 2px, and main.js packMetrics() sets each panel's span from its measured height plus the gap; until
+   it has, a panel spans 90 (180px, more than the tallest), so none overlaps another */
+clockwork-metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); grid-auto-rows: 2px; grid-auto-flow: dense; align-items: start; gap: 0 8px; margin-bottom: -6px; }
+.ssm-panel { grid-row-end: span 90; }
 clockwork-metrics[hidden] { display: none; }
 /* a panel has two corners cut off, as the app's chosen things are: cut to shape, its border drawn on across each cut
    by a corner of the background */
-.ssm-panel { --cut: 10px; --cut-edge: calc(var(--cut) * 0.7071 + 1px); padding: 8px 10px 10px; border: 1px solid var(--WindowBorder); border-radius: 0; background-color: var(--surface1); background-image: linear-gradient(225deg, var(--WindowBorder) var(--cut-edge), transparent 0), linear-gradient(45deg, var(--WindowBorder) var(--cut-edge), transparent 0); background-origin: border-box; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); font: var(--t-small) var(--prose-font); color: var(--Foreground); }
-.ssm-title { margin: 0 0 6px; color: var(--HighlightedBackground); font: 700 var(--t-label) var(--prose-font); letter-spacing: 0.1em; text-transform: uppercase; }
-.ssm-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; white-space: nowrap; }
+.ssm-panel { --cut: 10px; --cut-edge: calc(var(--cut) * 0.7071 + 1px); padding: 6px 10px 7px; border: 1px solid var(--WindowBorder); border-radius: 0; background-color: var(--surface1); background-image: linear-gradient(225deg, var(--WindowBorder) var(--cut-edge), transparent 0), linear-gradient(45deg, var(--WindowBorder) var(--cut-edge), transparent 0); background-origin: border-box; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); font: var(--t-small) var(--prose-font); color: var(--Foreground); }
+.ssm-title { margin: 0 0 4px; color: var(--HighlightedBackground); font: 700 var(--t-label) var(--prose-font); letter-spacing: 0.1em; text-transform: uppercase; }
+.ssm-row { display: flex; justify-content: space-between; gap: 8px; padding: 1px 0; white-space: nowrap; }
 .ssm-label { color: var(--softForeground); }
 .ssm-value { font-family: var(--code-font, ui-monospace, monospace); font-variant-numeric: tabular-nums; color: var(--WindowForeground); }
 /* a count of trouble (lates, drops, errors): the accent once it is not 0, so what went wrong stands out and a quiet
@@ -1713,11 +1716,11 @@ clockwork-metrics[hidden] { display: none; }
 .ssm-value[data-kind="error"][data-zero] { color: var(--faintText); font-weight: inherit; }
 .ssm-value[data-kind="dim"], .ssm-sep { color: var(--faintText); }
 .ssm-value[data-kind="muted"] { color: var(--mutedForeground); }
-.ssm-bar { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.ssm-bar { display: flex; align-items: center; gap: 6px; padding: 1px 0; }
 .ssm-bar-label, .ssm-bar-value { width: 24px; color: var(--mutedForeground); font: var(--t-label) var(--code-font, ui-monospace, monospace); }
 .ssm-bar-value { width: 30px; text-align: right; }
 .ssm-bar-track { position: relative; flex: 1; height: 4px; overflow: hidden; border-radius: 0; background: var(--surface3); }
-.ssm-bar-fill { height: 100%; background: var(--HighlightedBackground); transition: width 0.3s; }
+.ssm-bar-fill { width: 0; height: 100%; background: var(--HighlightedBackground); transition: width 0.3s; }
 .ssm-bar-peak { position: absolute; top: 0; left: 0; width: 2px; height: 100%; background: var(--WindowForeground); }
 body[data-drawer="logs"] #logs-pane { display: flex; }
 
@@ -2859,11 +2862,13 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   body[data-drawer="debug"] #debug-pane { padding: 0; gap: 0; }
   #debug-pane .debug-head { display: flex; flex: none; }
   #debug-pane > clockwork-metrics { padding: 6px 10px 10px; }
-  #debug-pane .debug-idle { margin: 12px 14px; }
   #debug-pane .debug-logs { margin: 0; }
   #debug-pane > clockwork-metrics { flex: 1 1 0; max-height: none; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
+  /* two columns come out nearer one height with Engine Scheduler placed before OSC In (Sam, 20 Dec) */
+  #debug-pane .ssm-panel:nth-child(1) { order: -2; }
+  #debug-pane .ssm-panel:nth-child(3) { order: -1; }
   #debug-pane:not([data-shows="messages"]) .debug-logs { display: none; }
-  #debug-pane[data-shows="messages"] > :is(clockwork-metrics, .debug-idle) { display: none; }
+  #debug-pane[data-shows="messages"] > clockwork-metrics { display: none; }
   #debug-pane[data-shows="messages"] .debug-logs { border-top: none; }
   .insight[data-view="processes"] .insight-head { flex-wrap: nowrap; }
   .insight[data-view="processes"] .insight-views { min-width: 0; }

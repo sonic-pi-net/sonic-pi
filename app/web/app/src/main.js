@@ -1853,7 +1853,7 @@ function setPanel(next) {
 }
 // Debug, as native's: the engine's live metrics, SuperSonic's own <clockwork-metrics> reading its shared memory, a
 // few times a second and only while the pane shows. The element comes with the engine (engine/), and wants the
-// engine to read: until it runs, the pane says how to start it. Under them native's two OSC logs: what was sent in,
+// engine to read: until it runs, the element shows its panels with a dash for each value. Under them native's two OSC logs: what was sent in,
 // every sender's (SuperSonic's out:osc, from its watcher on the ingress ring: the runtime's worker's sends too),
 // written out here with the page's own decoder, since out:text leaves bundles out and everything the runtime sends
 // is one; and what came back to this page (in, written out the same way). Both listen from the engine's boot
@@ -1889,19 +1889,34 @@ function markZeros(el) {
   new MutationObserver(paint).observe(el, { subtree: true, childList: true, characterData: true });
   paint();
 }
+// The metrics' panels packed (style.css clockwork-metrics): each panel's grid span set from its height, measured, plus
+// the 6px between one panel and the one under it. A row of the grid is 2px. A panel's height is its rows', which never
+// wrap, so the observer runs as the panels are made and when a font arrives, not as the numbers change. The spans are
+// set in the next frame, not in the observer's callback: set there, the list's new height can show or hide its
+// scrollbar and resize the panels again in the same pass, which WebKit reports as an error ("ResizeObserver loop").
+function packMetrics(el) {
+  let due = false;
+  const pack = () => {
+    due = false;
+    for (const p of el.children) { const span = `span ${Math.ceil((p.offsetHeight + 6) / 2)}`; if (p.style.gridRowEnd !== span) p.style.gridRowEnd = span; }
+  };
+  const fit = new ResizeObserver(() => { if (!due) { due = true; requestAnimationFrame(pack); } });
+  for (const p of el.children) fit.observe(p);
+}
 let debugOn = false, debugLoaded = null;
 function showDebug(on) {
   debugOn = on;
   const el = $("debug-pane").querySelector("clockwork-metrics");
   if (!on) { oscLogs.hidden(); return el.disconnect?.(); }
   requestAnimationFrame(() => { if (debugOn) oscLogs.shown(); });   // what waited while the pane was hidden, and the tails that follow the end go there
-  debugLoaded ??= import(`${SUPERSONIC_BASE}metrics_component.js`).catch((e) => { logs.add("Host", `the metrics did not load: ${describe(e)}`); });
-  debugLoaded.then(() => {
-    if (!debugOn || !engineRef) return;
-    el.hidden = false;
-    $("debug-pane").querySelector(".debug-idle").hidden = true;
-    el.connect(engineRef, { refreshRate: 10 });
-    markZeros(el);
+  // The element builds its panels from SuperSonic.getMetricsSchema(), a static, so they are drawn before any engine
+  // runs: supersonic.js is the address sonic_pi.js imports it from, fetched once for both.
+  debugLoaded ??= Promise.all([import(`${SUPERSONIC_BASE}supersonic.js`), import(`${SUPERSONIC_BASE}metrics_component.js`)])
+    .then(([m]) => m.SuperSonic, (e) => { logs.add("Host", `the metrics did not load: ${describe(e)}`); return null; });
+  debugLoaded.then((SuperSonic) => {
+    if (!debugOn || !SuperSonic) return;
+    if (el.hidden) { el.buildFromSchema(SuperSonic); el.hidden = false; markZeros(el); packMetrics(el); }
+    if (engineRef) el.connect(engineRef, { refreshRate: 10 });
   });
 }
 /** What the panel shows now: "" (nothing), a pane's name, or "prefs". */

@@ -1175,12 +1175,12 @@ const paneChecks = async (browser) => {
     const debugLook = () => pg.evaluate(() => {
       const pane = document.getElementById("debug-pane"), shown = (el) => { const r = el?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? { top: r.top, bottom: r.bottom, h: r.height } : null; };
       const metrics = pane.querySelector("clockwork-metrics"), cards = [...metrics.children].filter((c) => c.getBoundingClientRect().width > 0);
-      return { tabs: shown(pane.querySelector(".debug-tabs")), names: [...pane.querySelectorAll(".debug-tabs button")].map((b) => `${b.textContent}${b.classList.contains("active") ? "*" : ""}`), numbers: shown(metrics) ?? shown(pane.querySelector(".debug-idle")), metrics: shown(metrics), messages: shown(pane.querySelector(".debug-logs")), pane: shown(pane),
+      return { tabs: shown(pane.querySelector(".debug-tabs")), names: [...pane.querySelectorAll(".debug-tabs button")].map((b) => `${b.textContent}${b.classList.contains("active") ? "*" : ""}`), numbers: shown(metrics), metrics: shown(metrics), messages: shown(pane.querySelector(".debug-logs")), pane: shown(pane),
         columns: new Set(cards.map((c) => Math.round(c.getBoundingClientRect().left))).size, cards: cards.length };
     });
     await pg.evaluate(() => window.sonicPi.editor.setCode("sleep 0.1"));
     await tap(pg, "#btn-run");
-    // the metrics show once the engine is up and SuperSonic's metrics module has loaded (main.js showDebug)
+    // the metrics show once supersonic.js and its metrics module have loaded, before any engine runs (main.js showDebug)
     await pg.waitForFunction(() => !document.querySelector("#debug-pane clockwork-metrics").hidden, null, { timeout: HANG }).catch(timedOut);
     await settled(pg);
     const numbers = await debugLook();
