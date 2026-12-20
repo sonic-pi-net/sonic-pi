@@ -59,6 +59,22 @@ let ownSynthdefs = null;
 // And the piano's sample table (pianoTable), copied there by the build (scripts/lib/runtime-assets.mjs copyRuntime)
 const OWN_BUFFERS = new URL("./buffers/", import.meta.url).href;
 const PIANO_TABLE = "piano-wavetable.wav";
+// The engine has no room in its sample area for a load. SuperSonic says so itself where its area cannot fit the
+// frames ("Buffer pool allocation failed"); where the area would have to grow past its ceiling the browser's own
+// refusal comes through instead, a RangeError worded by each browser (WebAssembly.Memory.grow).
+const areaFull = (e) => e?.name === "RangeError" || /^Buffer pool allocation failed|Memory\.grow/.test(String(e?.message ?? ""));
+// The buffer number in the engine's word that it has let a freed buffer's frames go (/clockwork/asset/released ,i…),
+// read from the message's bytes; null for any other message.
+const RELEASED = Uint8Array.from("/clockwork/asset/released\0\0\0,i", (c) => c.charCodeAt(0));
+function assetReleased(bytes) {
+  if (bytes.length < 36) return null;
+  for (let i = 0; i < RELEASED.length; i++) if (bytes[i] !== RELEASED[i]) return null;
+  let p = 28;                                   // the type tags
+  while (p < bytes.length && bytes[p] !== 0) p++;
+  p = (p + 4) & ~3;                             // the arguments follow the type tags and their padding
+  if (p + 4 > bytes.length) return null;
+  return (bytes[p] << 24) | (bytes[p + 1] << 16) | (bytes[p + 2] << 8) | bytes[p + 3];
+}
 const sampleName = (file) => String(file).split("/").pop().replace(/\.[^.]+$/, "");   // bd_haus.flac: bd_haus
 
 /** SuperSonic, from where version.json says it is (runtime.js supersonicInfo), playing Sonic Pi's own synthdefs. */
@@ -184,16 +200,24 @@ export class Bridge {
   #traces = false;            // TRACE_GROUP is in the engine
   /** file → bufnum from a live runtime on the page (LiveSession sets it), so a preload and the runtime's sounds agree. */
   numberBuffer = null;
+  /**
+   * bufnum → whether the runtime freed a sample to make room for that buffer's load, which the engine refused with
+   * its area full (LiveCore#makeSampleRoom; a session sets it). The free itself has reached freeBuffer by the time
+   * it answers. With none set a refused load has failed.
+   */
+  makeRoom = null;
   sent = 0;
+  #letGo = new Map();         // bufnum → { gone, done }: a freed buffer the engine has yet to say it has let go of
 
   constructor(engine) {
     this.#engine = engine;
+    engine.on?.("in:osc", (m) => { const n = m?.oscData && assetReleased(m.oscData); if (n != null) this.#gone(n); });
     // A reload (recover() finding the worklet gone) tears the engine down and
     // builds it again; restoreClientState is its one restore path, and
     // SuperSonic's own puts the synthdefs and sample buffers back. What is
     // this bridge's — the piano table, in the plugin's memory — goes back after.
     const base = engine.restoreClientState?.bind(engine);
-    engine.restoreClientState = async () => { this.#traces = false; await base?.(); this.#notify(); await this.restorePiano(); await this.restoreRandStream(); };
+    engine.restoreClientState = async () => { this.#traces = false; for (const n of [...this.#letGo.keys()]) this.#gone(n); await base?.(); this.#notify(); await this.restorePiano(); await this.restoreRandStream(); };
     this.#notify();
   }
 
@@ -201,6 +225,35 @@ export class Bridge {
   // /n_on, /n_move). A session passes the reports to the runtime. An engine that was built again has no record of
   // the request, so it is sent to each one.
   #notify() { this.#engine.send?.("/notify", 1); }
+
+  // the engine has let a freed buffer's frames go (or is a new engine, which never held them)
+  #gone(bufnum) { this.#letGo.get(bufnum)?.done(); this.#letGo.delete(bufnum); }
+
+  /**
+   * How many bytes of samples the engine can hold at once, for the runtime to keep its loaded samples within
+   * (LiveCore's sampleRoom): the most its sample area grows to, less a sixteenth for what the runtime's sum leaves
+   * out (the piano's table, the random stream, free space in pieces). The runtime counts a sample's frames as its
+   * file has them and the engine holds them at its own rate, so the figure is scaled to the files' 44100. 0 for an
+   * engine that gives no figure (a plugin's, a silent showcase's).
+   */
+  sampleRoom() {
+    const most = this.#engine.clientMetrics?.().bufferPoolMaxCapacity ?? 0;
+    const rate = this.#engine.audioContext?.sampleRate ?? 44100;
+    return Math.floor((most - most / 16) * Math.min(1, 44100 / rate));
+  }
+
+  // A sample into the engine. A load the engine refuses with its area full is asked for again each time the runtime
+  // frees a sample for it (makeRoom), once the engine has let that sample's frames go: until then the area is as
+  // full as it was. It fails when the runtime has none left to free, or the buffer was itself freed meanwhile.
+  async #loadSample(bufnum, file) {
+    for (;;) {
+      try { return await this.#engine.loadSample(bufnum, file); }
+      catch (e) {
+        if (!areaFull(e) || !this.#loads.has(bufnum) || !(await Promise.resolve(this.makeRoom?.(bufnum)).catch(() => false))) throw e;
+        await Promise.all([...this.#letGo.values()].map((w) => w.gone));
+      }
+    }
+  }
 
   synthDef(name) {
     if (!this.#defs.has(name)) {
@@ -340,7 +393,7 @@ export class Bridge {
   loadBuffer(bufnum, file) {
     this.#buffers.set(file, bufnum);
     if (!this.#loads.has(bufnum)) {
-      this.#loads.set(bufnum, (file === TABLES.white ? this.randStream(bufnum) : this.#engine.loadSample(bufnum, file))
+      this.#loads.set(bufnum, (file === TABLES.white ? this.randStream(bufnum) : Promise.resolve().then(() => this.#loadSample(bufnum, file)))
         .then(() => { this.#buffersReady.add(bufnum); return true; })
         .catch((e) => { console.warn("sample", file, e); return false; }));
     }
@@ -383,6 +436,8 @@ export class Bridge {
 
   /** A buffer freed: the engine lets it go, and the next use loads it again. */
   freeBuffer(bufnum, file) {
+    // one the engine holds: it says when it has let the frames go, and a load waiting on the room waits for that
+    if (this.#buffersReady.has(bufnum) && !this.#letGo.has(bufnum)) { let done; const gone = new Promise((r) => { done = r; }); this.#letGo.set(bufnum, { gone, done }); }
     this.#engine.send("/b_free", bufnum);
     if (this.#buffers.get(file) === bufnum) this.#buffers.delete(file);
     this.#loads.delete(bufnum);
@@ -581,9 +636,11 @@ export class LiveSession {
       started: () => { this.bridge.sent++; on.sent?.(this.bridge.sent); },
       state: (running) => on.state?.(running),
       ticked: () => this.#report(),
+      sampleRoom: this.bridge.sampleRoom(),
       engineReportsNodes: engine.reportsNodes !== false,   // passed in below, from the engine's messages; a stand-in with no engine behind it has none (showcase.js silentEngine)
     });
     this.bridge.numberBuffer = (file) => this.#core.bufferFor(file);
+    this.bridge.makeRoom = (bufnum) => this.#core.makeSampleRoom(bufnum);
     engine.on?.("in", (msg) => { if (msg?.[0] === "/fail") { this.failures++; on.fail?.(msg); } });
     // a report about a node goes to the runtime, with the engine's time when it wrote the report
     engine.on?.("in:osc", (m) => { const node = m?.oscData && nodeReport(m.oscData); if (node) this.#core.nodeEvent(node[0], node[1], m.timestamp); });
@@ -740,7 +797,8 @@ export class WorkerSession {
     // The worker reads the engine's clock through this channel (live-worker.js now): the page's reading goes with it
     // only for the moment before the engine has rendered a block of its own
     const channel = engine.createOscChannel();
-    this.#call("live", { channel: channel.transferable, clock: this.#anchor() }, channel.transferList)
+    this.bridge.makeRoom = (bufnum) => this.#call("room", { bufnum });   // the runtime's, in the worker
+    this.#call("live", { channel: channel.transferable, clock: this.#anchor(), sampleRoom: this.bridge.sampleRoom() }, channel.transferList)
       .catch((e) => console.error(`the runtime's worker did not take the engine: ${e.message}`));
     engine.on?.("in", (msg) => { if (msg?.[0] === "/fail") { this.failures++; on.fail?.(msg); } });
     // A report about a node goes to the runtime in the worker once, with the engine's time when it wrote the report.

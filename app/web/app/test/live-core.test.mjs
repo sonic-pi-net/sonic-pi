@@ -811,3 +811,62 @@ test("sp_trace of a 1048576-byte program gives a trace with ArgumentError as its
   assert.deepEqual(trace(paddedTo(1048576)), { events: [], errors: [{ class: "ArgumentError", message: "string too long (len=1048576 max=1048576)", line: -1, thread: "0", name: "" }], output: [], log: [] });
   assert.deepEqual(trace("play 60").events.map((e) => e.args.note), [60]);
 });
+
+// The engine holds loaded samples in an area of a fixed size. Given a figure for it (sampleRoom), the runtime frees
+// its least recently played sample before a load that would go past it; and told the engine refused a load all the
+// same (makeSampleRoom), it frees one for that load. Each free is its word to the loader (freeBuffer).
+test("a full sample area: the runtime frees its least recently played sample, by its word to the loader", { skip }, async () => {
+  const runtime = await RUNTIME;
+  const bytesOf = (name) => { const { chans, frames } = flacInfo(fs.readFileSync(path.join(ROOT, "../../etc/samples", `${name}.flac`))); return frames * chans * 4; };
+  // a loader with every load in at once, which notes what it is asked to load and to free
+  const loading = () => {
+    const loader = slowLoader({ has: () => true, add() {} }), freed = [], asked = [];
+    return { ...loader, freed, asked, loadBuffer: (bufnum, file) => { asked.push(file); return loader.loadBuffer(bufnum); }, freeBuffer: (bufnum, file) => freed.push(file) };
+  };
+  // a program run for some seconds of the session's clock
+  const play = async ({ core, advance }, loader, code, seconds) => {
+    await core.run(code);
+    for (let t = 0; t < seconds; t += 0.05) { advance(0.05); core.tick(); }
+  };
+
+  // The runtime's samples outlive a session (EngineIds), and every test here shares one runtime: each part starts
+  // by asking for room until the runtime has no sample left to free.
+  const emptied = (core, loader) => { while (core.makeSampleRoom(-1)); loader.freed.length = 0; };
+
+  // the engine's word that it is full: one sample goes for each ask, the oldest first, never the one the room is for
+  const told = loading(), a = await session(told);
+  emptied(a.core, told);
+  await play(a, told, "sample :bd_haus\nsleep 1\nsample :sn_dolf\n", 3);
+  const dolf = a.core.bufferFor("sn_dolf.flac");
+  assert.deepEqual([a.core.makeSampleRoom(dolf), a.core.makeSampleRoom(dolf)], [true, false]);
+  assert.deepEqual(told.freed, ["bd_haus.flac"]);
+  a.core.stop();
+
+  // with nothing running the runtime is not ticked: what has stopped sounding is judged by the host's clock as it asks
+  const idle = loading(), c = await session(idle);
+  emptied(c.core, idle);
+  await play(c, idle, "sample :loop_amen\n", 0.5);   // a second and three quarters of sound, half a second in
+  assert.equal(c.core.makeSampleRoom(-1), false, "a sample still sounding is kept");
+  c.advance(5);
+  assert.equal(c.core.makeSampleRoom(-1), true, "a sample that has stopped sounding since the last tick is freed");
+  assert.deepEqual(idle.freed, ["loop_amen.flac"]);
+  c.core.stop();
+
+  // a figure for the area, with room for the two smallest of three: the third load frees the first
+  const before = loading(), d = await session(before);
+  emptied(d.core, before);
+  d.core.stop();
+  const sized = loading(), b = await session(sized, null, { sampleRoom: bytesOf("elec_blip") + bytesOf("sn_dolf") + bytesOf("bd_haus") - 1 });
+  await play(b, sized, "sample :bd_haus\nsleep 1\nsample :sn_dolf\nsleep 1\nsample :elec_blip\n", 4);
+  assert.deepEqual(sized.freed, ["bd_haus.flac"]);
+  // and a sample the program names is numbered before its run (needs): a free that numbering asks for is not lost
+  await play(b, sized, "sample :bd_haus\n", 2);
+  assert.deepEqual(sized.freed, ["bd_haus.flac", "sn_dolf.flac"]);
+  assert.deepEqual(sized.asked.slice(-1), ["bd_haus.flac"]);
+  b.core.stop();
+
+  // a session given no figure has none, whatever the session before it had
+  const after = loading(), e = await session(after);
+  await play(e, after, "sample :bd_haus\nsleep 1\nsample :sn_dolf\nsleep 1\nsample :elec_blip\nsleep 1\nsample :loop_amen\n", 5);
+  assert.deepEqual(after.freed, []);
+});

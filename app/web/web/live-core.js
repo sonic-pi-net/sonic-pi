@@ -82,6 +82,7 @@ export class LiveCore {
    *     false when the engine's ring had no room for the bundle and it was dropped (takeDropped counts those)
    *   loader: what bundles need loaded, the Bridge's way (synthDef, synthDefReady,
    *     loadBuffer, bufferReady, bufferLoaded, freeBuffer)
+   *   sampleRoom: bytes of samples the engine can hold at once (0 or none: no figure)
    *   record(bytes): one record's OSC message, for the page (a view: copy it to keep it)
    *   host(address, number, name): the runtime's word on what to load and free
    *   started(): a synth started (an /s_new went)
@@ -98,12 +99,28 @@ export class LiveCore {
     runtime.synthdefs ??= [];
     if (runtime.module._sp_live_boot() !== 0) throw new Error("the live session did not boot");
     if (deps.engineReportsNodes) runtime.module._sp_follow_node_reports(1);
+    // how many bytes of samples the engine can hold: past it the runtime frees its least recently played before a
+    // load (scheduler.rb EngineIds), by its word to the loader (freeBuffer). None given: it frees nothing by itself
+    // (said every time: the runtime outlives a session, and would keep the last one's figure)
+    runtime.module._sp_sample_room(deps.sampleRoom > 0 ? deps.sampleRoom : 0);
   }
 
   /** The buffer the runtime numbers a sample file with, or null. */
   bufferFor(file) {
     const n = this.#runtime.module.ccall("sp_buffer_for", "number", ["string"], [file]);
+    this.#drain();   // numbering it may have freed others to make room: their frees go to the loader now
     return n >= 0 ? n : null;
+  }
+
+  /**
+   * The engine refused buffer `bufnum`'s load because its area for samples is full, whatever the runtime's sum said:
+   * the runtime frees its least recently played sample that is not sounding and is not that buffer's, by its word to
+   * the loader (freeBuffer). True if it freed one, and the load is worth asking for again; false if it had none.
+   */
+  makeSampleRoom(bufnum) {
+    const freed = this.#runtime.module._sp_make_sample_room(bufnum, this.#deps.now()) !== 0;
+    this.#drain();
+    return freed;
   }
 
   /** What a program names that it will need loaded: synthdefs, and samples with the buffers the runtime gives them. */
