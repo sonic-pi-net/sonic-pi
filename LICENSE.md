@@ -282,12 +282,14 @@ Sonic Pi includes the components below.
 - **Bravura** 1.482 · [OFL-1.1](#t-ofl-1-1)<br>Copyright © 2026, Steinberg Media Technologies GmbH (http://www.steinberg.net/), with Reserved Font Name "Bravura".
 - **crelt** 1.0.7 · [MIT](#t-mit)<br>Copyright (C) 2020 by Marijn Haverbeke &lt;marijn&#64;haverbeke.berlin&gt;
 - **holospot** 0.1.0 · [MIT](#t-mit) · web app<br>Copyright (c) 2026 Dmitry Kurash
+- **IBM Plex Sans** 3.201 · [OFL-1.1](#t-ofl-1-1)<br>Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
 - **Linearly Transformed Cosines** · [BSD 2-Clause, asking for a reference to the paper](#t-ltc) · web app<br>Copyright (c) 2017, Eric Heitz, Jonathan Dupuy, Stephen Hill and David Neubelt.
 - **mruby** c363c04 · [MIT](#t-mit) and [BSD-2-Clause](#t-bsd-2-clause-2)<br>Copyright (c) 2010- mruby developers
 - **mruby-compiler2** · [MIT](#t-mit)<br>Copyright (c) HASUMI Hitoshi 2024
 - **prism** 2.1.0 · [MIT](#t-mit)<br>Copyright 2022-present, Ruby developers
 - **QR Code generator** 1.8.0 · [MIT](#t-mit)<br>Copyright (c) Project Nayuki. (MIT License)
 - **simple-keyboard** 3.8.132 · [MIT](#t-mit)<br>Copyright (c) 2019 Francisco Hodge and project contributors.
+- **Space Grotesk** 2.000 · [OFL-1.1](#t-ofl-1-1)<br>Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
 - **style-mod** 4.1.3 · [MIT](#t-mit)<br>Copyright (C) 2018 by Marijn Haverbeke &lt;marijn&#64;haverbeke.berlin&gt; and others
 - **three.js** 0.187.0 · [MIT](#t-mit) · web app<br>Copyright © 2010-2026 three.js authors
 - **w3c-keyname** 2.2.8 · [MIT](#t-mit)<br>Copyright (C) 2016 by Marijn Haverbeke &lt;marijn&#64;haverbeke.berlin&gt; and others

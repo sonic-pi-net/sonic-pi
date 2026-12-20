@@ -8,7 +8,7 @@
 .docs-item { display: block; width: 100%; box-sizing: border-box; margin: 0; padding: 5px 12px; border: none; border-radius: var(--r-m); background: none; color: var(--softForeground); font: var(--t-ui)/1.3 var(--prose-font); text-align: left; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .docs-item.sub { padding-left: 24px; }
 .docs-group[hidden] { display: none; }   /* a group its first entry already heads (the tutorial's chapters) */
-.docs-item.docs-chapter { margin-top: 10px; font-weight: 600; color: var(--WindowForeground); }   /* a tutorial chapter: its own page, and the heading of its sections */
+.docs-item.docs-chapter { margin-top: 10px; font-family: var(--title-font); font-weight: 600; color: var(--WindowForeground); }   /* a tutorial chapter: its own page, and the heading of its sections */
 .docs-item.docs-chapter:first-child, .docs-group + .docs-item.docs-chapter:first-of-type { margin-top: 0; }
 .docs-item:hover { color: var(--HoverButton); }
 .docs-item.absent { color: var(--ghostForeground); }

@@ -123,10 +123,10 @@ button, a, [role="button"], .hg-button, label, summary { touch-action: manipulat
 
 /* Headings, the docs pane's: the accent, a rule under an h1 (--heading-color: a place's own). The site's pages have
    their own (site.css, the site's type) */
-.sp-doc h1 { background: none; color: var(--heading-color, var(--HighlightedBackground)); border-bottom: 2px solid var(--heading-color, var(--HighlightedBackground)); padding: 0 0 6px; margin: 16px 0 14px; font: 700 var(--t-heading) var(--prose-font); }
+.sp-doc h1 { background: none; color: var(--heading-color, var(--HighlightedBackground)); border-bottom: 2px solid var(--heading-color, var(--HighlightedBackground)); padding: 0 0 6px; margin: 16px 0 14px; font: 700 var(--t-heading) var(--title-font); }
 /* a heading inside a doc: a video's title, a panel's */
 .sp-doc h2:not(.qs-card-title) {   /* a card's title is its bar's (ui/card.css) */
- background: none; color: var(--heading-color, var(--HighlightedBackground)); padding: 0; margin: 22px 0 10px; font: 700 var(--t-lead) var(--prose-font); }
+ background: none; color: var(--heading-color, var(--HighlightedBackground)); padding: 0; margin: 22px 0 10px; font: 700 var(--t-lead) var(--title-font); }
 
 /* a search's matches in the text: the app's find colours, the current one the accent */
 mark.hit { background: var(--FindMatchBackground, var(--accentTintStrong)); color: inherit; border-radius: var(--r-s); }

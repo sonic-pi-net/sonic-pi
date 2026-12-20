@@ -567,6 +567,46 @@
   },
   {
     "part": "web",
+    "name": "IBM Plex Sans",
+    "version": "3.201",
+    "licence": "OFL-1.1",
+    "copyright": [
+      "Copyright © 2017 IBM Corp. with Reserved Font Name \"Plex\""
+    ],
+    "copies": [
+      "web",
+      "plugin:macOS",
+      "plugin:Windows"
+    ],
+    "texts": [
+      {
+        "id": "OFL-1.1",
+        "file": "app/web/web/fonts/IBMPlexSans-License.txt"
+      }
+    ]
+  },
+  {
+    "part": "web",
+    "name": "Space Grotesk",
+    "version": "2.000",
+    "licence": "OFL-1.1",
+    "copyright": [
+      "Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)"
+    ],
+    "copies": [
+      "web",
+      "plugin:macOS",
+      "plugin:Windows"
+    ],
+    "texts": [
+      {
+        "id": "OFL-1.1",
+        "file": "app/web/web/fonts/SpaceGrotesk-License.txt"
+      }
+    ]
+  },
+  {
+    "part": "web",
     "name": "three.js",
     "version": "0.187.0",
     "licence": "MIT",

@@ -273,7 +273,7 @@ mod tests {
         let style = include_str!("../../web/app/src/style.css");
         assert!(shared.contains("--t-lead: 19px; --t-ui: 15px; --t-small: 13px; --t-label: 11px;") && shared.contains("--r-s: 4px;"));
         assert!(PAGE.contains(":root { --t-lead: 19px; --t-ui: 15px; --t-small: 13px; --t-label: 11px; --r-s: 4px; }"));
-        for font in ["--prose-font: system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif;",
+        for font in ["--prose-font: \"IBM Plex Sans\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif;",
                      "--code-font: \"Hack\", \"Cascadia Mono\", \"SF Mono\", Menlo, Consolas, \"Liberation Mono\", monospace;"] {
             assert!(style.contains(font) && PAGE.contains(font), "{font}");
         }

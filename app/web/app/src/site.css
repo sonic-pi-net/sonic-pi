@@ -33,6 +33,7 @@
 .site-body .button { font-family: var(--prose-font); }   /* a <button> does not inherit its face */
 .site-body em, .site-body h1, .site-body h2, .site-body h3 { font-style: normal; }   /* the app does not italicise */
 :where(.site-body) :where(h1, h2, h3, h4, h5, h6) { font-size: inherit; font-weight: 700; }   /* the size of what it heads, not the browser's steps */
+:where(.site-body) :where(h1, h2, h3) { font-family: var(--title-font); }   /* a page's and a section's titles: the title face */
 .site-body .ic-main :where(.wrapper) { font-size: var(--t-lead); }
 .site-body .ic-main :where(.button, .showcase-sound, .flip-bar, .qs-card, .course-card, .course-copy, .again-form, .conn-table, .dl > header p, .dl-rows, .facet-list span, .highlights a, .thanks-licence-foot, .tut-part, .tut-next) { font-size: var(--t-ui); }   /* .course-copy: a still card's words, in the body a live card has its code in (the code's size) */
 .site-body .ic-main :where(figcaption, .site-footer, .conn-more, .supporter-names, .dl-meta, .dl-hint, .dl-chiptag, .dl-go, .os-stats dd, .os-ways a, .highlights span, .tut-chapter, .plugin-small, .plugin-top-facts, .plugin-formats, .thanks-licence-box) { font-size: var(--t-small); }
@@ -203,7 +204,7 @@ body.reduce-motion .way-card > :is(.wc-face, .wc-edge) { transition: none; }
 @media (prefers-reduced-motion: reduce) { .way-card .wc-edge path { animation: none !important; transition: none; } }
 body.reduce-motion .way-card .wc-edge path { animation: none !important; transition: none; }
 .wc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.wc-name { min-width: 0; font: 700 var(--t-heading)/1.1 var(--prose-font); }
+.wc-name { min-width: 0; font: 700 var(--t-heading)/1.1 var(--title-font); }
 .wc-top .wc-name { font-weight: 400; }   /* light, as the cost beside it: the line under them is what is bold */
 .wc-brand { color: var(--mark); }   /* its Sonic Pi in the card's colour, as the page titles' is in pink */
 /* the cost, in the card's top corner, in the card's colour, darker where that would be faint on the card (--mark:
@@ -254,7 +255,7 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
 .wc-go { --cut: 9px; justify-self: start; align-self: end; box-sizing: border-box; min-width: 132px; padding: 11px 26px; background: var(--c); color: var(--on); font: 700 var(--t-lead)/1 var(--prose-font); text-align: center;
   clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
 /* the one thing that tells it from the others, large: the same words on each, then where */
-.wc-lead { font: 700 var(--t-title)/1.14 var(--prose-font); letter-spacing: -0.015em; text-wrap: balance; }
+.wc-lead { font: 700 var(--t-title)/1.14 var(--title-font); letter-spacing: -0.015em; text-wrap: balance; }
 /* the Web's and the App's button, with the marks of the browsers or systems it runs on beside it */
 .wc-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .wc-foot .wc-go { flex: none; white-space: nowrap; }
@@ -480,7 +481,7 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
 /* a card that holds links, not one itself: what it says, then what a press does */
 .way-card :is(p, h3) { margin: 0; color: var(--Foreground); text-align: left; }
 .way-card p { line-height: 1.55; }
-.way-card h3.wc-name { font: 700 var(--t-heading)/1.2 var(--prose-font); letter-spacing: -0.015em; }
+.way-card h3.wc-name { font: 700 var(--t-heading)/1.2 var(--title-font); letter-spacing: -0.015em; }
 .way-card h3.wc-name a { color: inherit; text-decoration: none; }
 .way-card p a { color: var(--mark); font-weight: 600; text-decoration-color: color-mix(in srgb, var(--mark) 55%, transparent); text-underline-offset: 3px; }
 #learn-content a.wc-go { color: var(--on); font-size: var(--t-ui); line-height: 1.3; text-align: left; text-wrap: balance; text-decoration: none; transition: background-color 0.12s; }
