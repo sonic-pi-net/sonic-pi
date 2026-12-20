@@ -44,7 +44,7 @@ const CACHE = path.join(SITE, "fetched");
 const read = (...p) => fs.readFileSync(path.join(...p), "utf8");
 
 // The desktop release the download rows offer
-const RELEASE = "5.0.0";
+const RELEASE = "5.1.0";
 
 // What is being built: the website (every page), or the plugin's own pages (--target plugin): only the pages marked
 // plugin, so a page added to the site is not in a plugin until it says so.
