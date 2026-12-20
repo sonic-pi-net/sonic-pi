@@ -105,6 +105,16 @@ module SonicPi
       def unload_all = @loaded.clear
       def loaded_paths = @loaded.keys
 
+      # A sample by the name its buffer has in the engine (Language#__buffer_file): here a built-in's file name
+      # (a host with files names it by its path: native.rb). What its frames take there, as 32-bit floats; 0 for a
+      # file that is no sample known.
+      def path_of_file(file) = @files.key?(file) || @builtin_dir.nil? ? file : "#{@builtin_dir}/#{file}"
+      def file_bytes(file)
+        path = path_of_file(file)
+        exist?(path)   # a host with files is asked here about one not seen before (native.rb)
+        (i = @files[path]) ? i.num_frames * i.num_chans * 4 : 0
+      end
+
       def dirname(path)
         i = path.rindex("/")
         i ? (i == 0 ? "/" : path[0, i]) : "."

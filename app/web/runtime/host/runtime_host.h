@@ -135,6 +135,11 @@ public:
         // Maximum size of the runtime's memory in bytes, set with sp_limit_memory(). 0 keeps sp_module.c's default
         // (SP_MODULE_MEMORY_BYTES).
         uint64_t memoryLimit = 0;
+        // How many bytes of samples the engine can hold at once, as 32-bit float frames: its area for them, less
+        // what else the host keeps there. A load that would take the runtime's samples past it first frees the
+        // least recently played that are not sounding (scheduler.rb EngineIds), through AssetLoader::freeBuffer.
+        // 0: the runtime is given no figure and frees nothing by itself.
+        uint64_t sampleRoom = 0;
         // Called on the runtime's thread after replaceStopped() abandoned the runtime, because the host module trapped
         // or the runtime sent something other than a sound it makes (isRuntimeSound). `why` is sp_fault()'s reason,
         // or says the runtime sent something other than a sound it makes; `again` is true if a new runtime booted.
@@ -223,6 +228,11 @@ public:
     static constexpr double SETTLE_WAIT = 10.0;
     // The loader's word: what it was asked for has loaded, or could not.
     void bufferLoaded(int bufnum, bool ok);
+    // The engine refused a load because its area for samples is full, whatever the runtime's sum said (the area
+    // holds other things, and its free space can be in pieces). The runtime frees its least recently played sample
+    // that is not sounding (AssetLoader::freeBuffer), and `done` is called on the runtime's thread with whether there
+    // was one to free: true, the host asks for its load again; false, the load has failed.
+    void makeSampleRoom(std::function<void(bool)> done);
     void synthdefLoaded(const std::string& name, bool ok);
     // Anything else on the runtime's thread (the interpreter is its own).
     void post(std::function<void()> fn);

@@ -243,11 +243,22 @@ module SonicPi
   # session booting again keeps them), and the host is told a name the first
   # time it is numbered, and loads it. A host that loads a sample before a
   # program asks for it numbers it with claim_buffer, and needs no telling.
+  #
+  # The engine holds its loaded samples in an area of a fixed size, and a load that does not fit fails. So the
+  # buffers are kept in the order they were last played, and a load that would take them past the room the host
+  # says there is (room=) first frees the least recently played, oldest first, until it fits. A sample still
+  # sounding is never freed, since its sound would stop; nor is a buffer of no known size (the random stream). A
+  # freed sample is loaded again, under a new number, when it is next played. With no room given nothing is freed.
+  # The sum here is of the samples' frames alone, and the engine's area holds other things, so a host that hears
+  # from the engine that the area is full all the same asks for room (make_room), and loads again.
   module EngineIds
     FIRST_BUFFER = 100
     @synthdefs = {}
-    @buffers = {}
+    @buffers = {}          # file → number, the least recently played first
     @next_buffer = FIRST_BUFFER
+    @sizes = {}            # file → the bytes its frames take in the engine, as known when it was numbered
+    @held = 0              # bytes: the sum of @sizes
+    @room = nil            # bytes the engine has for samples, as the host says; nil: not said
 
     def self.synthdef(name)
       @synthdefs[name] || begin
@@ -257,16 +268,53 @@ module SonicPi
       end
     end
 
-    def self.buffer(file)
-      @buffers[file] || begin
-        n = claim_buffer(file)
-        Native.host("/sonic-pi/sample", n, file)
+    class << self
+      attr_accessor :room
+
+      # the buffer a sound plays from: played now, so the newest
+      def buffer(file)
+        if (n = @buffers.delete(file))
+          @buffers[file] = n
+        else
+          n = claim_buffer(file)
+          Native.host("/sonic-pi/sample", n, file)
+          n
+        end
+      end
+
+      def claim_buffer(file)
+        @buffers[file] || begin
+          need = Samples.file_bytes(file)
+          free_oldest while @room && @held + need > @room && oldest_free
+          @held += @sizes[file] = need
+          @buffers[file] = (@next_buffer += 1) - 1
+        end
+      end
+
+      def free_buffer(file)
+        n = @buffers.delete(file) or return nil
+        @held -= @sizes.delete(file)
         n
       end
-    end
 
-    def self.claim_buffer(file) = (@buffers[file] ||= (@next_buffer += 1) - 1)
-    def self.free_buffer(file) = @buffers.delete(file)
+      # The engine's area is full, whatever the sum says: the least recently played sample goes. False when there
+      # is none that can.
+      def make_room = oldest_free ? (free_oldest; true) : false
+
+      private
+
+      # the least recently played sample that is not sounding
+      def oldest_free
+        sounding = Live.sounding_buffers
+        @buffers.each_key.find { |file| !sounding[file] && @sizes[file] > 0 }
+      end
+
+      def free_oldest
+        file = oldest_free
+        Samples.unload(Samples.path_of_file(file))
+        Native.host("/sonic-pi/sample_free", free_buffer(file), file)
+      end
+    end
   end
 
   # RT: a run, as the engine has it (Scheduler#job_place). Its threads, each until it is over; and, once it has
@@ -704,6 +752,17 @@ module SonicPi
     end
     # whether the sound is not over by `at`
     def sounding?(n, at) = (e = sound_end(n)).nil? || e > at
+    # RT: the buffer file of every sound not yet over that plays from one (a sample's buf): what the engine must keep
+    def sounding_buffers
+      now = @now || 0.0
+      held = {}
+      @sounds.each do |s|
+        n = s[3]
+        file = n.args && (n.args["buf"] || n.args[:buf])
+        held[file] = true if file.is_a?(String) && sounding?(n, now)
+      end
+      held
+    end
     # The runtime ends a sound itself at `at`: a stop, a kill, a live_audio that moved. A sound over sooner is left.
     def end_sound(n, at)
       if @follow_node_reports then n.gone_at = at if n.gone_at.nil? || at < n.gone_at

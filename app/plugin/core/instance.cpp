@@ -29,6 +29,7 @@ extern "C" const char* sp_log_format(void);                          // filelog.
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -83,10 +84,17 @@ constexpr double LONG_PASS = AHEAD_LEAST / 4;
 constexpr uint64_t STALL_NS = 100'000'000;
 
 // The engine as the desktop app starts it (v6 EngineHost): the assets area its samples load into, as address space
-// (pages are taken only as samples are written, so the size is how much may be loaded at once, not memory spent),
+// (pages are taken only as samples are written, so the size is how much may be loaded at once, not memory spent;
+// but Windows counts the whole of it against each instance's commit from the start, which is why it is no larger),
 // and scsynth's options: with_fx blocks take a pair of buses each, and every node comes from the real-time pool
 // (FreeVerb2 holds its delay lines there, so a fast line of reverbs needs room), 128 MB as v5 passed with -m.
-constexpr uint32_t ASSETS_BYTES = 512u * 1024u * 1024u;
+constexpr uint32_t ASSETS_BYTES = 1024u * 1024u * 1024u;
+// What the runtime is told the engine can hold of samples (RuntimeHost::Deps::sampleRoom): past it, a load first
+// frees the least recently played. A sixteenth of the area is kept back for what the runtime's sum leaves out: the
+// piano's samples, the random stream, the synthdefs, the guard frames round each buffer, and free space in pieces.
+constexpr uint64_t SAMPLE_ROOM = ASSETS_BYTES - ASSETS_BYTES / 16;
+// How the engine's refusal of a load starts when that area is full all the same (SuperSonic's front, /b_allocRead).
+constexpr std::string_view AREA_FULL = "assets lane full";
 constexpr const char* GUEST_OPTIONS =
     "numAudioBusChannels=1024\n"
     "realTimeMemorySize=131072\n"
@@ -908,6 +916,7 @@ struct SpInstance final : AssetLoader
         deps.now = [this] { return now(); };
         deps.stepped = offline();   // offline, render moves the runtime's time (sp_instance_render)
         deps.engineReportsNodes = true;   // heard() passes them in: a sound is over when the engine reports its end
+        deps.sampleRoom = SAMPLE_ROOM;
         deps.send = [this](const std::vector<uint8_t>& b) { engine.send(b); };
         // A run waits for the engine to say its clock has settled (heard: SETTLED_WAIT).
         deps.askSettled = [this](int ask) {
@@ -1498,6 +1507,29 @@ struct SpInstance final : AssetLoader
                 if (!ok && bufferAskedAt[bufnum] < rebuilds)
                 {
                     askForBuffer(bufnum);
+                    return;
+                }
+                if (!ok && m.strArg(1).starts_with(AREA_FULL))
+                {
+                    // The area is full though the runtime's sum said the load would fit: the runtime frees its least
+                    // recently played sample that is not sounding and the load is asked for again, until it fits
+                    // or there is nothing left to free. A free takes a block to reach the engine, so a load asked
+                    // for again at once can be refused again and cost one more sample than was needed.
+                    runtime.makeSampleRoom([this, bufnum, why = m.strArg(1)](bool freed) {
+                        {
+                            std::lock_guard<std::mutex> lk(loadMutex);
+                            auto it = buffers.find(bufnum);
+                            if (it == buffers.end()) return;   // freed itself meanwhile
+                            if (freed)
+                            {
+                                askForBuffer(bufnum);
+                                return;
+                            }
+                            it->second = Load::Failed;
+                            error("The sample " + bufferFiles[bufnum] + " could not be loaded: " + why);
+                        }
+                        runtime.bufferLoaded(bufnum, false);
+                    });
                     return;
                 }
                 it->second = ok ? Load::Ready : Load::Failed;

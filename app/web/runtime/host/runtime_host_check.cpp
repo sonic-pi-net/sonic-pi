@@ -127,6 +127,8 @@ struct Host final : AssetLoader
     std::mutex mutex;
     std::vector<osc::Message> sent;                       // every message of every bundle
     std::vector<std::pair<int, std::string>> buffers;     // what loadBuffer was asked for
+    std::vector<std::string> freed;                       // the file of each freeBuffer call, in order
+    uint64_t sampleRoom = 0;                              // copied to Deps::sampleRoom; 0 gives the runtime no figure
     std::vector<std::string> errors;                      // the runtime's error records
     std::vector<std::string> said;                        // every string in every other record (puts output among them)
     std::vector<std::pair<double, osc::Message>> timed;   // each bundled message with its bundle's time (NTP seconds)
@@ -159,7 +161,11 @@ struct Host final : AssetLoader
         std::lock_guard<std::mutex> lk(mutex);
         buffers.emplace_back(bufnum, file);
     }
-    void freeBuffer(int, const std::string&) override {}
+    void freeBuffer(int, const std::string& file) override
+    {
+        std::lock_guard<std::mutex> lk(mutex);
+        freed.push_back(file);
+    }
     bool bufferReady(int) override { return bufsReady.load(); }
     bool bufferFailed(int) override { return bufsFailed.load(); }
 
@@ -171,6 +177,7 @@ struct Host final : AssetLoader
         if (live) deps.now = [this] { return clock.load(); };
         else deps.now = [from = steppedFrom] { return from; };
         deps.memoryLimit = memoryLimit;
+        deps.sampleRoom = sampleRoom;
         deps.stopped = [this](const std::string& why, bool again) {
             if (why.find(REFUSED) != std::string::npos) ++refusedStops;
             std::lock_guard<std::mutex> lk(mutex);
@@ -239,6 +246,12 @@ struct Host final : AssetLoader
         return false;
     }
 
+    std::vector<std::string> freedFiles()
+    {
+        std::lock_guard<std::mutex> lk(mutex);
+        return freed;
+    }
+
     // every file loadBuffer was asked for, in the order asked
     std::vector<std::string> asked()
     {
@@ -267,10 +280,11 @@ std::string quoted(const std::string& s) { return "\"" + s + "\""; }
 // What it sent is in the returned host.
 constexpr double kSteppedFrom = 1000.0;          // NTP seconds; no real clock reads this
 constexpr double kBlockSeconds = 512.0 / 48000.0;
-std::unique_ptr<Host> stepped(const std::string& etc, const std::string& code, double seconds)
+std::unique_ptr<Host> stepped(const std::string& etc, const std::string& code, double seconds, uint64_t sampleRoom = 0)
 {
     auto host = std::make_unique<Host>();
     host->steppedFrom = kSteppedFrom;
+    host->sampleRoom = sampleRoom;
     std::string why;
     if (!host->start(etc, &why))
     {
@@ -324,6 +338,14 @@ int main(int argc, char** argv)
     fs::create_directories(own, ec);
     fs::copy_file(fs::path(etc) / "samples/bd_haus.flac", own / "kick.flac", fs::copy_options::overwrite_existing, ec);
     fs::copy_file(fs::path(etc) / "samples/sn_dolf.flac", own / "snare.flac", fs::copy_options::overwrite_existing, ec);
+    // and a second folder of four, for the checks of what is freed when the engine's sample room runs out: taken
+    // from a folder, so that none of them is loaded before its run (RuntimeHost::preload). To this check's host
+    // every sound file is a second of mono (Host::start), so each takes the same room and sounds for a second.
+    const fs::path kit = fs::path(web) / "build/runtime/check-kit-samples";
+    fs::create_directories(kit, ec);
+    for (const auto& [from, to] : { std::pair{ "bd_haus", "haus" }, std::pair{ "sn_dolf", "dolf" }, std::pair{ "elec_blip", "blip" }, std::pair{ "loop_amen_full", "amen" } })
+        fs::copy_file(fs::path(etc) / "samples" / (std::string(from) + ".flac"), kit / (std::string(to) + ".flac"), fs::copy_options::overwrite_existing, ec);
+    const std::string kitDir = kit.generic_string();
     const std::string ownDir = own.generic_string();
 
     // A sound record as the runtime writes it (readSoundRecord): its parts from their places, and a bundle that claims
@@ -511,6 +533,85 @@ int main(int argc, char** argv)
         // a file it names is one file, and is asked for before the run starts
         const auto namedFile = stepped(etc, "kick = " + quoted(ownDir + "/kick.flac") + "\n", 1.0);
         check("a sound file a program names is loaded before it runs", namedFile->asked() == std::vector<std::string>{ ownDir + "/kick.flac" }, namedFile->askedFor());
+
+        check("a runtime given no figure for the engine's sample room frees nothing", builtIn->freedFiles().empty() && byPlace->freedFiles().empty());
+
+        // The engine holds loaded samples in an area of a fixed size (Deps::sampleRoom). A load that would take the
+        // samples the runtime has loaded past it frees the least recently played first, so a long session never
+        // fills the area; a sample still sounding is never one of them, since freeing it would cut its sound off.
+        {
+            // what a sample takes in the engine: its frames as 32-bit floats
+            const std::string k = quoted(kitDir);
+            const auto play = [&](const std::string& name) { return "sample " + k + ", " + quoted(name) + "\n"; };
+            const auto bytesOf = [&](const std::string& name) {
+                const auto probe = stepped(etc, "i = sample_info(" + k + ", " + quoted(name) + ")\nputs \"bytes=#{i.num_frames * i.num_chans * 4}\"\n", 0.1);
+                for (const auto& line : probe->said)
+                    if (const auto at = line.find("bytes="); at != std::string::npos) return uint64_t(std::stoull(line.substr(at + 6)));
+                return uint64_t(0);
+            };
+            const std::string haus = kitDir + "/haus.flac", dolf = kitDir + "/dolf.flac", blip = kitDir + "/blip.flac", amen = kitDir + "/amen.flac";
+            const uint64_t one = bytesOf("haus");
+            check("the runtime knows what a sample takes in the engine: a second of mono, as 32-bit floats", one == 44100 * 4, std::to_string(one));
+            using Files = std::vector<std::string>;
+            // a sample played at a tenth of its rate: ten seconds of sound
+            const std::string slow = "sample " + k + ", \"amen\", rate: 0.1\n";
+
+            // room for two: the third load frees the one played longest ago
+            const uint64_t two = 2 * one;
+            const auto third = stepped(etc, play("haus") + "sleep 4\n" + play("dolf") + "sleep 4\n" + play("blip") + "sleep 1\n", 10.0, two);
+            check("a load past the engine's sample room frees the least recently played sample", third->freedFiles() == Files{ haus }, listed(third->freedFiles()));
+            check("and every one of the three sounds was sent", third->playsFrom(haus) && third->playsFrom(dolf) && third->playsFrom(blip), third->askedFor());
+
+            // played again since, the first is no longer the oldest
+            const auto again = stepped(etc, play("haus") + "sleep 4\n" + play("dolf") + "sleep 4\n" + play("haus") + "sleep 4\n" + play("blip") + "sleep 1\n", 14.0, two);
+            check("a sample played again is not the least recently played", again->freedFiles() == Files{ dolf }, listed(again->freedFiles()));
+
+            // a freed sample loads again when it is next played
+            const auto back = stepped(etc, play("haus") + "sleep 4\n" + play("dolf") + "sleep 4\n" + play("blip") + "sleep 4\n" + play("haus") + "sleep 1\n", 14.0, two);
+            check("a freed sample is loaded again when it is next played", back->asked() == Files{ haus, dolf, blip, haus }, back->askedFor());
+            check("and the next least recently played is freed for it", back->freedFiles() == Files{ haus, dolf }, listed(back->freedFiles()));
+
+            // the oldest is still sounding: the next oldest goes instead
+            const auto held = stepped(etc, slow + "sleep 2\n" + play("haus") + "sleep 2\n" + play("blip") + "sleep 1\n", 6.0, two);
+            check("a sample still sounding is not freed: the next least recently played is", held->freedFiles() == Files{ haus }, listed(held->freedFiles()));
+
+            // everything loaded is sounding: nothing is freed, and the load is asked for all the same
+            const auto full = stepped(etc, slow + "sleep 0.5\n" + play("blip") + "sleep 0.5\n", 2.0, one);
+            check("with every loaded sample sounding nothing is freed and the load is still asked for",
+                  full->freedFiles().empty() && full->asked() == Files{ amen, blip }, listed(full->freedFiles()) + " | " + full->askedFor());
+
+            // room enough: nothing is freed
+            const auto roomy = stepped(etc, play("haus") + "sleep 4\n" + play("dolf") + "sleep 4\n" + play("blip") + "sleep 1\n", 10.0, 3 * one);
+            check("loads within the engine's sample room free nothing", roomy->freedFiles().empty(), listed(roomy->freedFiles()));
+
+            // what a host loads before a run (a sound file the program names) is in the engine too, and counts
+            const auto ahead = stepped(etc, "a = " + quoted(haus) + "\nb = " + quoted(dolf) + "\nsleep 4\n" + play("blip") + "sleep 1\n", 6.0, two);
+            check("a sample loaded before its run counts towards the room, and is freed as the least recently played",
+                  ahead->asked() == Files{ haus, dolf, blip } && ahead->freedFiles() == Files{ haus }, ahead->askedFor() + " | freed " + listed(ahead->freedFiles()));
+
+            // The engine's own word that its area is full, when the runtime's sum said the load would fit (the area
+            // holds other things, and its free space can be in pieces): the host asks for room (makeSampleRoom) and
+            // the least recently played sample that is not sounding goes; with none to free it says so.
+            {
+                Host host;
+                host.steppedFrom = kSteppedFrom;
+                std::string why;
+                check("a stepped runtime starts", host.start(etc, &why), why);
+                host.runtime.run(play("haus") + "sleep 4\n" + play("dolf") + "sleep 4\n", 0, nullptr);
+                for (int block = 1; block * kBlockSeconds <= 10.0; ++block) host.runtime.advanceTo(kSteppedFrom + block * kBlockSeconds);
+                const auto room = [&] {
+                    std::promise<bool> made;
+                    host.runtime.makeSampleRoom([&](bool freed) { made.set_value(freed); });
+                    return made.get_future().get();
+                };
+                const bool first = room(), second = room(), third = room();
+                host.runtime.stop();
+                check("asked for room, the runtime frees its least recently played sample, then the next, then has none left",
+                      first && second && !third && host.freedFiles() == Files{ haus, dolf }, listed(host.freedFiles()));
+            }
+            for (const Host* h : { third.get(), again.get(), back.get(), held.get(), full.get(), roomy.get(), ahead.get() })
+                for (const auto& e : h->errors) check("no error from a run that freed samples", false, e);
+        }
 
         std::string all;
         for (const Host* h : { played.get(), builtIn.get(), byPath.get(), byPlace.get(), byName.get(), named.get(), namedFile.get() })

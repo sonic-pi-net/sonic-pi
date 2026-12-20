@@ -35,7 +35,19 @@ const char *sp_install_synth(const char *json);
 int sp_set_samples_dir(const char *dir);
 int sp_install_sample(const char *path, int num_frames, int num_chans, int sample_rate, const double *onsets, int num_onsets);
 const char *sp_synthdef_for(const char *name, int fx);
+// A sample file's buffer number in the engine, numbering it if it has none: for a host that loads a sample before
+// a program asks for it. -1 on failure. Numbering one may free others to make room for it (sp_sample_room), by
+// words to the host in the outbox, which this call empties first.
 int sp_buffer_for(const char *file);
+// How many bytes of samples the host's engine can hold at once, as 32-bit float frames. From this call on a load
+// that would take the runtime's samples past it first frees the least recently played that are not sounding, each
+// by a word to the host (/sonic-pi/sample_free), until it fits (scheduler.rb EngineIds). 0, and until it is called:
+// no figure, and the runtime frees nothing by itself.
+void sp_sample_room(double bytes);
+// The engine has refused a load because its area for samples is full, whatever the runtime's sum said. Frees the
+// least recently played sample that is not sounding, by a word to the host in the outbox, which this call empties
+// first. 1 if one was freed, and the host asks for its load again; 0 if there was none to free.
+int sp_make_sample_room(void);
 
 // ── Tracing one program ────────────────────────────────────────────────────────────────────────────────────────
 const char *sp_trace(const char *code, const char *file);

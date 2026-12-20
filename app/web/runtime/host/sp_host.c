@@ -1184,6 +1184,31 @@ SP_EXPORT void sp_node_event(int kind, int id, double at) {
   if (mrb->exc) report_exception(mrb, "a report from the engine about a node");
 }
 
+// The room the host's engine has for samples, and a sample freed when the engine says it is full (sp_host.h).
+static mrb_value engine_ids(mrb_state *mrb) {
+  return mrb_obj_value(mrb_module_get_under(mrb, mrb_module_get(mrb, "SonicPi"), "EngineIds"));
+}
+
+SP_EXPORT void sp_sample_room(double bytes) {
+  if (!current) return;
+  mrb_state *mrb = current->mrb;
+  int ai = mrb_gc_arena_save(mrb);
+  mrb_funcall(mrb, engine_ids(mrb), "room=", 1, bytes > 0 ? mrb_float_value(mrb, bytes) : mrb_nil_value());
+  mrb_gc_arena_restore(mrb, ai);
+  if (mrb->exc) report_exception(mrb, "setting the engine's room for samples");
+}
+
+SP_EXPORT int sp_make_sample_room(void) {
+  if (!current) return 0;
+  current->outbox.len = 0;
+  mrb_state *mrb = current->mrb;
+  int ai = mrb_gc_arena_save(mrb);
+  mrb_value freed = mrb_funcall(mrb, engine_ids(mrb), "make_room", 0);
+  mrb_gc_arena_restore(mrb, ai);
+  if (mrb->exc) { report_exception(mrb, "making room for a sample"); return 0; }
+  return mrb_test(freed) ? 1 : 0;
+}
+
 // Whether a sound is over when the engine reports its end (sp_host.h).
 SP_EXPORT void sp_follow_node_reports(int on) {
   if (!current) return;
@@ -1239,8 +1264,10 @@ SP_EXPORT const char *sp_synthdef_for(const char *name, int fx) {
 
 // A sample file's engine buffer number, numbering it if it has none: for a
 // host that loads samples before a program asks for them. -1 on failure.
+// Numbering one may free others (EngineIds), so it empties the outbox first, as every filling call does.
 SP_EXPORT int sp_buffer_for(const char *file) {
   if (!current) return -1;
+  current->outbox.len = 0;
   mrb_state *mrb = current->mrb;
   int ai = mrb_gc_arena_save(mrb);
   struct RClass *sonic_pi = mrb_module_get(mrb, "SonicPi");
