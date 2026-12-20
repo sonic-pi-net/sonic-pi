@@ -1931,12 +1931,13 @@ module SonicPi
     #     a run's group  the group its sounds go in (with_fx blocks' groups inside it), then its basic_mixer
     #   STUDIO_MIXER     sonic-pi-mixer
     NODE_BASE = 10000     # the runtime's node ids, clear of SuperSonic's own
-    BUS_FIRST = 16        # the busses fx and runs use, clear of the engine's ins and outs
+    BUS_FIRST = 66        # the busses fx and runs use, after the mixer's
     STUDIO_SYNTHS = 1001  # the group every run is in
     STUDIO_MIXER = 1000   # the group the studio's mixer is in, after it
     MIXER_NODE = 1002     # sonic-pi-mixer
     DYING = 1003          # the runs a Stop is fading, freed together as the fade ends
-    MIXER_BUS = 10        # into sonic-pi-mixer
+    MIXER_BUS = 64        # into sonic-pi-mixer: clear of the engine's outs and ins, which come first and are at most
+                          # 48 (the plugin's 32 outs to a host's tracks and its 16 ins from them)
     JOB_MIXER_AMP = 0.3   # Lang::Sound#job_mixer's
     JOB_FREE_DELAY = 1.0  # a run that is over goes this long after its last sound: native fades its mixer for a second first
 

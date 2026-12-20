@@ -961,6 +961,128 @@ fn the_hosts_input_is_heard_through_live_audio_and_only_while_it_is_asked_for() 
     assert!(peak(&after) < 1e-3, "stopped, the input is not heard, peak {}", peak(&after));
 }
 
+/// As many outputs as the plugin offers a host: the main pair and 15 more pairs.
+const OUTPUTS: usize = 32;
+
+/// Plays `code`, renders a second for it to start, then returns a second of every output.
+fn outputs_after(code: &str) -> Vec<Vec<f32>> {
+    let instance = offline();
+    render_until_loaded(&instance);
+    instance.run(code);
+    let mut block = vec![vec![0.0f32; BLOCK]; OUTPUTS];
+    let mut heard = vec![Vec::with_capacity(seconds(1.0) * BLOCK); OUTPUTS];
+    for second in 0..2 {
+        for _ in 0..seconds(1.0) {
+            instance.render_outputs(&mut block);
+            if second == 1 {
+                for (all, now) in heard.iter_mut().zip(&block) {
+                    all.extend_from_slice(now);
+                }
+            }
+        }
+    }
+    heard
+}
+
+/// As many inputs as the plugin offers a host: 8 pairs.
+const INPUTS: usize = 16;
+
+/// The pitch of the sine a test puts on input `n`, counted from 1 as `input:` counts them: each its own, 40 Hz apart.
+fn input_pitch(n: usize) -> f64 {
+    200.0 + 40.0 * n as f64
+}
+
+/// Plays `code` with a sine of its own pitch on every input (input_pitch), renders a second for it to start, then
+/// returns a second of the main pair.
+fn main_pair_with_every_input(code: &str) -> (Vec<f32>, Vec<f32>) {
+    let instance = offline();
+    render_until_loaded(&instance);
+    instance.run(code);
+    let mut out = vec![vec![0.0f32; BLOCK]; 2];
+    let mut input = vec![vec![0.0f32; BLOCK]; INPUTS];
+    let (mut left, mut right) = (Vec::new(), Vec::new());
+    for block in 0..2 * seconds(1.0) {
+        for (i, channel) in input.iter_mut().enumerate() {
+            for (f, sample) in channel.iter_mut().enumerate() {
+                let frame = (block * BLOCK + f) as f64;
+                *sample = (0.5 * (frame * input_pitch(i + 1) * std::f64::consts::TAU / RATE).sin()) as f32;
+            }
+        }
+        instance.render_all(&mut out, &input);
+        if block >= seconds(1.0) {
+            left.extend_from_slice(&out[0]);
+            right.extend_from_slice(&out[1]);
+        }
+    }
+    (left, right)
+}
+
+#[test]
+fn sound_in_plays_an_input_past_the_first_pair_and_no_other() {
+    let (left, right) = main_pair_with_every_input("synth :sound_in, input: 5, sustain: 8, release: 0\n");
+    assert_tone(&left, input_pitch(5), "input 5 on the left");
+    assert_tone(&right, input_pitch(5), "input 5 on the right");
+}
+
+#[test]
+fn live_audio_stereo_plays_a_later_pair_of_inputs_with_left_and_right_kept() {
+    let (left, right) = main_pair_with_every_input("live_audio :in, input: 15, stereo: true\n");
+    assert_tone(&left, input_pitch(15), "input 15 on the left");
+    assert_tone(&right, input_pitch(16), "input 16 on the right");
+}
+
+#[test]
+fn two_live_audios_play_two_inputs_at_once() {
+    let (left, right) = main_pair_with_every_input("live_audio :a, input: 3, pan: -1\nlive_audio :b, input: 9, pan: 1\n");
+    assert_tone(&left, input_pitch(3), "input 3, panned left");
+    assert_tone(&right, input_pitch(9), "input 9, panned right");
+}
+
+#[test]
+fn with_every_input_carrying_sound_nothing_is_heard_until_code_asks_for_one() {
+    let (left, right) = main_pair_with_every_input("sleep 4\n");
+    assert!(peak(&left) < 1e-3 && peak(&right) < 1e-3, "silent, peaks {} and {}", peak(&left), peak(&right));
+}
+
+/// The outputs that are not silent, counted from 1 as `output:` counts them.
+fn sounding(outputs: &[Vec<f32>]) -> Vec<usize> {
+    outputs.iter().enumerate().filter(|(_, o)| peak(o) > 1e-3).map(|(i, _)| i + 1).collect()
+}
+
+#[test]
+fn sound_out_reaches_an_output_past_the_main_pair_and_no_other() {
+    let outputs = outputs_after("with_fx :sound_out, output: 9, amp: 0 do\n  synth :sine, note: 69, sustain: 6, release: 0.2, amp: 0.5\nend\n");
+    assert_eq!(sounding(&outputs), [9]);
+    assert_tone(&outputs[8], 440.0, "output 9");
+}
+
+#[test]
+fn sound_out_stereo_reaches_a_later_pair_with_left_and_right_kept() {
+    let outputs = outputs_after(
+        "with_fx :sound_out_stereo, output: 31, amp: 0 do\n  synth :sine, note: 69, pan: -1, sustain: 6, release: 0.2, amp: 0.5\n  synth :sine, note: 76, pan: 1, sustain: 6, release: 0.2, amp: 0.5\nend\n",
+    );
+    assert_eq!(sounding(&outputs), [31, 32]);
+    assert_tone(&outputs[30], 440.0, "output 31, the left");
+    assert_tone(&outputs[31], 659.26, "output 32, the right");
+}
+
+#[test]
+fn two_loops_play_on_two_pairs_at_once_and_the_main_pair_has_neither() {
+    let outputs = outputs_after(
+        "live_loop :a do\n  with_fx :sound_out_stereo, output: 3, amp: 0 do\n    synth :sine, note: 69, sustain: 1, release: 0, amp: 0.5\n  end\n  sleep 1\nend\nlive_loop :b do\n  with_fx :sound_out_stereo, output: 5, amp: 0 do\n    synth :sine, note: 76, sustain: 1, release: 0, amp: 0.5\n  end\n  sleep 1\nend\n",
+    );
+    assert_eq!(sounding(&outputs), [3, 4, 5, 6]);
+    assert_tone(&outputs[2], 440.0, "output 3, the first loop");
+    assert_tone(&outputs[4], 659.26, "output 5, the second loop");
+}
+
+#[test]
+fn with_every_output_rendered_plain_sound_is_on_the_main_pair_alone() {
+    let outputs = outputs_after("synth :sine, note: 69, sustain: 6, release: 0.2, amp: 0.5\n");
+    assert_eq!(sounding(&outputs), [1, 2]);
+    assert_tone(&outputs[0], 440.0, "output 1");
+}
+
 /// Plays `code`, renders a second for it to start, then returns a second of both outputs. The inputs carry 330 Hz on
 /// the left and 440 Hz on the right, so a test can tell which input reached which output.
 fn stereo_after(code: &str) -> (Vec<f32>, Vec<f32>) {

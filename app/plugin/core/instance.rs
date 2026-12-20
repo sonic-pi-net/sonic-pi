@@ -279,6 +279,24 @@ impl Instance {
         unsafe { sp_instance_render(self.as_ptr(), out.as_ptr(), 2, in_ptr, in_channels, frames) };
     }
 
+    /// Every output the instance has: `out` holds one buffer for each, the main pair first. No input. The audio
+    /// thread's.
+    pub fn render_outputs(&self, out: &mut [Vec<f32>]) {
+        let frames = out.iter().map(|c| c.len()).min().unwrap_or(0) as u32;
+        let channels: Vec<*mut f32> = out.iter_mut().map(|c| c.as_mut_ptr()).collect();
+        // SAFETY: a live instance; every pointer names `frames` floats that live across the call.
+        unsafe { sp_instance_render(self.as_ptr(), channels.as_ptr(), channels.len() as u32, std::ptr::null(), 0, frames) };
+    }
+
+    /// Every output and every input the instance has: one buffer for each. The audio thread's.
+    pub fn render_all(&self, out: &mut [Vec<f32>], input: &[Vec<f32>]) {
+        let frames = out.iter().chain(input.iter()).map(|c| c.len()).min().unwrap_or(0) as u32;
+        let outs: Vec<*mut f32> = out.iter_mut().map(|c| c.as_mut_ptr()).collect();
+        let ins: Vec<*const f32> = input.iter().map(|c| c.as_ptr()).collect();
+        // SAFETY: a live instance; every pointer names `frames` floats that live across the call.
+        unsafe { sp_instance_render(self.as_ptr(), outs.as_ptr(), outs.len() as u32, ins.as_ptr(), ins.len() as u32, frames) };
+    }
+
     /// The host's transport at the next render's first frame: the render's thread, before it.
     pub fn transport(&self, transport: &Transport) {
         // SAFETY: a live instance; the struct is read during the call.

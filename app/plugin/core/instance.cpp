@@ -103,6 +103,12 @@ constexpr const char* GUEST_OPTIONS =
 // Added offline. scsynth seeds its random generators from the clock unless it is given a seed, so without this a
 // noise synth renders differently on every run.
 constexpr const char* OFFLINE_GUEST_OPTIONS = "randomSeed=1\n";
+// The engine's outputs and inputs. The outputs are the most a host can take: the main pair, then 15 more pairs for
+// sound_out to send to tracks of their own. The inputs are 8 pairs, for live_audio and sound_in to play a host's
+// tracks from. A host that renders or sends fewer uses the first of them. The language runtime keeps its own busses
+// past the two together (scheduler.rb, MIXER_BUS).
+constexpr uint32_t OUTPUT_CHANNELS = 32;
+constexpr uint32_t INPUT_CHANNELS = 16;
 // Sonic Pi's scope slots (the web's TAPS_SLOTS): what with_fx :scope_out numbers its scopes from.
 constexpr uint32_t SCOPE_SLOTS = 32;
 
@@ -140,8 +146,8 @@ public:
         ClockworkEmbedConfig c{};
         c.struct_bytes = sizeof c;
         c.sample_rate = rate;
-        c.output_channels = 2;
-        c.input_channels = 2;
+        c.output_channels = OUTPUT_CHANNELS;
+        c.input_channels = INPUT_CHANNELS;
         c.max_render_frames = maxFrames;
         c.profile = &profile;
         c.assets_bytes = ASSETS_BYTES;
@@ -198,8 +204,8 @@ public:
         ClockworkEmbedConfig c{};
         c.struct_bytes = sizeof c;
         c.sample_rate = rate;
-        c.output_channels = 2;
-        c.input_channels = 2;
+        c.output_channels = OUTPUT_CHANNELS;
+        c.input_channels = INPUT_CHANNELS;
         c.max_render_frames = maxFrames;
         if (!m_embed || clockwork_embed_reconfigure(m_embed, &c) != CLOCKWORK_OK) return false;
         format(rate, maxFrames);

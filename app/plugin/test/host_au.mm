@@ -347,8 +347,8 @@ int main (int argc, char** argv)
                         && get (a.unit, kAudioUnitProperty_Latency, kAudioUnitScope_Global, latency) == noErr
                         && get (a.unit, kMusicDeviceProperty_InstrumentCount, kAudioUnitScope_Global, instruments) == noErr
                         && AudioUnitGetPropertyInfo (a.unit, kAudioUnitProperty_ParameterList, kAudioUnitScope_Global, 0, &listBytes, &writable) == noErr;
-        check ("it has a stereo output and a stereo input, of floats, a buffer to a channel",
-               asked && ins == 1 && outs == 1 && channels.inChannels == 2 && channels.outChannels == 2
+        check ("it has 16 stereo outputs and a stereo input, of floats, a buffer to a channel",
+               asked && ins == 1 && outs == 16 && channels.inChannels == 2 && channels.outChannels == 2
                && format.mChannelsPerFrame == 2 && format.mFormatID == kAudioFormatLinearPCM && format.mBitsPerChannel == 32
                && (format.mFormatFlags & kAudioFormatFlagIsFloat) && (format.mFormatFlags & kAudioFormatFlagIsNonInterleaved),
                [NSString stringWithFormat:@"in %u out %u, %u channels", (unsigned) ins, (unsigned) outs, (unsigned) format.mChannelsPerFrame]);

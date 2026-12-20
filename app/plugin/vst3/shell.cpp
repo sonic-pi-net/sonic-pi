@@ -37,6 +37,7 @@
 #include <atomic>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "plugin.h"
 #ifdef SP_MIDI_OUTLETS
@@ -410,6 +411,12 @@ private:
     void* mView = nullptr;
 };
 
+// The plugin's stereo outputs: the main one, and 15 more that a host can turn on. Two of the engine's channels each
+// (core/instance.cpp, OUTPUT_CHANNELS).
+constexpr int32 kOutputs = 16;
+// Its stereo inputs: the one it always had, and 7 more. Two of the engine's channels each (INPUT_CHANNELS).
+constexpr int32 kInputs = 8;
+
 class SonicPiProcessor : public IComponent, public IAudioProcessor, public IEditController,
                          public IProcessContextRequirements
 {
@@ -453,32 +460,42 @@ public:
     tresult PLUGIN_API getControllerClassId (TUID) override { return kNotImplemented; }
     tresult PLUGIN_API setIoMode (IoMode) override { return kResultOk; }
 
-    int32 PLUGIN_API getBusCount (MediaType type, BusDirection) override
+    int32 PLUGIN_API getBusCount (MediaType type, BusDirection dir) override
     {
-        // A stereo output, and a stereo input for live_audio. A MIDI input and a MIDI output: Sonic Pi's port `daw`.
-        // (Ableton Live refuses an instrument without a MIDI input: "plugin has instrument category, but no valid
-        // event input bus".)
-        return (type == kAudio || type == kEvent) ? 1 : 0;
+        // The stereo outputs (kOutputs: the main one, and the rest for sound_out to send to tracks of their own),
+        // and the stereo inputs for live_audio (kInputs). A MIDI input and a MIDI output: Sonic Pi's port `daw`. (Ableton Live
+        // refuses an instrument without a MIDI input: "plugin has instrument category, but no valid event input
+        // bus".)
+        if (type == kAudio) return dir == kOutput ? kOutputs : kInputs;
+        return type == kEvent ? 1 : 0;
     }
 
     tresult PLUGIN_API getBusInfo (MediaType type, BusDirection dir, int32 index, BusInfo& bus) override
     {
-        if (index != 0) return kInvalidArgument;
+        if (index < 0 || index >= getBusCount (type, dir)) return kInvalidArgument;
         std::memset (&bus, 0, sizeof (bus));
         bus.mediaType = type;
         bus.direction = dir;
         bus.busType   = kMain;
         bus.flags     = BusInfo::kDefaultActive;
         if (type == kAudio && dir == kOutput) {
+            // The first is what a host plays on the plugin's own track. The others are off until the host turns them
+            // on. Each is named by its two channels as a program numbers them, as a sound card's are: "Out 3/4" is
+            // what `sound_out_stereo, output: 3` plays on.
             bus.channelCount = 2;
-            toStr128 ("Out", bus.name);
+            if (index > 0) bus.flags = 0;
+            const std::string name = "Out " + std::to_string (index * 2 + 1) + "/" + std::to_string (index * 2 + 2);
+            toStr128 (name.c_str (), bus.name);
             return kResultOk;
         }
         if (type == kAudio && dir == kInput) {
-            // an instrument's input is a side input to its host, and one the host need not connect
+            // An instrument's inputs are side inputs to its host, which need not connect any. The first is on as
+            // it always was. Named as the outputs are: "In 3/4" is what `live_audio :name, input: 3` plays.
             bus.channelCount = 2;
             bus.busType = kAux;
-            toStr128 ("In", bus.name);
+            if (index > 0) bus.flags = 0;
+            const std::string name = "In " + std::to_string (index * 2 + 1) + "/" + std::to_string (index * 2 + 2);
+            toStr128 (name.c_str (), bus.name);
             return kResultOk;
         }
         if (type == kEvent) {
@@ -518,16 +535,19 @@ public:
     tresult PLUGIN_API setBusArrangements (SpeakerArrangement* inputs, int32 numIns,
                                            SpeakerArrangement* outputs, int32 numOuts) override
     {
-        if (numIns > 1 || numOuts != 1) return kResultFalse;
-        if (numIns == 1 && inputs[0] != SpeakerArr::kStereo) return kResultFalse;
-        return outputs[0] == SpeakerArr::kStereo ? kResultTrue : kResultFalse;
+        // every bus is stereo, and a host may say fewer than there are
+        if (numIns < 0 || numIns > kInputs || numOuts < 1 || numOuts > kOutputs) return kResultFalse;
+        for (int32 i = 0; i < numIns; ++i)
+            if (inputs[i] != SpeakerArr::kStereo) return kResultFalse;
+        for (int32 i = 0; i < numOuts; ++i)
+            if (outputs[i] != SpeakerArr::kStereo) return kResultFalse;
+        return kResultTrue;
     }
 
     tresult PLUGIN_API getBusArrangement (BusDirection dir, int32 index, SpeakerArrangement& arr) override
     {
-        if (index != 0) return kInvalidArgument;
-        (void) dir;   // the input and the output are both stereo
-        arr = SpeakerArr::kStereo;
+        if (index < 0 || index >= getBusCount (kAudio, dir)) return kInvalidArgument;
+        arr = SpeakerArr::kStereo;   // the input and every output
         return kResultOk;
     }
 
@@ -544,6 +564,8 @@ public:
         const uint32_t frames = setup.maxSamplesPerBlock > 0 ? (uint32_t) setup.maxSamplesPerBlock : 4096;
         std::string why;
         if (!mPlugin.start (setup.sampleRate, frames, why)) return kResultFalse;
+        mUnheard.assign (frames, 0.0f);
+        mSilence.assign (frames, 0.0f);
         return kResultOk;
     }
     tresult PLUGIN_API setProcessing (TBool) override { return kResultOk; }
@@ -594,11 +616,37 @@ public:
                     sp_instance_midi_in (instance, bytes, 3, static_cast<uint32_t> (at));
                 }
             }
-            // the host's input, when it has connected one: what live_audio plays
-            const AudioBusBuffers* in = (data.numInputs > 0 && data.inputs && data.inputs[0].channelBuffers32) ? &data.inputs[0] : nullptr;
-            sp_instance_render (instance, out.channelBuffers32, (uint32_t) out.numChannels,
-                                in ? in->channelBuffers32 : nullptr, in ? (uint32_t) in->numChannels : 0,
-                                (uint32_t) data.numSamples);
+            // The host's inputs, those it has connected: what live_audio plays. Each gets its pair of the engine's
+            // channels; the pairs of the others, up to the last one connected, are silence.
+            const float* inputs[kInputs * 2];
+            uint32_t heard = 0;
+            const bool quiet = mSilence.size () >= static_cast<size_t> (data.numSamples);
+            for (int32 b = 0; data.inputs && b < data.numInputs && b < kInputs; ++b) {
+                const AudioBusBuffers& bus = data.inputs[b];
+                const bool on = bus.numChannels == 2 && bus.channelBuffers32 && bus.channelBuffers32[0] && bus.channelBuffers32[1];
+                if (!on && !quiet) break;
+                inputs[b * 2]     = on ? bus.channelBuffers32[0] : mSilence.data ();
+                inputs[b * 2 + 1] = on ? bus.channelBuffers32[1] : mSilence.data ();
+                if (on) heard = static_cast<uint32_t> (b + 1) * 2;
+            }
+            // Every output the host has turned on gets its pair of the engine's channels; the engine renders the
+            // pairs of the others, up to the last one that is on, into a buffer nobody hears.
+            float* channels[kOutputs * 2];
+            uint32_t rendered = 0;
+            const int32 buses = data.numOutputs < kOutputs ? data.numOutputs : kOutputs;
+            const bool spare = mUnheard.size () >= static_cast<size_t> (data.numSamples);
+            for (int32 b = 0; b < buses; ++b) {
+                const AudioBusBuffers& bus = data.outputs[b];
+                const bool on = bus.numChannels == 2 && bus.channelBuffers32 && bus.channelBuffers32[0] && bus.channelBuffers32[1];
+                if (!on && (b == 0 || !spare)) break;
+                channels[b * 2]     = on ? bus.channelBuffers32[0] : mUnheard.data ();
+                channels[b * 2 + 1] = on ? bus.channelBuffers32[1] : mUnheard.data ();
+                if (on) rendered = static_cast<uint32_t> (b + 1) * 2;
+            }
+            if (rendered == 0) {   // a main output that is not a stereo pair: as before, whatever channels it has
+                for (int32 c = 0; c < out.numChannels && c < 2; ++c) channels[rendered++] = out.channelBuffers32[c];
+            }
+            sp_instance_render (instance, channels, rendered, heard ? inputs : nullptr, heard, (uint32_t) data.numSamples);
             // Send the host the MIDI events a program sent to `daw` that are due in this buffer, each at its frame.
             // Always take the events, even when the host gives no outputEvents list: events left in the engine would
             // be sent late later.
@@ -613,14 +661,25 @@ public:
                     if (midiToEvent (sent[i], e)) data.outputEvents->addEvent (e);
                 }
             }
-            out.silenceFlags = 0;
+            for (int32 b = 0; b < static_cast<int32> ((rendered + 1) / 2); ++b) data.outputs[b].silenceFlags = 0;
+            silent (data, static_cast<int32> ((rendered + 1) / 2));
             return kResultOk;
         }
-        for (int32 channel = 0; channel < out.numChannels; ++channel)
-            if (float* o = out.channelBuffers32[channel])
-                std::memset (o, 0, sizeof (float) * static_cast<size_t> (data.numSamples));
-        out.silenceFlags = (uint64 (1) << out.numChannels) - 1;
+        silent (data, 0);
         return kResultOk;
+    }
+
+    // Fills the host's output buses from `first` on with silence, and says so.
+    static void silent (ProcessData& data, int32 first)
+    {
+        for (int32 b = first; b < data.numOutputs; ++b) {
+            AudioBusBuffers& bus = data.outputs[b];
+            if (!bus.channelBuffers32) continue;
+            for (int32 channel = 0; channel < bus.numChannels; ++channel)
+                if (float* o = bus.channelBuffers32[channel])
+                    std::memset (o, 0, sizeof (float) * static_cast<size_t> (data.numSamples));
+            bus.silenceFlags = (uint64 (1) << bus.numChannels) - 1;
+        }
     }
 
     tresult PLUGIN_API setComponentState (IBStream*) override { return kResultOk; }
@@ -642,6 +701,11 @@ public:
 private:
     std::atomic<int32> mRefCount;
     SpPlugin mPlugin { "VST" };
+    // What the engine renders for an output the host has turned off, when a later one is on: as long as the largest
+    // buffer the host said it would ask for (setupProcessing).
+    std::vector<float> mUnheard;
+    // What the engine plays for an input the host has not connected, when a later one is: silence, as long.
+    std::vector<float> mSilence;
 };
 
 SpPlugin* pluginOf (SonicPiProcessor* processor) { return processor->plugin (); }

@@ -65,6 +65,9 @@ const AudioUnitPropertyID kSonicPiProperty_MakeView = 0x53506D56;   // 'SPmV'
 // The most frames a render asks for until the host says (kAudioUnitProperty_MaximumFramesPerSlice): the number
 // Apple's own Audio Units start with.
 const UInt32 kFirstMaxFrames = 1156;
+// The instrument's stereo outputs, an element each: the main one, and 15 more for sound_out to send to strips of
+// their own in a host. Two of the engine's channels each (core/instance.cpp, OUTPUT_CHANNELS).
+const UInt32 kOutputs = 16;
 
 // A value the render thread reads while another thread replaces it: the reader takes a pointer and never waits or
 // frees. Each value published is kept until the Audio Unit closes, which a host's few changes make a short list.
@@ -209,15 +212,20 @@ struct SonicPiAU
     Published<std::vector<RenderNotify>> notifies;
     MidiIn midiIn;
     // What the host has asked for since it last initialized, for the log: renders, their frames, and those for a
-    // sample time already rendered. lastSampleTime is the render thread's.
+    // sample time already rendered. The render thread's: lastSampleTime, lastFrames and served (renderInto).
     std::atomic<uint64_t> renders { 0 }, framesRendered { 0 }, repeats { 0 };
     Float64 lastSampleTime = -1;
+    bool lastTimed = false;
+    UInt32 lastFrames = 0;
+    uint32_t served = ~0u;   // a bit an output: those the host has taken of the engine's last render
     std::chrono::steady_clock::time_point since;
     std::mutex listenersMutex;
     std::vector<PropertyListener> listeners;
 
     // the render thread's: buffers for a host that brings none of its own, and for the input it is asked for
-    std::vector<float> outSpare[2], inSpare[2];
+    // every channel of the engine's last render, from which each output is handed its pair
+    std::vector<float> outAll[kOutputs * 2];
+    std::vector<float> inSpare[2];
 
     ~SonicPiAU () { CFRelease (presetName); }
 };
@@ -452,7 +460,7 @@ CFURLRef copyBundleURL ()
 
 // ── Properties ──
 
-// Where a property is: on the Audio Unit as a whole, or on its one input or one output.
+// Where a property is: on the Audio Unit as a whole, or on its one input or one of its outputs.
 enum class At { Whole, Input, Bus, WholeOrBus, AnyScope };
 
 OSStatus placed (At at, AudioUnitScope scope, AudioUnitElement element)
@@ -466,7 +474,7 @@ OSStatus placed (At at, AudioUnitScope scope, AudioUnitElement element)
                          : true;
     if (!scopeFits) return kAudioUnitErr_InvalidScope;
     if (at == At::AnyScope && !whole && !bus) return noErr;
-    return element == 0 ? noErr : kAudioUnitErr_InvalidElement;
+    return element < (scope == kAudioUnitScope_Output ? kOutputs : 1) ? noErr : kAudioUnitErr_InvalidElement;
 }
 
 // A property's size and whether a host may set it; an error for one the instrument has not, or not there.
@@ -562,7 +570,7 @@ OSStatus getProperty (void* self, AudioUnitPropertyID property, AudioUnitScope s
             *static_cast<AudioStreamBasicDescription*> (out) = formatAt (au, scope);
             return noErr;
         case kAudioUnitProperty_ElementCount:
-            *static_cast<UInt32*> (out) = 1;
+            *static_cast<UInt32*> (out) = scope == kAudioUnitScope_Output ? kOutputs : 1;
             return noErr;
         case kAudioUnitProperty_Latency:
         case kAudioUnitProperty_TailTime:
@@ -766,7 +774,9 @@ OSStatus initialize (void* self)
     if (au->initialized.load ()) return noErr;
     std::string why;
     if (!au->plugin->start (au->outFormat.mSampleRate, au->maxFrames, why)) return kAudioUnitErr_FailedInitialization;
-    for (auto* spare : { &au->outSpare[0], &au->outSpare[1], &au->inSpare[0], &au->inSpare[1] }) spare->assign (au->maxFrames, 0.f);
+    for (auto& channel : au->outAll) channel.assign (au->maxFrames, 0.f);
+    for (auto& spare : au->inSpare) spare.assign (au->maxFrames, 0.f);
+    au->served = ~0u;
     au->renders = 0; au->framesRendered = 0; au->repeats = 0;
     au->since = std::chrono::steady_clock::now ();
     char note[160];
@@ -890,37 +900,53 @@ void tellRenderNotifies (SonicPiAU* au, AudioUnitRenderActionFlags flags, const 
     }
 }
 
+// A host asks for each output it plays in a call of its own, all for the same frames. The engine renders every
+// output once, the first time any of them is asked for; each call is handed its own pair of that render. The engine
+// renders again when the frames asked for are new ones, or when an output is asked for a second time.
 OSStatus renderInto (SonicPiAU* au, const AudioTimeStamp* when, UInt32 bus, UInt32 frames, AudioBufferList* data)
 {
     if (!au->initialized.load ()) return kAudioUnitErr_Uninitialized;
-    if (bus != 0) return kAudioUnitErr_InvalidElement;
+    if (bus >= kOutputs) return kAudioUnitErr_InvalidElement;
     if (frames > au->maxFrames) return kAudioUnitErr_TooManyFramesToProcess;
     if (!when || !data || data->mNumberBuffers != 2) return kAudio_ParamError;
+    for (int c = 0; c < 2; ++c)
+        if (data->mBuffers[c].mData && data->mBuffers[c].mDataByteSize < frames * sizeof (float)) return kAudio_ParamError;
     au->renders.fetch_add (1, std::memory_order_relaxed);
-    au->framesRendered.fetch_add (frames, std::memory_order_relaxed);
-    if ((when->mFlags & kAudioTimeStampSampleTimeValid) && when->mSampleTime == au->lastSampleTime) au->repeats.fetch_add (1, std::memory_order_relaxed);
-    au->lastSampleTime = when->mSampleTime;
-    SpInstance* instance = au->plugin->instance ();
-    float* out[2] = {};
-    for (int c = 0; c < 2; ++c) {
+    const bool timed = when->mFlags & kAudioTimeStampSampleTimeValid;
+    const bool sameTime = timed && au->lastTimed && when->mSampleTime == au->lastSampleTime;
+    const bool otherTime = timed && au->lastTimed && !sameTime;
+    const uint32_t bit = uint32_t (1) << bus;
+    if ((au->served & bit) || frames != au->lastFrames || otherTime) {
+        if (sameTime) au->repeats.fetch_add (1, std::memory_order_relaxed);
+        au->framesRendered.fetch_add (frames, std::memory_order_relaxed);
+        au->lastSampleTime = when->mSampleTime;
+        au->lastTimed = timed;
+        au->lastFrames = frames;
+        au->served = 0;
+        SpInstance* instance = au->plugin->instance ();
+        const SpTransport transport = transportOf (au);
+        sp_instance_transport (instance, &transport);
+        // The host's notes, each for its frame of this render: cues at "/midi:daw:<channel>/note_on".
+        for (MidiIn::Message message; au->midiIn.take (message);) {
+            const uint32_t frame = frames == 0 ? 0 : message.frame >= frames ? frames - 1 : message.frame;
+            sp_instance_midi_in (instance, message.bytes, message.length, frame);
+        }
+        const float* in[2] = {};
+        const bool hasInput = pullInput (au, when, frames, in);
+        float* out[kOutputs * 2];
+        for (UInt32 c = 0; c < kOutputs * 2; ++c) out[c] = au->outAll[c].data ();
+        sp_instance_render (instance, out, kOutputs * 2, hasInput ? in : nullptr, hasInput ? 2 : 0, frames);
+        sendMidiOut (au, instance, when);
+    }
+    au->served |= bit;
+    for (UInt32 c = 0; c < 2; ++c) {
         AudioBuffer& buffer = data->mBuffers[c];
+        float* ours = au->outAll[bus * 2 + c].data ();
         // a host that brings no buffer is handed ours
-        if (!buffer.mData) buffer.mData = au->outSpare[c].data ();
-        else if (buffer.mDataByteSize < frames * sizeof (float)) return kAudio_ParamError;
+        if (!buffer.mData) buffer.mData = ours;
+        else std::memcpy (buffer.mData, ours, frames * sizeof (float));
         buffer.mDataByteSize = UInt32 (frames * sizeof (float));
-        out[c] = static_cast<float*> (buffer.mData);
     }
-    const SpTransport transport = transportOf (au);
-    sp_instance_transport (instance, &transport);
-    // The host's notes, each for its frame of this render: cues at "/midi:daw:<channel>/note_on".
-    for (MidiIn::Message message; au->midiIn.take (message);) {
-        const uint32_t frame = frames == 0 ? 0 : message.frame >= frames ? frames - 1 : message.frame;
-        sp_instance_midi_in (instance, message.bytes, message.length, frame);
-    }
-    const float* in[2] = {};
-    const bool hasInput = pullInput (au, when, frames, in);
-    sp_instance_render (instance, out, 2, hasInput ? in : nullptr, hasInput ? 2 : 0, frames);
-    sendMidiOut (au, instance, when);
     return noErr;
 }
 
