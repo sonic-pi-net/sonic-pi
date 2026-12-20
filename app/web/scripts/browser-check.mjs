@@ -1919,11 +1919,12 @@ const learnChecks = async (browser) => {
       laid.ways === 5 && laid.first === "tutorial.html" && laid.largest && laid.pic > 0 && laid.rows === rows && laid.across === across && !laid.cut.length && laid.sideways <= 0, JSON.stringify(laid));
     if (width === 1440) {
       // each card's press lands its section's title at the top of what shows, and the address says so
+      // info.js toSection() keeps data-aiming on the scroller while it may still scroll the page: the next scroll and click wait for it to go
       const went = [];
       for (const id of await pg.evaluate(() => [...document.querySelectorAll(".learn-ways .way-card[href^='#']")].map((a) => a.hash.slice(1)))) {
         await pg.evaluate(() => { document.getElementById("learn-content").scrollTop = 0; });
         await pg.click(`.learn-ways .way-card[href="#${id}"]`).catch(timedOut);
-        went.push([id, await pg.waitForFunction((i) => { const t = document.querySelector(`#${i} .sec-title`)?.getBoundingClientRect(); return location.hash === `#${i}` && t && t.top > 60 && t.bottom < innerHeight / 2; }, id, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; })]);
+        went.push([id, await pg.waitForFunction((i) => { const t = document.querySelector(`#${i} .sec-title`)?.getBoundingClientRect(); return location.hash === `#${i}` && t && t.top > 60 && t.bottom < innerHeight / 2 && !document.querySelector("[data-aiming]"); }, id, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; })]);
       }
       check("each of Learn's four cards goes to its section: the course, the book, the classroom and the community", went.map(([id, ok]) => ok && id).join() === "course,book,teachers,community", JSON.stringify(went));
       const chapters = await pg.evaluate(async () => {

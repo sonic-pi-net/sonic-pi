@@ -374,23 +374,40 @@ export function createInfo(card, hooks) {
     // the page can move under the scroll: cards on the way are laid out at a guessed height until they near the
     // view (card.css content-visibility), and take their own as they pass, so the section lands off its mark.
     // Once the scroll is still, the section is put where it belongs, again until it stays there.
+    // The correction stops for good at the first wheel, touch, pointer press or key: the reader has taken the scroll.
+    // While it runs the scroller has data-aiming, which the browser checks wait on before they scroll or click.
     const aim = ++aiming;
+    scroller.dataset.aiming = aim;
     return new Promise((done) => {
-      let tries = 0, quiet = 0;
+      let tries = 0, quiet = 0, over = false;
+      const end = () => {
+        if (over) return;
+        over = true;
+        clearTimeout(quiet);
+        scroller.removeEventListener("scroll", settle);
+        for (const type of INPUT) scroller.removeEventListener(type, end);
+        document.removeEventListener("keydown", end);
+        if (scroller.dataset.aiming === String(aim)) delete scroller.dataset.aiming;
+        done();
+      };
       const check = () => {
-        if (aim !== aiming) return done();
+        if (over) return;
+        if (aim !== aiming) return end();
         const pad = parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0;
         const off = to.getBoundingClientRect().top - scroller.getBoundingClientRect().top - pad;
         const bottom = scroller.scrollTop >= scroller.scrollHeight - scroller.clientHeight - 1;
-        if (Math.abs(off) <= 3 || (off > 0 && bottom) || ++tries > 4) return done();
+        if (Math.abs(off) <= 3 || (off > 0 && bottom) || ++tries > 4) return end();
         to.scrollIntoView({ behavior: "instant", block: "start" });
         requestAnimationFrame(() => requestAnimationFrame(check));   // and again, once what just came into view has its height
       };
       const settle = () => { clearTimeout(quiet); quiet = setTimeout(() => { scroller.removeEventListener("scroll", settle); check(); }, instant ? 30 : 160); };
       scroller.addEventListener("scroll", settle, { passive: true });
+      for (const type of INPUT) scroller.addEventListener(type, end, { passive: true });
+      document.addEventListener("keydown", end);
       settle();
     });
   }
+  const INPUT = ["wheel", "touchstart", "pointerdown"];   // a reader's own scroll starts with one of these, or a key
   let aiming = 0;   // the latest section gone to: an earlier one's correction stands down
 
   // the section being read: the last whose top has passed a line a quarter of the way down the scrolling column
