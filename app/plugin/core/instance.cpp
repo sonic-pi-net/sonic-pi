@@ -1521,7 +1521,7 @@ struct SpInstance final : AssetLoader
                     // recently played sample that is not sounding and the load is asked for again, until it fits
                     // or there is nothing left to free. A free takes a block to reach the engine, so a load asked
                     // for again at once can be refused again and cost one more sample than was needed.
-                    runtime.makeSampleRoom([this, bufnum, why = m.strArg(1)](bool freed) {
+                    runtime.makeSampleRoom(bufnum, [this, bufnum, why = m.strArg(1)](bool freed) {
                         {
                             std::lock_guard<std::mutex> lk(loadMutex);
                             auto it = buffers.find(bufnum);

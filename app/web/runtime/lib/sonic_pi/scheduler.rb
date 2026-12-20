@@ -297,20 +297,22 @@ module SonicPi
         n
       end
 
-      # The engine's area is full, whatever the sum says: the least recently played sample goes. False when there
-      # is none that can.
-      def make_room = oldest_free ? (free_oldest; true) : false
+      # The engine's area is full, whatever the sum says, and buffer `n`'s load was refused: the least recently
+      # played sample goes, never the one the room is for. False when there is none that can. `now` is the host's
+      # clock as it asks: with nothing running the runtime has not been ticked, and a sound that ended since its
+      # last tick would still count as sounding by its own.
+      def make_room(n = nil, now = nil) = oldest_free(n, now) ? (free_oldest(n, now); true) : false
 
       private
 
-      # the least recently played sample that is not sounding
-      def oldest_free
-        sounding = Live.sounding_buffers
-        @buffers.each_key.find { |file| !sounding[file] && @sizes[file] > 0 }
+      # the least recently played sample that is not sounding, buffer `but` aside
+      def oldest_free(but = nil, now = nil)
+        sounding = Live.sounding_buffers(now)
+        @buffers.each_key.find { |file| !sounding[file] && @sizes[file] > 0 && @buffers[file] != but }
       end
 
-      def free_oldest
-        file = oldest_free
+      def free_oldest(but = nil, now = nil)
+        file = oldest_free(but, now)
         Samples.unload(Samples.path_of_file(file))
         Native.host("/sonic-pi/sample_free", free_buffer(file), file)
       end
@@ -753,8 +755,9 @@ module SonicPi
     # whether the sound is not over by `at`
     def sounding?(n, at) = (e = sound_end(n)).nil? || e > at
     # RT: the buffer file of every sound not yet over that plays from one (a sample's buf): what the engine must keep
-    def sounding_buffers
-      now = @now || 0.0
+    # by `now`, or by the last tick's time with none given
+    def sounding_buffers(now = nil)
+      now ||= @now || 0.0
       held = {}
       @sounds.each do |s|
         n = s[3]

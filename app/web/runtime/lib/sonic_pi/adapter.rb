@@ -162,7 +162,7 @@ module SonicPi
       # whether a sound is over when the engine reports its end (Scheduler#sound_end)
       def follow_node_reports(on) = @sched.follow_node_reports = on
       # the buffer files of the samples still sounding, which the engine must keep (EngineIds)
-      def sounding_buffers = @sched.sounding_buffers
+      def sounding_buffers(now = nil) = @sched.sounding_buffers(now)
       # the node the runtime made with this id in the engine, until the engine reports its end
       def engine_node(id) = @sched.engine_node(id)
       def stop_job(id) = @sched.stop_job(id)

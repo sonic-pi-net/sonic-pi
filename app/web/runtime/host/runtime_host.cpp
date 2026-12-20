@@ -891,10 +891,10 @@ void RuntimeHost::bufferLoaded(int, bool)
     post([this] { pump(); });
 }
 
-void RuntimeHost::makeSampleRoom(std::function<void(bool)> done)
+void RuntimeHost::makeSampleRoom(int bufnum, std::function<void(bool)> done)
 {
-    post([this, done = std::move(done)] {
-        const bool freed = sp_make_sample_room() != 0;
+    post([this, bufnum, done = std::move(done)] {
+        const bool freed = sp_make_sample_room(bufnum, now()) != 0;
         drain();   // the free it asked for reaches the loader before `done` asks for the load again
         if (done) done(freed);
     });

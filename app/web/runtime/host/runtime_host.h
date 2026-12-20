@@ -228,11 +228,12 @@ public:
     static constexpr double SETTLE_WAIT = 10.0;
     // The loader's word: what it was asked for has loaded, or could not.
     void bufferLoaded(int bufnum, bool ok);
-    // The engine refused a load because its area for samples is full, whatever the runtime's sum said (the area
-    // holds other things, and its free space can be in pieces). The runtime frees its least recently played sample
-    // that is not sounding (AssetLoader::freeBuffer), and `done` is called on the runtime's thread with whether there
-    // was one to free: true, the host asks for its load again; false, the load has failed.
-    void makeSampleRoom(std::function<void(bool)> done);
+    // The engine refused the load of buffer `bufnum` because its area for samples is full, whatever the runtime's
+    // sum said (the area holds other things, and its free space can be in pieces). The runtime frees its least
+    // recently played sample that is not sounding and is not that buffer's (AssetLoader::freeBuffer), and `done` is
+    // called on the runtime's thread with whether there was one to free: true, the host asks for its load again;
+    // false, the load has failed.
+    void makeSampleRoom(int bufnum, std::function<void(bool)> done);
     void synthdefLoaded(const std::string& name, bool ok);
     // Anything else on the runtime's thread (the interpreter is its own).
     void post(std::function<void()> fn);

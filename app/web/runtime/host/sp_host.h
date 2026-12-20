@@ -44,10 +44,12 @@ int sp_buffer_for(const char *file);
 // by a word to the host (/sonic-pi/sample_free), until it fits (scheduler.rb EngineIds). 0, and until it is called:
 // no figure, and the runtime frees nothing by itself.
 void sp_sample_room(double bytes);
-// The engine has refused a load because its area for samples is full, whatever the runtime's sum said. Frees the
-// least recently played sample that is not sounding, by a word to the host in the outbox, which this call empties
-// first. 1 if one was freed, and the host asks for its load again; 0 if there was none to free.
-int sp_make_sample_room(void);
+// The engine has refused the load of buffer `bufnum` because its area for samples is full, whatever the runtime's
+// sum said. Frees the least recently played sample that is not sounding and is not that buffer's, by a word to the
+// host in the outbox, which this call empties first. 1 if one was freed, and the host asks for its load again; 0 if
+// there was none to free. `now` is the host's clock, as sp_tick takes it: what has stopped sounding by then can go,
+// though the runtime has not been ticked since.
+int sp_make_sample_room(int bufnum, double now);
 
 // ── Tracing one program ────────────────────────────────────────────────────────────────────────────────────────
 const char *sp_trace(const char *code, const char *file);

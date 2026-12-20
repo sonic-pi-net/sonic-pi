@@ -590,25 +590,40 @@ int main(int argc, char** argv)
                   ahead->asked() == Files{ haus, dolf, blip } && ahead->freedFiles() == Files{ haus }, ahead->askedFor() + " | freed " + listed(ahead->freedFiles()));
 
             // The engine's own word that its area is full, when the runtime's sum said the load would fit (the area
-            // holds other things, and its free space can be in pieces): the host asks for room (makeSampleRoom) and
-            // the least recently played sample that is not sounding goes; with none to free it says so.
-            {
+            // holds other things, and its free space can be in pieces): the host asks for room for the buffer whose
+            // load was refused (makeSampleRoom) and the least recently played sample that is not sounding goes,
+            // never that buffer's own; with none to free it says so.
+            const auto roomAfter = [&](const std::vector<std::string>& forFiles, Files* freed) {
                 Host host;
                 host.steppedFrom = kSteppedFrom;
                 std::string why;
                 check("a stepped runtime starts", host.start(etc, &why), why);
                 host.runtime.run(play("haus") + "sleep 4\n" + play("dolf") + "sleep 4\n", 0, nullptr);
                 for (int block = 1; block * kBlockSeconds <= 10.0; ++block) host.runtime.advanceTo(kSteppedFrom + block * kBlockSeconds);
-                const auto room = [&] {
-                    std::promise<bool> made;
-                    host.runtime.makeSampleRoom([&](bool freed) { made.set_value(freed); });
-                    return made.get_future().get();
-                };
-                const bool first = room(), second = room(), third = room();
+                std::vector<bool> made;
+                for (const auto& file : forFiles)
+                {
+                    int bufnum = -1;   // a file never loaded here: a buffer that is none of the runtime's samples
+                    {
+                        std::lock_guard<std::mutex> lk(host.mutex);
+                        for (const auto& b : host.buffers)
+                            if (b.second == file) bufnum = b.first;
+                    }
+                    std::promise<bool> answer;
+                    host.runtime.makeSampleRoom(bufnum, [&](bool did) { answer.set_value(did); });
+                    made.push_back(answer.get_future().get());
+                }
                 host.runtime.stop();
-                check("asked for room, the runtime frees its least recently played sample, then the next, then has none left",
-                      first && second && !third && host.freedFiles() == Files{ haus, dolf }, listed(host.freedFiles()));
-            }
+                *freed = host.freedFiles();
+                return made;
+            };
+            Files freedForOther, freedForNewest;
+            const auto forOther = roomAfter({ blip, blip, blip }, &freedForOther);
+            check("asked for room, the runtime frees its least recently played sample, then the next, then has none left",
+                  forOther == std::vector<bool>{ true, true, false } && freedForOther == Files{ haus, dolf }, listed(freedForOther));
+            const auto forNewest = roomAfter({ dolf, dolf }, &freedForNewest);
+            check("room for a sample is never made by freeing that sample",
+                  forNewest == std::vector<bool>{ true, false } && freedForNewest == Files{ haus }, listed(freedForNewest));
             for (const Host* h : { third.get(), again.get(), back.get(), held.get(), full.get(), roomy.get(), ahead.get() })
                 for (const auto& e : h->errors) check("no error from a run that freed samples", false, e);
         }

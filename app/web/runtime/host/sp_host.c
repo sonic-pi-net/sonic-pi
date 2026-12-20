@@ -1198,12 +1198,12 @@ SP_EXPORT void sp_sample_room(double bytes) {
   if (mrb->exc) report_exception(mrb, "setting the engine's room for samples");
 }
 
-SP_EXPORT int sp_make_sample_room(void) {
+SP_EXPORT int sp_make_sample_room(int bufnum, double now) {
   if (!current) return 0;
   current->outbox.len = 0;
   mrb_state *mrb = current->mrb;
   int ai = mrb_gc_arena_save(mrb);
-  mrb_value freed = mrb_funcall(mrb, engine_ids(mrb), "make_room", 0);
+  mrb_value freed = mrb_funcall(mrb, engine_ids(mrb), "make_room", 2, mrb_fixnum_value(bufnum), mrb_float_value(mrb, now));
   mrb_gc_arena_restore(mrb, ai);
   if (mrb->exc) { report_exception(mrb, "making room for a sample"); return 0; }
   return mrb_test(freed) ? 1 : 0;
