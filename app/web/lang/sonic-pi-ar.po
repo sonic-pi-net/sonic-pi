@@ -1081,10 +1081,6 @@ msgid "Pitch"
 msgstr ""
 
 #: app/src/docs.js
-msgid "Keyboard size and octave"
-msgstr ""
-
-#: app/src/docs.js
 msgid "Note, release and amp"
 msgstr ""
 
