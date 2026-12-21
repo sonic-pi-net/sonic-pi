@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 13:56+0000\n"
+"PO-Revision-Date: 2026-12-21 13:58+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -7214,118 +7214,134 @@ msgid ""
 "In addition to `ring` there are a number of other functions which will constru"
 "ct a ring for us."
 msgstr ""
+"Utöver `ring` finns det flera andra funktioner som skapar ringar åt oss."
 
 #: 08.4-Rings.md:95
 msgid "`range` invites you specify a starting point, end point and step size."
-msgstr ""
+msgstr "Med `range` anger du en startpunkt, en slutpunkt och en steglängd."
 
 #: 08.4-Rings.md:96
 msgid "`bools` allows you to use `1`s and `0`s to succinctly represent booleans."
-msgstr ""
+msgstr "Med `bools` kan du kortfattat uttrycka booleska värden med `1` och `0`."
 
 #: 08.4-Rings.md:97
 msgid "`knit` allows you to knit a sequence of repeated values."
-msgstr ""
+msgstr "Med `knit` kan du skapa en följd av upprepade värden."
 
 #: 08.4-Rings.md:98
 msgid "`spread` creates a ring of bools with a Euclidean distribution."
 msgstr ""
+"`spread` skapar en ring med booleska värden enligt en euklidisk fördelning."
 
 #: 08.4-Rings.md:100
 msgid "Take a look at their respective documentation for more information."
-msgstr ""
+msgstr "Läs mer i respektive funktions dokumentation."
 
 #: 08.5-Ring-Chains.md:1
 msgid "8.5 Ring Chains"
-msgstr ""
+msgstr "8.5 Kedja ringoperationer"
 
 #: 08.5-Ring-Chains.md:3
 msgid "Ring Chains"
-msgstr ""
+msgstr "Kedja ringoperationer"
 
 #: 08.5-Ring-Chains.md:5
 msgid ""
 "In addition to the constructors such as `range` and `spread` another way of cr"
 "eating new rings is to manipulate existing rings."
 msgstr ""
+"Utöver konstruktorer som `range` och `spread` kan vi skapa nya ringar genom "
+"att bearbeta befintliga ringar."
 
 #: 08.5-Ring-Chains.md:9
 msgid "Chain Commands"
-msgstr ""
+msgstr "Kedjekommandon"
 
 #: 08.5-Ring-Chains.md:11
 msgid "To explore this, take a simple ring:"
-msgstr ""
+msgstr "Vi börjar med en enkel ring:"
 
 #: 08.5-Ring-Chains.md:13
 #, no-wrap
 msgid "(ring 10, 20, 30, 40, 50)"
-msgstr ""
+msgstr "(ring 10, 20, 30, 40, 50)"
 
 #: 08.5-Ring-Chains.md:17
 msgid ""
 "What if we wanted it backwards? Well we'd use the chain command `.reverse` to "
 "take the ring and turn it around:"
 msgstr ""
+"Tänk om vi vill ha den baklänges? Då använder vi kedjekommandot `.reverse` "
+"för att vända på ringen:"
 
 #: 08.5-Ring-Chains.md:20
 #, no-wrap
 msgid "(ring 10, 20, 30, 40, 50).reverse  #=> (ring 50, 40, 30, 20, 10)"
-msgstr ""
+msgstr "(ring 10, 20, 30, 40, 50).reverse  #=> (ring 50, 40, 30, 20, 10)"
 
 #: 08.5-Ring-Chains.md:24
 msgid "Now, what if we wanted the first three values from the ring?"
-msgstr ""
+msgstr "Och om vi vill ha de tre första värdena i ringen?"
 
 #: 08.5-Ring-Chains.md:26
 #, no-wrap
 msgid "(ring 10, 20, 30, 40, 50).take(3)  #=> (ring 10, 20, 30)"
-msgstr ""
+msgstr "(ring 10, 20, 30, 40, 50).take(3)  #=> (ring 10, 20, 30)"
 
 #: 08.5-Ring-Chains.md:30
 msgid "Finally, what if we wanted to shuffle the ring?"
-msgstr ""
+msgstr "Till sist, tänk om vi vill blanda om ringen?"
 
 #: 08.5-Ring-Chains.md:32
 #, no-wrap
 msgid "(ring 10, 20, 30, 40, 50).shuffle  #=> (ring 40, 30, 10, 50, 20)"
-msgstr ""
+msgstr "(ring 10, 20, 30, 40, 50).shuffle  #=> (ring 40, 30, 10, 50, 20)"
 
 #: 08.5-Ring-Chains.md:36
 msgid "Multiple Chains"
-msgstr ""
+msgstr "Flera kedjade kommandon"
 
 #: 08.5-Ring-Chains.md:38
 msgid ""
 "This is already a powerful way of creating new rings. However, the *real* powe"
 "r comes when you chain a few of these commands together."
 msgstr ""
+"Det här är redan ett kraftfullt sätt att skapa nya ringar. Men den "
+"*verkliga* styrkan visar sig när du kedjar ihop några av kommandona."
 
 #: 08.5-Ring-Chains.md:41
 msgid "How about shuffling the ring, dropping 1 element and then taking the next 3?"
 msgstr ""
+"Hur vore det att blanda om ringen, släppa det första elementet och sedan ta "
+"de följande tre?"
 
 #: 08.5-Ring-Chains.md:43
 msgid "Let's take this in stages:"
-msgstr ""
+msgstr "Vi tar det steg för steg:"
 
 #: 08.5-Ring-Chains.md:45
 msgid "`(ring 10, 20, 30, 40, 50)` - our initial ring"
-msgstr ""
+msgstr "`(ring 10, 20, 30, 40, 50)` - vår ursprungliga ring"
 
 #: 08.5-Ring-Chains.md:46
 msgid "`(ring 10, 20, 30, 40, 50).shuffle` - shuffles - `(ring 40, 30, 10, 50, 20)`"
 msgstr ""
+"`(ring 10, 20, 30, 40, 50).shuffle` - blandar om - `(ring 40, 30, 10, 50, 20)"
+"`"
 
 #: 08.5-Ring-Chains.md:47
 msgid "`(ring 10, 20, 30, 40, 50).shuffle.drop(1)` - drop 1 - `(ring 30, 10, 50, 20)`"
 msgstr ""
+"`(ring 10, 20, 30, 40, 50).shuffle.drop(1)` - släpper 1 - `(ring 30, 10, 50, "
+"20)`"
 
 #: 08.5-Ring-Chains.md:48
 msgid ""
 "`(ring 10, 20, 30, 40, 50).shuffle.drop(1).take(3)` - take 3 - `(ring 30, 10, "
 "50)`"
 msgstr ""
+"`(ring 10, 20, 30, 40, 50).shuffle.drop(1).take(3)` - tar 3 - `(ring 30, 10, "
+"50)`"
 
 #: 08.5-Ring-Chains.md:50
 msgid ""
@@ -7333,10 +7349,13 @@ msgid ""
 "king them together*. We can combine these in any order we want creating an ext"
 "remely rich and powerful way of generating new rings from existing ones."
 msgstr ""
+"Ser du hur vi kan skapa en lång kedja av de här metoderna genom att bara "
+"*sätta dem efter varandra*? Vi kan kombinera dem i valfri ordning och får på "
+"så sätt ett mycket kraftfullt sätt att skapa nya ringar ur befintliga."
 
 #: 08.5-Ring-Chains.md:55
 msgid "Immutability"
-msgstr ""
+msgstr "Oföränderlighet"
 
 #: 08.5-Ring-Chains.md:57
 msgid ""
@@ -7346,22 +7365,27 @@ msgid ""
 "ns you're free to share rings across threads and start chaining them within a "
 "thread knowing you won't be affecting any other thread using the same ring."
 msgstr ""
+"Ringarna har en kraftfull och viktig egenskap. De är oföränderliga, vilket "
+"betyder att de inte kan ändras. Kedjemetoderna i det här avsnittet *ändrar "
+"alltså inte ringar* utan *skapar nya ringar*. Du kan därför dela ringar "
+"mellan trådar och börja kedja operationer på dem i en tråd utan att påverka "
+"andra trådar som använder samma ring."
 
 #: 08.5-Ring-Chains.md:64
 msgid "Available Chain Methods"
-msgstr ""
+msgstr "Tillgängliga kedjemetoder"
 
 #: 08.5-Ring-Chains.md:66
 msgid "Here's a list of the available chain methods for you to play with:"
-msgstr ""
+msgstr "Här är en lista över kedjemetoder som du kan prova:"
 
 #: 08.5-Ring-Chains.md:68
 msgid "`.reverse` - returns a reversed version of the ring"
-msgstr ""
+msgstr "`.reverse` - returnerar en omvänd version av ringen"
 
 #: 08.5-Ring-Chains.md:69
 msgid "`.sort` - creates a sorted version of the ring"
-msgstr ""
+msgstr "`.sort` - skapar en sorterad version av ringen"
 
 #: 08.5-Ring-Chains.md:70
 msgid "`.shuffle` - creates a shuffled version of the ring"
