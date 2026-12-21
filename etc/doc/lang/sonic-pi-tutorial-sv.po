@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 14:14+0000\n"
+"PO-Revision-Date: 2026-12-21 14:16+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -10059,7 +10059,7 @@ msgstr ""
 
 #: 13.2-Live-Audio.md:28
 msgid "Working with FX"
-msgstr ""
+msgstr "Arbeta med effekter"
 
 #: 13.2-Live-Audio.md:30
 msgid ""
@@ -10067,6 +10067,9 @@ msgid ""
 "k with FX. For example, to start a live audio stream with added reverb simply "
 "use a `:reverb` FX block:"
 msgstr ""
+"När du startar `live_audio` fungerar den med effekter precis som du kan "
+"vänta dig. För att starta en levande ljudström med efterklang använder du "
+"helt enkelt ett effektblock med `:reverb`:"
 
 #: 13.2-Live-Audio.md:34
 #, no-wrap
@@ -10075,6 +10078,9 @@ msgid ""
 "  live_audio :foo\n"
 "end"
 msgstr ""
+"with_fx :reverb do\n"
+"  live_audio :foo\n"
+"end"
 
 #: 13.2-Live-Audio.md:40
 msgid ""
@@ -10086,12 +10092,21 @@ msgid ""
 "sound card. Note, if you're using a laptop, this will typically be out of your"
 " built-in microphone, so it's recommended to use headphones to stop feedback."
 msgstr ""
+"Men eftersom `live_audio` körs för evigt, åtminstone tills du stoppar den, "
+"skulle det vara begränsande om ljudströmmen var bunden till effekten "
+"`:reverb` hela tiden, som vanliga syntar. Som tur är är det inte så. Det är "
+"enkelt att flytta strömmen mellan olika effekter. Kör koden ovan för att "
+"höra ljudet direkt från ljudkortets första ingång. På en bärbar dator är det "
+"vanligtvis den inbyggda mikrofonen, så använd gärna hörlurar för att undvika "
+"rundgång."
 
 #: 13.2-Live-Audio.md:49
 msgid ""
 "Now, whilst you're still hearing the audio live from the sound card with rever"
 "b, change the code to the following:"
 msgstr ""
+"Medan du fortfarande hör ljudet från ljudkortet med efterklang ändrar du "
+"koden till följande:"
 
 #: 13.2-Live-Audio.md:52
 #, no-wrap
@@ -10100,6 +10115,9 @@ msgid ""
 "  live_audio :foo\n"
 "end"
 msgstr ""
+"with_fx :echo do\n"
+"  live_audio :foo\n"
+"end"
 
 #: 13.2-Live-Audio.md:58
 msgid ""
@@ -10107,6 +10125,9 @@ msgid ""
 " and no longer through reverb. If you wanted them both, just edit the code aga"
 "in and hit Run:"
 msgstr ""
+"Tryck nu på Kör så hör du genast ljudet genom ekoeffekten och inte längre "
+"genom efterklangen. Vill du ha båda ändrar du bara koden igen och trycker på "
+"Kör:"
 
 #: 13.2-Live-Audio.md:62
 #, no-wrap
@@ -10117,6 +10138,11 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"with_fx :reverb do\n"
+"  with_fx :echo do\n"
+"    live_audio :foo\n"
+"  end\n"
+"end"
 
 #: 13.2-Live-Audio.md:70
 msgid ""
@@ -10126,10 +10152,15 @@ msgid ""
 "e_audio :foo` at different times resulting in the FX context being automatical"
 "ly swapped around for some interesting results."
 msgstr ""
+"Det är viktigt att veta att du kan anropa `live_audio :foo` från vilken tråd "
+"eller liveloop som helst. Då flyttas ljudsynten till *den* trådens aktuella "
+"effektkontext. Du kan alltså ha flera liveloopar som anropar `live_audio "
+":foo` vid olika tidpunkter. Då byts effektkontexten automatiskt, med "
+"intressanta resultat."
 
 #: 13.2-Live-Audio.md:78
 msgid "Stopping live audio"
-msgstr ""
+msgstr "Stoppa live-ljud"
 
 #: 13.2-Live-Audio.md:80
 msgid ""
@@ -10138,25 +10169,33 @@ msgid ""
 "d in memory if you delete the code in the editor). To stop it, you need to use"
 " the `:stop` arg:"
 msgstr ""
+"Till skillnad från vanliga syntar har `live_audio` ingen amplitudkurva och "
+"fortsätter därför för evigt. Det gäller även om du tar bort koden, precis "
+"som en funktion finns kvar i minnet om du tar bort den ur redigeraren. För "
+"att stoppa ljudet använder du argumentet `:stop`:"
 
 #: 13.2-Live-Audio.md:85
 #, no-wrap
 msgid "live_audio :foo, :stop"
-msgstr ""
+msgstr "live_audio :foo, :stop"
 
 #: 13.2-Live-Audio.md:89
 msgid "It can easily be restarted by calling it without the `:stop` arg again:"
 msgstr ""
+"Du kan enkelt starta om det genom att anropa funktionen igen utan argumentet "
+"`:stop`:"
 
 #: 13.2-Live-Audio.md:96
 msgid ""
 "Additionally all running live audio synths are stopped when you hit the global"
 " Stop button (as with all other running synths and FX)."
 msgstr ""
+"När du trycker på den globala stoppknappen stoppas också alla syntar för "
+"live-ljud som körs, precis som alla andra syntar och effekter."
 
 #: 13.2-Live-Audio.md:99
 msgid "Stereo input"
-msgstr ""
+msgstr "Stereoingång"
 
 #: 13.2-Live-Audio.md:101
 msgid ""
@@ -10169,11 +10208,19 @@ msgid ""
 "gnal and input 3 as the right signal, you need to configure the `input:` opt t"
 "o 2 and enable stereo mode as follows:"
 msgstr ""
+"När det gäller ljudkanaler fungerar `live_audio` som standard ungefär som "
+"synten `:sound_in`. Den tar emot en enda monoström och omvandlar den till en "
+"stereoström med den angivna panoreringen. Men precis som med "
+"`:sound_in_stereo` kan du låta `live_audio` läsa två ljudingångar i följd "
+"och använda dem direkt som vänster och höger kanal. Det gör du med tillvalet "
+"`:stereo`. För att använda ingång 2 som vänster signal och ingång 3 som "
+"höger signal anger du tillvalet `input:` till 2 och aktiverar stereoläget så "
+"här:"
 
 #: 13.2-Live-Audio.md:111
 #, no-wrap
 msgid "live_audio :foo, stereo: true, input: 2"
-msgstr ""
+msgstr "live_audio :foo, stereo: true, input: 2"
 
 #: 13.2-Live-Audio.md:115
 msgid ""
@@ -10182,14 +10229,17 @@ msgid ""
 "n the default mono mode, you can't switch to stereo without starting and stopp"
 "ing the stream."
 msgstr ""
+"Observera att du måste stoppa och starta om en ljudström som körs i "
+"stereoläge för att ändra den till mono. På samma sätt måste du starta om en "
+"ström som startats i standardläget mono för att byta till stereo."
 
 #: 13.3-Sound-Out.md:1
 msgid "13.3 Sound Out"
-msgstr ""
+msgstr "13.3 Ljudutgång"
 
 #: 13.3-Sound-Out.md:3
 msgid "Sound Out"
-msgstr ""
+msgstr "Ljudutgång"
 
 #: 13.3-Sound-Out.md:5
 msgid ""
@@ -10199,16 +10249,22 @@ msgid ""
 " audio, Sonic Pi can also output multiple streams of audio. This is achieved v"
 "ia the `:sound_out` FX."
 msgstr ""
+"Hittills har vi sett hur vi kan föra in flera ljudströmmar i Sonic Pi, "
+"antingen med synten `:sound_in` eller med det kraftfulla systemet "
+"`live_audio`. Sonic Pi kan också skicka ut flera ljudströmmar. Det görs med "
+"effekten `:sound_out`."
 
 #: 13.3-Sound-Out.md:11
 msgid "Output contexts"
-msgstr ""
+msgstr "Utgångskontexter"
 
 #: 13.3-Sound-Out.md:13
 msgid ""
 "Let's quickly recap on how Sonic Pi's synths and FX output their audio to thei"
 "r current FX context. For example, consider the following:"
 msgstr ""
+"Vi sammanfattar snabbt hur Sonic Pis syntar och effekter skickar sitt ljud "
+"till den aktuella effektkontexten. Titta på följande:"
 
 #: 13.3-Sound-Out.md:16
 #, no-wrap
@@ -10219,6 +10275,11 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"with_fx :reverb do    # C\n"
+"  with_fx :echo do    # B\n"
+"    sample :bd_haus   # A\n"
+"  end\n"
+"end"
 
 #: 13.3-Sound-Out.md:24
 msgid ""
@@ -10232,10 +10293,17 @@ msgid ""
 "tputs 1 and 2 in your audio card). The audio flows outwards with a stereo sign"
 "al all the way through."
 msgstr ""
+"Enklast förstår vi ljudströmmen genom att börja i den innersta ljudkontexten "
+"och arbeta oss utåt. Här heter den innersta kontexten `A` och är samplingen "
+"`:bd_haus` som startas. Ljudet går direkt till dess kontext `B`, effekten "
+"`:echo`. Den lägger till eko och skickar ljudet vidare till sin kontext `C`, "
+"effekten `:reverb`. Den lägger till efterklang och skickar ljudet till den "
+"yttersta nivån, vänster och höger högtalare (utgång 1 och 2 på ljudkortet). "
+"Ljudet går hela vägen ut som en stereosignal."
 
 #: 13.3-Sound-Out.md:35
 msgid "Sound Out FX"
-msgstr ""
+msgstr "Effekten Sound Out"
 
 #: 13.3-Sound-Out.md:37
 msgid ""
@@ -10245,6 +10313,10 @@ msgid ""
 "e. Secondly it *also* outputs its audio directly to an output on your sound ca"
 "rd. Let's take a look:"
 msgstr ""
+"Det här gäller alla syntar, inklusive `live_audio`, och de flesta effekter, "
+"med undantag för `:sound_out`. Effekten `:sound_out` gör två saker. Den "
+"skickar ljudet till sin yttre kontext som ovan. Den skickar *också* ljudet "
+"direkt till en utgång på ljudkortet. Vi tittar:"
 
 #: 13.3-Sound-Out.md:43
 #, no-wrap
@@ -10255,6 +10327,11 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"with_fx :reverb do      # C\n"
+"  with_fx :sound_out, output: 3 do # B\n"
+"    sample :bd_haus     # A\n"
+"  end\n"
+"end"
 
 #: 13.3-Sound-Out.md:51
 msgid ""
@@ -10265,10 +10342,15 @@ msgid ""
 "und_out` therefore has two destinations - the `:reverb` FX and audio card outp"
 "ut 3."
 msgstr ""
+"I exemplet skickar samplingen `:bd_haus` sitt ljud till den yttre kontexten, "
+"effekten `:sound_out`. Den skickar i sin tur ljudet till sin yttre kontext, "
+"effekten `:reverb`, som väntat. Men den skickar *också* en monomix till den "
+"tredje utgången på datorns ljudkort. Ljudet som skapas inom `:sound_out` har "
+"alltså två mål, effekten `:reverb` och ljudkortets utgång 3."
 
 #: 13.3-Sound-Out.md:58
 msgid "Mono and Stereo out"
-msgstr ""
+msgstr "Mono- och stereoutgång"
 
 #: 13.3-Sound-Out.md:60
 msgid ""
@@ -10281,10 +10363,18 @@ msgid ""
 "o consecutive sound card outputs. See the function documentation for more info"
 "rmation and examples."
 msgstr ""
+"Som vi såg skickar effekten `:sound_out` som standard en monomix av "
+"stereoingången till en viss kanal och för samtidigt stereoströmmen vidare "
+"till den yttre kontexten. Om du vill ha något annat än en monomix finns "
+"flera alternativ. Med tillvalet `mode:` kan du välja att bara skicka vänster "
+"eller höger ingångssignal till ljudkortet. Du kan också använda effekten "
+"`:sound_out_stereo` för att skicka ljudet till två på varandra följande "
+"utgångar på ljudkortet. Se funktionsdokumentationen för mer information och "
+"exempel."
 
 #: 13.3-Sound-Out.md:70
 msgid "Direct Out"
-msgstr ""
+msgstr "Direktutgång"
 
 #: 13.3-Sound-Out.md:72
 msgid ""
