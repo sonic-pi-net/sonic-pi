@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 13:39+0000\n"
+"PO-Revision-Date: 2026-12-21 13:40+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -3862,6 +3862,9 @@ msgid ""
 "with `play` and `sample` blocks. We've also learned how to trigger these sound"
 "s through time using `sleep`."
 msgstr ""
+"Hittills har vi ägnat mycket tid åt att titta på de olika ljud du kan skapa "
+"med block av `play` och `sample`. Vi har också lärt oss att sprida ut ljuden "
+"i tiden med `sleep`."
 
 #: 05.2-Iteration-and-Loops.md:9
 msgid ""
@@ -3871,16 +3874,23 @@ msgid ""
 " next few sections we'll explore some of these powerful new tools. First up is"
 " iteration and loops."
 msgstr ""
+"Som du säkert har märkt kan du ha *väldigt* roligt med de här grundläggande "
+"byggstenarna. Men en helt ny värld öppnar sig när du börjar använda kodens "
+"möjligheter för att strukturera din musik och dina kompositioner. I de "
+"följande avsnitten utforskar vi några av de här kraftfulla verktygen. Först "
+"ut är iterationer och loopar."
 
 #: 05.2-Iteration-and-Loops.md:15
 msgid "Repetition"
-msgstr ""
+msgstr "Upprepning"
 
 #: 05.2-Iteration-and-Loops.md:17
 msgid ""
 "Have you written some code you'd like to repeat a few times? For example, you "
 "might have something like this:"
 msgstr ""
+"Har du skrivit kod som du vill upprepa några gånger? Du kanske har något i "
+"stil med det här:"
 
 #: 05.2-Iteration-and-Loops.md:20
 #, no-wrap
@@ -3892,12 +3902,20 @@ msgid ""
 "play 62\n"
 "sleep 0.25"
 msgstr ""
+"play 50\n"
+"sleep 0.5\n"
+"sample :elec_blup\n"
+"sleep 0.5\n"
+"play 62\n"
+"sleep 0.25"
 
 #: 05.2-Iteration-and-Loops.md:29
 msgid ""
 "What if we wished to repeat this 3 times? Well, we could do something simple a"
 "nd just copy and paste it three times:"
 msgstr ""
+"Tänk om vi vill upprepa detta 3 gånger? Vi kan göra det enkelt för oss och "
+"kopiera och klistra in koden tre gånger:"
 
 #: 05.2-Iteration-and-Loops.md:32
 #, no-wrap
@@ -3921,6 +3939,24 @@ msgid ""
 "play 62\n"
 "sleep 0.25"
 msgstr ""
+"play 50\n"
+"sleep 0.5\n"
+"sample :elec_blup\n"
+"sleep 0.5\n"
+"play 62\n"
+"sleep 0.25\n"
+"play 50\n"
+"sleep 0.5\n"
+"sample :elec_blup\n"
+"sleep 0.5\n"
+"play 62\n"
+"sleep 0.25\n"
+"play 50\n"
+"sleep 0.5\n"
+"sample :elec_blup\n"
+"sleep 0.5\n"
+"play 62\n"
+"sleep 0.25"
 
 #: 05.2-Iteration-and-Loops.md:55
 msgid ""
@@ -3930,10 +3966,15 @@ msgid ""
 "he original piece of code 50 times or 1000? Now that would be a lot of code, a"
 "nd a lot of lines of code to alter if you wanted to make a change."
 msgstr ""
+"Det blir mycket kod! Vad händer om du vill byta samplingen till "
+"`:elec_plip`? Då måste du hitta alla ställen med den ursprungliga "
+"`:elec_blup` och byta ut den. Och om du vill upprepa den ursprungliga koden "
+"50 eller 1 000 gånger? Det skulle bli väldigt mycket kod och väldigt många "
+"rader att ändra om du ville göra en ändring."
 
 #: 05.2-Iteration-and-Loops.md:62
 msgid "Iteration"
-msgstr ""
+msgstr "Iteration"
 
 #: 05.2-Iteration-and-Loops.md:64
 msgid ""
@@ -3944,6 +3985,12 @@ msgid ""
 "*, we write `3.times do` - that's not too hard. Just remember to write `end` a"
 "t the end of the code you'd like to repeat:"
 msgstr ""
+"Att upprepa koden borde egentligen vara så enkelt som att säga *gör det här "
+"tre gånger*. Och det är det nästan också. Minns du kodblocket? Det kan "
+"markera början och slutet på koden vi vill upprepa tre gånger. Sedan "
+"använder vi specialkoden `3.times`. I stället för att skriva *gör det här "
+"tre gånger* skriver vi `3.times do` – det är inte så svårt. Kom bara ihåg "
+"att skriva `end` efter koden du vill upprepa:"
 
 #: 05.2-Iteration-and-Loops.md:72
 #, no-wrap
@@ -3957,12 +4004,22 @@ msgid ""
 "  sleep 0.25\n"
 "end"
 msgstr ""
+"3.times do\n"
+"  play 50\n"
+"  sleep 0.5\n"
+"  sample :elec_blup\n"
+"  sleep 0.5\n"
+"  play 62\n"
+"  sleep 0.25\n"
+"end"
 
 #: 05.2-Iteration-and-Loops.md:83
 msgid ""
 "Now isn't that much neater than cutting and pasting! We can use this to create"
 " lots of nice repeating structures:"
 msgstr ""
+"Visst är det mycket smidigare än att klippa ut och klistra in! Med detta kan "
+"vi skapa många fina upprepade strukturer:"
 
 #: 05.2-Iteration-and-Loops.md:86
 #, no-wrap
@@ -3980,16 +4037,30 @@ msgid ""
 "  sleep 0.5\n"
 "end"
 msgstr ""
+"4.times do\n"
+"  play 50\n"
+"  sleep 0.5\n"
+"end\n"
+"8.times do\n"
+"  play 55, release: 0.2\n"
+"  sleep 0.25\n"
+"end\n"
+"4.times do\n"
+"  play 50\n"
+"  sleep 0.5\n"
+"end"
 
 #: 05.2-Iteration-and-Loops.md:103
 msgid "Nesting Iterations"
-msgstr ""
+msgstr "Nästlade iterationer"
 
 #: 05.2-Iteration-and-Loops.md:105
 msgid ""
 "We can put iterations inside other iterations to create interesting patterns. "
 "For example:"
 msgstr ""
+"Vi kan lägga iterationer inuti andra iterationer för att skapa intressanta "
+"mönster. Till exempel:"
 
 #: 05.2-Iteration-and-Loops.md:108
 #, no-wrap
@@ -4007,10 +4078,22 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"4.times do\n"
+"  sample :drum_heavy_kick\n"
+"  2.times do\n"
+"    sample :elec_blip2, rate: 2\n"
+"    sleep 0.25\n"
+"  end\n"
+"  sample :elec_snare\n"
+"  4.times do\n"
+"    sample :drum_tom_mid_soft\n"
+"    sleep 0.125\n"
+"  end\n"
+"end"
 
 #: 05.2-Iteration-and-Loops.md:123
 msgid "Looping"
-msgstr ""
+msgstr "Loopar"
 
 #: 05.2-Iteration-and-Loops.md:125
 msgid ""
@@ -4019,6 +4102,10 @@ msgid ""
 "tter off asking Sonic Pi to repeat forever (at least until you press the stop "
 "button!). Let's loop the amen break forever:"
 msgstr ""
+"Om du vill upprepa något väldigt många gånger kanske du använder riktigt "
+"stora tal som `1000.times do`. Då är det nog bättre att be Sonic Pi upprepa "
+"det för evigt, åtminstone tills du trycker på stoppknappen! Vi låter amen "
+"break loopa för evigt:"
 
 #: 05.2-Iteration-and-Loops.md:130
 #, no-wrap
@@ -4028,6 +4115,10 @@ msgid ""
 "  sleep sample_duration :loop_amen\n"
 "end"
 msgstr ""
+"loop do\n"
+"  sample :loop_amen\n"
+"  sleep sample_duration :loop_amen\n"
+"end"
 
 #: 05.2-Iteration-and-Loops.md:137
 msgid ""
@@ -4037,6 +4128,11 @@ msgid ""
 "ter the loop you will *never* hear it. For example, the cymbal after this loop"
 " will never play:"
 msgstr ""
+"Det viktiga att veta om loopar är att de fungerar som svarta hål för kod. "
+"När koden väl kommit in i en loop kan den aldrig lämna den förrän du trycker "
+"på stopp. Den fortsätter bara runt i loopen för evigt. Det betyder att du "
+"*aldrig* kommer att höra kod som står efter loopen. Cymbalen efter den här "
+"loopen spelas till exempel aldrig:"
 
 #: 05.2-Iteration-and-Loops.md:143
 #, no-wrap
@@ -4047,18 +4143,23 @@ msgid ""
 "end\n"
 "sample :drum_cymbal_open"
 msgstr ""
+"loop do\n"
+"  play 50\n"
+"  sleep 1\n"
+"end\n"
+"sample :drum_cymbal_open"
 
 #: 05.2-Iteration-and-Loops.md:152
 msgid "Now, get structuring your code with iteration and loops!"
-msgstr ""
+msgstr "Börja nu strukturera koden med iterationer och loopar!"
 
 #: 05.3-Conditionals.md:1
 msgid "5.3 Conditionals"
-msgstr ""
+msgstr "5.3 Villkor"
 
 #: 05.3-Conditionals.md:3
 msgid "Conditionals"
-msgstr ""
+msgstr "Villkor"
 
 #: 05.3-Conditionals.md:5
 msgid ""
@@ -4068,10 +4169,14 @@ msgid ""
 ", you might want to randomly play a drum or a cymbal. We can achieve this with"
 " an `if` statement."
 msgstr ""
+"En sak du säkert ofta vill göra är att både spela en slumpmässig ton (se "
+"föregående avsnitt om slump) och fatta ett slumpmässigt beslut som avgör "
+"vilken av två kodbitar som ska köras. Du kanske till exempel vill spela "
+"antingen en trumma eller en cymbal på måfå. Det kan vi göra med en `if`-sats."
 
 #: 05.3-Conditionals.md:11
 msgid "Flipping a Coin"
-msgstr ""
+msgstr "Kasta slant"
 
 #: 05.3-Conditionals.md:13
 msgid ""
@@ -4081,6 +4186,11 @@ msgid ""
 " can then use the result of this to decide between two pieces of code, the cod"
 "e to play the drum and the code to play the cymbal:"
 msgstr ""
+"Vi kastar slant. Blir det krona spelar vi en trumma, blir det klave spelar "
+"vi en cymbal. Enkelt! Vi kan efterlikna ett slantsinglande med funktionen "
+"`one_in` från avsnittet om slumpning och ange sannolikheten 1 av 2 med "
+"`one_in(2)`. Sedan använder vi resultatet för att välja mellan två kodbitar, "
+"en som spelar trumman och en som spelar cymbalen:"
 
 #: 05.3-Conditionals.md:20
 #, no-wrap
@@ -4096,22 +4206,32 @@ msgid ""
 "  \n"
 "end"
 msgstr ""
+"loop do\n"
+"  if one_in(2)\n"
+"    sample :drum_heavy_kick\n"
+"  else\n"
+"    sample :drum_cymbal_closed\n"
+"  end\n"
+"  \n"
+"  sleep 0.5\n"
+"  \n"
+"end"
 
 #: 05.3-Conditionals.md:34
 msgid "Notice that `if` statements have three parts:"
-msgstr ""
+msgstr "Lägg märke till att `if`-satser har tre delar:"
 
 #: 05.3-Conditionals.md:36
 msgid "The question to ask"
-msgstr ""
+msgstr "Frågan som ska ställas"
 
 #: 05.3-Conditionals.md:37
 msgid "The first choice of code to run (if the answer to the question is yes)"
-msgstr ""
+msgstr "Den första kodbiten att köra (om svaret på frågan är ja)"
 
 #: 05.3-Conditionals.md:38
 msgid "The second choice of code to run (if the answer to the question is no)"
-msgstr ""
+msgstr "Den andra kodbiten att köra (om svaret på frågan är nej)"
 
 #: 05.3-Conditionals.md:40
 msgid ""
@@ -4120,6 +4240,9 @@ msgid ""
 "to find a question that will give us a `true` or `false` answer which is exact"
 "ly what `one_in` does."
 msgstr ""
+"I programspråk representeras ja vanligtvis av `true` och nej av `false`. Vi "
+"behöver alltså hitta en fråga som ger svaret `true` eller `false`, och det "
+"är precis vad `one_in` gör."
 
 #: 05.3-Conditionals.md:45
 msgid ""
