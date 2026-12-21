@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 13:47+0000\n"
+"PO-Revision-Date: 2026-12-21 13:49+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -5648,6 +5648,30 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"in_thread do\n"
+"  loop do \n"
+"    cue [:foo, :bar, :baz].choose\n"
+"    sleep 0.5\n"
+"  end\n"
+"end\n"
+"in_thread do\n"
+"  loop do \n"
+"    sync :foo \n"
+"    sample :elec_beep\n"
+"  end\n"
+"end\n"
+"in_thread do\n"
+"  loop do\n"
+"    sync :bar\n"
+"    sample :elec_flip\n"
+"  end\n"
+"end\n"
+"in_thread do\n"
+"  loop do\n"
+"    sync :baz\n"
+"    sample :elec_blup\n"
+"  end\n"
+"end"
 
 #: 05.7-Thread-Synchronisation.md:129
 msgid ""
@@ -5657,20 +5681,27 @@ msgid ""
 "et effect is that we hear a sound every 0.5 beats as each of the `sync` thread"
 "s is randomly synced with the `cue` thread and plays its sample."
 msgstr ""
+"Här skickar en huvudsaklig `cue`-loop slumpmässigt en av pulssignalerna "
+"`:foo`, `:bar` eller `:baz`. Sedan har vi tre trådar med loopar som var för "
+"sig väntar på ett av namnen och spelar en annan sampling. Resultatet blir "
+"att vi hör ett ljud var 0,5:e taktslag när var och en av `sync`-trådarna "
+"slumpmässigt synkroniseras med `cue`-tråden och spelar sin sampling."
 
 #: 05.7-Thread-Synchronisation.md:136
 msgid ""
 "This of course also works if you order the threads in reverse as the `sync` th"
 "reads will simply sit and wait for the next `cue`."
 msgstr ""
+"Det fungerar förstås också om du placerar trådarna i omvänd ordning, "
+"eftersom `sync`-trådarna bara väntar på nästa `cue`."
 
 #: 06-FX.md:1
 msgid "6 FX"
-msgstr ""
+msgstr "6 Effekter"
 
 #: 06-FX.md:3
 msgid "Studio FX"
-msgstr ""
+msgstr "Studioeffekter"
 
 #: 06-FX.md:5
 msgid ""
@@ -5679,6 +5710,10 @@ msgid ""
 "rb to parts of your piece, or some echo or perhaps even distort or wobble your"
 " basslines."
 msgstr ""
+"En av de mest givande och roliga möjligheterna i Sonic Pi är att enkelt "
+"lägga studioeffekter på ljuden. Du kanske vill lägga till lite efterklang i "
+"delar av stycket, eller lite eko, eller rentav förvränga eller få "
+"basgångarna att svaja."
 
 #: 06-FX.md:10
 msgid ""
@@ -5689,10 +5724,16 @@ msgid ""
 "f the FX whilst it's still running. So, for example, you could increase the re"
 "verb on your bass throughout the track..."
 msgstr ""
+"Sonic Pi erbjuder ett enkelt men kraftfullt sätt att lägga till effekter. Du "
+"kan till och med kedja ihop dem så att ljuden först går genom distorsion, "
+"sedan eko och till sist efterklang. Du kan styra varje enskild effekt med "
+"tillval, ungefär som du anger parametrar för syntar och samplingar. Du kan "
+"också ändra tillvalen medan effekten körs. Du kan till exempel öka "
+"efterklangen på basen under låtens gång …"
 
 #: 06-FX.md:18
 msgid "Guitar Pedals"
-msgstr ""
+msgstr "Gitarrpedaler"
 
 #: 06-FX.md:20
 msgid ""
@@ -5708,7 +5749,7 @@ msgstr ""
 #: 06-FX.md:29
 #, no-wrap
 msgid "Guitar -> Distortion -> Reverb -> Amplifier"
-msgstr ""
+msgstr "Gitarr -> Distorsion -> Efterklang -> Förstärkare"
 
 #: 06-FX.md:33
 msgid ""
@@ -5723,37 +5764,43 @@ msgstr ""
 
 #: 06-FX.md:41
 msgid "Let's explore FX!"
-msgstr ""
+msgstr "Vi utforskar effekterna!"
 
 #: 06.1-Adding-FX.md:1
 msgid "6.1 Adding FX"
-msgstr ""
+msgstr "6.1 Lägga till effekter"
 
 #: 06.1-Adding-FX.md:3 13.1-Sound-In.md:26
 msgid "Adding FX"
-msgstr ""
+msgstr "Lägga till effekter"
 
 #: 06.1-Adding-FX.md:5
 msgid ""
 "In this section we'll look at a couple of FX: reverb and echo. We'll see how t"
 "o use them, how to control their opts and how to chain them."
 msgstr ""
+"I det här avsnittet tittar vi på ett par effekter, efterklang och eko. Vi "
+"ser hur man använder dem, styr deras tillval och kedjar ihop dem."
 
 #: 06.1-Adding-FX.md:9
 msgid ""
 "Sonic Pi's FX system uses blocks. So if you haven't read section 5.1 you might"
 " want to take a quick look and then head back."
 msgstr ""
+"Effektsystemet i Sonic Pi använder block. Om du inte har läst avsnitt 5.1 "
+"kan du ta en snabb titt där och sedan komma tillbaka."
 
 #: 06.1-Adding-FX.md:12
 msgid "Reverb"
-msgstr ""
+msgstr "Efterklang"
 
 #: 06.1-Adding-FX.md:14
 msgid ""
 "If we want to use reverb we write `with_fx :reverb` as the special code to our"
 " block like this:"
 msgstr ""
+"Om vi vill använda efterklang skriver vi `with_fx :reverb` som särskild kod "
+"före blocket så här:"
 
 #: 06.1-Adding-FX.md:17
 #, no-wrap
@@ -5766,16 +5813,25 @@ msgid ""
 "  play 62\n"
 "end"
 msgstr ""
+"with_fx :reverb do\n"
+"  play 50\n"
+"  sleep 0.5\n"
+"  sample :elec_plip\n"
+"  sleep 0.5\n"
+"  play 62\n"
+"end"
 
 #: 06.1-Adding-FX.md:27
 msgid ""
 "Now play this code and you'll hear it played with reverb. It sounds good, does"
 "n't it! Everything sounds pretty nice with reverb."
 msgstr ""
+"Kör nu koden så hör du den med efterklang. Det låter fint, eller hur! Nästan "
+"allt låter bra med efterklang."
 
 #: 06.1-Adding-FX.md:30
 msgid "Now let's look what happens if we have code outside the do/end block:"
-msgstr ""
+msgstr "Vi ser nu vad som händer om vi har kod utanför do/end-blocket:"
 
 #: 06.1-Adding-FX.md:32
 #, no-wrap
@@ -5790,18 +5846,30 @@ msgid ""
 "sleep 1\n"
 "play 55"
 msgstr ""
+"with_fx :reverb do\n"
+"  play 50\n"
+"  sleep 0.5\n"
+"  sample :elec_plip\n"
+"  sleep 0.5\n"
+"  play 62\n"
+"end\n"
+"sleep 1\n"
+"play 55"
 
 #: 06.1-Adding-FX.md:45
 msgid ""
 "Notice how the final `play 55` isn't played with reverb. This is because it is"
 " *outside* the do/end block, so it isn't captured by the reverb FX."
 msgstr ""
+"Lägg märke till att den sista `play 55` saknar efterklang. Den står "
+"*utanför* do/end-blocket och fångas därför inte upp av efterklangseffekten."
 
 #: 06.1-Adding-FX.md:48
 msgid ""
 "Similarly, if you make sounds before the do/end block, they also won't be capt"
 "ured:"
 msgstr ""
+"På samma sätt fångas inte heller ljud som du skapar före do/end-blocket:"
 
 #: 06.1-Adding-FX.md:51
 #, no-wrap
@@ -5818,14 +5886,25 @@ msgid ""
 "sleep 1\n"
 "play 55"
 msgstr ""
+"play 55\n"
+"sleep 1\n"
+"with_fx :reverb do\n"
+"  play 50\n"
+"  sleep 0.5\n"
+"  sample :elec_plip\n"
+"  sleep 0.5\n"
+"  play 62\n"
+"end\n"
+"sleep 1\n"
+"play 55"
 
 #: 06.1-Adding-FX.md:67
 msgid "Echo"
-msgstr ""
+msgstr "Eko"
 
 #: 06.1-Adding-FX.md:69
 msgid "There are many FX to choose from. How about some echo?"
-msgstr ""
+msgstr "Det finns många effekter att välja på. Vad sägs om lite eko?"
 
 #: 06.1-Adding-FX.md:71
 #, no-wrap
@@ -5838,6 +5917,13 @@ msgid ""
 "  play 62\n"
 "end"
 msgstr ""
+"with_fx :echo do\n"
+"  play 50\n"
+"  sleep 0.5\n"
+"  sample :elec_plip\n"
+"  sleep 0.5\n"
+"  play 62\n"
+"end"
 
 #: 06.1-Adding-FX.md:81
 msgid ""
@@ -5846,6 +5932,9 @@ msgid ""
 " a fun echo opt to play with is `phase:` which represents the duration of a gi"
 "ven echo in beats. Let's make the echo slower:"
 msgstr ""
+"En av styrkorna med Sonic Pis effektblock är att du kan ge dem tillval som "
+"liknar dem vi redan sett med `play` och `sample`. Ett roligt tillval för eko "
+"är `phase:`, som anger ekots längd i taktslag. Vi gör ekot långsammare:"
 
 #: 06.1-Adding-FX.md:87
 #, no-wrap
@@ -5858,10 +5947,17 @@ msgid ""
 "  play 62\n"
 "end"
 msgstr ""
+"with_fx :echo, phase: 0.5 do\n"
+"  play 50\n"
+"  sleep 0.5\n"
+"  sample :elec_plip\n"
+"  sleep 0.5\n"
+"  play 62\n"
+"end"
 
 #: 06.1-Adding-FX.md:97
 msgid "Let's also make the echo faster:"
-msgstr ""
+msgstr "Vi gör också ekot snabbare:"
 
 #: 06.1-Adding-FX.md:99
 #, no-wrap
@@ -5874,12 +5970,21 @@ msgid ""
 "  play 62\n"
 "end"
 msgstr ""
+"with_fx :echo, phase: 0.125 do\n"
+"  play 50\n"
+"  sleep 0.5\n"
+"  sample :elec_plip\n"
+"  sleep 0.5\n"
+"  play 62\n"
+"end"
 
 #: 06.1-Adding-FX.md:109
 msgid ""
 "Let's make the echo take longer to fade away by setting the `decay:` time to 8"
 " beats:"
 msgstr ""
+"Vi får ekot att klinga av långsammare genom att sätta tiden `decay:` till 8 "
+"taktslag:"
 
 #: 06.1-Adding-FX.md:112
 #, no-wrap
@@ -5892,10 +5997,17 @@ msgid ""
 "  play 62\n"
 "end"
 msgstr ""
+"with_fx :echo, phase: 0.5, decay: 8 do\n"
+"  play 50\n"
+"  sleep 0.5\n"
+"  sample :elec_plip\n"
+"  sleep 0.5\n"
+"  play 62\n"
+"end"
 
 #: 06.1-Adding-FX.md:122
 msgid "Nesting FX"
-msgstr ""
+msgstr "Nästla effekter"
 
 #: 06.1-Adding-FX.md:124
 msgid ""
@@ -5904,6 +6016,10 @@ msgid ""
 "ed to play some code with echo and then with reverb? Easy, just put one inside"
 " the other:"
 msgstr ""
+"En av de kraftfullaste möjligheterna med effektblocken är att du kan nästla "
+"dem. Då är det enkelt att kedja ihop effekter. Tänk till exempel att du vill "
+"spela kod med först eko och sedan efterklang. Lägg bara det ena blocket "
+"inuti det andra:"
 
 #: 06.1-Adding-FX.md:129
 #, no-wrap
@@ -5918,6 +6034,15 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"with_fx :reverb do\n"
+"  with_fx :echo, phase: 0.5, decay: 8 do\n"
+"    play 50\n"
+"    sleep 0.5\n"
+"    sample :elec_blup\n"
+"    sleep 0.5\n"
+"    play 62\n"
+"  end\n"
+"end"
 
 #: 06.1-Adding-FX.md:141
 msgid ""
