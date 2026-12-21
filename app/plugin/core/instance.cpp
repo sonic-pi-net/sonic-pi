@@ -939,6 +939,7 @@ struct SpInstance final : AssetLoader
             say(SP_SAYS_STATE, &b, 1);
         };
         deps.longPass = LONG_PASS;
+        deps.outputs = OUTPUT_CHANNELS;
         deps.log = [this](const std::string& s) { runtimeLine(s.rfind("runtime: ", 0) == 0 ? s.substr(9) : s); };
         // what runs, for the page's status (a card's Stop is live while its run is): after a tick, a stop or a job
         // ending, when it changed

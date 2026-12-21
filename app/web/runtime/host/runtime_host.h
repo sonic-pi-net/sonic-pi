@@ -110,6 +110,8 @@ public:
         // and `now` is read once, at start, for the starting time. For offline rendering and tests, where the result
         // must not depend on how fast the machine runs.
         bool stepped = false;
+        // How many output channels the engine has: a live loop's out: reaches the stereo pairs of them (sp_set_outputs).
+        uint32_t outputs = 2;
         // The host's engine reports its nodes, and the host passes every report in (nodeEvent). A sound is then
         // over a fixed delay after the engine's report of its end (sp_follow_node_reports). Leave it unset for a
         // host with no engine: a sound is then over at the end the runtime works out from its envelope.

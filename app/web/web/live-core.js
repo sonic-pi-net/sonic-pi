@@ -289,6 +289,8 @@ export class LiveCore {
 
   /** Drive, a gain into the limiter (1 leaves the mix as it is): the studio's mixer at once (Scheduler#host_drive=). */
   setDrive(gain) { this.#runtime.module._sp_set_drive(gain); this.#drain(); }
+  /** How many output channels the host has: a live loop's out: reaches the stereo pairs of them (Scheduler#outputs=). */
+  setOutputs(channels) { this.#runtime.module._sp_set_outputs(channels); this.#drain(); }
 
   /** The host lost this many seconds: the schedule moves on by them (see tick). */
   hold(seconds) { if (seconds > 0) { this.#runtime.module._sp_hold(seconds); this.#lastNow = null; if (this.running) this.tick(); } }

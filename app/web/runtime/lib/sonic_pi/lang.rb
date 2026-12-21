@@ -375,6 +375,14 @@ module SonicPi
       delay = args_h[:delay]
       raise ArgumentError, "live_loop's delay: opt must be a number, got #{delay.inspect}" if delay && !delay.is_a?(Numeric)
       auto_cue = args_h.key?(:auto_cue) ? args_h[:auto_cue] : true
+      # out: the host's stereo output the loop's sound leaves by, counted from 1 (Scheduler#loop_out). One the host
+      # does not have is the main pair, so a piece written for a DAW's outputs plays anywhere.
+      out = args_h[:out]
+      raise ArgumentError, "live_loop's out: opt must be a whole number from 1, got #{out.inspect}" unless out.nil? || (out.is_a?(Integer) && out >= 1)
+      if out && !@sched.output?(out)
+        __log("live_loop #{name.inspect}: there is no output #{out} here, so out: #{out} plays on the main output")
+        out = 1
+      end
       # its header and its end lit each time round, as native's: the lines as this Run has them, so a redefinition
       # lights its own. Each time round its code is this Run's, whichever run started the loop's thread (another
       # buffer, another card): what it plays is this code's line, and this Run's (Process#code_job).
@@ -393,12 +401,16 @@ module SonicPi
       existing = @sched.named_process(ll_name, __p.wall)
       if existing
         existing.redefs += 1                    # a Run that redefines a running loop: same thread, new code
+        @sched.loop_out(existing, out)          # to the output it now names
         @sched.move_loop(existing, __p)         # and into the with_fx it is run from
+        @sched.reroute_loop(existing, __p)
       end
       scope_num = @sched.scope_slot(ll_name)
       __thread(name: ll_name, delay: delay, sync: sync_sym, sync_bpm: sync_bpm_sym, defer: true) do
         res = args_h.key?(:init) ? args_h[:init] : 0
         use_random_seed args_h[:seed] if args_h[:seed]
+        @sched.loop_out(__p, out)
+        __p.out_moved = false
         run_loop = lambda do
           loop do
             __live_loop_cue(name) if auto_cue

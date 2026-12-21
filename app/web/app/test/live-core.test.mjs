@@ -811,3 +811,138 @@ test("sp_trace of a 1048576-byte program gives a trace with ArgumentError as its
   assert.deepEqual(trace(paddedTo(1048576)), { events: [], errors: [{ class: "ArgumentError", message: "string too long (len=1048576 max=1048576)", line: -1, thread: "0", name: "" }], output: [], log: [] });
   assert.deepEqual(trace("play 60").events.map((e) => e.args.note), [60]);
 });
+
+// ── out: on a live loop ──────────────────────────────────────────────────────────────────────────────────────────
+// A live loop's out: sends its sound to one of the host's stereo outputs, counted from 1 as a DAW counts them: out: 1
+// is the main pair, out: 2 the next (the engine's channels 3 and 4). Each output in use has the whole of the studio's
+// mixer to itself (the limiter, the filters, Volume and Drive), and each run its own 0.3 into it, which a Stop fades:
+// a loop moved from one output to another sounds the same on it. Where the host has no such output (a browser's
+// two channels) the loop plays on the main pair, and the log says so once.
+const news = (sent, def) => sent.flatMap((b) => b.msgs.filter((m) => m[0] === "/s_new" && m[1] === def).map((m) => {
+  const args = {};
+  for (let i = 5; i + 1 < m.length; i += 2) args[m[i]] = m[i + 1];
+  return { node: m[2], args };
+}));
+const OUT_DEFS = new Set(["sonic-pi-beep", "sonic-pi-mixer", "sonic-pi-basic_mixer", "sonic-pi-fx_scope_out"]);
+// where a loop's notes end up: they play into its scope fx, and that plays on
+const leaves = (sent) => {
+  const scope = news(sent, "sonic-pi-fx_scope_out")[0];
+  assert.ok(news(sent, "sonic-pi-beep").every((b) => b.args.out_bus === scope.args.in_bus), "the loop's notes play into its scope");
+  return scope.args.out_bus;
+};
+const OUT_LOOP = "live_loop :a, out: 2 do\n  play 60, release: 0.2\n  sleep 1\nend\n";
+
+test("a live loop's out: plays through that output's own mixer, at a run's 0.3", { skip, timeout: 10000 }, async () => {
+  const { core, sent } = await session(slowLoader(OUT_DEFS));
+  core.setOutputs(4);
+  await core.run(OUT_LOOP);
+  const mixers = news(sent, "sonic-pi-mixer");
+  assert.deepEqual(mixers.map((m) => m.args.out_bus ?? 0).sort(), [0, 2], "the main pair's mixer, and one playing out of channels 3 and 4");
+  const second = mixers.find((m) => m.args.out_bus === 2);
+  assert.ok(second.args.in_bus >= 66 && second.args.in_bus !== mixers.find((m) => m !== second).args.in_bus, "on a bus of its own");
+  const into = news(sent, "sonic-pi-basic_mixer").find((m) => m.args.out_bus === second.args.in_bus);
+  assert.ok(into, "the run has a mixer of its own into it");
+  assert.ok(Math.abs(into.args.amp - 0.3) < 1e-6, "at the 0.3 a run has into the main pair");
+  assert.equal(leaves(sent), into.args.in_bus, "and the loop's sound plays into that");
+  core.stop();
+});
+
+test("out: 1 is the main pair: nothing is made for it", { skip, timeout: 10000 }, async () => {
+  const { core, sent } = await session(slowLoader(OUT_DEFS));
+  core.setOutputs(4);
+  await core.run(OUT_LOOP.replace("out: 2", "out: 1"));
+  assert.equal(news(sent, "sonic-pi-mixer").length, 1);
+  const runs = news(sent, "sonic-pi-basic_mixer");
+  assert.equal(runs.length, 1);
+  assert.equal(leaves(sent), runs[0].args.in_bus);
+  core.stop();
+});
+
+test("an out: the host does not have plays on the main pair, and the log says so once", { skip, timeout: 10000 }, async () => {
+  const records = [];
+  const { core, sent, advance } = await session(slowLoader(OUT_DEFS), records);   // two channels, as a browser has
+  await core.run(OUT_LOOP);
+  for (let t = 0; t < 2.5; t += 0.05) { advance(0.05); core.tick(); }
+  assert.equal(news(sent, "sonic-pi-mixer").length, 1, "no mixer for an output that is not there");
+  const runs = news(sent, "sonic-pi-basic_mixer");
+  assert.equal(runs.length, 1);
+  assert.ok(news(sent, "sonic-pi-beep").length >= 2, "the loop went round");
+  assert.equal(leaves(sent), runs[0].args.in_bus, "on the main pair");
+  assert.deepEqual(records.filter((r) => r.kind === "error"), []);
+  const said = records.filter((r) => /out: 2/.test(JSON.stringify(r)));
+  assert.equal(said.length, 1, `one line in the log for it, not one each time round: ${JSON.stringify(said)}`);
+  core.stop();
+});
+
+test("a Stop fades a run's sound on every output, and Volume reaches every output's mixer", { skip, timeout: 10000 }, async () => {
+  const { core, sent } = await session(slowLoader(OUT_DEFS));
+  core.setOutputs(4);
+  await core.run(`${OUT_LOOP}play 72, release: 0.2\n`);
+  const runs = news(sent, "sonic-pi-basic_mixer").map((m) => m.node);
+  assert.equal(runs.length, 2, "the run's mixer into each output");
+  const mixers = news(sent, "sonic-pi-mixer").map((m) => m.node);
+  const sets = (from) => sent.slice(from).flatMap((b) => b.msgs.filter((m) => m[0] === "/n_set"));
+  let mark = sent.length;
+  core.setVolume(0.5);
+  const turned = sets(mark).filter((m) => m[m.indexOf("amp") + 1] === 0.5).map((m) => m[1]);
+  assert.ok(turned.includes(1000) || mixers.every((n) => turned.includes(n)), `Volume set on every output's mixer: ${JSON.stringify(sets(mark))}`);
+  mark = sent.length;
+  core.stop();
+  core.silence(1, 1000);   // as the host does once it has emptied the engine's schedule
+  const faded = sets(mark).filter((m) => m[m.indexOf("amp") + 1] === 0).map((m) => m[1]);
+  assert.deepEqual(runs.filter((n) => !faded.includes(n)), [], "each of the run's mixers is turned down");
+});
+
+test("a loop redefined with another out: crosses over to that output", { skip, timeout: 10000 }, async () => {
+  const { core, sent } = await session(slowLoader(OUT_DEFS));
+  core.setOutputs(4);
+  await core.run(OUT_LOOP.replace(", out: 2", ""));
+  assert.equal(news(sent, "sonic-pi-mixer").length, 1, "on the main pair to begin with");
+  const mark = sent.length;
+  await core.run(OUT_LOOP);
+  const after = sent.slice(mark);
+  const second = news(after, "sonic-pi-mixer")[0];
+  assert.equal(second?.args.out_bus, 2, "the second output's mixer is made as the loop moves to it");
+  const into = news(after, "sonic-pi-basic_mixer").find((m) => m.args.out_bus === second.args.in_bus);
+  assert.ok(into, "with the run's mixer into it");
+  const scopes = news(after, "sonic-pi-fx_scope_out");
+  assert.equal(scopes.length, 1, "the loop's scope is made again on the new output");
+  assert.equal(scopes[0].args.out_bus, into.args.in_bus);
+  assert.equal(scopes[0].args.in_bus, news(sent, "sonic-pi-fx_scope_out")[0].args.in_bus, "reading the bus the loop's notes still play into");
+  core.stop();
+});
+
+test("a loop with an out: leaves by it from inside a with_fx, and a loop without one plays into the fx", { skip, timeout: 10000 }, async () => {
+  const { core, sent } = await session(slowLoader(new Set([...OUT_DEFS, "sonic-pi-fx_reverb"])));
+  core.setOutputs(4);
+  await core.run(`with_fx :reverb do\n${OUT_LOOP}live_loop :b do\n  play 72, release: 0.2\n  sleep 1\nend\nend\n`);
+  const reverb = news(sent, "sonic-pi-fx_reverb")[0];
+  const second = news(sent, "sonic-pi-mixer").find((m) => m.args.out_bus === 2);
+  const into = news(sent, "sonic-pi-basic_mixer").find((m) => m.args.out_bus === second.args.in_bus);
+  const outs = news(sent, "sonic-pi-fx_scope_out").map((m) => m.args.out_bus).sort((a, b) => a - b);
+  assert.deepEqual(outs, [reverb.args.in_bus, into.args.in_bus].sort((a, b) => a - b), "one loop's scope into the reverb, the other's into the second output");
+  core.stop();
+});
+
+test("what set_mixer_control! sets reaches every output's mixer, one made later too", { skip, timeout: 10000 }, async () => {
+  const { core, sent } = await session(slowLoader(OUT_DEFS));
+  core.setOutputs(6);
+  await core.run(`set_mixer_control! limiter_bypass: 1\n${OUT_LOOP}`);
+  const second = news(sent, "sonic-pi-mixer").find((m) => m.args.out_bus === 2);
+  assert.equal(second.args.limiter_bypass, 1, "a mixer made after it has it");
+  const mark = sent.length;
+  await core.run("set_mixer_control! limiter_bypass: 0\n");
+  const sets = sent.slice(mark).flatMap((b) => b.msgs.filter((m) => m[0] === "/n_set" && m.includes("limiter_bypass"))).map((m) => m[1]);
+  assert.deepEqual(sets.sort(), [1002, second.node].sort(), "and a later change reaches both");
+  core.stop();
+});
+
+test("an out: that is no whole number from 1 is an error naming it", { skip, timeout: 10000 }, async () => {
+  const records = [];
+  const { core } = await session(slowLoader(OUT_DEFS), records);
+  await core.run(OUT_LOOP.replace("out: 2", "out: 0"));
+  const errors = records.filter((r) => r.kind === "error");
+  assert.equal(errors.length, 1);
+  assert.match(JSON.stringify(errors[0]), /out: opt must be a whole number from 1, got 0/);
+  core.stop();
+});

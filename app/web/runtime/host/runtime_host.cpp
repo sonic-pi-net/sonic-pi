@@ -363,6 +363,7 @@ bool RuntimeHost::boot(const Paths& paths, std::string* err)
         return false;
     }
     if (m_deps.engineReportsNodes) sp_follow_node_reports(1);
+    sp_set_outputs(int(m_deps.outputs));   // the session takes it, so once there is one
     return true;
 }
 

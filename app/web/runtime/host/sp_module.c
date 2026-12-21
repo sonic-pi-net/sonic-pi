@@ -506,6 +506,7 @@ double sp_sched_ahead(void) { ENTER(0.05); return w2c_spm_sp_sched_ahead(M); }
 void sp_hold(double seconds) { ENTER(NOTHING); w2c_spm_sp_hold(M, seconds); }
 void sp_set_volume(double volume) { ENTER(NOTHING); w2c_spm_sp_set_volume(M, volume); }
 void sp_set_drive(double gain) { ENTER(NOTHING); w2c_spm_sp_set_drive(M, gain); }
+void sp_set_outputs(int channels) { ENTER(NOTHING); w2c_spm_sp_set_outputs(M, (u32)channels); }
 
 // Copies the table out of the module's memory into h->table. sp_process_table_len() then returns the length that
 // was range-checked here, not a value the module could change afterwards.

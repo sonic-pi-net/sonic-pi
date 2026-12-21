@@ -48,6 +48,9 @@ module SonicPi
                   :reset_to,
                   :spawn_line,  # the line it was started from: its own when its fiber holds no frame of the program's (a sample's loading thread)
                   :group,       # the group its run belongs to (a card's, a buffer's): a thread is born into its parent's, and a live loop follows the run that redefines it
+                  :out,         # the host's stereo output its sound leaves by, counted from 1 (the main pair): a live loop's out:, and a thread is born into its parent's
+                  :out_root,    # the thread whose out: that is (a live loop's), or nil: its sound leaves from there, past any with_fx around it (Scheduler#sink_of)
+                  :out_moved,   # its out: changed as it was redefined, and its fx has not been handed over yet (Scheduler#loop_out)
                   :code_job     # the run whose code it runs, as its file is that code's: its own run's, or in a live loop the run that last defined it (Language#live_loop); what it records names that run, with that code's line
     # Where the thread is on the wall clock, on the session's clock (its job's
     # start plus logical time, so threads of different runs compare; a trace's
@@ -87,6 +90,8 @@ module SonicPi
       end
       @group = parent ? parent.group : 0
       @code_job = parent ? parent.code_job : path[0]
+      @out = parent ? parent.out : 1
+      @out_root = parent && parent.out_root
       @spawned = 0
       @delta = 0
       @slept = false
@@ -275,6 +280,7 @@ module SonicPi
   class Job
     attr_reader :id, :threads
     attr_accessor :group, :synths, :mixer, :bus
+    attr_reader :outs           # its place on each output after the main pair it has sounded on: output → [mixer, bus]
     attr_accessor :ended        # the latest end of its threads that are over
     attr_accessor :hold_until   # not freed before this (engine clock): something is still leaving it
     attr_accessor :free_at      # when it goes, once every thread is over
@@ -282,6 +288,7 @@ module SonicPi
     def initialize(id)
       @id = id
       @threads = []
+      @outs = {}
       @ended = 0.0
     end
   end
@@ -305,6 +312,9 @@ module SonicPi
       @time_warp = 0.0
       @volume = 1.0
       @drive = 1.0
+      @outputs = 2         # the host's output channels (outputs=)
+      @out_mixers = {}     # RT: the mixer of each output in use after the main pair: output → [node, bus]
+      @mixer_opts = {}     # RT: what set_mixer_control! has set, for a mixer made later
       @node_id = 0
       @uid = 0
       @procs = {}           # RT: threads by uid. forget_ended deletes a thread LINGER seconds after it ends. Read by table_pass and stop_where
@@ -625,6 +635,7 @@ module SonicPi
       if @epoch
         @jobs.each_value do |j|
           Native.n_set(IMMEDIATE, -1, NODE_BASE + j.mixer, { "amp" => 0.0, "amp_slide" => fade }) if j.mixer
+          j.outs.each_value { |(mixer, _)| Native.n_set(IMMEDIATE, -1, NODE_BASE + mixer, { "amp" => 0.0, "amp_slide" => fade }) }
         end
         Native.n_order(IMMEDIATE, 1, DYING, NODE_BASE + @epoch)
         @epoch = nil
@@ -642,6 +653,8 @@ module SonicPi
     def engine_lost
       @table_next = nil
       @studio = false
+      @out_mixers.clear
+      @mixer_opts.clear
       @epoch = nil
       @jobs.clear
       @busses.clear
@@ -1802,11 +1815,15 @@ module SonicPi
       regroup(loop, caller.group)
       own ? own.parent = to : loop.fx = to
       if @live
-        into = sink(to)
+        into = loop.out_root ? nil : sink(to)
         # When the fx it moves into starts: a Run's sounds, that fx among them,
         # are scheduled sched_ahead out, and moved at once the loop would play
         # into a bus nothing reads until then (a hit cut, the next one lost).
-        handover_fx(own, into, live_time(caller), job_place(loop, caller.start + caller.time)) if own && own.bus && own.node
+        if own && own.bus && own.node
+          place = job_place(loop, caller.start + caller.time)
+          handover_fx(own, into, live_time(caller), place, job_bus(place, loop.out, caller.start + caller.time))
+          loop.out_moved = false
+        end
         Native.gui(:loop_move, caller.uid, live_time(caller), caller.code_job, line_of(caller), caller.time.round(6), caller.beat.round(6), loop.id,
                    to && to.ref && to.ref[:t], to && to.ref && to.ref[:thread], to && to.ref && to.ref[:synth], loop.uid)
       else
@@ -1827,8 +1844,8 @@ module SonicPi
     # before the fx it was in is freed. The page keys the loop's scope on the
     # node it first saw (first_node), so the slot carries on unbroken.
     HANDOVER = 0.03
-    def handover_fx(own, into, at, place)
-      out = into ? into.bus : place.bus
+    def handover_fx(own, into, at, place, bus)
+      out = into ? into.bus : bus
       target = into ? NODE_BASE + into.synths : NODE_BASE + place.synths
       old_node, old_group = own.node, own.group
       group = next_node_id
@@ -1909,7 +1926,9 @@ module SonicPi
     # is, or at once (now). A studio not made yet is made with the values.
     def mixer_set(p, opts, now = false)
       return unless @live && @studio
-      Native.n_set(now ? IMMEDIATE : audio_time(p), -1, MIXER_NODE, opts)
+      at = now ? IMMEDIATE : audio_time(p)
+      Native.n_set(at, -1, MIXER_NODE, opts)
+      @out_mixers.each_value { |(node, _)| Native.n_set(at, -1, NODE_BASE + node, opts) }
     end
 
     # Volume and Drive from the host's dials, as native's reach its server (/mixer-output-volume, /mixer-drive): at
@@ -1935,6 +1954,7 @@ module SonicPi
     def mixer_control(p, opts, now = false)
       return unless @live
       ensure_studio(now)
+      @mixer_opts.update(opts)
       mixer_set(p, opts, now)
     end
 
@@ -1996,6 +2016,7 @@ module SonicPi
         if j.group
           Native.n_free(IMMEDIATE, NODE_BASE + j.group)
           release_bus(j.bus, now)
+          j.outs.each_value { |(_, bus)| release_bus(bus, now) }
         end
         true
       end
@@ -2051,6 +2072,107 @@ module SonicPi
       f
     end
 
+    # The block a thread's sound goes into. A thread with an out: of its own (a live loop's, and the threads it
+    # starts) plays into the blocks opened inside it, and past any around it: out: is where its sound leaves, as a
+    # sound_out_stereo fx inside the loop would have it.
+    def sink_of(p)
+      root = p.out_root
+      f = p.fx
+      while f
+        return nil if root && !started_by?(f.owner, root)
+        return f if f.bus
+        f = f.parent
+      end
+      nil
+    end
+
+    # a thread is `root`, or one started inside it
+    def started_by?(q, root)
+      q = q.parent while q && !q.equal?(root)
+      !q.nil?
+    end
+
+    # ── out: (a live loop's) ──────────────────────────────────────────────
+    #
+    # The host's stereo outputs, counted from 1 as a DAW counts its plugin's: 1 the main pair, 2 the engine's
+    # channels 3 and 4. Each one in use has a sonic-pi-mixer of its own after the studio's, so a loop sounds the same
+    # on whichever it leaves by: the limiter, the filters, Volume and Drive, and what set_mixer_control! sets, which
+    # reach every one. Only the limiter's scope is the main pair's alone. A run has a basic_mixer into each it has
+    # sounded on, at the 0.3 it has into the main pair's, and a Stop fades them all. A mixer is made at an output's
+    # first sound and stays with the studio.
+
+    # How many output channels the host has (a browser 2, the plugin 32).
+    def outputs=(channels)
+      @outputs = channels.to_i.clamp(2, MIXER_BUS)
+    end
+
+    def output?(n) = n * 2 <= @outputs
+
+    # A live loop's out: as it is defined (Language#live_loop): nil leaves it where its parent's sound goes.
+    def loop_out(loop, n)
+      root = n ? loop : (loop.parent && loop.parent.out_root)
+      n ||= loop.parent ? loop.parent.out : 1
+      loop.out_moved = true unless loop.out == n && loop.out_root.equal?(root)
+      loop.out = n
+      loop.out_root = root
+    end
+
+    # A redefined loop whose out: changed, and which move_loop did not move: its fx crosses over to the new output,
+    # as it does to a new with_fx.
+    def reroute_loop(loop, caller)
+      return unless loop.out_moved
+      loop.out_moved = false
+      return unless @live && !loop.done
+      own = nil
+      f = loop.fx
+      while f && f.owner.equal?(loop)
+        own = f
+        f = f.parent
+      end
+      return unless own && own.bus && own.node
+      now = caller.start + caller.time
+      place = job_place(loop, now)
+      handover_fx(own, sink_of_frame(loop, f), live_time(caller), place, job_bus(place, loop.out, now))
+    end
+
+    def sink_of_frame(loop, f) = loop.out_root ? nil : sink(f)
+
+    # The bus a run's sound leaves by for an output: its own, or one with a basic_mixer into that output's mixer.
+    def job_bus(j, n, now)
+      return j.bus if n == 1
+      had = j.outs[n]
+      return had[1] if had
+      into = out_mixer_bus(n, now) or return j.bus
+      bus = alloc_bus(now) or return j.bus
+      mixer = next_node_id
+      structure do
+        Native.s_new(studio_time(now), EngineIds.synthdef("sonic-pi-basic_mixer"), -1, "sonic-pi-basic_mixer", NODE_BASE + mixer,
+                     { "in_bus" => bus, "out_bus" => into, "amp" => JOB_MIXER_AMP }, 1, NODE_BASE + j.group)
+      end
+      j.outs[n] = [mixer, bus]
+      bus
+    end
+
+    # The bus into an output's mixer, made now if this is the output's first sound. Its bus is the studio's, as
+    # MIXER_BUS is: not one a Stop gives back.
+    def out_mixer_bus(n, now)
+      had = @out_mixers[n]
+      return had[1] if had
+      return nil if @next_bus + 1 >= BUS_LAST
+      bus = @next_bus
+      @next_bus += 2
+      node = next_node_id
+      opts = { "in_bus" => bus, "out_bus" => (n - 1) * 2, "pre_limiter_scope_num" => -1 }
+      opts.update(@mixer_opts)
+      opts["amp"] = @volume.to_f
+      opts["pre_amp"] = @drive.to_f
+      structure do
+        Native.s_new(studio_time(now), EngineIds.synthdef("sonic-pi-mixer"), -1, "sonic-pi-mixer", NODE_BASE + node, opts, 1, STUDIO_MIXER)
+      end
+      @out_mixers[n] = [node, bus]
+      bus
+    end
+
     # The time for a message that goes at a thread's moment rather than a
     # schedule-ahead after it (a block's groups, an fx that starts now, a
     # loop moving): immediately (0 is OSC's "immediately", host/sp_host.c),
@@ -2092,8 +2214,8 @@ module SonicPi
       args = h[:args]
       now = p.start + p.time
       job = job_place(p, now)
-      into = sink(p.fx)
-      out = into ? into.bus : job.bus
+      into = sink_of(p)
+      out = into ? into.bus : job_bus(job, p.out, now)
       target = into ? NODE_BASE + into.synths : NODE_BASE + job.synths
       if frame
         return unless frame.bus
@@ -2176,14 +2298,14 @@ module SonicPi
     # live_audio (lang_more.rb): a synth that lasts until stopped, one a name, kept across runs. Its place is the fx
     # it sounds into (none: the run's bus); called again from another, it moves there rather than starting over, as
     # native's trigger_live_synth does: its out_bus set to the new fx's, and the node put at the tail of that fx's synths.
-    def live_place(p) = sink(p.fx)
+    def live_place(p) = sink_of(p)
 
     def live_move(p, node, place)
       return unless @live
       at = audio_time(p)
       job = job_place(p, p.start + p.time)   # outside any fx: into the caller's run, which has it from now on
       hold_job(node.job, at + GROUP_FREE_GRACE) if node.job && node.job != job.id   # the run it leaves keeps it until it has gone
-      Native.n_set(at, -1, NODE_BASE + node.id, { "out_bus" => (place ? place.bus : job.bus).to_f })
+      Native.n_set(at, -1, NODE_BASE + node.id, { "out_bus" => (place ? place.bus : job_bus(job, p.out, p.start + p.time)).to_f })
       Native.n_order(at, place ? 1 : 0, NODE_BASE + (place ? place.synths : job.synths), NODE_BASE + node.id)
     end
 

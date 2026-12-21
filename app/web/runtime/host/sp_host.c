@@ -1005,6 +1005,8 @@ static void set_mixer(const char *setter, double value, const char *what) {
 }
 SP_EXPORT void sp_set_volume(double volume) { set_mixer("volume=", volume, "setting the volume"); }
 SP_EXPORT void sp_set_drive(double gain) { set_mixer("drive=", gain, "setting the drive"); }
+// How many output channels the host has (Live#outputs=): a live loop's out: reaches the stereo pairs of them.
+SP_EXPORT void sp_set_outputs(int channels) { set_mixer("outputs=", (double)channels, "setting the outputs"); }
 
 // The host lost this many seconds (a held page, suspended audio, a clock jump):
 // every pending event moves that much later, as a pause would.

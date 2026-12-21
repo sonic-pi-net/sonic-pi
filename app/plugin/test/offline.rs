@@ -1115,6 +1115,35 @@ fn two_loops_play_on_two_pairs_at_once_and_the_main_pair_has_neither() {
     assert_tone(&outputs[4], 659.26, "output 5, the second loop");
 }
 
+/// A live loop of one held sine, on the output `out:` names (none: where a loop plays without it).
+fn held_loop(out: &str) -> String {
+    format!("live_loop :a{out} do\n  synth :sine, note: 69, sustain: 8, release: 0, amp: 0.5\n  sleep 8\nend\n")
+}
+
+#[test]
+fn a_live_loops_out_plays_on_that_pair_alone_as_loud_as_on_the_main_pair() {
+    let main = outputs_after(&held_loop(""));
+    assert_eq!(sounding(&main), [1, 2]);
+    let second = outputs_after(&held_loop(", out: 2"));
+    assert_eq!(sounding(&second), [3, 4]);
+    assert_tone(&second[2], 440.0, "output 3");
+    // the same mixers on the way out: a run's 0.3 and the studio's limiter
+    let (there, here) = (peak(&second[2]), peak(&main[0]));
+    assert!((there - here).abs() < here * 0.01, "peak {there} on the second pair, {here} on the main pair");
+}
+
+#[test]
+fn a_live_loops_out_reaches_the_last_pair() {
+    let outputs = outputs_after(&held_loop(", out: 16"));
+    assert_eq!(sounding(&outputs), [31, 32]);
+}
+
+#[test]
+fn an_out_past_the_last_pair_plays_on_the_main_pair() {
+    let outputs = outputs_after(&held_loop(", out: 17"));
+    assert_eq!(sounding(&outputs), [1, 2]);
+}
+
 #[test]
 fn with_every_output_rendered_plain_sound_is_on_the_main_pair_alone() {
     let outputs = outputs_after("synth :sine, note: 69, sustain: 6, release: 0.2, amp: 0.5\n");

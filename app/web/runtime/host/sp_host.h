@@ -71,6 +71,7 @@ double sp_set_time_warp(double seconds);
 // the outbox: drain it after.
 void sp_set_volume(double volume);
 void sp_set_drive(double gain);
+void sp_set_outputs(int channels);
 double sp_sched_ahead(void);
 void sp_hold(double seconds);
 const double *sp_process_table(double now);

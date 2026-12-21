@@ -150,6 +150,10 @@ module SonicPi
       def drive=(gain)
         @sched.host_drive = gain
       end
+      # how many output channels the host has: a live loop's out: reaches the stereo pairs of them
+      def outputs=(channels)
+        @sched.outputs = channels
+      end
       # the host lost this much time: the schedule moves on by it
       def hold(seconds) = @sched.hold(seconds.to_f)
       def stop_all = @sched.stop_all
