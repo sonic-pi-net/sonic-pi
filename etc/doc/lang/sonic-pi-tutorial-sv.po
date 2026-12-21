@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 15:20+0000\n"
+"PO-Revision-Date: 2026-12-21 15:22+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -16589,6 +16589,9 @@ msgid ""
 "synth :square, note: :e3\n"
 "synth :square, note: :e3 + detune"
 msgstr ""
+"detune = 0.7\n"
+"synth :square, note: :e3\n"
+"synth :square, note: :e3 + detune"
 
 #: A.18-additive-synthesis.md:76
 msgid ""
@@ -16602,6 +16605,14 @@ msgid ""
 "nice 'thick' sound, with both slightly different pitches interacting with each"
 " other in interesting, often surprising, ways."
 msgstr ""
+"Om vi stämmer om fyrkantsvågorna med 0.7 halvtoner hör vi något som kanske "
+"låter falskt – en ”felaktig” ton. Men när vi närmar oss 0 låter det allt "
+"mindre falskt, eftersom vågornas tonhöjder blir alltmer lika. Prova själv! "
+"Ändra tillvalet `detune:` från `0.7` till `0.5` och lyssna på det nya "
+"ljudet. Prova `0.2`, `0.1`, `0.05`, `0`. Lyssna varje gång och hör hur "
+"ljudet förändras. Små värden som `0.1` ger ett riktigt fint ”tjockt” ljud "
+"när de något olika tonhöjderna samverkar på intressanta och ofta "
+"överraskande sätt."
 
 #: A.18-additive-synthesis.md:87
 msgid ""
@@ -16612,7 +16623,7 @@ msgstr ""
 
 #: A.18-additive-synthesis.md:92
 msgid "Amplitude shaping"
-msgstr ""
+msgstr "Forma amplituden"
 
 #: A.18-additive-synthesis.md:94
 msgid ""
@@ -16620,6 +16631,9 @@ msgid ""
 "ptions for each synth trigger. For example this will allow you to make some as"
 "pects of the sound percussive and other aspects ring out for a period of time."
 msgstr ""
+"Ett annat sätt att finputsa ljudet är att använda olika höljen och tillval "
+"för varje syntstart. Då kan vissa delar av ljudet bli slagverksartade medan "
+"andra klingar ut en stund."
 
 #: A.18-additive-synthesis.md:99
 #, no-wrap
@@ -16631,6 +16645,12 @@ msgid ""
 "synth :gnoise, release: 0.5, amp: 1, cutoff: 100\n"
 "synth :noise, release: 0.2, amp: 1, cutoff: 90"
 msgstr ""
+"detune = 0.1\n"
+"synth :square, note: :e1, release: 2\n"
+"synth :square, note: :e1 + detune, amp: 2, release: 2\n"
+"synth :gnoise, release: 2, amp: 1, cutoff: 60\n"
+"synth :gnoise, release: 0.5, amp: 1, cutoff: 100\n"
+"synth :noise, release: 0.2, amp: 1, cutoff: 90"
 
 #: A.18-additive-synthesis.md:108
 msgid ""
@@ -16640,6 +16660,11 @@ msgid ""
 "hort release times along with a noise with a longer release time but with a lo"
 "w cutoff value (which makes the noise less crisp and more rumbly.)"
 msgstr ""
+"I exemplet ovan har jag blandat in ett brusigt, slagverksliknande inslag "
+"tillsammans med ett mer ihållande muller i bakgrunden. Det gjorde jag dels "
+"med två brusyntar med måttliga gränsfrekvenser (`90` och `100`) och korta "
+"avklingningstider, dels med brus med längre avklingning och lägre "
+"gränsfrekvens, vilket gör det mindre vasst och mer mullrande."
 
 #: A.18-additive-synthesis.md:117
 msgid ""
@@ -16687,11 +16712,11 @@ msgstr ""
 
 #: A.19-subtractive-synthesis.md:1
 msgid "A.19 Sound Design - Subtractive Synthesis"
-msgstr ""
+msgstr "A.19 Ljuddesign – subtraktiv syntes"
 
 #: A.19-subtractive-synthesis.md:3
 msgid "Subtractive Synthesis"
-msgstr ""
+msgstr "Subtraktiv syntes"
 
 #: A.19-subtractive-synthesis.md:5
 msgid ""
@@ -16707,16 +16732,27 @@ msgid ""
 " with the recent renaissance of modular analog synths through popular standard"
 "s such as Eurorack."
 msgstr ""
+"Det här är den andra artikeln i en serie om ljuddesign med Sonic Pi. Förra "
+"månaden tittade vi på additiv syntes, där flera ljud spelas samtidigt för "
+"att bilda ett nytt ljud. Vi kunde till exempel kombinera syntar med olika "
+"klang eller samma synt vid olika tonhöjder och bygga ett komplext ljud av "
+"enkla delar. Den här månaden tittar vi på *subtraktiv syntes*, där vi tar "
+"ett befintligt komplext ljud och tar bort delar av det för att skapa något "
+"nytt. Tekniken förknippas ofta med analoga syntar från 1960- och 1970-talen, "
+"men också med den senaste renässansen för modulära analoga syntar genom "
+"populära standarder som Eurorack."
 
 #: A.19-subtractive-synthesis.md:18
 msgid ""
 "Despite this sounding like a particularly complicated and advanced technique, "
 "Sonic Pi makes it surprisingly simple and easy - so let's dive right in."
 msgstr ""
+"Det kan låta som en särskilt komplicerad och avancerad teknik, men Sonic Pi "
+"gör den förvånansvärt enkel. Vi sätter i gång direkt."
 
 #: A.19-subtractive-synthesis.md:22
 msgid "Complex Source Signal"
-msgstr ""
+msgstr "En komplex källsignal"
 
 #: A.19-subtractive-synthesis.md:24
 msgid ""
@@ -16724,11 +16760,14 @@ msgid ""
 "fairly rich and interesting. This doesn't mean we need something hugely comple"
 "x - in fact, just a standard `:square` or `:saw` wave will do:"
 msgstr ""
+"För att fungera bra med subtraktiv syntes behöver ljudet vara ganska rikt "
+"och intressant. Det måste ändå inte vara särskilt komplext. En vanlig "
+"`:square`- eller `:saw`-våg räcker:"
 
 #: A.19-subtractive-synthesis.md:29
 #, no-wrap
 msgid "synth :saw, note: :e2, release: 4"
-msgstr ""
+msgstr "synth :saw, note: :e2, release: 4"
 
 #: A.19-subtractive-synthesis.md:33
 msgid ""
@@ -16737,11 +16776,14 @@ msgid ""
 "imbre. If that didn't make much sense to you, try comparing it with the `:beep"
 "`:"
 msgstr ""
+"Lägg märke till att ljudet redan är ganska intressant och innehåller många "
+"olika frekvenser över `:e2`, det andra e:et på ett piano, som bidrar till "
+"klangfärgen. Jämför med `:beep` om det var svårt att höra:"
 
 #: A.19-subtractive-synthesis.md:38
 #, no-wrap
 msgid "synth :beep, note: :e2, release: 4"
-msgstr ""
+msgstr "synth :beep, note: :e2, release: 4"
 
 #: A.19-subtractive-synthesis.md:42
 msgid ""
@@ -16750,6 +16792,10 @@ msgid ""
 "saw`. It's this buzziness and variation from a pure sine wave that we can play"
 " with when we use subtractive synthesis."
 msgstr ""
+"Eftersom synten `:beep` bara är en sinusvåg hör du en mycket renare ton, "
+"bara vid `:e2`, utan de höga vassa, surrande ljuden från `:saw`. Det är just "
+"surret och avvikelsen från en ren sinusvåg som vi kan arbeta med i "
+"subtraktiv syntes."
 
 #: A.19-subtractive-synthesis.md:49
 msgid ""
@@ -16761,6 +16807,12 @@ msgid ""
 "ple to use FX system that includes a low pass filter, called `:lpf`. Let's pla"
 "y with it:"
 msgstr ""
+"När vi har vår råa källsignal är nästa steg att låta den passera genom ett "
+"filter som förändrar ljudet genom att ta bort eller dämpa delar av det. Ett "
+"av de vanligaste filtren i subtraktiv syntes är lågpassfiltret. Det släpper "
+"igenom de låga frekvenserna men dämpar eller tar bort de höga. Sonic Pi har "
+"ett kraftfullt och lättanvänt effektsystem med ett lågpassfilter som heter "
+"`:lpf`. Vi provar:"
 
 #: A.19-subtractive-synthesis.md:57
 #, no-wrap
@@ -16769,6 +16821,9 @@ msgid ""
 "  synth :saw, note: :e2, release: 4\n"
 "end"
 msgstr ""
+"with_fx :lpf, cutoff: 100 do\n"
+"  synth :saw, note: :e2, release: 4\n"
+"end"
 
 #: A.19-subtractive-synthesis.md:63
 msgid ""
@@ -16778,6 +16833,10 @@ msgid ""
 "ound. Try changing that `cutoff:` point to lower notes, say `70` and then `50`"
 " and compare the sounds."
 msgstr ""
+"Lyssnar du noga hör du att en del av surret och skärpan har försvunnit. Alla "
+"frekvenser över tonen `100` har faktiskt dämpats eller tagits bort och bara "
+"de lägre finns kvar. Prova att ändra gränsvärdet `cutoff:` till lägre toner, "
+"exempelvis `70` och sedan `50`, och jämför ljuden."
 
 #: A.19-subtractive-synthesis.md:69
 msgid ""
@@ -16786,6 +16845,10 @@ msgid ""
 "in Sonic Pi. This does the opposite to `:lpf` in that it lets the high parts o"
 "f the sound through and cuts off the low parts."
 msgstr ""
+"`:lpf` är förstås inte det enda filtret för att bearbeta källsignalen. En "
+"annan viktig effekt är högpassfiltret, som kallas `:hpf` i Sonic Pi. Det gör "
+"tvärtom mot `:lpf` och släpper igenom de höga frekvenserna men skär bort de "
+"låga."
 
 #: A.19-subtractive-synthesis.md:74
 #, no-wrap
@@ -16794,6 +16857,9 @@ msgid ""
 "  synth :saw, note: :e2, release: 4\n"
 "end"
 msgstr ""
+"with_fx :hpf, cutoff: 90 do\n"
+"  synth :saw, note: :e2, release: 4\n"
+"end"
 
 #: A.19-subtractive-synthesis.md:80
 msgid ""
@@ -16802,6 +16868,9 @@ msgid ""
 "er values let more of the original bass parts of the source signal through and"
 " higher values sound increasingly tinny and quiet."
 msgstr ""
+"Lägg märke till hur mycket surrigare och raspigare det låter när de låga "
+"frekvenserna är borta. Ändra gränsfrekvensen. Lägre värden släpper igenom "
+"mer av källsignalens bas, medan högre värden låter allt tunnare och tystare."
 
 #: A.19-subtractive-synthesis.md:86
 msgid "Low Pass Filter"
@@ -16831,10 +16900,21 @@ msgid ""
 "ks by removing parts of the signal which means that the overall amplitude is r"
 "educed as the amount of filtering that is taking place increases."
 msgstr ""
+"Lågpassfiltret är så viktigt inom subtraktiv syntes att vi bör titta närmare "
+"på hur det fungerar. Diagrammet visar samma ljudvåg från synten `:prophet` "
+"med olika mycket filtrering. Överst i A ser du vågen utan filter. Lägg märke "
+"till de spetsiga och skarpa kanterna. Det är dessa skarpa vinklar som ger "
+"ljudet dess höga, vassa och surrande delar. I B ser du lågpassfiltret i "
+"arbete. Vågen är mindre spetsig och rundare än ovanför. Ljudet får färre "
+"höga frekvenser och en mjukare klang. I C har lågpassfiltret ett ganska lågt "
+"gränsvärde, så ännu fler höga frekvenser har tagits bort och vågen blir ännu "
+"mjukare och rundare. Lägg till sist märke till hur vågens storlek, som "
+"motsvarar amplituden, minskar från A till C. Subtraktiv syntes tar bort "
+"delar av signalen, så den totala amplituden minskar när filtreringen ökar."
 
 #: A.19-subtractive-synthesis.md:109
 msgid "Filter Modulation"
-msgstr ""
+msgstr "Filtermodulering"
 
 #: A.19-subtractive-synthesis.md:111
 msgid ""
@@ -16847,6 +16927,13 @@ msgid ""
 "long it should take for the current value to linearly slide to the target valu"
 "e:"
 msgstr ""
+"Hittills har vi skapat ganska statiska ljud. De förändras alltså inte alls "
+"under sin varaktighet. Ofta vill man ha lite rörelse i ljudet för att ge "
+"klangfärgen liv. Ett sätt är filtermodulering, att ändra filtrets tillval "
+"över tid. Sonic Pi ger dig kraftfulla verktyg för att styra en effekts "
+"tillval över tid. Du kan till exempel ange en glidningstid för varje "
+"modulerbart tillval och bestämma hur lång tid det ska ta att gå linjärt från "
+"det aktuella värdet till målvärdet:"
 
 #: A.19-subtractive-synthesis.md:120
 #, no-wrap
@@ -16856,6 +16943,10 @@ msgid ""
 "  synth :prophet, note: :e2, sustain: 3.5\n"
 "end"
 msgstr ""
+"with_fx :lpf, cutoff: 50 do |fx|\n"
+"  control fx, cutoff_slide: 3, cutoff: 130\n"
+"  synth :prophet, note: :e2, sustain: 3.5\n"
+"end"
 
 #: A.19-subtractive-synthesis.md:127
 msgid ""
@@ -16886,6 +16977,10 @@ msgid ""
 "ped everything inside a call to `at` (please send answers to @samaaron on Twit"
 "ter)."
 msgstr ""
+"Vi avslutar med att utforma en funktion som spelar ett nytt ljud skapat med "
+"subtraktiv syntes. Se om du kan lista ut vad som händer här. Om du kan mer "
+"om Sonic Pi, försök också förstå varför jag lade allt inuti ett anrop till "
+"`at` (skicka gärna svar till @samaaron på Twitter)."
 
 #: A.19-subtractive-synthesis.md:152
 #, no-wrap
@@ -16909,6 +17004,24 @@ msgid ""
 "sleep 8\n"
 "subt_synth :e1 - 4, 8"
 msgstr ""
+"define :subt_synth do |note, sus|\n"
+"  at do\n"
+"    with_fx :lpf, cutoff: 40, amp: 2 do |fx|\n"
+"      control fx, cutoff_slide: 6, cutoff: 100\n"
+"      synth :prophet, note: note, sustain: sus\n"
+"    end\n"
+"    with_fx :hpf, cutoff_slide: 0.01 do |fx|\n"
+"      synth :dsaw, note: note + 12, sustain: sus\n"
+"      (sus * 8).times do\n"
+"        control fx, cutoff: rrand(70, 110)\n"
+"        sleep 0.125\n"
+"      end\n"
+"    end\n"
+"  end\n"
+"end\n"
+"subt_synth :e1, 8\n"
+"sleep 8\n"
+"subt_synth :e1 - 4, 8"
 
 #: A.20-creative-coding-in-the-classroom.md:1
 msgid "A.20 Creative coding in the classroom with Sonic Pi"
@@ -17191,11 +17304,11 @@ msgstr ""
 
 #: B-Essential-Knowledge.md:1
 msgid "B Essential Knowledge"
-msgstr ""
+msgstr "B Grundläggande kunskaper"
 
 #: B-Essential-Knowledge.md:3
 msgid "Essential Knowledge"
-msgstr ""
+msgstr "Grundläggande kunskaper"
 
 #: B-Essential-Knowledge.md:5
 msgid ""
