@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 15:47+0000\n"
+"PO-Revision-Date: 2026-12-21 15:50+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -2901,6 +2901,8 @@ msgid ""
 "So how do you play any arbitrary WAV, AIFF, OGG, OGA, FLAC or MP3 file on your"
 " computer? All you need to do is pass the path of that file to `sample`:"
 msgstr ""
+"Hur spelar du då upp en valfri WAV-, AIFF-, OGG-, OGA-, FLAC- eller MP3-fil "
+"på datorn? Du behöver bara skicka filens sökväg till `sample`:"
 
 #: 03.6-External-Samples.md:31
 #, no-wrap
@@ -3232,6 +3234,10 @@ msgid ""
 "d then by adding all the valid `.flac`, `.aif`, `.aiff`, `.wav`, `.wave`, `.mp"
 "3` files contained within the directories."
 msgstr ""
+"Funktionen `sample` samlar först in alla källor och skapar en stor lista med "
+"kandidater. Först läggs alla giltiga sökvägar till och sedan alla giltiga "
+"filer med ändelserna `.flac`, `.aif`, `.aiff`, `.wav`, `.wave` och `.mp3` i "
+"katalogerna."
 
 #: 03.7-Sample-Packs.md:150
 msgid "For example, take a look at the following code:"
@@ -4946,6 +4952,9 @@ msgid ""
 "t. Function names should also start with a lower case letter, so use `:foo` ra"
 "ther than `:Foo`."
 msgstr ""
+"Kom ihåg att sätta kolon `:` framför funktionsnamnet när du definierar det. "
+"Namnet ska också börja med liten bokstav, så använd `:foo` i stället för "
+"`:Foo`."
 
 #: 05.5-Functions.md:31
 msgid "Calling functions"
@@ -6161,6 +6170,10 @@ msgid ""
 "unning multiple FX simultaneously. So be sparing with your use of FX especiall"
 "y on low powered platforms such as the Raspberry Pi."
 msgstr ""
+"Du kan nästla effekter mycket djupt och få en mängd resultat. Men tänk på "
+"att effekterna kan kräva mycket resurser. När du nästlar dem körs flera "
+"effekter samtidigt. Använd dem därför sparsamt, särskilt på strömsnåla "
+"plattformar som Raspberry Pi."
 
 #: 06.1-Adding-FX.md:151
 msgid "Discovering FX"
@@ -6199,6 +6212,7 @@ msgstr "slicer"
 #: 06.1-Adding-FX.md:164
 msgid "Now go wild and add FX everywhere for some amazing new sounds!"
 msgstr ""
+"Släpp nu loss och lägg till effekter överallt för häpnadsväckande nya ljud!"
 
 #: 06.2-FX-in-Practice.md:1
 msgid "6.2 FX in Practice"
@@ -6974,6 +6988,10 @@ msgid ""
 "n use another function `play_pattern_timed` to specify our own timings and spe"
 "ed things up:"
 msgstr ""
+"Det där var inte så roligt – det gick väldigt långsamt. `play_pattern` "
+"spelar varje ton i listan med ett anrop till `sleep 1` efter varje `play`. "
+"Vi kan använda `play_pattern_timed` för att ange egna tider och få upp "
+"farten:"
 
 #: 08.2-Chords.md:35
 #, no-wrap
@@ -7013,6 +7031,20 @@ msgid ""
 "play 73, sustain: 0.25\n"
 "sleep 0.25"
 msgstr ""
+"play 52, sustain: 0.25\n"
+"sleep 0.25\n"
+"play 55, sustain: 0.5\n"
+"sleep 0.5\n"
+"play 59, sustain: 0.25\n"
+"sleep 0.25\n"
+"play 62, sustain: 0.5\n"
+"sleep 0.5\n"
+"play 66, sustain: 0.25\n"
+"sleep 0.25\n"
+"play 69, sustain: 0.5\n"
+"sleep 0.5\n"
+"play 73, sustain: 0.25\n"
+"sleep 0.25"
 
 #: 08.2-Chords.md:65
 msgid "Which would you prefer to write?"
@@ -7027,11 +7059,17 @@ msgid ""
 " the next without you having to set envelope opts every time. If you'd prefer "
 "the notes to use their normal envelopes, set the `sustain:` opt to `0`:"
 msgstr ""
+"Lägg märke till att `play_pattern` och `play_pattern_timed` förlänger varje "
+"tons `sustain:` så att den fyller tiden fram till nästa ton. Det skiljer sig "
+"från ett vanligt `play`, som använder sitt normala hölje och låter tonen "
+"klinga ut. Genom att förlänga sustain flyter melodier och ackord mjukt från "
+"en ton till nästa utan att du behöver ange höljes­tillval varje gång. Vill du "
+"att tonerna ska använda sina normala höljen sätter du `sustain:` till `0`:"
 
 #: 08.2-Chords.md:75
 #, no-wrap
 msgid "play_pattern_timed chord(:E3, :m13), [0.25, 0.5], sustain: 0"
-msgstr ""
+msgstr "play_pattern_timed chord(:E3, :m13), [0.25, 0.5], sustain: 0"
 
 #: 08.3-Scales.md:1
 msgid "8.3 Scales"
@@ -8425,6 +8463,13 @@ msgid ""
 "mple to share state across threads* whilst still keeping your programs *thread"
 "-safe and deterministic*."
 msgstr ""
+"Sonic Pi löser problemet med att enkelt arbeta med globala variabler på ett "
+"deterministiskt sätt genom ett system som kallas Time State. Det kan låta "
+"svårt och komplicerat. I Storbritannien behandlas programmering med flera "
+"trådar och delat minne vanligen på universitetsnivå. Men som du ska se är "
+"det lika enkelt som att spela din första ton. *Sonic Pi gör det otroligt "
+"enkelt att dela tillstånd mellan trådar* och håller samtidigt programmen "
+"*trådsäkra och deterministiska*."
 
 #: 10-State.md:24
 msgid "Meet `get` and `set`..."
@@ -9136,6 +9181,9 @@ msgid ""
 " see fit to powerfully match any Time State event created by `cue` or `set`. L"
 "et's look at a far-fetched example:"
 msgstr ""
+"När du anropar `sync` eller `get` kan du kombinera matchare i valfri ordning "
+"för att matcha valfri Time State-händelse som skapats med `cue` eller `set`. "
+"Vi tittar på ett långsökt exempel:"
 
 #: 10.3-Pattern-Matching.md:118
 #, no-wrap
@@ -9164,6 +9212,9 @@ msgid ""
 "ttern matching specification which is explained in detail here: https://openso"
 "undcontrol.stanford.edu/spec-1_0.html"
 msgstr ""
+"För den nyfikne bygger dessa matchningsregler på specifikationen för "
+"mönstermatchning i Open Sound Control, som förklaras närmare här: https://"
+"opensoundcontrol.stanford.edu/spec-1_0.html"
 
 #: 11-MIDI.md:1
 msgid "11 MIDI"
@@ -9263,6 +9314,16 @@ msgid ""
 "ng all that, feel free to ask questions in our friendly forums: https://in-thr"
 "ead.sonic-pi.net"
 msgstr ""
+"För att få in information från en extern MIDI-enhet i Sonic Pi måste du "
+"först ansluta den till datorn. Vanligen sker det via USB, men äldre "
+"utrustning har en fempolig DIN-kontakt som datorn behöver stöd för, till "
+"exempel på vissa ljudkort. När enheten är ansluten startar du Sonic Pi och "
+"tittar under IO i inställningspanelen. Där ska enheten finnas med. Enheter "
+"upptäcks automatiskt även om du ansluter dem medan Sonic Pi körs. Om den "
+"inte visas kan du prova att koppla ur och ansluta den igen. Om den "
+"fortfarande saknas kan du kontrollera operativsystemets MIDI-inställningar "
+"och se om de hittar enheten. Du får också gärna ställa frågor på vårt "
+"vänliga forum: https://in-thread.sonic-pi.net"
 
 #: 11.1-MIDI-In.md:27
 msgid "Receiving MIDI Events"
@@ -9895,6 +9956,14 @@ msgid ""
 "P address, hovering the mouse over the listed address will pop up with a list "
 "of all known addresses)."
 msgstr ""
+"Av säkerhetsskäl låter Sonic Pi som standard inte fjärrdatorer skicka OSC-"
+"meddelanden till programmet. Du kan aktivera stöd för fjärrdatorer under "
+"Preferences->IO->Networked OSC->Allow OSC from other computers. Därefter kan "
+"du ta emot OSC-meddelanden från alla datorer i nätverket. Avsändaren behöver "
+"vanligen din IP-adress, en unik identifierare för datorn i nätverket, "
+"ungefär som ett telefonnummer eller en e-postadress. Du hittar datorns IP-"
+"adress under IO i inställningarna. Om datorn har flera IP-adresser visas "
+"alla kända adresser när du håller muspekaren över den angivna adressen."
 
 #: 12.1-Receiving-OSC.md:72
 msgid ""
@@ -9950,6 +10019,14 @@ msgid ""
 " Sonic Pi automatically prefixes all incoming OSC messages with `/osc` and the"
 "n the hostname and port of the sender.)"
 msgstr ""
+"Om du kör koden ovan ser du att Sonic Pi skickar ett OSC-meddelande till sig "
+"självt! Vi angav nämligen den egna datorns IP-adress och standardporten för "
+"inkommande OSC. Det är ungefär som att posta ett brev till sig själv. OSC-"
+"paketet skapas, lämnar Sonic Pi och når operativsystemets nätverkslager, som "
+"skickar tillbaka det till Sonic Pi. Där tas det emot som ett vanligt OSC-"
+"meddelande och visas i händelseloggen som `/osc:127.0.0.1:4560/hello/world`. "
+"Lägg märke till att Sonic Pi automatiskt lägger till `/osc` och sedan "
+"avsändarens värdnamn och port framför alla inkommande OSC-meddelanden."
 
 #: 12.2-Sending-OSC.md:25
 msgid "Sending OSC to other programs"
@@ -10629,7 +10706,7 @@ msgstr ""
 
 #: 99-Conclusions.md:1
 msgid "99 Conclusions"
-msgstr ""
+msgstr "99 Slutsatser"
 
 #: 99-Conclusions.md:3
 msgid "Conclusions"
@@ -10944,6 +11021,8 @@ msgid ""
 "Now, try increasing that feedback to 1 to hear some fun sounds! Read the docs "
 "for full details on all the many opts available to you."
 msgstr ""
+"Prova nu att öka återkopplingen till 1 och hör vilka roliga ljud du får! Läs "
+"dokumentationen för alla tillgängliga tillval."
 
 #: A.01-tips.md:110
 msgid "4. Live Code"
@@ -11096,7 +11175,6 @@ msgid "A.2 Live Coding"
 msgstr "A.2 Liveprogrammering"
 
 #: A.02-live-coding.md:5
-#, fuzzy
 msgid ""
 "The laser beams sliced through the wafts of smoke as the subwoofer pumped bass"
 " deep into the bodies of the crowd. The atmosphere was ripe with a heady mix o"
@@ -11105,7 +11183,13 @@ msgid ""
 "ncing, flashing. This wasn't fancy visuals, it was merely a projection of Soni"
 "c Pi running on a Raspberry Pi. The occupant of the DJ booth wasn't spinning d"
 "isks, they wrote, edited and evaluated code. Live. This is Live Coding."
-msgstr "Live-kodning"
+msgstr ""
+"Laserstrålarna skar genom rökslöjorna medan subwoofern pumpade ut basen i "
+"folkmassan. Luften var laddad av syntar och dans. Men något var annorlunda "
+"på nattklubben. Ovanför DJ-båset projicerades futuristisk text i starka "
+"färger som rörde sig, dansade och blinkade. Det var enkla bilder av Sonic Pi "
+"som kördes på en Raspberry Pi. Personen i båset spelade inga skivor utan "
+"skrev, ändrade och körde kod. Live. Det är livekodning."
 
 #: A.02-live-coding.md:14
 msgid ""
@@ -11176,6 +11260,15 @@ msgid ""
 "t. Go ahead, copy it into an empty Sonic Pi buffer and hit run. Boom, Boom, Bo"
 "om!."
 msgstr ""
+"En `live_loop` har 4 grunddelar. Den första är namnet. Vår `live_loop` ovan "
+"heter `:beats`. Du får kalla din `live_loop` vad du vill. Släpp loss "
+"fantasin! Jag använder ofta namn som säger publiken något om musiken som "
+"skapas. Den andra delen är ordet `do` som markerar början på `live_loop`. "
+"Den tredje är ordet `end` som markerar slutet. Slutligen har vi kroppen i "
+"`live_loop`, alltså det som upprepas mellan `do` och `end` i din "
+"`live_loop`. Här spelar vi upp en sampling av en bastrumma om och om igen "
+"med en halv taktslags väntan. Det ger ett jämnt basbeat. Kopiera koden till "
+"en tom Sonic Pi-buffert och kör den. Boom, boom, boom!"
 
 #: A.02-live-coding.md:52
 msgid "Redefining On-the-fly"
@@ -11314,6 +11407,8 @@ msgid ""
 "Here, we have two `live_loop`s, one looping quickly making beats and another l"
 "ooping slowly making a wild bass sound."
 msgstr ""
+"Här har vi två `live_loop`, en som går snabbt och skapar rytmer och en som "
+"går långsamt och skapar ett vilt basljud."
 
 #: A.02-live-coding.md:124
 msgid ""
@@ -11639,6 +11734,9 @@ msgid ""
 "e `use_bpm 30` line to `50`. Woah, everything just got faster yet *kept in tim"
 "e*! Try going faster - up to 80, to 120, now go wild and punch in 200!"
 msgstr ""
+"Nu kommer det roliga. Ändra `30` på raden `use_bpm 30` till `50` medan "
+"loopen fortfarande körs. Oj, allt blev snabbare men *höll sig i takt*! Prova "
+"högre tempo, upp till 80, sedan 120. Släpp nu loss och skriv in 200!"
 
 #: A.03-coded-beats.md:103
 msgid "Filtering"
@@ -12197,6 +12295,15 @@ msgid ""
 "rs who started using them in ways that Roland didn't imagine to create wild ne"
 "w sounds. Acid House was born."
 msgstr ""
+"Roland hade faktiskt aldrig tänkt att TB-303 skulle användas i dansmusik. "
+"Den skapades ursprungligen som övningshjälpmedel för gitarrister. Tanken var "
+"att man skulle programmera basgångar att spela till. Tyvärr var den lite "
+"krånglig att programmera, lät inte särskilt bra som ersättning för en elbas "
+"och var rätt dyr. Roland valde att sluta tillverka den efter att ha sålt 10 "
+"000 exemplar. Efter några år på gitarristernas hyllor dök de snart upp i "
+"skyltfönstren hos second hand-butiker. Dessa övergivna TB-303 väntade på att "
+"upptäckas av en ny generation experimenterare, som använde dem på sätt "
+"Roland aldrig föreställt sig och skapade vilda nya ljud. Acid house föddes."
 
 #: A.05-acid-bass.md:25
 msgid ""
@@ -12313,6 +12420,12 @@ msgid ""
 "some insane sounds. At a `res` this high, you're hearing the cutoff filter res"
 "onate so much it starts to make sounds of its own!"
 msgstr ""
+"Ett annat tillval värt att prova är `res:`. Det styr filtrets resonans. Hög "
+"resonans är typisk för acid-basljud. Nu har vi satt `res:` till `0.8`. Prova "
+"att höja till `0.85`, sedan `0.9` och till sist `0.95`. Med en gränsfrekvens "
+"som `110` eller högre blir skillnaderna kanske lättare att höra. Prova "
+"slutligen `0.999` för riktigt galna ljud. Med så högt `res` resonerar "
+"gränsfiltret så kraftigt att det börjar skapa egna ljud!"
 
 #: A.05-acid-bass.md:100
 msgid ""
@@ -12381,6 +12494,12 @@ msgid ""
 "range sound warble in and out. Now start to play. Try changing the `cutoff_att"
 "ack:` time to `1` and then `0.5`. Now try `8`."
 msgstr ""
+"För varje vanligt höljes­tillval finns ett motsvarande `cutoff_`-tillval i "
+"synten `:tb303`. För att ändra gränsfrekvensens attacktid kan vi alltså "
+"använda `cutoff_attack:`. Kopiera koden ovan till en tom buffert och kör "
+"den. Du hör ett märkligt ljud som svajar in och ut. Börja nu experimentera. "
+"Ändra tiden för `cutoff_attack:` till `1` och sedan `0.5`. Prova därefter "
+"`8`."
 
 #: A.05-acid-bass.md:144
 msgid ""
@@ -12394,6 +12513,9 @@ msgid ""
 "nto an empty buffer, listen for a while and then start live coding your own ch"
 "anges. See what wild sounds you can make with it! See you next time..."
 msgstr ""
+"Till sist får du ett stycke jag komponerat med idéerna i handledningen. "
+"Kopiera det till en tom buffert, lyssna en stund och börja sedan livekoda "
+"egna ändringar. Se vilka vilda ljud du kan skapa med det. Vi ses nästa gång …"
 
 #: A.05-acid-bass.md:154
 #, no-wrap
@@ -12440,6 +12562,11 @@ msgid ""
 " Pi. However, this article is left here as a memory of what was once possible."
 "*"
 msgstr ""
+"**Varning om föråldrad funktionalitet** *Artikeln skrevs när Minecraft Pi "
+"Edition fortfarande ingick i Raspberry Pi OS och Sonic Pi hade inbyggt stöd "
+"för att styra det med kod. Tyvärr gäller det inte längre, och den Minecraft-"
+"specifika koden (funktionerna `mc_*`) finns inte längre i Sonic Pi. Artikeln "
+"finns kvar som ett minne av vad som en gång var möjligt.*"
 
 #: A.06-minecraft.md:15
 msgid ""
@@ -14717,6 +14844,12 @@ msgid ""
 "der. If that sounds a bit wild to you, don't worry, it will all become clear a"
 "nd you'll soon master a powerful new tool for your live coded sets."
 msgstr ""
+"Redan i avsnitt 3 av den här Sonic Pi-serien såg vi hur man loopar, sträcker "
+"ut och filtrerar ett av tidernas mest berömda trumbreak, Amen Break. I den "
+"här handledningen tar vi det ett steg längre och lär oss skiva upp det, "
+"blanda skivorna och sätta ihop dem igen i en helt ny ordning. Låter det vilt "
+"behöver du inte oroa dig. Snart blir det tydligt och du behärskar ett "
+"kraftfullt nytt verktyg för dina livekodade set."
 
 #: A.12-sample-slicing.md:13
 msgid "Sound as Data"
@@ -15667,6 +15800,11 @@ msgid ""
 "cing will sound totally off. For example, try swapping `:loop_mika` with the `"
 "loop_amen` sample to hear how bad this can sound when the tempos don't align."
 msgstr ""
+"Det låter oss skapa nya rytmiska möjligheter med vilken sampling som helst, "
+"vilket är väldigt roligt. Se dock till att samplingens tempo stämmer med "
+"aktuellt BPM i Sonic Pi, annars låter skivningen helt fel. Byt till exempel "
+"ut `:loop_mika` mot samplingen `loop_amen` och hör hur illa det kan låta när "
+"tempot inte stämmer."
 
 #: A.14-amplitude-modulation.md:176
 msgid "Changing tempo"
@@ -16683,6 +16821,12 @@ msgid ""
 " playback rate of samples. As an added exercise try recording your own sounds "
 "and play around with the rate to see what wild sounds you can make."
 msgstr ""
+"Vi tittar på ett enkelt stycke som kombinerar idéerna. Kopiera det till en "
+"tom Sonic Pi-buffert, starta uppspelningen, lyssna en stund och använd det "
+"sedan som utgångspunkt för ett eget stycke. Det är roligt att ändra "
+"samplingarnas uppspelningshastighet. Som extra övning kan du spela in egna "
+"ljud och experimentera med hastigheten för att höra vilka vilda ljud du kan "
+"skapa."
 
 #: A.17-sample-stretching.md:162
 #, no-wrap
@@ -16951,6 +17095,16 @@ msgid ""
 "ing your own melody and also messing around with the contents of the `:bell` f"
 "unction until you create your own fun sound to play with!"
 msgstr ""
+"Vi kombinerar alla teknikerna för att se om vi kan återskapa ett enkelt "
+"klockljud med additiv syntes. Jag har delat upp exemplet i fyra delar. Först "
+"har vi anslaget, den första delen av klockljudet, med ett kort hölje, till "
+"exempel `release:` kring `0.1`. Sedan kommer den långa klangen där jag "
+"använder sinusvågens rena ljud. Lägg märke till att jag ofta höjer tonen med "
+"ungefär `12` och `24`, antalet halvtoner i en respektive två oktaver. Jag "
+"har också lagt till ett par låga sinusvågor för bas och djup. Till sist "
+"använde jag `define` för att lägga koden i en funktion som kan spela en "
+"melodi. Prova en egen melodi och ändra innehållet i funktionen `:bell` tills "
+"du har ett eget roligt ljud!"
 
 #: A.18-additive-synthesis.md:130
 #, no-wrap
@@ -17273,6 +17427,10 @@ msgid ""
 "o see what fun sounds you can design. If your sound feels too static, remember"
 " you can start modulating the options to create some movement."
 msgstr ""
+"Det här är bara ett grundläggande smakprov på vad du kan göra när du ändrar "
+"ett källjud med filter. Prova de många inbyggda effekterna i Sonic Pi och se "
+"vilka roliga ljud du kan skapa. Om ljudet känns för statiskt kan du modulera "
+"tillvalen och skapa rörelse."
 
 #: A.19-subtractive-synthesis.md:146
 msgid ""
@@ -17841,10 +17999,15 @@ msgid ""
 " You can therefore switch between a Windows and a macOS machine and keep your "
 "shortcuts consistent."
 msgstr ""
+"Det finns tyvärr flera standarder för kortkommandon. macOS och Windows är "
+"två vanliga varianter, medan mer specialiserade redigerare som Emacs "
+"erbjuder andra. Du kan välja mellan stilarna *Mac*, *Windows \\\\| Linux* "
+"och *Emacs Live* via menyn `IO -> Shortcut Mode`. Då kan du växla mellan en "
+"Windows- och en macOS-dator och behålla samma kortkommandon."
 
 #: B.01-Using-Shortcuts.md:31
 msgid "Customising your Shortcuts"
-msgstr ""
+msgstr "Anpassa kortkommandona"
 
 #: B.01-Using-Shortcuts.md:33
 msgid ""
@@ -17856,6 +18019,14 @@ msgid ""
 "ted so you can decide what to do. You can also import and export your custom s"
 "et, which is handy for sharing it or moving it between machines."
 msgstr ""
+"Om inget av de förvalda alternativen passar kan du skapa ett eget. Öppna "
+"`Preferences -> Shortcuts` och välj läget *Custom*. Välj ett förval som "
+"utgångspunkt, dubbelklicka sedan på ett kommando och tryck på den "
+"tangentkombination du vill använda. Sonic Pi registrerar den direkt. Ändrade "
+"bindningar markeras och om en kombination krockar med ett annat kommando "
+"markeras det så att du kan välja hur du vill göra. Du kan också importera "
+"och exportera dina egna kortkommandon för att dela dem eller flytta dem "
+"mellan datorer."
 
 #: B.01-Using-Shortcuts.md:35
 msgid "Control and Meta"
@@ -17870,6 +18041,12 @@ msgid ""
 "onsistency we'll use the term *Meta* - just remember to map that to the approp"
 "riate key on your operating system."
 msgstr ""
+"En viktig del av enhetligheten är namnen på kortkommandona. I Sonic Pi "
+"använder vi namnen *Control* och *Meta* för de två huvudsakliga "
+"kombinationstangenterna. *Control* är densamma på alla plattformar. I Linux "
+"och Windows är *Meta* däremot *Alt*, medan den på Mac är *Command*. För "
+"enhetlighetens skull använder vi termen *Meta*. Kom bara ihåg vilken tangent "
+"den motsvarar i ditt operativsystem."
 
 #: B.01-Using-Shortcuts.md:44
 msgid "Abbreviations"
@@ -17930,6 +18107,11 @@ msgid ""
 "end of the line with `C-k`. Other modes will have their own shortcuts which ca"
 "n be easily discovered in the app menu."
 msgstr ""
+"I läget Emacs Live kan du till exempel gå till radens början med `C-a`, till "
+"radens slut med `C-e`, en rad upp med `C-p`, en rad ner med `C-n`, ett "
+"tecken framåt med `C-f` och ett bakåt med `C-b`. Du kan till och med radera "
+"alla tecken från markören till radens slut med `C-k`. Andra lägen har egna "
+"kortkommandon som du enkelt hittar i programmets meny."
 
 #: B.01-Using-Shortcuts.md:71
 msgid "Tidy Code"
@@ -17972,6 +18154,11 @@ msgid ""
 "O -> Shortcut Mode`, or open `Preferences -> Shortcuts` to view every binding "
 "and build your own. Please see Section B.1 for motivation and background."
 msgstr ""
+"Här är en sammanfattning av de viktigaste kortkommandona i Emacs Live i "
+"Sonic Pi. Lägena för Mac och Windows \\\\| Linux skiljer sig åt. Växla "
+"mellan dem i `IO -> Shortcut Mode` eller öppna `Preferences -> Shortcuts` "
+"för att se alla bindningar och skapa egna. Se avsnitt B.1 för bakgrund och "
+"motivering."
 
 #: B.02-Shortcut-Cheatsheet.md:10
 msgid "Conventions"
@@ -18022,6 +18209,8 @@ msgid ""
 "`S-C-a` means hold the *Shift* key, then the *Control* key, then finally the *"
 "a* key all at the same time, then releasing."
 msgstr ""
+"`S-C-a` betyder att du håller ner *Shift*, sedan *Control* och till sist "
+"*a*, alla samtidigt, och sedan släpper."
 
 #: B.02-Shortcut-Cheatsheet.md:21
 msgid "Main Application Manipulation"
@@ -18121,27 +18310,27 @@ msgstr ""
 
 #: B.02-Shortcut-Cheatsheet.md:48
 msgid "`S-C-a` - Select to beginning of line"
-msgstr ""
+msgstr "`S-C-a` – Markera till radens början"
 
 #: B.02-Shortcut-Cheatsheet.md:49
 msgid "`S-C-e` - Select to end of line"
-msgstr ""
+msgstr "`S-C-e` – Markera till radens slut"
 
 #: B.02-Shortcut-Cheatsheet.md:50
 msgid "`S-C-Left` - Select word to the left"
-msgstr ""
+msgstr "`S-C-Left` – Markera ordet till vänster"
 
 #: B.02-Shortcut-Cheatsheet.md:51
 msgid "`S-C-Right` - Select word to the right"
-msgstr ""
+msgstr "`S-C-Right` – Markera ordet till höger"
 
 #: B.02-Shortcut-Cheatsheet.md:52
 msgid "`S-C-Home` - Select to beginning of buffer"
-msgstr ""
+msgstr "`S-C-Home` – Markera till buffertens början"
 
 #: B.02-Shortcut-Cheatsheet.md:53
 msgid "`S-C-End` - Select to end of buffer"
-msgstr ""
+msgstr "`S-C-End` – Markera till buffertens slut"
 
 #: B.02-Shortcut-Cheatsheet.md:55
 msgid "Text Manipulation"
