@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 14:12+0000\n"
+"PO-Revision-Date: 2026-12-21 14:14+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -9783,6 +9783,8 @@ msgid ""
 "If our program is running on another machine, we need to know its IP address w"
 "hich we use instead of `\"localhost\"`:"
 msgstr ""
+"Om programmet körs på en annan dator behöver vi känna till dess IP-adress "
+"och använda den i stället för `\"localhost\"`:"
 
 #: 12.2-Sending-OSC.md:44
 #, no-wrap
@@ -9790,20 +9792,24 @@ msgid ""
 "use_osc \"192.168.10.23\", 123456\n"
 "osc \"/hello/world\""
 msgstr ""
+"use_osc \"192.168.10.23\", 123456\n"
+"osc \"/hello/world\""
 
 #: 12.2-Sending-OSC.md:49
 msgid ""
 "Now we can send OSC messages to any device reachable to us via our local netwo"
 "rks and even the internet!"
 msgstr ""
+"Nu kan vi skicka OSC-meddelanden till alla enheter vi når via våra lokala "
+"nätverk och till och med internet!"
 
 #: 13-Multichannel-Audio.md:1
 msgid "13 Multichannel Audio"
-msgstr ""
+msgstr "13 Flerkanalsljud"
 
 #: 13-Multichannel-Audio.md:3
 msgid "Multichannel Audio"
-msgstr ""
+msgstr "Flerkanalsljud"
 
 #: 13-Multichannel-Audio.md:5
 msgid ""
@@ -9817,25 +9823,35 @@ msgid ""
 " a look at how we can take advantage of these external sound cards and effortl"
 "essly work with multiple channels of audio in and out of Sonic Pi."
 msgstr ""
+"Hittills har vi när det gäller ljudproduktion tittat på hur vi startar "
+"syntar och förinspelade ljud med funktionerna `play`, `synth` och `sample`. "
+"De har genererat ljud som spelats upp i vårt stereohögtalarsystem. Många "
+"datorer kan dock också ta emot ljud, till exempel via en mikrofon, och "
+"skicka ut ljud till fler än två högtalare. Ofta behövs ett externt ljudkort "
+"för detta, och sådana finns för alla plattformar. I det här avsnittet ser vi "
+"hur vi kan använda externa ljudkort för att enkelt arbeta med flera "
+"ljudkanaler in och ut ur Sonic Pi."
 
 #: 13.1-Sound-In.md:1
 msgid "13.1 Sound In"
-msgstr ""
+msgstr "13.1 Ljudingång"
 
 #: 13.1-Sound-In.md:3
 msgid "Sound In"
-msgstr ""
+msgstr "Ljudingång"
 
 #: 13.1-Sound-In.md:5
 msgid ""
 "One simple (and perhaps familiar) way of accessing sound inputs is using our f"
 "riend `synth` by specifying the `:sound_in` synth:"
 msgstr ""
+"Ett enkelt och kanske välbekant sätt att komma åt ljudingångar är att "
+"använda `synth` och ange synten `:sound_in`:"
 
 #: 13.1-Sound-In.md:7
 #, no-wrap
 msgid "synth :sound_in"
-msgstr ""
+msgstr "synth :sound_in"
 
 #: 13.1-Sound-In.md:11
 msgid ""
@@ -9845,10 +9861,14 @@ msgid ""
 " if you have an external sound card, you can plug any audio input to the first"
 " input."
 msgstr ""
+"Den fungerar som vilken synt som helst, till exempel `synth :dsaw`, med "
+"skillnaden att ljudet hämtas direkt från ljudkortets första ingång. På "
+"bärbara datorer är det vanligtvis den inbyggda mikrofonen. Med ett externt "
+"ljudkort kan du ansluta valfri ljudkälla till den första ingången."
 
 #: 13.1-Sound-In.md:17
 msgid "Increasing the Duration"
-msgstr ""
+msgstr "Förlänga tiden"
 
 #: 13.1-Sound-In.md:19
 msgid ""
@@ -9858,17 +9878,23 @@ msgid ""
 "e following will keep the synth open for 8 beats before closing the connection"
 ":"
 msgstr ""
+"Du kanske märker att synten `:sound_in`, precis som `synth :dsaw`, bara "
+"varar i 1 taktslag eftersom den har en standardkurva. Vill du hålla ingången "
+"öppen längre ändrar du ADSR-kurvans inställningar. Följande håller till "
+"exempel synten öppen i 8 taktslag innan anslutningen stängs:"
 
 #: 13.1-Sound-In.md:22
 #, no-wrap
 msgid "synth :sound_in, sustain: 8"
-msgstr ""
+msgstr "synth :sound_in, sustain: 8"
 
 #: 13.1-Sound-In.md:28
 msgid ""
 "Of course, just like any normal synth, you can easily layer on effects with th"
 "e FX block:"
 msgstr ""
+"Precis som med vanliga syntar kan du enkelt lägga på flera effekter med "
+"effektblock:"
 
 #: 13.1-Sound-In.md:30
 #, no-wrap
@@ -9879,12 +9905,19 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"with_fx :reverb do\n"
+"  with_fx :distortion do\n"
+"    synth :sound_in, sustain: 8\n"
+"  end\n"
+"end"
 
 #: 13.1-Sound-In.md:38
 msgid ""
 "If you have plugged in a guitar to your first input, you should be able to hea"
 "r it with distortion and reverb until the synth terminates as expected."
 msgstr ""
+"Om du har anslutit en gitarr till den första ingången bör du höra den med "
+"distorsion och efterklang tills synten avslutas."
 
 #: 13.1-Sound-In.md:40
 msgid ""
@@ -9893,6 +9926,10 @@ msgid ""
 "will play two `:sound_in` synths at the same time - one through distortion and"
 " one through reverb:"
 msgstr ""
+"Du kan använda synten `:sound_in` så många gånger du vill samtidigt, precis "
+"som vilken annan synt som helst. Följande spelar till exempel två "
+"`:sound_in`-syntar samtidigt, den ena genom distorsion och den andra genom "
+"efterklang:"
 
 #: 13.1-Sound-In.md:42
 #, no-wrap
@@ -9904,10 +9941,16 @@ msgid ""
 "  synth :sound_in, sustain: 8\n"
 "end"
 msgstr ""
+"with_fx :distortion do\n"
+"  synth :sound_in, sustain: 8\n"
+"end\n"
+"with_fx :reverb do  \n"
+"  synth :sound_in, sustain: 8\n"
+"end"
 
 #: 13.1-Sound-In.md:52
 msgid "Multiple Inputs"
-msgstr ""
+msgstr "Flera ingångar"
 
 #: 13.1-Sound-In.md:54
 msgid ""
@@ -9917,6 +9960,11 @@ msgid ""
 ", you can treat the first two as a stereo stream and add distortion and the th"
 "ird as a mono stream and add reverb with the following code:"
 msgstr ""
+"Du kan välja vilken ljudingång du vill spela med tillvalet `input:`. Du kan "
+"också ange en stereoingång, alltså två ingångar i följd, med synten "
+"`:sound_in_stereo`. Om ljudkortet har minst tre ingångar kan du till exempel "
+"behandla de två första som en stereoström med distorsion och den tredje som "
+"en monoström med efterklang med följande kod:"
 
 #: 13.1-Sound-In.md:61
 #, no-wrap
@@ -9928,10 +9976,16 @@ msgid ""
 "  synth :sound_in, sustain: 8, input: 3\n"
 "end"
 msgstr ""
+"with_fx :distortion do\n"
+"  synth :sound_in_stereo, sustain: 8, input: 1\n"
+"end\n"
+"with_fx :reverb do  \n"
+"  synth :sound_in, sustain: 8, input: 3\n"
+"end"
 
 #: 13.1-Sound-In.md:72
 msgid "Potential Issues"
-msgstr ""
+msgstr "Möjliga problem"
 
 #: 13.1-Sound-In.md:74
 msgid ""
@@ -9944,14 +9998,20 @@ msgid ""
 "lem of manipulating a (potentially) infinite stream of live audio input: `live"
 "_audio`."
 msgstr ""
+"Tekniken är användbar men har ett par begränsningar. Den fungerar bara under "
+"en viss tid eftersom den har en ADSR-kurva, och det går inte att byta "
+"effekter när synten väl har startat. Båda möjligheterna behövs ofta när man "
+"arbetar med externa ljudflöden från mikrofoner, gitarrer och externa syntar. "
+"Vi tittar därför på Sonic Pis lösning för att bearbeta en potentiellt "
+"oändlig ström av inkommande live-ljud, `live_audio`."
 
 #: 13.2-Live-Audio.md:1
 msgid "13.2 Live Audio"
-msgstr ""
+msgstr "13.2 Live-ljud"
 
 #: 13.2-Live-Audio.md:3
 msgid "Live Audio"
-msgstr ""
+msgstr "Live-ljud"
 
 #: 13.2-Live-Audio.md:5
 msgid ""
@@ -9961,10 +10021,14 @@ msgid ""
 " instrument (such as a voice or guitar). By far the best approach to working w"
 "ith a single continuous stream of audio is to use `live_audio`."
 msgstr ""
+"Synten `:sound_in` från förra avsnittet är ett flexibelt och välbekant sätt "
+"att arbeta med inkommande ljud. Som vi såg har den dock några problem när vi "
+"använder en enda ljudingång som ett instrument, till exempel en röst eller "
+"gitarr. För en enda kontinuerlig ljudström är `live_audio` klart bäst."
 
 #: 13.2-Live-Audio.md:12
 msgid "A Named Audio Input"
-msgstr ""
+msgstr "En namngiven ljudingång"
 
 #: 13.2-Live-Audio.md:14
 msgid ""
@@ -9973,11 +10037,15 @@ msgid ""
 "`live_audio` stream with that name may exist at any one time. Let's take a loo"
 "k:"
 msgstr ""
+"`live_audio` delar ett par grundläggande egenskaper med `live_loop`, därav "
+"det liknande namnet. För det första måste den ha ett unikt namn och för det "
+"andra får bara en `live_audio`-ström med det namnet finnas åt gången. Vi "
+"tittar:"
 
 #: 13.2-Live-Audio.md:19 13.2-Live-Audio.md:92
 #, no-wrap
 msgid "live_audio :foo"
-msgstr ""
+msgstr "live_audio :foo"
 
 #: 13.2-Live-Audio.md:23
 msgid ""
@@ -9985,6 +10053,9 @@ msgid ""
 "ferences: it runs forever (until you explicitly stop it) and you can *move* it"
 " to new FX contexts dynamically."
 msgstr ""
+"Koden fungerar ungefär som `synth :sound_in` med några viktiga skillnader. "
+"Den körs för evigt tills du uttryckligen stoppar den, och du kan dynamiskt "
+"*flytta* den till nya effektkontexter."
 
 #: 13.2-Live-Audio.md:28
 msgid "Working with FX"
