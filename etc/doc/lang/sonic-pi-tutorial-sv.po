@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 15:41+0000\n"
+"PO-Revision-Date: 2026-12-21 15:44+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -1582,7 +1582,7 @@ msgstr ""
 
 #: 02.4-Durations-with-Envelopes.md:79
 msgid "![release envelope](../../../etc/doc/images/tutorial/env-release.png)"
-msgstr ""
+msgstr "![Avklingningshölje](../../../etc/doc/images/tutorial/env-release.png)"
 
 #: 02.4-Durations-with-Envelopes.md:81
 msgid ""
@@ -1592,6 +1592,11 @@ msgid ""
 "ht line down to zero taking the amount of time specified by `release:`. *Longe"
 "r release times produce longer synth fade outs.*"
 msgstr ""
+"Den lodräta linjen längst till vänster i diagrammet visar att ljudet börjar "
+"vid amplituden 0 men genast går upp till full amplitud. Det är attackfasen "
+"som vi ska titta på härnäst. Från full amplitud går ljudet sedan i en rak "
+"linje ner till noll under den tid som anges av `release:`. *Längre "
+"avklingningstider ger längre uttoning av synten.*"
 
 #: 02.4-Durations-with-Envelopes.md:88
 msgid ""
@@ -1652,6 +1657,8 @@ msgid ""
 "![attack release envelope](../../../etc/doc/images/tutorial/env-attack-release"
 ".png)"
 msgstr ""
+"![Attack- och avklingningshölje](../../../etc/doc/images/tutorial/env-attack-"
+"release.png)"
 
 #: 02.4-Durations-with-Envelopes.md:116
 msgid ""
@@ -1669,6 +1676,8 @@ msgid ""
 "![long attack short release envelope](../../../etc/doc/images/tutorial/env-lon"
 "g-attack-short-release.png)"
 msgstr ""
+"![Lång attack och kort avklingning](../../../etc/doc/images/tutorial/env-"
+"long-attack-short-release.png)"
 
 #: 02.4-Durations-with-Envelopes.md:125
 msgid ""
@@ -1688,6 +1697,8 @@ msgid ""
 "![short attack short release envelope](../../../etc/doc/images/tutorial/env-sh"
 "ort-attack-short-release.png)"
 msgstr ""
+"![Kort attack och kort avklingning](../../../etc/doc/images/tutorial/env-"
+"short-attack-short-release.png)"
 
 #: 02.4-Durations-with-Envelopes.md:134
 msgid "Sustain Phase"
@@ -1713,6 +1724,7 @@ msgid ""
 "![ASR envelope](../../../etc/doc/images/tutorial/env-attack-sustain-release.pn"
 "g)"
 msgstr ""
+"![ASR-hölje](../../../etc/doc/images/tutorial/env-attack-sustain-release.png)"
 
 #: 02.4-Durations-with-Envelopes.md:147
 msgid ""
@@ -1792,7 +1804,7 @@ msgstr ""
 
 #: 02.4-Durations-with-Envelopes.md:181
 msgid "![ASR envelope](../../../etc/doc/images/tutorial/env-decay-level.png)"
-msgstr ""
+msgstr "![ASR-hölje](../../../etc/doc/images/tutorial/env-decay-level.png)"
 
 #: 02.4-Durations-with-Envelopes.md:183
 msgid ""
@@ -1811,7 +1823,7 @@ msgstr ""
 
 #: 02.4-Durations-with-Envelopes.md:189
 msgid "![ASR envelope](../../../etc/doc/images/tutorial/env-decay-level-2.png)"
-msgstr ""
+msgstr "![ASR-hölje](../../../etc/doc/images/tutorial/env-decay-level-2.png)"
 
 #: 02.4-Durations-with-Envelopes.md:191
 msgid "ADSR Envelopes"
@@ -2312,7 +2324,7 @@ msgstr ""
 
 #: 03.3-Stretching-Samples.md:103
 msgid "![sample graph](../../../etc/doc/images/tutorial/sample.png)"
-msgstr ""
+msgstr "![Samplingsdiagram](../../../etc/doc/images/tutorial/sample.png)"
 
 #: 03.3-Stretching-Samples.md:105
 msgid ""
@@ -7445,6 +7457,8 @@ msgstr "`.shuffle` – skapar en omblandad version av ringen"
 #: 08.5-Ring-Chains.md:71
 msgid "`.pick` - returns a ring with the results of calling `.choose` once"
 msgstr ""
+"`.pick` – returnerar en ring med resultaten av ett anrop till `.choose` per "
+"element"
 
 #: 08.5-Ring-Chains.md:72
 msgid "`.pick(3)` - returns a ring with the results of calling `.choose` 3 times"
@@ -9710,6 +9724,13 @@ msgid ""
 "and synchronising `live_loops` - see sections 5.7 and 10.2 to recap how this w"
 "orks."
 msgstr ""
+"När Sonic Pi startas lyssnar det som standard på port 4560 efter inkommande "
+"OSC-meddelanden från program på samma dator. Du kan alltså skicka ett OSC-"
+"meddelande till Sonic Pi utan någon konfiguration. Det visas i cue-loggen "
+"precis som inkommande MIDI-meddelanden. Inkommande OSC-meddelanden läggs "
+"också automatiskt till i Time State, så du kan använda `get` och `sync` för "
+"att arbeta med informationen, precis som med MIDI och vid synkronisering av "
+"`live_loops`. Se avsnitt 5.7 och 10.2 för en genomgång."
 
 #: 12.1-Receiving-OSC.md:15
 msgid "A Basic OSC Listener"
@@ -9760,6 +9781,10 @@ msgid ""
 "sender = udp_client.SimpleUDPClient('127.0.0.1', 4560)\n"
 "sender.send_message('/trigger/prophet', [70, 100, 8])"
 msgstr ""
+"from pythonosc import osc_message_builder\n"
+"from pythonosc import udp_client\n"
+"sender = udp_client.SimpleUDPClient('127.0.0.1', 4560)\n"
+"sender.send_message('/trigger/prophet', [70, 100, 8])"
 
 #: 12.1-Receiving-OSC.md:50
 msgid ""
@@ -9774,6 +9799,9 @@ msgid ""
 "(def c (osc-client \"127.0.0.1\" 4560))\n"
 "(osc-send c \"/trigger/prophet\" 70 100 8)"
 msgstr ""
+"(use 'overtone.core)\n"
+"(def c (osc-client \"127.0.0.1\" 4560))\n"
+"(osc-send c \"/trigger/prophet\" 70 100 8)"
 
 #: 12.1-Receiving-OSC.md:58
 msgid "Receiving from External Machines"
@@ -9832,6 +9860,8 @@ msgid ""
 "use_osc \"localhost\", 4560\n"
 "osc \"/hello/world\""
 msgstr ""
+"use_osc \"localhost\", 4560\n"
+"osc \"/hello/world\""
 
 #: 12.2-Sending-OSC.md:15
 msgid ""
@@ -12237,6 +12267,8 @@ msgid ""
 "![TB-303 Design](../../../etc/doc/images/tutorial/articles/A.05-acid-bass/tb30"
 "3-design.png)"
 msgstr ""
+"![TB-303-design](../../../etc/doc/images/tutorial/articles/A.05-acid-bass/"
+"tb303-design.png)"
 
 #: A.05-acid-bass.md:115
 msgid ""
@@ -12401,6 +12433,8 @@ msgid ""
 "![Screen 0](../../../etc/doc/images/tutorial/articles/A.06-minecraft/Musical-M"
 "inecraft-0-small.png)"
 msgstr ""
+"![Skärm 0](../../../etc/doc/images/tutorial/articles/A.06-minecraft/Musical-"
+"Minecraft-0-small.png)"
 
 #: A.06-minecraft.md:46
 msgid "Sonic Teleporter"
@@ -12508,6 +12542,8 @@ msgid ""
 "![Screen 1](../../../etc/doc/images/tutorial/articles/A.06-minecraft/Musical-M"
 "inecraft-1-small.png)"
 msgstr ""
+"![Skärm 1](../../../etc/doc/images/tutorial/articles/A.06-minecraft/Musical-"
+"Minecraft-1-small.png)"
 
 #: A.06-minecraft.md:96
 msgid "Magic Blocks"
@@ -12651,6 +12687,8 @@ msgid ""
 "![Screen 2](../../../etc/doc/images/tutorial/articles/A.06-minecraft/Musical-M"
 "inecraft-2-small.png)"
 msgstr ""
+"![Skärm 2](../../../etc/doc/images/tutorial/articles/A.06-minecraft/Musical-"
+"Minecraft-2-small.png)"
 
 #: A.06-minecraft.md:168
 msgid ""
@@ -12782,6 +12820,8 @@ msgid ""
 "![Habanera Riff](../../../etc/doc/images/tutorial/articles/A.07-bizet/habanera"
 ".png)"
 msgstr ""
+"![Habanerariff](../../../etc/doc/images/tutorial/articles/A.07-bizet/"
+"habanera.png)"
 
 #: A.07-bizet.md:31
 msgid ""
@@ -12825,6 +12865,7 @@ msgstr ""
 #: A.07-bizet.md:49
 msgid "![Notes](../../../etc/doc/images/tutorial/articles/A.07-bizet/notes.png)"
 msgstr ""
+"![Noter](../../../etc/doc/images/tutorial/articles/A.07-bizet/notes.png)"
 
 #: A.07-bizet.md:51
 msgid "Rests"
@@ -12897,6 +12938,8 @@ msgid ""
 "![Habanera Riff 2](../../../etc/doc/images/tutorial/articles/A.07-bizet/habane"
 "ra2.png)"
 msgstr ""
+"![Habanerariff 2](../../../etc/doc/images/tutorial/articles/A.07-bizet/"
+"habanera2.png)"
 
 #: A.07-bizet.md:85
 msgid "Re-coding the Habanera"
@@ -13068,6 +13111,8 @@ msgid ""
 "![Screen 0](../../../etc/doc/images/tutorial/articles/A.08-minecraft-vj/minecr"
 "aft-vj-0-small.png)"
 msgstr ""
+"![Skärm 0](../../../etc/doc/images/tutorial/articles/A.08-minecraft-vj/"
+"minecraft-vj-0-small.png)"
 
 #: A.08-minecraft-vj.md:17
 msgid ""
@@ -13351,6 +13396,8 @@ msgid ""
 "![Screensman 1](../../../etc/doc/images/tutorial/articles/A.08-minecraft-vj/mi"
 "necraft-vj-1-small.png)"
 msgstr ""
+"![Skärm 1](../../../etc/doc/images/tutorial/articles/A.08-minecraft-vj/"
+"minecraft-vj-1-small.png)"
 
 #: A.08-minecraft-vj.md:143
 msgid ""
@@ -14726,6 +14773,8 @@ msgid ""
 "![Amen Slices](../../../etc/doc/images/tutorial/articles/A.12-sample-slicing/a"
 "men_slice.png)"
 msgstr ""
+"![Amen-skivor](../../../etc/doc/images/tutorial/articles/A.12-sample-slicing/"
+"amen_slice.png)"
 
 #: A.12-sample-slicing.md:88
 msgid ""
@@ -15307,6 +15356,8 @@ msgid ""
 "![Phase Durations](../../../etc/doc/images/tutorial/articles/A.14-amplitude-mo"
 "dulation/slicer_phase_durations.png)"
 msgstr ""
+"![Faslängder](../../../etc/doc/images/tutorial/articles/A.14-amplitude-"
+"modulation/slicer_phase_durations.png)"
 
 #: A.14-amplitude-modulation.md:58
 msgid ""
@@ -15390,6 +15441,8 @@ msgid ""
 "![Phase Durations](../../../etc/doc/images/tutorial/articles/A.14-amplitude-mo"
 "dulation/slicer_control_waves.png)"
 msgstr ""
+"![Faslängder](../../../etc/doc/images/tutorial/articles/A.14-amplitude-"
+"modulation/slicer_control_waves.png)"
 
 #: A.14-amplitude-modulation.md:100
 msgid "Setting your levels"
@@ -17352,6 +17405,9 @@ msgid ""
 "f the instruments as part of Convo at the Royal Albert Hall. Photo credit: Pet"
 "e Jones."
 msgstr ""
+"![Sonic Pi i Royal Albert Hall](../../../etc/doc/images/tutorial/articles/"
+"A.20-creative-coding-in-the-classroom/convo-small.png) Sonic Pi användes som "
+"ett av instrumenten i Convo i Royal Albert Hall. Foto: Pete Jones."
 
 #: A.20-creative-coding-in-the-classroom.md:83
 msgid "Live coding in the classroom"
