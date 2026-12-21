@@ -48,7 +48,7 @@ module SonicPi
                   :reset_to,
                   :spawn_line,  # the line it was started from: its own when its fiber holds no frame of the program's (a sample's loading thread)
                   :group,       # the group its run belongs to (a card's, a buffer's): a thread is born into its parent's, and a live loop follows the run that redefines it
-                  :out,         # the host's stereo output its sound leaves by, counted from 1 (the main pair): a live loop's out:, and a thread is born into its parent's
+                  :out,         # the host's stereo output its sound leaves by, named by its left channel (1 the main pair, 3 the next): a live loop's out:, and a thread is born into its parent's
                   :out_root,    # the thread whose out: that is (a live loop's), or nil: its sound leaves from there, past any with_fx around it (Scheduler#sink_of)
                   :out_moved,   # its out: changed as it was redefined, and its fx has not been handed over yet (Scheduler#loop_out)
                   :code_job     # the run whose code it runs, as its file is that code's: its own run's, or in a live loop the run that last defined it (Language#live_loop); what it records names that run, with that code's line
@@ -2094,8 +2094,8 @@ module SonicPi
 
     # ── out: (a live loop's) ──────────────────────────────────────────────
     #
-    # The host's stereo outputs, counted from 1 as a DAW counts its plugin's: 1 the main pair, 2 the engine's
-    # channels 3 and 4. Each one in use has a sonic-pi-mixer of its own after the studio's, so a loop sounds the same
+    # The host's stereo outputs, each named by the left of its two channels, as a DAW lists a plugin's (1/2, 3/4,
+    # 5/6) and as sound_out_stereo's output: has them: 1 the main pair, 3 the engine's channels 3 and 4. Each one in use has a sonic-pi-mixer of its own after the studio's, so a loop sounds the same
     # on whichever it leaves by: the limiter, the filters, Volume and Drive, and what set_mixer_control! sets, which
     # reach every one. Only the limiter's scope is the main pair's alone. A run has a basic_mixer into each it has
     # sounded on, at the 0.3 it has into the main pair's, and a Stop fades them all. A mixer is made at an output's
@@ -2106,7 +2106,7 @@ module SonicPi
       @outputs = channels.to_i.clamp(2, MIXER_BUS)
     end
 
-    def output?(n) = n * 2 <= @outputs
+    def output?(n) = n + 1 <= @outputs
 
     # A live loop's out: as it is defined (Language#live_loop): nil leaves it where its parent's sound goes.
     def loop_out(loop, n)
@@ -2162,7 +2162,7 @@ module SonicPi
       bus = @next_bus
       @next_bus += 2
       node = next_node_id
-      opts = { "in_bus" => bus, "out_bus" => (n - 1) * 2, "pre_limiter_scope_num" => -1 }
+      opts = { "in_bus" => bus, "out_bus" => n - 1, "pre_limiter_scope_num" => -1 }
       opts.update(@mixer_opts)
       opts["amp"] = @volume.to_f
       opts["pre_amp"] = @drive.to_f

@@ -1124,7 +1124,7 @@ fn held_loop(out: &str) -> String {
 fn a_live_loops_out_plays_on_that_pair_alone_as_loud_as_on_the_main_pair() {
     let main = outputs_after(&held_loop(""));
     assert_eq!(sounding(&main), [1, 2]);
-    let second = outputs_after(&held_loop(", out: 2"));
+    let second = outputs_after(&held_loop(", out: 3"));
     assert_eq!(sounding(&second), [3, 4]);
     assert_tone(&second[2], 440.0, "output 3");
     // the same mixers on the way out: a run's 0.3 and the studio's limiter
@@ -1134,13 +1134,13 @@ fn a_live_loops_out_plays_on_that_pair_alone_as_loud_as_on_the_main_pair() {
 
 #[test]
 fn a_live_loops_out_reaches_the_last_pair() {
-    let outputs = outputs_after(&held_loop(", out: 16"));
+    let outputs = outputs_after(&held_loop(", out: 31"));
     assert_eq!(sounding(&outputs), [31, 32]);
 }
 
 #[test]
 fn an_out_past_the_last_pair_plays_on_the_main_pair() {
-    let outputs = outputs_after(&held_loop(", out: 17"));
+    let outputs = outputs_after(&held_loop(", out: 33"));
     assert_eq!(sounding(&outputs), [1, 2]);
 }
 

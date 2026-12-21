@@ -375,12 +375,13 @@ module SonicPi
       delay = args_h[:delay]
       raise ArgumentError, "live_loop's delay: opt must be a number, got #{delay.inspect}" if delay && !delay.is_a?(Numeric)
       auto_cue = args_h.key?(:auto_cue) ? args_h[:auto_cue] : true
-      # out: the host's stereo output the loop's sound leaves by, counted from 1 (Scheduler#loop_out). One the host
+      # out: the host's stereo output the loop's sound leaves by, named by its left channel: 1, 3, 5 (Scheduler#loop_out). One the host
       # does not have is the main pair, so a piece written for a DAW's outputs plays anywhere.
       out = args_h[:out]
       raise ArgumentError, "live_loop's out: opt must be a whole number from 1, got #{out.inspect}" unless out.nil? || (out.is_a?(Integer) && out >= 1)
+      raise ArgumentError, "live_loop's out: opt is the left channel of a pair of outputs (1, 3, 5, ...), got #{out}. Did you mean #{out - 1} or #{out + 1}?" if out && out.even?
       if out && !@sched.output?(out)
-        __log("live_loop #{name.inspect}: there is no output #{out} here, so out: #{out} plays on the main output")
+        __log("live_loop #{name.inspect}: there is no output #{out}/#{out + 1} here, so out: #{out} plays on the main output")
         out = 1
       end
       # its header and its end lit each time round, as native's: the lines as this Run has them, so a redefinition

@@ -813,8 +813,8 @@ test("sp_trace of a 1048576-byte program gives a trace with ArgumentError as its
 });
 
 // ── out: on a live loop ──────────────────────────────────────────────────────────────────────────────────────────
-// A live loop's out: sends its sound to one of the host's stereo outputs, counted from 1 as a DAW counts them: out: 1
-// is the main pair, out: 2 the next (the engine's channels 3 and 4). Each output in use has the whole of the studio's
+// A live loop's out: sends its sound to one of the host's stereo outputs, named by the left of its two channels as a
+// DAW lists a plugin's (1/2, 3/4, 5/6): out: 1 is the main pair, out: 3 the engine's channels 3 and 4. Each output in use has the whole of the studio's
 // mixer to itself (the limiter, the filters, Volume and Drive), and each run its own 0.3 into it, which a Stop fades:
 // a loop moved from one output to another sounds the same on it. Where the host has no such output (a browser's
 // two channels) the loop plays on the main pair, and the log says so once.
@@ -830,7 +830,7 @@ const leaves = (sent) => {
   assert.ok(news(sent, "sonic-pi-beep").every((b) => b.args.out_bus === scope.args.in_bus), "the loop's notes play into its scope");
   return scope.args.out_bus;
 };
-const OUT_LOOP = "live_loop :a, out: 2 do\n  play 60, release: 0.2\n  sleep 1\nend\n";
+const OUT_LOOP = "live_loop :a, out: 3 do\n  play 60, release: 0.2\n  sleep 1\nend\n";
 
 test("a live loop's out: plays through that output's own mixer, at a run's 0.3", { skip, timeout: 10000 }, async () => {
   const { core, sent } = await session(slowLoader(OUT_DEFS));
@@ -850,7 +850,7 @@ test("a live loop's out: plays through that output's own mixer, at a run's 0.3",
 test("out: 1 is the main pair: nothing is made for it", { skip, timeout: 10000 }, async () => {
   const { core, sent } = await session(slowLoader(OUT_DEFS));
   core.setOutputs(4);
-  await core.run(OUT_LOOP.replace("out: 2", "out: 1"));
+  await core.run(OUT_LOOP.replace("out: 3", "out: 1"));
   assert.equal(news(sent, "sonic-pi-mixer").length, 1);
   const runs = news(sent, "sonic-pi-basic_mixer");
   assert.equal(runs.length, 1);
@@ -869,7 +869,7 @@ test("an out: the host does not have plays on the main pair, and the log says so
   assert.ok(news(sent, "sonic-pi-beep").length >= 2, "the loop went round");
   assert.equal(leaves(sent), runs[0].args.in_bus, "on the main pair");
   assert.deepEqual(records.filter((r) => r.kind === "error"), []);
-  const said = records.filter((r) => /out: 2/.test(JSON.stringify(r)));
+  const said = records.filter((r) => /out: 3/.test(JSON.stringify(r)));
   assert.equal(said.length, 1, `one line in the log for it, not one each time round: ${JSON.stringify(said)}`);
   core.stop();
 });
@@ -896,7 +896,7 @@ test("a Stop fades a run's sound on every output, and Volume reaches every outpu
 test("a loop redefined with another out: crosses over to that output", { skip, timeout: 10000 }, async () => {
   const { core, sent } = await session(slowLoader(OUT_DEFS));
   core.setOutputs(4);
-  await core.run(OUT_LOOP.replace(", out: 2", ""));
+  await core.run(OUT_LOOP.replace(", out: 3", ""));
   assert.equal(news(sent, "sonic-pi-mixer").length, 1, "on the main pair to begin with");
   const mark = sent.length;
   await core.run(OUT_LOOP);
@@ -937,10 +937,22 @@ test("what set_mixer_control! sets reaches every output's mixer, one made later 
   core.stop();
 });
 
+test("an out: that is the right channel of a pair is an error naming the pairs either side", { skip, timeout: 10000 }, async () => {
+  const records = [];
+  const { core, sent } = await session(slowLoader(OUT_DEFS), records);
+  core.setOutputs(6);
+  await core.run(OUT_LOOP.replace("out: 3", "out: 4"));
+  const errors = records.filter((r) => r.kind === "error");
+  assert.equal(errors.length, 1);
+  assert.match(JSON.stringify(errors[0]), /out: opt is the left channel of a pair of outputs \(1, 3, 5, \.\.\.\), got 4\. Did you mean 3 or 5\?/);
+  assert.equal(news(sent, "sonic-pi-beep").length, 0, "and the loop does not start");
+  core.stop();
+});
+
 test("an out: that is no whole number from 1 is an error naming it", { skip, timeout: 10000 }, async () => {
   const records = [];
   const { core } = await session(slowLoader(OUT_DEFS), records);
-  await core.run(OUT_LOOP.replace("out: 2", "out: 0"));
+  await core.run(OUT_LOOP.replace("out: 3", "out: 0"));
   const errors = records.filter((r) => r.kind === "error");
   assert.equal(errors.length, 1);
   assert.match(JSON.stringify(errors[0]), /out: opt must be a whole number from 1, got 0/);
