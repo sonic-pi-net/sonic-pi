@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 13:33+0000\n"
+"PO-Revision-Date: 2026-12-21 13:35+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -2906,58 +2906,59 @@ msgstr ""
 
 #: 03.7-Sample-Packs.md:17
 msgid "For example, say you have the following folder on your machine:"
-msgstr ""
+msgstr "Anta till exempel att du har följande mapp på datorn:"
 
 #: 03.7-Sample-Packs.md:19
 #, no-wrap
 msgid "/path/to/my/samples/"
-msgstr ""
+msgstr "/path/to/my/samples/"
 
 #: 03.7-Sample-Packs.md:23
 msgid "When we look inside that folder we find the following samples:"
-msgstr ""
+msgstr "I mappen hittar vi följande samplingar:"
 
 #: 03.7-Sample-Packs.md:25 03.7-Sample-Packs.md:86
 msgid "`100_A#_melody1.wav`"
-msgstr ""
+msgstr "`100_A#_melody1.wav`"
 
 #: 03.7-Sample-Packs.md:26 03.7-Sample-Packs.md:87
 msgid "`100_A#_melody2.wav`"
-msgstr ""
+msgstr "`100_A#_melody2.wav`"
 
 #: 03.7-Sample-Packs.md:27 03.7-Sample-Packs.md:88
 msgid "`100_A#_melody3.wav`"
-msgstr ""
+msgstr "`100_A#_melody3.wav`"
 
 #: 03.7-Sample-Packs.md:28 03.7-Sample-Packs.md:89
 msgid "`120_A#_melody4.wav`"
-msgstr ""
+msgstr "`120_A#_melody4.wav`"
 
 #: 03.7-Sample-Packs.md:29 03.7-Sample-Packs.md:90
 msgid "`120_Bb_guit1.wav`"
-msgstr ""
+msgstr "`120_Bb_guit1.wav`"
 
 #: 03.7-Sample-Packs.md:30 03.7-Sample-Packs.md:91
 msgid "`120_Bb_piano1.wav`"
-msgstr ""
+msgstr "`120_Bb_piano1.wav`"
 
 #: 03.7-Sample-Packs.md:32
 msgid "Typically in order to play the piano sample we can use the full path:"
-msgstr ""
+msgstr "För att spela pianots sampling kan vi använda hela sökvägen:"
 
 #: 03.7-Sample-Packs.md:34
 #, no-wrap
 msgid "sample \"/path/to/my/samples/120_Bb_piano1.wav\""
-msgstr ""
+msgstr "sample \"/path/to/my/samples/120_Bb_piano1.wav\""
 
 #: 03.7-Sample-Packs.md:38
 msgid "If we want to then play the guitar sample we can use its full path too:"
 msgstr ""
+"Vill vi sedan spela gitarrens sampling kan vi också använda hela dess sökväg:"
 
 #: 03.7-Sample-Packs.md:40
 #, no-wrap
 msgid "sample \"/path/to/my/samples/120_Bb_guit.wav\""
-msgstr ""
+msgstr "sample \"/path/to/my/samples/120_Bb_guit.wav\""
 
 #: 03.7-Sample-Packs.md:44
 msgid ""
@@ -2965,25 +2966,31 @@ msgid ""
 "samples within our directory. What if we just want to listen to each sample in"
 " turn quickly?"
 msgstr ""
+"Men för båda anropen till sample måste vi *känna till* samplingarnas namn i "
+"mappen. Tänk om vi bara snabbt vill lyssna på varje sampling i tur och "
+"ordning?"
 
 #: 03.7-Sample-Packs.md:48
 msgid "Indexing Sample Packs"
-msgstr ""
+msgstr "Indexera samplingspaket"
 
 #: 03.7-Sample-Packs.md:50
 msgid ""
 "If we want to play the first sample in a directory we just need to pass the di"
 "rectory's name to `sample` and the index `0` as follows:"
 msgstr ""
+"För att spela den första samplingen i en katalog behöver vi bara ange "
+"katalogens namn till `sample` och indexet `0` så här:"
 
 #: 03.7-Sample-Packs.md:53
 #, no-wrap
 msgid "sample \"/path/to/my/samples/\", 0"
-msgstr ""
+msgstr "sample \"/path/to/my/samples/\", 0"
 
 #: 03.7-Sample-Packs.md:57
 msgid "We can even make a shortcut to our directory path using a variable:"
 msgstr ""
+"Vi kan till och med göra en genväg till katalogens sökväg med en variabel:"
 
 #: 03.7-Sample-Packs.md:59
 #, no-wrap
@@ -2991,12 +2998,16 @@ msgid ""
 "samps = \"/path/to/my/samples/\"\n"
 "sample samps, 0"
 msgstr ""
+"samps = \"/path/to/my/samples/\"\n"
+"sample samps, 0"
 
 #: 03.7-Sample-Packs.md:64
 msgid ""
 "Now, if we want to play the second sample in our directory, we just need to ad"
 "d 1 to our index:"
 msgstr ""
+"Om vi nu vill spela den andra samplingen i katalogen behöver vi bara lägga "
+"till 1 på indexet:"
 
 #: 03.7-Sample-Packs.md:67
 #, no-wrap
@@ -3004,6 +3015,8 @@ msgid ""
 "samps = \"/path/to/my/samples/\"\n"
 "sample samps, 1"
 msgstr ""
+"samps = \"/path/to/my/samples/\"\n"
+"sample samps, 1"
 
 #: 03.7-Sample-Packs.md:72
 msgid ""
@@ -3013,10 +3026,15 @@ msgid ""
 " round just like Rings. Therefore, whatever number we use we're guaranteed to "
 "get one of the samples in that directory."
 msgstr ""
+"Vi behöver alltså inte längre känna till samplingarnas namn i katalogen. Det "
+"räcker att känna till själva katalogen eller ha en genväg till den. Om "
+"indexet är större än antalet samplingar börjar det helt enkelt om från "
+"början, precis som för ringar. Därför får vi alltid någon av samplingarna i "
+"katalogen, oavsett vilket index vi använder."
 
 #: 03.7-Sample-Packs.md:79
 msgid "Filtering Sample Packs"
-msgstr ""
+msgstr "Filtrera samplingspaket"
 
 #: 03.7-Sample-Packs.md:81
 msgid ""
@@ -3024,6 +3042,9 @@ msgid ""
 "ise our samples. Luckily many sample packs add useful information in the filen"
 "ames. Let's take another look at the sample file names in our directory:"
 msgstr ""
+"Ofta räcker indexering, men ibland behöver vi bättre möjligheter att sortera "
+"och ordna samplingarna. Som tur är lägger många samplingspaket in användbar "
+"information i filnamnen. Vi tittar på filnamnen i vår katalog igen:"
 
 #: 03.7-Sample-Packs.md:93
 msgid ""
@@ -3035,6 +3056,12 @@ msgid ""
 "r code. For example, we know we can only play the piano sample with code that'"
 "s in 120 BPM and in the key of Bb."
 msgstr ""
+"I filnamnen finns en hel del information. Först har vi samplingens tempo i "
+"slag per minut (BPM). Pianots sampling har alltså 120 BPM och de tre första "
+"melodierna 100 BPM. Namnen innehåller också tonarten. Gitarrens sampling går "
+"i Bess och melodierna i Aiss. Det är användbart när vi vill blanda "
+"samplingarna med vår övriga kod. Vi vet till exempel att vi bara kan spela "
+"pianots sampling med kod som har 120 BPM och går i Bess."
 
 #: 03.7-Sample-Packs.md:102
 msgid ""
@@ -3043,6 +3070,10 @@ msgid ""
 "working at 120 BPM, we can filter down to all the samples that contain the str"
 "ing `\"120\"` with the following:"
 msgstr ""
+"Vi kan använda den här namngivningen av samplingsuppsättningarna i koden för "
+"att filtrera fram dem vi vill ha. Om vi arbetar i 120 BPM kan vi till "
+"exempel filtrera fram alla samplingar som innehåller strängen `\"120\"` så "
+"här:"
 
 #: 03.7-Sample-Packs.md:107
 #, no-wrap
@@ -3050,12 +3081,16 @@ msgid ""
 "samps = \"/path/to/my/samples/\"\n"
 "sample samps, \"120\""
 msgstr ""
+"samps = \"/path/to/my/samples/\"\n"
+"sample samps, \"120\""
 
 #: 03.7-Sample-Packs.md:112
 msgid ""
 "This will play us the first match. If we want the second match we just need to"
 " use the index:"
 msgstr ""
+"Det spelar den första träffen. Vill vi ha den andra behöver vi bara ange "
+"indexet:"
 
 #: 03.7-Sample-Packs.md:115
 #, no-wrap
@@ -3063,6 +3098,8 @@ msgid ""
 "samps = \"/path/to/my/samples/\"\n"
 "sample samps, \"120\", 1"
 msgstr ""
+"samps = \"/path/to/my/samples/\"\n"
+"sample samps, \"120\", 1"
 
 #: 03.7-Sample-Packs.md:120
 msgid ""
@@ -3077,10 +3114,14 @@ msgid ""
 "samps = \"/path/to/my/samples/\"\n"
 "sample samps, \"120\", \"A#\""
 msgstr ""
+"samps = \"/path/to/my/samples/\"\n"
+"sample samps, \"120\", \"A#\""
 
 #: 03.7-Sample-Packs.md:129
 msgid "Finally, we're still free to add our usual opts to the call to `sample`:"
 msgstr ""
+"Vi kan förstås fortfarande lägga till våra vanliga tillval till anropet till "
+"`sample`:"
 
 #: 03.7-Sample-Packs.md:131
 #, no-wrap
@@ -3088,10 +3129,12 @@ msgid ""
 "samps = \"/path/to/my/samples/\"\n"
 "sample samps, \"120\", \"Bb\", 1, lpf: 70, amp: 2"
 msgstr ""
+"samps = \"/path/to/my/samples/\"\n"
+"sample samps, \"120\", \"Bb\", 1, lpf: 70, amp: 2"
 
 #: 03.7-Sample-Packs.md:136
 msgid "Sources"
-msgstr ""
+msgstr "Källor"
 
 #: 03.7-Sample-Packs.md:138
 msgid ""
@@ -3118,7 +3161,7 @@ msgstr ""
 
 #: 03.7-Sample-Packs.md:150
 msgid "For example, take a look at the following code:"
-msgstr ""
+msgstr "Titta till exempel på följande kod:"
 
 #: 03.7-Sample-Packs.md:152
 #, no-wrap
@@ -3128,6 +3171,10 @@ msgid ""
 "path = \"/path/to/my/samples3/foo.wav\"\n"
 "sample samps, samps2, path, 0"
 msgstr ""
+"samps = \"/path/to/my/samples/\"\n"
+"samps2 = \"/path/to/my/samples2/\"\n"
+"path = \"/path/to/my/samples3/foo.wav\"\n"
+"sample samps, samps2, path, 0"
 
 #: 03.7-Sample-Packs.md:160
 msgid ""
@@ -3136,6 +3183,10 @@ msgid ""
 "\"/path/to/my/samples2/\"` contained 12, we'd have 16 potential samples to index"
 " and filter (3 + 12 + 1)."
 msgstr ""
+"Här kombinerar vi samplingarna i två kataloger och lägger till en specifik "
+"sampling. Om `\"/path/to/my/samples/\"` innehöll 3 samplingar och `\"/path/"
+"to/my/samples2/\"` innehöll 12 skulle vi ha 16 möjliga samplingar att "
+"indexera och filtrera (3 + 12 + 1)."
 
 #: 03.7-Sample-Packs.md:165
 msgid ""
@@ -3145,6 +3196,10 @@ msgid ""
 "r all samples within all subfolders of a particular folder by adding `**` to t"
 "he end of the path:"
 msgstr ""
+"Som standard hämtas bara samplingsfilerna direkt i en katalog till listan "
+"med kandidater. Ibland kanske du vill söka och filtrera i flera underordnade "
+"mappar. Lägg då till `**` sist i sökvägen för att söka rekursivt efter alla "
+"samplingar i mappens underkataloger:"
 
 #: 03.7-Sample-Packs.md:171
 #, no-wrap
@@ -3152,6 +3207,8 @@ msgid ""
 "samps = \"/path/to/nested/samples/**\"\n"
 "sample samps, 0"
 msgstr ""
+"samps = \"/path/to/nested/samples/**\"\n"
+"sample samps, 0"
 
 #: 03.7-Sample-Packs.md:176
 msgid ""
@@ -3159,6 +3216,9 @@ msgid ""
 "ong time. However, the contents of all folder sources are cached, so the delay"
 " will only happen the first time."
 msgstr ""
+"Tänk på att det kan ta lång tid att söka igenom en mycket stor uppsättning "
+"mappar. Innehållet i alla källmappar cachas dock, så fördröjningen uppstår "
+"bara första gången."
 
 #: 03.7-Sample-Packs.md:180
 msgid ""
@@ -3166,34 +3226,44 @@ msgid ""
 "e set of built-in samples will be selected as the default list of candidates t"
 "o work with."
 msgstr ""
+"Observera slutligen att källorna *måste anges först*. Om ingen källa anges "
+"används de inbyggda samplingarna som standardlista med kandidater."
 
 #: 03.7-Sample-Packs.md:184 A.19-subtractive-synthesis.md:47
 msgid "Filters"
-msgstr ""
+msgstr "Filter"
 
 #: 03.7-Sample-Packs.md:186
 msgid ""
 "Once you have a list of candidates you may use the following filtering types t"
 "o further reduce the selection:"
 msgstr ""
+"När du har en lista med kandidater kan du begränsa urvalet ytterligare med "
+"följande filtertyper:"
 
 #: 03.7-Sample-Packs.md:189
 msgid ""
 "`\"foo\"` Strings will filter on substring occurrence within file name (minus di"
 "rectory path and extension)."
 msgstr ""
+"`\"foo\"` Strängar filtrerar efter förekomst av en delsträng i filnamnet, "
+"utan katalogsökväg och filändelse."
 
 #: 03.7-Sample-Packs.md:190
 msgid ""
 "`/fo[oO]/` Regular Expressions will filter on pattern matching of file name (m"
 "inus directory path and extension)."
 msgstr ""
+"`/fo[oO]/` Reguljära uttryck matchar filnamnet, utan katalogsökväg och "
+"filändelse."
 
 #: 03.7-Sample-Packs.md:191
 msgid ""
 "`:foo` - Keywords will filter candidates on whether the keyword is a direct ma"
 "tch of the filename (minus directory path and extension)."
 msgstr ""
+"`:foo` – Nyckelord filtrerar kandidater efter om nyckelordet exakt matchar "
+"filnamnet, utan katalogsökväg och filändelse."
 
 #: 03.7-Sample-Packs.md:192
 msgid ""
