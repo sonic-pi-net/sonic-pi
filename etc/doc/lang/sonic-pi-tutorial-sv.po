@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 14:00+0000\n"
+"PO-Revision-Date: 2026-12-21 14:02+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -7673,11 +7673,11 @@ msgstr ""
 
 #: 09.2-Live-Loops.md:1
 msgid "9.2 Live Loops"
-msgstr ""
+msgstr "9.2 Liveloopar"
 
 #: 09.2-Live-Loops.md:3
 msgid "Live Loops"
-msgstr ""
+msgstr "Liveloopar"
 
 #: 09.2-Live-Loops.md:5
 msgid ""
@@ -7686,16 +7686,22 @@ msgid ""
 "ndamentals, `live_loop` is a simple way of doing exactly that but without havi"
 "ng to write so much."
 msgstr ""
+"Det här är handledningens verkliga guldkorn. Om du bara läser ett avsnitt "
+"ska det vara det här. Om du läste förra avsnittet om grunderna i "
+"liveprogrammering är `live_loop` ett enkelt sätt att göra just det, med "
+"betydligt mindre kod."
 
 #: 09.2-Live-Loops.md:10
 msgid ""
 "If you didn't read the previous section, `live_loop` is the best way to jam wi"
 "th Sonic Pi."
 msgstr ""
+"Om du inte läste förra avsnittet är `live_loop` det bästa sättet att spela "
+"med Sonic Pi."
 
 #: 09.2-Live-Loops.md:13
 msgid "Let's play. Write the following in a new buffer:"
-msgstr ""
+msgstr "Vi provar. Skriv följande i en ny buffert:"
 
 #: 09.2-Live-Loops.md:15
 #, no-wrap
@@ -7705,6 +7711,10 @@ msgid ""
 "  sleep 1\n"
 "end"
 msgstr ""
+"live_loop :foo do\n"
+"  play 60\n"
+"  sleep 1\n"
+"end"
 
 #: 09.2-Live-Loops.md:22
 msgid ""
@@ -7712,16 +7722,21 @@ msgid ""
 " However, don't press Stop just yet. Change the `60` to `65` and press Run aga"
 "in."
 msgstr ""
+"Tryck nu på Kör. Du hör ett enkelt pip vid varje taktslag. Inte särskilt "
+"roligt. Tryck ändå inte på Stopp än. Ändra `60` till `65` och tryck på Kör "
+"igen."
 
 #: 09.2-Live-Loops.md:26
 msgid "Woah! It changed *automatically* without missing a beat. This is live coding."
 msgstr ""
+"Oj! Det ändrades *automatiskt* utan att missa ett enda taktslag. Det är "
+"liveprogrammering."
 
 #: 09.2-Live-Loops.md:28
 msgid ""
 "Why not change it to be more bass like? Just update your code whilst it's play"
 "ing:"
-msgstr ""
+msgstr "Varför inte göra det mer baslikt? Uppdatera bara koden medan den körs:"
 
 #: 09.2-Live-Loops.md:30
 #, no-wrap
@@ -7732,14 +7747,19 @@ msgid ""
 "  sleep 8\n"
 "end"
 msgstr ""
+"live_loop :foo do\n"
+"  use_synth :prophet\n"
+"  play :e1, release: 8\n"
+"  sleep 8\n"
+"end"
 
 #: 09.2-Live-Loops.md:38
 msgid "Then hit Run."
-msgstr ""
+msgstr "Tryck sedan på Kör."
 
 #: 09.2-Live-Loops.md:40
 msgid "Let's make the cutoff move around:"
-msgstr ""
+msgstr "Vi låter gränsfrekvensen variera:"
 
 #: 09.2-Live-Loops.md:42
 #, no-wrap
@@ -7750,14 +7770,19 @@ msgid ""
 "  sleep 8\n"
 "end"
 msgstr ""
+"live_loop :foo do\n"
+"  use_synth :prophet\n"
+"  play :e1, release: 8, cutoff: rrand(70, 130)\n"
+"  sleep 8\n"
+"end"
 
 #: 09.2-Live-Loops.md:50
 msgid "Hit Run again."
-msgstr ""
+msgstr "Tryck på Kör igen."
 
 #: 09.2-Live-Loops.md:52
 msgid "Add some drums:"
-msgstr ""
+msgstr "Lägg till lite trummor:"
 
 #: 09.2-Live-Loops.md:54
 #, no-wrap
@@ -7769,10 +7794,16 @@ msgid ""
 "  sleep 8\n"
 "end"
 msgstr ""
+"live_loop :foo do\n"
+"  sample :loop_garzul\n"
+"  use_synth :prophet\n"
+"  play :e1, release: 8, cutoff: rrand(70, 130)\n"
+"  sleep 8\n"
+"end"
 
 #: 09.2-Live-Loops.md:63
 msgid "Change the note from `e1` to `c1`:"
-msgstr ""
+msgstr "Ändra tonen från `e1` till `c1`:"
 
 #: 09.2-Live-Loops.md:65
 #, no-wrap
@@ -7784,22 +7815,28 @@ msgid ""
 "  sleep 8\n"
 "end"
 msgstr ""
+"live_loop :foo do\n"
+"  sample :loop_garzul\n"
+"  use_synth :prophet\n"
+"  play :c1, release: 8, cutoff: rrand(70, 130)\n"
+"  sleep 8\n"
+"end"
 
 #: 09.2-Live-Loops.md:74
 msgid "Now stop listening to me and play around yourself! Have fun!"
-msgstr ""
+msgstr "Nu får du prova själv! Ha så kul!"
 
 #: 09.3-Multiple-Live-Loops.md:1
 msgid "9.3 Multiple Live Loops"
-msgstr ""
+msgstr "9.3 Flera liveloopar"
 
 #: 09.3-Multiple-Live-Loops.md:3
 msgid "Multiple Live Loops"
-msgstr ""
+msgstr "Flera liveloopar"
 
 #: 09.3-Multiple-Live-Loops.md:5
 msgid "Consider the following live loop:"
-msgstr ""
+msgstr "Titta på följande liveloop:"
 
 #: 09.3-Multiple-Live-Loops.md:7
 #, no-wrap
@@ -7809,22 +7846,30 @@ msgid ""
 "  sleep 1\n"
 "end"
 msgstr ""
+"live_loop :foo do\n"
+"  play 50\n"
+"  sleep 1\n"
+"end"
 
 #: 09.3-Multiple-Live-Loops.md:14
 msgid ""
 "You may have wondered why it needs the name `:foo`. This name is important bec"
 "ause it signifies that this live loop is different from all other live loops."
 msgstr ""
+"Du kanske undrar varför den behöver namnet `:foo`. Namnet är viktigt "
+"eftersom det skiljer den här liveloopen från alla andra."
 
 #: 09.3-Multiple-Live-Loops.md:18
 msgid "*There can never be two live loops running with the same name*."
-msgstr ""
+msgstr "*Två liveloopar med samma namn kan aldrig köras samtidigt*."
 
 #: 09.3-Multiple-Live-Loops.md:20
 msgid ""
 "This means that if we want multiple concurrently running live loops, we just n"
 "eed to give them different names:"
 msgstr ""
+"Om vi vill köra flera liveloopar samtidigt behöver vi alltså bara ge dem "
+"olika namn:"
 
 #: 09.3-Multiple-Live-Loops.md:23
 #, no-wrap
@@ -7839,16 +7884,27 @@ msgid ""
 "  sleep 0.5\n"
 "end"
 msgstr ""
+"live_loop :foo do\n"
+"  use_synth :prophet\n"
+"  play :c1, release: 8, cutoff: rrand(70, 130)\n"
+"  sleep 8\n"
+"end\n"
+"live_loop :bar do\n"
+"  sample :bd_haus\n"
+"  sleep 0.5\n"
+"end"
 
 #: 09.3-Multiple-Live-Loops.md:36
 msgid ""
 "You can now update and change each live loop independently and it all just wor"
 "ks."
 msgstr ""
+"Nu kan du uppdatera och ändra varje liveloop för sig, och allt fungerar som "
+"det ska."
 
 #: 09.3-Multiple-Live-Loops.md:39
 msgid "Syncing Live Loops"
-msgstr ""
+msgstr "Synkronisera liveloopar"
 
 #: 09.3-Multiple-Live-Loops.md:41
 msgid ""
@@ -7858,10 +7914,14 @@ msgid ""
 " therefore `sync` on these cues to ensure our loops are in sync without having"
 " to stop anything."
 msgstr ""
+"Du kanske redan har märkt att liveloopar automatiskt fungerar med trådarnas "
+"signalmekanism som vi såg tidigare. Varje gång liveloopen upprepas skapar "
+"den en ny `cue`-händelse med liveloopens namn. Vi kan därför använda `sync` "
+"på de här signalerna för att hålla looparna i takt utan att stoppa något."
 
 #: 09.3-Multiple-Live-Loops.md:47
 msgid "Consider this badly synced code:"
-msgstr ""
+msgstr "Titta på den här dåligt synkroniserade koden:"
 
 #: 09.3-Multiple-Live-Loops.md:49
 #, no-wrap
@@ -7875,6 +7935,14 @@ msgid ""
 "  sleep 1\n"
 "end"
 msgstr ""
+"live_loop :foo do\n"
+"  play :e4, release: 0.5\n"
+"  sleep 0.4\n"
+"end\n"
+"live_loop :bar do\n"
+"  sample :bd_haus\n"
+"  sleep 1\n"
+"end"
 
 #: 09.3-Multiple-Live-Loops.md:61
 msgid ""
@@ -7882,6 +7950,9 @@ msgid ""
 "fix the `:foo` loop to make the sleep a factor of 1 - something like `0.5` wil"
 "l do:"
 msgstr ""
+"Vi ser om vi kan rätta till tajmningen och synkronisera utan att stoppa "
+"något. Först ändrar vi väntetiden i `:foo`-loopen till en faktor av 1, till "
+"exempel `0.5`:"
 
 #: 09.3-Multiple-Live-Loops.md:65
 #, no-wrap
@@ -7895,6 +7966,14 @@ msgid ""
 "  sleep 1\n"
 "end"
 msgstr ""
+"live_loop :foo do\n"
+"  play :e4, release: 0.5\n"
+"  sleep 0.5\n"
+"end\n"
+"live_loop :bar do\n"
+"  sample :bd_haus\n"
+"  sleep 1\n"
+"end"
 
 #: 09.3-Multiple-Live-Loops.md:77
 msgid ""
