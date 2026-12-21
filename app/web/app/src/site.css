@@ -191,18 +191,14 @@ body.reduce-motion .way-card > :is(.wc-face, .wc-edge) { transition: none; }
 .wc-face { --cut: 14px; position: relative; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; row-gap: 14px; height: 100%; min-height: var(--tall); padding: var(--pad); background: color-mix(in srgb, var(--c) 8%, var(--Background)); text-align: left; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
 @media (hover: hover) { a.way-card:hover .wc-face { background: color-mix(in srgb, var(--c) 15%, var(--Background)); } }
 .way-card:focus-visible .wc-face { background: color-mix(in srgb, var(--c) 15%, var(--Background)); }
-/* the card's edge (way-cards.js): a line in the card's colour. Pointed at, or with the keyboard's focus, it is dashed as
-   a lit block's is, in the editor's proportions at --k (style.css .sp-flash-body), its gaps opening as the dashes start
-   to glide round the card, clockwise, a dash and its gap a second. The line is drawn along the card's very outline and
-   cut to it, so the half of its 4px inside the card shows */
+/* the card's edge (way-cards.js): a line in the card's colour, dashed on hover or keyboard focus, in a lit block's
+   proportions at --k (style.css .sp-flash-body). The line is drawn along the card's very outline and cut to it, so the
+   half of its 4px inside the card shows */
 .wc-edge { --k: 1.25; --cut: 14px; position: absolute; opacity: 0.8; inset: 0; width: 100%; height: 100%; pointer-events: none; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
-@keyframes wc-edge-glide { to { stroke-dashoffset: calc(-20px * var(--k)); } }
-.wc-edge path { fill: none; stroke: var(--c); stroke-width: 4px; stroke-dasharray: calc(20px * var(--k)) 0px; stroke-linejoin: miter; animation: wc-edge-glide 1s linear infinite paused; transition: stroke-dasharray 0.2s; }
-@media (hover: hover) { a.way-card:hover .wc-edge path { stroke-dasharray: calc(14px * var(--k)) calc(6px * var(--k)); animation-play-state: running; } }
+.wc-edge path { fill: none; stroke: var(--c); stroke-width: 4px; stroke-linejoin: miter; }
+@media (hover: hover) { a.way-card:hover .wc-edge path { stroke-dasharray: calc(14px * var(--k)) calc(6px * var(--k)); } }
 .way-card:focus-visible .wc-edge { opacity: 1; }
-.way-card:focus-visible .wc-edge path { stroke: var(--HoverButton); stroke-dasharray: calc(14px * var(--k)) calc(6px * var(--k)); animation-play-state: running; }
-@media (prefers-reduced-motion: reduce) { .way-card .wc-edge path { animation: none !important; transition: none; } }
-body.reduce-motion .way-card .wc-edge path { animation: none !important; transition: none; }
+.way-card:focus-visible .wc-edge path { stroke: var(--HoverButton); stroke-dasharray: calc(14px * var(--k)) calc(6px * var(--k)); }
 .wc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .wc-name { min-width: 0; font: 700 var(--t-heading)/1.1 var(--title-font); }
 .wc-top .wc-name { font-weight: 400; }   /* light, as the cost beside it: the line under them is what is bold */
