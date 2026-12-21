@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 15:15+0000\n"
+"PO-Revision-Date: 2026-12-21 15:17+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -15928,7 +15928,7 @@ msgstr ""
 
 #: A.16-practice.md:68
 msgid "Practice setting up"
-msgstr ""
+msgstr "Öva på att rigga upp"
 
 #: A.16-practice.md:70
 msgid ""
@@ -15938,6 +15938,11 @@ msgid ""
 " for problems to occur. One way to help with this is to incorporate the setup "
 "process into your practice sessions."
 msgstr ""
+"De flesta instrument behöver sättas ihop och stämmas innan de går att spela "
+"på. Om du inte är en rockstjärna med en buss full av roddare får du rigga "
+"ditt eget instrument före spelningen. Det är ofta en stressig stund och lätt "
+"att problem uppstår. Ett sätt att underlätta är att låta uppställningen ingå "
+"i övningspassen."
 
 #: A.16-practice.md:76
 msgid ""
@@ -15950,10 +15955,16 @@ msgid ""
 "u'll be able to setup and pack everything away incredibly quickly without havi"
 "ng to think about it."
 msgstr ""
+"Övningstips 4 – se uppställningen som en viktig del av övningen. Ha till "
+"exempel en låda eller väska för din Raspberry Pi och ditt tangentbord. Ta "
+"inför varje pass fram alla delar, koppla ihop allt och starta tills Sonic Pi "
+"körs och du kan skapa ljud. När du har övat klart tar du dig tid att "
+"noggrant packa undan allt. Först kan det ta en stund, men snart kan du "
+"ställa upp och packa undan allt otroligt snabbt utan att behöva tänka på det."
 
 #: A.16-practice.md:87
 msgid "Experiment Musically"
-msgstr ""
+msgstr "Experimentera musikaliskt"
 
 #: A.16-practice.md:89
 msgid ""
@@ -15966,6 +15977,12 @@ msgid ""
 "long time. It is much more important to be making sounds you don't like than n"
 "ot making any sounds at all."
 msgstr ""
+"När du har riggat upp och är redo att skapa musik kan det vara svårt att "
+"veta var du ska börja. Många vet ungefär vilka ljud de vill skapa men blir "
+"frustrerade för att de inte får fram dem. Andra vet inte ens vilka ljud de "
+"vill skapa! Först och främst behöver du inte oroa dig. Det här är vanligt "
+"och drabbar alla musiker, även dem som har övat länge. Det är mycket "
+"viktigare att skapa ljud du inte gillar än att inte skapa några ljud alls."
 
 #: A.16-practice.md:99
 msgid ""
@@ -15978,10 +15995,17 @@ msgid ""
 "mber the parts you do. This is even easier when you're making music with code "
 "- just hit save!"
 msgstr ""
+"Övningstips 5 – ägna tid åt att skapa ljud och musik du inte gillar. Försök "
+"avsätta tid för att utforska nya ljud och idéer. Oroa dig inte om det låter "
+"hemskt eller inte är stilen du söker. När du experimenterar ökar chansen att "
+"du råkar hitta ett ljud eller en ljudkombination du älskar! Även om 99% av "
+"ljuden är dåliga kan den återstående procenten vara riffet eller introt till "
+"din nya låt. Glöm det du inte gillar och kom ihåg delarna du gillar. Med kod "
+"är det ännu enklare – spara bara!"
 
 #: A.16-practice.md:110
 msgid "Hear the Code"
-msgstr ""
+msgstr "Hör koden"
 
 #: A.16-practice.md:112
 msgid ""
@@ -16008,10 +16032,17 @@ msgid ""
 "hy I was wrong. Each time this happens, I learn new tricks which allow me to e"
 "xpress myself in new ways."
 msgstr ""
+"Övningstips 6 – skriv lite kod i Sonic Pi utan att trycka på Kör. Försök i "
+"stället föreställa dig vilket ljud den kommer att ge. Tryck sedan på Kör, "
+"lyssna och fundera på vad du gissade rätt och fel. Upprepa tills det blir en "
+"naturlig del av kodandet. När jag övar har jag oftast en bra bild av hur "
+"koden kommer att låta. Ibland blir jag ändå överraskad och stannar då upp "
+"och funderar på varför jag hade fel. Varje gång lär jag mig nya knep för att "
+"uttrycka mig på nya sätt."
 
 #: A.16-practice.md:134
 msgid "Remove all distractions"
-msgstr ""
+msgstr "Ta bort störningsmoment"
 
 #: A.16-practice.md:136
 msgid ""
@@ -16023,6 +16054,12 @@ msgid ""
 "f practice, it's important to try and spend all that time being as productive "
 "as possible."
 msgstr ""
+"Ett vanligt problem när man övar är att annat tar uppmärksamheten. Att öva "
+"är krävande och fordrar verklig disciplin, oavsett om du skapar jazz, "
+"klassisk musik eller EDM. Om du har svårt att komma i gång eller göra "
+"framsteg är det lätt att gå in på sociala medier eller slå upp något på "
+"nätet. Har du satt av 20 minuter för övning är det viktigt att försöka "
+"använda hela tiden så produktivt som möjligt."
 
 #: A.16-practice.md:144
 msgid ""
@@ -16032,10 +16069,14 @@ msgid ""
 "d. Try to focus on coding music and you can return to your distractions when y"
 "ou've finished."
 msgstr ""
+"Övningstips 7 – ta bort så många störningsmoment som möjligt innan du "
+"börjar. Koppla till exempel ner internet, lägg telefonen i ett annat rum och "
+"försök öva på en lugn plats där du sannolikt får vara ifred. Koncentrera dig "
+"på att koda musik och återvänd till annat när du är klar."
 
 #: A.16-practice.md:151
 msgid "Keep a practice diary"
-msgstr ""
+msgstr "För övningsdagbok"
 
 #: A.16-practice.md:153
 msgid ""
@@ -16044,6 +16085,10 @@ msgid ""
 "etc. These ideas are often so interesting that you might stop what you're doin"
 "g and start working on the idea. This is another form of distraction!"
 msgstr ""
+"När du övar kommer du ofta på spännande nya idéer – nya musikaliska "
+"riktningar, ljud att prova, funktioner att skriva och så vidare. Idéerna är "
+"ofta så intressanta att du kanske slutar med det du gör och börjar arbeta "
+"med dem. Det är också ett störningsmoment!"
 
 #: A.16-practice.md:159
 msgid ""
@@ -16053,6 +16098,10 @@ msgid ""
 "lity time thinking about and working on your ideas after you've finished pract"
 "icing."
 msgstr ""
+"Övningstips 8 – ha en övningsdagbok bredvid tangentbordet. När du får en "
+"spännande idé pausar du övningen en kort stund, skriver snabbt ner idén och "
+"fortsätter sedan öva. Efteråt kan du ägna ordentligt med tid åt att tänka på "
+"och arbeta med idéerna."
 
 #: A.16-practice.md:168
 msgid ""
@@ -16062,14 +16111,19 @@ msgid ""
 " all be worth it once you've created your first piece or given your first perf"
 "ormance. Remember, practice is the key to success!"
 msgstr ""
+"Försök skapa en övningsrutin som innehåller så många av idéerna som möjligt. "
+"Gör passen så roliga du kan, men var beredd på att en del blir jobbiga och "
+"känns lite som arbete. Det är ändå värt det när du har skapat ditt första "
+"stycke eller gjort ditt första framträdande. Kom ihåg att övning ger "
+"färdighet!"
 
 #: A.17-sample-stretching.md:1
 msgid "A.17 Sample Stretching"
-msgstr ""
+msgstr "A.17 Sträck ut samplingar"
 
 #: A.17-sample-stretching.md:3
 msgid "Sample Stretching"
-msgstr ""
+msgstr "Sträcka ut samplingar"
 
 #: A.17-sample-stretching.md:5
 msgid ""
@@ -16082,25 +16136,36 @@ msgid ""
 " sounds. So, fire up a copy of Sonic Pi and let's get started stretching some "
 "samples!"
 msgstr ""
+"När människor upptäcker Sonic Pi är en av de första sakerna de lär sig hur "
+"enkelt det är att spela förinspelade ljud med funktionen `sample`. Med en "
+"enda kodrad kan du till exempel spela en industriell trumloop, höra en kör "
+"eller lyssna på ett skivscratch. Många inser däremot inte att "
+"uppspelningshastigheten går att variera och därmed ge kraftfulla effekter "
+"och helt nya möjligheter att styra inspelade ljud. Starta Sonic Pi så börjar "
+"vi sträcka ut några samplingar!"
 
 #: A.17-sample-stretching.md:14
 msgid "Slowing Samples Down"
-msgstr ""
+msgstr "Sakta ner samplingar"
 
 #: A.17-sample-stretching.md:16
 msgid "To modify the playback rate of a sample we need to use the `rate:` opt:"
 msgstr ""
+"För att ändra uppspelningshastigheten för en sampling använder vi tillvalet "
+"`rate:`:"
 
 #: A.17-sample-stretching.md:18
 #, no-wrap
 msgid "sample :guit_em9, rate: 1"
-msgstr ""
+msgstr "sample :guit_em9, rate: 1"
 
 #: A.17-sample-stretching.md:20
 msgid ""
 "If we specify a `rate:` of `1` then the sample is played back at the normal ra"
 "te. If we want to play it back at half speed we simply use a `rate:` of `0.5`:"
 msgstr ""
+"Anger vi `1` för `rate:` spelas samplingen upp i normal hastighet. Vill vi "
+"spela upp den i halvfart använder vi helt enkelt `0.5` för `rate:`:"
 
 #: A.17-sample-stretching.md:27
 msgid ""
@@ -16111,10 +16176,16 @@ msgid ""
 "a tenth of the speed, etc. Try playing with some low rates and see if you can "
 "turn the sound into a low rumble."
 msgstr ""
+"Lägg märke till att det får två effekter på ljudet. Dels blir tonhöjden "
+"lägre, dels tar uppspelningen dubbelt så lång tid. Se faktarutan för en "
+"förklaring. Vi kan välja allt lägre hastigheter mot `0`. Med `rate:` på "
+"`0.25` blir hastigheten en fjärdedel och med `0.1` en tiondel, och så "
+"vidare. Prova låga värden och se om du kan förvandla ljudet till ett dovt "
+"muller."
 
 #: A.17-sample-stretching.md:34
 msgid "Speeding Samples Up"
-msgstr ""
+msgstr "Snabba upp samplingar"
 
 #: A.17-sample-stretching.md:36
 msgid ""
@@ -16123,15 +16194,18 @@ msgid ""
 "op this time. First, take a listen to how it sounds at the default rate of `1`"
 ":"
 msgstr ""
+"Låga värden gör ljudet längre och mörkare. Med högre värden kan vi göra det "
+"kortare och ljusare. Vi leker med en trumloop den här gången. Lyssna först "
+"på hur den låter vid standardvärdet `1`:"
 
 #: A.17-sample-stretching.md:41
 #, no-wrap
 msgid "sample :loop_amen, rate: 1"
-msgstr ""
+msgstr "sample :loop_amen, rate: 1"
 
 #: A.17-sample-stretching.md:44
 msgid "Now, let's speed it up a little:"
-msgstr ""
+msgstr "Nu ökar vi hastigheten lite:"
 
 #: A.17-sample-stretching.md:48
 msgid ""
@@ -16141,10 +16215,14 @@ msgid ""
 "oop. For example, if you use a rate of `100`, the drum loop turns into a click"
 "!"
 msgstr ""
+"Ha! Nu gick vi från gammal techno till jungle. Lägg märke till hur tonhöjden "
+"på varje trumslag stiger samtidigt som hela rytmen går snabbare. Prova ännu "
+"högre värden och se hur ljus och kort du kan göra trumloopen. Med värdet "
+"`100` blir den till exempel ett klick!"
 
 #: A.17-sample-stretching.md:54
 msgid "Reverse Gear"
-msgstr ""
+msgstr "Backväxeln"
 
 #: A.17-sample-stretching.md:56
 msgid ""
@@ -16155,6 +16233,11 @@ msgid ""
 " speed, `-1` must mean backwards! Let's try it on a snare. First, play it back"
 " at the normal rate:"
 msgstr ""
+"Nu tänker nog många av er samma sak … ”Vad händer om man använder ett "
+"negativt tal för hastigheten?” Bra fråga! Vi funderar en stund. Om tillvalet "
+"`rate:` anger uppspelningshastigheten, där `1` är normal hastighet, `2` "
+"dubbel hastighet och `0.5` halv hastighet, måste `-1` betyda baklänges! Vi "
+"provar med en virveltrumma. Spela först upp den i normal hastighet:"
 
 #: A.17-sample-stretching.md:63
 #, no-wrap
