@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 15:10+0000\n"
+"PO-Revision-Date: 2026-12-21 15:12+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -15283,7 +15283,7 @@ msgstr ""
 
 #: A.14-amplitude-modulation.md:100
 msgid "Setting your levels"
-msgstr ""
+msgstr "Ställa in nivåerna"
 
 #: A.14-amplitude-modulation.md:102
 msgid ""
@@ -15292,6 +15292,10 @@ msgid ""
 "can use this alongside the sine wave setting to create a simple tremolo effect"
 ":"
 msgstr ""
+"Som standard växlar `:slicer` mellan amplituderna `1` (full ljudstyrka) och "
+"`0` (tyst). Det kan du ändra med tillvalen `amp_min:` och `amp_max:`. "
+"Tillsammans med sinusvågen kan du använda dem för att skapa en enkel "
+"tremoloeffekt:"
 
 #: A.14-amplitude-modulation.md:107
 #, no-wrap
@@ -15300,16 +15304,21 @@ msgid ""
 "  synth :saw, release: 8\n"
 "end"
 msgstr ""
+"with_fx :slicer, amp_min: 0.25, amp_max: 0.75, wave: 3, phase: 0.25 do\n"
+"  synth :saw, release: 8\n"
+"end"
 
 #: A.14-amplitude-modulation.md:113
 msgid ""
 "This is just like grabbing the volume knob on your hi-fi and moving it up and "
 "down just a little so the sound 'wobbles' in and out."
 msgstr ""
+"Det är som att ta tag i volymvredet på stereon och röra det lite upp och ner "
+"så att ljudet ”svajar” in och ut."
 
 #: A.14-amplitude-modulation.md:117
 msgid "Probabilities"
-msgstr ""
+msgstr "Sannolikheter"
 
 #: A.14-amplitude-modulation.md:119
 msgid ""
@@ -15318,6 +15327,11 @@ msgid ""
 " a new phase it rolls a dice and based on the result either uses the selected "
 "control wave or keeps the amplitude off. Let's take a listen:"
 msgstr ""
+"En av de kraftfulla egenskaperna hos `:slicer` är att den kan använda "
+"sannolikhet för att välja om den ska slås på eller av. Innan effekten "
+"`:slicer` börjar en ny fas kastar den en tärning och använder, beroende på "
+"resultatet, antingen den valda styrvågen eller håller amplituden avstängd. "
+"Vi lyssnar:"
 
 #: A.14-amplitude-modulation.md:125
 #, no-wrap
@@ -15328,6 +15342,11 @@ msgid ""
 "  synth :tb303, note: :e3, cutoff_attack: 2, release: 8\n"
 "end"
 msgstr ""
+"with_fx :slicer, phase: 0.125, probability: 0.6  do\n"
+"  synth :tb303, note: :e1, cutoff_attack: 8, release: 8\n"
+"  synth :tb303, note: :e2, cutoff_attack: 4, release: 8\n"
+"  synth :tb303, note: :e3, cutoff_attack: 2, release: 8\n"
+"end"
 
 #: A.14-amplitude-modulation.md:133
 msgid ""
@@ -15336,6 +15355,10 @@ msgid ""
 "l have more space between each sound due to the likelihood of the sound being "
 "triggered being much lower."
 msgstr ""
+"Hör hur vi nu får en intressant rytm av pulser. Prova att ändra tillvalet "
+"`probability:` till ett annat värde mellan `0` och `1`. Med värden närmare "
+"`0` blir det längre mellan ljuden eftersom sannolikheten att de startas är "
+"mycket lägre."
 
 #: A.14-amplitude-modulation.md:138
 msgid ""
@@ -15347,12 +15370,20 @@ msgid ""
 "nt starting seed. This works exactly the same as `use_random_seed` but only af"
 "fects that particular FX."
 msgstr ""
+"Lägg också märke till att sannolikhetssystemet i effekten fungerar precis "
+"som slumpsystemet som du når via funktioner som `rand` och `shuffle`. Båda "
+"är helt deterministiska. Det betyder att du hör exakt samma pulsmönster vid "
+"en viss sannolikhet varje gång du trycker på Kör. Vill du ändra det kan du "
+"välja ett annat startfrö med tillvalet `seed:`. Det fungerar precis som "
+"`use_random_seed` men påverkar bara den aktuella effekten."
 
 #: A.14-amplitude-modulation.md:146
 msgid ""
 "Finally, you can change the 'resting' position of the control wave when the pr"
 "obability test fails from `0` to any other position with the `prob_pos:` opt:"
 msgstr ""
+"Till sist kan du ändra styrvågens ”viloläge” när sannolikhetstestet "
+"misslyckas från `0` till ett annat läge med tillvalet `prob_pos:`:"
 
 #: A.14-amplitude-modulation.md:150
 #, no-wrap
@@ -15363,14 +15394,21 @@ msgid ""
 "  synth :tb303, note: :e3, cutoff_attack: 2, release: 8\n"
 "end"
 msgstr ""
+"with_fx :slicer, phase: 0.125, probability: 0.6, prob_pos: 1  do\n"
+"  synth :tb303, note: :e1, cutoff_attack: 8, release: 8\n"
+"  synth :tb303, note: :e2, cutoff_attack: 4, release: 8\n"
+"  synth :tb303, note: :e3, cutoff_attack: 2, release: 8\n"
+"end"
 
 #: A.14-amplitude-modulation.md:158
 msgid "Slicing Beats"
-msgstr ""
+msgstr "Skiva komp"
 
 #: A.14-amplitude-modulation.md:160
 msgid "One really fun thing to do is to use `:slicer` to chop a drum beat in and out:"
 msgstr ""
+"En riktigt rolig sak är att använda `:slicer` för att hacka sönder ett "
+"trumkomp:"
 
 #: A.14-amplitude-modulation.md:163
 #, no-wrap
@@ -15379,6 +15417,9 @@ msgid ""
 "  sample :loop_mika\n"
 "end"
 msgstr ""
+"with_fx :slicer, phase: 0.125 do\n"
+"  sample :loop_mika\n"
+"end"
 
 #: A.14-amplitude-modulation.md:169
 msgid ""
@@ -15391,7 +15432,7 @@ msgstr ""
 
 #: A.14-amplitude-modulation.md:176
 msgid "Changing tempo"
-msgstr ""
+msgstr "Ändra tempot"
 
 #: A.14-amplitude-modulation.md:178
 msgid ""
@@ -15401,6 +15442,11 @@ msgid ""
 "in beats not seconds. We can therefore fix the issue with `loop_amen` above by"
 " changing the BPM to match the sample:"
 msgstr ""
+"Som vi redan sett gör en ändring av standardtempot med `use_bpm` att alla "
+"väntetider och syntarnas höljeslängder ökar eller minskar för att följa "
+"takten. Det gäller också effekten `:slicer`, eftersom tillvalet `phase:` "
+"faktiskt mäts i slag och inte i sekunder. Vi kan därför lösa problemet med "
+"`loop_amen` ovan genom att ändra tempot så att det passar samplingen:"
 
 #: A.14-amplitude-modulation.md:184
 #, no-wrap
@@ -15410,6 +15456,10 @@ msgid ""
 "  sample :loop_amen\n"
 "end"
 msgstr ""
+"use_sample_bpm :loop_amen\n"
+"with_fx :slicer, phase: 0.125 do\n"
+"  sample :loop_amen\n"
+"end"
 
 #: A.14-amplitude-modulation.md:194
 msgid ""
@@ -15417,6 +15467,9 @@ msgid ""
 "FX to create an interesting combination. Go ahead, start changing it and make "
 "it into your own piece!"
 msgstr ""
+"Vi använder alla idéerna i ett sista exempel som enbart använder effekten "
+"`:slicer` för att skapa en intressant kombination. Börja gärna ändra den och "
+"gör ett eget stycke!"
 
 #: A.14-amplitude-modulation.md:198
 #, no-wrap
@@ -15439,14 +15492,31 @@ msgid ""
 "  sleep 16\n"
 "end"
 msgstr ""
+"live_loop :dark_mist do\n"
+"  co = (line 70, 130, steps: 8).tick\n"
+"  with_fx :slicer, probability: 0.7, prob_pos: 1 do\n"
+"    synth :prophet, note: :e1, release: 8, cutoff: co\n"
+"  end\n"
+"  \n"
+"  with_fx :slicer, phase: [0.125, 0.25].choose do\n"
+"    sample :guit_em9, rate: 0.5\n"
+"  end\n"
+"  sleep 8\n"
+"end\n"
+"live_loop :crashing_waves do\n"
+"  with_fx :slicer, wave: 0, phase: 0.25 do\n"
+"    sample :loop_mika, rate: 0.5\n"
+"  end\n"
+"  sleep 16\n"
+"end"
 
 #: A.15-performance.md:1
 msgid "A.15 Five Live Coding Techniques"
-msgstr ""
+msgstr "A.15 Fem tekniker för livekodning"
 
 #: A.15-performance.md:3
 msgid "Five Live Coding Techniques"
-msgstr ""
+msgstr "Fem tekniker för livekodning"
 
 #: A.15-performance.md:5
 msgid ""
@@ -15459,10 +15529,17 @@ msgid ""
 "s that Sonic Pi enables. By the end of this article you'll be able to start pr"
 "acticing for your own live coded performances."
 msgstr ""
+"I månadens Sonic Pi-handledning ska vi se hur du kan börja behandla Sonic Pi "
+"som ett riktigt instrument. Vi behöver därför börja tänka på kod på ett helt "
+"nytt sätt. Livekodare ser på kod ungefär som violinister ser på sin stråke. "
+"Precis som en violinist kan använda olika stråktekniker för att skapa olika "
+"ljud, med långa långsamma rörelser eller korta snabba anslag, ska vi "
+"utforska fem grundläggande tekniker för livekodning i Sonic Pi. När du läst "
+"artikeln kan du börja öva inför egna livekodade framträdanden."
 
 #: A.15-performance.md:15
 msgid "1. Memorise the Shortcuts"
-msgstr ""
+msgstr "1. Lär dig kortkommandona"
 
 #: A.15-performance.md:17
 msgid ""
@@ -15474,6 +15551,13 @@ msgid ""
 "op by hovering the mouse over them. See section 10.2 of the built-in tutorial "
 "for the full list of shortcuts."
 msgstr ""
+"Det första tipset för livekodning med Sonic Pi är att börja använda "
+"kortkommandona. I stället för att slösa värdefull tid på att sträcka dig "
+"efter musen, föra den till knappen Kör och klicka kan du till exempel trycka "
+"på `alt` och `r` samtidigt. Det går mycket snabbare och håller fingrarna på "
+"tangentbordet inför nästa ändring. Du ser kortkommandona för de viktigaste "
+"knapparna högst upp genom att hålla muspekaren över dem. Se avsnitt 10.2 i "
+"den inbyggda handledningen för hela listan."
 
 #: A.15-performance.md:26
 msgid ""
@@ -15483,10 +15567,14 @@ msgid ""
 "n hitting `alt-r` just like a guitarist would do when hitting a big power chor"
 "d."
 msgstr ""
+"När du uppträder kan du sätta lite extra stil på armrörelserna när du "
+"använder kortkommandon. Det är ofta bra att signalera till publiken när du "
+"tänker göra en ändring. Gör därför en extra gest när du trycker på `alt-r`, "
+"precis som en gitarrist när ett stort powerackord slås an."
 
 #: A.15-performance.md:32
 msgid "2. Manually Layer your Sounds"
-msgstr ""
+msgstr "2. Lägg ljuden ovanpå varandra för hand"
 
 #: A.15-performance.md:34
 msgid ""
@@ -15496,22 +15584,29 @@ msgid ""
 "calls to `sleep` we will have one call to `play` which we will manually trigge"
 "r using `alt-r`. Let's try it. Type the following code into a fresh buffer:"
 msgstr ""
+"Nu kan du starta kod direkt med tangentbordet och använda den färdigheten i "
+"vår andra teknik, att lägga ljuden ovanpå varandra för hand. I stället för "
+"att ”komponera” med många anrop till `play` och `sample` åtskilda av anrop "
+"till `sleep` använder vi ett enda anrop till `play` som vi startar för hand "
+"med `alt-r`. Vi provar. Skriv följande kod i en ny buffert:"
 
 #: A.15-performance.md:41
 #, no-wrap
 msgid "synth :tb303, note: :e2 - 0, release: 12, cutoff: 90"
-msgstr ""
+msgstr "synth :tb303, note: :e2 - 0, release: 12, cutoff: 90"
 
 #: A.15-performance.md:46
 msgid ""
 "Now, hit `Run` and whilst the sound is playing, modify the code in order to dr"
 "op down four notes by changing it to the following:"
 msgstr ""
+"Tryck nu på `Run` och ändra koden medan ljudet spelas så att tonen sänks "
+"fyra steg enligt följande:"
 
 #: A.15-performance.md:50
 #, no-wrap
 msgid "synth :tb303, note: :e2 - 4, release: 12, cutoff: 90"
-msgstr ""
+msgstr "synth :tb303, note: :e2 - 4, release: 12, cutoff: 90"
 
 #: A.15-performance.md:55
 msgid ""
