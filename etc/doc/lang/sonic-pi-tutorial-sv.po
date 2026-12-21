@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 14:51+0000\n"
+"PO-Revision-Date: 2026-12-21 15:10+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -14916,6 +14916,13 @@ msgid ""
 "ckily, Sonic Pi has the handy `one_in` fn for describing exactly this. Let's p"
 "lay:"
 msgstr ""
+"Den som har spelat rollspel känner igen de många märkligt formade "
+"tärningarna med olika antal sidor. Det finns till exempel en tetraederformad "
+"fyrsidig tärning och en tjugosidig i form av en ikosaeder. Antalet sidor "
+"påverkar chansen, eller sannolikheten, att få en etta. Ju färre sidor, desto "
+"större chans att få en etta. Med en fyrsidig tärning är chansen en på fyra "
+"och med en tjugosidig en på tjugo. Sonic Pi har som tur är den praktiska "
+"funktionen `one_in` för just detta. Vi provar:"
 
 #: A.13-probabilistic-sequencer.md:77
 #, no-wrap
@@ -14925,6 +14932,10 @@ msgid ""
 "  sleep 0.125\n"
 "end"
 msgstr ""
+"live_loop :different_probabilities do\n"
+"  sample :drum_snare_hard if one_in(6)\n"
+"  sleep 0.125\n"
+"end"
 
 #: A.13-probabilistic-sequencer.md:84
 msgid ""
@@ -14934,16 +14945,22 @@ msgid ""
 "n the snare drum sounds more frequently and higher numbers mean the snare trig"
 "gers fewer times. You're making music with probabilities!"
 msgstr ""
+"Starta liveloopen ovan så hör du den välbekanta slumpmässiga rytmen. Stoppa "
+"dock inte koden. Ändra i stället `6` till ett annat värde, som `2` eller "
+"`20`, och tryck på `Run` igen. Lägre tal gör att virveltrumman hörs oftare "
+"och högre tal att den hörs mer sällan. Du skapar musik med sannolikheter!"
 
 #: A.13-probabilistic-sequencer.md:91
 msgid "Combining Probabilities"
-msgstr ""
+msgstr "Kombinera sannolikheter"
 
 #: A.13-probabilistic-sequencer.md:93
 msgid ""
 "Things get really exciting when you combine multiple samples being triggered w"
 "ith different probabilities. For example:"
 msgstr ""
+"Det blir riktigt spännande när du kombinerar flera samplingar som startas "
+"med olika sannolikhet. Till exempel:"
 
 #: A.13-probabilistic-sequencer.md:96
 #, no-wrap
@@ -14956,6 +14973,13 @@ msgid ""
 "  sleep 0.125\n"
 "end"
 msgstr ""
+"live_loop :multi_beat do\n"
+"  sample :elec_hi_snare if one_in(6)\n"
+"  sample :drum_cymbal_closed if one_in(2)\n"
+"  sample :drum_cymbal_pedal if one_in(3)\n"
+"  sample :bd_haus if one_in(4)\n"
+"  sleep 0.125\n"
+"end"
 
 #: A.13-probabilistic-sequencer.md:106
 msgid ""
@@ -14963,10 +14987,13 @@ msgid ""
 "the rhythm. Also, try changing the samples to create an entirely new feel. For"
 " example try changing `:drum_cymbal_closed` to `:bass_hit_c` for extra bass!"
 msgstr ""
+"Kör koden ovan igen och börja sedan ändra sannolikheterna för att förändra "
+"rytmen. Prova också att byta samplingar för en helt ny känsla. Byt till "
+"exempel `:drum_cymbal_closed` mot `:bass_hit_c` för extra bas!"
 
 #: A.13-probabilistic-sequencer.md:112
 msgid "Repeatable Rhythms"
-msgstr ""
+msgstr "Upprepningsbara rytmer"
 
 #: A.13-probabilistic-sequencer.md:114
 msgid ""
@@ -14976,6 +15003,11 @@ msgid ""
 "he seed value from `1000` to another number. Notice how different numbers gene"
 "rate different beats."
 msgstr ""
+"Nu kan vi använda vår gamle vän `use_random_seed` för att återställa "
+"slumpströmmen efter 8 varv och skapa ett regelbundet komp. Skriv in följande "
+"kod för att höra en mycket jämnare och upprepande rytm. När du hör rytmen "
+"kan du ändra frövärdet från `1000` till ett annat tal. Lägg märke till hur "
+"olika tal ger olika rytmer."
 
 #: A.13-probabilistic-sequencer.md:120
 #, no-wrap
@@ -14991,6 +15023,16 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"live_loop :multi_beat do\n"
+"  use_random_seed 1000\n"
+"  8.times do\n"
+"    sample :elec_hi_snare if one_in(6)\n"
+"    sample :drum_cymbal_closed if one_in(2)\n"
+"    sample :drum_cymbal_pedal if one_in(3)\n"
+"    sample :bd_haus if one_in(4)\n"
+"    sleep 0.125\n"
+"  end\n"
+"end"
 
 #: A.13-probabilistic-sequencer.md:133
 msgid ""
@@ -14998,6 +15040,8 @@ msgid ""
 "sound good and make a note of them. That way I can easily re-create my rhythms"
 " in future practice sessions or performances."
 msgstr ""
+"Jag brukar komma ihåg vilka frön som låter bra och skriva upp dem. Då kan "
+"jag enkelt återskapa rytmerna vid kommande övningar eller framträdanden."
 
 #: A.13-probabilistic-sequencer.md:139
 msgid ""
@@ -15006,6 +15050,10 @@ msgid ""
 "thod on synths just as well as samples. Don't leave it at that though - tweak "
 "the numbers and make your own track with the power of probabilities!"
 msgstr ""
+"Till sist kan vi lägga till lite slumpmässig bas för att ge det ett "
+"melodiskt innehåll. Lägg märke till att den sannolikhetsstyrda "
+"sekvenseringen fungerar lika bra för syntar som för samplingar. Stanna inte "
+"där – justera talen och skapa en egen låt med sannolikheternas hjälp!"
 
 #: A.13-probabilistic-sequencer.md:145
 #, no-wrap
@@ -15024,14 +15072,27 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"live_loop :multi_beat do\n"
+"  use_random_seed 2000\n"
+"  8.times do\n"
+"    c = rrand(70, 130)\n"
+"    n = (scale :e1, :minor_pentatonic).take(3).choose\n"
+"    synth :tb303, note: n, release: 0.1, cutoff: c if rand < 0.9\n"
+"    sample :elec_hi_snare if one_in(6)\n"
+"    sample :drum_cymbal_closed if one_in(2)\n"
+"    sample :drum_cymbal_pedal if one_in(3)\n"
+"    sample :bd_haus, amp: 1.5 if one_in(4)\n"
+"    sleep 0.125\n"
+"  end\n"
+"end"
 
 #: A.14-amplitude-modulation.md:1
 msgid "A.14 Amplitude Modulation"
-msgstr ""
+msgstr "A.14 Amplitudmodulering"
 
 #: A.14-amplitude-modulation.md:3
 msgid "Amplitude Modulation"
-msgstr ""
+msgstr "Amplitudmodulering"
 
 #: A.14-amplitude-modulation.md:5
 msgid ""
@@ -15041,10 +15102,15 @@ msgid ""
 "und in powerful new ways. This will allow you to create new rhythmic and timbr"
 "al structures and broaden your sonic possibilities."
 msgstr ""
+"Den här månaden fördjupar vi oss i en av Sonic Pis kraftfullaste och mest "
+"flexibla ljudeffekter, `:slicer`. När du läst artikeln har du lärt dig nya "
+"kraftfulla sätt att styra den övergripande ljudstyrkan i delar av vårt "
+"livekodade ljud. Det ger dig möjlighet att skapa nya rytmiska strukturer och "
+"klangfärger och vidga dina ljudmässiga möjligheter."
 
 #: A.14-amplitude-modulation.md:12
 msgid "Slice that Amp"
-msgstr ""
+msgstr "Skiva ljudstyrkan"
 
 #: A.14-amplitude-modulation.md:14
 msgid ""
@@ -15053,6 +15119,9 @@ msgid ""
 "r home hi-fi. Let's take a look but first, listen to the deep growl of the fol"
 "lowing code which triggers the `:prophet` synth:"
 msgstr ""
+"Vad gör då effekten `:slicer` egentligen? Tänk dig någon som leker med "
+"volymreglaget på din TV eller stereo. Vi tittar närmare, men lyssna först på "
+"det djupa morrandet från följande kod som startar synten `:prophet`:"
 
 #: A.14-amplitude-modulation.md:20
 #, no-wrap
@@ -15060,10 +15129,12 @@ msgid ""
 "synth :prophet, note: :e1, release: 8, cutoff: 70\n"
 "synth :prophet, note: :e1 + 4, release: 8, cutoff: 80"
 msgstr ""
+"synth :prophet, note: :e1, release: 8, cutoff: 70\n"
+"synth :prophet, note: :e1 + 4, release: 8, cutoff: 80"
 
 #: A.14-amplitude-modulation.md:25
 msgid "Now, let's pipe it through the `:slicer` FX:"
-msgstr ""
+msgstr "Nu skickar vi ljudet genom effekten `:slicer`:"
 
 #: A.14-amplitude-modulation.md:27
 #, no-wrap
@@ -15074,6 +15145,11 @@ msgid ""
 "  synth :prophet, note: :e1 + 4, release: 8, cutoff: 80\n"
 "end"
 msgstr ""
+"\n"
+"with_fx :slicer do\n"
+"  synth :prophet, note: :e1, release: 8, cutoff: 70\n"
+"  synth :prophet, note: :e1 + 4, release: 8, cutoff: 80\n"
+"end"
 
 #: A.14-amplitude-modulation.md:35
 msgid ""
@@ -15084,6 +15160,11 @@ msgid ""
 "t value is `0.25` which means 4 times a second at the default BPM of 60. Let's"
 " make it faster:"
 msgstr ""
+"Hör hur slicern tycks slå av och på ljudet i en jämn takt. Lägg också märke "
+"till att `:slicer` påverkar allt ljud som skapas mellan blocken `do` och "
+"`end`. Du styr hastigheten med tillvalet `phase:`, en förkortning av "
+"faslängd. Standardvärdet är `0.25`, vilket innebär 4 gånger i sekunden vid "
+"standardtempot 60 BPM. Vi ökar hastigheten:"
 
 #: A.14-amplitude-modulation.md:42
 #, no-wrap
@@ -15093,6 +15174,10 @@ msgid ""
 "  synth :prophet, note: :e1 + 4, release: 8, cutoff: 80\n"
 "end"
 msgstr ""
+"with_fx :slicer, phase: 0.125 do\n"
+"  synth :prophet, note: :e1, release: 8, cutoff: 70\n"
+"  synth :prophet, note: :e1 + 4, release: 8, cutoff: 80\n"
+"end"
 
 #: A.14-amplitude-modulation.md:49
 msgid ""
@@ -15102,6 +15187,10 @@ msgid ""
 "following diagram to see how different `phase:` values change the number of am"
 "plitude changes per beat."
 msgstr ""
+"Prova själv olika `phase:`-längder. Testa längre och kortare värden och se "
+"vad som händer med ett riktigt kort värde. Prova också andra syntar, som "
+"`:beep` eller `:dsaw`, och andra toner. I diagrammet nedan ser du hur olika "
+"`phase:`-värden ändrar antalet amplitudförändringar per slag."
 
 #: A.14-amplitude-modulation.md:56
 msgid ""
@@ -15115,10 +15204,13 @@ msgid ""
 "alues will make the FX switch on and off much faster than larger values. Good "
 "values to start playing with are `0.125`, `0.25`, `0.5` and `1`."
 msgstr ""
+"Faslängden är tiden för en hel av- och på-cykel. Mindre värden får därför "
+"effekten att slå av och på mycket snabbare än större värden. Bra värden att "
+"börja med är `0.125`, `0.25`, `0.5` och `1`."
 
 #: A.14-amplitude-modulation.md:64
 msgid "Control Waves"
-msgstr ""
+msgstr "Styrvågor"
 
 #: A.14-amplitude-modulation.md:66
 msgid ""
@@ -15131,6 +15223,14 @@ msgid ""
 "lowing code uses (co)sine as the control wave. Hear how the sound doesn't turn"
 " on and off abruptly but instead smoothly fades in and out:"
 msgstr ""
+"Som standard använder effekten `:slicer` en fyrkantsvåg för att ändra "
+"amplituden över tid. Därför hör vi ljudet en stund, sedan försvinner det "
+"omedelbart en stund och kommer sedan tillbaka. Fyrkantsvågen är bara en av "
+"fyra styrvågor som `:slicer` stöder. De andra är sågtandsvåg, triangelvåg "
+"och (ko)sinusvåg. Titta på diagrammet nedan för att se hur de ser ut. Vi kan "
+"också höra hur de låter. Följande kod använder exempelvis (ko)sinusvågen som "
+"styrvåg. Hör hur ljudet tonas mjukt in och ut i stället för att slås av och "
+"på abrupt:"
 
 #: A.14-amplitude-modulation.md:76
 #, no-wrap
@@ -15140,6 +15240,10 @@ msgid ""
 "  synth :dsaw, note: :e2, release: 8, cutoff: 100\n"
 "end"
 msgstr ""
+"with_fx :slicer, phase: 0.5, wave: 3 do\n"
+"  synth :dsaw, note: :e3, release: 8, cutoff: 120\n"
+"  synth :dsaw, note: :e2, release: 8, cutoff: 100\n"
+"end"
 
 #: A.14-amplitude-modulation.md:83
 msgid ""
@@ -15147,6 +15251,9 @@ msgid ""
 "or saw, `1` for square, `2` for triangle and `3` for sine. See how different w"
 "aves sound with different `phase:` opts too."
 msgstr ""
+"Prova de olika vågformerna genom att ändra tillvalet `wave:` till `0` för "
+"sågtand, `1` för fyrkant, `2` för triangel och `3` för sinus. Lyssna också "
+"på hur vågorna låter med olika `phase:`-värden."
 
 #: A.14-amplitude-modulation.md:87
 msgid ""
@@ -15159,6 +15266,14 @@ msgid ""
 "hase:`, `wave:`, `invert_wave:` and `phase_offset` opts you can dramatically c"
 "hange how the amplitude is modified through time."
 msgstr ""
+"Var och en av vågorna kan inverteras med tillvalet `invert_wave:`, som "
+"vänder den längs y-axeln. Under en fas börjar sågtandsvågen exempelvis högt "
+"och går långsamt ner innan den hoppar tillbaka till toppen. Med "
+"`invert_wave: 1` börjar den lågt och stiger långsamt innan den hoppar ner "
+"igen. Du kan också starta styrvågen vid olika punkter med tillvalet "
+"`phase_offset:`, som ska ha ett värde mellan `0` och `1`. Genom att leka med "
+"tillvalen `phase:`, `wave:`, `invert_wave:` och `phase_offset` kan du "
+"dramatiskt förändra hur amplituden varierar över tid."
 
 #: A.14-amplitude-modulation.md:97
 msgid ""
