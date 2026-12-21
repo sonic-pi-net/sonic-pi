@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 13:35+0000\n"
+"PO-Revision-Date: 2026-12-21 13:37+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -3272,33 +3272,44 @@ msgid ""
 "nd must return a new list of candidates (a list of valid paths to sample files"
 ")."
 msgstr ""
+"`lambda{|a| ... }` – Proc-objekt med ett argument behandlas som filter- "
+"eller generatorfunktioner. De får listan med aktuella kandidater och måste "
+"returnera en ny lista med kandidater, alltså giltiga sökvägar till "
+"samplingsfiler."
 
 #: 03.7-Sample-Packs.md:193
 msgid ""
 "`1` - Numbers will select the candidate with that index (wrapping round like a"
 " ring if necessary)."
 msgstr ""
+"`1` – Tal väljer kandidaten med motsvarande index. Vid behov börjar index om "
+"från början, precis som i en ring."
 
 #: 03.7-Sample-Packs.md:195
 msgid ""
 "For example, we can filter over all the samples in a directory containing the "
 "string `\"foo\"` and play the first matching sample at half speed:"
 msgstr ""
+"Vi kan till exempel filtrera bland alla samplingar i en katalog vars namn "
+"innehåller strängen `\"foo\"` och spela den första träffen med halv "
+"hastighet:"
 
 #: 03.7-Sample-Packs.md:199
 #, no-wrap
 msgid "sample \"/path/to/samples\", \"foo\", rate: 0.5"
-msgstr ""
+msgstr "sample \"/path/to/samples\", \"foo\", rate: 0.5"
 
 #: 03.7-Sample-Packs.md:203
 msgid ""
 "See the help for `sample` for many detailed usage examples. Note that the orde"
 "ring of the filters is honoured."
 msgstr ""
+"Se hjälpen för `sample` för fler detaljerade användningsexempel. Observera "
+"att filtren tillämpas i den ordning de anges."
 
 #: 03.7-Sample-Packs.md:206
 msgid "Composites"
-msgstr ""
+msgstr "Sammansättningar"
 
 #: 03.7-Sample-Packs.md:208
 msgid ""
@@ -3307,6 +3318,9 @@ msgid ""
 "ources and filters. Therefore the following calls to `sample` are semantically"
 " equivalent:"
 msgstr ""
+"Slutligen kan du använda listor överallt där du kan ange en källa eller ett "
+"filter. Listan plattas automatiskt ut och innehållet behandlas som vanliga "
+"källor och filter. Följande anrop till `sample` betyder därför samma sak:"
 
 #: 03.7-Sample-Packs.md:213
 #, no-wrap
@@ -3316,10 +3330,14 @@ msgid ""
 "sample \"/path/to/dir\", [\"100\", \"C#\"]\n"
 "sample [\"/path/to/dir\", [\"100\", [\"C#\"]]]"
 msgstr ""
+"sample \"/path/to/dir\", \"100\", \"C#\"\n"
+"sample [\"/path/to/dir\", \"100\", \"C#\"]\n"
+"sample \"/path/to/dir\", [\"100\", \"C#\"]\n"
+"sample [\"/path/to/dir\", [\"100\", [\"C#\"]]]"
 
 #: 03.7-Sample-Packs.md:220
 msgid "Wrapping Up"
-msgstr ""
+msgstr "Sammanfattning"
 
 #: 03.7-Sample-Packs.md:222
 msgid ""
@@ -3329,14 +3347,20 @@ msgid ""
 "you'll know when you do need it and you can come back and re-read this when yo"
 "u start working with large directories of samples."
 msgstr ""
+"Det här var ett avancerat avsnitt för den som behöver mer avancerade "
+"möjligheter att bearbeta och använda samplingspaket. Oroa dig inte om mycket "
+"av avsnittet var svårt att förstå. Du behöver troligen inte de här "
+"funktionerna ännu. När du väl behöver dem märker du det och kan komma "
+"tillbaka och läsa avsnittet igen när du börjar arbeta med stora "
+"samplingskataloger."
 
 #: 04-Randomisation.md:1
 msgid "4 Randomisation"
-msgstr ""
+msgstr "4 Slumpning"
 
 #: 04-Randomisation.md:3
 msgid "Randomisation"
-msgstr ""
+msgstr "Slumpning"
 
 #: 04-Randomisation.md:5
 msgid ""
@@ -3345,10 +3369,14 @@ msgid ""
 "t before we start we need to learn a shocking truth: in Sonic Pi *random is no"
 "t truly random*. What on earth does this mean? Well, let's see."
 msgstr ""
+"Ett bra sätt att göra musiken mer intressant är att använda slumptal. Sonic "
+"Pi har fina möjligheter att lägga till slump i musiken, men först måste vi "
+"lära oss en förbluffande sanning. I Sonic Pi är *slumpen inte helt "
+"slumpmässig*. Vad betyder det egentligen? Vi ska se."
 
 #: 04-Randomisation.md:11
 msgid "Repeatability"
-msgstr ""
+msgstr "Upprepbarhet"
 
 #: 04-Randomisation.md:13
 msgid ""
@@ -3356,11 +3384,14 @@ msgid ""
 "between two numbers - a *min* and a *max*. (`rrand` is short for ranged random"
 "). Let's try playing a random note:"
 msgstr ""
+"En användbar slumpfunktion är `rrand`, som ger ett slumpmässigt värde mellan "
+"två tal, ett *minimum* och ett *maximum*. (`rrand` är en förkortning av ”"
+"ranged random”.) Vi spelar en slumpmässig ton:"
 
 #: 04-Randomisation.md:17
 #, no-wrap
 msgid "play rrand(50, 95)"
-msgstr ""
+msgstr "play rrand(50, 95)"
 
 #: 04-Randomisation.md:21
 msgid ""
@@ -3369,6 +3400,10 @@ msgid ""
 "oo? Something fishy is going on here. Try running the code again. What? It cho"
 "se `83.7527` again? That can't be random!"
 msgstr ""
+"Oj, den spelade en slumpmässig ton. Det blev tonen `83.7527`. En fin "
+"slumpmässig ton mellan 50 och 95. Vänta nu, förutsåg jag precis exakt vilken "
+"slumpmässig ton du fick? Här är något lurt. Kör koden igen. Va? Valde den "
+"`83.7527` igen? Det kan väl inte vara slump!"
 
 #: 04-Randomisation.md:26
 msgid ""
@@ -3377,6 +3412,10 @@ msgid ""
 "suring that the music you create on your machine sounds identical on everybody"
 " else's machine - even if you use some randomness in your composition."
 msgstr ""
+"Svaret är att det inte är riktig slump, utan pseudoslump. Sonic Pi ger dig "
+"slumpliknande tal på ett upprepbart sätt. Det är mycket användbart för att "
+"musiken du skapar på din dator ska låta likadant på alla andras datorer, "
+"även om du använder slump i kompositionen."
 
 #: 04-Randomisation.md:32
 msgid ""
@@ -3384,6 +3423,8 @@ msgid ""
 "ime, then it wouldn't be very interesting. However, it doesn't. Try the follow"
 "ing:"
 msgstr ""
+"Om ett musikstycke förstås ”slumpmässigt” valde `83.7527` varje gång skulle "
+"det inte vara särskilt intressant. Men så är det inte. Prova följande:"
 
 #: 04-Randomisation.md:36
 #, no-wrap
@@ -3393,6 +3434,10 @@ msgid ""
 "  sleep 0.5\n"
 "end "
 msgstr ""
+"loop do\n"
+"  play rrand(50, 95)\n"
+"  sleep 0.5\n"
+"end "
 
 #: 04-Randomisation.md:43
 msgid ""
@@ -3402,10 +3447,15 @@ msgid ""
 "ll Sonic Pi code went back in time to exactly the same point every time the Ru"
 "n button was pressed. It's the Groundhog Day of music synthesis!"
 msgstr ""
+"Ja! Nu låter det äntligen slumpmässigt. Under en viss *körning* ger "
+"efterföljande anrop till slumpfunktionerna olika slumpvärden. Men nästa "
+"körning ger exakt samma följd av slumpvärden och låter precis likadant. Det "
+"är som om all Sonic Pi-kod reste tillbaka till exakt samma tidpunkt varje "
+"gång du trycker på Kör. Det är musiksyntesens Måndag hela veckan!"
 
 #: 04-Randomisation.md:50
 msgid "Haunted Bells"
-msgstr ""
+msgstr "Spökklockor"
 
 #: 04-Randomisation.md:52
 msgid ""
@@ -3413,6 +3463,8 @@ msgid ""
 "which loops the `:perc_bell` sample with a random rate and sleep time between "
 "bell sounds:"
 msgstr ""
+"Ett fint exempel på slumpning är spökklockorna. Exemplet upprepar samplingen "
+"`:perc_bell` med slumpmässig hastighet och väntetid mellan klockslagen:"
 
 #: 04-Randomisation.md:56
 #, no-wrap
@@ -3425,13 +3477,15 @@ msgstr ""
 
 #: 04-Randomisation.md:63
 msgid "Random cutoff"
-msgstr ""
+msgstr "Slumpmässig gränsfrekvens"
 
 #: 04-Randomisation.md:65
 msgid ""
 "Another fun example of randomisation is to modify the cutoff of a synth random"
 "ly. A great synth to try this out on is the `:tb303` emulator:"
 msgstr ""
+"Ett annat roligt exempel på slumpning är att ändra en synts gränsfrekvens "
+"slumpmässigt. En bra synt att prova med är `:tb303`-emulatorn:"
 
 #: 04-Randomisation.md:69
 #, no-wrap
@@ -3442,10 +3496,15 @@ msgid ""
 "  sleep 0.125\n"
 "end"
 msgstr ""
+"use_synth :tb303\n"
+"loop do\n"
+"  play 50, release: 0.1, cutoff: rrand(60, 120)\n"
+"  sleep 0.125\n"
+"end"
 
 #: 04-Randomisation.md:78
 msgid "Random seeds"
-msgstr ""
+msgstr "Slumpfrön"
 
 #: 04-Randomisation.md:80
 msgid ""
@@ -3454,10 +3513,14 @@ msgid ""
 " `use_random_seed`. The default seed happens to be 0, so choose a different se"
 "ed for a different random experience!"
 msgstr ""
+"Men tänk om du inte gillar just den följd av slumptal som Sonic Pi ger dig? "
+"Det går alldeles utmärkt att välja en annan startpunkt med "
+"`use_random_seed`. Standardfröet råkar vara 0, så välj ett annat frö för att "
+"få en annan slumupplevelse!"
 
 #: 04-Randomisation.md:85
 msgid "Consider the following:"
-msgstr ""
+msgstr "Titta på följande:"
 
 #: 04-Randomisation.md:87
 #, no-wrap
@@ -3467,12 +3530,18 @@ msgid ""
 "  sleep 0.5\n"
 "end"
 msgstr ""
+"5.times do\n"
+"  play rrand(50, 100)\n"
+"  sleep 0.5\n"
+"end"
 
 #: 04-Randomisation.md:94
 msgid ""
 "Every time you run this code, you'll hear the same sequence of 5 notes. To get"
 " a different sequence simply change the seed:"
 msgstr ""
+"Varje gång du kör koden hör du samma följd av fem toner. För att få en annan "
+"följd ändrar du helt enkelt fröet:"
 
 #: 04-Randomisation.md:97
 #, no-wrap
@@ -3483,6 +3552,11 @@ msgid ""
 "  sleep 0.5\n"
 "end"
 msgstr ""
+"use_random_seed 40\n"
+"5.times do\n"
+"  play rrand(50, 100)\n"
+"  sleep 0.5\n"
+"end"
 
 #: 04-Randomisation.md:105
 msgid ""
@@ -3490,14 +3564,17 @@ msgid ""
 "stening to the results you can find something that you like - and when you sha"
 "re it with others, they will hear exactly what you heard too."
 msgstr ""
+"Det ger en annan följd av fem toner. Genom att ändra fröet och lyssna på "
+"resultaten kan du hitta något du gillar. När du delar det med andra hör de "
+"precis det du hörde."
 
 #: 04-Randomisation.md:110
 msgid "Let's have a look at some other useful random functions."
-msgstr ""
+msgstr "Vi tar en titt på några andra användbara slumpfunktioner."
 
 #: 04-Randomisation.md:113
 msgid "choose"
-msgstr ""
+msgstr "choose"
 
 #: 04-Randomisation.md:115
 msgid ""
