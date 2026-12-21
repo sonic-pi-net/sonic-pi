@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 14:18+0000\n"
+"PO-Revision-Date: 2026-12-21 14:20+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -10716,6 +10716,9 @@ msgid ""
 ". All of Sonic Pi's synths and FX support them and there's loads to play aroun"
 "d with. They're also available for FX too. Try this:"
 msgstr ""
+"Vad är då `rate: 0.5` som jag just lade till sist? Det är ett tillval. Alla "
+"syntar och effekter i Sonic Pi stöder tillval, och det finns gott om dem att "
+"prova. Här är ett exempel med en effekt:"
 
 #: A.01-tips.md:100
 #, no-wrap
@@ -10724,6 +10727,9 @@ msgid ""
 "  sample :guit_em9\n"
 "end"
 msgstr ""
+"with_fx :flanger, feedback: 0.6 do\n"
+"  sample :guit_em9\n"
+"end"
 
 #: A.01-tips.md:106
 msgid ""
@@ -10743,6 +10749,11 @@ msgid ""
 "es to a sample, just play around. Let's have a try! Copy this code into one of"
 " your Sonic Pi workspaces:"
 msgstr ""
+"Det snabbaste sättet att experimentera och utforska Sonic Pi är att "
+"liveprogrammera. Då kan du starta koden och fortsätta ändra och finjustera "
+"den medan den spelas. Om du till exempel inte vet vad "
+"gränsfrekvensparametern gör med en sampling kan du bara prova dig fram. "
+"Kopiera den här koden till en av Sonic Pis arbetsytor:"
 
 #: A.01-tips.md:118
 #, no-wrap
@@ -10752,6 +10763,10 @@ msgid ""
 "  sleep 1.75\n"
 "end"
 msgstr ""
+"live_loop :experiment do\n"
+"  sample :loop_amen, cutoff: 70\n"
+"  sleep 1.75\n"
+"end"
 
 #: A.01-tips.md:125
 msgid ""
@@ -10759,6 +10774,9 @@ msgid ""
 "utoff:` value to `80` and hit run again. Can you hear the difference? Try `90`"
 ", `100`, `110`..."
 msgstr ""
+"Tryck på Kör så hör du ett något dovt trumspel. Ändra nu värdet på `cutoff:` "
+"till `80` och tryck på Kör igen. Hör du skillnaden? Prova `90`, `100`, `110` "
+"…"
 
 #: A.01-tips.md:129
 msgid ""
@@ -10767,10 +10785,14 @@ msgid ""
 " sticks. For more information about live coding check out Section 9 of the bui"
 "lt-in tutorial."
 msgstr ""
+"När du väl har fått grepp om `live_loop` vill du aldrig sluta använda den. "
+"När jag liveprogrammerar inför publik litar jag på `live_loop` lika mycket "
+"som en trummis litar på sina trumpinnar. Läs avsnitt 9 i den inbyggda "
+"handledningen om du vill veta mer om liveprogrammering."
 
 #: A.01-tips.md:134
 msgid "5. Surf the random streams"
-msgstr ""
+msgstr "5. Surfa på slumpens vågor"
 
 #: A.01-tips.md:136
 msgid ""
@@ -10779,6 +10801,10 @@ msgid ""
 "nd complicated but it really isn't. Let's take a look. Copy this into a spare "
 "workspace:"
 msgstr ""
+"Till sist en sak jag älskar att göra, att fuska genom att låta Sonic Pi "
+"komponera åt mig. Slumpning är ett riktigt bra sätt att göra det. Det kanske "
+"låter komplicerat, men det är det inte. Kopiera detta till en ledig "
+"arbetsyta:"
 
 #: A.01-tips.md:141
 #, no-wrap
@@ -10792,6 +10818,14 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"live_loop :rand_surfer do\n"
+"  use_synth :dsaw\n"
+"  notes = (scale :e2, :minor_pentatonic, num_octaves: 2)\n"
+"  16.times do\n"
+"    play notes.choose, release: 0.1, cutoff: rrand(70, 120)\n"
+"    sleep 0.125\n"
+"  end\n"
+"end"
 
 #: A.01-tips.md:152
 msgid ""
@@ -10803,6 +10837,13 @@ msgid ""
 "e TARDIS with the Doctor to a particular point in time and space. Let's try it"
 " - add the line `use_random_seed 1` to the `live_loop`:"
 msgstr ""
+"När du spelar detta hör du en ständig ström av slumpmässiga toner från "
+"skalan `:e2 :minor_pentatonic`, spelade med synten `:dsaw`. ”Vänta nu! Det "
+"där är ju ingen melodi”, hör jag dig ropa. Här kommer första delen av "
+"tricket. Varje gång `live_loop` börjar om kan vi be Sonic Pi återställa "
+"slumpföljden till en känd punkt. Det är lite som att resa tillbaka i tiden "
+"med doktorn i Tardis till en viss punkt i tid och rum. Lägg till raden "
+"`use_random_seed 1` i `live_loop`:"
 
 #: A.01-tips.md:161
 #, no-wrap
@@ -10817,6 +10858,15 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"live_loop :rand_surfer do\n"
+"  use_random_seed 1\n"
+"  use_synth :dsaw\n"
+"  notes = (scale :e2, :minor_pentatonic, num_octaves: 2)\n"
+"  16.times do\n"
+"    play notes.choose, release: 0.1, cutoff: rrand(70, 120)\n"
+"    sleep 0.125\n"
+"  end\n"
+"end"
 
 #: A.01-tips.md:173
 msgid ""
@@ -10827,10 +10877,15 @@ msgid ""
 "e random seed), you can explore as many melodic combinations as you can imagin"
 "e! Now, that's the magic of code."
 msgstr ""
+"Nu återställs slumpföljden varje gång `live_loop` börjar om. Det betyder att "
+"samma 16 toner väljs varje gång. Vips, en melodi! Nu till det riktigt "
+"spännande. Ändra frövärdet från `1` till ett annat tal, säg `4923`. Oj, en "
+"annan melodi! Bara genom att ändra ett tal, slumpfröet, kan du utforska hur "
+"många melodikombinationer som helst. Det är kodens magi."
 
 #: A.02-live-coding.md:1
 msgid "A.2 Live Coding"
-msgstr ""
+msgstr "A.2 Liveprogrammering"
 
 #: A.02-live-coding.md:5
 #, fuzzy
@@ -10864,16 +10919,27 @@ msgid ""
 " end of this article, you'll be programming your own beats and modifying them "
 "live. Where you go afterwards will only be constrained by your imagination."
 msgstr ""
+"Det här kanske låter som en osannolik historia från en futuristisk "
+"nattklubb, men att koda musik så här blir allt vanligare och kallas ofta "
+"liveprogrammering (http://toplap.org). En inriktning som vuxit fram är "
+"Algorave (http://algorave.com), evenemang där artister som jag kodar musik "
+"som folk kan dansa till. Du behöver dock ingen nattklubb för att "
+"liveprogrammera. Med Sonic Pi v2.6+ kan du göra det var som helst där du kan "
+"ta med en Raspberry Pi och ett par hörlurar eller högtalare. När du har läst "
+"klart artikeln kan du programmera egna beat och ändra dem live. Vart du tar "
+"det sedan begränsas bara av din fantasi."
 
 #: A.02-live-coding.md:27
 msgid "Live Loop"
-msgstr ""
+msgstr "Liveloop"
 
 #: A.02-live-coding.md:29
 msgid ""
 "The key to live coding with Sonic Pi is mastering the `live_loop`. Let's look "
 "at one:"
 msgstr ""
+"Nyckeln till liveprogrammering med Sonic Pi är att behärska `live_loop`. Vi "
+"tittar på en:"
 
 #: A.02-live-coding.md:32
 #, no-wrap
@@ -10883,6 +10949,10 @@ msgid ""
 "  sleep 0.5\n"
 "end"
 msgstr ""
+"live_loop :beats do\n"
+"  sample :bd_haus\n"
+"  sleep 0.5\n"
+"end"
 
 #: A.02-live-coding.md:39
 msgid ""
@@ -10901,7 +10971,7 @@ msgstr ""
 
 #: A.02-live-coding.md:52
 msgid "Redefining On-the-fly"
-msgstr ""
+msgstr "Ändra under körning"
 
 #: A.02-live-coding.md:54
 msgid ""
@@ -10910,6 +10980,10 @@ msgid ""
 " on-the-fly. This means that whilst they're still running, you can change what"
 " they do. This is the secret to live coding with Sonic Pi. Let's have a play:"
 msgstr ""
+"Vad är då så speciellt med `live_loop`? Hittills verkar den bara vara en "
+"finare `loop`! Det fina är att du kan definiera om `live_loop` under "
+"körning. Du kan alltså ändra vad den gör medan den fortfarande körs. Det är "
+"hemligheten bakom liveprogrammering med Sonic Pi. Vi provar:"
 
 #: A.02-live-coding.md:60
 #, no-wrap
@@ -10919,6 +10993,10 @@ msgid ""
 "  sleep 1\n"
 "end"
 msgstr ""
+"live_loop :choral_drone do\n"
+"  sample :ambi_choir, rate: 0.4\n"
+"  sleep 1\n"
+"end"
 
 #: A.02-live-coding.md:67
 msgid ""
@@ -10934,13 +11012,15 @@ msgstr ""
 
 #: A.02-live-coding.md:77
 msgid "Sleeping is important"
-msgstr ""
+msgstr "Vila är viktigt"
 
 #: A.02-live-coding.md:79
 msgid ""
 "One of the most important lessons about `live_loop`s is that they need rest. C"
 "onsider the following `live_loop`:"
 msgstr ""
+"En av de viktigaste sakerna att lära sig om `live_loop` är att de behöver "
+"vila. Titta på följande `live_loop`:"
 
 #: A.02-live-coding.md:82
 #, no-wrap
@@ -10949,6 +11029,9 @@ msgid ""
 "  sample :ambi_choir\n"
 "end"
 msgstr ""
+"live_loop :infinite_impossibilities do\n"
+"  sample :ambi_choir\n"
+"end"
 
 #: A.02-live-coding.md:88
 msgid ""
@@ -10960,10 +11043,15 @@ msgid ""
 "h and burn in the process. So remember, your `live_loop`s must contain a `slee"
 "p`."
 msgstr ""
+"Om du kör koden ser du genast att Sonic Pi klagar på att `live_loop` inte "
+"väntade. Det är säkerhetssystemet som ingriper! Fundera på vad koden ber "
+"datorn att göra. Den ber datorn spela ett oändligt antal körsamplingar på "
+"noll tid. Utan säkerhetssystemet skulle stackars datorn försöka och krascha "
+"på kuppen. Kom därför ihåg att dina `live_loop` måste innehålla ett `sleep`."
 
 #: A.02-live-coding.md:97
 msgid "Combining Sounds"
-msgstr ""
+msgstr "Kombinera ljud"
 
 #: A.02-live-coding.md:99
 msgid ""
@@ -10972,6 +11060,10 @@ msgid ""
 " call this concurrency and Sonic Pi provides us with an amazingly simple way o"
 "f playing things at the same time. Simply use more than one `live_loop`!"
 msgstr ""
+"I musik händer mycket samtidigt. Trummor, bas, sång och gitarrer på samma "
+"gång … Inom databehandling kallar vi det samtidighet. Sonic Pi ger oss ett "
+"förvånansvärt enkelt sätt att spela saker samtidigt. Använd bara mer än en "
+"`live_loop`!"
 
 #: A.02-live-coding.md:105
 #, no-wrap
@@ -10989,6 +11081,18 @@ msgid ""
 "  sleep 4\n"
 "end"
 msgstr ""
+"live_loop :beats do\n"
+"  sample :bd_tek\n"
+"  with_fx :echo, phase: 0.125, mix: 0.4 do\n"
+"    sample  :drum_cymbal_soft, sustain: 0, release: 0.1\n"
+"    sleep 0.5\n"
+"  end\n"
+"end\n"
+"live_loop :bass do\n"
+"  use_synth :tb303\n"
+"  synth :tb303, note: :e1, release: 4, cutoff: 120, cutoff_attack: 1\n"
+"  sleep 4\n"
+"end"
 
 #: A.02-live-coding.md:121
 msgid ""
@@ -11003,6 +11107,10 @@ msgid ""
 "olyrhythmical structures and even play with phasing Steve Reich style. Check t"
 "his out:"
 msgstr ""
+"En intressant sak med flera `live_loop` är att de var för sig håller reda på "
+"sin egen tid. Det gör det lätt att skapa intressanta polyrhytmiska "
+"strukturer och till och med leka med fasförskjutningar i Steve Reichs stil. "
+"Titta här:"
 
 #: A.02-live-coding.md:129
 #, no-wrap
@@ -11019,6 +11127,17 @@ msgid ""
 "  sleep 0.295\n"
 "end"
 msgstr ""
+"# Steve Reichs Piano Phase\n"
+"notes = (ring :E4, :Fs4, :B4, :Cs5, :D5, :Fs4, :E4, :Cs5, :B4, :Fs4, :D5, "
+":Cs5)\n"
+"live_loop :slow do\n"
+"  play notes.tick, release: 0.1\n"
+"  sleep 0.3\n"
+"end\n"
+"live_loop :faster do\n"
+"  play notes.tick, release: 0.1\n"
+"  sleep 0.295\n"
+"end"
 
 #: A.02-live-coding.md:145 A.03-coded-beats.md:155 A.04-synth-riffs.md:166
 #: A.05-acid-bass.md:147 A.06-minecraft.md:164 A.07-bizet.md:138
@@ -11028,7 +11147,7 @@ msgstr ""
 #: A.15-performance.md:152 A.16-practice.md:166 A.17-sample-stretching.md:153
 #: A.18-additive-synthesis.md:115 A.19-subtractive-synthesis.md:138
 msgid "Bringing it all together"
-msgstr ""
+msgstr "Allt tillsammans"
 
 #: A.02-live-coding.md:147
 msgid ""
@@ -11040,6 +11159,12 @@ msgid ""
 "as a starting point for a new performance, and most of all have fun! See you n"
 "ext time..."
 msgstr ""
+"Varje handledning avslutas med ett nytt musikstycke som bygger på alla idéer "
+"vi har gått igenom. Läs koden och försök föreställa dig vad den gör. Kopiera "
+"den sedan till en ny buffert i Sonic Pi, tryck på Kör och lyssna på hur det "
+"låter. Ändra till sist något tal eller kommentera bort och fram kodrader. Se "
+"om du kan använda detta som utgångspunkt för ett nytt framträdande och ha "
+"framför allt kul! Vi ses nästa gång …"
 
 #: A.02-live-coding.md:156
 #, no-wrap
@@ -11070,10 +11195,35 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"with_fx :reverb, room: 1 do\n"
+"  live_loop :time do\n"
+"    synth :prophet, release: 8, note: :e1, cutoff: 90, amp: 3\n"
+"    sleep 8\n"
+"  end\n"
+"end\n"
+"live_loop :machine do\n"
+"  sample :loop_garzul, rate: 0.5, finish: 0.25\n"
+"  sample :loop_industrial, beat_stretch: 4, amp: 1\n"
+"  sleep 4\n"
+"end\n"
+"live_loop :kik do\n"
+"  sample :bd_haus, amp: 2\n"
+"  sleep 0.5\n"
+"end\n"
+"with_fx :echo do\n"
+"  live_loop :vortex do\n"
+"    # use_random_seed 800\n"
+"    notes = (scale :e3, :minor_pentatonic, num_octaves: 3)\n"
+"    16.times do\n"
+"      play notes.choose, release: 0.1, amp: 1.5\n"
+"      sleep 0.125\n"
+"    end\n"
+"  end\n"
+"end"
 
 #: A.03-coded-beats.md:1
 msgid "A.3 Coded Beats"
-msgstr ""
+msgstr "A.3 Kodade beat"
 
 #: A.03-coded-beats.md:3
 msgid "Coded Beats"
