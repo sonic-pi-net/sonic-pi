@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 14:36+0000\n"
+"PO-Revision-Date: 2026-12-21 14:40+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -13234,7 +13234,7 @@ msgstr ""
 
 #: A.08-minecraft-vj.md:139
 msgid "Epic Block Patterns"
-msgstr ""
+msgstr "Enastående blockmönster"
 
 #: A.08-minecraft-vj.md:141
 msgid ""
@@ -13255,6 +13255,15 @@ msgid ""
 "coordinates for a square. We can then randomly choose block types from a ring "
 "of blocks for an interesting effect:"
 msgstr ""
+"Ett annat bra sätt att skapa intressanta visuella effekter är att bygga "
+"enorma mönstrade väggar att flyga mot och förbi. Då behöver vi gå från att "
+"placera block slumpmässigt till att placera dem i ordning. Det kan vi göra "
+"genom att nästla två iterationer. Tryck på Hjälp och gå till avsnitt 5.2, ”"
+"Iteration och loopar”, i handledningen för mer bakgrund om iteration. Det "
+"lustiga `|xd|` efter do betyder att `xd` får ett värde för varje varv. "
+"Första gången blir det 0, sedan 1, sedan 2 och så vidare. Genom att nästla "
+"två iterationer så här kan vi skapa alla koordinater för en kvadrat. Sedan "
+"kan vi välja blocktyper slumpmässigt ur en ring för en intressant effekt:"
 
 #: A.08-minecraft-vj.md:155
 #, no-wrap
@@ -13267,6 +13276,13 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"x, y, z = mc_location\n"
+"bs = (ring :gold, :diamond, :glass)\n"
+"10.times do |xd|\n"
+"  10.times do |yd|\n"
+"    mc_set_block bs.choose, x + xd, y + yd, z\n"
+"  end\n"
+"end"
 
 #: A.08-minecraft-vj.md:165
 msgid ""
@@ -13275,6 +13291,10 @@ msgid ""
 " types and the more adventurous of you might want to try sticking this within "
 "a `live_loop` so that the patterns keep changing automatically."
 msgstr ""
+"Snyggt! Prova nu att ändra `bs.choose` till `bs.tick` för att gå från ett "
+"slumpmässigt till ett mer regelbundet mönster. Prova att ändra blocktyperna "
+"också. Den som vill kan lägga allt i en `live_loop` så att mönstren "
+"fortsätter att ändras automatiskt."
 
 #: A.08-minecraft-vj.md:171
 msgid ""
@@ -13286,14 +13306,21 @@ msgid ""
 " coding power of Sonic Pi to make it real. When you've practised enough dim th"
 "e lights and put on a VJ show for your friends!"
 msgstr ""
+"Till VJ-finalen ändrar du båda förekomsterna av `10.times` till `100.times` "
+"och trycker på Kör. Pang! En jättelik vägg med slumpmässigt placerade block. "
+"Tänk hur lång tid det skulle ta att bygga den för hand med musen! Tryck två "
+"gånger på mellanslag för att flyga och svep förbi väggen för fina effekter. "
+"Använd sedan fantasin och Sonic Pis kodningsmöjligheter för att förverkliga "
+"fler idéer. När du har övat tillräckligt kan du dämpa belysningen och bjuda "
+"vännerna på en VJ-show!"
 
 #: A.09-randomisation.md:1
 msgid "A.9 Randomisation"
-msgstr ""
+msgstr "A.9 Slumpgenerering"
 
 #: A.09-randomisation.md:3
 msgid "Surfing Random Streams"
-msgstr ""
+msgstr "Surfa på slumpströmmar"
 
 #: A.09-randomisation.md:5
 msgid ""
@@ -13303,10 +13330,14 @@ msgid ""
 "over the fundamentals in much greater detail. So, get your lucky hat on and le"
 "t's surf some random streams!"
 msgstr ""
+"I avsnitt 4 av den här handledningsserien tittade vi kort på slumpgenerering "
+"när vi kodade glödheta syntriff. Eftersom slumpgenerering är så viktig i "
+"mina livekodade DJ-set tänkte jag att det vore bra att gå igenom grunderna "
+"mer ingående. Ta på dig turhatten så surfar vi på några slumpströmmar!"
 
 #: A.09-randomisation.md:11
 msgid "There is no random"
-msgstr ""
+msgstr "Det finns ingen slump"
 
 #: A.09-randomisation.md:13
 msgid ""
@@ -13318,11 +13349,17 @@ msgid ""
 "have another go, but let's ask Sonic Pi to choose a number this time. Fire up "
 "Sonic Pi v2.7+ and ask it for a random number but again don't tell me:"
 msgstr ""
+"Det första du får lära dig om Sonic Pis slumputtalsfunktioner kan verkligen "
+"överraska. De är faktiskt inte slumpmässiga. Vad betyder det? Vi testar ett "
+"par saker. Tänk först på ett tal mellan 0 och 1. Behåll det för dig själv. "
+"Nu ska jag gissa … var det `0.321567`? Nej? Jag är visst usel på det här. Vi "
+"försöker igen, men den här gången får Sonic Pi välja ett tal. Starta Sonic "
+"Pi v2.7 eller senare och be om ett slumptal, men säg det inte till mig:"
 
 #: A.09-randomisation.md:22
 #, no-wrap
 msgid "print rand"
-msgstr ""
+msgstr "print rand"
 
 #: A.09-randomisation.md:26
 msgid ""
@@ -13331,6 +13368,10 @@ msgid ""
 " Run button again and see what we get... What? `0.75006103515625` again? This "
 "clearly can't be random! You're right, it's not."
 msgstr ""
+"Dags att avslöja talet … var det `0.75006103515625`? Ja! Jag märker att du "
+"är lite skeptisk. Det kanske bara var en lyckträff. Vi försöker igen. Tryck "
+"på Kör och se vad vi får … Va? `0.75006103515625` igen? Det kan ju inte vara "
+"slumpmässigt! Helt rätt, det är det inte."
 
 #: A.09-randomisation.md:32
 msgid ""
@@ -13342,10 +13383,17 @@ msgid ""
 " to rely on the deterministic nature of Sonic Pi's randomisation as a fundamen"
 "tal building block for your compositions and live coded DJ sets."
 msgstr ""
+"Vad händer här? Inom datavetenskapen kallas det determinism. Det betyder att "
+"inget lämnas åt slumpen och att allt är förutbestämt. Din version av Sonic "
+"Pi kommer alltid att ge `0.75006103515625` i programmet ovan. Det kan låta "
+"ganska värdelöst, men jag försäkrar dig om att det är en av Sonic Pis "
+"kraftfullaste egenskaper. Med tiden lär du dig att använda den "
+"deterministiska slumpgenereringen som en grundläggande byggsten i dina "
+"kompositioner och livekodade DJ-set."
 
 #: A.09-randomisation.md:41
 msgid "A Random Melody"
-msgstr ""
+msgstr "En slumpmässig melodi"
 
 #: A.09-randomisation.md:43
 msgid ""
@@ -13359,10 +13407,20 @@ msgid ""
 "rybody's version of Sonic Pi uses the exact same random stream which is very i"
 "mportant when we start sharing our pieces with each other."
 msgstr ""
+"När Sonic Pi startar läser det in en följd av 441 000 förgenererade slumptal "
+"i minnet. När du anropar en slumpfunktion som `rand` eller `rrand` används "
+"den här slumpströmmen för att skapa resultatet. Varje anrop förbrukar ett "
+"värde. Det tionde anropet använder alltså det tionde värdet i strömmen. "
+"Varje gång du trycker på Kör återställs strömmen för den körningen. Därför "
+"kunde jag förutsäga resultatet från `rand` och därför blev den ”slumpmässiga"
+"” melodin likadan varje gång. Allas versioner av Sonic Pi använder exakt "
+"samma slumpström, vilket är viktigt när vi börjar dela våra stycken med "
+"varandra."
 
 #: A.09-randomisation.md:54
 msgid "Let's use this knowledge to generate a repeatable random melody:"
 msgstr ""
+"Nu använder vi den kunskapen för att skapa en upprepningsbar slumpmelodi:"
 
 #: A.09-randomisation.md:56
 #, no-wrap
@@ -13372,6 +13430,10 @@ msgid ""
 " sleep 0.125\n"
 "end"
 msgstr ""
+"8.times do\n"
+" play rrand_i(50, 95)\n"
+" sleep 0.125\n"
+"end"
 
 #: A.09-randomisation.md:63
 msgid ""
@@ -13379,50 +13441,57 @@ msgid ""
 "'random' notes between 50 and 95. When it's finished, hit Run again to hear ex"
 "actly the same melody again."
 msgstr ""
+"Skriv in detta i en ledig buffert och tryck på Kör. Du hör en melodi med ”"
+"slumpmässiga” toner mellan 50 och 95. När den är klar trycker du på Kör igen "
+"för att höra exakt samma melodi."
 
 #: A.09-randomisation.md:67
 msgid "Handy Randomisation Functions"
-msgstr ""
+msgstr "Praktiska slumpfunktioner"
 
 #: A.09-randomisation.md:69
 msgid ""
 "Sonic Pi comes with a number of useful functions for working with the random s"
 "tream. Here's a list of some of the most useful:"
 msgstr ""
+"Sonic Pi har flera användbara funktioner för slumpströmmen. Här är några av "
+"de mest användbara."
 
 #: A.09-randomisation.md:72
 msgid "`rand` - Simply returns the next value in the random stream"
-msgstr ""
+msgstr "`rand` – returnerar helt enkelt nästa värde i slumpströmmen"
 
 #: A.09-randomisation.md:73
 msgid "`rrand` - Returns a random value within a range"
-msgstr ""
+msgstr "`rrand` – returnerar ett slumptal inom ett intervall"
 
 #: A.09-randomisation.md:74
 msgid "`rrand_i` - Returns a random whole number within a range"
-msgstr ""
+msgstr "`rrand_i` – returnerar ett slumpmässigt heltal inom ett intervall"
 
 #: A.09-randomisation.md:75
 msgid "`one_in` - Returns true or false with the given probability"
-msgstr ""
+msgstr "`one_in` – returnerar sant eller falskt med angiven sannolikhet"
 
 #: A.09-randomisation.md:76
 msgid "`dice` - Imitates rolling a dice and returns a value between 1 and 6"
 msgstr ""
+"`dice` – efterliknar ett tärningskast och returnerar ett värde mellan 1 och 6"
 
 #: A.09-randomisation.md:77
 msgid "`choose` - Chooses a random value from a list"
-msgstr ""
+msgstr "`choose` – väljer ett slumpmässigt värde från en lista"
 
 #: A.09-randomisation.md:79
 msgid ""
 "Check out their documentation in the Help system for detailed information and "
 "examples."
 msgstr ""
+"Läs dokumentationen i hjälpsystemet för utförlig information och exempel."
 
 #: A.09-randomisation.md:82
 msgid "Resetting the Stream"
-msgstr ""
+msgstr "Återställa strömmen"
 
 #: A.09-randomisation.md:84
 msgid ""
@@ -13431,6 +13500,10 @@ msgid ""
 "want. Wouldn't it be great if we could try a number of different riffs and cho"
 "ose the one we liked best? This is where the real magic starts."
 msgstr ""
+"Möjligheten att upprepa en följd av valda toner är viktig när du vill spela "
+"om ett riff på dansgolvet, men kanske är det inte riktigt riffet du vill ha. "
+"Vore det inte bra att kunna prova flera riff och välja det du gillar bäst? "
+"Nu börjar den verkliga magin."
 
 #: A.09-randomisation.md:90
 msgid ""
@@ -13438,6 +13511,9 @@ msgid ""
 "nce, a random seed is the starting point from which a new stream of random val"
 "ues can sprout out and blossom. Let's try it:"
 msgstr ""
+"Vi kan ställa in strömmen manuellt med funktionen `use_random_seed`. Inom "
+"datavetenskap är ett slumptalsfrö utgångspunkten för en ny ström av "
+"slumptal. Vi provar:"
 
 #: A.09-randomisation.md:94
 #, no-wrap
