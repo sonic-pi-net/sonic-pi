@@ -35,11 +35,12 @@ function expr(def, [u, k], controls) {
  * Only EnvGens with a stage time from attack, decay, sustain or release count. We prefer one that frees the synth
  * (doneAction 2) and uses the opts unchanged as times (rhodey frees with the first of five; the others scale decay),
  * then any that frees the synth, then the first (a bell frees on silence, and the opts set its loudest partial's
- * times). `opts` is the set of opt names the synth documents: a time control not in it doesn't count (sc808_clap's
+ * times). With a `prefix` it is the envelope those opts control instead ("cutoff_": cutoff_attack, cutoff_decay, …).
+ * `opts` is the set of opt names the synth documents: a time control not in it doesn't count (sc808_clap's
  * decay control is for its click).
  * Returns { from, stages: [[level, time, shape, curve]], controls: { name: synthdef default } }.
  */
-export function envelopeOf(def, opts = null) {
+export function envelopeOf(def, opts = null, prefix = "") {
   const found = [];
   for (const g of def.ugens) {
     if (g.cls !== "EnvGen") continue;
@@ -53,7 +54,7 @@ export function envelopeOf(def, opts = null) {
       from = expr(def, g.inputs[5], controls);
       for (let i = 9; i + 3 < g.inputs.length; i += 4) stages.push([0, 1, 2, 3].map((j) => expr(def, g.inputs[i + j], controls)));
     } catch { continue; }
-    const opted = (t) => (typeof t === "string" && ENV_OPTS.test(t) && (!opts || opts.has(t))) || (Array.isArray(t) && t.slice(1).some(opted));
+    const opted = (t) => (typeof t === "string" && t.startsWith(prefix) && ENV_OPTS.test(t.slice(prefix.length)) && (!opts || opts.has(t))) || (Array.isArray(t) && t.slice(1).some(opted));
     if (!stages.some((s) => opted(s[1]))) continue;
     found.push({ frees: fixed(4) === 2, plain: stages.every((s) => !Array.isArray(s[1])), env: { from, stages, controls } });
   }
@@ -131,10 +132,39 @@ export function pointsOf(stages) {
     if (s.shape === 0) { pts.push([s.t0, s.a], [s.t0, s.b], [s.t1, s.b]); continue; }
     if (s.shape === 1 || s.t1 === s.t0) { pts.push([s.t0, s.a], [s.t1, s.b]); continue; }
     if (s.shape >= 8) { pts.push([s.t0, s.a], [s.t1, s.a], [s.t1, s.b]); continue; }
-    for (let i = 0; i <= 48; i++) pts.push([s.t0 + (s.t1 - s.t0) * i / 48, i === 48 ? s.b : levelAt(s.a, s.b, s.shape, s.curve, i / 48)]);
+    // a stage cut short (upTo) is drawn along the part of its whole shape that is left
+    const [whole, part] = s.cut ?? [s, 1];
+    for (let i = 0; i <= 48; i++) pts.push([s.t0 + (s.t1 - s.t0) * i / 48, i === 48 ? s.b : levelAt(whole.a, whole.b, whole.shape, whole.curve, part * i / 48)]);
   }
   return pts;
 }
+
+/** When the envelope falls silent for good, in seconds: the last moment its level is above -80 dB of its peak, the
+ *  level the engine itself takes for nothing (expSafe). Most envelopes reach it as they end, and this is their end.
+ *  A drum whose long decay is curved hard (an SC-808 cowbell: 9.5 s, curve -90) is silent in a tenth of that. */
+export function audibleEnd(stages) {
+  const end = stages.at(-1)?.t1 ?? 0;
+  const floor = Math.max(...stages.flatMap((s) => [Math.abs(s.a), Math.abs(s.b)]), 0) * 1.0001e-4;
+  if (!(floor > 0)) return end;
+  for (let i = stages.length - 1; i >= 0; i--) {
+    const s = stages[i];
+    if (Math.abs(s.b) > floor) return s.t1;
+    if (Math.abs(s.a) <= floor || s.t1 === s.t0) continue;
+    let lo = 0, hi = 1;   // above the floor at lo, at or under it at hi
+    for (let k = 0; k < 40; k++) { const x = (lo + hi) / 2; if (Math.abs(levelAt(s.a, s.b, s.shape, s.curve, x)) > floor) lo = x; else hi = x; }
+    const t = s.t0 + (s.t1 - s.t0) * hi;
+    return t > end * 0.98 ? end : t;
+  }
+  return end;
+}
+// the stages up to `end`, the one it falls in cut short there
+const upTo = (stages, end) => stages.filter((s) => s.t0 < end).map((s) => {
+  if (s.t1 <= end) return s;
+  const x = (end - s.t0) / (s.t1 - s.t0);
+  return { ...s, t1: end, b: levelAt(s.a, s.b, s.shape, s.curve, x), cut: [s, x] };
+});
+// the names of the controls an expression reads
+const controlsIn = (x) => (typeof x === "string" ? [x] : Array.isArray(x) ? x.slice(1).flatMap(controlsIn) : []);
 
 // true when only shapes or curves differ between two stage lists: same count, times and levels
 const reshaped = (a, b) => a.length === b.length && a.some((s, i) => s.shape !== b[i].shape || s.curve !== b[i].curve)
@@ -142,14 +172,15 @@ const reshaped = (a, b) => a.length === b.length && a.some((s, i) => s.shape !==
 // 49 points per stage whatever its shape, so two drawings of the same stages can be interpolated point by point
 const samplesOf = (stages) => stages.flatMap((s) => Array.from({ length: 49 }, (_, i) => [s.t0 + (s.t1 - s.t0) * i / 48, i === 0 ? s.a : i === 48 ? s.b : levelAt(s.a, s.b, s.shape, s.curve, i / 48)]));
 
+const secondsText = (t) => `${t < 10 ? +t.toFixed(2) : Math.round(t)} s`;
 const beatsText = (b) => `${b < 10 ? +b.toFixed(2) : Math.round(b)} beat${Math.abs(b - 1) < 1e-9 ? "" : "s"}`;
 
 /**
  * The envelope drawing, as wide as its module and hidden until `load()` resolves with the parsed synthdef (runtime.js
  * parseSynthdef). `offered()` returns the synth's opt names (for envelopeOf), `value` is passed to stagesOf, and
- * `beat()` returns the current beat length in seconds. Call repaint() after a dial changes.
+ * `beat()` returns the current beat length in seconds, and `follows(name)` says whether a control's time follows the tempo. Call repaint() after a dial changes.
  */
-export function envelopeView(load, offered, value, beat) {
+export function envelopeView(load, offered, value, beat, prefix = "", follows = () => true) {
   const root = document.createElement("div");
   root.className = "pg-env";
   root.setAttribute("aria-hidden", "true");   // decorative: the dials carry the values for screen readers
@@ -162,7 +193,7 @@ export function envelopeView(load, offered, value, beat) {
   const length = document.createElement("span");   // the envelope's length in beats; the caller places it
   length.className = "pg-env-length";
   root.append(svg);
-  let env = null, was = null, frame = 0;
+  let env = null, was = null, frame = 0, tempoed = true;
   const draw = (pts, X, Y) => {
     const d = pts.map(([t, v], i) => `${i ? "L" : "M"}${X(t).toFixed(3)} ${Y(v).toFixed(3)}`).join("");
     line.setAttribute("d", d);
@@ -170,8 +201,10 @@ export function envelopeView(load, offered, value, beat) {
   };
   function repaint() {
     if (!env) return;
-    const stages = stagesOf(env, value), pts = pointsOf(stages);
-    const end = stages.at(-1)?.t1 ?? 0, top = Math.max(1, ...pts.map((p) => p[1]));
+    // drawn, and its length given, up to where it falls silent: the rest of a long, hard-curved decay is a flat line
+    const whole = stagesOf(env, value), end = audibleEnd(whole);
+    const stages = end < (whole.at(-1)?.t1 ?? 0) ? upTo(whole, end) : whole, pts = pointsOf(stages);
+    const top = Math.max(1, ...pts.map((p) => p[1]));
     root.hidden = length.hidden = !(end > 0);
     cancelAnimationFrame(frame);
     const from = was;
@@ -179,10 +212,11 @@ export function envelopeView(load, offered, value, beat) {
     if (root.hidden) return;
     const X = (t) => (t / end) * 100, Y = (v) => 38 - (Math.max(0, v) / top) * 34;
     marks.setAttribute("d", stages.slice(0, -1).filter((s) => s.t1 > 0 && s.t1 < end).map((s) => `M${X(s.t1).toFixed(3)} 2V38`).join(""));
-    length.textContent = beatsText(end / beat());
+    // in beats where its times follow the tempo, in seconds where they do not (an SC-808 drum's decay)
+    length.textContent = tempoed ? beatsText(end / beat()) : secondsText(end);
     // When only a shape changed (env_curve), animate from the old drawing to the new one over 200 ms. Any other
     // change, such as a dial being dragged, redraws at once.
-    if (!from || !reshaped(from, stages) || matchMedia("(prefers-reduced-motion: reduce)").matches) return draw(pts, X, Y);
+    if (!from || stages !== whole || !reshaped(from, stages) || matchMedia("(prefers-reduced-motion: reduce)").matches) return draw(pts, X, Y);
     const a = samplesOf(from), b = samplesOf(stages), t0 = performance.now();
     const step = (now) => {
       const k = Math.min(1, (now - t0) / 200), e = 1 - (1 - k) ** 3;
@@ -193,6 +227,6 @@ export function envelopeView(load, offered, value, beat) {
     frame = requestAnimationFrame(step);
   }
   root.hidden = length.hidden = true;
-  load().then((def) => { env = def ? envelopeOf(def, offered()) : null; repaint(); }, () => {});
+  load().then((def) => { env = def ? envelopeOf(def, offered(), prefix) : null; tempoed = !env || env.stages.flatMap((st) => controlsIn(st[1])).some(follows); repaint(); }, () => {});
   return { root, length, repaint };
 }

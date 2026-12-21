@@ -33,7 +33,11 @@ export function piano({ from, to, lit = new Set(), root = null, onKey, labels = 
     k.type = "button";
     k.tabIndex = -1;   // played, not focused: the editor keeps its caret, the instrument page its QWERTY keys
     k.dataset.note = n;
-    k.title = `${noteName(n)} (${n})`;
+    // its tip (tooltip.js): the note as its heading (not the letter printed on the key, which a button's words would
+    // otherwise be), then the two ways to write it in code, and the letter that plays it where it has one
+    const name = noteName(n), sym = `:${name.toLowerCase().replace("♭", "b").replace("♯", "s")}`;
+    k.dataset.tipTitle = name;
+    k.title = tr("In code: play %1 or play %2.", sym, n) + (labels?.[n] ? ` ${tr("Keyboard shortcut: %1.", String(labels[n]).toUpperCase())}` : "");
     if (labels?.[n]) k.appendChild(el("span", "sp-key-label", labels[n]));
     if (labels && n % 12 === 0) k.appendChild(el("span", "sp-key-label sp-key-octave", noteName(n)));   // C note name, shown on phones instead of the letters (style.css .sp-key-octave)
     k.style.width = `${black ? B : W}px`;

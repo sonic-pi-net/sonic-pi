@@ -2193,6 +2193,16 @@ body.reduce-motion :is(.dial, .choice).pg-in { animation: none; }
 .pg-group { border-radius: var(--r-m); padding: 6px 8px 8px; background: var(--surface1); }
 :is(.docs-content .sp-doc, .home-synth, .pg-face) .pg-group .pg-group-name { position: absolute; top: 5px; left: 9px; margin: 0; padding: 0; border: none; text-align: left; text-transform: uppercase; font: 700 var(--t-label)/1 var(--code-font); letter-spacing: 0.16em; color: var(--HighlightedBackground); }   /* a module's name, on its tab: all-caps no smaller than a kicker */
 .pg-dials { display: grid; grid-template-columns: repeat(var(--cols, 3), 68px); gap: 4px 6px; }
+/* On a computer the instrument is one rack over its keys (docs.js oneRack): every module in it, in rows rack.js plans.
+   A row's modules share its height and spread to its width, each in proportion to what it holds (rack.js sets each
+   one's share, and how far it may spread); a rack with more room than that is centred. A module's knobs stand on
+   its floor, spread across it, so the bottom line of knobs runs level along a row. Pitch, Out and Basic's two are
+   grids of knobs as the framed modules are, so they fold the same way (--cols, rack.js). */
+.pg-face.pg-one > .pg-pad > .pg-modules { flex: 1 1 auto; min-width: 0; }
+.pg-face.pg-one .pg-modules > :is(.pg-groups, .pg-basic) { flex: 1 1 100%; min-width: 0; display: flex; flex-wrap: wrap; align-items: stretch; justify-content: center; gap: 8px; }
+.pg-face.pg-one :is(.pg-region:not(.pg-region-in), .pg-universal) { display: grid; grid-template-columns: repeat(var(--cols, 3), 64px); justify-content: space-evenly; align-content: end; align-items: end; gap: 4px; }
+.pg-face.pg-one .pg-dials:not(.pg-env-grid) { justify-content: space-evenly; }
+.pg-face.pg-one .pg-octaves { justify-content: center; align-self: center; }
 /* the envelope drawing (ui/envelope.js), in a band above the Envelope module's dials (docs.js) */
 .pg-env { position: relative; height: 40px; margin: 2px 0 6px; }
 .pg-env[hidden] { display: none; }
@@ -2202,6 +2212,10 @@ body.reduce-motion :is(.dial, .choice).pg-in { animation: none; }
 .pg-env-marks { fill: none; stroke: var(--surface3); stroke-width: 1; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; }
 .pg-face .pg-env-length { position: absolute; top: 5px; right: 9px; font: 600 var(--t-label)/1 var(--code-font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--mutedForeground); }   /* right-aligned on the module's title row */
 .pg-env-length[hidden] { display: none; }
+/* an envelope of one knob (an SC-808 drum's decay) is narrower than its title and its length side by side: the length
+   goes on a line of its own under the title, and the module is as wide as that line */
+.pg-face .pg-group:has(> .pg-env):not(:has(.pg-env-grid)) > .pg-env-length { position: static; display: block; margin: 2px 0 0; text-align: center; white-space: nowrap; }
+.pg-face .pg-group:has(> .pg-env):not(:has(.pg-env-grid)) > .pg-env-length[hidden] { display: none; }
 /* the Envelope's stage grid (docs.js stageGrid): a column per stage, times on row 1, levels on row 2, env_curve under release */
 .pg-face .pg-group > .pg-dials.pg-env-grid, .pg-card .pg-face .pg-group > .pg-dials.pg-env-grid { display: grid; grid-template-columns: repeat(var(--stages), minmax(0, 1fr)); justify-items: center; align-items: end; gap: 2px 4px; max-width: none; margin-inline: 0; }
 .pg-curve-tick { stroke: var(--surface3); stroke-width: 1.5; stroke-linecap: round; }   /* the env_curve knob's detent ticks (docs.js curveKnob), the selected one in the accent colour */

@@ -1778,6 +1778,18 @@ const paneHooks = {
   lookTrail: () => flashPrefs.lookTrail, lookInvert: () => flashPrefs.lookInvert,   // and its lists' lights (ui/card.js look)
   flashStyle: () => flashPrefs.style, flashRings: () => flashPrefs.rings,
   runFlash: cardRunFlash, autoIndent: () => editorPrefs.autoIndent,   // a card's Play: Run's flash, as the editor's (ui/card.js kick)
+  // An instrument opened out in the help pane (docs.js makeRoom) is `by` pixels taller than the pane, or shorter:
+  // the divider goes up by that, as far as the code's least room lets it (style.css #main), so its keys are in
+  // view, and comes back down by it when the instrument needs less, never below where it was. Put back as it was
+  // (null) when the instrument is; not kept, so a reload has the size the divider was last dragged to.
+  room: (by) => {
+    const now = $("drawer").getBoundingClientRect().height;
+    if (by !== null) { roomWas ??= now; if (Math.abs(by) < 2) return; }
+    const to = by === null ? 0 : Math.ceil(now + by);
+    if (by !== null && to > roomWas) return mainGrid.style.setProperty("--drawer-size", `${to}px`);
+    if (by === null) roomWas = null;
+    if (sizes.drawerShare) showDrawerShare(); else mainGrid.style.removeProperty("--drawer-size");
+  },
   synthReady: (key) => !!session?.bridge?.synthDefReady(`sonic-pi-${key}`),
   loadSynth: async (key) => (await ensureSession()).bridge?.synthDef(`sonic-pi-${key}`),
   // fetch and parse a synth page's synthdef for the envelope drawing (ui/envelope.js): the file the engine loads, or
@@ -2041,6 +2053,7 @@ const sizes = store.get("sp-sizes", {});
 delete sizes.editor; delete sizes.drawer; delete sizes.scope;   // what were pixels: gone at the next save
 const share = (f) => Math.round(Math.max(0, Math.min(1, f)) * 1000) / 1000;
 const showEditorShare = () => { if (sizes.editorShare) mainGrid.style.setProperty("--editor-size", `min(max(200px, ${sizes.editorShare * 100}%), calc(100% - 266px))`); };
+let roomWas = null;   // the help pane's height before an opened-out instrument raised it (docsHooks.room)
 const showDrawerShare = () => { if (sizes.drawerShare) mainGrid.style.setProperty("--drawer-size", `${sizes.drawerShare * 100}%`); };   // on the grid, which alone reads it (style.css @property --drawer-size)
 showEditorShare();
 showDrawerShare();

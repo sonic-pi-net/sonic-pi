@@ -52,11 +52,16 @@ export const displayName = (p) => (/[a-z][A-Z]/.test(p.title) ? titleCase(p.key)
 
 // ── Dials ─────────────────────────────────────────────────────────────────
 
-const GROUPS = ["PITCH", "ENVELOPE", "FILTER", "MOD", "CHARACTER", "OUT"];
+const GROUPS = ["PITCH", "MOD", "CHARACTER", "FILTER", "ENVELOPE", "OUT"];   // the sound's path: its pitch, what shapes its tone, then its level, then out
 const GROUP_NAMES = { PITCH: tr("PITCH"), ENVELOPE: tr("ENVELOPE"), FILTER: tr("FILTER"), MOD: tr("MOD"), CHARACTER: tr("CHARACTER"), OUT: tr("OUT") };   // as shown
 // an FX's Out module (createInstrument UNIVERSAL): the opts taken out of their group and shown beside Play and Stop
 const UNIVERSAL_FX = ["mix", "note", "amp"];
 // a synth's metadata may say which module an opt sits in (its opt's "group"); else its name does
+// The synths whose level is shaped before their filter (etc/synthdefs/designs: the rlpf is the last thing before
+// the output in both): their modules follow them.
+const GROW = 1.5, TALL = 0.33;   // how far a rack grows into a card wider than it needs, and the most of the window's height it grows to
+const ENVELOPE_FIRST = new Set(["hoover", "dark_ambience"]);
+const ENVELOPE_FIRST_GROUPS = GROUPS.map((g) => (g === "FILTER" ? "ENVELOPE" : g === "ENVELOPE" ? "FILTER" : g));
 const groupFor = (o) => (o.group && GROUPS.includes(o.group) ? o.group : groupOf(o.name));
 function groupOf(name) {
   if (/^(amp|pan|mix|pre_amp|pre_mix)$/.test(name)) return "OUT";
@@ -128,6 +133,8 @@ const panelLabel = (name) => {
   return (words.length > 1 ? words.map((w) => PANEL_WORDS[w] ?? w) : words).join(" ");   // a one-word name stays whole
 };
 
+const labelOf = (opt) => opt.panel ?? panelLabel(opt.name);   // an opt in an envelope of its own is named for its stage alone (createInstrument)
+
 /** TutDial::valueText: whole numbers on an integer step, else two places, trimmed. */
 export const dialText = (value, step) => (step >= 1 ? String(Math.round(value)) : String(Number(value.toFixed(2))));
 
@@ -178,7 +185,7 @@ export function dial(opt, onChange, { off = null, detail = true } = {}) {
   svg.append(track, fill, pointer);
   const val = el("div", "dial-val");
   // the panel's label: one line, a ship's console's (style.css); the tip has it whole and large
-  const label = el("div", `dial-label${panelLabel(opt.name).length > 10 ? " long" : ""}`, panelLabel(opt.name));
+  const label = el("div", `dial-label${labelOf(opt).length > 10 ? " long" : ""}`, labelOf(opt));
   label.setAttribute("aria-hidden", "true");   // the slider is named by aria-label already
   root.append(svg, val, label);
 
@@ -306,7 +313,7 @@ function choice(opt, onChange) {
     sw.title = optTip(opt);
     sw.appendChild(el("span", "track")).setAttribute("aria-hidden", "true");
     sw.addEventListener("click", () => set(value ? 0 : 1));
-    const label = el("div", "dial-label", panelLabel(opt.name));
+    const label = el("div", "dial-label", labelOf(opt));
     label.title = optTip(opt);
     label.dataset.tipLink = `#opt-${opt.name}`;
     label.dataset.tipTitle = opt.name;
@@ -330,7 +337,7 @@ function choice(opt, onChange) {
     row.appendChild(b);
     return [v, b];
   });
-  const label = el("div", "dial-label", panelLabel(opt.name));
+  const label = el("div", "dial-label", labelOf(opt));
   label.title = optTip(opt);
   label.dataset.tipLink = `#opt-${opt.name}`;
   label.dataset.tipTitle = opt.name;
@@ -377,15 +384,16 @@ function basicOf(p, isFx, shown) {
 // release): each stage's time on row 1 and its level on row 2. A dial with no stage (env_curve) goes in the first free
 // cell, which is under release. A synth with fewer than two stages (an sc808 drum's decay) keeps the normal row.
 const STAGES = ["attack", "decay", "sustain", "release"];
-function stageGrid(row, made) {
-  const cols = STAGES.filter((s) => made.some((d) => d.name === s || d.name === `${s}_level`));
+function stageGrid(row, made, prefix = "") {
+  const stage = (d) => (d.name.startsWith(prefix) ? d.name.slice(prefix.length) : d.name);
+  const cols = STAGES.filter((s) => made.some((d) => stage(d) === s || stage(d) === `${s}_level`));
   if (cols.length < 2) return;
   row.classList.add("pg-env-grid");
   row.style.setProperty("--stages", cols.length);
   const taken = new Set();
   const put = (d, col, line) => { d.root.style.gridColumn = String(col); d.root.style.gridRow = String(line); taken.add(`${col}/${line}`); };
   for (const d of made) {
-    const col = cols.indexOf(d.name.replace(/_level$/, "")) + 1;
+    const col = cols.indexOf(stage(d).replace(/_level$/, "")) + 1;
     if (col) put(d, col, d.name.endsWith("_level") ? 2 : 1);
   }
   for (const d of made.filter((x) => !x.root.style.gridColumn)) {
@@ -421,7 +429,7 @@ function curveKnob(opt, onChange) {
   const area = make("path", "pg-curve-area"), line = make("path", "pg-curve-line"), pointer = make("circle", "dial-pointer");
   pointer.setAttribute("r", "4");
   svg.append(track, ...ticks, area, line, pointer);
-  const val = el("div", "dial-val"), label = el("div", "dial-label", panelLabel(opt.name));
+  const val = el("div", "dial-val"), label = el("div", "dial-label", labelOf(opt));
   label.setAttribute("aria-hidden", "true");
   root.append(svg, val, label);
   const paint = () => {
@@ -479,6 +487,7 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
   const dials = [];
   const groups = el("div", "pg-groups");
   let envelopeBox = null, envelope = null;   // the Envelope module and the envelopeView drawn in it
+  const ownBoxes = [], ownViews = [];        // and those of the envelopes of its own (below)
   let pitchBox = null, outBox = null;   // the rack's PITCH and OUT modules: in All, pitchMode moves their dials (detune, mix, …) into the pitch and universal modules
   // An FX's modules, fewer and fuller: everything about level in one (pre_amp and pre_mix with amp and mix — the
   // signal's way in and out), and a module left holding a single control folded into Character, which is where an
@@ -491,14 +500,36 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
     if (g === "OUT") return "OUT";          // named Levels below: every level opt together
     return singles.has(g) ? "CHARACTER" : g;
   };
-  for (const g of GROUPS) {
-    const opts = shown.filter((o) => moduleFor(o) === g), picks = choices.filter((o) => moduleFor(o) === g);
+  // An envelope of its own: opts that share a name before attack, decay, sustain and release (the TB-303's
+  // cutoff_attack, cutoff_decay, …, and their levels) shape something other than the sound's level over a note. They
+  // are a module, laid out by stage as the Envelope is and drawn the same way (ui/envelope.js), straight after the
+  // module of what they shape, and each is named for its stage alone: the module's name says whose.
+  const ownEnvelopes = new Map();   // "cutoff_" → the module it follows
+  for (const o of shown) {
+    const m = /^(.+_)(attack|decay|sustain|release)$/.exec(o.name);
+    if (!m || o.group || ownEnvelopes.has(m[1])) continue;
+    if (STAGES.filter((st) => shown.some((x) => x.name === m[1] + st)).length >= 3) ownEnvelopes.set(m[1], moduleFor(shown.find((x) => x.name === m[1].slice(0, -1)) ?? o));
+  }
+  const ownEnvelopeOf = (o) => { for (const pre of ownEnvelopes.keys()) if (new RegExp(`^${pre}((attack|decay|sustain|release)(_level)?|env_curve)$`).test(o.name)) return pre; return null; };
+  const inner = moduleFor;
+  const placed = (o) => { const pre = ownEnvelopeOf(o); return pre ? `ENV:${pre}` : inner(o); };
+  const moduleOrder = [];
+  for (const g of !isFx && ENVELOPE_FIRST.has(p.key) ? ENVELOPE_FIRST_GROUPS : GROUPS) { moduleOrder.push(g); for (const [pre, after] of ownEnvelopes) if (after === g) moduleOrder.push(`ENV:${pre}`); }
+  // a module's main knobs, the two the Basic view shows, come first in it (a filter's cutoff and res side by side,
+  // whatever the synth lists between them)
+  const { spare: mainKnobs } = basicOf(p, isFx, shown);
+  const mainFirst = (list) => [...list.filter((o) => mainKnobs.has(o.name)), ...list.filter((o) => !mainKnobs.has(o.name))];
+  for (const g of moduleOrder) {
+    const own = g.startsWith("ENV:") ? g.slice(4) : null;
+    const opts = mainFirst(shown.filter((o) => placed(o) === g)), picks = choices.filter((o) => placed(o) === g);
     if (!opts.length && !picks.length) continue;
+    if (own) for (const o of opts) o.panel = panelLabel(o.name.slice(own.length));
     const box = el("section", "pg-group");
     if (g === "ENVELOPE") envelopeBox = box;
+    if (own) ownBoxes.push({ box, prefix: own });
     if (g === "PITCH") pitchBox = box;
     if (g === "OUT" && !isFx) outBox = box;
-    const name = g === "OUT" && isFx ? tr("LEVELS") : GROUP_NAMES[g];   // in and out and how much of each: one module, not an Out beside an Out
+    const name = own ? `${own.slice(0, -1).replace(/_/g, " ").toUpperCase()} ${tr("ENV")}` : g === "OUT" && isFx ? tr("LEVELS") : GROUP_NAMES[g];   // in and out and how much of each: one module, not an Out beside an Out
     box.appendChild(el(`h${Math.min(6, heading + 1)}`, "pg-group-name", name));
     const row = opts.length ? el("div", "pg-dials") : null, made = [];
     if (row) {
@@ -521,7 +552,7 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
       }
       if (list.children.length) box.appendChild(list);
     }
-    if (g === "ENVELOPE" && row) stageGrid(row, made);
+    if ((g === "ENVELOPE" || own) && row) stageGrid(row, made, own ?? "");
     groups.appendChild(box);
   }
 
@@ -537,6 +568,8 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
     paintView();
     placeRack();
     if (on) for (const d of dials) if (!basicNames.has(d.name)) { d.root.classList.remove("pg-in"); void d.root.offsetWidth; d.root.classList.add("pg-in"); }
+    // opened out in a pane shorter than it is: the page makes the pane the room it is short of, where it can
+    if (on) makeRoom(); else hooks.room?.(null);
   }
   // Basic's line, in two regions of its own: the core three (what, how long, how loud), and the synth's own
   // expressive pair in the secondary colour. The dials move there and back (each remembers its row and place), so
@@ -616,9 +649,15 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
       if (time && typeof o.default === "number" && o.default * secsPerBeat() !== o.default) return o.default * secsPerBeat();
       return synthdefDefault;
     };
-    envelope = envelopeView(() => hooks.synthdef(p), () => new Set(optOf.keys()), sent, secsPerBeat);
+    const follows = (name) => optOf.get(name)?.type === "time";
+    envelope = envelopeView(() => hooks.synthdef(p), () => new Set(optOf.keys()), sent, secsPerBeat, "", follows);
     // above the dials, with the length in beats at the right of the module's title row
     envelopeBox.querySelector(":scope > .pg-group-name").after(envelope.length, envelope.root);
+    for (const { box, prefix } of ownBoxes) {
+      const view = envelopeView(() => hooks.synthdef(p), () => new Set(optOf.keys()), sent, secsPerBeat, prefix, follows);
+      box.querySelector(":scope > .pg-group-name").after(view.length, view.root);
+      ownViews.push(view);
+    }
   }
   // the program follows the keys, as native's does: a played note becomes the note it shows
   let lastNote = null;
@@ -721,7 +760,6 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
     }
     pianoBox.textContent = "";
     pianoBox.appendChild(piano({ from: base, to: base + octaves * 12, labels, onKey: playKey, keyWidth: W, keyHeight: INSTRUMENT_KEY_HEIGHT }));
-    pianoBox.title = tr("From C%1", base / 12 - 1);
   };
   if (fit) new ResizeObserver(() => { if (pianoBox.clientWidth && Math.abs(pianoBox.clientWidth - drawnFor) > 4) drawPiano(); }).observe(pianoBox);
   if (fit) keySize.follow(pianoBox, drawPiano);   // redraw when the keyboard size switch changes
@@ -799,6 +837,7 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
   function update() {
     followAll();   // a dial that tracks another moves with it
     envelope?.repaint();
+    for (const v of ownViews) v.repaint();
     card.setCode(programFor(null));
     card.el.classList.toggle("edited", dials.some((d) => d.changed));   // the card's Reset shows
     if (isFx && demo.job != null) steerDemo();
@@ -1006,6 +1045,8 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
     // rack is showing — Basic's line of the FX's own knobs, or All's grid. An FX with no keys has nothing else in the
     // row under All's rack, so that row goes.
     const small = phone.matches, oneRow = small && showBasic;   // a phone's Basic: In, if it has one, then one row of knobs
+    if (!small) return oneRack(had);
+    unpack();
     if (isFx && keysWrap.hidden && !oneRow) {
       const row = showBasic ? basicLine : groups;
       if (inputBox.parentNode !== row) row.prepend(inputBox);
@@ -1059,6 +1100,57 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
       pack(showBasic ? basicLine : groups);   // the rack on its own line, with its rows planned for the full width
     }
     if (had && document.activeElement !== had) had.focus({ preventScroll: true });   // moved, a focused control loses its focus
+  }
+  // On a computer the whole instrument is one rack over its keys: In (an FX's), Pitch, the synth's own modules and
+  // Out, in that order, in rows planned together (rack.js). Pitch holds the keys' octave buttons, with the note where
+  // there is one, so an instrument with keys has it and one without does not.
+  function oneRack(had) {
+    const row = showBasic ? basicLine : groups;
+    if (octaveBar.isConnected) flank(false);   // left over the keys by a phone's width
+    pitchMode(!isFx && !!byName("note"));      // what Pitch and Out hold in this view
+    face.classList.add("pg-one");
+    deckRow.classList.remove("rack-in");
+    face.insertBefore(pad, deckRow);
+    if (row === groups && !inOrder()) for (const m of written) groups.appendChild(m);   // undo the order arrange() set on a phone
+    const keyed = !keysWrap.hidden;
+    if (keyed) {
+      octaves.append(downKey, ...size, upKey);
+      pitch.querySelector(":scope > .pg-module-name").after(octaves);
+      if (!pitchOn) pitch.setAttribute("aria-label", tr("Pitch"));
+    }
+    if (keyed || pitchOn) row.prepend(pitch); else pitch.remove();
+    if (isFx) row.prepend(inputBox);
+    row.append(universal);
+    basicLine.hidden = !showBasic;
+    pad.hidden = false;
+    deckRow.hidden = true;
+    // A rack with room to spare grows into it, knobs, names and all, by up to GROW; what is left after that the
+    // modules spread into.
+    basicLine.style.zoom = groups.style.zoom = "";
+    const rows = packRack(row, { width: pad.clientWidth });
+    const grow = Math.min(GROW, pad.clientWidth / (rows?.need || pad.clientWidth), (innerHeight * TALL) / Math.max(1, row.offsetHeight));
+    if (grow > 1.02) row.style.zoom = String(Math.floor(grow * 100) / 100);
+    if (had && document.activeElement !== had) had.focus({ preventScroll: true });   // moved, a focused control loses its focus
+    makeRoom();   // the rack as planned may be taller than the one the pane was sized for
+  }
+  // Opened out in a pane shorter than it is, the page makes the pane the room it is short of, where it can
+  // (main.js room), and gives back what it turns out not to need; it is put back when the instrument is (maximised).
+  function makeRoom() {
+    if (!card.el.classList.contains("qs-max") || card.el.classList.contains("qs-max-screen")) return;
+    // what the face holds against what it has: more (it scrolls) or less (the pane was made taller than is now needed)
+    const last = [...face.children].filter((c) => !c.hidden && c.offsetParent).pop();
+    if (!last) return;
+    const spare = face.getBoundingClientRect().bottom - parseFloat(getComputedStyle(face).paddingBottom) - last.getBoundingClientRect().bottom;
+    hooks.room?.(face.scrollHeight > face.clientHeight ? face.scrollHeight - face.clientHeight : -spare);
+  }
+  // a phone's width after a computer's: the modules as the plan left them, let go
+  function unpack() {
+    if (!face.classList.contains("pg-one")) return;
+    face.classList.remove("pg-one");
+    for (const b of face.querySelectorAll(".pg-break")) b.remove();
+    for (const m of face.querySelectorAll(".pg-group, .pg-region, .pg-universal")) { m.style.flex = m.style.maxWidth = ""; if (!m.matches(".pg-group")) m.style.removeProperty("--cols"); }
+    octaves.append(downKey, upKey, ...size); left.appendChild(octaves);
+    pitchAt = "";   // pitchMode puts Pitch and Out back where a phone has them
   }
   placeRack.width = 0;
   new ResizeObserver(() => { const w = face.clientWidth; if (w && Math.abs(w - placeRack.width) > 1) { placeRack.width = w; requestAnimationFrame(placeRack); } }).observe(face);
