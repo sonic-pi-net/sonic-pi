@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 15:12+0000\n"
+"PO-Revision-Date: 2026-12-21 15:15+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -15617,15 +15617,21 @@ msgid ""
 "rigger. For example, try changing both the `note:` and the `cutoff:` opts and "
 "then re-trigger."
 msgstr ""
+"Tryck nu på `Run` igen så hör du båda ljuden samtidigt. Knappen `Run` i "
+"Sonic Pi väntar nämligen inte på att tidigare kod ska bli klar, utan startar "
+"koden parallellt. Du kan alltså enkelt lägga många ljud ovanpå varandra för "
+"hand och göra små eller stora ändringar mellan starterna. Prova till exempel "
+"att ändra både `note:` och `cutoff:` och starta igen."
 
 #: A.15-performance.md:63
 msgid "You can also try this technique with long abstract samples. For example:"
 msgstr ""
+"Du kan också prova tekniken med långa abstrakta samplingar. Till exempel:"
 
 #: A.15-performance.md:65
 #, no-wrap
 msgid "sample :ambi_lunar_land, rate: 1"
-msgstr ""
+msgstr "sample :ambi_lunar_land, rate: 1"
 
 #: A.15-performance.md:69
 msgid ""
@@ -15634,6 +15640,10 @@ msgid ""
 "ome negative values such as `-0.5`. Layer the sounds together and see where yo"
 "u can take it. Finally, try adding some FX."
 msgstr ""
+"Starta samplingen och halvera sedan tillvalet `rate:` mellan varje tryck på "
+"`Run`, från `1` till `0.5`, `0.25` och `0.125`. Prova även negativa värden "
+"som `-0.5`. Lägg ljuden ovanpå varandra och se vart det leder. Lägg till "
+"några effekter till sist."
 
 #: A.15-performance.md:74
 msgid ""
@@ -15641,10 +15651,13 @@ msgid ""
 "udience new to Sonic Pi has a good chance to follow what you're doing and rela"
 "te the code that they can read to the sounds they are hearing."
 msgstr ""
+"När du uppträder med enkla kodrader på det här sättet har en publik som är "
+"ny på Sonic Pi goda möjligheter att följa vad du gör och koppla koden de "
+"läser till ljuden de hör."
 
 #: A.15-performance.md:80
 msgid "3. Master Live Loops"
-msgstr ""
+msgstr "3. Bemästra livelooparna"
 
 #: A.15-performance.md:82
 msgid ""
@@ -15656,6 +15669,12 @@ msgid ""
 "each other and manual code triggers. Take a look at section 9.2 of the built-i"
 "n tutorial for more information about working with live loops."
 msgstr ""
+"Med mer rytmisk musik kan det vara svårt att starta allt för hand och hålla "
+"takten. Då är det ofta bättre att använda en `live_loop`. Den upprepar koden "
+"och låter dig samtidigt ändra den inför nästa varv. Den körs också "
+"parallellt med andra `live_loop`, så du kan lägga dem ovanpå varandra och "
+"kombinera dem med manuella kodstarter. Se avsnitt 9.2 i den inbyggda "
+"handledningen för mer om liveloopar."
 
 #: A.15-performance.md:91
 msgid ""
@@ -15665,6 +15684,10 @@ msgid ""
 "d `live_loop`, then you can quickly fix the error and re-run the code to re-st"
 "art things without missing a beat."
 msgstr ""
+"När du uppträder kan du använda tillvalet `sync:` för `live_loop` för att "
+"snabbt återhämta dig från körfel som stoppar loopen. Om `sync:` redan pekar "
+"på en annan fungerande `live_loop` kan du rätta felet och köra koden igen "
+"utan att tappa takten."
 
 #: A.15-performance.md:97
 msgid "4. Use the Main Mixer"
@@ -15682,7 +15705,7 @@ msgstr ""
 
 #: A.15-performance.md:107
 msgid "` set_mixer_control! lpf: 50 `"
-msgstr ""
+msgstr "` set_mixer_control! lpf: 50 `"
 
 #: A.15-performance.md:111
 msgid ""
@@ -15693,6 +15716,12 @@ msgid ""
 "xer!`. Some of the currently supported opts are: `pre_amp:`, `lpf:` `hpf:`, an"
 "d `amp:`. For the full list, see the built-in docs for `set_mixer_control!`."
 msgstr ""
+"När du har kört koden får alla befintliga och nya ljud ett lågpassfilter och "
+"låter därför dovare. De nya mixervärdena ligger kvar tills de ändras igen. "
+"Du kan när som helst återställa mixern till standardläget med "
+"`reset_mixer!`. Några av tillvalen som stöds är `pre_amp:`, `lpf:` `hpf:` "
+"och `amp:`. Hela listan finns i den inbyggda dokumentationen för "
+"`set_mixer_control!`."
 
 #: A.15-performance.md:119
 msgid ""
@@ -15700,30 +15729,35 @@ msgid ""
 " example, to slowly slide the mixer's low pass filter down from the current va"
 "lue to 30, use the following:"
 msgstr ""
+"Använd mixerns `*_slide`-tillval för att ändra ett eller flera värden över "
+"tid. För att till exempel långsamt sänka lågpassfiltrets värde från det "
+"aktuella värdet till 30 använder du följande:"
 
 #: A.15-performance.md:123
 #, no-wrap
 msgid "set_mixer_control! lpf_slide: 16, lpf: 30"
-msgstr ""
+msgstr "set_mixer_control! lpf_slide: 16, lpf: 30"
 
 #: A.15-performance.md:127
 msgid "You can then slide quickly back to a high value with:"
-msgstr ""
+msgstr "Sedan kan du snabbt glida tillbaka till ett högt värde med:"
 
 #: A.15-performance.md:129
 #, no-wrap
 msgid "set_mixer_control! lpf_slide: 1, lpf: 130"
-msgstr ""
+msgstr "set_mixer_control! lpf_slide: 1, lpf: 130"
 
 #: A.15-performance.md:133
 msgid ""
 "When performing, it's often useful to keep a buffer free for working with the "
 "mixer like this."
 msgstr ""
+"När du uppträder är det ofta praktiskt att ha en buffert ledig för att "
+"arbeta med mixern på det här sättet."
 
 #: A.15-performance.md:136
 msgid "5. Practice"
-msgstr ""
+msgstr "5. Öva"
 
 #: A.15-performance.md:138
 msgid ""
@@ -15735,6 +15769,12 @@ msgid ""
 "uently. Practice also gives you opportunities to explore new sounds and code c"
 "onstructs."
 msgstr ""
+"Den viktigaste tekniken för livekodning är att öva. Professionella musiker "
+"av alla slag har en sak gemensamt. De övar på sina instrument, ofta många "
+"timmar om dagen. Övning är lika viktig för en livekodare som för en "
+"gitarrist. Genom att öva lär sig fingrarna vissa mönster och vanliga "
+"ändringar, så att du kan skriva och arbeta smidigare. Du får också tillfälle "
+"att utforska nya ljud och kodkonstruktioner."
 
 #: A.15-performance.md:146
 msgid ""
@@ -15743,6 +15783,10 @@ msgid ""
 "ce to draw from. This can help you understand which kinds of modifications wil"
 "l be interesting and also work well with the current sounds."
 msgstr ""
+"När du uppträder märker du att ju mer du har övat, desto lättare är det att "
+"slappna av under spelningen. Övningen ger dig också många erfarenheter att "
+"bygga vidare på. Den hjälper dig att avgöra vilka ändringar som är "
+"intressanta och fungerar bra med ljuden som spelas."
 
 #: A.15-performance.md:154
 msgid ""
@@ -15757,11 +15801,11 @@ msgstr ""
 
 #: A.16-practice.md:1
 msgid "A.16 How to Practice Live Coding"
-msgstr ""
+msgstr "A.16 Så övar du livekodning"
 
 #: A.16-practice.md:3
 msgid "8 Tips for Live Coding Practice"
-msgstr ""
+msgstr "8 tips för att öva livekodning"
 
 #: A.16-practice.md:5
 msgid ""
@@ -15772,10 +15816,15 @@ msgid ""
 "dive into understanding why live coding practice is important and how you migh"
 "t start."
 msgstr ""
+"Förra månaden tittade vi på fem viktiga tekniker för att bemästra "
+"livekodning. Vi utforskade hur vi med Sonic Pi kan närma oss kod på samma "
+"sätt som ett musikinstrument. En viktig sak vi tog upp var övning. Den här "
+"månaden ska vi undersöka närmare varför det är viktigt att öva livekodning "
+"och hur du kan komma i gång."
 
 #: A.16-practice.md:13
 msgid "Practice regularly"
-msgstr ""
+msgstr "Öva regelbundet"
 
 #: A.16-practice.md:15
 msgid ""
@@ -15784,6 +15833,9 @@ msgid ""
 " you're starting out. Little but often is what you're aiming for - so if you c"
 "an only manage 10 minutes, that's a great start."
 msgstr ""
+"Det viktigaste rådet är att öva regelbundet. Jag brukar öva 1–2 timmar om "
+"dagen, men 20 minuter går alldeles utmärkt i början. Sikta på korta, täta "
+"pass. Om du bara hinner 10 minuter är det en bra start."
 
 #: A.16-practice.md:21
 msgid ""
@@ -15792,10 +15844,13 @@ msgid ""
 "week as you can. Before long you'll be looking forward to your regular session"
 "."
 msgstr ""
+"Övningstips 1 – börja bygga upp en rutin. Hitta en tid på dagen som passar "
+"dig och försök öva då så många dagar i veckan som möjligt. Snart ser du fram "
+"emot dina regelbundna pass."
 
 #: A.16-practice.md:27
 msgid "Learn to Touch Type"
-msgstr ""
+msgstr "Lär dig skriva utan att titta"
 
 #: A.16-practice.md:29
 msgid ""
@@ -15810,6 +15865,15 @@ msgid ""
 "he music. This is called touch-typing - typing without having to look at the k"
 "eyboard."
 msgstr ""
+"Om du ser en professionell musiker på scen märker du nog några saker. För "
+"det första tittar de inte på instrumentet när de spelar. Fingrarna, armarna "
+"och kroppen vet vilka tangenter som ska tryckas ner, vilka strängar som ska "
+"knäppas och vilka trummor som ska slås an, utan att musikern behöver tänka "
+"så mycket på det. Det kallas ”muskelminne”. Det låter kanske som något bara "
+"proffs klarar, men det fungerar precis som när du lärde dig gå eller cykla, "
+"genom upprepad övning. Livekodare använder muskelminnet för att slippa tänka "
+"på var fingrarna ska vara och kunna koncentrera sig på musiken. Det kallas "
+"touch typing – att skriva utan att titta på tangentbordet."
 
 #: A.16-practice.md:41
 msgid ""
@@ -15817,10 +15881,13 @@ msgid ""
 "ven games which can help you achieve this. Find one you like the look of and s"
 "tick at it until you can code without looking down."
 msgstr ""
+"Övningstips 2 – lär dig skriva utan att titta på tangentbordet. Det finns "
+"många appar, webbplatser och till och med spel som kan hjälpa dig. Hitta "
+"något du gillar och håll i tills du kan koda utan att titta ner."
 
 #: A.16-practice.md:46
 msgid "Code whilst standing"
-msgstr ""
+msgstr "Koda stående"
 
 #: A.16-practice.md:48
 msgid ""
@@ -15833,6 +15900,13 @@ msgid ""
 "at a desk and then have to get up and stand at a gig, you'll likely find the d"
 "ifference very difficult and frustrating."
 msgstr ""
+"En musikers kropp tränas för att spela instrumentet. En trumpetare behöver "
+"till exempel kunna blåsa kraftigt, en gitarrist behöver kunna hålla ett "
+"stadigt grepp om greppbrädan och en trummis behöver kunna slå på trummorna "
+"länge. Vad är då fysiskt med livekodning? Precis som DJ:ar uppträder "
+"livekodare ofta stående och en del dansar till och med medan de kodar! Om du "
+"övar sittande vid ett skrivbord och sedan måste stå under en spelning kan "
+"skillnaden kännas svår och frustrerande."
 
 #: A.16-practice.md:58
 msgid ""
@@ -15845,6 +15919,12 @@ msgid ""
 " session. Remember, nobody is watching you, so have fun and you'll feel much m"
 "ore natural on stage."
 msgstr ""
+"Övningstips 3 – stå när du övar. Enklast är ett ståbord. Om du som jag "
+"saknar ett hemma finns några enkla alternativ. Jag brukar använda en "
+"strykbräda, som fungerar förvånansvärt bra. Du kan också stapla lådor eller "
+"stora böcker på ett vanligt bord och lägga tangentbordet ovanpå. Kom också "
+"ihåg att sträcka på dig före passet och prova att dansa lite under tiden. "
+"Ingen tittar på, så ha kul och du kommer att känna dig mer naturlig på scen."
 
 #: A.16-practice.md:68
 msgid "Practice setting up"
