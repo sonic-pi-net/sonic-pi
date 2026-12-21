@@ -1958,7 +1958,7 @@ svg.sp-flash-wash:is([data-by="fx"], [data-by="thread"]) .sp-flash-body { stroke
 .tabs-head { display: flex; gap: 10px; align-items: center; margin: 0; padding: 10px 16px 8px; flex-wrap: wrap; border: none; background: none; }
 .docs-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(170px, 300px) 1fr; }
 /* the docs' list column: ui/submenu.css (.ic-side) */
-:where(.list-folded) .docs-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }   /* the list folded (ui/submenu.css) */
+:where(#docs-pane.list-folded) .docs-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }   /* the list folded (ui/submenu.css) */
 .pg-pick { display: none; }   /* the picker button shows only in a narrow pane (below); a wide pane has the list beside the page */
 /* In a narrow pane each thing is said once, in the room there is:
    - the picker over the page (ui/submenu.css) is its title: the page's own heading, and an instrument's name in its
