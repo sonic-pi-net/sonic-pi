@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 14:02+0000\n"
+"PO-Revision-Date: 2026-12-21 14:04+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -7981,6 +7981,9 @@ msgid ""
 " line up correctly. This is because the loops are *out of phase*. Let's fix th"
 "at by syncing one to the other:"
 msgstr ""
+"Vi är inte riktigt klara än. Du märker att taktslagen inte riktigt "
+"sammanfaller. Looparna är nämligen *ur fas*. Vi rättar till det genom att "
+"synkronisera den ena med den andra:"
 
 #: 09.3-Multiple-Live-Loops.md:81
 #, no-wrap
@@ -7995,22 +7998,31 @@ msgid ""
 "  sleep 1\n"
 "end"
 msgstr ""
+"live_loop :foo do\n"
+"  play :e4, release: 0.5\n"
+"  sleep 0.5\n"
+"end\n"
+"live_loop :bar do\n"
+"  sync :foo\n"
+"  sample :bd_haus\n"
+"  sleep 1\n"
+"end"
 
 #: 09.3-Multiple-Live-Loops.md:94
 msgid "Wow, everything is now perfectly in time - all without stopping."
-msgstr ""
+msgstr "Se där, nu går allt precis i takt, och vi behövde inte stoppa något."
 
 #: 09.3-Multiple-Live-Loops.md:96
 msgid "Now, go forth and live code with live loops!"
-msgstr ""
+msgstr "Nu kan du börja liveprogrammera med liveloopar!"
 
 #: 09.4-Ticking.md:1
 msgid "9.4 Ticking"
-msgstr ""
+msgstr "9.4 Tick"
 
 #: 09.4-Ticking.md:3
 msgid "Ticking"
-msgstr ""
+msgstr "Tick"
 
 #: 09.4-Ticking.md:5
 msgid ""
@@ -8018,10 +8030,13 @@ msgid ""
 "through rings. You'll be putting notes into rings for melodies, sleeps for rhy"
 "thms, chord progressions, timbral variations, etc. etc."
 msgstr ""
+"När du liveprogrammerar kommer du nog ofta att vilja gå runt i ringar. Du "
+"lägger toner i ringar för melodier, väntetider för rytmer, ackordföljder, "
+"klangvariationer och så vidare."
 
 #: 09.4-Ticking.md:9
 msgid "Ticking Rings"
-msgstr ""
+msgstr "Stega genom ringar"
 
 #: 09.4-Ticking.md:11
 msgid ""
@@ -8031,6 +8046,11 @@ msgid ""
 " Tick just implements this idea. It provides you with the ability to *tick thr"
 "ough rings*. Let's look at an example:"
 msgstr ""
+"Sonic Pi har ett *mycket* praktiskt verktyg för att arbeta med ringar i "
+"`live_loop`-loopar. Det kallas tick-systemet. I avsnittet om ringar talade "
+"vi om en räknare som hela tiden ökar, till exempel numret på det aktuella "
+"taktslaget. Tick förverkligar just den idén och låter dig *stega genom "
+"ringar*. Vi tittar på ett exempel:"
 
 #: 09.4-Ticking.md:17
 #, no-wrap
@@ -8042,10 +8062,16 @@ msgid ""
 "  sleep 0.125\n"
 "end"
 msgstr ""
+"counter = 0\n"
+"live_loop :arp do\n"
+"  play (scale :e3, :minor_pentatonic)[counter], release: 0.1\n"
+"  counter += 1\n"
+"  sleep 0.125\n"
+"end"
 
 #: 09.4-Ticking.md:26
 msgid "This is equivalent to:"
-msgstr ""
+msgstr "Det här är likvärdigt med:"
 
 #: 09.4-Ticking.md:28
 #, no-wrap
@@ -8055,6 +8081,10 @@ msgid ""
 "  sleep 0.125\n"
 "end"
 msgstr ""
+"live_loop :arp do\n"
+"  play (scale :e3, :minor_pentatonic).tick, release: 0.1\n"
+"  sleep 0.125\n"
+"end"
 
 #: 09.4-Ticking.md:35
 msgid ""
@@ -8063,6 +8093,10 @@ msgid ""
 ". This tick is local to the live loop, so each live loop can have its own inde"
 "pendent tick:"
 msgstr ""
+"Här hämtar vi bara e-mollpentatoniskan från E3 och stegar genom elementen. "
+"Det gör vi genom att lägga till `.tick` sist i skalans deklaration. Detta "
+"tick är lokalt för liveloopen, så varje liveloop kan ha sitt eget oberoende "
+"tick:"
 
 #: 09.4-Ticking.md:40
 #, no-wrap
@@ -8077,14 +8111,25 @@ msgid ""
 "  sleep 0.25\n"
 "end"
 msgstr ""
+"live_loop :arp do\n"
+"  play (scale :e3, :minor_pentatonic).tick, release: 0.1\n"
+"  sleep 0.125\n"
+"end\n"
+"live_loop :arp2 do\n"
+"  use_synth :dsaw\n"
+"  play (scale :e2, :minor_pentatonic, num_octaves: 3).tick, release: 0.25\n"
+"  sleep 0.25\n"
+"end"
 
 #: 09.4-Ticking.md:53
 msgid "Tick"
-msgstr ""
+msgstr "Tick"
 
 #: 09.4-Ticking.md:55
 msgid "You can also call `tick` as a standard fn and use the value as an index:"
 msgstr ""
+"Du kan också anropa `tick` som en vanlig funktion och använda värdet som "
+"index:"
 
 #: 09.4-Ticking.md:57
 #, no-wrap
@@ -8095,6 +8140,11 @@ msgid ""
 "  sleep 0.125\n"
 "end"
 msgstr ""
+"live_loop :arp do\n"
+"  idx = tick\n"
+"  play (scale :e3, :minor_pentatonic)[idx], release: 0.1\n"
+"  sleep 0.125\n"
+"end"
 
 #: 09.4-Ticking.md:65
 msgid ""
@@ -8102,10 +8152,13 @@ msgid ""
 "n you want to do fancy things with the tick value and for when you want to use"
 " ticks for other things than indexing into rings."
 msgstr ""
+"Men det är mycket smidigare att anropa `.tick` sist. Funktionen `tick` är "
+"till för när du vill göra något mer avancerat med tick-värdet eller använda "
+"tick till annat än att indexera ringar."
 
 #: 09.4-Ticking.md:70
 msgid "Look"
-msgstr ""
+msgstr "Look"
 
 #: 09.4-Ticking.md:72
 msgid ""
@@ -8117,16 +8170,23 @@ msgid ""
 "t increase* it. This is available via the `look` fn. You can call `look` as a "
 "standard fn or by adding `.look` to the end of a ring."
 msgstr ""
+"Det fiffiga med tick är att det inte bara returnerar ett nytt index, eller "
+"ringens värde på det indexet, utan också ser till att nästa anrop till tick "
+"ger nästa värde. I dokumentationen för `tick` finns många exempel på hur du "
+"kan arbeta med det. Ibland vill du dock bara se det aktuella tick-värdet "
+"*utan att öka det*. Det gör du med funktionen `look`. Du kan anropa `look` "
+"som en vanlig funktion eller lägga till `.look` sist i en ring."
 
 #: 09.4-Ticking.md:81
 msgid "Naming Ticks"
-msgstr ""
+msgstr "Namnge tick"
 
 #: 09.4-Ticking.md:83
 msgid ""
 "Finally, sometimes you'll need more than one tick per live loop. This is achie"
 "ved by giving your tick a name:"
 msgstr ""
+"Ibland behöver du mer än ett tick per liveloop. Då ger du ditt tick ett namn:"
 
 #: 09.4-Ticking.md:86
 #, no-wrap
@@ -8136,6 +8196,10 @@ msgid ""
 "  sleep (ring 0.125, 0.25).tick(:bar)\n"
 "end"
 msgstr ""
+"live_loop :arp do\n"
+"  play (scale :e3, :minor_pentatonic).tick(:foo), release: 0.1\n"
+"  sleep (ring 0.125, 0.25).tick(:bar)\n"
+"end"
 
 #: 09.4-Ticking.md:93
 msgid ""
@@ -8146,10 +8210,16 @@ msgid ""
 "alled one tick `:foo` and the other `:bar`. If we want to `look` at these we a"
 "lso need to pass the name of the tick to `look`."
 msgstr ""
+"Här använder vi två tick, ett för tonen som ska spelas och ett för "
+"väntetiden. Eftersom båda finns i samma liveloop behöver de unika namn för "
+"att hållas isär. Det fungerar precis som när du namnger `live_loop`, du "
+"skickar bara med en symbol med `:` framför. I exemplet ovan kallade vi det "
+"ena tick-värdet `:foo` och det andra `:bar`. Vill vi använda `look` för dem "
+"måste vi också skicka namnet på det tick som `look` ska läsa."
 
 #: 09.4-Ticking.md:101
 msgid "Don't make it too complicated"
-msgstr ""
+msgstr "Gör det inte för komplicerat"
 
 #: 09.4-Ticking.md:103
 msgid ""
@@ -8158,20 +8228,26 @@ msgid ""
 "le ring. That'll give you most of the joy and simplicity of ticking through ri"
 "ngs in your `live_loop`s."
 msgstr ""
+"De flesta av tick-systemets möjligheter behövs inte när du börjar. Försök "
+"inte lära dig allt i det här avsnittet. Koncentrera dig på att stega genom "
+"en enda ring. Då får du det mesta av nöjet och enkelheten med att stega "
+"genom ringar i dina `live_loop`-loopar."
 
 #: 09.4-Ticking.md:108
 msgid ""
 "Take a look at the documentation for `tick` where there are many useful exampl"
 "es and happy ticking!"
 msgstr ""
+"Titta i dokumentationen för `tick` för många användbara exempel. Lycka till "
+"med stegen!"
 
 #: 10-State.md:1
 msgid "10 Time State"
-msgstr ""
+msgstr "10 Tidstillstånd"
 
 #: 10-State.md:3
 msgid "Time State"
-msgstr ""
+msgstr "Tidstillstånd"
 
 #: 10-State.md:5
 msgid ""
@@ -8186,6 +8262,14 @@ msgid ""
 "information across threads* due to a loss of determinism (in turn due to race "
 "conditions)."
 msgstr ""
+"Ofta är det användbart att ha information som *delas mellan flera trådar "
+"eller liveloopar*. Du kanske vill dela den aktuella tonarten, BPM eller mer "
+"abstrakta begrepp som aktuell ”komplexitet”, som du kan tolka på olika sätt "
+"i olika trådar. Samtidigt vill vi behålla våra garantier om determinism. Vi "
+"vill fortfarande kunna dela kod med andra och veta exakt vad de hör när de "
+"kör den. I slutet av avsnitt 5.6 diskuterade vi kort varför vi *inte bör "
+"använda variabler för att dela information mellan trådar*. Det kan leda till "
+"att resultatet blir oförutsägbart på grund av kapplöpningar."
 
 #: 10-State.md:16
 msgid ""
@@ -8200,11 +8284,11 @@ msgstr ""
 
 #: 10-State.md:24
 msgid "Meet `get` and `set`..."
-msgstr ""
+msgstr "Möt `get` och `set` …"
 
 #: 10.1-Set-and-Get.md:1
 msgid "10.1 Set and Get"
-msgstr ""
+msgstr "10.1 Set och Get"
 
 #: 10.1-Set-and-Get.md:3
 msgid "Set and Get"
