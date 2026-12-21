@@ -4,8 +4,8 @@
 // The rack is a rectangle as wide as the card. Every module is in it — Pitch first, Out last, the synth's own between
 // — and one plan places them all:
 //
-//   1. the rack is as short as it can be, but no module is left on a row by itself for less than a row's worth
-//      of height saved;
+//   1. the rack is as short as it can be, but no small module is left on a row by itself for less than a row's
+//      worth of height saved;
 //   2. of the plans that short, its rows are the most even (no module left alone under a row that had room);
 //   3. of those, the fewest knobs are folded onto a second line.
 //
@@ -45,9 +45,10 @@ export function planRows(mods, width, gap = 8) {
       if (!best[i]) continue;
       const row = fitRow(mods, i, j, width, gap);
       if (!row) break;                      // this row is already too wide: starting it earlier only makes it wider
-      // a module alone on a row, in a rack of more than one row, counts as LONE more height: a taller rack is
-      // better than one with a module stranded under (or over) the rest
-      const lone = i === j && n > 1 ? LONE : 0;
+      // a module alone on a row, in a rack of more than one row, counts as more height by how much of the row it
+      // leaves empty (LONE for all of it): a taller rack is better than one with a small module stranded under (or
+      // over) the rest, and a module that fills its row is no worse alone
+      const lone = i === j && n > 1 ? Math.round(LONE * row.slack / width) : 0;
       const cost = [best[i][0] + row.height + (i ? gap : 0) + lone, best[i][1] + row.slack * row.slack, best[i][2] + row.folds];
       if (!best[j + 1] || less(cost, best[j + 1])) { best[j + 1] = cost; from[j + 1] = i; taken[j + 1] = row.pick; }
     }

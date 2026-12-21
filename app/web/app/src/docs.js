@@ -59,6 +59,7 @@ const UNIVERSAL_FX = ["mix", "note", "amp"];
 // a synth's metadata may say which module an opt sits in (its opt's "group"); else its name does
 // The synths whose level is shaped before their filter (etc/synthdefs/designs: the rlpf is the last thing before
 // the output in both): their modules follow them.
+const SHRINK = 0.85;   // the least a phone's rack is made smaller to fit its screen
 const GROW = 1.5, TALL = 0.33;   // how far a rack grows into a card wider than it needs, and the most of the window's height it grows to
 const ENVELOPE_FIRST = new Set(["hoover", "dark_ambience"]);
 const ENVELOPE_FIRST_GROUPS = GROUPS.map((g) => (g === "FILTER" ? "ENVELOPE" : g === "ENVELOPE" ? "FILTER" : g));
@@ -496,7 +497,9 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
     && shown.filter((o) => groupFor(o) === g).length + choices.filter((o) => groupFor(o) === g).length === 1));
   const moduleFor = (o) => {
     const g = groupFor(o);
-    if (!isFx) return g;
+    // a synth's wave (the TB-303's saw, pulse or triangle) is what its oscillator plays: with the note, in Pitch.
+    // An FX's wave is the shape of what sweeps it, and stays in Mod
+    if (!isFx) return o.name === "wave" && !o.group ? "PITCH" : g;
     if (g === "OUT") return "OUT";          // named Levels below: every level opt together
     return singles.has(g) ? "CHARACTER" : g;
   };
@@ -885,7 +888,6 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
   const [downKey, upKey] = [...octaves.children];
   const octaveBar = el("div", "pg-octave-bar");
   const flank = (on) => {
-    if (keySide.isConnected) return;   // a synth's maximised card on a phone: the octave buttons are in keySide (pitchMode)
     if (on) { octaves.remove(); octaveBar.append(downKey, ...size, upKey); keysWrap.prepend(octaveBar); }   // above the middle of the keys
     else { octaveBar.remove(); octaves.append(downKey, upKey, ...size); left.appendChild(octaves); }
   };
@@ -898,11 +900,6 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
   // On a phone Basic is the same on every card, a synth's and an FX's: one row of knobs, its own and then Out's, and the
   // bar over the keys (octaveBar): − over the low end, the keyboard size switch, + over the high. So a synth has no
   // Pitch module there: its note is in Out.
-  // On a synth's maximised phone card there is no room for a bar: keySide holds the size switch and the octave buttons,
-  // at the start of the Pitch module, left of Note, or in the rack for a synth with no note opt (the noises). arrange()
-  // puts whichever module holds it first in the last row.
-  const keySide = el("div", "pg-key-side");
-  keySide.setAttribute("role", "group"); keySide.setAttribute("aria-label", tr("Keyboard size and octave"));
   // The Pitch module is the same in Basic and in All (the maximised card), in the same place. The Out module next to it
   // holds release and amp in Basic, and amp and pan in All, where release goes back to the Envelope module.
   let pitchOn = "", pitchAt = "";   // pitchOn: "basic", "all" or "" (no Pitch module: an FX, a synth with no note opt, or Basic on a phone); pitchAt: the layout pitchMode last applied
@@ -919,17 +916,12 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
   function pitchMode(on) {
     const phoneSynth = !isFx && phone.matches, oneRow = phoneSynth && showBasic;
     const view = on && !oneRow ? (showBasic ? "basic" : "all") : "";
-    const all = !isFx && !showBasic, phoneAll = phoneSynth && all;   // a phone in All: Pitch and Out are packed with the rack's modules
+    const all = !isFx && !showBasic;
     const at = `${view} ${phoneSynth} ${all}`;
     if (at === pitchAt && (!all || merged())) return;   // (paintView moves every dial back to its rack row)
     pitchAt = at;
     if (!all) for (const [box, into] of [[pitchBox, pitch], [outBox, universal]]) for (const d of homeIn(box)) if (d.root.parentNode === into) homes.get(d).row.appendChild(d.root);
     pitchOn = view;
-    if (phoneAll) {
-      octaves.remove(); octaveBar.remove();
-      keySide.append(...size, downKey, upKey);
-      if (on) pitch.querySelector(":scope > .pg-module-name").after(keySide); else groups.prepend(keySide);
-    } else keySide.remove();
     if (oneRow) {
       pitch.remove();
       universal.append(...CORE.map(byName).filter(Boolean).map((d) => d.root));
@@ -957,178 +949,52 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
       if (on) { pitch.append(...ins.map((d) => d.root)); if (ins.length) pitchBox.hidden = true; }
       universal.append(...outs.map((d) => d.root)); if (outs.length) outBox.hidden = true;
     }
-    // a phone in All: Pitch and Out go into groups, and arrange() packs them with the rack's modules
-    if (phoneAll) { if (on) groups.prepend(pitch); groups.append(universal); deckRow.hidden = true; }
-    else if (!isFx) { if (view) deckRow.prepend(pitch); deckRow.append(universal); deckRow.hidden = false; }
+    if (!isFx) { if (view) deckRow.prepend(pitch); deckRow.append(universal); deckRow.hidden = false; }
     else if (universal.parentNode !== deckRow) deckRow.append(universal);
     coreRegion.hidden = !coreRegion.querySelector(".dial");
   }
-  // a module's knobs in one row where the room allows (the rack no taller than a knob), else in two
-  // Plan the rack's rows for its width (rack.js packRack), with the modules in GROUPS order. Not on a phone: there
-  // arrange() orders the modules and the CSS wraps them (style.css, "the instrument on a phone"). packRack plans for a
-  // desktop width and keeps each module at its widest, so on a phone the panel would scroll sideways.
-  const written = [...groups.children];
-  const inOrder = () => written.every((m, i) => i === 0 || m.previousElementSibling === written[i - 1]);
-  const pack = (row) => {
-    face.classList.remove("pg-dense");
-    if (!phone.matches) {
-      if (row === groups && !inOrder()) for (const m of written) groups.appendChild(m);   // undo the order arrange() set on a phone
-      return packRack(row, { width: pad.clientWidth });
-    }
-    arrange(row);
-    // If the maximised phone card still scrolls, switch to smaller dials (style.css .pg-dense) and arrange again
-    if (row === groups && !showBasic && face.classList.contains("fullscreen") && pad.scrollHeight > pad.clientHeight + 1) { face.classList.add("pg-dense"); arrange(row); }
-  };
-  const arrange = (row) => {
-    for (const b of [...row.querySelectorAll(":scope > .pg-break")]) b.remove();   // remove row breaks left by an earlier arrange()
-    for (const m of row.children) m.style.flex = "";
-    setCols(true);
-    // In All, each module's dials wrap across the screen (style.css). Balance the rows: seven dials as four and three,
-    // not six and one
-    for (const grid of row.querySelectorAll(".pg-dials")) {
-      grid.style.maxWidth = grid.style.marginInline = "";
-      const shown = [...grid.children].filter((d) => !d.hidden);
-      if (showBasic || shown.length < 3 || grid.classList.contains("pg-env-grid")) continue;   // skip the Envelope's stage grid (stageGrid)
-      const gap = parseFloat(getComputedStyle(grid).columnGap) || 0, each = Math.max(...shown.map((d) => d.offsetWidth)) + gap;
-      if (shown.reduce((w, d) => w + d.offsetWidth + gap, -gap) <= grid.clientWidth) continue;   // they all fit in one row at their natural widths
-      const rows = Math.ceil(shown.length / Math.max(1, Math.floor((grid.clientWidth + gap) / each)));
-      if (rows > 1) { grid.style.maxWidth = `${Math.ceil(shown.length / rows) * each}px`; grid.style.marginInline = "auto"; }
-    }
-    // Then order the modules to make the rack as short as possible. cost() compares, in order: (1) total height, where
-    // the empty area a module leaves in a taller row (Filter next to the Envelope's two rows of dials) counts as extra
-    // height; (2) the number of rows holding one module with fewer than three dials; (3) how far the order is from
-    // GROUPS order. The browser wraps the modules in the order we put them. With Pitch and Out there are at most eight
-    // modules, so we try every permutation.
-    if (row !== groups || showBasic) return;
-    const mods = [keySide, pitch, ...written, universal].filter((m) => m.parentNode === groups && !m.hidden);   // in the preferred order: Pitch first, Out last
-    if (mods.length < 2 || mods.length > 8) return;
-    const keys = mods.findIndex((m) => m.contains(keySide));   // the module holding keySide must start the last row, above the left end of the keys
-    // (keySide is narrow enough to fit at the end of any row, so we insert a .pg-break before it when needed, below)
-    for (const m of mods) { m.style.flex = "none"; m.style.alignSelf = "flex-start"; }   // measure each module at its natural size, not stretched to its row's height
-    const sizes = mods.map((m) => m.getBoundingClientRect());
-    for (const m of mods) m.style.flex = m.style.alignSelf = "";
-    const knobs = mods.map((m) => [...m.querySelectorAll(".dial, .choice")].filter((d) => !d.hidden).length);
-    const room = groups.clientWidth + 0.5, gap = parseFloat(getComputedStyle(groups).columnGap) || 0;
-    const cost = (order) => {
-      const rows = [];
-      let broken = 0;
-      for (const i of order) {
-        const last = rows.at(-1), fits = last && last.used + gap + sizes[i].width <= room;
-        if (fits && i !== keys) { last.used += gap + sizes[i].width; last.mods.push(i); }
-        else { if (fits) broken = gap; rows.push({ used: sizes[i].width, mods: [i] }); }   // the .pg-break is a zero-height flex line, which adds one row gap
-      }
-      if (keys >= 0 && rows.at(-1).mods[0] !== keys) return null;
-      let height = broken, alone = 0, empty = 0, moved = 0;
-      for (const r of rows) {
-        const tall = Math.max(...r.mods.map((i) => sizes[i].height));
-        height += tall;
-        if (r.mods.length === 1 && knobs[r.mods[0]] < 3) alone++;
-        for (const i of r.mods) empty += (tall - sizes[i].height) * sizes[i].width;
-      }
-      for (let a = 0; a < order.length; a++) for (let b = a + 1; b < order.length; b++) if (order[a] > order[b]) moved++;
-      return Object.assign([Math.round(height + gap * rows.length + empty / room), alone, moved], { broken: broken > 0 });
-    };
-    const less = (x, y) => { for (let k = 0; k < x.length; k++) if (x[k] !== y[k]) return x[k] < y[k]; return false; };
-    const orders = (a) => (a.length < 2 ? [a] : a.flatMap((x, i) => orders(a.filter((_, j) => j !== i)).map((o) => [x, ...o])));
-    let best = null, low = null;
-    for (const o of orders(mods.map((_, i) => i))) { const c = cost(o); if (c && (!low || less(c, low))) { low = c; best = o; } }
-    if (!best) return;
-    const order = best.map((i) => mods[i]);
-    if (order.some((m, i) => i > 0 && m.previousElementSibling !== order[i - 1])) for (const m of order) groups.appendChild(m);
-    if (low.broken) mods[keys].before(Object.assign(document.createElement("div"), { className: "pg-break" }));
-  };
-  const setCols = (one) => { for (const row of groups.querySelectorAll(".pg-dials")) { const n = row.querySelectorAll(":scope > .dial").length; row.style.setProperty("--cols", one || n <= 3 ? Math.max(1, n) : Math.ceil(n / 2)); } };
-
+  // The whole instrument is one rack over its keys: In (an FX's), Pitch, the synth's own modules and Out, in that
+  // order, in rows planned together for the width it has (rack.js), on a phone as on a computer. Pitch holds the
+  // keys' octave buttons, with the note (and the wave) where there is one, so an instrument with keys has it and one
+  // without does not. A phone's Basic alone differs, to stay one row of knobs: its octave buttons go over the keys
+  // and its note in Out (pitchMode).
   function placeRack() {
     const had = [pad, octaves, keysWrap, deckRow].find((w) => w.contains(document.activeElement)) ? document.activeElement : null;
-    // In is a module like the rest, and it sits in the same place in both views: at the head of the rack, whichever
-    // rack is showing — Basic's line of the FX's own knobs, or All's grid. An FX with no keys has nothing else in the
-    // row under All's rack, so that row goes.
-    const small = phone.matches, oneRow = small && showBasic;   // a phone's Basic: In, if it has one, then one row of knobs
-    if (!small) return oneRack(had);
-    unpack();
-    if (isFx && keysWrap.hidden && !oneRow) {
-      const row = showBasic ? basicLine : groups;
-      if (inputBox.parentNode !== row) row.prepend(inputBox);
-      if (!showBasic) {
-        deckRow.classList.remove("rack-in");
-        face.insertBefore(pad, deckRow);   // the rack is the whole panel: it must be out of the row before that row goes
-        deckRow.hidden = true;
-        pack(groups);   // the rack fills the panel: plan its rows rather than letting them wrap
-        if (had && document.activeElement !== had) had.focus({ preventScroll: true });
-        return;
-      }
-      basicLine.hidden = false;   // paintView hid it before In moved in: an FX with no knobs of its own still has this line
-      deckRow.hidden = false;
-    } else if (isFx && (deckRow.hidden || inputBox.parentNode !== left)) { deckRow.hidden = false; left.appendChild(inputBox); }   // a synth has no In module: its empty box would sit in the row
-    pitchMode(!isFx && !!byName("note"));
-    pad.hidden = oneRow && coreRegion.hidden && spareRegion.hidden;   // no knobs of its own: Out has the row
-    if (oneRow) {
-      flank(true);
-      deckRow.classList.remove("rack-in");
-      universal.before(pad);   // beside Out, under In (style.css), each as much of the row as it has knobs
-      for (const m of [pad, universal]) m.style.setProperty("--n", [...m.querySelectorAll(".dial")].filter((d) => !d.hidden).length);
-      if (had && document.activeElement !== had) had.focus({ preventScroll: true });
-      return;
-    }
-    if (pitchOn === "all" || (!isFx && !showBasic && phone.matches)) {   // All: the rack goes on its own line above; Pitch and Out stay in the row above the keys, except on a phone, where arrange() packs them with the modules
-      deckRow.classList.remove("rack-in");
-      face.insertBefore(pad, deckRow);
-      pack(groups);
-      if (had && document.activeElement !== had) had.focus({ preventScroll: true });
-      return;
-    }
-    if (pitchOn === "basic") {
-      deckRow.classList.add("rack-in");
-      universal.before(pad);
-      if (deckRow.scrollWidth > deckRow.clientWidth + 1) { deckRow.classList.remove("rack-in"); face.insertBefore(pad, deckRow); }   // the synth's own on a line above
-      if (had && document.activeElement !== had) had.focus({ preventScroll: true });
-      return;
-    }
-    const tryRow = (octavesHere) => {
-      flank(!octavesHere);
-      deckRow.classList.add("rack-in");
-      universal.before(pad);
-      return !face.classList.contains("fullscreen") && deckRow.scrollWidth <= deckRow.clientWidth + 1;
-    };
-    let placed = false;
-    for (const one of [true, false]) { setCols(one); if (tryRow(true) || tryRow(false)) { placed = true; break; } }
-    if (!placed) {
-      deckRow.classList.remove("rack-in");
-      flank(small);   // a phone's keys take them
-      face.insertBefore(pad, deckRow);
-      pack(showBasic ? basicLine : groups);   // the rack on its own line, with its rows planned for the full width
-    }
-    if (had && document.activeElement !== had) had.focus({ preventScroll: true });   // moved, a focused control loses its focus
-  }
-  // On a computer the whole instrument is one rack over its keys: In (an FX's), Pitch, the synth's own modules and
-  // Out, in that order, in rows planned together (rack.js). Pitch holds the keys' octave buttons, with the note where
-  // there is one, so an instrument with keys has it and one without does not.
-  function oneRack(had) {
     const row = showBasic ? basicLine : groups;
-    if (octaveBar.isConnected) flank(false);   // left over the keys by a phone's width
+    const keyed = !keysWrap.hidden, oneRow = phone.matches && showBasic;
     pitchMode(!isFx && !!byName("note"));      // what Pitch and Out hold in this view
     face.classList.add("pg-one");
-    deckRow.classList.remove("rack-in");
     face.insertBefore(pad, deckRow);
-    if (row === groups && !inOrder()) for (const m of written) groups.appendChild(m);   // undo the order arrange() set on a phone
-    const keyed = !keysWrap.hidden;
-    if (keyed) {
+    if (keyed && oneRow) flank(true);
+    else if (keyed) {
+      octaveBar.remove();
       octaves.append(downKey, ...size, upKey);
       pitch.querySelector(":scope > .pg-module-name").after(octaves);
       if (!pitchOn) pitch.setAttribute("aria-label", tr("Pitch"));
     }
-    if (keyed || pitchOn) row.prepend(pitch); else pitch.remove();
+    if (!oneRow && (keyed || pitchOn)) row.prepend(pitch); else pitch.remove();
     if (isFx) row.prepend(inputBox);
     row.append(universal);
     basicLine.hidden = !showBasic;
     pad.hidden = false;
     deckRow.hidden = true;
-    // A rack with room to spare grows into it, knobs, names and all, by up to GROW; what is left after that the
-    // modules spread into.
     basicLine.style.zoom = groups.style.zoom = "";
-    const rows = packRack(row, { width: pad.clientWidth });
-    const grow = Math.min(GROW, pad.clientWidth / (rows?.need || pad.clientWidth), (innerHeight * TALL) / Math.max(1, row.offsetHeight));
+    face.classList.remove("pg-dense");
+    let rows = packRack(row, { width: pad.clientWidth });
+    // a phone's card opened out and still taller than its screen: smaller knobs (style.css .pg-dense), planned again
+    if (phone.matches && !showBasic && pad.scrollHeight > pad.clientHeight + 1) { face.classList.add("pg-dense"); rows = packRack(row, { width: pad.clientWidth }); }
+    // and if it is taller still, the whole rack a little smaller, by just what makes it fit and no more than SHRINK
+    // (the TB-303's six modules, a Mod of eight knobs): planned again each time for the width that gives it
+    let small = 1;
+    for (let tries = 0; tries < 3 && phone.matches && !showBasic && small > SHRINK && pad.scrollHeight > pad.clientHeight + 1; tries++) {
+      small = Math.max(SHRINK, Math.floor(small * (pad.clientHeight / pad.scrollHeight) * 100) / 100);
+      row.style.zoom = "";
+      rows = packRack(row, { width: pad.clientWidth / small });
+      row.style.zoom = String(small);
+    }
+    // On a computer a rack with room to spare grows into it, knobs, names and all, by up to GROW and to at most TALL
+    // of the window's height; what is left after that the modules spread into.
+    const grow = phone.matches ? 1 : Math.min(GROW, pad.clientWidth / (rows?.need || pad.clientWidth), (innerHeight * TALL) / Math.max(1, row.offsetHeight));
     if (grow > 1.02) row.style.zoom = String(Math.floor(grow * 100) / 100);
     if (had && document.activeElement !== had) had.focus({ preventScroll: true });   // moved, a focused control loses its focus
     makeRoom();   // the rack as planned may be taller than the one the pane was sized for
@@ -1142,15 +1008,6 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
     if (!last) return;
     const spare = face.getBoundingClientRect().bottom - parseFloat(getComputedStyle(face).paddingBottom) - last.getBoundingClientRect().bottom;
     hooks.room?.(face.scrollHeight > face.clientHeight ? face.scrollHeight - face.clientHeight : -spare);
-  }
-  // a phone's width after a computer's: the modules as the plan left them, let go
-  function unpack() {
-    if (!face.classList.contains("pg-one")) return;
-    face.classList.remove("pg-one");
-    for (const b of face.querySelectorAll(".pg-break")) b.remove();
-    for (const m of face.querySelectorAll(".pg-group, .pg-region, .pg-universal")) { m.style.flex = m.style.maxWidth = ""; if (!m.matches(".pg-group")) m.style.removeProperty("--cols"); }
-    octaves.append(downKey, upKey, ...size); left.appendChild(octaves);
-    pitchAt = "";   // pitchMode puts Pitch and Out back where a phone has them
   }
   placeRack.width = 0;
   new ResizeObserver(() => { const w = face.clientWidth; if (w && Math.abs(w - placeRack.width) > 1) { placeRack.width = w; requestAnimationFrame(placeRack); } }).observe(face);
