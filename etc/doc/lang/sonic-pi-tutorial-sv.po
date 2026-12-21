@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 13:32+0000\n"
+"PO-Revision-Date: 2026-12-21 13:33+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -2664,67 +2664,74 @@ msgid ""
 "lf way through the sample. Let's try playing only the last half of the amen br"
 "eak:"
 msgstr ""
+"Du kan välja valfri startpunkt i samplingen med ett värde mellan 0 och 1. "
+"Noll är början, ett är slutet och 0.5 är mitt i. Vi provar att bara spela "
+"sista halvan av amen break:"
 
 #: 03.5-Partial-Samples.md:46
 #, no-wrap
 msgid "sample :loop_amen, start: 0.5"
-msgstr ""
+msgstr "sample :loop_amen, start: 0.5"
 
 #: 03.5-Partial-Samples.md:50
 msgid "How about the last quarter of the sample:"
-msgstr ""
+msgstr "Och sista fjärdedelen?"
 
 #: 03.5-Partial-Samples.md:52
 #, no-wrap
 msgid "sample :loop_amen, start: 0.75"
-msgstr ""
+msgstr "sample :loop_amen, start: 0.75"
 
 #: 03.5-Partial-Samples.md:56
 msgid "Choosing a finish point"
-msgstr ""
+msgstr "Välj en slutpunkt"
 
 #: 03.5-Partial-Samples.md:58
 msgid ""
 "Similarly, it is possible to choose an arbitrary finish point in the sample as"
 " a value between 0 and 1. Let's finish the amen break half way through:"
 msgstr ""
+"På samma sätt kan du välja valfri slutpunkt mellan 0 och 1. Vi avslutar amen "
+"break halvvägs:"
 
 #: 03.5-Partial-Samples.md:62 A.12-sample-slicing.md:62
 #, no-wrap
 msgid "sample :loop_amen, finish: 0.5"
-msgstr ""
+msgstr "sample :loop_amen, finish: 0.5"
 
 #: 03.5-Partial-Samples.md:66
 msgid "Specifying start and finish"
-msgstr ""
+msgstr "Ange start och slut"
 
 #: 03.5-Partial-Samples.md:68
 msgid ""
 "Of course, we can combine these two to play arbitrary segments of the audio fi"
 "le. How about only a small section in the middle:"
 msgstr ""
+"Vi kan förstås kombinera dem för att spela valfria delar av ljudfilen. Hur "
+"blir det om vi bara spelar en liten del i mitten?"
 
 #: 03.5-Partial-Samples.md:71
 #, no-wrap
 msgid "sample :loop_amen, start: 0.4, finish: 0.6"
-msgstr ""
+msgstr "sample :loop_amen, start: 0.4, finish: 0.6"
 
 #: 03.5-Partial-Samples.md:75
 msgid "What happens if we choose a start position after the finish position?"
-msgstr ""
+msgstr "Vad händer om startpunkten ligger efter slutpunkten?"
 
 #: 03.5-Partial-Samples.md:78
 #, no-wrap
 msgid "sample :loop_amen, start: 0.6, finish: 0.4"
-msgstr ""
+msgstr "sample :loop_amen, start: 0.6, finish: 0.4"
 
 #: 03.5-Partial-Samples.md:82
 msgid "Cool! It plays it backwards!"
-msgstr ""
+msgstr "Snyggt! Den spelas baklänges!"
 
 #: 03.5-Partial-Samples.md:84
 msgid "Combining with rate"
-msgstr ""
+msgstr "Kombinera med hastighet"
 
 #: 03.5-Partial-Samples.md:86
 msgid ""
@@ -2732,21 +2739,26 @@ msgid ""
 "riend `rate:`. For example, we can play a very small section of the middle of "
 "the amen break very slowly:"
 msgstr ""
+"Vi kan kombinera möjligheten att spela valfria delar av ljudet med vår vän "
+"`rate:`. Vi kan till exempel spela en mycket liten del mitt i amen break, "
+"riktigt långsamt:"
 
 #: 03.5-Partial-Samples.md:90
 #, no-wrap
 msgid "sample :loop_amen, start: 0.5, finish: 0.7, rate: 0.2"
-msgstr ""
+msgstr "sample :loop_amen, start: 0.5, finish: 0.7, rate: 0.2"
 
 #: 03.5-Partial-Samples.md:94
 msgid "Combining with envelopes"
-msgstr ""
+msgstr "Kombinera med ljudkurvor"
 
 #: 03.5-Partial-Samples.md:96
 msgid ""
 "Finally, we can combine all of this with our ADSR envelopes to produce interes"
 "ting results:"
 msgstr ""
+"Till sist kan vi kombinera allt detta med våra ADSR-kurvor och få "
+"intressanta resultat:"
 
 #: 03.5-Partial-Samples.md:99
 #, no-wrap
@@ -2754,18 +2766,20 @@ msgid ""
 "sample :loop_amen, start: 0.5, finish: 0.8, rate: -0.2, attack: 0.3, release: "
 "1"
 msgstr ""
+"sample :loop_amen, start: 0.5, finish: 0.8, rate: -0.2, attack: 0.3, "
+"release: 1"
 
 #: 03.5-Partial-Samples.md:103
 msgid "Now go and have a play mashing up samples with all of this fun stuff..."
-msgstr ""
+msgstr "Prova nu att blanda om samplingar med allt detta roliga …"
 
 #: 03.6-External-Samples.md:1
 msgid "3.6 External Samples"
-msgstr ""
+msgstr "3.6 Externa samplingar"
 
 #: 03.6-External-Samples.md:3
 msgid "External Samples"
-msgstr ""
+msgstr "Externa samplingar"
 
 #: 03.6-External-Samples.md:5
 msgid ""
@@ -2774,10 +2788,14 @@ msgid ""
 "orts this. First though, let's have a quick discussion on the portability of y"
 "our piece."
 msgstr ""
+"De inbyggda samplingarna hjälper dig snabbt att komma igång, men du kanske "
+"vill experimentera med andra inspelade ljud i din musik. Det går utmärkt i "
+"Sonic Pi. Först ska vi bara prata lite om hur lätt ditt musikstycke är att "
+"dela."
 
 #: 03.6-External-Samples.md:10
 msgid "Portability"
-msgstr ""
+msgstr "Att dela musikstycket"
 
 #: 03.6-External-Samples.md:12
 msgid ""
@@ -2788,6 +2806,12 @@ msgid ""
 "your sounds. That makes it *really easy to share* with your friends as they ju"
 "st need to get hold of the code."
 msgstr ""
+"När du komponerar enbart med inbyggda syntar och samplingar räcker koden för "
+"att troget återskapa musiken. Tänk på det en stund – det är fantastiskt! En "
+"enkel text som du kan skicka med e-post eller lägga i en [Gist](https://"
+"gist.github.com) innehåller allt som behövs för att återskapa ljuden. Det "
+"gör det *riktigt enkelt att dela* med vänner, eftersom de bara behöver få "
+"tag i koden."
 
 #: 03.6-External-Samples.md:19
 msgid ""
@@ -2797,10 +2821,15 @@ msgid ""
 "pulate, mash-up and experiment with your work. Of course this shouldn't stop y"
 "ou from using your own samples, it's just something to consider."
 msgstr ""
+"Om du börjar använda egna förinspelade samplingar blir musikstycket däremot "
+"svårare att dela. För att andra ska kunna återskapa musiken behöver de både "
+"koden och dina samplingar. Det begränsar deras möjligheter att bearbeta, "
+"blanda om och experimentera med ditt verk. Låt det förstås inte hindra dig "
+"från att använda egna samplingar, men ha det i åtanke."
 
 #: 03.6-External-Samples.md:26
 msgid "Local Samples"
-msgstr ""
+msgstr "Lokala samplingar"
 
 #: 03.6-External-Samples.md:28
 msgid ""
@@ -2816,12 +2845,18 @@ msgid ""
 "# Windows\n"
 "sample \"C:/Users/sam/Desktop/my-sound.wav\""
 msgstr ""
+"# Raspberry Pi, Mac, Linux\n"
+"sample \"/Users/sam/Desktop/my-sound.wav\"\n"
+"# Windows\n"
+"sample \"C:/Users/sam/Desktop/my-sound.wav\""
 
 #: 03.6-External-Samples.md:38
 msgid ""
 "Sonic Pi will automatically load and play the sample. You can also pass all th"
 "e standard params you're used to passing `sample`:"
 msgstr ""
+"Sonic Pi läser automatiskt in och spelar upp samplingen. Du kan också skicka "
+"med alla vanliga parametrar som du brukar använda med `sample`:"
 
 #: 03.6-External-Samples.md:41
 #, no-wrap
@@ -2831,14 +2866,18 @@ msgid ""
 "# Windows\n"
 "sample \"C:/Users/sam/Desktop/my-sound.wav\", rate: 0.5, amp: 0.3"
 msgstr ""
+"# Raspberry Pi, Mac, Linux\n"
+"sample \"/Users/sam/Desktop/my-sound.wav\", rate: 0.5, amp: 0.3\n"
+"# Windows\n"
+"sample \"C:/Users/sam/Desktop/my-sound.wav\", rate: 0.5, amp: 0.3"
 
 #: 03.7-Sample-Packs.md:1
 msgid "3.7 Sample Packs"
-msgstr ""
+msgstr "3.7 Samplingspaket"
 
 #: 03.7-Sample-Packs.md:3
 msgid "Sample Packs"
-msgstr ""
+msgstr "Samplingspaket"
 
 #: 03.7-Sample-Packs.md:5
 msgid ""
@@ -2846,16 +2885,24 @@ msgid ""
 " large directories of your own samples. This will be the case if you've downlo"
 "aded or bought your own sample packs and wish to use them within Sonic Pi.**"
 msgstr ""
+"**Obs! Det här avsnittet i handledningen handlar om det mer avancerade ämnet "
+"att arbeta med stora kataloger med egna samplingar. Det kan vara aktuellt om "
+"du har hämtat eller köpt egna samplingspaket och vill använda dem i Sonic "
+"Pi.**"
 
 #: 03.7-Sample-Packs.md:10
 msgid "**Feel free to skip this if you're happy working with the built-in samples.**"
 msgstr ""
+"**Hoppa gärna över det här om du är nöjd med de inbyggda samplingarna.**"
 
 #: 03.7-Sample-Packs.md:13
 msgid ""
 "When working with large folders of external samples it can be cumbersome to ha"
 "ve to type the whole path every time to trigger an individual sample."
 msgstr ""
+"När du arbetar med stora mappar med externa samplingar kan det bli "
+"besvärligt att behöva skriva hela sökvägen varje gång du vill spela upp en "
+"enskild sampling."
 
 #: 03.7-Sample-Packs.md:17
 msgid "For example, say you have the following folder on your machine:"
