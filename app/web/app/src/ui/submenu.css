@@ -48,13 +48,13 @@
 .ic-side .docs-list { flex: none; }
 
 /* The list folds when it and the page do not both fit: the list's column (320px at its widest, site.css .ic-split)
-   beside the least width a page reads well at (42rem). No screen's width is named: a phone folds, a tablet held
-   upright folds, a narrow window or pane folds, and larger text folds sooner. Every rule that depends on the fold
+   beside the width a page has room to breathe at (60rem: with the list, 1280px at the usual text size). No screen's
+   width is named: a phone folds, a tablet folds, a narrow window or pane folds, and larger text folds sooner. Every rule that depends on the fold
    asks this same question of the same container (here, site.css, style.css, card.css); the scripts ask the list
    itself (fold.js folded()).
    Folded, the strip stays at the top as the page scrolls, and the list drops open beneath its chip, over the page
    (fold.js; or from a chip the host keeps elsewhere, the site bar's) */
-@container (width < calc(320px + 42rem)) {
+@container (width < calc(320px + 60rem)) {
   .ic-fold-bar { display: block; position: sticky; top: 0; z-index: 5; padding: 10px 12px; background: var(--raisedSurface); border-bottom: 1px solid var(--WindowBorder); }
   /* the chip here is a field, the strip's width, its chevron at its end: a list to pick a page from, where the tabs
      above it (a switch, shared.css) choose a view */

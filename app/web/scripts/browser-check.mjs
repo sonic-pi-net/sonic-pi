@@ -2154,7 +2154,7 @@ const windowChecks = async (browser) => {
       // still held, and turned: the page made narrower
       const held = !at.includes(false);
       const wide = () => document.querySelector('.way-card[data-way="plugin"]').offsetWidth, was = await pg.evaluate(wide);
-      await pg.setViewportSize({ width: 1100, height: 860 });
+      await pg.setViewportSize({ width: 834, height: 860 });   // the card is 900px at its widest: a page narrower than that
       const narrower = held && await comes(pg, (w) => document.querySelector('.way-card[data-way="plugin"]').offsetWidth < w - 20, was);
       const lights = await pg.evaluate(async () => {
         for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);   // what follows a new size has been done
@@ -6083,9 +6083,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
 
       {
         // A change of the page's width (the plugin's zoom: Cmd + and Cmd -) keeps the same example at the top of the
-        // Examples column (flip.js). Going from 1100 wide (the plugin's window as it first opens) to 733 (zoomed to
-        // 150%) folds the list that was beside the cards (ui/submenu.css) and makes every card
-        // shorter. WebKit then moves the column's scroll and sends a scroll event before the ResizeObserver's callback
+        // Examples column (flip.js). Going from 1100 wide (the plugin's window as it first opens, its list folded:
+        // ui/submenu.css) to 733 (zoomed to 150%) makes every card narrower and its code wrap anew. WebKit then moves the column's scroll and sends a scroll event before the ResizeObserver's callback
         // runs: with that scroll taken as the user's, the column went from the seventh card to the ninth.
         // The page asks for reduced motion, so each ArrowDown turns the column at once and puts the new card at the
         // front in the key's own handler (flip.js place). A glide ran on the clock and ended on a 180 ms timer, and in

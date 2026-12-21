@@ -347,14 +347,14 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
 #examples .flip .qs-card { width: 100%; max-width: 820px; margin-inline: auto; }   /* a wide column: the card a readable width, centred */
 
 /* a wide screen: the page bar (main.js) stands over the page's column; the column starts under it (main.js measures the bar) */
-@container (width >= calc(320px + 42rem)) {   /* the list fits beside the page (ui/submenu.css) */
+@container (width >= calc(320px + 60rem)) {   /* the list fits beside the page (ui/submenu.css) */
   .ic-main { padding-top: var(--strip-h, 0px); scroll-padding-top: var(--strip-h, 0px); }
   /* the list beside the pages in their own colour, a hairline its edge: one surface with the page and the nav above
      it (style.css: the page bar and the foot likewise). Folded, opening over the page, it keeps its frost. */
   .site-body .ic-fold-bar > .ic-side { background: var(--Background); }
 }
 /* the list folded: one column; the page's list folds behind a chip above the page (info.js adds it), About's mark and ways stack on top */
-@container (width < calc(320px + 42rem)) {   /* the fold itself: ui/submenu.css */
+@container (width < calc(320px + 60rem)) {   /* the fold itself: ui/submenu.css */
   .ic-page.ic-split { display: block; height: auto; }
   .ic-main { overflow: visible; height: auto; }
   .ic-main > .wrapper.style1.first { min-height: 0; padding: 1em 0 1.5em !important; }   /* no first-screen height: the page just flows */

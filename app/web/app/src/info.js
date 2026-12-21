@@ -306,6 +306,8 @@ export function createInfo(card, hooks) {
     const bar = p.fold;
     if (!bar) return hooks.contents?.(null);
     const side = bar.querySelector(".ic-side");
+    const sideRight = () => (side?.offsetParent ? side.getBoundingClientRect().right : 0);
+    const beside = () => (bar.folded?.() ? -1 : sideRight());   // the list's edge where it is beside the page; -1 folded
     const report = () => {
       if (current !== p) return;
       const { items, groups } = contentsOf(side);
@@ -318,7 +320,7 @@ export function createInfo(card, hooks) {
         at: Math.max(0, at), count: items.length,
         groups: groups.map((g) => ({ title: g.title, n: g.n })), prevTitle: items[at - 1]?.title ?? "", nextTitle: at >= 0 ? items[at + 1]?.title ?? "" : items[0]?.title ?? "",
         open: bar.classList.contains("open"), bare: !!p.bare?.(), listTop: p.listTop?.() ?? null,
-        sideRight: side?.offsetParent ? side.getBoundingClientRect().right : 0,   // a wide screen's list beside the page: the bar starts at its edge
+        sideRight: (bar.saidBeside = beside(), sideRight()),   // a wide screen's list beside the page: the bar starts at its edge
       });
     };
     report();
@@ -326,7 +328,11 @@ export function createInfo(card, hooks) {
       bar.told = true;
       bar.addEventListener("fold", report);
       if (side) new MutationObserver(report).observe(side, { attributes: true, subtree: true, attributeFilter: ["class"] });   // the lit entry moves as the page scrolls
-      if (side) new ResizeObserver(report).observe(side);   // a wide screen's list settling or zoomed: the bar keeps to its edge
+      // a wide screen's list settling or zoomed: the bar keeps to its edge. A list newly folded or unfolded, or its
+      // edge moved, is said in the next frame, not in the observer's callback: the bar that then moves is outside
+      // the list, and resized there WebKit reports an error ("ResizeObserver loop"), as when the window's width
+      // crosses the fold. Anything else is said at once, as a page's first layout is: nothing waits a frame for it
+      if (side) { let due = false; new ResizeObserver(() => { if (beside() === bar.saidBeside) report(); else if (!due) { due = true; requestAnimationFrame(() => { due = false; report(); }); } }).observe(side); }
     }
   }
 

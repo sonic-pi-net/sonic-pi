@@ -1938,13 +1938,13 @@ svg.sp-flash-wash:is([data-by="fx"], [data-by="thread"]) .sp-flash-body { stroke
 .tabs-head { display: flex; gap: 10px; align-items: center; margin: 0; padding: 10px 16px 8px; flex-wrap: wrap; border: none; background: none; }
 .docs-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(170px, 300px) 1fr; }
 /* the docs' list column: ui/submenu.css (.ic-side) */
-@container (width < calc(320px + 42rem)) { .docs-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); } }   /* the list folded (ui/submenu.css) */
+@container (width < calc(320px + 60rem)) { .docs-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); } }   /* the list folded (ui/submenu.css) */
 .pg-pick { display: none; }   /* the picker button shows only in a narrow pane (below); a wide pane has the list beside the page */
 /* In a narrow pane each thing is said once, in the room there is:
    - the picker over the page (ui/submenu.css) is its title: the page's own heading, and an instrument's name in its
      card's head, are kept for a screen reader and not drawn again under it
    - an opt is a line (name, default and range) and two lines of its words; a tap opens the rest (docs.js) */
-@container (width < calc(320px + 42rem)) {
+@container (width < calc(320px + 60rem)) {
   #docs-pane article.sp-doc > h1, #docs-pane .qs-card.pg-card .qs-card-title { position: absolute; width: 1px; height: 1px; max-width: none; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   #docs-pane .qs-card.pg-card .qs-card-head { justify-content: flex-end; }
   /* on a synth or FX page the picker is the card's title (docs.js renderInstrument), so the fold bar above the page is
@@ -2893,13 +2893,13 @@ body.info-open #site-strip.on { display: block; position: fixed; top: var(--nav-
 html:not(.js) #site-strip { display: none !important; }
 /* The bar is the shell's, outside the page's container, so it asks the screen what the page's list asks its container
    (ui/submenu.css: whether the list and the page both fit); a site page is as wide as the screen. */
-@media (width >= calc(320px + 42rem)) {
+@media (width >= calc(320px + 60rem)) {
   html.js body.info-open:has(#site-strip.on) { --strip-h: 65px; }
   #site-strip .pb-jump { display: none; }   /* the list is open beside it: the middle shows where in it you are */
 }
 /* the list folded: the one contents list drops from under the bar, floating over the page's top as frosted glass, and
    the page scrolls on under it */
-@media (width < calc(320px + 42rem)) {
+@media (width < calc(320px + 60rem)) {
   body.info-open #info-body { padding-top: var(--strip-h, 0px); scroll-padding-top: var(--strip-h, 0px); }
   body.contents-open #info-body { overflow: hidden; }   /* the list open: the page holds still under it */
 }
@@ -2952,7 +2952,7 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
    in the page's own colour, told apart by hairlines, not a frame of grey round a black page (a boxed-in look), and the
    list continuing down from the nav as one column with it (site.css). A folded
    list, which opens over the page, keeps its frost, and the bar it drops from with it. */
-@media (width >= calc(320px + 42rem)) { body.info-open #site-strip.on { background: color-mix(in srgb, var(--Background) 82%, transparent); } }
+@media (width >= calc(320px + 60rem)) { body.info-open #site-strip.on { background: color-mix(in srgb, var(--Background) 82%, transparent); } }
 @media (min-width: 761px) { #info-card .ic-foot { background: var(--Background); } }
 
 /* what a cue last carried, in the completion pane: the value as the cue log shows it */
