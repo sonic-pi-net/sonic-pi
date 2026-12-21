@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 13:45+0000\n"
+"PO-Revision-Date: 2026-12-21 13:47+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -5295,17 +5295,20 @@ msgid ""
 "Perhaps more importantly, a variable allows us to capture the result of a call"
 " to `play` or `sample`:"
 msgstr ""
+"Ännu viktigare är kanske att vi med en variabel kan spara resultatet av ett "
+"anrop till `play` eller `sample`:"
 
 #: 05.6-Variables.md:117
 #, no-wrap
 msgid "s = play 50, release: 8"
-msgstr ""
+msgstr "s = play 50, release: 8"
 
 #: 05.6-Variables.md:121
 msgid ""
 "Now we have caught and remembered `s` as a variable, which allows us to contro"
 "l the synth as it is running:"
 msgstr ""
+"Nu har vi sparat `s` i en variabel och kan styra synten medan den spelar:"
 
 #: 05.6-Variables.md:124
 #, no-wrap
@@ -5314,14 +5317,17 @@ msgid ""
 "sleep 2\n"
 "control s, note: 62"
 msgstr ""
+"s = play 50, release: 8\n"
+"sleep 2\n"
+"control s, note: 62"
 
 #: 05.6-Variables.md:130
 msgid "We'll look into controlling synths in more detail in a later section."
-msgstr ""
+msgstr "Vi går närmare in på hur man styr syntar i ett senare avsnitt."
 
 #: 05.6-Variables.md:133
 msgid "Warning: Variables and Threads"
-msgstr ""
+msgstr "Varning för variabler och trådar"
 
 #: 05.6-Variables.md:135
 msgid ""
@@ -5329,6 +5335,9 @@ msgid ""
 "f things, it is important to know that they should typically only be used loca"
 "lly within a thread. For example, *don't do this*:"
 msgstr ""
+"Variabler är utmärkta för att ge saker namn och spara resultat, men tänk på "
+"att de i regel bara bör användas lokalt i en tråd. Gör till exempel *inte så "
+"här*:"
 
 #: 05.6-Variables.md:139
 #, no-wrap
@@ -5360,6 +5369,16 @@ msgid ""
 " racing to do something different to the same variable and every time round a "
 "different loop 'wins'."
 msgstr ""
+"I exemplet ovan tilldelar vi variabeln `a` en ring med tal och använder den "
+"sedan i två separata `live_loop`-loopar. I den första sorterar vi ringen var "
+"`0.5`:e sekund (till `(ring 1, 2, 3, 4, 5, 6)`) och skriver den till loggen. "
+"Om du kör koden märker du att den utskrivna listan *inte alltid är "
+"sorterad!* Det kan vara förvånande att listan ibland är sorterad och ibland "
+"inte. Det kallas icke-deterministiskt beteende och beror på ett besvärligt "
+"problem som kallas kapplöpning. Den andra loopen ändrar också listan genom "
+"att blanda om den. När listan skrivs ut har den ibland just sorterats och "
+"ibland just blandats om. Båda looparna tävlar om att göra olika saker med "
+"samma variabel, och vid varje varv vinner en av dem."
 
 #: 05.6-Variables.md:168
 msgid ""
@@ -5367,6 +5386,9 @@ msgid ""
 "iple live loops or threads*. For example, the following code will always print"
 " a sorted list as each live loop has its own separate variable:"
 msgstr ""
+"Det finns två lösningar. För det första, *använd inte samma variabel i flera "
+"live-loopar eller trådar*. Följande kod skriver till exempel alltid ut en "
+"sorterad lista eftersom varje live-loop har en egen variabel:"
 
 #: 05.6-Variables.md:173
 #, no-wrap
@@ -5383,6 +5405,17 @@ msgid ""
 "  puts \"sorted: \", a\n"
 "end"
 msgstr ""
+"live_loop :shuffled do\n"
+"  a = (ring 6, 5, 4, 3, 2, 1)\n"
+"  a = a.shuffle\n"
+"  sleep 0.5\n"
+"end\n"
+"live_loop :sorted do\n"
+"  a = (ring 6, 5, 4, 3, 2, 1)\n"
+"  a = a.sort\n"
+"  sleep 0.5\n"
+"  puts \"sorted: \", a\n"
+"end"
 
 #: 05.6-Variables.md:188
 msgid ""
@@ -5391,14 +5424,18 @@ msgid ""
 "s special thread-safe state system via the fns `get` and `set`. This is discus"
 "sed later on in section 10."
 msgstr ""
+"Ibland vill vi dock dela saker mellan trådar, till exempel aktuell tonart, "
+"BPM eller synt. Då kan vi använda Sonic Pis särskilda trådsäkra system för "
+"tillstånd med funktionerna `get` och `set`. Det beskriver vi senare i "
+"avsnitt 10."
 
 #: 05.7-Thread-Synchronisation.md:1
 msgid "5.7 Thread Synchronisation"
-msgstr ""
+msgstr "5.7 Synkronisering av trådar"
 
 #: 05.7-Thread-Synchronisation.md:3
 msgid "Thread Synchronisation"
-msgstr ""
+msgstr "Synkronisering av trådar"
 
 #: 05.7-Thread-Synchronisation.md:5
 msgid ""
@@ -5408,10 +5445,15 @@ msgid ""
 "cause you can easily restart the thread by hitting Run. However, when you rest"
 "art the thread it is now *out of time* with the original threads."
 msgstr ""
+"När du har kommit så långt med liveprogrammering att du använder flera "
+"funktioner och trådar samtidigt har du nog märkt hur lätt det är att göra "
+"ett misstag som får en tråd att stanna. Det är ingen fara, du kan enkelt "
+"starta om den genom att trycka på Kör. Men när du startar om tråden hamnar "
+"den *ur takt* med de ursprungliga trådarna."
 
 #: 05.7-Thread-Synchronisation.md:12
 msgid "Inherited Time"
-msgstr ""
+msgstr "Ärvd tid"
 
 #: 05.7-Thread-Synchronisation.md:14
 msgid ""
@@ -5419,22 +5461,27 @@ msgid ""
 "he settings from the parent thread. This includes the current time. This means"
 " that threads are always in time with each other when started simultaneously."
 msgstr ""
+"Som vi såg tidigare ärver nya trådar som skapas med `in_thread` alla "
+"inställningar från föräldra­tråden. Det gäller även den aktuella tiden. "
+"Därför håller trådarna takten med varandra när de startas samtidigt."
 
 #: 05.7-Thread-Synchronisation.md:19
 msgid ""
 "However, when you start a thread on its own it starts with its own time which "
 "is unlikely to be in sync with any of the other currently running threads."
 msgstr ""
+"När du däremot startar en tråd för sig börjar den med sin egen tid, som "
+"knappast är synkroniserad med de andra trådar som körs."
 
 #: 05.7-Thread-Synchronisation.md:23
 msgid "Cue and Sync"
-msgstr ""
+msgstr "Cue och sync"
 
 #: 05.7-Thread-Synchronisation.md:25
 msgid ""
 "Sonic Pi provides a solution to this problem with the functions `cue` and `syn"
 "c`."
-msgstr ""
+msgstr "Sonic Pi löser problemet med funktionerna `cue` och `sync`."
 
 #: 05.7-Thread-Synchronisation.md:28
 msgid ""
@@ -5442,6 +5489,9 @@ msgid ""
 "t the other threads aren't interested and ignore these heartbeat messages. How"
 "ever, you can easily register interest with the `sync` function."
 msgstr ""
+"Med `cue` kan vi skicka pulssignaler till alla andra trådar. Som standard "
+"bryr sig de andra trådarna inte om signalerna och ignorerar dem. Du kan dock "
+"enkelt anmäla intresse med funktionen `sync`."
 
 #: 05.7-Thread-Synchronisation.md:33
 msgid ""
@@ -5451,10 +5501,14 @@ msgid ""
 "n't know how long you will wait - as `sync` waits for the next `cue` from anot"
 "her thread which may be soon or a long time away."
 msgstr ""
+"Det viktiga är att `sync` liknar `sleep` genom att den hindrar den aktuella "
+"tråden från att göra något en tid. Med `sleep` anger du hur länge du vill "
+"vänta. Med `sync` vet du inte hur lång väntan blir, eftersom `sync` väntar "
+"på nästa `cue` från en annan tråd. Det kan ske snart eller dröja länge."
 
 #: 05.7-Thread-Synchronisation.md:40
 msgid "Let's explore this in a little more detail:"
-msgstr ""
+msgstr "Vi tittar närmare på detta:"
 
 #: 05.7-Thread-Synchronisation.md:42
 #, no-wrap
@@ -5472,6 +5526,18 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"in_thread do\n"
+"  loop do\n"
+"    cue :tick\n"
+"    sleep 1\n"
+"  end\n"
+"end\n"
+"in_thread do\n"
+"  loop do\n"
+"    sync :tick\n"
+"    sample :drum_heavy_kick\n"
+"  end\n"
+"end"
 
 #: 05.7-Thread-Synchronisation.md:58
 msgid ""
@@ -5480,6 +5546,10 @@ msgid ""
 "ynchronising on `tick` messages and when it receives one it inherits the time "
 "of the `cue` thread and continues running."
 msgstr ""
+"Här har vi två trådar. Den ena fungerar som en metronom och spelar inga "
+"ljud, men skickar pulssignalen `:tick` vid varje taktslag. Den andra väntar "
+"på `tick`-meddelanden och ärver tiden från tråden som skickar `cue` när den "
+"får ett meddelande. Sedan fortsätter den att köra."
 
 #: 05.7-Thread-Synchronisation.md:63
 msgid ""
@@ -5487,6 +5557,8 @@ msgid ""
 " thread sends the `:tick` message, even if the two threads didn't start their "
 "execution at the same time:"
 msgstr ""
+"Därför hör vi samplingen `:drum_heavy_kick` precis när den andra tråden "
+"skickar meddelandet `:tick`, även om trådarna inte började köra samtidigt:"
 
 #: 05.7-Thread-Synchronisation.md:67
 #, no-wrap
@@ -5505,6 +5577,19 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"in_thread do\n"
+"  loop do\n"
+"    cue :tick\n"
+"    sleep 1\n"
+"  end\n"
+"end\n"
+"sleep(0.3)\n"
+"in_thread do\n"
+"  loop do\n"
+"    sync :tick\n"
+"    sample :drum_heavy_kick\n"
+"  end\n"
+"end"
 
 #: 05.7-Thread-Synchronisation.md:85
 msgid ""
@@ -5512,10 +5597,13 @@ msgid ""
 "with the first. However, as we're using `cue` and `sync`, we automatically syn"
 "c the threads bypassing any accidental timing offsets."
 msgstr ""
+"Det där busiga anropet till `sleep` skulle vanligtvis få den andra tråden ur "
+"fas med den första. Men eftersom vi använder `cue` och `sync` synkroniseras "
+"trådarna automatiskt trots de oavsiktliga tidsförskjutningarna."
 
 #: 05.7-Thread-Synchronisation.md:90
 msgid "Cue Names"
-msgstr ""
+msgstr "Namn på cue-signaler"
 
 #: 05.7-Thread-Synchronisation.md:92
 msgid ""
@@ -5524,10 +5612,13 @@ msgid ""
 " correct name - otherwise they'll be waiting for ever (or at least until you p"
 "ress the Stop button)."
 msgstr ""
+"Du får välja vilket namn du vill på dina `cue`-meddelanden, inte bara "
+"`:tick`. Se bara till att de andra trådarna använder `sync` med rätt namn. "
+"Annars väntar de för evigt, eller åtminstone tills du trycker på Stopp."
 
 #: 05.7-Thread-Synchronisation.md:97
 msgid "Let's play with a few `cue` names:"
-msgstr ""
+msgstr "Vi provar några olika namn för `cue`:"
 
 #: 05.7-Thread-Synchronisation.md:99
 #, no-wrap
