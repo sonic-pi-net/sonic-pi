@@ -1690,7 +1690,12 @@ const headlineChecks = async (browser) => {
       const { left, top, height } = letter.getBoundingClientRect(), icon = h.querySelector(":scope > .tut-title-icon");
       return [icon ? icon.getBoundingClientRect().left : left, top, height].map((v) => Math.round(v * 10) / 10);
     });
-    const at = { home: await headline() };
+    // the room the page keeps for the bar above it (--strip-h, main.js placeInfo) against the bar's own height
+    const barRoom = () => pg.evaluate(() => {
+      const strip = document.getElementById("site-strip"), shown = getComputedStyle(strip).display !== "none";
+      return [parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--strip-h")) || 0, shown ? strip.getBoundingClientRect().height : 0].map((v) => Math.round(v * 10) / 10);
+    });
+    const at = { home: await headline() }, room = { home: await barRoom() };
     if (width === 1440) {
       const room = await pg.evaluate(() => ({ cards: Math.max(...[...document.querySelectorAll(".way-card")].map((c) => c.getBoundingClientRect().bottom)), foot: document.querySelector(".site-body:not([hidden]) .ic-main").getBoundingClientRect().bottom }));
       check("home page at 1440 by 900: all three cards are on the first screen", room.cards > 0 && room.cards <= room.foot, JSON.stringify(room));
@@ -1700,9 +1705,24 @@ const headlineChecks = async (browser) => {
       await pg.waitForFunction((t) => location.pathname.endsWith(`${t}.html`) && document.querySelector(".site-body:not([hidden]) .ic-page")?.dataset.tab === t, tab, { timeout: HANG }).catch(timedOut);
       await settled(pg);
       at[tab] = await headline();
+      room[tab] = await barRoom();
     }
     check(`at ${width}px the headline is in one place, and one size, on Home, Learn, Tutorial, Support and Plugin`,
       Object.values(at).every((one) => one && one.every((v, i) => Math.abs(v - at.home[i]) < 1)), JSON.stringify(at));
+    // The bar's words change with the page: a line for the section, and over it a smaller one for its group when it
+    // has one, which makes the bar 8px taller. A timer measured the bar every half second, and now and then did so
+    // between a page's two paints of the bar, the first without the upper line: nothing measured again until the
+    // timer's next turn, and Learn's headline sat 8px high until then (WebKit, 21 Dec 2026). The timer is gone.
+    check(`at ${width}px the room kept for the bar above the page is the bar's height, on Home, Learn, Tutorial, Support and Plugin`,
+      Object.values(room).every(([kept, bar]) => Math.abs(kept - bar) < 0.5), JSON.stringify(room));
+    if (width === 390) {
+      // and the room follows the bar as its upper line goes and comes back: nothing but the bar's ResizeObserver
+      // measures it now (main.js), so each is looked at two frames after the change
+      const upper = async (shown) => { await pg.evaluate((shown) => { document.querySelector("#site-strip .pb-eyebrow").hidden = !shown; }, shown); await twoFrames(pg); return barRoom(); };
+      const one = await upper(false), two = await upper(true), back = await upper(false);
+      check("at 390px the room kept for the bar follows it as its upper line comes and goes",
+        two[1] > one[1] + 4 && back[1] === one[1] && [one, two, back].every(([kept, bar]) => Math.abs(kept - bar) < 0.5), JSON.stringify({ one, two, back }));
+    }
     await pg.close();
   }
 };

@@ -2885,7 +2885,6 @@ window.addEventListener("resize", () => { if (infoOpen()) placeInfo(); });
   let said = -1;
   new ResizeObserver(() => { const h = toolbar.offsetHeight; if (h !== said) { said = h; document.documentElement.style.setProperty("--toolbar-h", `${h}px`); } }).observe(toolbar);
 }
-setInterval(() => { if (infoOpen()) placeInfo(); }, 500);                        // and, belt and braces, the pages check where the bar ends
 /** The card at a page (the one on show, if none) or at the page holding an id; history: how the address follows
  *  ("push" a step Back undoes, "replace" in place of an old link, "none" when the address is where Back went). */
 // The tutorial, a page a chapter on the site (scripts/build-site.mjs): a part of it by its key (02.1-Your-First-Beeps,
