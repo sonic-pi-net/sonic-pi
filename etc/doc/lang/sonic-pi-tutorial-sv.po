@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 13:58+0000\n"
+"PO-Revision-Date: 2026-12-21 14:00+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -7389,7 +7389,7 @@ msgstr "`.sort` - skapar en sorterad version av ringen"
 
 #: 08.5-Ring-Chains.md:70
 msgid "`.shuffle` - creates a shuffled version of the ring"
-msgstr ""
+msgstr "`.shuffle` – skapar en omblandad version av ringen"
 
 #: 08.5-Ring-Chains.md:71
 msgid "`.pick` - returns a ring with the results of calling `.choose` once"
@@ -7398,48 +7398,51 @@ msgstr ""
 #: 08.5-Ring-Chains.md:72
 msgid "`.pick(3)` - returns a ring with the results of calling `.choose` 3 times"
 msgstr ""
+"`.pick(3)` – returnerar en ring med resultaten av tre anrop till `.choose`"
 
 #: 08.5-Ring-Chains.md:73
 msgid "`.take(5)` - returns a new ring containing only the first 5 elements"
-msgstr ""
+msgstr "`.take(5)` – returnerar en ny ring med bara de första 5 elementen"
 
 #: 08.5-Ring-Chains.md:74
 msgid "`.drop(3)` - returns a new ring with everything but the first 3 elements"
-msgstr ""
+msgstr "`.drop(3)` – returnerar en ny ring utan de första 3 elementen"
 
 #: 08.5-Ring-Chains.md:75
 msgid "`.butlast` - returns a new ring with the last element missing"
-msgstr ""
+msgstr "`.butlast` – returnerar en ny ring utan det sista elementet"
 
 #: 08.5-Ring-Chains.md:76
 msgid "`.drop_last(3)` - returns a new ring with the last 3 elements missing"
-msgstr ""
+msgstr "`.drop_last(3)` – returnerar en ny ring utan de sista 3 elementen"
 
 #: 08.5-Ring-Chains.md:77
 msgid "`.take_last(6)`- returns a new ring with only the last 6 elements"
-msgstr ""
+msgstr "`.take_last(6)` – returnerar en ny ring med bara de sista 6 elementen"
 
 #: 08.5-Ring-Chains.md:78
 msgid "`.stretch(2)` - repeats each element in the ring twice"
-msgstr ""
+msgstr "`.stretch(2)` – upprepar varje element i ringen två gånger"
 
 #: 08.5-Ring-Chains.md:79
 msgid "`.repeat(3)` - repeats the entire ring 3 times"
-msgstr ""
+msgstr "`.repeat(3)` – upprepar hela ringen 3 gånger"
 
 #: 08.5-Ring-Chains.md:80
 msgid "`.mirror` - adds the ring to a reversed version of itself"
-msgstr ""
+msgstr "`.mirror` – fogar ihop ringen med en omvänd version av sig själv"
 
 #: 08.5-Ring-Chains.md:81
 msgid "`.reflect` - same as mirror but doesn't duplicate middle value"
-msgstr ""
+msgstr "`.reflect` – som mirror men utan att dubblera mittersta värdet"
 
 #: 08.5-Ring-Chains.md:82
 msgid ""
 "`.scale(2)` - returns a new ring with all elements multiplied by 2 (assumes ri"
 "ng contains numbers only)"
 msgstr ""
+"`.scale(2)` – returnerar en ny ring där alla element multiplicerats med 2 "
+"(förutsätter att ringen bara innehåller tal)"
 
 #: 08.5-Ring-Chains.md:84
 msgid ""
@@ -7447,10 +7450,12 @@ msgid ""
 "o feel free to call `.drop(5)` instead of `.drop(3)` if you want to drop the f"
 "irst 5 elements."
 msgstr ""
+"De kedjemetoder som tar tal kan förstås också ta andra tal! Anropa gärna "
+"`.drop(5)` i stället för `.drop(3)` om du vill släppa de första 5 elementen."
 
 #: 09-Live-Coding.md:1
 msgid "9 Live Coding"
-msgstr ""
+msgstr "9 Liveprogrammering"
 
 #: 09-Live-Coding.md:5
 msgid ""
@@ -7461,20 +7466,28 @@ msgid ""
 "t). However, the main advantage is that you can take Sonic Pi on stage and gig"
 " with it."
 msgstr ""
+"En av de mest spännande möjligheterna med Sonic Pi är att du kan skriva och "
+"ändra kod live för att skapa musik, ungefär som när du spelar gitarr inför "
+"publik. En fördel är att du får mer återkoppling medan du komponerar. Starta "
+"en enkel loop och finjustera den tills den låter precis rätt. Den främsta "
+"fördelen är dock att du kan ta med Sonic Pi upp på scen och spela live med "
+"det."
 
 #: 09-Live-Coding.md:12
 msgid ""
 "In this section we'll cover the fundamentals of turning your static code compo"
 "sitions into dynamic performances."
 msgstr ""
+"I det här avsnittet går vi igenom grunderna i att förvandla statiska "
+"kodkompositioner till dynamiska framträdanden."
 
 #: 09-Live-Coding.md:15
 msgid "Hold on to your seats..."
-msgstr ""
+msgstr "Håll i er …"
 
 #: 09.1-Live-Coding-Fundamentals.md:1
 msgid "9.1 Live Coding Fundamentals"
-msgstr ""
+msgstr "9.1 Grunderna i liveprogrammering"
 
 #: 09.1-Live-Coding-Fundamentals.md:5
 msgid ""
@@ -7483,18 +7496,21 @@ msgid ""
 "ur music compositions live and turning them into a performance. For that we'll"
 " need 3 main ingredients:"
 msgstr ""
+"Nu har vi lärt oss tillräckligt för att verkligen kunna ha kul. Vi bygger "
+"vidare på tidigare avsnitt och visar hur du kan komponera musik live och "
+"göra ett framträdande av det. För det behöver vi tre huvudingredienser"
 
 #: 09.1-Live-Coding-Fundamentals.md:10
 msgid "An ability to write code that makes sounds - CHECK!"
-msgstr ""
+msgstr "Kunna skriva kod som skapar ljud – CHECK!"
 
 #: 09.1-Live-Coding-Fundamentals.md:11
 msgid "An ability to write functions - CHECK!"
-msgstr ""
+msgstr "Kunna skriva funktioner – CHECK!"
 
 #: 09.1-Live-Coding-Fundamentals.md:12
 msgid "An ability to use (named) threads - CHECK!"
-msgstr ""
+msgstr "Kunna använda (namngivna) trådar – CHECK!"
 
 #: 09.1-Live-Coding-Fundamentals.md:14
 msgid ""
@@ -7502,6 +7518,9 @@ msgid ""
 " function containing the code we want to play. Let's start simple. We also wan"
 "t to loop calls to that function in a thread:"
 msgstr ""
+"Då kör vi. Vi liveprogrammerar våra första ljud. Först behöver vi en "
+"funktion med koden vi vill spela. Vi börjar enkelt. Vi vill också upprepa "
+"anropen till funktionen i en tråd:"
 
 #: 09.1-Live-Coding-Fundamentals.md:18
 #, no-wrap
@@ -7523,6 +7542,9 @@ msgid ""
 "s on functions and threads. It's not too complicated if you've already wrapped"
 " your head around these things."
 msgstr ""
+"Om det ser lite för komplicerat ut kan du gå tillbaka och läsa avsnitten om "
+"funktioner och trådar igen. När du väl har fått grepp om dem är det inte så "
+"svårt."
 
 #: 09.1-Live-Coding-Fundamentals.md:35
 msgid ""
@@ -7533,11 +7555,11 @@ msgstr ""
 
 #: 09.1-Live-Coding-Fundamentals.md:39
 msgid "If you run this code, you'll hear note 50 repeating again and again..."
-msgstr ""
+msgstr "Om du kör koden hör du tonen 50 om och om igen …"
 
 #: 09.1-Live-Coding-Fundamentals.md:41
 msgid "Changing it up"
-msgstr ""
+msgstr "Ändra på det"
 
 #: 09.1-Live-Coding-Fundamentals.md:43
 msgid ""
@@ -7545,6 +7567,8 @@ msgid ""
 "0 to another number, say 55, then press the Run button again. Woah! It changed"
 "! Live!"
 msgstr ""
+"Nu börjar det roliga. Ändra 50 till ett annat tal, säg 55, medan koden "
+"*fortfarande körs*. Tryck sedan på Kör igen. Oj, det ändrades! I realtid!"
 
 #: 09.1-Live-Coding-Fundamentals.md:47
 msgid ""
@@ -7559,6 +7583,8 @@ msgid ""
 "Try changing it again, change the note, change the sleep time. How about addin"
 "g a `use_synth` statement? For example, change it to:"
 msgstr ""
+"Prova att ändra igen, byt ton och ändra väntetiden. Vad sägs om att lägga "
+"till en `use_synth`-sats? Ändra till exempel till"
 
 #: 09.1-Live-Coding-Fundamentals.md:55
 #, no-wrap
@@ -7575,6 +7601,8 @@ msgid ""
 "Now it sounds pretty interesting, but we can spice it up further. Instead of p"
 "laying the same note again and again, try playing a chord:"
 msgstr ""
+"Nu låter det rätt intressant, men vi kan göra det ännu livligare. Prova att "
+"spela ett ackord i stället för samma ton om och om igen:"
 
 #: 09.1-Live-Coding-Fundamentals.md:67
 #, no-wrap
@@ -7588,7 +7616,7 @@ msgstr ""
 
 #: 09.1-Live-Coding-Fundamentals.md:75
 msgid "How about playing random notes from the chord:"
-msgstr ""
+msgstr "Hur blir det om vi spelar slumpmässiga toner ur ackordet?"
 
 #: 09.1-Live-Coding-Fundamentals.md:77
 #, no-wrap
@@ -7602,7 +7630,7 @@ msgstr ""
 
 #: 09.1-Live-Coding-Fundamentals.md:85
 msgid "Or using a random cutoff value:"
-msgstr ""
+msgstr "Eller använder ett slumpmässigt värde för gränsfrekvensen?"
 
 #: 09.1-Live-Coding-Fundamentals.md:87
 #, no-wrap
@@ -7616,7 +7644,7 @@ msgstr ""
 
 #: 09.1-Live-Coding-Fundamentals.md:95
 msgid "Finally, add some drums:"
-msgstr ""
+msgstr "Lägg till trummor till sist:"
 
 #: 09.1-Live-Coding-Fundamentals.md:97
 #, no-wrap
@@ -7631,7 +7659,7 @@ msgstr ""
 
 #: 09.1-Live-Coding-Fundamentals.md:106
 msgid "Now things are getting exciting!"
-msgstr ""
+msgstr "Nu börjar det hända saker!"
 
 #: 09.1-Live-Coding-Fundamentals.md:108
 msgid ""
@@ -7639,6 +7667,9 @@ msgid ""
 "stop what you're doing and read the next section on `live_loop` which will cha"
 "nge the way you code in Sonic Pi forever..."
 msgstr ""
+"Men innan du sätter igång med liveprogrammering med funktioner och trådar "
+"ska du läsa nästa avsnitt om `live_loop`, som kommer att förändra hur du "
+"kodar i Sonic Pi för alltid …"
 
 #: 09.2-Live-Loops.md:1
 msgid "9.2 Live Loops"
