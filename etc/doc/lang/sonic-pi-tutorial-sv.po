@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 15:29+0000\n"
+"PO-Revision-Date: 2026-12-21 15:36+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -1263,6 +1263,10 @@ msgid ""
 " in this section we'll explore some of the exciting range of sounds that Sonic"
 " Pi has to offer."
 msgstr ""
+"Hittills har vi haft roligt med att skapa pip. Nu börjar du kanske tröttna "
+"på det enkla pipljudet. Är det allt Sonic Pi har att erbjuda? Nog finns det "
+"mer med livekodning än att bara spela pip? Javisst, i det här avsnittet "
+"utforskar vi några av de spännande ljud som Sonic Pi har att erbjuda."
 
 #: 02.3-Switching-Synths.md:13
 msgid ""
@@ -1273,6 +1277,12 @@ msgid ""
 "xpressive and you'll have a lot of fun exploring and playing with them. First,"
 " let's learn how to select the current synth to use."
 msgstr ""
+"Sonic Pi har flera olika instrument som kallas syntar (en förkortning av "
+"*syntar* eller *syntesinstrument*). Samplingar är förinspelade ljud, medan "
+"syntar kan skapa nya ljud beroende på hur du styr dem, vilket vi ska "
+"utforska senare i handledningen. Sonic Pis syntar är kraftfulla och "
+"uttrycksfulla, och det är roligt att utforska dem och spela med dem. Först "
+"lär vi oss välja vilken synt som ska användas."
 
 #: 02.3-Switching-Synths.md:21
 msgid "Buzzy saws and prophets"
@@ -1292,6 +1302,12 @@ msgid ""
 "sleep 0.25\n"
 "play 62"
 msgstr ""
+"use_synth :saw\n"
+"play 38\n"
+"sleep 0.25\n"
+"play 50\n"
+"sleep 0.25\n"
+"play 62"
 
 #: 02.3-Switching-Synths.md:34
 msgid "Let's try another sound - the *prophet*:"
@@ -1307,6 +1323,12 @@ msgid ""
 "sleep 0.25\n"
 "play 62"
 msgstr ""
+"use_synth :prophet\n"
+"play 38\n"
+"sleep 0.25\n"
+"play 50\n"
+"sleep 0.25\n"
+"play 62"
 
 #: 02.3-Switching-Synths.md:45
 msgid "How about combining two sounds. First one after another:"
@@ -1323,6 +1345,13 @@ msgid ""
 "use_synth :prophet\n"
 "play 57"
 msgstr ""
+"use_synth :saw\n"
+"play 38\n"
+"sleep 0.25\n"
+"play 50\n"
+"sleep 0.25\n"
+"use_synth :prophet\n"
+"play 57"
 
 #: 02.3-Switching-Synths.md:57
 msgid ""
@@ -17885,7 +17914,7 @@ msgstr ""
 
 #: B.03-Sharing.md:17
 msgid "Code -> GitHub"
-msgstr ""
+msgstr "Kod → GitHub"
 
 #: B.03-Sharing.md:19
 msgid ""
@@ -17896,10 +17925,16 @@ msgid ""
 "gist.github.com) is a simple way of uploading your code in a simple way that o"
 "thers can see, copy and share."
 msgstr ""
+"[GitHub](https://github.com) är en webbplats för att dela och arbeta med "
+"kod. Både professionella utvecklare och konstnärer använder den för att dela "
+"kod och samarbeta. Det enklaste sättet att dela ett nytt eller ännu ofärdigt "
+"kodstycke är att skapa en [Gist](https://gist.github.com). Med en [Gist]"
+"(https://gist.github.com) laddar du enkelt upp kod som andra kan se, kopiera "
+"och dela."
 
 #: B.03-Sharing.md:27
 msgid "Audio -> SoundCloud"
-msgstr ""
+msgstr "Ljud → SoundCloud"
 
 #: B.03-Sharing.md:29
 msgid ""
@@ -17908,6 +17943,11 @@ msgid ""
 "her users can comment and discuss your work. I also recommend placing a link t"
 "o a [Gist](https://gist.github.com) of your code in the track description."
 msgstr ""
+"Ett annat viktigt sätt att dela ditt arbete är att spela in ljudet och ladda "
+"upp det till [SoundCloud](https://soundcloud.com). När stycket har laddats "
+"upp kan andra användare kommentera och diskutera det. Jag rekommenderar "
+"också att du lägger en länk till en [Gist](https://gist.github.com) med "
+"koden i låtbeskrivningen."
 
 #: B.03-Sharing.md:35
 msgid ""
@@ -17918,10 +17958,16 @@ msgid ""
 "h can be edited and converted to MP3 by any number of free programs (try Audac"
 "ity for instance)."
 msgstr ""
+"För att spela in ditt arbete trycker du på knappen `Rec` i verktygsfältet. "
+"Inspelningen börjar omedelbart. Tryck på `Run` för att starta koden om den "
+"inte redan körs. När du är klar trycker du på den blinkande `Rec`-knappen "
+"igen och får ange ett filnamn. Inspelningen sparas som en WAV-fil, som du "
+"kan redigera och konvertera till MP3 med många gratisprogram, till exempel "
+"Audacity."
 
 #: B.03-Sharing.md:43
 msgid "Hope"
-msgstr ""
+msgstr "En förhoppning"
 
 #: B.03-Sharing.md:45
 msgid ""
@@ -17929,14 +17975,17 @@ msgid ""
 "ther new tricks and moves with Sonic Pi. I'm really excited by what you'll hav"
 "e to show me."
 msgstr ""
+"Jag uppmuntrar dig att dela ditt arbete och hoppas verkligen att vi alla kan "
+"lära varandra nya knep med Sonic Pi. Jag ser fram emot att få se vad du har "
+"att visa!"
 
 #: B.04-Performing.md:1
 msgid "B.4 Performing"
-msgstr ""
+msgstr "B.4 Uppträda"
 
 #: B.04-Performing.md:3
 msgid "Performing"
-msgstr ""
+msgstr "Uppträda"
 
 #: B.04-Performing.md:5
 msgid ""
@@ -17944,10 +17993,13 @@ msgid ""
 "e as a *musical instrument*. This means that writing code live can now be seen"
 " as a new way of performing music."
 msgstr ""
+"En av de mest spännande sakerna med Sonic Pi är att du kan använda kod som "
+"ett *musikinstrument*. Att skriva kod live kan därmed ses som ett nytt sätt "
+"att framföra musik."
 
 #: B.04-Performing.md:9
 msgid "We call this *Live Coding*."
-msgstr ""
+msgstr "Vi kallar det *livekodning*."
 
 #: B.04-Performing.md:11
 msgid "Show Your Screen"
@@ -17989,7 +18041,7 @@ msgstr "Se vilka intressanta kombinationer av olika ljud du kan skapa med kod."
 
 #: B.04-Performing.md:29
 msgid "TOPLAP"
-msgstr ""
+msgstr "TOPLAP"
 
 #: B.04-Performing.md:31
 msgid ""
@@ -17998,10 +18050,13 @@ msgid ""
 "lves. A great place to go and find out more about other live coders and system"
 "s is [TOPLAP](http://toplap.org)."
 msgstr ""
+"Livekodning är inte helt nytt. Ett mindre antal personer har hållit på i "
+"några år, ofta med specialbyggda system som de själva utvecklat. På [TOPLAP]"
+"(http://toplap.org) kan du läsa mer om andra livekodare och deras system."
 
 #: B.04-Performing.md:36
 msgid "Algorave"
-msgstr ""
+msgstr "Algorave"
 
 #: B.04-Performing.md:38
 msgid ""
@@ -18009,3 +18064,6 @@ msgid ""
 "//algorave.com). Here you can find all about a specific strand of live coding "
 "for making music in nightclubs."
 msgstr ""
+"En annan bra resurs för att utforska livekodning är [Algorave](http://"
+"algorave.com). Där kan du läsa om en särskild gren av livekodning som går ut "
+"på att skapa musik på nattklubbar."
