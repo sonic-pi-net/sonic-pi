@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 15:22+0000\n"
+"PO-Revision-Date: 2026-12-21 15:25+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -17315,20 +17315,24 @@ msgid ""
 "This section will cover some very useful - in fact *essential* - knowledge for"
 " getting the most out of your Sonic Pi experience."
 msgstr ""
+"Det här avsnittet tar upp kunskaper som är mycket användbara, ja rentav "
+"*nödvändiga*, för att du ska få ut så mycket som möjligt av Sonic Pi."
 
 #: B-Essential-Knowledge.md:8
 msgid ""
 "We'll cover how to take advantage of the many keyboard shortcuts available to "
 "you, how to share your work and some tips on performing with Sonic Pi."
 msgstr ""
+"Vi går igenom hur du utnyttjar de många kortkommandona, delar ditt arbete "
+"och får ut mer av att uppträda med Sonic Pi."
 
 #: B.01-Using-Shortcuts.md:1
 msgid "B.1 Using Shortcuts"
-msgstr ""
+msgstr "B.1 Använda kortkommandon"
 
 #: B.01-Using-Shortcuts.md:3
 msgid "Using Shortcuts"
-msgstr ""
+msgstr "Använda kortkommandon"
 
 #: B.01-Using-Shortcuts.md:5
 msgid ""
@@ -17336,6 +17340,9 @@ msgid ""
 "fore make playing Sonic Pi much more *efficient and natural* - especially when"
 " you're playing live in front of an audience."
 msgstr ""
+"Sonic Pi är lika mycket ett instrument som en kodmiljö. Kortkommandon gör "
+"därför spelandet mycket *effektivare och naturligare*, särskilt när du "
+"spelar inför publik."
 
 #: B.01-Using-Shortcuts.md:9
 msgid ""
@@ -17346,22 +17353,32 @@ msgid ""
 "s it slows me down. I therefore use all of these shortcuts on a very regular b"
 "asis!"
 msgstr ""
+"Mycket i Sonic Pi kan styras med tangentbordet. När du blir mer van vid att "
+"arbeta och uppträda med Sonic Pi börjar du nog använda kortkommandona "
+"alltmer. *Jag skriver själv utan att titta på tangentbordet* (jag "
+"rekommenderar att du överväger att lära dig det också) och blir frustrerad "
+"när jag måste sträcka mig efter musen, eftersom det sinkar mig. Därför "
+"använder jag alla dessa kortkommandon regelbundet!"
 
 #: B.01-Using-Shortcuts.md:16
 msgid ""
 "Therefore, if you learn the shortcuts, you'll learn to use your keyboard effec"
 "tively and you'll be live coding like a pro in no time."
 msgstr ""
+"Om du lär dig kortkommandona lär du dig alltså använda tangentbordet "
+"effektivt och snart livekodar du som ett proffs."
 
 #: B.01-Using-Shortcuts.md:19
 msgid ""
 "However, *don't try and learn them all at once*, just try and remember the one"
 "s you use most and then keep adding more to your practice."
 msgstr ""
+"Men *försök inte lära dig alla på en gång*. Börja med dem du använder mest "
+"och lägg sedan till fler när du övar."
 
 #: B.01-Using-Shortcuts.md:22
 msgid "Consistency across Platforms"
-msgstr ""
+msgstr "Enhetlighet mellan plattformar"
 
 #: B.01-Using-Shortcuts.md:24
 msgid ""
@@ -17370,6 +17387,10 @@ msgid ""
 "me switching between different clarinets and you'd be stuck to using just one "
 "make."
 msgstr ""
+"Tänk dig att du lär dig spela klarinett. Du skulle vänta dig att alla "
+"klarinetter, oavsett märke, har liknande reglage och fingersättning. Annars "
+"skulle det vara svårt att byta mellan olika klarinetter och du skulle vara "
+"hänvisad till ett enda märke."
 
 #: B.01-Using-Shortcuts.md:29
 msgid ""
@@ -17398,7 +17419,7 @@ msgstr ""
 
 #: B.01-Using-Shortcuts.md:35
 msgid "Control and Meta"
-msgstr ""
+msgstr "Control och Meta"
 
 #: B.01-Using-Shortcuts.md:37
 msgid ""
@@ -17412,7 +17433,7 @@ msgstr ""
 
 #: B.01-Using-Shortcuts.md:44
 msgid "Abbreviations"
-msgstr ""
+msgstr "Förkortningar"
 
 #: B.01-Using-Shortcuts.md:46
 msgid ""
@@ -17421,24 +17442,30 @@ msgid ""
 "if a shortcut requires you to hold down both *Meta* and *r* we'll write that a"
 "s `M-r`. The *-* just means \"at the same time as.\""
 msgstr ""
+"För att göra det enkelt och lättläst använder vi förkortningarna *C-* för "
+"*Control* plus en annan tangent och *M-* för *Meta* plus en annan tangent. "
+"Om ett kortkommando kräver att du håller ner både *Meta* och *r* skriver vi "
+"exempelvis `M-r`. Bindestrecket *-* betyder bara ”samtidigt som”."
 
 #: B.01-Using-Shortcuts.md:51
 msgid "The following are some of the shortcuts I find most useful."
-msgstr ""
+msgstr "Här är några av de kortkommandon jag har mest nytta av."
 
 #: B.01-Using-Shortcuts.md:53
 msgid "Stopping and starting"
-msgstr ""
+msgstr "Stoppa och starta"
 
 #: B.01-Using-Shortcuts.md:55
 msgid ""
 "Instead of always reaching for the mouse to run your code, you can simply pres"
 "s `M-r`. Similarly, to stop running code you can press `M-s`."
 msgstr ""
+"I stället för att alltid sträcka dig efter musen för att köra koden kan du "
+"trycka på `M-r`. För att stoppa koden som körs trycker du på `M-s`."
 
 #: B.01-Using-Shortcuts.md:58 B.02-Shortcut-Cheatsheet.md:65
 msgid "Navigation"
-msgstr ""
+msgstr "Navigering"
 
 #: B.01-Using-Shortcuts.md:60
 msgid ""
@@ -17448,6 +17475,11 @@ msgid ""
 "equiring you to move your hand to the mouse or the arrow keys on your keyboard"
 "."
 msgstr ""
+"Jag klarar mig knappt utan kortkommandona för navigering. Jag rekommenderar "
+"starkt att du lägger tid på att lära dig dem. Om du skriver utan att titta "
+"på tangentbordet fungerar de särskilt bra, eftersom de använder de vanliga "
+"bokstavstangenterna. Då slipper du flytta handen till musen eller "
+"piltangenterna."
 
 #: B.01-Using-Shortcuts.md:66
 msgid ""
@@ -17461,15 +17493,15 @@ msgstr ""
 
 #: B.01-Using-Shortcuts.md:71
 msgid "Tidy Code"
-msgstr ""
+msgstr "Städa koden"
 
 #: B.01-Using-Shortcuts.md:73
 msgid "To auto-align your code simply press `M-m`."
-msgstr ""
+msgstr "För att justera kodens indrag automatiskt trycker du bara på `M-m`."
 
 #: B.01-Using-Shortcuts.md:75
 msgid "Help System"
-msgstr ""
+msgstr "Hjälpsystemet"
 
 #: B.01-Using-Shortcuts.md:77
 msgid ""
@@ -17477,6 +17509,9 @@ msgid ""
 "rtcut to know is `C-i` which will look up the word underneath the cursor and d"
 "isplay the docs if it finds anything. Instant help!"
 msgstr ""
+"Du kan visa eller dölja hjälpsystemet med `M-i`. Ett ännu användbarare "
+"kortkommando är `C-i`, som slår upp ordet under markören och visar "
+"dokumentationen om det hittar något. Hjälp direkt!"
 
 #: B.01-Using-Shortcuts.md:81
 msgid "For a full list take a look at section B.2 Shortcut Cheatsheet."
@@ -17484,11 +17519,11 @@ msgstr ""
 
 #: B.02-Shortcut-Cheatsheet.md:1
 msgid "B.2 Shortcut Cheatsheet"
-msgstr ""
+msgstr "B.2 Kortkommandon i korthet"
 
 #: B.02-Shortcut-Cheatsheet.md:3
 msgid "Shortcut Cheatsheet"
-msgstr ""
+msgstr "Kortkommandon i korthet"
 
 #: B.02-Shortcut-Cheatsheet.md:5
 msgid ""
@@ -17500,37 +17535,47 @@ msgstr ""
 
 #: B.02-Shortcut-Cheatsheet.md:10
 msgid "Conventions"
-msgstr ""
+msgstr "Konventioner"
 
 #: B.02-Shortcut-Cheatsheet.md:12
 msgid ""
 "In this list, we use the following conventions (where *Meta* is one of *Alt* o"
 "n Windows/Linux or *Cmd* on Mac):"
 msgstr ""
+"I den här listan använder vi följande konventioner (där *Meta* motsvarar "
+"*Alt* i Windows/Linux eller *Cmd* på Mac):"
 
 #: B.02-Shortcut-Cheatsheet.md:15
 msgid ""
 "`C-a` means hold the *Control* key then press the *a* key whilst holding them "
 "both at the same time, then releasing."
 msgstr ""
+"`C-a` betyder att du håller ner *Control*, trycker på *a* medan du håller "
+"båda samtidigt och sedan släpper."
 
 #: B.02-Shortcut-Cheatsheet.md:16
 msgid ""
 "`M-r` means hold the *Meta* key and then press the *r* key whilst holding them"
 " both at the same time, then releasing."
 msgstr ""
+"`M-r` betyder att du håller ner *Meta*, trycker på *r* medan du håller båda "
+"samtidigt och sedan släpper."
 
 #: B.02-Shortcut-Cheatsheet.md:17
 msgid ""
 "`S-M-z` means hold the *Shift* key, then the *Meta* key, then finally the *z* "
 "key all at the same time, then releasing."
 msgstr ""
+"`S-M-z` betyder att du håller ner *Shift*, sedan *Meta* och till sist *z*, "
+"alla samtidigt, och sedan släpper."
 
 #: B.02-Shortcut-Cheatsheet.md:18
 msgid ""
 "`C-M-f` means hold the *Control* key, then press *Meta* key, finally the *f* k"
 "ey all at the same time, then releasing."
 msgstr ""
+"`C-M-f` betyder att du håller ner *Control*, sedan *Meta* och till sist *f*, "
+"alla samtidigt, och sedan släpper."
 
 #: B.02-Shortcut-Cheatsheet.md:19
 msgid ""
