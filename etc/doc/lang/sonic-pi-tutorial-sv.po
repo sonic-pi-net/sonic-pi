@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 13:49+0000\n"
+"PO-Revision-Date: 2026-12-21 13:51+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -6050,6 +6050,9 @@ msgid ""
 "ithin the inner do/end block such as `play 50` is first sent to the echo FX an"
 "d the sound of the echo FX is in turn sent out to the reverb FX."
 msgstr ""
+"Tänk på hur ljudet går inifrån och ut. Ljudet från all kod i det inre do/end-"
+"blocket, till exempel `play 50`, skickas först till ekoeffekten. Ljudet från "
+"den skickas sedan vidare till efterklangseffekten."
 
 #: 06.1-Adding-FX.md:146
 msgid ""
@@ -6061,7 +6064,7 @@ msgstr ""
 
 #: 06.1-Adding-FX.md:151
 msgid "Discovering FX"
-msgstr ""
+msgstr "Upptäck effekter"
 
 #: 06.1-Adding-FX.md:153
 msgid ""
@@ -6069,26 +6072,29 @@ msgid ""
 "ch ones are available, click on FX in the far left of this help system and you"
 "'ll see a list of available options. Here's a list of some of my favourites:"
 msgstr ""
+"Sonic Pi levereras med många effekter som du kan leka med. Klicka på FX "
+"längst till vänster i hjälpsystemet för att se vilka som finns. Här är några "
+"av mina favoriter"
 
 #: 06.1-Adding-FX.md:158
 msgid "wobble,"
-msgstr ""
+msgstr "svajning (wobble),"
 
 #: 06.1-Adding-FX.md:159
 msgid "reverb,"
-msgstr ""
+msgstr "efterklang,"
 
 #: 06.1-Adding-FX.md:160
 msgid "echo,"
-msgstr ""
+msgstr "eko,"
 
 #: 06.1-Adding-FX.md:161
 msgid "distortion,"
-msgstr ""
+msgstr "distorsion,"
 
 #: 06.1-Adding-FX.md:162
 msgid "slicer"
-msgstr ""
+msgstr "slicer"
 
 #: 06.1-Adding-FX.md:164
 msgid "Now go wild and add FX everywhere for some amazing new sounds!"
@@ -6096,11 +6102,11 @@ msgstr ""
 
 #: 06.2-FX-in-Practice.md:1
 msgid "6.2 FX in Practice"
-msgstr ""
+msgstr "6.2 Effekter i praktiken"
 
 #: 06.2-FX-in-Practice.md:3
 msgid "FX in Practice"
-msgstr ""
+msgstr "Effekter i praktiken"
 
 #: 06.2-FX-in-Practice.md:5
 msgid ""
@@ -6110,10 +6116,15 @@ msgid ""
 "ke me - you use a Raspberry Pi to jam with, you need to be careful about how m"
 "uch work you ask it to do if you want to ensure the beats keep flowing."
 msgstr ""
+"Effekter ser bedrägligt enkla ut på ytan, men inuti är de faktiskt ganska "
+"komplicerade. Enkelheten får oss ofta att använda för många i våra stycken. "
+"Det kan fungera om du har en kraftfull dator. Men om du som jag använder en "
+"Raspberry Pi för att spela behöver du tänka på hur mycket arbete du ger den "
+"för att takten ska fortsätta flyta."
 
 #: 06.2-FX-in-Practice.md:12
 msgid "Consider this code:"
-msgstr ""
+msgstr "Titta på den här koden:"
 
 #: 06.2-FX-in-Practice.md:14
 #, no-wrap
@@ -6125,6 +6136,12 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"loop do\n"
+"  with_fx :reverb do\n"
+"    play 60, release: 0.1\n"
+"    sleep 0.125\n"
+"  end\n"
+"end"
 
 #: 06.2-FX-in-Practice.md:23
 msgid ""
@@ -6132,6 +6149,9 @@ msgid ""
 "hort note. We also want reverb so we've wrapped it in a reverb block. All good"
 " so far. Except..."
 msgstr ""
+"Här spelar vi tonen 60 med mycket kort utklingningstid, så tonen blir kort. "
+"Vi vill också ha efterklang och har därför lagt den i ett block för "
+"efterklang. Så långt är allt bra. Men …"
 
 #: 06.2-FX-in-Practice.md:27
 msgid ""
@@ -6144,12 +6164,22 @@ msgid ""
 "e reverb and then waiting until it needs to be stopped and removed is all hand"
 "led by `with_fx` for you, but this takes CPU power which may be precious."
 msgstr ""
+"Vi tittar på vad koden gör. Först har vi en `loop` som upprepar allt inuti "
+"den för evigt. Sedan har vi ett `with_fx`-block. Det betyder att vi skapar "
+"en ny efterklangseffekt *varje gång loopen körs*. Det är som att ha en "
+"separat efterklangspedal för varje gång du knäpper på en gitarrsträng. Det "
+"är fint att möjligheten finns, men det är inte alltid vad du vill ha. Den "
+"här koden får till exempel svårt att flyta på en Raspberry Pi. `with_fx` "
+"sköter arbetet med att skapa efterklangen och vänta tills den ska stoppas "
+"och tas bort. Det kräver dock processorkraft som kan vara värdefull."
 
 #: 06.2-FX-in-Practice.md:37
 msgid ""
 "How do we make it more similar to a traditional setup where our guitarist has "
 "just *one* reverb pedal which all sounds pass through? Simple:"
 msgstr ""
+"Hur gör vi det mer likt en vanlig uppsättning där gitarristen har *en enda* "
+"efterklangspedal som alla ljud går genom? Enkelt"
 
 #: 06.2-FX-in-Practice.md:41
 #, no-wrap
@@ -6161,6 +6191,12 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"with_fx :reverb do\n"
+"  loop do\n"
+"    play 60, release: 0.1\n"
+"    sleep 0.125\n"
+"  end\n"
+"end"
 
 #: 06.2-FX-in-Practice.md:50
 msgid ""
@@ -6168,10 +6204,13 @@ msgid ""
 " reverb for all notes played in our loop. This code is a lot more efficient an"
 "d would work fine on a Raspberry Pi."
 msgstr ""
+"Vi lägger loopen *inuti* `with_fx`-blocket. Då skapar vi bara en enda "
+"efterklang för alla toner i loopen. Koden är mycket effektivare och skulle "
+"fungera bra på en Raspberry Pi."
 
 #: 06.2-FX-in-Practice.md:54
 msgid "A compromise is to use `with_fx` over an iteration within a loop:"
-msgstr ""
+msgstr "En kompromiss är att använda `with_fx` runt en iteration inuti en loop:"
 
 #: 06.2-FX-in-Practice.md:56
 #, no-wrap
@@ -6185,18 +6224,30 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"loop do\n"
+"  with_fx :reverb do\n"
+"    16.times do\n"
+"      play 60, release: 0.1\n"
+"      sleep 0.125\n"
+"    end\n"
+"  end\n"
+"end"
 
 #: 06.2-FX-in-Practice.md:67
 msgid ""
 "This way we've lifted the `with_fx` out of the inner part of the `loop` and we"
 "'re now creating a new reverb every 16 notes."
 msgstr ""
+"Nu har vi lyft ut `with_fx` ur den innersta delen av `loop` och skapar en ny "
+"efterklang var sextonde ton."
 
 #: 06.2-FX-in-Practice.md:70
 msgid ""
 "This is such a common pattern that `with_fx` supports an opt to do exactly thi"
 "s but without having to write the `16.times` block:"
 msgstr ""
+"Det här är så vanligt att `with_fx` har ett tillval för just detta, så att "
+"du slipper skriva blocket med `16.times`:"
 
 #: 06.2-FX-in-Practice.md:73
 #, no-wrap
@@ -6208,6 +6259,12 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"loop do\n"
+"  with_fx :reverb, reps: 16 do\n"
+"    play 60, release: 0.1\n"
+"    sleep 0.125\n"
+"  end\n"
+"end"
 
 #: 06.2-FX-in-Practice.md:82
 msgid ""
@@ -6215,6 +6272,9 @@ msgid ""
 "eps: 16` essentially repeats the code in the `do/end` block 16 times so you ca"
 "n use them both interchangeably and choose the one that feels best for you."
 msgstr ""
+"Exemplen med `reps: 16` och `16.times do` fungerar likadant. `reps: 16` "
+"upprepar koden i `do/end`-blocket 16 gånger. Du kan alltså använda dem "
+"omväxlande och välja det som passar dig bäst."
 
 #: 06.2-FX-in-Practice.md:87
 msgid ""
@@ -6223,14 +6283,18 @@ msgid ""
 "stics. So play around and use the approach that sounds best to you whilst also"
 " working within the performance constraints of your platform."
 msgstr ""
+"Kom ihåg att det inte finns några misstag, bara möjligheter. De här sätten "
+"kan dock ge olika ljud och prestanda. Prova dig fram och använd det som "
+"låter bäst för dig och samtidigt fungerar med plattformens "
+"prestandabegränsningar."
 
 #: 07-Control.md:1
 msgid "7 Control"
-msgstr ""
+msgstr "7 Styrning"
 
 #: 07-Control.md:3
 msgid "Controlling running sounds"
-msgstr ""
+msgstr "Styra ljud som spelas"
 
 #: 07-Control.md:5
 msgid ""
@@ -6239,6 +6303,10 @@ msgid ""
 " Each sound triggered is essentially its own sound with its own list of option"
 "s set for the duration of the sound."
 msgstr ""
+"Hittills har vi sett hur du kan starta syntar och samplingar och ändra deras "
+"standardtillval, som amplitud, panorering och kurvinställningar. Varje ljud "
+"som startas är ett eget ljud med en egen uppsättning tillval som gäller så "
+"länge ljudet varar."
 
 #: 07-Control.md:11
 msgid ""
@@ -6246,10 +6314,12 @@ msgid ""
 "playing, just like you might bend a string of a guitar whilst it's still vibra"
 "ting?"
 msgstr ""
+"Visst vore det roligt att kunna ändra ett ljuds tillval medan det spelas, "
+"ungefär som när du böjer en gitarrsträng medan den fortfarande vibrerar?"
 
 #: 07-Control.md:15
 msgid "You're in luck - this section will show you how to do exactly this."
-msgstr ""
+msgstr "Du har tur. I det här avsnittet visar vi precis hur du gör."
 
 #: 07.1-Controlling-Running-Synths.md:1
 msgid "7.1 Controlling Running Synths"
