@@ -16,6 +16,9 @@
    layer behind the item, cut, so a focus ring round the item is not cut with it */
 .docs-item.active { position: relative; isolation: isolate; border-radius: 0; background: none; color: var(--accentContrastText); }
 .docs-item.active::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--HighlightedBackground); clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px)); }
+/* the one under the pointer: the same cut shape, in a faint fill that darkens whatever the list is over (a pane, or the page when the list is folded over it) */
+.docs-item:hover:not(.active) { position: relative; isolation: isolate; border-radius: 0; }
+.docs-item:hover:not(.active)::before { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--WindowForeground) 6%, transparent); clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px)); }
 /* an item's icon, from the app's set (Tabler, the toolbar's glyphs, the app's own mark): muted until the item is lit */
 .docs-item .tb-icon { width: 18px; height: 18px; margin-right: 8px; vertical-align: -4px; color: var(--mutedForeground); }
 .docs-item .sp-glyph { display: inline-block; width: 18px; height: 18px; margin-right: 8px; vertical-align: -4px; background: var(--mutedForeground); -webkit-mask-image: var(--icon); -webkit-mask-position: center; -webkit-mask-size: contain; -webkit-mask-repeat: no-repeat; mask-image: var(--icon); mask-position: center; mask-size: contain; mask-repeat: no-repeat; }
@@ -47,28 +50,31 @@
 .ic-side { display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: 10px 8px 8px 16px; border-right: 1px solid var(--WindowBorder); background: var(--raisedSurface); }
 .ic-side .docs-list { flex: none; }
 
-/* The list folds when it and the page do not both fit: the list's column (320px at its widest, site.css .ic-split)
-   beside the width a page has room to breathe at (60rem: with the list, 1280px at the usual text size). No screen's
-   width is named: a phone folds, a tablet folds, a narrow window or pane folds, and larger text folds sooner. Every rule that depends on the fold
-   asks this same question of the same container (here, site.css, style.css, card.css); the scripts ask the list
-   itself (fold.js folded()).
+/* The list folds when it and the page do not both fit: the list's column (320px, site.css .ic-split) beside the width
+   the page is to have: 80rem for a site page (with the list, 1600px at the usual text size: a laptop's screen gives
+   the page all of it), 60rem in the docs pane. A phone folds, a tablet folds, a narrow window or pane folds, and
+   larger text folds sooner.
+   .list-folded says so, once: on <html> for a site page (index.html's first script), on the docs pane for its own
+   list (fold.js foldTo). Every rule that depends on the fold asks for that class (here, site.css, style.css, card.css,
+   pagebar.css); the scripts ask the list itself (fold.js folded()). It is not a container query: with the page
+   zoomed, Safari compares a container's width before the zoom with the limit after it (seen 21 Dec 2026), and the
+   list stayed beside a page with no room for it.
    Folded, the strip stays at the top as the page scrolls, and the list drops open beneath its chip, over the page
    (fold.js; or from a chip the host keeps elsewhere, the site bar's) */
-@container (width < calc(320px + 60rem)) {
-  .ic-fold-bar { display: block; position: sticky; top: 0; z-index: 5; padding: 10px 12px; background: var(--raisedSurface); border-bottom: 1px solid var(--WindowBorder); }
-  /* the chip here is a field, the strip's width, its chevron at its end: a list to pick a page from, where the tabs
-     above it (a switch, shared.css) choose a view */
-  .ic-fold-bar > .ic-fold { display: flex; width: 100%; justify-content: space-between; padding: 5px 10px; border-width: 1px; border-radius: var(--r-s); background: var(--Background); color: var(--HighlightedBackground); font: 700 var(--t-small)/1.4 var(--code-font); }
-  .ic-fold-bar > .ic-side { display: none; position: absolute; top: 100%; left: 0; right: 0; max-height: min(60vh, 100cqh - 110px); overflow: auto; border-right: none; border-bottom: 1px solid var(--WindowBorder); padding: 0 12px 10px; box-shadow: 0 12px 24px -12px rgba(0, 0, 0, 0.5); }
-  .ic-fold-bar > .ic-side.open { display: block; }
-  /* open over the page, the list is frosted glass: the page shows through it, blurred, as it does behind the app's frosted strips */
-  .ic-fold-bar > .ic-side.open { background: color-mix(in srgb, var(--raisedSurface) 62%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); }
-  /* a sheet (fold.js): the list over the screen, solid, fitted to what shows of it (--sheet-top, --sheet-h), the rest
-     of the page dimmed behind it; its button to shut it stays in its corner as the list scrolls */
-  .ic-fold-bar > .ic-side.ic-sheet.open { position: fixed; inset: auto; top: var(--sheet-top, 8px); left: 8px; right: 8px; width: auto; height: var(--sheet-h, 80vh); max-height: none; margin: 0; padding: 0 10px 10px; overflow: auto; overscroll-behavior: contain; border: var(--pop-border); border-radius: var(--r-m); background: var(--Background); color: inherit; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.5); }
-  .ic-side.ic-sheet::backdrop { background: none; }
-  .ic-sheet-close { position: sticky; top: 6px; z-index: 2; float: right; display: grid; place-items: center; width: 32px; height: 32px; margin: 6px -4px 0 6px; padding: 0; border: none; border-radius: var(--r-pill); background: color-mix(in srgb, var(--WindowForeground) 14%, transparent); color: var(--WindowForeground); cursor: pointer; }
-  .ic-sheet-close svg { width: 18px; height: 18px; }
-  .docs-item { font-size: var(--t-ui); padding: 6px 12px; }
-  .docs-search { font-size: var(--t-ui); }
-}
+:where(.list-folded) .ic-fold-bar { display: block; position: sticky; top: 0; z-index: 5; padding: 10px 12px; background: var(--raisedSurface); border-bottom: 1px solid var(--WindowBorder); }
+/* the chip here is a field, the strip's width, its chevron at its end: a list to pick a page from, where the tabs
+   above it (a switch, shared.css) choose a view */
+:where(.list-folded) .ic-fold-bar > .ic-fold { display: flex; width: 100%; justify-content: space-between; padding: 5px 10px; border-width: 1px; border-radius: var(--r-s); background: var(--Background); color: var(--HighlightedBackground); font: 700 var(--t-small)/1.4 var(--code-font); }
+:where(.list-folded) .ic-fold-bar > .ic-side { display: none; position: absolute; top: 100%; left: 0; right: 0; max-height: min(60vh, 100cqh - 110px); overflow: auto; border-right: none; border-bottom: 1px solid var(--WindowBorder); padding: 0 12px 10px; box-shadow: 0 12px 24px -12px rgba(0, 0, 0, 0.5); }
+:where(.list-folded) .ic-fold-bar > .ic-side:is(.open, .shutting) { display: block; }
+:where(.list-folded) .ic-fold-bar > .ic-side.shutting { pointer-events: none; }   /* on its way up (fold.js wipe) */
+/* open over the page, the list is frosted glass: the page shows through it, blurred, as it does behind the app's frosted strips */
+:where(.list-folded) .ic-fold-bar > .ic-side:is(.open, .shutting) { background: color-mix(in srgb, var(--raisedSurface) 62%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); }
+/* a sheet (fold.js): the list over the screen, solid, fitted to what shows of it (--sheet-top, --sheet-h), the rest
+   of the page dimmed behind it; its button to shut it stays in its corner as the list scrolls */
+:where(.list-folded) .ic-fold-bar > .ic-side.ic-sheet.open { position: fixed; inset: auto; top: var(--sheet-top, 8px); left: 8px; right: 8px; width: auto; height: var(--sheet-h, 80vh); max-height: none; margin: 0; padding: 0 10px 10px; overflow: auto; overscroll-behavior: contain; border: var(--pop-border); border-radius: var(--r-m); background: var(--Background); color: inherit; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.5); }
+:where(.list-folded) .ic-side.ic-sheet::backdrop { background: none; }
+:where(.list-folded) .ic-sheet-close { position: sticky; top: 6px; z-index: 2; float: right; display: grid; place-items: center; width: 32px; height: 32px; margin: 6px -4px 0 6px; padding: 0; border: none; border-radius: var(--r-pill); background: color-mix(in srgb, var(--WindowForeground) 14%, transparent); color: var(--WindowForeground); cursor: pointer; }
+:where(.list-folded) .ic-sheet-close svg { width: 18px; height: 18px; }
+:where(.list-folded) .docs-item { font-size: var(--t-ui); padding: 6px 12px; }
+:where(.list-folded) .docs-search { font-size: var(--t-ui); }

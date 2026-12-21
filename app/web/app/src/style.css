@@ -780,7 +780,7 @@ body.kbd-open #info-card { bottom: var(--kbd-h, 250px); }   /* a site page's car
   body #drawer-head { gap: 10px; }   /* body: past the drawer head's own gap, set further down */
   .ic-foot { padding-top: 2px; padding-bottom: 2px; }
 }
-#docs-pane { container-type: size; }   /* the fold's container queries (shared.css) ask the pane's width */
+#docs-pane { container-type: size; }   /* its list, opened, is sized by the pane's height (ui/submenu.css) */
 #docs-pane, #quickstart-pane { --qs-code-size: var(--t-ui); }   /* the cards' code, the same in each tab */
 .docs-content .qs-card { margin: 10px 0 18px; }
 
@@ -1533,7 +1533,7 @@ body.prefs-open #prefs-pane { display: block; }
    every tab, so nothing moves as they change. A phone, or a short window (a plugin made small), has no room to share:
    there they cover the column */
 @media (min-width: 761px) and (min-height: 561px) {
-  body.prefs-open #prefs-pane { position: relative; inset: auto; order: -1; flex: 0 0 50%; padding-bottom: 12px; border-bottom: 1px solid var(--WindowBorder); }
+  body.prefs-open #prefs-pane { position: relative; z-index: 0; inset: auto; order: -1; flex: 0 0 50%; padding-bottom: 12px; border-bottom: 1px solid var(--WindowBorder); }   /* under the divider (z-index 3), whose chevron hangs 5px over this edge at the pane's foot: at 5, as where it covers the column, the pane cut the chevron's top corner off */
   body.prefs-open #link-section { display: none; }
 }
 /* One column of settings, capped at a readable measure and centred: a wide pane gives margin either side rather than a
@@ -1938,32 +1938,30 @@ svg.sp-flash-wash:is([data-by="fx"], [data-by="thread"]) .sp-flash-body { stroke
 .tabs-head { display: flex; gap: 10px; align-items: center; margin: 0; padding: 10px 16px 8px; flex-wrap: wrap; border: none; background: none; }
 .docs-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(170px, 300px) 1fr; }
 /* the docs' list column: ui/submenu.css (.ic-side) */
-@container (width < calc(320px + 60rem)) { .docs-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); } }   /* the list folded (ui/submenu.css) */
+:where(.list-folded) .docs-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }   /* the list folded (ui/submenu.css) */
 .pg-pick { display: none; }   /* the picker button shows only in a narrow pane (below); a wide pane has the list beside the page */
 /* In a narrow pane each thing is said once, in the room there is:
    - the picker over the page (ui/submenu.css) is its title: the page's own heading, and an instrument's name in its
      card's head, are kept for a screen reader and not drawn again under it
    - an opt is a line (name, default and range) and two lines of its words; a tap opens the rest (docs.js) */
-@container (width < calc(320px + 60rem)) {
-  #docs-pane article.sp-doc > h1, #docs-pane .qs-card.pg-card .qs-card-title { position: absolute; width: 1px; height: 1px; max-width: none; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  #docs-pane .qs-card.pg-card .qs-card-head { justify-content: flex-end; }
-  /* on a synth or FX page the picker is the card's title (docs.js renderInstrument), so the fold bar above the page is
-     hidden; it still holds the list, which opens from the title */
-  #docs-pane .docs-body:has(.pg-pick) > .ic-fold-bar { padding: 0; border: none; }
-  #docs-pane .docs-body:has(.pg-pick) > .ic-fold-bar > .ic-fold { display: none; }
-  #docs-pane .pg-pick { display: block; min-width: 0; margin: 0 auto 0 0; overflow-wrap: anywhere; text-wrap: balance; padding: 0.55em 4px 0.55em 0; border: none; background: none; color: inherit; font: 700 var(--qs-title-size, var(--t-ui))/1.3 var(--prose-font); text-align: left; cursor: pointer; }   /* the same size as every card title (ui/card.css) */
-  /* a long name wraps onto two lines like a card title (ui/card.css), with the chevron after the last word */
-  #docs-pane .pg-pick > svg { display: inline-block; width: var(--glyph); height: var(--glyph); margin-left: 6px; vertical-align: -0.1em; transition: transform 0.2s ease; }
-  #docs-pane .pg-pick.open > svg { transform: rotate(180deg); }
-  #docs-pane .pg-pick:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: var(--r-s); }
-  #docs-pane .opt-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  #docs-pane .opt-card { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: baseline; padding: 7px 0; border: none; border-top: 1px solid var(--WindowBorder); border-radius: 0; cursor: pointer; }
-  #docs-pane .opt-card .opt-default { overflow: hidden; font-size: var(--t-label); text-align: right; white-space: nowrap; text-overflow: ellipsis; }
-  #docs-pane .opt-card > p { grid-column: 1 / -1; margin: 3px 0 0; color: var(--mutedForeground); font-size: var(--t-small); line-height: 1.4; }
-  #docs-pane .opt-card:not(.open) > p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-  #docs-pane .opt-card.open > p { color: var(--Foreground); }
-  #docs-pane .opt-card.open .opt-default { white-space: normal; }
-}
+#docs-pane:where(.list-folded) article.sp-doc > h1, #docs-pane:where(.list-folded) .qs-card.pg-card .qs-card-title { position: absolute; width: 1px; height: 1px; max-width: none; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#docs-pane:where(.list-folded) .qs-card.pg-card .qs-card-head { justify-content: flex-end; }
+/* on a synth or FX page the picker is the card's title (docs.js renderInstrument), so the fold bar above the page is
+   hidden; it still holds the list, which opens from the title */
+#docs-pane:where(.list-folded) .docs-body:has(.pg-pick) > .ic-fold-bar { padding: 0; border: none; }
+#docs-pane:where(.list-folded) .docs-body:has(.pg-pick) > .ic-fold-bar > .ic-fold { display: none; }
+#docs-pane:where(.list-folded) .pg-pick { display: block; min-width: 0; margin: 0 auto 0 0; overflow-wrap: anywhere; text-wrap: balance; padding: 0.55em 4px 0.55em 0; border: none; background: none; color: inherit; font: 700 var(--qs-title-size, var(--t-ui))/1.3 var(--prose-font); text-align: left; cursor: pointer; }   /* the same size as every card title (ui/card.css) */
+/* a long name wraps onto two lines like a card title (ui/card.css), with the chevron after the last word */
+#docs-pane:where(.list-folded) .pg-pick > svg { display: inline-block; width: var(--glyph); height: var(--glyph); margin-left: 6px; vertical-align: -0.1em; transition: transform 0.2s ease; }
+#docs-pane:where(.list-folded) .pg-pick.open > svg { transform: rotate(180deg); }
+#docs-pane:where(.list-folded) .pg-pick:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: var(--r-s); }
+#docs-pane:where(.list-folded) .opt-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+#docs-pane:where(.list-folded) .opt-card { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: baseline; padding: 7px 0; border: none; border-top: 1px solid var(--WindowBorder); border-radius: 0; cursor: pointer; }
+#docs-pane:where(.list-folded) .opt-card .opt-default { overflow: hidden; font-size: var(--t-label); text-align: right; white-space: nowrap; text-overflow: ellipsis; }
+#docs-pane:where(.list-folded) .opt-card > p { grid-column: 1 / -1; margin: 3px 0 0; color: var(--mutedForeground); font-size: var(--t-small); line-height: 1.4; }
+#docs-pane:where(.list-folded) .opt-card:not(.open) > p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#docs-pane:where(.list-folded) .opt-card.open > p { color: var(--Foreground); }
+#docs-pane:where(.list-folded) .opt-card.open .opt-default { white-space: normal; }
 /* .docs-search-wrap and .docs-search: shared.css */
 /* .docs-list, .docs-group and .docs-item: shared.css */
 .doc-unsupported { border-left: 3px solid var(--LogBackground_2); background: var(--subtleFill); padding: 6px 12px; font-size: var(--t-ui); }
@@ -2920,18 +2918,13 @@ body.info-open #site-strip.on { display: block; position: fixed; top: var(--nav-
    list's edge (320px), 64px tall with its rule under it. Without a script the bar has
    nothing to do, and is not shown. */
 html:not(.js) #site-strip { display: none !important; }
-/* The bar is the shell's, outside the page's container, so it asks the screen what the page's list asks its container
-   (ui/submenu.css: whether the list and the page both fit); a site page is as wide as the screen. */
-@media (width >= calc(320px + 60rem)) {
-  html.js body.info-open:has(#site-strip.on) { --strip-h: 65px; }
-  #site-strip .pb-jump { display: none; }   /* the list is open beside it: the middle shows where in it you are */
-}
+/* the list beside the page (ui/submenu.css) */
+html.js:where(:not(.list-folded)) body.info-open:has(#site-strip.on) { --strip-h: 65px; }
+:where(html:not(.list-folded)) #site-strip .pb-jump { display: none; }   /* the list is open beside it: the middle shows where in it you are */
 /* the list folded: the one contents list drops from under the bar, floating over the page's top as frosted glass, and
    the page scrolls on under it */
-@media (width < calc(320px + 60rem)) {
-  body.info-open #info-body { padding-top: var(--strip-h, 0px); scroll-padding-top: var(--strip-h, 0px); }
-  body.contents-open #info-body { overflow: hidden; }   /* the list open: the page holds still under it */
-}
+:where(.list-folded) body.info-open #info-body { padding-top: var(--strip-h, 0px); scroll-padding-top: var(--strip-h, 0px); }
+:where(.list-folded) body.contents-open #info-body { overflow: hidden; padding-right: var(--bar-room, 0px); }   /* the list open: the page holds still under it, the width its scrollbar had kept (main.js) */
 
 /* Reduce animations (Preferences, Accessibility; on when the system asks): nothing moves on its own */
 body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation: none !important; transition: none !important; }
@@ -2981,7 +2974,7 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
    in the page's own colour, told apart by hairlines, not a frame of grey round a black page (a boxed-in look), and the
    list continuing down from the nav as one column with it (site.css). A folded
    list, which opens over the page, keeps its frost, and the bar it drops from with it. */
-@media (width >= calc(320px + 60rem)) { body.info-open #site-strip.on { background: color-mix(in srgb, var(--Background) 82%, transparent); } }
+:where(html:not(.list-folded)) body.info-open #site-strip.on { background: color-mix(in srgb, var(--Background) 82%, transparent); }
 @media (min-width: 761px) { #info-card .ic-foot { background: var(--Background); } }
 
 /* what a cue last carried, in the completion pane: the value as the cue log shows it */

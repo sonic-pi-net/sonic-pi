@@ -8,6 +8,14 @@ import { visiblePage } from "./visible.js";
 
 const el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 
+/** Folds the list in `pane` when the pane is too narrow for it (ui/submenu.css .list-folded): under the list's 320px
+ *  and 60rem of page. A site page's list folds sooner, by the screen's width (index.html's first script). */
+export function foldTo(pane) {
+  const say = () => { pane.classList.toggle("list-folded", pane.clientWidth < 320 + 60 * parseFloat(getComputedStyle(document.documentElement).fontSize)); };
+  say();
+  new ResizeObserver(say).observe(pane);
+}
+
 /** Wraps `side` (given .ic-side) in the strip, in its place if it is in a document, and returns the strip. */
 export function fold(side, label, { sheet = false } = {}) {
   const bar = el("div", "ic-fold-bar"), chip = el("button", "ic-fold");
@@ -58,7 +66,18 @@ function wire(bar) {
     }
   };
   const esc = (e) => { if (e.key === "Escape" && overlay()) { e.stopPropagation(); set(false); } };   // Escape shuts the dropped list and goes no further (window's capture: before the page's own Escape)
-  const set = (on) => { window.removeEventListener("keydown", esc, true); if (on) window.addEventListener("keydown", esc, true); sheet(on); side.classList.toggle("open", on); bar.classList.toggle("open", on); chip.classList.toggle("open", on); chip.setAttribute("aria-expanded", String(on)); bar.dispatchEvent(new CustomEvent("fold", { detail: { open: on } })); };
+  // The list wipes down as it opens and back up as it shuts, drawn whole all the while (a clip, so nothing is laid
+  // out again), and shut half-way down goes back from there. Not a sheet, nor with animations reduced.
+  const still = () => document.body.classList.contains("reduce-motion") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let wiping = null;
+  const wipe = (on) => {
+    side.classList.toggle("shutting", !on);
+    if (wiping) return wiping.updatePlaybackRate(-wiping.playbackRate);   // not reverse(), which from the very start jumps to the far end
+    // past its foot when down: the list's shadow
+    wiping = side.animate([{ clipPath: "inset(0 0 100% 0)" }, { clipPath: "inset(0 0 -40px 0)" }], { duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)", direction: on ? "normal" : "reverse" });
+    wiping.onfinish = () => { side.classList.remove("shutting"); wiping.cancel(); wiping = null; };
+  };
+  const set = (on) => { if (on !== side.classList.contains("open") && overlay() && bar.offsetParent && !(bar.dataset.sheet != null && narrow.matches) && !still()) wipe(on); window.removeEventListener("keydown", esc, true); if (on) window.addEventListener("keydown", esc, true); sheet(on); side.classList.toggle("open", on); bar.classList.toggle("open", on); chip.classList.toggle("open", on); chip.setAttribute("aria-expanded", String(on)); bar.dispatchEvent(new CustomEvent("fold", { detail: { open: on } })); };
   bar.foldLabel = label;
   bar.toggleFold = () => { set(!side.classList.contains("open")); watch(); };
   bar.closeFold = () => set(false);

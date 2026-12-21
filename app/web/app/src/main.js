@@ -2783,6 +2783,9 @@ const stripBar = createPageBar({ adopt: siteStrip.querySelector(".pb"), onPrev: 
 stripBar.el.classList.add("pb-eased");
 if (!stripBar.el.parentNode) siteStrip.append(stripBar.el);
 function paintContentsChip(fold) {
+  // the scrollbar goes while the list is open: its width is kept, so the page does not move under the list. Measured
+  // rather than reserved with scrollbar-gutter, which Safari ignores for a scrollbar with a style of its own
+  if (fold?.open && !document.body.classList.contains("contents-open")) { const page = $("info-body"); page.style.setProperty("--bar-room", `${page.offsetWidth - page.clientWidth}px`); }
   document.body.classList.toggle("contents-open", !!fold?.open);   // the page holds still and a tap on it only closes the list (below)
   siteStrip.classList.toggle("on", !!fold && !fold.bare);   // bare: the page names where it is itself (a phone's examples, the flip's bar)
   if ((fold?.listTop ?? null) !== listFrom) { listFrom = fold?.listTop ?? null; if (infoOpen()) placeInfo(); }

@@ -309,6 +309,7 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
   #intro header p > span { display: inline-block; }   /* a line each: it breaks after "code:", not before it */
 }
 .hero-words .way-cards { margin-top: 24px; }
+@media (min-width: 761px) { :where(.list-folded) .hero-words .way-cards { margin-top: 18px; } }   /* the bar over the page is taller with its box (pagebar.css): all three cards still end on a 1440 by 900 screen */
 /* the supporters' strip at a page's foot: a section's title and line, then the button, close under them */
 .ic-support header { margin: 0; }
 .ic-support .button { display: inline-block; margin-top: 1.2em; }
@@ -347,25 +348,21 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
 #examples .flip .qs-card { width: 100%; max-width: 820px; margin-inline: auto; }   /* a wide column: the card a readable width, centred */
 
 /* a wide screen: the page bar (main.js) stands over the page's column; the column starts under it (main.js measures the bar) */
-@container (width >= calc(320px + 60rem)) {   /* the list fits beside the page (ui/submenu.css) */
-  .ic-main { padding-top: var(--strip-h, 0px); scroll-padding-top: var(--strip-h, 0px); }
-  /* the list beside the pages in their own colour, a hairline its edge: one surface with the page and the nav above
-     it (style.css: the page bar and the foot likewise). Folded, opening over the page, it keeps its frost. */
-  .site-body .ic-fold-bar > .ic-side { background: var(--Background); }
-}
+:where(html:not(.list-folded)) .ic-main { padding-top: var(--strip-h, 0px); scroll-padding-top: var(--strip-h, 0px); }
+/* the list beside the pages in their own colour, a hairline its edge: one surface with the page and the nav above
+   it (style.css: the page bar and the foot likewise). Folded, opening over the page, it keeps its frost. */
+:where(html:not(.list-folded)) .site-body .ic-fold-bar > .ic-side { background: var(--Background); }
 /* the list folded: one column; the page's list folds behind a chip above the page (info.js adds it), About's mark and ways stack on top */
-@container (width < calc(320px + 60rem)) {   /* the fold itself: ui/submenu.css */
-  .ic-page.ic-split { display: block; height: auto; }
-  .ic-main { overflow: visible; height: auto; }
-  .ic-main > .wrapper.style1.first { min-height: 0; padding: 1em 0 1.5em !important; }   /* no first-screen height: the page just flows */
-  #intro { text-align: var(--align); }
-  .site-body .ic-fold-bar { position: static; z-index: auto; padding: 0; border-bottom: none; }   /* the shell's one strip folds the list (main.js): a page's own fold is the list's anchor only */
-  /* the list drops from under the shell's strip wherever the page has scrolled to (--ic-top: main.js placeInfo), and
-     no sticky layer stands between it and the page: Safari's blur sees only what shares the layer it samples, so a
-     list hung from a sticky strip would frost nothing and read as opaque */
-  .site-body .ic-fold-bar > .ic-side { position: fixed; top: var(--list-top, var(--ic-top, 0px)); left: 0; right: 0; z-index: 50; overscroll-behavior: contain; touch-action: pan-y; }   /* a swipe scrolls the list, never the page behind it */
-  .site-body .ic-fold-bar > .ic-fold { display: none; }
-}
+:where(.list-folded) .ic-page.ic-split { display: block; height: auto; }
+:where(.list-folded) .ic-main { overflow: visible; height: auto; }
+:where(.list-folded) .ic-main > .wrapper.style1.first { min-height: 0; padding: 1em 0 1.5em !important; }   /* no first-screen height: the page just flows */
+:where(.list-folded) #intro { text-align: var(--align); }
+:where(.list-folded) .site-body .ic-fold-bar { position: static; z-index: auto; padding: 0; border-bottom: none; }   /* the shell's one strip folds the list (main.js): a page's own fold is the list's anchor only */
+/* the list drops from under the shell's strip wherever the page has scrolled to (--ic-top: main.js placeInfo), and
+   no sticky layer stands between it and the page: Safari's blur sees only what shares the layer it samples, so a
+   list hung from a sticky strip would frost nothing and read as opaque */
+:where(.list-folded) .site-body .ic-fold-bar > .ic-side { position: fixed; top: var(--list-top, var(--ic-top, 0px)); left: 0; right: auto; box-sizing: border-box; width: 100vw; z-index: 50; overscroll-behavior: contain; touch-action: pan-y; }   /* a swipe scrolls the list, never the page behind it */
+:where(.list-folded) .site-body .ic-fold-bar > .ic-fold { display: none; }
 /* a phone's width, whatever the list does: what the pages' own tables and grids need there */
 @container (max-width: 820px) {
   /* the support table at a phone's width: the rows wrap, the two value columns narrow, the header its words alone */
@@ -551,7 +548,7 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
 /* ── the tutorial's pages (scripts/build-site.mjs tutorialBody): a book's to read, not a landing page's — left-aligned
    at a reading width, the prose face at body size, each part's parts stepping down from its title, every program a
    card, and the chapter before and after at the foot ── */
-.ic-main.tut-page { overflow-y: scroll; }   /* always longer than the screen: as auto, Safari laid it out without its scrollbar when switched to, 10px too wide */
+:where(html:not(.list-folded)) .ic-main.tut-page { overflow-y: scroll; }   /* always longer than the screen: as auto, Safari laid it out without its scrollbar when switched to, 10px too wide */
 .tut-page .tut-wrap { text-align: left; background: none; box-shadow: none; }
 .ic-main.tut-page > :is(.tut-wrap, .tut-foot) { --edge: calc(var(--t-lead) * 1.25); padding-left: max(var(--edge), 50% - 450px); padding-right: var(--edge); }   /* its left edge the other pages' (landing.css .container.small); on these, not on what they hold, which is zoomed */
 .tut-page .tut-part { width: auto; max-width: 43em; margin: 0; text-align: left; }   /* width: landing.css's .container sets one, fixed */

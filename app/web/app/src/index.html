@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="list-folded">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,6 +22,12 @@
 <script>
   // Scripts run here: what only they drive may be laid out from the first paint (the page bar, style.css)
   document.documentElement.classList.add("js");
+  // Whether a page's list folds (ui/submenu.css .list-folded): it does when the list's column (320px) and 80rem of
+  // page do not both fit, so a laptop's screen gives the page its whole width. Folded without scripts.
+  (function () {
+    var narrow = matchMedia("(width < calc(320px + 80rem))"), say = function () { document.documentElement.classList.toggle("list-folded", narrow.matches); };
+    say(); narrow.addEventListener("change", say);
+  })();
   // A plugin's window opens at the editor's address, and its page then goes to where the last window was left
   // (main.js returnToPlace). When that is not the editor, nothing is shown until it is there (style.css).
   if (typeof window.__sonicPiPluginPlace === "string" && !/^code\.html(#|$)/.test(window.__sonicPiPluginPlace)) document.documentElement.classList.add("returning");

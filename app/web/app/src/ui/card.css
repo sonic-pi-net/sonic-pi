@@ -136,7 +136,7 @@
 .flip .qs-card .qs-card-body .cm-editor .sp-keep { display: inline-block; max-width: 100%; text-indent: 0; vertical-align: top; }
 .flip-bar.pb { display: flex; position: relative; z-index: 5; margin: 0 0 10px; border-bottom: 1px solid var(--WindowBorder); background: var(--raisedSurface); }   /* the page bar over the cards, under the tabs */
 @media (prefers-reduced-motion: reduce) { .flip .qs-card { transition: none; } }
-@container (width >= calc(320px + 60rem)) { .flip-bar .pb-jump { display: none; } }   /* the list fits beside the cards (ui/submenu.css): nothing to drop */
+:where(html:not(.list-folded) #info-body) .flip-bar .pb-jump { display: none; }   /* the list fits beside the cards (ui/submenu.css): nothing to drop */
 body.reduce-motion .qs-transport.busy .qs-scope-play::after { opacity: 1 !important; border-color: color-mix(in srgb, var(--HighlightedBackground) 60%, transparent); }   /* the app's Reduce animations: the ring still, lit */
 /* a live loop's scope on its line (ui/card.js cardLoopScopes), as the editor has it, sized to the card's code */
 .qs-card-body .sp-loop-scope { width: 120px; height: 1.25em; margin-left: 10px; }

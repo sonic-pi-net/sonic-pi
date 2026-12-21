@@ -8,6 +8,7 @@ import { tr, trn } from "./i18n.js";
 import { renderCode } from "./highlight.js";
 import { icon, icon as glyph } from "./icons.js";
 import { createSubmenu } from "./ui/submenu.js";
+import { foldTo } from "./fold.js";
 import { packRack } from "./rack.js";
 import { createCard, createTransport } from "./ui/card.js";
 import { createDeck } from "./ui/deck.js";
@@ -1048,6 +1049,7 @@ export function createDocs(root, ref, hooks) {
 
   root.textContent = "";
   root.classList.add("docs");
+  foldTo(root);
   const head = el("div", "tabs-head docs-head");
   const tabs = el("div", "seg docs-tabs");
   head.append(tabs);

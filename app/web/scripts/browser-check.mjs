@@ -1697,7 +1697,7 @@ const headlineChecks = async (browser) => {
     });
     const at = { home: await headline() }, room = { home: await barRoom() };
     if (width === 1440) {
-      const room = await pg.evaluate(() => ({ cards: Math.max(...[...document.querySelectorAll(".way-card")].map((c) => c.getBoundingClientRect().bottom)), foot: document.querySelector(".site-body:not([hidden]) .ic-main").getBoundingClientRect().bottom }));
+      const room = await pg.evaluate(() => ({ cards: Math.max(...[...document.querySelectorAll(".way-card")].map((c) => c.getBoundingClientRect().bottom)), foot: document.getElementById("info-body").getBoundingClientRect().bottom }));
       check("home page at 1440 by 900: all three cards are on the first screen", room.cards > 0 && room.cards <= room.foot, JSON.stringify(room));
     }
     for (const tab of ["learn", "tutorial", "support", "plugin"]) {
@@ -4650,7 +4650,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       // with no scroller that scrolls smoothly, whatever the focus scrolls, and any putting back, is instant and seen by
       // then. That no scroller the card is in scrolls smoothly is read, not timed: it is what a glide would need
       const pressed = await (async () => {
-        const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1440, height: 900 } });
+        const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1728, height: 900 } });
         ctx.setDefaultTimeout(HANG);
         const ep = await ctx.newPage();
         await ep.goto(BASE + "tutorial-02.html");
@@ -4700,7 +4700,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       // one go, as CodeMirror's focus does on Safari 26 and later (tooltip.js): there and back again in one task, the
       // scroll event a browser fires for it finds the control where it was
       const scrolled = await (async () => {
-        const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1440, height: 900 } });
+        const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1728, height: 900 } });
         ctx.setDefaultTimeout(HANG);
         const sp2 = await ctx.newPage();
         await sp2.goto(BASE + "tutorial-02.html");
@@ -6160,10 +6160,10 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       }
 
       {
-        // An example picked from the list (code.html#examples at 1440 x 900, where the column flips): the list lights
+        // An example picked from the list (code.html#examples at 1728 x 900, the list beside the column, which flips): the list lights
         // the picked example and stays on it while the column glides there (flip.js). It lit the pick, then the card
         // the glide started from, then each card it passed, then the pick again (Sam, 12 Dec).
-        const fp = await browser.newPage({ ...HTTPS, viewport: { width: 1440, height: 900 } });
+        const fp = await browser.newPage({ ...HTTPS, viewport: { width: 1728, height: 900 } });
         fp.setDefaultTimeout(HANG);
         await fp.goto(BASE + "code.html#examples");
         const at = (nth) => fp.waitForFunction((nth) => {
@@ -6211,7 +6211,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         await sp.close();
       }
 
-      const site = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+      const site = await browser.newPage({ ...HTTPS, viewport: { width: 1728, height: 900 } });   // the list beside the page, whose column is then what scrolls
       site.setDefaultTimeout(HANG);
       const siteErrors = [];
       site.on("pageerror", (e) => siteErrors.push(e.message));
