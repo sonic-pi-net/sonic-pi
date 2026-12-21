@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 15:27+0000\n"
+"PO-Revision-Date: 2026-12-21 15:29+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -17751,115 +17751,115 @@ msgstr "`C-p` – Gå till föregående rad"
 
 #: B.02-Shortcut-Cheatsheet.md:70
 msgid "`C-n` - Move to next line"
-msgstr ""
+msgstr "`C-n` – Gå till nästa rad"
 
 #: B.02-Shortcut-Cheatsheet.md:71
 msgid "`C-f` - Move forward one character"
-msgstr ""
+msgstr "`C-f` – Gå ett tecken framåt"
 
 #: B.02-Shortcut-Cheatsheet.md:72
 msgid "`C-b` - Move backward one character"
-msgstr ""
+msgstr "`C-b` – Gå ett tecken bakåt"
 
 #: B.02-Shortcut-Cheatsheet.md:73
 msgid "`M-f` - Move forward one word"
-msgstr ""
+msgstr "`M-f` – Gå ett ord framåt"
 
 #: B.02-Shortcut-Cheatsheet.md:74
 msgid "`M-b` - Move backward one word"
-msgstr ""
+msgstr "`M-b` – Gå ett ord bakåt"
 
 #: B.02-Shortcut-Cheatsheet.md:75
 msgid "`C-M-n` - Move line or selection down"
-msgstr ""
+msgstr "`C-M-n` – Flytta raden eller markeringen nedåt"
 
 #: B.02-Shortcut-Cheatsheet.md:76
 msgid "`C-M-p` - Move line or selection up"
-msgstr ""
+msgstr "`C-M-p` – Flytta raden eller markeringen uppåt"
 
 #: B.02-Shortcut-Cheatsheet.md:77
 msgid "`S-M-u` - Move up 10 lines"
-msgstr ""
+msgstr "`S-M-u` – Gå upp 10 rader"
 
 #: B.02-Shortcut-Cheatsheet.md:78
 msgid "`S-M-d` - Move down 10 lines"
-msgstr ""
+msgstr "`S-M-d` – Gå ner 10 rader"
 
 #: B.02-Shortcut-Cheatsheet.md:79
 msgid "`M-<` - Move to beginning of buffer"
-msgstr ""
+msgstr "`M-<` – Gå till buffertens början"
 
 #: B.02-Shortcut-Cheatsheet.md:80
 msgid "`M->` - Move to end of buffer"
-msgstr ""
+msgstr "`M->` – Gå till buffertens slut"
 
 #: B.02-Shortcut-Cheatsheet.md:82
 msgid "Deletion"
-msgstr ""
+msgstr "Radera"
 
 #: B.02-Shortcut-Cheatsheet.md:84
 msgid "`C-h` - Delete previous character"
-msgstr ""
+msgstr "`C-h` – Radera föregående tecken"
 
 #: B.02-Shortcut-Cheatsheet.md:85
 msgid "`C-d` - Delete next character"
-msgstr ""
+msgstr "`C-d` – Radera nästa tecken"
 
 #: B.02-Shortcut-Cheatsheet.md:87
 msgid "Advanced Editor Features"
-msgstr ""
+msgstr "Avancerade redigerarfunktioner"
 
 #: B.02-Shortcut-Cheatsheet.md:89
 msgid "`C-i` - Show docs for word under cursor"
-msgstr ""
+msgstr "`C-i` – Visa dokumentationen för ordet under markören"
 
 #: B.02-Shortcut-Cheatsheet.md:90
 msgid "`M-z` - Undo"
-msgstr ""
+msgstr "`M-z` – Ångra"
 
 #: B.02-Shortcut-Cheatsheet.md:91
 msgid "`S-M-z` - Redo"
-msgstr ""
+msgstr "`S-M-z` – Gör om"
 
 #: B.02-Shortcut-Cheatsheet.md:92
 msgid "`C-g` - Escape"
-msgstr ""
+msgstr "`C-g` – Avbryt"
 
 #: B.02-Shortcut-Cheatsheet.md:93
 msgid "`S-M-f` - Toggle fullscreen mode"
-msgstr ""
+msgstr "`S-M-f` – Växla helskärmsläge"
 
 #: B.02-Shortcut-Cheatsheet.md:94
 msgid "`S-M-b` - Toggle visibility of buttons"
-msgstr ""
+msgstr "`S-M-b` – Visa eller dölj knapparna"
 
 #: B.02-Shortcut-Cheatsheet.md:95
 msgid "`S-M-l` - Toggle visibility of log"
-msgstr ""
+msgstr "`S-M-l` – Visa eller dölj loggen"
 
 #: B.02-Shortcut-Cheatsheet.md:96
 msgid "`S-M-m` - Toggle between light/dark modes"
-msgstr ""
+msgstr "`S-M-m` – Växla mellan ljust och mörkt läge"
 
 #: B.02-Shortcut-Cheatsheet.md:97
 msgid "`S-M-s` - Save contents of buffer to a file"
-msgstr ""
+msgstr "`S-M-s` – Spara buffertens innehåll till en fil"
 
 #: B.02-Shortcut-Cheatsheet.md:98
 msgid "`S-M-o` - Load contents of buffer from a file"
-msgstr ""
+msgstr "`S-M-o` – Läs in buffertens innehåll från en fil"
 
 #: B.03-Sharing.md:1
 msgid "B.3 Sharing"
-msgstr ""
+msgstr "B.3 Dela med sig"
 
 #: B.03-Sharing.md:3
 msgid "Sharing"
-msgstr ""
+msgstr "Dela med sig"
 
 #: B.03-Sharing.md:5
 msgid "Sonic Pi is all about sharing and learning with each other."
-msgstr ""
+msgstr "I Sonic Pi handlar det om att dela med sig och lära av varandra."
 
 #: B.03-Sharing.md:7
 msgid ""
@@ -17867,6 +17867,10 @@ msgid ""
 "as sending an email containing your code. Please do *share* your code with oth"
 "ers so they can *learn* from your work and even use parts in a new *mash-up*."
 msgstr ""
+"När du har lärt dig koda musik är det lika enkelt att dela dina "
+"kompositioner som att skicka ett mejl med koden. *Dela* gärna koden med "
+"andra så att de kan *lära* sig av ditt arbete och till och med använda delar "
+"i en ny *mashup*."
 
 #: B.03-Sharing.md:12
 msgid ""
@@ -17875,6 +17879,9 @@ msgid ""
 "(https://soundcloud.com). That way you'll be able to easily reach a large audi"
 "ence."
 msgstr ""
+"Om du är osäker på hur du bäst delar ditt arbete rekommenderar jag att du "
+"lägger koden på [GitHub](https://github.com) och musiken på [SoundCloud]"
+"(https://soundcloud.com). Då når du enkelt en stor publik."
 
 #: B.03-Sharing.md:17
 msgid "Code -> GitHub"
