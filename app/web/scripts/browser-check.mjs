@@ -5936,8 +5936,12 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           new MutationObserver(() => { if (/no Web MIDI|MIDI error/i.test((document.getElementById("toast")?.textContent ?? "") + (document.getElementById("status-engine")?.textContent ?? ""))) window.__said++; }).observe(document, { subtree: true, childList: true, characterData: true });
         });
         await out.goto(BASE + "plugin.html#midi");
-        const card = out.locator('#midi .qs-card:has(.qs-card-title:text-is("MIDI out"))');
-        await card.scrollIntoViewIfNeeded();
+        // The page is at #midi and still (info.js data-settled) before the card is pressed. Until then the app is
+        // replacing the cards the page was written with (.sp-card) and scrolling to the section: a card found before
+        // that and scrolled to after it was no longer in the page (CI, WebKit, 21 Dec 2026), and a press made while
+        // the page still moved landed off its button. The click scrolls to the card.
+        await out.waitForSelector("#info-body[data-settled]", { state: "attached", timeout: HANG });
+        const card = out.locator('#midi .qs-card:not(.sp-card):has(.qs-card-title:text-is("MIDI out"))');
         await card.locator(".qs-run:not(.qs-stop)").click();
         const played = await out.locator('#midi .qs-card.playing:has(.qs-card-title:text-is("MIDI out"))').waitFor({ timeout: HANG }).then(() => true, () => false);
         // On failure, report the engine status, the card's error text and any "Out of memory" or BootError on the page.
@@ -6111,8 +6115,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         await zm.setViewportSize({ width: 733, height: 507 });
         zoomed.after = await shown({ not: zoomed.stepped?.width });
         zoomed.besideAfter = await listBeside();
-        check("the Examples column keeps the same card at its top when the page's width changes and its list folds",
-          zoomed.reduced && zoomed.besideBefore && !zoomed.besideAfter && zoomed.stepped?.nth === 6 && zoomed.after?.nth === 6 && zoomed.after.width !== zoomed.stepped.width, JSON.stringify(zoomed));
+        check("the Examples column keeps the same card at its top when the page's width changes, its list folded at both widths",
+          zoomed.reduced && !zoomed.besideBefore && !zoomed.besideAfter && zoomed.stepped?.nth === 6 && zoomed.after?.nth === 6 && zoomed.after.width !== zoomed.stepped.width, JSON.stringify(zoomed));
         await zm.close();
       }
 

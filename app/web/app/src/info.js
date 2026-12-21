@@ -32,6 +32,10 @@ import { themedIcon } from "./themed-icon.js";
  */
 export function createInfo(card, hooks) {
   const host = card.querySelector("#info-body"), tabsEl = hooks.tabs;
+  // A page is settled once it is at the section it was opened at and has stopped moving there (show). While it is,
+  // #info-body has data-settled, which the browser checks wait on before they press anything in a page they opened
+  // at a section: a press made while the page is still on its way lands on whatever has moved under it.
+  const settle = (p, yes) => { p.settled = yes; if (yes) host.dataset.settled = p.key; else delete host.dataset.settled; };
   const map = JSON.parse(document.getElementById("site-map").textContent);
   const fileOf = (key) => map.pages.find((p) => p.key === key)?.file ?? null;
   const keyOf = (file) => map.pages.find((p) => p.file === file)?.key ?? null;
@@ -120,7 +124,7 @@ export function createInfo(card, hooks) {
   /** A page by key, at an anchor on it: made live if it is new, shown, and the address its own. */
   async function go(key, id = null, { history: how = "push" } = {}) {
     const v = ++visit;
-    if (current) current.settled = false;   // on its way: what moves under the page now is not a section being read
+    if (current) settle(current, false);   // on its way: what moves under the page now is not a section being read
     let p = pages.get(key);
     if (!p) {
       lightTab(key);   // the tap answered at once: the tab lit while its page is fetched
@@ -278,7 +282,7 @@ export function createInfo(card, hooks) {
    *  Returns false if another page change (visit) happened before it finished. */
   async function show(id, v) {
     const p = current;
-    p.settled = false;
+    settle(p, false);
     aiming++;   // stop any section correction still running from an earlier visit (toSection)
     const target = id ? document.getElementById(id) : null;
     tellFold(p);
@@ -295,7 +299,7 @@ export function createInfo(card, hooks) {
     }
     await new Promise(requestAnimationFrame);
     if (v !== visit) return false;
-    p.settled = true;
+    settle(p, true);
     p.looks.forEach((look) => look.again());
     return true;
   }
@@ -384,7 +388,7 @@ export function createInfo(card, hooks) {
     // view (card.css content-visibility), and take their own as they pass, so the section lands off its mark.
     // Once the scroll is still, the section is put where it belongs, again until it stays there.
     // The correction stops for good at the first wheel, touch, pointer press or key: the reader has taken the scroll.
-    // While it runs the scroller has data-aiming, which the browser checks wait on before they scroll or click.
+    // While it runs the scroller has data-aiming.
     const aim = ++aiming;
     scroller.dataset.aiming = aim;
     return new Promise((done) => {
@@ -494,7 +498,7 @@ export function createInfo(card, hooks) {
     /** The page's next or previous entry (by 1 or -1), or a group's first: the page bar's ‹ › and line. */
     stepContents, contentsGroup, contentsItem: (k) => contentsItem(k),
     /** The card put away (the editor showing): the address is the editor's, and Code is the tab lit */
-    blur() { visit++; aiming++; current.settled = false; lightTab("code"); },
+    blur() { visit++; aiming++; settle(current, false); lightTab("code"); },
     /** The page is showing again. */
     focus() { lightTab(current.key); },
     get current() { return current.key; },
