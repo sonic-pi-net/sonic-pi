@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 14:24+0000\n"
+"PO-Revision-Date: 2026-12-21 14:31+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -12256,7 +12256,7 @@ msgstr ""
 
 #: A.06-minecraft.md:28
 msgid "Hello Minecraft World"
-msgstr ""
+msgstr "Hej, Minecraft-världen"
 
 #: A.06-minecraft.md:30
 msgid ""
@@ -12264,15 +12264,18 @@ msgid ""
 "ate a new world. Now start up Sonic Pi and re-size and move your windows so yo"
 "u can see both Sonic Pi and Minecraft Pi at the same time."
 msgstr ""
+"Då sätter vi igång. Starta din Raspberry Pi, öppna Minecraft Pi och skapa en "
+"ny värld. Starta sedan Sonic Pi och ändra storlek på och flytta fönstren så "
+"att du ser både Sonic Pi och Minecraft Pi samtidigt."
 
 #: A.06-minecraft.md:34
 msgid "In a fresh buffer type the following:"
-msgstr ""
+msgstr "Skriv följande i en ny buffert:"
 
 #: A.06-minecraft.md:36
 #, no-wrap
 msgid "mc_message \"Hello Minecraft from Sonic Pi!\""
-msgstr ""
+msgstr "mc_message \"Hej Minecraft från Sonic Pi!\""
 
 #: A.06-minecraft.md:40
 msgid ""
@@ -12280,6 +12283,8 @@ msgid ""
 ", stop reading this for a moment and play about with your own messages. Have f"
 "un!"
 msgstr ""
+"Tryck nu på Kör. Vips! Ditt meddelande dök upp i Minecraft! Hur enkelt var "
+"inte det? Sluta läsa en stund och lek med egna meddelanden. Ha så kul!"
 
 #: A.06-minecraft.md:44
 msgid ""
@@ -12289,7 +12294,7 @@ msgstr ""
 
 #: A.06-minecraft.md:46
 msgid "Sonic Teleporter"
-msgstr ""
+msgstr "Sonic-teleportören"
 
 #: A.06-minecraft.md:48
 msgid ""
@@ -12298,11 +12303,14 @@ msgid ""
 "g. It would be far better if we had some sort of teleport machine. Well, thank"
 "s to Sonic Pi, we have one. Try this:"
 msgstr ""
+"Nu utforskar vi lite. Vanligtvis tar du musen och tangentbordet och börjar "
+"gå omkring. Det fungerar, men är ganska långsamt och tråkigt. Det vore "
+"bättre med någon sorts teleportör. Tack vare Sonic Pi har vi en. Prova detta:"
 
 #: A.06-minecraft.md:53
 #, no-wrap
 msgid "mc_teleport 80, 40, 100"
-msgstr ""
+msgstr "mc_teleport 80, 40, 100"
 
 #: A.06-minecraft.md:57
 msgid ""
@@ -12311,6 +12319,9 @@ msgid ""
 "er flying-mode and teleport again, you'll stay hovering at the location you za"
 "p to."
 msgstr ""
+"Oj! Det var högt upp. Om du inte flög skulle du ha fallit hela vägen ner "
+"till marken. Om du trycker två gånger på blanksteg för att flyga och sedan "
+"teleporterar dig igen stannar du svävande på platsen du kom till."
 
 #: A.06-minecraft.md:62
 msgid ""
@@ -12318,18 +12329,20 @@ msgid ""
 "dinates of where in the world we want to go. We give each number a name - x, y"
 " and z:"
 msgstr ""
+"Vad betyder då talen? Vi har tre tal som beskriver koordinaterna dit vi vill "
+"komma i världen. Vi kallar dem x, y och z:"
 
 #: A.06-minecraft.md:66
 msgid "x - how far left and right (80 in our example)"
-msgstr ""
+msgstr "x – hur långt åt vänster eller höger (80 i vårt exempel)"
 
 #: A.06-minecraft.md:67
 msgid "y - how high we want to be (40 in our example)"
-msgstr ""
+msgstr "y – hur högt vi vill vara (40 i vårt exempel)"
 
 #: A.06-minecraft.md:68
 msgid "z - how far forward and back (100 in our example)"
-msgstr ""
+msgstr "z – hur långt framåt eller bakåt (100 i vårt exempel)"
 
 #: A.06-minecraft.md:70
 msgid ""
@@ -12339,12 +12352,19 @@ msgid ""
 "nto a mountain. Just choose a higher y value to get back out above land. Keep "
 "on exploring until you find somewhere you like..."
 msgstr ""
+"Genom att välja olika värden för x, y och z kan vi teleportera oss *var som "
+"helst* i vår värld. Prova olika tal och se var du hamnar! Om skärmen blir "
+"svart har du hamnat under marken eller inne i ett berg. Välj ett högre y-"
+"värde för att komma upp ovan jord igen. Fortsätt utforska tills du hittar en "
+"plats du gillar …"
 
 #: A.06-minecraft.md:77
 msgid ""
 "Using the ideas so far, let's build a Sonic Teleporter which makes a fun telep"
 "ort sound whilst it whizzes us across the Minecraft world:"
 msgstr ""
+"Med idéerna hittills bygger vi en Sonic-teleportör som gör ett roligt ljud "
+"medan den susar med oss genom Minecraft-världen:"
 
 #: A.06-minecraft.md:80
 #, no-wrap
@@ -12361,6 +12381,17 @@ msgid ""
 "mc_teleport 90, 20, 10\n"
 "mc_message \"Whoooosh!\""
 msgstr ""
+"mc_message \"Förbereder teleportering....\"\n"
+"sample :ambi_lunar_land, rate: -1\n"
+"sleep 1\n"
+"mc_message \"3\"\n"
+"sleep 1\n"
+"mc_message \"2\"\n"
+"sleep 1\n"
+"mc_message \"1\"\n"
+"sleep 1\n"
+"mc_teleport 90, 20, 10\n"
+"mc_message \"Swoooosch!\""
 
 #: A.06-minecraft.md:94
 msgid ""
@@ -12370,7 +12401,7 @@ msgstr ""
 
 #: A.06-minecraft.md:96
 msgid "Magic Blocks"
-msgstr ""
+msgstr "Magiska block"
 
 #: A.06-minecraft.md:98
 msgid ""
@@ -12378,6 +12409,9 @@ msgid ""
 "sed to and start clicking the mouse furiously to place blocks under the cursor"
 ". Or you could use the magic of Sonic Pi. Try this:"
 msgstr ""
+"Nu när du har hittat en fin plats börjar vi bygga. Du kan som vanligt klicka "
+"frenetiskt med musen för att placera block under pekaren. Eller så använder "
+"du Sonic Pis magi. Prova detta:"
 
 #: A.06-minecraft.md:102
 #, no-wrap
@@ -12385,6 +12419,8 @@ msgid ""
 "x, y, z = mc_location\n"
 "mc_set_block :melon, x, y + 5, z"
 msgstr ""
+"x, y, z = mc_location\n"
+"mc_set_block :melon, x, y + 5, z"
 
 #: A.06-minecraft.md:107
 msgid ""
@@ -12396,6 +12432,12 @@ msgid ""
 " the sky we just need to increase the y value which is why we add 5 to it. Let"
 "'s make a long trail of them:"
 msgstr ""
+"Titta upp! Där är en melon i skyn! Titta en stund på koden. Vad gjorde vi? "
+"På första raden hämtade vi Steves aktuella position till variablerna x, y "
+"och z. De motsvarar koordinaterna vi beskrev ovan. Vi använder dem i "
+"funktionen `mc_set_block`, som placerar det valda blocket vid de angivna "
+"koordinaterna. För att placera något högre upp behöver vi bara öka y-värdet, "
+"och därför lägger vi till 5. Vi gör ett långt spår av dem:"
 
 #: A.06-minecraft.md:115
 #, no-wrap
@@ -12406,6 +12448,11 @@ msgid ""
 "  sleep 0.125\n"
 "end"
 msgstr ""
+"live_loop :melon_trail do\n"
+"  x, y, z = mc_location\n"
+"  mc_set_block :melon, x, y-1, z\n"
+"  sleep 0.125\n"
+"end"
 
 #: A.06-minecraft.md:123
 msgid ""
@@ -12413,10 +12460,13 @@ msgid ""
 " if not) and fly all around the world. Look behind you to see a pretty trail o"
 "f melon blocks! See what kind of twisty patterns you can make in the sky."
 msgstr ""
+"Byt nu till Minecraft, se till att du flyger (tryck två gånger på blanksteg "
+"annars) och flyg runt i världen. Titta bakom dig så ser du ett fint spår av "
+"melonblock! Se vilka slingrande mönster du kan göra i skyn."
 
 #: A.06-minecraft.md:128
 msgid "Live Coding Minecraft"
-msgstr ""
+msgstr "Liveprogrammera Minecraft"
 
 #: A.06-minecraft.md:130
 msgid ""
@@ -12430,6 +12480,14 @@ msgid ""
 "rm music in nightclubs with Sonic Pi - DJs use discs and I use `live_loop`s :-"
 ") However, today we're going to live code both music and Minecraft."
 msgstr ""
+"Du som följt handledningen de senaste månaderna är nog häpen vid det här "
+"laget. Melonspåret är rätt häftigt, men det mest spännande är att du kan "
+"använda `live_loop` med Minecraft! För dig som inte vet det är `live_loop` "
+"en särskild möjlighet i Sonic Pi som inget annat programmeringsspråk har. Du "
+"kan köra flera loopar samtidigt och ändra dem medan de körs. De är otroligt "
+"kraftfulla och roliga. Jag använder `live_loop` när jag spelar musik med "
+"Sonic Pi på nattklubbar. Diskjockeyerna använder skivor och jag använder "
+"`live_loop` :-) I dag ska vi dock liveprogrammera både musik och Minecraft."
 
 #: A.06-minecraft.md:141
 msgid ""
@@ -12438,6 +12496,10 @@ msgid ""
 "it run. Hey presto, you're now making a brick trail. How simple was that! Fanc"
 "y some music to go with it? Easy. Try this:"
 msgstr ""
+"Nu kör vi. Kör koden ovan och börja skapa ditt melonspår igen. Ändra sedan "
+"bara `:melon` till `:brick` och tryck på Kör utan att stoppa koden. Vips, nu "
+"gör du ett tegelspår. Enkelt, eller hur! Vill du ha lite musik till? Prova "
+"detta:"
 
 #: A.06-minecraft.md:146
 #, no-wrap
@@ -12453,6 +12515,16 @@ msgid ""
 "  sleep 0.125\n"
 "end"
 msgstr ""
+"live_loop :bass_trail do\n"
+"  tick\n"
+"  x, y, z = mc_location\n"
+"  b = (ring :melon, :brick, :glass).look\n"
+"  mc_set_block b, x, y -1, z\n"
+"  note = (ring :e1, :e2, :e3).look\n"
+"  use_synth :tb303\n"
+"  play note, release: 0.1, cutoff: 70\n"
+"  sleep 0.125\n"
+"end"
 
 #: A.06-minecraft.md:159
 msgid ""
@@ -12460,6 +12532,9 @@ msgid ""
 "ry `:water`, `:grass` or your favourite block type. Also, try changing the cut"
 "off value from `70` to `80` and then up to `100`. Isn't this fun?"
 msgstr ""
+"Börja nu ändra koden medan den spelas. Byt blocktyp, prova `:water`, "
+"`:grass` eller din favorit. Prova också att ändra gränsfrekvensen från `70` "
+"till `80` och sedan till `100`. Visst är det kul?"
 
 #: A.06-minecraft.md:166
 msgid ""
@@ -12475,6 +12550,10 @@ msgid ""
 "d have a play by changing some of the values whilst it's running live. Have fu"
 "n and see you next time..."
 msgstr ""
+"Vi kombinerar allt vi har sett hittills med lite extra magi. Vi kombinerar "
+"teleportering, blockplacering och musik till en musikvideo i Minecraft. Oroa "
+"dig inte om du inte förstår allt. Skriv bara in koden och lek med att ändra "
+"några värden medan den körs live. Ha så kul och vi ses nästa gång …"
 
 #: A.06-minecraft.md:174
 #, no-wrap
@@ -12504,10 +12583,34 @@ msgid ""
 "  sleep 0.5\n"
 "end"
 msgstr ""
+"live_loop :note_blocks do\n"
+"  mc_message \"Det här är Sonic Minecraft\"\n"
+"  with_fx :reverb do\n"
+"    with_fx :echo, phase: 0.125, reps: 32 do\n"
+"      tick\n"
+"      x = (range 30, 90, step: 0.1).look\n"
+"      y = 20\n"
+"      z = -10\n"
+"      mc_teleport x, y, z\n"
+"      ns = (scale :e3, :minor_pentatonic)\n"
+"      n = ns.shuffle.choose\n"
+"      bs = (knit :glass, 3, :sand, 1)\n"
+"      b = bs.look\n"
+"      synth :beep, note: n, release: 0.1\n"
+"      mc_set_block b, x+20, n-60+y, z+10\n"
+"      mc_set_block b, x+20, n-60+y, z-10\n"
+"      sleep 0.25\n"
+"    end\n"
+"  end\n"
+"end\n"
+"live_loop :beats do\n"
+"  sample :bd_haus, cutoff: 100\n"
+"  sleep 0.5\n"
+"end"
 
 #: A.07-bizet.md:1
 msgid "A.7 Bizet Beats"
-msgstr ""
+msgstr "A.7 Bizet-rytmer"
 
 #: A.07-bizet.md:3
 msgid "Bizet Beats"
