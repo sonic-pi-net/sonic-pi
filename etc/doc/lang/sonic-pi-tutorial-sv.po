@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 14:22+0000\n"
+"PO-Revision-Date: 2026-12-21 14:24+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -11602,16 +11602,23 @@ msgid ""
 "ered how to code our beats. In this tutorial we'll cover how to code up the th"
 "ree core components of a synth riff - the timbre, melody and rhythm."
 msgstr ""
+"Oavsett om det är det kusliga svävandet hos mullrande oscillatorer eller det "
+"feta anslaget från ostämda sågvågor som skär igenom mixen spelar solosynthen "
+"en viktig roll i alla elektroniska låtar. I förra månadens avsnitt lärde vi "
+"oss koda våra rytmer. Nu ska vi koda de tre grunddelarna i ett syntiff, "
+"klangfärgen, melodin och rytmen."
 
 #: A.04-synth-riffs.md:12
 msgid ""
 "OK, so power up your Raspberry Pi, crack open Sonic Pi v2.6+ and let's make so"
 "me noise!"
 msgstr ""
+"Starta nu din Raspberry Pi, öppna Sonic Pi v2.6+ och låt oss göra lite "
+"oväsen!"
 
 #: A.04-synth-riffs.md:16
 msgid "Timbral Possibilities"
-msgstr ""
+msgstr "Klangfärgens möjligheter"
 
 #: A.04-synth-riffs.md:18
 msgid ""
@@ -11620,10 +11627,15 @@ msgid ""
 "erent synths for a dramatic change and setting the various synth opts for more"
 " subtle modifications. We can also use FX, but that's for another tutorial..."
 msgstr ""
+"En viktig del av alla syntiff är att ändra och leka med ljudens klangfärg. I "
+"Sonic Pi kan vi styra klangfärgen på två sätt. Vi kan välja olika syntar för "
+"en stor förändring eller ställa in syntarnas olika tillval för finare "
+"ändringar. Vi kan också använda effekter, men det får bli en annan "
+"handledning …"
 
 #: A.04-synth-riffs.md:24
 msgid "Let's create a simple live loop where we continually change the current synth:"
-msgstr ""
+msgstr "Vi skapar en enkel liveloop där vi hela tiden byter synt:"
 
 #: A.04-synth-riffs.md:27
 #, no-wrap
@@ -11634,6 +11646,11 @@ msgid ""
 "  sleep 0.5\n"
 "end"
 msgstr ""
+"live_loop :timbre do\n"
+"  use_synth (ring :tb303, :blade, :prophet, :saw, :beep, :tri).tick\n"
+"  play :e2, attack: 0, release: 0.5, cutoff: 100\n"
+"  sleep 0.5\n"
+"end"
 
 #: A.04-synth-riffs.md:35
 msgid ""
@@ -11644,6 +11661,12 @@ msgid ""
 "e), with a release time of 0.5 beats (half a second at the default BPM of 60) "
 "and with the `cutoff:` opt set to 100."
 msgstr ""
+"Titta på koden. Vi stegar helt enkelt genom en ring med syntnamn och går "
+"igenom listan om och om igen. Vi skickar syntnamnet till funktionen "
+"`use_synth`, som byter den aktuella synten i `live_loop`. Vi spelar också "
+"tonen `:e2` (E i andra oktaven), med utklingningstiden 0,5 taktslag, alltså "
+"en halv sekund vid standardtempot 60 BPM, och med tillvalet `cutoff:` satt "
+"till 100."
 
 #: A.04-synth-riffs.md:42
 msgid ""
@@ -11658,10 +11681,19 @@ msgid ""
 "of all the synths and all the available opts each individual synth supports to"
 " see just how much power you have under your coding fingertips."
 msgstr ""
+"Hör hur olika syntarna låter trots att de spelar samma ton. Experimentera "
+"och lek lite. Ändra utklingningstiden till större och mindre värden. Ändra "
+"till exempel tillvalen `attack:` och `release:` för att höra hur mycket "
+"olika in- och uttoningstider påverkar ljudet. Ändra sedan tillvalet "
+"`cutoff:` och hör hur gränsfrekvensen också påverkar klangfärgen mycket. "
+"Värden mellan 60 och 130 fungerar bra. Se hur många ljud du kan skapa genom "
+"att bara ändra några värden. När du fått grepp om det kan du gå till fliken "
+"Synths i hjälpsystemet. Där finns alla syntar och deras tillgängliga "
+"tillval, så att du kan se hur mycket du har att leka med."
 
 #: A.04-synth-riffs.md:55
 msgid "Timbre"
-msgstr ""
+msgstr "Klangfärg"
 
 #: A.04-synth-riffs.md:57
 msgid ""
@@ -11671,10 +11703,14 @@ msgid ""
 " be different. That sound quality - the thing which allows you to tell the dif"
 "ference between a piano and a guitar is the timbre."
 msgstr ""
+"Klangfärg är ett finare ord för hur ett ljud låter. Om du spelar samma ton "
+"på olika instrument, som fiol, gitarr och piano, har den samma tonhöjd men "
+"olika klang. Det är klangfärgen som gör att du kan skilja ett piano från en "
+"gitarr."
 
 #: A.04-synth-riffs.md:65
 msgid "Melodic Composition"
-msgstr ""
+msgstr "Melodisk komposition"
 
 #: A.04-synth-riffs.md:67
 msgid ""
@@ -11682,6 +11718,9 @@ msgid ""
 "lay. If you already have a good idea, then you can simply create a ring with y"
 "our notes in and tick through them:"
 msgstr ""
+"En annan viktig del av vår ledsynth är vilka toner vi vill spela. Om du "
+"redan har en bra idé kan du helt enkelt skapa en ring med tonerna och stega "
+"genom dem:"
 
 #: A.04-synth-riffs.md:71
 #, no-wrap
@@ -11693,6 +11732,12 @@ msgid ""
 "  sleep 0.25\n"
 "end"
 msgstr ""
+"live_loop :riff do\n"
+"  use_synth :prophet\n"
+"  riff = (ring :e3, :e3, :r, :g3, :r, :r, :r, :a3)\n"
+"  play riff.tick, release: 0.5, cutoff: 80\n"
+"  sleep 0.25\n"
+"end"
 
 #: A.04-synth-riffs.md:80
 msgid ""
@@ -11700,10 +11745,13 @@ msgid ""
 ":e3` and rests represented by `:r`. We're then using `.tick` to cycle through "
 "each note to give us a repeating riff."
 msgstr ""
+"Här har vi definierat melodin med en ring som innehåller både toner som "
+"`:e3` och pauser som representeras av `:r`. Med `.tick` stegar vi sedan "
+"genom tonerna och får ett upprepat riff."
 
 #: A.04-synth-riffs.md:84
 msgid "Auto Melody"
-msgstr ""
+msgstr "Automatisk melodi"
 
 #: A.04-synth-riffs.md:86
 msgid ""
@@ -11712,6 +11760,10 @@ msgid ""
 "ne you like the best. To do that we need to combine three things: rings, rando"
 "misation and random seeds. Let's look at an example:"
 msgstr ""
+"Det är inte alltid lätt att komma på ett bra riff från grunden. Ofta är det "
+"enklare att be Sonic Pi om ett urval slumpmässiga riff och välja det du "
+"gillar bäst. Då behöver vi kombinera tre saker, ringar, slumpning och "
+"slumpfrön. Vi tittar på ett exempel:"
 
 #: A.04-synth-riffs.md:91
 #, no-wrap
@@ -11724,6 +11776,13 @@ msgid ""
 "  sleep 0.25\n"
 "end"
 msgstr ""
+"live_loop :random_riff do\n"
+"  use_synth :dsaw\n"
+"  use_random_seed 3\n"
+"  notes = (scale :e3, :minor_pentatonic).shuffle\n"
+"  play notes.tick, release: 0.25, cutoff: 80\n"
+"  sleep 0.25\n"
+"end"
 
 #: A.04-synth-riffs.md:101
 msgid ""
@@ -11737,6 +11796,14 @@ msgid ""
 "g the random seed to the same value right before the shuffle. Finally we're ju"
 "st ticking through our shuffled notes to play the riff."
 msgstr ""
+"Det händer en del här. Vi tar en sak i taget. Först anger vi att vi använder "
+"slumpfrö 3. Vad betyder det? När vi ställer in fröet kan vi förutse nästa "
+"slumptal. Det blir samma som förra gången vi satte fröet till 3! Att blanda "
+"en ring med toner fungerar på samma sätt. I exemplet ber vi i princip om den "
+"”tredje blandningen” i standardföljden av blandningar. Den blir också "
+"densamma varje gång eftersom vi alltid anger samma slumpfrö precis före "
+"blandningen. Till sist stegar vi genom de omblandade tonerna och spelar "
+"riffet."
 
 #: A.04-synth-riffs.md:112
 msgid ""
@@ -11747,10 +11814,16 @@ msgid ""
 "ed we want to shuffle with. If we don't like the melody, just change one of th"
 "ose two things and try again. Repeat until you like what you hear!"
 msgstr ""
+"Nu börjar det roliga. Om vi ändrar slumpfröet till ett annat tal, säg 3000, "
+"får vi en helt annan ordning på tonerna. Nu är det alltså väldigt enkelt att "
+"utforska nya melodier. Välj listan med toner som ska blandas, gärna en "
+"skala, och välj sedan vilket frö du ska blanda med. Om du inte gillar "
+"melodin ändrar du bara någon av de två sakerna och försöker igen. Upprepa "
+"tills du gillar det du hör!"
 
 #: A.04-synth-riffs.md:121
 msgid "Pseudo Randomisation"
-msgstr ""
+msgstr "Pseudoslumpning"
 
 #: A.04-synth-riffs.md:123
 msgid ""
@@ -11761,10 +11834,16 @@ msgid ""
 "tual dice, it just picks the next value from the list. Setting the random seed"
 " is just jumping to a specific point in that list."
 msgstr ""
+"Slumpningen i Sonic Pi är inte verkligt slumpmässig, utan kallas "
+"pseudoslump. Tänk dig att du kastar en tärning 100 gånger och skriver ner "
+"varje resultat på ett papper. Sonic Pi har motsvarigheten till den listan "
+"med resultat och använder den när du ber om ett slumptal. I stället för att "
+"kasta en riktig tärning väljer programmet bara nästa värde i listan. Att "
+"ställa in slumpfröet är som att hoppa till en viss punkt i listan."
 
 #: A.04-synth-riffs.md:131
 msgid "Finding your Rhythm"
-msgstr ""
+msgstr "Hitta rytmen"
 
 #: A.04-synth-riffs.md:133
 msgid ""
@@ -11775,6 +11854,12 @@ msgid ""
 " every note we can use a conditional to play a note with a given probability. "
 "Let's take a look:"
 msgstr ""
+"En annan viktig del av vårt riff är rytmen, alltså när vi ska spela en ton "
+"och när vi ska låta bli. Som vi såg ovan kan vi använda `:r` i ringarna för "
+"att lägga in pauser. Ett annat kraftfullt sätt är att använda fördelningar, "
+"som vi tar upp i en senare handledning. I dag använder vi slumpning för att "
+"hitta rytmen. I stället för att spela varje ton kan vi använda ett villkor "
+"och spela en ton med en viss sannolikhet. Vi tittar:"
 
 #: A.04-synth-riffs.md:140
 #, no-wrap
@@ -11789,6 +11874,15 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"live_loop :random_riff do\n"
+"  use_synth :dsaw\n"
+"  use_random_seed 30\n"
+"  notes = (scale :e3, :minor_pentatonic).shuffle\n"
+"  16.times do\n"
+"    play notes.tick, release: 0.2, cutoff: 90 if one_in(2)\n"
+"    sleep 0.125\n"
+"  end\n"
+"end"
 
 #: A.04-synth-riffs.md:152
 msgid ""
@@ -11798,6 +11892,11 @@ msgid ""
 "s, 50% of the time it will return `true`. Using higher values will make it ret"
 "urn `false` more often introducing more space into the riff."
 msgstr ""
+"En mycket användbar funktion är `one_in`, som ger oss värdet `true` eller "
+"`false` med en angiven sannolikhet. Här använder vi värdet 2, så i "
+"genomsnitt ger vartannat anrop till `one_in` värdet `true`. Med andra ord "
+"blir det `true` 50 % av gångerna. Högre värden gör att det oftare blir "
+"`false`, vilket ger mer utrymme mellan tonerna i riffet."
 
 #: A.04-synth-riffs.md:159
 msgid ""
@@ -11808,12 +11907,19 @@ msgid ""
 "ength of the riff. Try changing the 16 to 8 or even 4 or 3 and see how it affe"
 "cts the rhythm of the riff."
 msgstr ""
+"Lägg märke till att vi har lagt till en iteration med `16.times`. Vi vill "
+"nämligen bara återställa slumpfröet var 16:e ton så att rytmen upprepas "
+"efter 16 steg. Det påverkar inte omblandningen, eftersom den fortfarande "
+"sker direkt efter att fröet ställts in. Vi kan ändra riffets längd med "
+"antalet iterationer. Prova att ändra 16 till 8 eller till och med 4 eller 3 "
+"och hör hur det påverkar rytmen."
 
 #: A.04-synth-riffs.md:168
 msgid ""
 "OK, so let's combine everything we've learned together into one final example."
 " See you next time!"
 msgstr ""
+"Då sätter vi ihop allt vi lärt oss i ett sista exempel. Vi ses nästa gång!"
 
 #: A.04-synth-riffs.md:171
 #, no-wrap
