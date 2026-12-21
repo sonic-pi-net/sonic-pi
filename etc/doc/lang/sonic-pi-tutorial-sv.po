@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 14:09+0000\n"
+"PO-Revision-Date: 2026-12-21 14:10+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -9087,7 +9087,7 @@ msgstr "11.1 MIDI-inmatning"
 
 #: 11.1-MIDI-In.md:3
 msgid "MIDI In"
-msgstr ""
+msgstr "MIDI-inmatning"
 
 #: 11.1-MIDI-In.md:5
 msgid ""
@@ -9095,10 +9095,14 @@ msgid ""
 "into Sonic Pi to control our synths and sounds. Go and grab a MIDI controller "
 "such as a keyboard or control surface and let's get physical!"
 msgstr ""
+"I det här avsnittet lär vi oss att ansluta en MIDI-kontroll som skickar "
+"händelser till Sonic Pi för att styra våra syntar och ljud. Ta fram en MIDI-"
+"kontroll, till exempel ett klaviatur eller en kontrollyta, så kopplar vi in "
+"den!"
 
 #: 11.1-MIDI-In.md:11
 msgid "Connecting a MIDI Controller"
-msgstr ""
+msgstr "Ansluta en MIDI-kontroll"
 
 #: 11.1-MIDI-In.md:13
 msgid ""
@@ -9118,7 +9122,7 @@ msgstr ""
 
 #: 11.1-MIDI-In.md:27
 msgid "Receiving MIDI Events"
-msgstr ""
+msgstr "Ta emot MIDI-händelser"
 
 #: 11.1-MIDI-In.md:29
 msgid ""
@@ -9128,6 +9132,11 @@ msgid ""
 "n't visible go to Preferences->Editor->Show & Hide and enable the 'Show cue lo"
 "g' tickbox). You'll see a stream of events such as:"
 msgstr ""
+"När enheten är ansluten tar Sonic Pi automatiskt emot händelser. Du kan "
+"själv se dem genom att använda MIDI-enheten och titta i cue-loggen längst "
+"ner till höger i programfönstret, under loggen. Om den inte syns, gå till "
+"Preferences → Editor → Show & Hide och markera Show cue log. Du ser då en "
+"ström av händelser som dessa:"
 
 #: 11.1-MIDI-In.md:36
 #, no-wrap
@@ -9147,10 +9156,12 @@ msgid ""
 "Once you can see a stream of messages like this, you've successfully connected"
 " your MIDI device. Congratulations, let's see what we can do with it!"
 msgstr ""
+"Om du ser en sådan ström av meddelanden har du anslutit MIDI-enheten. Bra "
+"gjort! Nu ser vi vad vi kan göra med den."
 
 #: 11.1-MIDI-In.md:51
 msgid "MIDI Time State"
-msgstr ""
+msgstr "MIDI och Time State"
 
 #: 11.1-MIDI-In.md:53
 msgid ""
@@ -9165,7 +9176,7 @@ msgstr ""
 
 #: 11.1-MIDI-In.md:61
 msgid "Controlling Code"
-msgstr ""
+msgstr "Styra kod"
 
 #: 11.1-MIDI-In.md:63
 msgid ""
@@ -9173,6 +9184,9 @@ msgid ""
 "ed that our knowledge of Time State is all we need to work with the events, we"
 " can now start having fun. Let's build a simple MIDI piano:"
 msgstr ""
+"Nu har vi anslutit en MIDI-enhet, sett dess händelser i cue-loggen och "
+"upptäckt att våra kunskaper om Time State räcker för att arbeta med dem. Nu "
+"kan vi börja ha kul. Vi bygger ett enkelt MIDI-piano:"
 
 #: 11.1-MIDI-In.md:68
 #, no-wrap
@@ -9196,6 +9210,16 @@ msgid ""
 " we assign the result to two separate variables `note` and `velocity`. Finally"
 " we trigger the `:piano` synth passing our note."
 msgstr ""
+"Det händer en del i koden ovan, och det finns några problem. Först har vi en "
+"enkel `live_loop` som för evigt upprepar koden mellan `do` och `end`. Den "
+"introducerades i avsnitt 9.2. Sedan anropar vi `sync` för att vänta på nästa "
+"matchande händelse i Time State. Vi använder en sträng som motsvarar MIDI-"
+"meddelandet vi söker, samma sträng som visades i cue-loggen. Sonic Pis "
+"automatiska komplettering ger dig den långa strängen, så du behöver inte "
+"skriva in allt för hand. I loggen såg vi att varje MIDI-händelse för en "
+"nedtryckt ton hade två värden. Därför tilldelar vi resultatet till två "
+"variabler, `note` och `velocity`. Till sist startar vi synten `:piano` med "
+"vår ton."
 
 #: 11.1-MIDI-In.md:87
 msgid ""
@@ -9207,6 +9231,13 @@ msgid ""
 "tude. Given that MIDI has a range of 0->127, to convert this number to a value"
 " between 0->1 we just need to divide it by 127:"
 msgstr ""
+"Prova nu själv. Skriv in koden ovan, byt ut sync-nyckeln mot en sträng som "
+"matchar just din MIDI-enhet och tryck på Kör. Nu har du ett fungerande "
+"piano! Du märker nog ändå ett par problem. För det första har alla toner "
+"samma volym oavsett hur hårt du trycker på tangenterna. Det löser vi enkelt "
+"genom att omvandla MIDI-värdet för anslagsstyrka till en amplitud. MIDI har "
+"intervallet 0–127, så för att få ett värde mellan 0 och 1 behöver vi bara "
+"dividera med 127:"
 
 #: 11.1-MIDI-In.md:96
 #, no-wrap
@@ -9222,10 +9253,12 @@ msgid ""
 "Update the code and hit Run again. Now the velocity of the keyboard is honoure"
 "d. Next, let's get rid of that pesky pause."
 msgstr ""
+"Uppdatera koden och tryck på Kör igen. Nu tar pianot hänsyn till "
+"anslagsstyrkan. Sedan gör vi oss av med den där irriterande pausen."
 
 #: 11.1-MIDI-In.md:106
 msgid "Removing Latency"
-msgstr ""
+msgstr "Ta bort fördröjningen"
 
 #: 11.1-MIDI-In.md:108
 msgid ""
@@ -9244,6 +9277,20 @@ msgid ""
 " loops that have their timing controlled by `sync`ing with external devices, a"
 "nd keep the default latency for all other live loops. Let's see:"
 msgstr ""
+"Innan vi tar bort pausen behöver vi veta varför den finns. För att syntar "
+"och effekter ska hamna rätt i tiden på processorer med olika kapacitet "
+"schemalägger Sonic Pi som standard ljudet *i förväg* med 0.5 sekunder. (Du "
+"kan ställa in den extra fördröjningen med funktionerna "
+"`set_sched_ahead_time!` och `use_sched_ahead_time`.) Den här fördröjningen "
+"på 0.5 sekunder läggs till när vår synt `:piano` startas, precis som för "
+"alla syntar som Sonic Pi startar. Vanligtvis vill vi ha fördröjningen "
+"eftersom syntarna då hamnar rätt i tiden. Det är däremot bara meningsfullt "
+"för syntar som startas av kod med `play` och `sleep`. Här startar vi i "
+"stället `:piano` med vår externa MIDI-enhet och vill därför styra tidpunkten "
+"själva. Vi kan stänga av fördröjningen med kommandot `use_real_time`, som "
+"gäller för den aktuella tråden. Du kan alltså använda realtidsläget för "
+"liveloopar vars tidpunkter styrs genom `sync` med externa enheter och "
+"behålla standardfördröjningen för alla andra liveloopar. Vi tittar:"
 
 #: 11.1-MIDI-In.md:125
 #, no-wrap
@@ -9260,10 +9307,13 @@ msgid ""
 "Update your code to match the code above and hit Run again. Now we have a low "
 "latency piano with variable velocity coded in just 5 lines. Wasn't that easy!"
 msgstr ""
+"Ändra koden så att den ser ut som ovan och tryck på Kör igen. Nu har vi ett "
+"piano med låg fördröjning och varierande anslagsstyrka på bara fem kodrader. "
+"Visst var det enkelt!"
 
 #: 11.1-MIDI-In.md:137
 msgid "Getting Values"
-msgstr ""
+msgstr "Hämta värden"
 
 #: 11.1-MIDI-In.md:139
 msgid ""
@@ -9275,10 +9325,17 @@ msgid ""
 "te value. You can even use `time_warp` to jump back in time and call `get` to "
 "see past events..."
 msgstr ""
+"Eftersom våra MIDI-händelser går direkt till Time State kan vi också använda "
+"funktionen `get` för att hämta det senast sedda värdet. Det blockerar inte "
+"den aktuella tråden och returnerar `nil` om inget värde finns (du kan ange "
+"ett standardvärde, se dokumentationen för `get`). Du kan anropa `get` i "
+"valfri tråd när som helst för att se det senaste matchande värdet i Time "
+"State. Med `time_warp` kan du till och med hoppa bakåt i tiden och anropa "
+"`get` för att se tidigare händelser …"
 
 #: 11.1-MIDI-In.md:148
 msgid "Now You are in Control"
-msgstr ""
+msgstr "Nu har du kontrollen"
 
 #: 11.1-MIDI-In.md:150
 msgid ""
@@ -9286,14 +9343,17 @@ msgid ""
 "nc` and `get` MIDI information from any MIDI device and do whatever you want w"
 "ith the values. You can now choose what your MIDI device will do!"
 msgstr ""
+"Det spännande är att du nu kan använda samma kodstrukturer för att använda "
+"`sync` och `get` med MIDI-information från vilken MIDI-enhet som helst och "
+"göra vad du vill med värdena. Nu kan du välja vad din MIDI-enhet ska göra!"
 
 #: 11.2-MIDI-Out.md:1
 msgid "11.2 MIDI Out"
-msgstr ""
+msgstr "11.2 MIDI-utmatning"
 
 #: 11.2-MIDI-Out.md:3
 msgid "MIDI Out"
-msgstr ""
+msgstr "MIDI-utmatning"
 
 #: 11.2-MIDI-Out.md:5
 msgid ""
@@ -9301,36 +9361,42 @@ msgid ""
 "er and control external hardware synths, keyboards and other devices. Sonic Pi"
 " provides a full set of fns for sending various MIDI messages such as:"
 msgstr ""
+"Förutom att ta emot MIDI-händelser kan vi skicka dem för att starta och "
+"styra externa hårdvarusyntar, klaviaturer och andra enheter. Sonic Pi har en "
+"full uppsättning funktioner för att skicka olika MIDI-meddelanden, till "
+"exempel"
 
 #: 11.2-MIDI-Out.md:9
 msgid "Note on - `midi_note_on`"
-msgstr ""
+msgstr "Ton på – `midi_note_on`"
 
 #: 11.2-MIDI-Out.md:10
 msgid "Note off - `midi_note_off`"
-msgstr ""
+msgstr "Ton av – `midi_note_off`"
 
 #: 11.2-MIDI-Out.md:11
 msgid "Control change - `midi_cc`"
-msgstr ""
+msgstr "Kontrolländring – `midi_cc`"
 
 #: 11.2-MIDI-Out.md:12
 msgid "Pitch bend - `midi_pitch_bend`"
-msgstr ""
+msgstr "Tonhöjdsböjning – `midi_pitch_bend`"
 
 #: 11.2-MIDI-Out.md:13
 msgid "Clock ticks - `midi_clock_tick`"
-msgstr ""
+msgstr "Klockpulser – `midi_clock_tick`"
 
 #: 11.2-MIDI-Out.md:15
 msgid ""
 "There are many other supported MIDI messages too - check out the API documenta"
 "tion for all the other fns that start with `midi_`."
 msgstr ""
+"Det finns också många andra MIDI-meddelanden som stöds. Se API-"
+"dokumentationen för alla andra funktioner som börjar med `midi_`."
 
 #: 11.2-MIDI-Out.md:18
 msgid "Connecting to a MIDI Device"
-msgstr ""
+msgstr "Ansluta en MIDI-enhet"
 
 #: 11.2-MIDI-Out.md:20
 msgid ""
@@ -9342,10 +9408,16 @@ msgid ""
 "he MIDI out port of your computer. You should see your MIDI device listed in t"
 "he preferences pane."
 msgstr ""
+"För att skicka ett MIDI-meddelande till en extern enhet måste vi först "
+"ansluta den. Se avsnittet ”Ansluta en MIDI-kontroll” under 11.1 för mer "
+"information. Med USB gör du likadant när du skickar till en enhet som när du "
+"tar emot från den. Med de klassiska DIN-kontakterna ska du däremot se till "
+"att ansluta till datorns MIDI-utgång. MIDI-enheten bör visas i "
+"inställningspanelen."
 
 #: 11.2-MIDI-Out.md:29
 msgid "Sending MIDI events"
-msgstr ""
+msgstr "Skicka MIDI-händelser"
 
 #: 11.2-MIDI-Out.md:31
 msgid ""
@@ -9354,11 +9426,15 @@ msgid ""
 "s to the `midi_*` fns you need to use `sleep` just like you did with `play`. L"
 "et's take a look:"
 msgstr ""
+"De många `midi_*`-funktionerna fungerar precis som `play`, `sample` och "
+"`synth` genom att skicka ett meddelande vid den aktuella (logiska) "
+"tidpunkten. För att sprida ut anropen till `midi_*`-funktionerna behöver du "
+"till exempel använda `sleep`, precis som med `play`. Vi tittar:"
 
 #: 11.2-MIDI-Out.md:36
 #, no-wrap
 msgid "midi_note_on :e3, 50"
-msgstr ""
+msgstr "midi_note_on :e3, 50"
 
 #: 11.2-MIDI-Out.md:40
 msgid ""
@@ -9366,6 +9442,9 @@ msgid ""
 " 50. (Note that Sonic Pi will automatically convert notes in the form `:e3` to"
 " their corresponding MIDI number such as 52 in this case.)"
 msgstr ""
+"Det skickar en MIDI-händelse för ton på till den anslutna MIDI-enheten med "
+"anslagsstyrkan 50. (Sonic Pi omvandlar automatiskt toner i formen `:e3` till "
+"motsvarande MIDI-nummer, i det här fallet 52.)"
 
 #: 11.2-MIDI-Out.md:44
 msgid ""
