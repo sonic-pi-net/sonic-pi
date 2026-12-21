@@ -474,9 +474,9 @@ function document(page, { code = false } = {}) {
     html = swap(html, '<a class="sn-brand" href="#about">sonic-pi.net</a>', `<a class="sn-brand" href="${CODE.file}">Sonic Pi</a>`);
     html = swap(html, '<nav id="site-nav" aria-label="sonic-pi.net">', '<nav id="site-nav" aria-label="Sonic Pi">');
   }
-  html = swap(html, '<div class="ic-tabs"></div>', `<div class="ic-tabs">${tabs(code ? "code" : page.tab ?? page.key)}</div>`);
+  html = swap(html, '<div class="ic-tabs" lang="en"></div>', `<div class="ic-tabs" lang="en">${tabs(code ? "code" : page.tab ?? page.key)}</div>`);
   if (code) html = swap(html, '<a class="sn-code"', '<a class="sn-code active" aria-current="page"');   // the bar's code icon, lit in the editor
-  if (!code && bars.has(page.key)) html = swap(html, '<div id="site-strip">\n</div>', `<div id="site-strip" class="on">${bars.get(page.key)}</div>`);
+  if (!code && bars.has(page.key)) html = swap(html, '<div id="site-strip" lang="en">\n</div>', `<div id="site-strip" class="on" lang="en">${bars.get(page.key)}</div>`);
   html = swap(html, '<a class="skip-link" href="#app" data-i18n>', `<a class="skip-link" href="#${code ? "main" : `${page.key}-content`}" data-i18n>`);
   if (!code) {
     html = swap(html, "<body>", '<body class="info-open">');
@@ -489,7 +489,8 @@ function document(page, { code = false } = {}) {
   }
   // a tutorial chapter marked as one: the site's stylesheet (landing.css) is the other pages', the tutorial has its own
   // (site.css .tut-page)
-  html = swap(html, '<div id="info-body" class="ic-body"></div>', `<div id="info-body" class="ic-body"><div class="site-body${page.chapter ? " site-tutorial" : ""}">${bodies.get(page.key)}</div></div>`);
+  // its words are English, whatever language the app round it is in (app/src/i18n.js)
+  html = swap(html, '<div id="info-body" class="ic-body"></div>', `<div id="info-body" class="ic-body"><div class="site-body${page.chapter ? " site-tutorial" : ""}" lang="en">${bodies.get(page.key)}</div></div>`);
   if (!code) { const h1s = html.match(/<h1\b/g)?.length ?? 0; if (h1s !== 1) throw new Error(`${page.file}: ${h1s} <h1>s, where a page has one, its first section's title`); }
   return html;
 }

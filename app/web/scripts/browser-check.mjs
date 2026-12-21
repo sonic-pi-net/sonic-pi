@@ -1783,10 +1783,11 @@ const homeChecks = async (browser) => {
   }
 };
 
-// The app in a person's language (app/src/i18n.js): their browser's first one there is, or the one chosen in the
-// preferences; English asks for no language's file. A tab's name in the preferences stays clear of the next one's
+// The app in a person's language (app/src/i18n.js): English until one is chosen in the preferences, which may be
+// their browser's own; English asks for no language's file. The website's pages are in English whatever the app is, and
+// say so. A tab's name in the preferences stays clear of the next one's
 const languageChecks = async (browser) => {
-  for (const [locale, chosen, want] of [["en-GB", null, "en"], ["de-DE", null, "de"], ["de-DE", "ja", "ja"], ["xx-XX", null, "en"]]) for (const width of want === "de" ? [1440, 390] : [1440]) {
+  for (const [locale, chosen, want] of [["de-DE", null, "en"], ["de-DE", "system", "de"], ["de-DE", "ja", "ja"], ["xx-XX", "system", "en"]]) for (const width of want === "de" ? [1440, 390] : [1440]) {
     const ctx = await browser.newContext({ ...HTTPS, locale, viewport: { width, height: 900 }, reducedMotion: "reduce" }), pg = await ctx.newPage(), errors = [], asked = [];
     ctx.setDefaultTimeout(HANG);
     if (chosen) await ctx.addInitScript((c) => localStorage.setItem("sp-language", JSON.stringify(c)), chosen);
@@ -1797,11 +1798,16 @@ const languageChecks = async (browser) => {
     await openPrefs(pg);
     const got = await pg.evaluate(() => {
       const tabs = [...document.querySelectorAll("#prefs-pane .pref-tabs button")], span = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
-      return { lang: document.documentElement.lang, pane: document.getElementById("prefs-pane").getAttribute("aria-label"),
+      return { lang: document.documentElement.lang, picked: document.querySelector("#pref-body .sc-select")?.value, pane: document.getElementById("prefs-pane").getAttribute("aria-label"),
         over: tabs.filter((t, i) => tabs[i + 1] && span(t).right > tabs[i + 1].getBoundingClientRect().left + 0.5).map((t) => t.textContent) };
     });
     check(`a browser in ${locale}${chosen ? `, ${chosen} chosen` : ""}, ${width}px wide: the page is in ${want}, and only that language is fetched`,
-      got.lang === want && got.pane === texts.Preferences && !got.over.length && !errors.length && JSON.stringify(asked) === JSON.stringify(want === "en" ? [] : [want]), JSON.stringify({ ...got, asked, errors }));
+      got.lang === want && got.picked === (chosen ?? "en") && got.pane === texts.Preferences && !got.over.length && !errors.length && JSON.stringify(asked) === JSON.stringify(want === "en" ? [] : [want]), JSON.stringify({ ...got, asked, errors }));
+    if (want === "ja") {
+      await pg.goto(BASE + "learn.html"); await pg.waitForFunction(() => window.sonicPi?.keys, null, { timeout: HANG }).catch(timedOut);
+      const said = await pg.evaluate(() => ({ app: document.documentElement.lang, page: document.querySelector(".site-body h1")?.closest("[lang]").lang, tabs: document.querySelector("#site-nav .ic-tab")?.closest("[lang]").lang }));
+      check("a page of the website with the app in Japanese: its words say they are English", JSON.stringify(said) === JSON.stringify({ app: "ja", page: "en", tabs: "en" }), JSON.stringify(said));
+    }
     await ctx.close();
   }
 };

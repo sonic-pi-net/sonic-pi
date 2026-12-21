@@ -6,7 +6,7 @@
 // The web build has no OSC in or out. MIDI comes in through Web MIDI and
 // shows as cues. Time is one global timeline every thread shares.
 import { showcase, VIEWS as SHOWCASE_VIEWS, dressAsPlugin, fillShown, silentEngine } from "./showcase.js";   // first: a showcase's storage and audio context are in place before any other module looks (showcase.js)
-import { tr, trc, trn, languages, languageName, LANGUAGE_KEY, SYSTEM } from "./i18n.js";   // second: the language in use is loaded before any module that asks for a text (i18n.js)
+import { tr, trc, trn, languages, languageName, LANGUAGE_KEY, SYSTEM, DEFAULT_LANGUAGE } from "./i18n.js";   // second: the language in use is loaded before any module that asks for a text (i18n.js)
 import { SUPERSONIC_BASE, SUPERSONIC_VERSION, supersonicVersion, PROCESS_FIELDS, engineWasm, workerSettled, inPlugin, STOP_FADE, synthdefUrl, parseSynthdef } from "./runtime.js";
 // the engine's side (sonic_pi.js, and with it SuperSonic): loaded with the runtime (startRuntime), so a page only read
 // never fetches it; `sp` is the module once it has arrived, for what runs only with an engine (oscSchedule). A load
@@ -3558,8 +3558,8 @@ function showPrefTab(id) {
 // what a control in the preferences is, the same in a pane built again: its group, and what it is and is called
 const prefName = (e) => [e.closest(".pref-group")?.getAttribute("aria-labelledby"), e.tagName, e.type, e.getAttribute("aria-label") ?? e.textContent.trim()].join("|");
 
-// The language the app is in, as native's Preferences > Language: the person's own (the browser's or the system's)
-// unless one is chosen, each by its name in itself. A language partly translated says how much of it there is. A
+// The language the app is in, as native's Preferences > Language: the person's own (the browser's or the system's) or
+// one of those there are, each by its name in itself; i18n.js DEFAULT_LANGUAGE until one is chosen. A language partly translated says how much of it there is. A
 // change is used the next time the app starts, as native's is (i18n.js)
 let languageChosen = false;
 function languagePrefs(box) {
@@ -3568,8 +3568,8 @@ function languagePrefs(box) {
   select.setAttribute("aria-label", label);
   const options = [[SYSTEM, tr("System language")], ...languages().map(({ code, translated }) => [code, translated < 1 ? tr("%1 (%2% translated)", languageName(code), Math.round(translated * 100)) : languageName(code)])];
   for (const [v, text] of options) select.append(Object.assign(el("option", "", text), { value: v }));
-  const kept = store.get(LANGUAGE_KEY, SYSTEM);
-  select.value = options.some(([v]) => v === kept) ? kept : SYSTEM;
+  const kept = store.get(LANGUAGE_KEY, DEFAULT_LANGUAGE);
+  select.value = options.some(([v]) => v === kept) ? kept : DEFAULT_LANGUAGE;
   select.addEventListener("change", () => { store.set(LANGUAGE_KEY, select.value); languageChosen = true; buildPrefs(); });
   row.append(el("span", "", label), select);
   box.appendChild(row);

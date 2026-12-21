@@ -22,6 +22,7 @@ for (const e of template(ROOT).entries) table[keyOf(e.msgctxt, e.msgid)] = e.plu
 
 const browser = await chromium.launch();
 const context = await browser.newContext({ locale: "de-DE", viewport: { width: 1400, height: 900 } });
+await context.addInitScript(() => localStorage.setItem("sp-language", JSON.stringify("de")));
 await context.route("**/data/lang/de.json", (r) => r.fulfill({ json: table }));   // German's file is the made-up language
 const page = await context.newPage(), errors = [], found = new Map();
 page.on("pageerror", (e) => errors.push(e.message));

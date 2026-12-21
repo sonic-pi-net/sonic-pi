@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { tr, trc, trn, useLanguage, language, pickLanguage, translateDocument } from "../src/i18n.js";
+import { tr, trc, trn, useLanguage, language, pickLanguage, DEFAULT_LANGUAGE, translateDocument } from "../src/i18n.js";
 import { scanJs, scanHtml } from "../../scripts/lib/tr-scan.mjs";
 import { parsePo, writePo, mergePo, catalogue, isDone, pluralTable, keyOf } from "../../scripts/lib/po.mjs";
 import { template, potFile, languageFiles, languageHeader, readPo } from "../../scripts/lib/lang.mjs";
@@ -36,20 +36,22 @@ test("a language's text is used, and may put the values in another order", () =>
   useLanguage("en", null);
 });
 
-test("the language is the one chosen, or the first of the person's own there is, or English", () => {
+test("the language is the one chosen, or English; with the system's chosen, the first of the person's own there is", () => {
   const have = ["en", "de", "pt", "pt-BR", "zh-Hans", "zh-Hant", "zh-Hant-HK"];
   assert.equal(pickLanguage("de", have, ["fr"]), "de");
+  assert.equal(DEFAULT_LANGUAGE, "en");
+  for (const none of [null, undefined, ""]) assert.equal(pickLanguage(none, have, ["de-DE"]), "en", "nothing chosen: English, whatever the browser asks for");
   assert.equal(pickLanguage("system", have, ["fr-FR", "de-AT", "en"]), "de");
-  assert.equal(pickLanguage(null, have, ["pt-PT"]), "pt", "a kind of a language there is falls back to it, as v5");
-  assert.equal(pickLanguage(null, have, ["pt-BR"]), "pt-BR");
-  assert.equal(pickLanguage(null, have, ["pt_BR"]), "pt-BR", "v5's own way of writing a code");
-  assert.equal(pickLanguage(null, have, ["zh-CN"]), "zh-Hans");
-  assert.equal(pickLanguage(null, have, ["zh-TW"]), "zh-Hant");
-  assert.equal(pickLanguage(null, have, ["zh-HK"]), "zh-Hant");
-  assert.equal(pickLanguage(null, have, ["zh-Hant-HK"]), "zh-Hant-HK");
-  assert.equal(pickLanguage(null, have, ["fr", "ja"]), "en");
+  assert.equal(pickLanguage("system", have, ["pt-PT"]), "pt", "a kind of a language there is falls back to it, as v5");
+  assert.equal(pickLanguage("system", have, ["pt-BR"]), "pt-BR");
+  assert.equal(pickLanguage("system", have, ["pt_BR"]), "pt-BR", "v5's own way of writing a code");
+  assert.equal(pickLanguage("system", have, ["zh-CN"]), "zh-Hans");
+  assert.equal(pickLanguage("system", have, ["zh-TW"]), "zh-Hant");
+  assert.equal(pickLanguage("system", have, ["zh-HK"]), "zh-Hant");
+  assert.equal(pickLanguage("system", have, ["zh-Hant-HK"]), "zh-Hant-HK");
+  assert.equal(pickLanguage("system", have, ["fr", "ja"]), "en");
   assert.equal(pickLanguage("ja", have, ["de"]), "en", "a chosen language that has gone is English, not a guess");
-  assert.equal(pickLanguage(null, have, ["en-GB", "de"]), "en", "English first among a person's own is English");
+  assert.equal(pickLanguage("system", have, ["en-GB", "de"]), "en", "English first among a person's own is English");
 });
 
 test("a counted text takes the form its count does: English's two, and as many as a language has", () => {

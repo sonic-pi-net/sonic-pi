@@ -28,6 +28,9 @@
 /** Where the chosen language is kept: a code, or "system" for the first of the person's own languages there is. */
 export const LANGUAGE_KEY = "sp-language";
 export const SYSTEM = "system";
+/** The language until one is chosen: English, while the best of the others has a quarter of the app's texts (a page
+ *  half in English is worse than one all in it). SYSTEM once they are ready: each person then has their own, as in v5. */
+export const DEFAULT_LANGUAGE = "en";
 
 const CONTEXT = "\u0004";   // gettext's own, between a context and its text
 const FORMS = "\u0004plural";   // where a language's file says which of its forms a count takes (scripts/lib/po.mjs)
@@ -85,17 +88,19 @@ const among = (code, have) => {
 };
 
 /**
- * The language to use. `chosen` is the preference: a code, or "system" (or nothing) for the first of `own`, the
- * person's languages in their order (navigator.languages), that is among `have`. English where none is.
+ * The language to use. `chosen` is the preference: a code, or "system" for the first of `own`, the person's languages
+ * in their order (navigator.languages), that is among `have`; nothing chosen is DEFAULT_LANGUAGE. English where none is.
  */
 export function pickLanguage(chosen, have, own = []) {
-  if (chosen && chosen !== SYSTEM) return among(chosen, have) ?? "en";
+  chosen = chosen || DEFAULT_LANGUAGE;
+  if (chosen !== SYSTEM) return among(chosen, have) ?? "en";
   for (const code of own) { const found = among(code, have); if (found) return found; }
   return "en";
 }
 
 const ATTRS = ["title", "aria-label", "placeholder", "data-tip-title"];
-/** Translate what the page marks (data-i18n) under `root`, and say on the document which language it is in. */
+/** Translate what the page marks (data-i18n) under `root`, and say on the document which language it is in. The website's
+ *  own words are English whatever that is, and their elements say so (lang="en": index.html, scripts/build-site.mjs). */
 export function translateDocument(root = document) {
   const doc = root.ownerDocument ?? root;
   if (doc.documentElement) doc.documentElement.lang = current;
