@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 14:31+0000\n"
+"PO-Revision-Date: 2026-12-21 14:34+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -12614,7 +12614,7 @@ msgstr "A.7 Bizet-rytmer"
 
 #: A.07-bizet.md:3
 msgid "Bizet Beats"
-msgstr ""
+msgstr "Bizet-rytmer"
 
 #: A.07-bizet.md:5
 msgid ""
@@ -12623,10 +12623,13 @@ msgid ""
 "al operatic dance piece straight into the 21st century using the awesome power"
 " of code."
 msgstr ""
+"Efter förra månadens korta utflykt till den fantastiska världen där vi "
+"kodade Minecraft med Sonic Pi är det dags för musik igen. I dag ska vi med "
+"kodens mäktiga kraft föra ett klassiskt operadansstycke rakt in i 2000-talet."
 
 #: A.07-bizet.md:10
 msgid "Outrageous and Disruptive"
-msgstr ""
+msgstr "Uppseendeväckande och omvälvande"
 
 #: A.07-bizet.md:12
 msgid ""
@@ -12640,10 +12643,19 @@ msgid ""
 "ic that is also too outrageous and different for most people in our time - liv"
 "e coded music!"
 msgstr ""
+"Låt oss resa tillbaka i tiden till 1875. En tonsättare vid namn Bizet hade "
+"just färdigställt sin senaste opera Carmen. Tyvärr tyckte folk till en "
+"början inte alls om den, precis som många spännande och omvälvande nya "
+"musikverk, eftersom den var för uppseendeväckande och annorlunda. Tragiskt "
+"nog dog Bizet tio år innan operan blev en enorm internationell framgång och "
+"en av de mest berömda och ofta framförda operorna genom tiderna. I sympati "
+"med denna tragedi tar vi ett av huvudtemana ur Carmen och omvandlar det till "
+"en modern musikform som också är alltför uppseendeväckande och annorlunda "
+"för de flesta i vår tid – livskodad musik!"
 
 #: A.07-bizet.md:23
 msgid "Decoding the Habanera"
-msgstr ""
+msgstr "Avkoda habaneran"
 
 #: A.07-bizet.md:25
 msgid ""
@@ -12651,6 +12663,9 @@ msgid ""
 "orial, so let's focus on one of the most famous parts - the bass line to the H"
 "abanera:"
 msgstr ""
+"Att försöka livekoda hela operan vore en väl stor utmaning för den här "
+"handledningen. Låt oss därför fokusera på en av de mest kända delarna – "
+"basgången i habaneran."
 
 #: A.07-bizet.md:29
 msgid ""
@@ -12665,10 +12680,14 @@ msgid ""
 "ode - only it represents instructions to a musician instead of a computer. We "
 "therefore need to figure out a way of decoding it."
 msgstr ""
+"Om du ännu inte har studerat notskrift kan detta se helt oläsligt ut. Men "
+"som programmerare ser vi notskrift som ännu en form av kod – den förmedlar "
+"bara instruktioner till en musiker i stället för en dator. Vi behöver därför "
+"hitta ett sätt att avkoda den."
 
 #: A.07-bizet.md:36
 msgid "Notes"
-msgstr ""
+msgstr "Noter"
 
 #: A.07-bizet.md:38
 msgid ""
@@ -12676,6 +12695,9 @@ msgid ""
 "also have different heights. *The height on the score represents the pitch of "
 "the note.* The higher the note on the score, the higher the pitch of the note."
 msgstr ""
+"Noterna är ordnade från vänster till höger som orden i den här tidskriften, "
+"men de ligger också på olika höjd. *Höjden i notsystemet anger tonens "
+"tonhöjd.* Ju högre upp noten står, desto högre är tonhöjden."
 
 #: A.07-bizet.md:43
 msgid ""
@@ -12685,6 +12707,10 @@ msgid ""
 " score represents a specific note name. Take a look at this handy look up tabl"
 "e:"
 msgstr ""
+"I Sonic Pi vet vi redan hur man ändrar en tons tonhöjd – vi använder "
+"antingen höga eller låga tal, som `play 75` och `play 80`, eller tonnamnen "
+"`play :E` och `play :F`. Som tur är motsvarar varje lodrätt position i "
+"notsystemet ett visst tonnamn. Titta i den här praktiska tabellen:"
 
 #: A.07-bizet.md:49
 msgid "![Notes](../../../etc/doc/images/tutorial/articles/A.07-bizet/notes.png)"
@@ -12692,7 +12718,7 @@ msgstr ""
 
 #: A.07-bizet.md:51
 msgid "Rests"
-msgstr ""
+msgstr "Pauser"
 
 #: A.07-bizet.md:53
 msgid ""
@@ -12703,6 +12729,11 @@ msgid ""
 "` or `null` - the absence of a value. In other words not playing a note is lik"
 "e the absence of a note."
 msgstr ""
+"Noter är en mycket rik och uttrycksfull sorts kod som kan förmedla många "
+"saker. Det är därför knappast förvånande att noter kan ange både vilka toner "
+"som ska spelas och när toner *inte* ska spelas. Inom programmering motsvarar "
+"det ungefär `nil` eller `null` – avsaknaden av ett värde. Att inte spela en "
+"ton motsvarar alltså avsaknaden av en ton."
 
 #: A.07-bizet.md:60
 msgid ""
@@ -12713,10 +12744,15 @@ msgid ""
 "rite `play :rest`, `play nil` or `play false` which are all equivalent ways of"
 " representing rests."
 msgstr ""
+"Tittar du närmare på notbilden ser du en kombination av svarta punkter med "
+"streck som anger toner och krumelurer som anger pauser. Som tur är har Sonic "
+"Pi ett praktiskt sätt att ange en paus, `:r`. Om vi kör `play :r` blir det "
+"faktiskt tyst! Vi kan också skriva `play :rest`, `play nil` eller `play "
+"false`, som alla anger pauser."
 
 #: A.07-bizet.md:67
 msgid "Rhythm"
-msgstr ""
+msgstr "Rytm"
 
 #: A.07-bizet.md:69
 msgid ""
@@ -12727,6 +12763,12 @@ msgid ""
 "which means they last for an 8th of a beat. The rest has two squiggly beams wh"
 "ich means it also represents a 16th of the beat."
 msgstr ""
+"Till sist återstår en sak att lära sig avkoda i notskriften – tonernas "
+"längd. I originalet ser du att noterna binds samman av tjocka streck som "
+"kallas balkar. Den andra noten har två sådana balkar, vilket betyder att den "
+"varar en sextondels slag. De övriga noterna har en balk och varar en "
+"åttondels slag. Pausen har två krumeluriga streck och motsvarar alltså också "
+"en sextondels slag."
 
 #: A.07-bizet.md:77
 msgid ""
@@ -12735,6 +12777,10 @@ msgid ""
 "s. For example, when we re-write our notation purely in 16ths you can see that"
 " our notation just turns into a nice sequence of notes and rests."
 msgstr ""
+"När vi försöker avkoda och utforska något nytt är ett praktiskt knep att "
+"göra allt så likformigt som möjligt för att upptäcka samband eller mönster. "
+"Om vi exempelvis skriver om noterna enbart i sextondelar ser du att "
+"notbilden blir en tydlig följd av toner och pauser."
 
 #: A.07-bizet.md:83
 msgid ""
@@ -12744,22 +12790,26 @@ msgstr ""
 
 #: A.07-bizet.md:85
 msgid "Re-coding the Habanera"
-msgstr ""
+msgstr "Koda om habaneran"
 
 #: A.07-bizet.md:87
 msgid ""
 "We're now in a position to start translating this bass line to Sonic Pi. Let's"
 " encode these notes and rests in a ring:"
 msgstr ""
+"Nu kan vi börja översätta basgången till Sonic Pi. Låt oss koda tonerna och "
+"pauserna i en ring:"
 
 #: A.07-bizet.md:90
 #, no-wrap
 msgid "(ring :d, :r, :r, :a, :f5, :r, :a, :r)"
-msgstr ""
+msgstr "(ring :d, :r, :r, :a, :f5, :r, :a, :r)"
 
 #: A.07-bizet.md:94
 msgid "Let's see what this sounds like. Throw it in a live loop and tick through it:"
 msgstr ""
+"Låt oss höra hur det låter. Lägg det i en live-loop och gå igenom den med "
+"tick:"
 
 #: A.07-bizet.md:97
 #, no-wrap
@@ -12769,16 +12819,23 @@ msgid ""
 "  sleep 0.25\n"
 "end"
 msgstr ""
+"live_loop :habanera do\n"
+"  play (ring :d, :r, :r, :a, :f5, :r, :a, :r).tick\n"
+"  sleep 0.25\n"
+"end"
 
 #: A.07-bizet.md:104
 msgid ""
 "Fabulous, that instantly recognisable riff springs to life through your speake"
 "rs. It took a lot of effort to get here, but it was worth it - high five!"
 msgstr ""
+"Fantastiskt, det omedelbart igenkännliga riffet får liv i högtalarna. Det "
+"krävdes en hel del arbete att komma hit, men det var värt det – ge dig själv "
+"en high five!"
 
 #: A.07-bizet.md:108
 msgid "Moody Synths"
-msgstr ""
+msgstr "Stämningsfulla syntar"
 
 #: A.07-bizet.md:110
 msgid ""
@@ -12787,6 +12844,9 @@ msgid ""
 "d. Let's try it with the starting note `:d` passed through a slicer and reverb"
 ":"
 msgstr ""
+"Nu när vi har basgången kan vi återskapa en del av stämningen i operascenen. "
+"En synt att prova är `:blade`, ett stämningsfullt syntleadsound i 80-"
+"talsstil. Vi testar med starttonen `:d` genom en slicer och efterklang:"
 
 #: A.07-bizet.md:115
 #, no-wrap
@@ -12806,6 +12866,20 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"live_loop :habanera do\n"
+"  use_synth :fm\n"
+"  use_transpose -12\n"
+"  play (ring :d, :r, :r, :a, :f5, :r, :a, :r).tick\n"
+"  sleep 0.25\n"
+"end\n"
+"with_fx :reverb do\n"
+"  live_loop :space_light do\n"
+"    with_fx :slicer, phase: 0.25 do\n"
+"      synth :blade, note: :d, release: 8, cutoff: 100, amp: 2\n"
+"    end\n"
+"    sleep 8\n"
+"  end\n"
+"end"
 
 #: A.07-bizet.md:133
 msgid ""
@@ -12814,6 +12888,10 @@ msgid ""
 "n again. Also, try different values for the slicer's `phase:` opt such as `0.5"
 "`, `0.75` and `1`."
 msgstr ""
+"Prova nu de andra tonerna i basgången, `:a` och `:f5`. Kom ihåg att du inte "
+"behöver stoppa uppspelningen. Ändra bara koden medan musiken spelas och kör "
+"igen. Prova också olika värden för slicerns `phase:`, som `0.5`, `0.75` och "
+"`1`."
 
 #: A.07-bizet.md:140
 msgid ""
@@ -12824,6 +12902,12 @@ msgid ""
 "nd hit run again - how marvellous is that! Now, start mashing it around yourse"
 "lf and have fun."
 msgstr ""
+"Till sist kombinerar vi alla idéer hittills till en ny remix av habaneran. "
+"Du kanske märker att jag har lagt in en annan del av basgången som "
+"kommentar. När du har skrivit in allt i en ny buffert trycker du på Kör för "
+"att höra stycket. Ta nu bort kommentartecknet `#` på andra raden *utan att "
+"stoppa* och kör igen – visst är det fantastiskt! Börja sedan ändra själv och "
+"ha kul."
 
 #: A.07-bizet.md:147
 #, no-wrap
@@ -12863,11 +12947,11 @@ msgstr ""
 
 #: A.08-minecraft-vj.md:1
 msgid "A.8 Become a Minecraft VJ"
-msgstr ""
+msgstr "A.8 Bli Minecraft-VJ"
 
 #: A.08-minecraft-vj.md:3
 msgid "Become a Minecraft VJ"
-msgstr ""
+msgstr "Bli Minecraft-VJ"
 
 #: A.08-minecraft-vj.md:5
 msgid ""
