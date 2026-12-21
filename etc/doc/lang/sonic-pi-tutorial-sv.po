@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 13:51+0000\n"
+"PO-Revision-Date: 2026-12-21 13:52+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -6323,11 +6323,11 @@ msgstr "Du har tur. I det här avsnittet visar vi precis hur du gör."
 
 #: 07.1-Controlling-Running-Synths.md:1
 msgid "7.1 Controlling Running Synths"
-msgstr ""
+msgstr "7.1 Styra syntar som spelar"
 
 #: 07.1-Controlling-Running-Synths.md:3
 msgid "Controlling Running Synths"
-msgstr ""
+msgstr "Styra syntar som spelar"
 
 #: 07.1-Controlling-Running-Synths.md:5
 msgid ""
@@ -6335,11 +6335,14 @@ msgid ""
 "er, Sonic Pi gives us the ability to manipulate and control currently running "
 "sounds. We do this by using a variable to capture a reference to a synth:"
 msgstr ""
+"Hittills har vi bara startat nya ljud och effekter. Men i Sonic Pi kan du "
+"också bearbeta och styra ljud som redan spelas. Det gör vi genom att spara "
+"en referens till en synt i en variabel:"
 
 #: 07.1-Controlling-Running-Synths.md:10
 #, no-wrap
 msgid "s = play 60, release: 5"
-msgstr ""
+msgstr "s = play 60, release: 5"
 
 #: 07.1-Controlling-Running-Synths.md:14
 msgid ""
@@ -6347,10 +6350,13 @@ msgid ""
 " 60. Note that this is *run-local* - you can't access it from other runs like "
 "functions."
 msgstr ""
+"Här har vi en körningslokal variabel `s` som representerar synten som spelar "
+"tonen 60. Observera att den är *lokal för körningen*. Du kan inte komma åt "
+"den från andra körningar, till exempel funktioner."
 
 #: 07.1-Controlling-Running-Synths.md:18
 msgid "Once we have `s`, we can start controlling it via the `control` function:"
-msgstr ""
+msgstr "När vi har `s` kan vi börja styra synten med funktionen `control`:"
 
 #: 07.1-Controlling-Running-Synths.md:21 07.3-Sliding-Parameters.md:13
 #, no-wrap
@@ -6363,6 +6369,13 @@ msgid ""
 "sleep 3\n"
 "control s, note: 72"
 msgstr ""
+"s = play 60, release: 5\n"
+"sleep 0.5\n"
+"control s, note: 65\n"
+"sleep 0.5\n"
+"control s, note: 67\n"
+"sleep 3\n"
+"control s, note: 72"
 
 #: 07.1-Controlling-Running-Synths.md:31
 msgid ""
@@ -6370,16 +6383,20 @@ msgid ""
 "re just triggering one synth and then change the pitch 3 times afterwards, whi"
 "le it's playing."
 msgstr ""
+"Lägg märke till att vi inte startar fyra olika syntar här. Vi startar bara "
+"en synt och ändrar sedan tonhöjden tre gånger medan den spelar."
 
 #: 07.1-Controlling-Running-Synths.md:35
 msgid ""
 "We can pass any of the standard opts to `control`, so you can control things l"
 "ike `amp:`, `cutoff:` or `pan:`."
 msgstr ""
+"Vi kan skicka med alla vanliga tillval till `control`, så du kan styra till "
+"exempel `amp:`, `cutoff:` eller `pan:`."
 
 #: 07.1-Controlling-Running-Synths.md:38
 msgid "Non-controllable Options"
-msgstr ""
+msgstr "Tillval som inte kan styras"
 
 #: 07.1-Controlling-Running-Synths.md:40
 msgid ""
@@ -6389,20 +6406,25 @@ msgid ""
 "ation says *Can not be changed once set*, you know it's not possible to contro"
 "l the opt after the synth has started."
 msgstr ""
+"Vissa tillval går inte att styra när synten väl har startat. Det gäller alla "
+"parametrar för ADSR-kurvan. I hjälpsystemets dokumentation kan du se vilka "
+"tillval som går att styra. Om det står *Can not be changed once set* kan du "
+"inte ändra tillvalet efter att synten har startat."
 
 #: 07.2-Controlling-FX.md:1
 msgid "7.2 Controlling FX"
-msgstr ""
+msgstr "7.2 Styra effekter"
 
 #: 07.2-Controlling-FX.md:3
 msgid "Controlling FX"
-msgstr ""
+msgstr "Styra effekter"
 
 #: 07.2-Controlling-FX.md:5
 msgid ""
 "It is also possible to control FX, although this is achieved in a slightly dif"
 "ferent way:"
 msgstr ""
+"Det går också att styra effekter, men det görs på ett lite annorlunda sätt:"
 
 #: 07.2-Controlling-FX.md:8
 #, no-wrap
@@ -6418,6 +6440,16 @@ msgid ""
 "  play 62\n"
 "end"
 msgstr ""
+"with_fx :reverb do |r|\n"
+"  play 50\n"
+"  sleep 0.5\n"
+"  control r, mix: 0.7\n"
+"  play 55\n"
+"  sleep 1\n"
+"  control r, mix: 0.9\n"
+"  sleep 1\n"
+"  play 62\n"
+"end"
 
 #: 07.2-Controlling-FX.md:21
 msgid ""
@@ -6426,18 +6458,22 @@ msgid ""
 "ich we then reference from the containing do/end block. This behaviour is iden"
 "tical to using parameterised functions."
 msgstr ""
+"I stället för en variabel använder vi parametrarna mellan lodstrecken i do/"
+"end-blocket. Mellan `|`-strecken anger vi ett unikt namn för den pågående "
+"effekten och använder sedan namnet inuti do/end-blocket. Det fungerar precis "
+"som med funktioner som tar parametrar."
 
 #: 07.2-Controlling-FX.md:26
 msgid "Now go and control some synths and FX!"
-msgstr ""
+msgstr "Prova nu att styra några syntar och effekter!"
 
 #: 07.3-Sliding-Parameters.md:1
 msgid "7.3 Sliding Options"
-msgstr ""
+msgstr "7.3 Glidande tillval"
 
 #: 07.3-Sliding-Parameters.md:3
 msgid "Sliding Opts"
-msgstr ""
+msgstr "Glidande tillval"
 
 #: 07.3-Sliding-Parameters.md:5
 msgid ""
@@ -6447,10 +6483,14 @@ msgid ""
 "pecial opts that only work when you control synths as introduced in the previo"
 "us section."
 msgstr ""
+"När du utforskade syntarnas och effekternas tillval kanske du lade märke "
+"till flera som slutar på `_slide`. Du kanske till och med provade dem utan "
+"att märka någon effekt. Det beror på att de är särskilda tillval som bara "
+"fungerar när du styr syntar, som vi såg i föregående avsnitt."
 
 #: 07.3-Sliding-Parameters.md:11
 msgid "Consider the following example:"
-msgstr ""
+msgstr "Titta på följande exempel:"
 
 #: 07.3-Sliding-Parameters.md:23
 msgid ""
@@ -6459,6 +6499,10 @@ msgid ""
 "ing the `note:` parameter, to add slide, we need to set the `note_slide` param"
 "eter of the synth:"
 msgstr ""
+"Här hör du hur syntens tonhöjd ändras omedelbart vid varje anrop till "
+"`control`. Men vi kanske vill att tonhöjden ska glida mellan ändringarna. "
+"Eftersom vi styr parametern `note:` behöver vi ställa in syntens parameter "
+"`note_slide` för att lägga till ett glid."
 
 #: 07.3-Sliding-Parameters.md:28
 #, no-wrap
@@ -6471,6 +6515,13 @@ msgid ""
 "sleep 3\n"
 "control s, note: 72"
 msgstr ""
+"s = play 60, release: 5, note_slide: 1\n"
+"sleep 0.5\n"
+"control s, note: 65\n"
+"sleep 0.5\n"
+"control s, note: 67\n"
+"sleep 3\n"
+"control s, note: 72"
 
 #: 07.3-Sliding-Parameters.md:38
 msgid ""
@@ -6478,16 +6529,21 @@ msgid ""
 "doesn't it? You can speed up the slide by using a shorter time such as `note_s"
 "lide: 0.2` or slow it down by using a longer slide time."
 msgstr ""
+"Nu hör vi hur tonerna glider mellan anropen till `control`. Det låter fint, "
+"eller hur? Du kan få glidet att gå snabbare med en kortare tid, till exempel "
+"`note_slide: 0.2`, eller långsammare med en längre tid."
 
 #: 07.3-Sliding-Parameters.md:43
 msgid ""
 "Every parameter that can be controlled has a corresponding `_slide` parameter "
 "for you to play with."
 msgstr ""
+"Varje parameter som går att styra har en motsvarande `_slide`-parameter att "
+"experimentera med."
 
 #: 07.3-Sliding-Parameters.md:46
 msgid "Sliding is sticky"
-msgstr ""
+msgstr "Glidningen ligger kvar"
 
 #: 07.3-Sliding-Parameters.md:48
 msgid ""
@@ -6495,6 +6551,10 @@ msgid ""
 " and used every time you slide the corresponding parameter. To stop sliding yo"
 "u must set the `_slide` value to 0 before the next `control` call."
 msgstr ""
+"När du har ställt in en `_slide`-parameter på en synt som spelar sparas "
+"värdet och används varje gång du ändrar motsvarande parameter med ett glid. "
+"För att stoppa glidningen måste du sätta `_slide` till 0 före nästa anrop "
+"till `control`."
 
 #: 07.3-Sliding-Parameters.md:53
 msgid "Sliding FX Opts"
