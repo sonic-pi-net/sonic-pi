@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 13:44+0000\n"
+"PO-Revision-Date: 2026-12-21 13:45+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -4996,6 +4996,9 @@ msgid ""
 "ded by vertical goalposts `|` and separated by commas `,`. You may use any wor"
 "ds you want for the parameter names."
 msgstr ""
+"Parametrarna ska stå efter `do` i blocket `define` do/end, mellan lodräta "
+"streck `|` och åtskilda med kommatecken `,`. Du kan välja vilka ord du vill "
+"som parameternamn."
 
 #: 05.5-Functions.md:99
 msgid ""
@@ -5008,10 +5011,18 @@ msgid ""
 "to `play 80`. When I call it again with `my_player 90`, `n` is now replaced wi"
 "th 90, so `play n` turns into `play 90`."
 msgstr ""
+"Det magiska händer inuti blocket `define` do/end. Du kan använda "
+"parameternamnen som om de vore faktiska värden. I det här exemplet spelar "
+"jag tonen `n`. Tänk på parametrarna som ett slags löfte om att de ersätts "
+"med faktiska värden när koden körs. Det gör du genom att skicka ett värde "
+"till funktionen när du anropar den. Med `my_player 80` spelar jag tonen 80. "
+"Inuti funktionsdefinitionen ersätts nu `n` med 80, så att `play n` blir "
+"`play 80`. När jag anropar den igen med `my_player 90` ersätts `n` med 90 "
+"och `play n` blir `play 90`."
 
 #: 05.5-Functions.md:109
 msgid "Let's see a more interesting example:"
-msgstr ""
+msgstr "Vi tittar på ett intressantare exempel:"
 
 #: 05.5-Functions.md:111
 #, no-wrap
@@ -5029,26 +5040,42 @@ msgid ""
 "sleep 0.5\n"
 "chord_player :e3, 3"
 msgstr ""
+"define :chord_player do |root, repeats| \n"
+"  repeats.times do\n"
+"    play chord(root, :minor), release: 0.3\n"
+"    sleep 0.5\n"
+"  end\n"
+"end\n"
+"chord_player :e3, 2\n"
+"sleep 0.5\n"
+"chord_player :a3, 3\n"
+"chord_player :g3, 4\n"
+"sleep 0.5\n"
+"chord_player :e3, 3"
 
 #: 05.5-Functions.md:127
 msgid ""
 "Here I used `repeats` as if it was a number in the line `repeats.times do`. I "
 "also used `root` as if it was a note name in my call to `play`."
 msgstr ""
+"Här använde jag `repeats` som ett tal på raden `repeats.times do`. Jag "
+"använde också `root` som ett tonnamn i anropet till `play`."
 
 #: 05.5-Functions.md:130
 msgid ""
 "See how we're able to write something very expressive and easy to read by movi"
 "ng a lot of our logic into a function!"
 msgstr ""
+"Ser du hur uttrycksfull och lättläst koden blir när vi flyttar en stor del "
+"av logiken till en funktion?"
 
 #: 05.6-Variables.md:1
 msgid "5.6 Variables"
-msgstr ""
+msgstr "5.6 Variabler"
 
 #: 05.6-Variables.md:3
 msgid "Variables"
-msgstr ""
+msgstr "Variabler"
 
 #: 05.6-Variables.md:5
 msgid ""
@@ -5056,11 +5083,14 @@ msgid ""
 "s this very easy: you write the name you wish to use, an equal sign (`=`), the"
 "n the thing you want to remember:"
 msgstr ""
+"Det är användbart att ge saker namn i koden. Sonic Pi gör det enkelt. Skriv "
+"namnet du vill använda, ett likhetstecken (`=`) och sedan det du vill komma "
+"ihåg:"
 
 #: 05.6-Variables.md:9
 #, no-wrap
 msgid "sample_name = :loop_amen"
-msgstr ""
+msgstr "sample_name = :loop_amen"
 
 #: 05.6-Variables.md:13
 msgid ""
@@ -5068,6 +5098,9 @@ msgid ""
 ". We can now use `sample_name` everywhere we might have used `:loop_amen`. For"
 " example:"
 msgstr ""
+"Här har vi sparat symbolen `:loop_amen` i variabeln `sample_name`. Nu kan vi "
+"använda `sample_name` överallt där vi annars skulle ha använt `:loop_amen`. "
+"Till exempel:"
 
 #: 05.6-Variables.md:17
 #, no-wrap
@@ -5075,16 +5108,20 @@ msgid ""
 "sample_name = :loop_amen\n"
 "sample sample_name"
 msgstr ""
+"sample_name = :loop_amen\n"
+"sample sample_name"
 
 #: 05.6-Variables.md:22
 msgid ""
 "There are three main reasons for using variables in Sonic Pi: communicating me"
 "aning, managing repetition and capturing the results of things."
 msgstr ""
+"Det finns tre huvudsakliga skäl att använda variabler i Sonic Pi. De hjälper "
+"oss att förmedla vad koden betyder, hantera upprepningar och spara resultat."
 
 #: 05.6-Variables.md:26
 msgid "Communicating Meaning"
-msgstr ""
+msgstr "Förmedla betydelse"
 
 #: 05.6-Variables.md:28
 msgid ""
@@ -5096,6 +5133,12 @@ msgid ""
 "hough it might seem obvious to you now - it might not be so obvious to others "
 "or even your future self!"
 msgstr ""
+"När du skriver kod är det lätt att tänka att du bara talar om för datorn vad "
+"den ska göra och att allt är bra så länge den förstår. Men kom ihåg att även "
+"andra kan läsa koden och försöka förstå vad som händer. Du kommer troligen "
+"också att läsa din egen kod i framtiden och försöka förstå den. Det som "
+"verkar självklart nu kanske är svårt att förstå för andra eller för dig "
+"själv längre fram!"
 
 #: 05.6-Variables.md:36
 msgid ""
@@ -5103,17 +5146,22 @@ msgid ""
 " (as we saw in a previous section). Another is to use meaningful variable name"
 "s. Look at this code:"
 msgstr ""
+"Ett sätt att hjälpa andra förstå koden är att skriva kommentarer, som vi såg "
+"i ett tidigare avsnitt. Ett annat är att använda beskrivande variabelnamn. "
+"Titta på den här koden:"
 
 #: 05.6-Variables.md:40
 #, no-wrap
 msgid "sleep 1.7533"
-msgstr ""
+msgstr "sleep 1.7533"
 
 #: 05.6-Variables.md:44
 msgid ""
 "Why does it use the number `1.7533`? Where did this number come from? What doe"
 "s it mean? However, look at this code:"
 msgstr ""
+"Varför används talet `1.7533`? Varifrån kommer det? Vad betyder det? Titta "
+"nu på den här koden:"
 
 #: 05.6-Variables.md:47
 #, no-wrap
@@ -5121,31 +5169,39 @@ msgid ""
 "loop_amen_duration = 1.7533\n"
 "sleep loop_amen_duration"
 msgstr ""
+"loop_amen_duration = 1.7533\n"
+"sleep loop_amen_duration"
 
 #: 05.6-Variables.md:52
 msgid ""
 "Now, it's much clearer what `1.7533` means: it's the duration of the sample `:"
 "loop_amen`! Of course, you might say why not simply write:"
 msgstr ""
+"Nu är det mycket tydligare vad `1.7533` betyder. Det är längden på "
+"samplingen `:loop_amen`! Du kanske förstås undrar varför vi inte bara "
+"skriver:"
 
 #: 05.6-Variables.md:55
 #, no-wrap
 msgid "sleep sample_duration(:loop_amen)"
-msgstr ""
+msgstr "sleep sample_duration(:loop_amen)"
 
 #: 05.6-Variables.md:59
 msgid "Which, of course, is a very nice way of communicating the intent of the code."
 msgstr ""
+"Det är förstås ett mycket bra sätt att visa vad koden är tänkt att göra."
 
 #: 05.6-Variables.md:62
 msgid "Managing Repetition"
-msgstr ""
+msgstr "Hantera upprepningar"
 
 #: 05.6-Variables.md:64
 msgid ""
 "Often you see a lot of repetition in your code and when you want to change thi"
 "ngs, you have to change it in a lot of places. Take a look at this code:"
 msgstr ""
+"Ofta ser du många upprepningar i koden. När du vill ändra något måste du då "
+"ändra på många ställen. Titta på den här koden:"
 
 #: 05.6-Variables.md:68
 #, no-wrap
@@ -5157,6 +5213,12 @@ msgid ""
 "sample :loop_amen\n"
 "sleep sample_duration(:loop_amen)"
 msgstr ""
+"sample :loop_amen\n"
+"sleep sample_duration(:loop_amen)\n"
+"sample :loop_amen, rate: 0.5\n"
+"sleep sample_duration(:loop_amen, rate: 0.5)\n"
+"sample :loop_amen\n"
+"sleep sample_duration(:loop_amen)"
 
 #: 05.6-Variables.md:77
 msgid ""
@@ -5166,10 +5228,15 @@ msgid ""
 "you have lots of time - but what if you're performing on stage? Sometimes you "
 "don't have the luxury of time - especially if you want to keep people dancing."
 msgstr ""
+"Vi gör mycket med `:loop_amen`! Tänk om vi vill höra hur det låter med en "
+"annan loopsampling, till exempel `:loop_garzul`? Då måste vi hitta och "
+"ersätta alla `:loop_amen` med `:loop_garzul`. Det går bra om du har gott om "
+"tid, men tänk om du uppträder på scen? Ibland har du inte tid att vänta, "
+"särskilt om du vill hålla folk dansande."
 
 #: 05.6-Variables.md:84
 msgid "What if you'd written your code like this:"
-msgstr ""
+msgstr "Tänk om du hade skrivit koden så här:"
 
 #: 05.6-Variables.md:86
 #, no-wrap
@@ -5182,6 +5249,13 @@ msgid ""
 "sample sample_name\n"
 "sleep sample_duration(sample_name)"
 msgstr ""
+"sample_name = :loop_amen\n"
+"sample sample_name\n"
+"sleep sample_duration(sample_name)\n"
+"sample sample_name, rate: 0.5\n"
+"sleep sample_duration(sample_name, rate: 0.5)\n"
+"sample sample_name\n"
+"sleep sample_duration(sample_name)"
 
 #: 05.6-Variables.md:96
 msgid ""
@@ -5189,25 +5263,32 @@ msgid ""
 "y to just change one line `sample_name = :loop_amen` to `sample_name = :loop_g"
 "arzul` and we change it in many places through the magic of variables."
 msgstr ""
+"Det gör precis samma sak som tidigare. Prova själv. Nu kan vi också ändra en "
+"enda rad, från `sample_name = :loop_amen` till `sample_name = :loop_garzul`, "
+"och med variabelns hjälp ändras det på många ställen."
 
 #: 05.6-Variables.md:101
 msgid "Capturing Results"
-msgstr ""
+msgstr "Spara resultat"
 
 #: 05.6-Variables.md:103
 msgid ""
 "Finally, a good motivation for using variables is to capture the results of th"
 "ings. For example, you may wish to do things with the duration of a sample:"
 msgstr ""
+"Ett bra skäl att använda variabler är att spara resultat. Du kanske vill "
+"göra något med längden på en sampling:"
 
 #: 05.6-Variables.md:107
 #, no-wrap
 msgid "sd = sample_duration(:loop_amen)"
-msgstr ""
+msgstr "sd = sample_duration(:loop_amen)"
 
 #: 05.6-Variables.md:111
 msgid "We can now use `sd` anywhere we need the duration of the `:loop_amen` sample."
 msgstr ""
+"Nu kan vi använda `sd` överallt där vi behöver längden på samplingen "
+"`:loop_amen`."
 
 #: 05.6-Variables.md:114
 msgid ""
