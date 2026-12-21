@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 14:40+0000\n"
+"PO-Revision-Date: 2026-12-21 14:43+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -11605,7 +11605,7 @@ msgstr ""
 "Oavsett om det är det kusliga svävandet hos mullrande oscillatorer eller det "
 "feta anslaget från ostämda sågvågor som skär igenom mixen spelar solosynthen "
 "en viktig roll i alla elektroniska låtar. I förra månadens avsnitt lärde vi "
-"oss koda våra rytmer. Nu ska vi koda de tre grunddelarna i ett syntiff, "
+"oss koda våra rytmer. Nu ska vi koda de tre grunddelarna i ett syntriff, "
 "klangfärgen, melodin och rytmen."
 
 #: A.04-synth-riffs.md:12
@@ -11627,9 +11627,9 @@ msgid ""
 "erent synths for a dramatic change and setting the various synth opts for more"
 " subtle modifications. We can also use FX, but that's for another tutorial..."
 msgstr ""
-"En viktig del av alla syntiff är att ändra och leka med ljudens klangfärg. I "
-"Sonic Pi kan vi styra klangfärgen på två sätt. Vi kan välja olika syntar för "
-"en stor förändring eller ställa in syntarnas olika tillval för finare "
+"En viktig del av alla syntriff är att ändra och leka med ljudens klangfärg. "
+"I Sonic Pi kan vi styra klangfärgen på två sätt. Vi kan välja olika syntar "
+"för en stor förändring eller ställa in syntarnas olika tillval för finare "
 "ändringar. Vi kan också använda effekter, men det får bli en annan "
 "handledning …"
 
@@ -13524,12 +13524,19 @@ msgid ""
 "  sleep 0.125\n"
 "end"
 msgstr ""
+"use_random_seed 0\n"
+"3.times do\n"
+"  play rrand_i(50, 95)\n"
+"  sleep 0.125\n"
+"end"
 
 #: A.09-randomisation.md:102
 msgid ""
 "Great, we get the first three notes of our random melody above: `84`, `83` and"
 " `71`. However, we can now change the seed to something else. How about this:"
 msgstr ""
+"Bra, vi får de tre första tonerna i vår slumpmelodi ovan, `84`, `83` och "
+"`71`. Nu kan vi ändra fröet till något annat. Vad sägs om det här?"
 
 #: A.09-randomisation.md:106
 #, no-wrap
@@ -13540,6 +13547,11 @@ msgid ""
 "  sleep 0.125\n"
 "end"
 msgstr ""
+"use_random_seed 1\n"
+"3.times do\n"
+"  play rrand_i(50, 95)\n"
+"  sleep 0.125\n"
+"end"
 
 #: A.09-randomisation.md:114
 msgid ""
@@ -13547,6 +13559,8 @@ msgid ""
 "numbers here are the same as the last two numbers before - this isn't a coinci"
 "dence."
 msgstr ""
+"Intressant, vi får `83`, `71` och `61`. Du kanske märker att de två första "
+"talen är desamma som de två sista förut – det är ingen tillfällighet."
 
 #: A.09-randomisation.md:118
 msgid ""
@@ -13557,6 +13571,11 @@ msgid ""
 "that it's precisely this ability to jump around the random stream which gives "
 "us huge power when making music."
 msgstr ""
+"Kom ihåg att slumpströmmen bara är en jättelik lista med ”förutslagna” "
+"värden. Med ett slumptalsfrö hoppar vi helt enkelt till en punkt i listan. "
+"Tänk dig en enorm kortlek som redan är blandad. Att använda ett frö är som "
+"att kupera kortleken på ett visst ställe. Det är just förmågan att hoppa "
+"runt i slumpströmmen som ger oss så stora möjligheter när vi skapar musik."
 
 #: A.09-randomisation.md:126
 msgid ""
@@ -13564,6 +13583,9 @@ msgid ""
 "r, but let's also throw in a live loop so we can experiment live whilst it's p"
 "laying:"
 msgstr ""
+"Vi återvänder till vår slumpmelodi med 8 toner med den nya möjligheten att "
+"återställa strömmen. Vi lägger också till en liveloop så att vi kan "
+"experimentera medan den spelas:"
 
 #: A.09-randomisation.md:130
 #, no-wrap
@@ -13576,6 +13598,13 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"live_loop :random_riff do    \n"
+"  use_random_seed 0\n"
+"  8.times do\n"
+"    play rrand_i(50, 95), release: 0.1\n"
+"    sleep 0.125\n"
+"  end\n"
+"end"
 
 #: A.09-randomisation.md:140
 msgid ""
@@ -13583,6 +13612,9 @@ msgid ""
 "se. Try `100`, what about `999`. Try your own values, experiment and play arou"
 "nd - see which seed generates the riff you like best."
 msgstr ""
+"Medan det fortfarande spelas ändrar du nu frövärdet från `0` till något "
+"annat. Prova `100` eller varför inte `999`? Testa egna värden och lek dig "
+"fram – se vilket frö som ger riffet du gillar bäst."
 
 #: A.09-randomisation.md:147
 msgid ""
@@ -13596,6 +13628,15 @@ msgid ""
 " close look at some of these applications, but for now let me leave you with a"
 " short example."
 msgstr ""
+"Den här månadens handledning blev en ganska teknisk djupdykning i hur "
+"slumpfunktionerna i Sonic Pi fungerar. Förhoppningsvis har du fått en "
+"inblick i hur de fungerar och hur du kan använda slumpgenerering på ett "
+"tillförlitligt sätt för att skapa upprepningsbara mönster i musiken. Det är "
+"viktigt att understryka att du kan använda upprepningsbar slumpgenerering "
+"*var du vill*. Du kan till exempel variera tonernas amplitud, rytmens "
+"timing, mängden efterklang, den aktuella synten, mixningen av en effekt och "
+"mycket mer. Framöver ska vi titta närmare på några av dessa tillämpningar, "
+"men tills dess får du ett kort exempel."
 
 #: A.09-randomisation.md:157
 msgid ""
@@ -13606,6 +13647,12 @@ msgid ""
 " seeds you like, put on a live coded performance for your friends by simply sw"
 "itching between your favourite seeds to create a full piece."
 msgstr ""
+"Skriv in följande i en ledig buffert, tryck på Kör och börja sedan ändra "
+"fröna. Tryck på Kör igen medan det fortfarande spelas och utforska de olika "
+"ljud, rytmer och melodier du kan skapa. När du hittar något bra kan du komma "
+"ihåg fröets nummer så att du kan återvända till det. När du till sist har "
+"hittat några frön du gillar kan du livekoda ett framträdande för dina vänner "
+"genom att växla mellan favoriterna och skapa ett helt stycke."
 
 #: A.09-randomisation.md:165
 #, no-wrap
@@ -13631,14 +13678,34 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"live_loop :random_riff do\n"
+"  use_random_seed 10300\n"
+"  use_synth :prophet\n"
+"  s = [0.125, 0.25, 0.5].choose\n"
+"  8.times do\n"
+"    r = [0.125, 0.25, 1, 2].choose\n"
+"    n = (scale :e3, :minor).choose\n"
+"    co = rrand(30, 100)\n"
+"    play n, release: r, cutoff: co\n"
+"    sleep s\n"
+"  end\n"
+"end\n"
+"live_loop :drums do\n"
+"  use_random_seed 2001\n"
+"  16.times do\n"
+"    r = rrand(0.5, 10)\n"
+"    sample :drum_bass_hard, rate: r, amp: rand\n"
+"    sleep 0.125\n"
+"  end\n"
+"end"
 
 #: A.10-controlling-your-sound.md:1
 msgid "A.10 Control"
-msgstr ""
+msgstr "A.10 Styrning"
 
 #: A.10-controlling-your-sound.md:3
 msgid "Controlling Your Sound"
-msgstr ""
+msgstr "Styr ditt ljud"
 
 #: A.10-controlling-your-sound.md:5
 msgid ""
@@ -13653,21 +13720,32 @@ msgid ""
 "rong! Today you're going to learn something very powerful - how to control run"
 "ning synths."
 msgstr ""
+"Hittills i serien har vi ägnat oss åt att starta ljud. Vi har upptäckt att "
+"vi kan starta de många syntarna i Sonic Pi med `play` eller `synth` och hur "
+"vi spelar upp förinspelade samplingar med `sample`. Vi har också sett hur vi "
+"kan lägga studioeffekter som efterklang och distorsion runt ljuden med "
+"kommandot `with_fx`. Kombinerar vi det med Sonic Pis otroligt exakta "
+"tidssystem kan vi skapa en mängd ljud, rytmer och riff. Men när du väl har "
+"valt ett ljuds inställningar och startat det kan du väl inte ändra det medan "
+"det spelas? Jo! I dag ska du lära dig något kraftfullt – att styra syntar "
+"som redan spelar."
 
 #: A.10-controlling-your-sound.md:17
 msgid "A Basic Sound"
-msgstr ""
+msgstr "Ett grundläggande ljud"
 
 #: A.10-controlling-your-sound.md:19
 msgid ""
 "Let's create a nice simple sound. Fire up Sonic Pi and in a fresh buffer type "
 "the following:"
 msgstr ""
+"Vi skapar ett enkelt, fint ljud. Starta Sonic Pi och skriv följande i en ny "
+"buffert:"
 
 #: A.10-controlling-your-sound.md:22
 #, no-wrap
 msgid "synth :prophet, note: :e1, release: 8, cutoff: 100"
-msgstr ""
+msgstr "synth :prophet, note: :e1, release: 8, cutoff: 100"
 
 #: A.10-controlling-your-sound.md:26
 msgid ""
@@ -13675,10 +13753,13 @@ msgid ""
 ". Go ahead, press it again a few times to get a feel for it. OK, done? Let's s"
 "tart controlling it!"
 msgstr ""
+"Tryck nu på Kör längst upp till vänster för att höra ett härligt mullrande "
+"syntljud. Tryck gärna några gånger till för att känna efter hur det låter. "
+"Klart? Då börjar vi styra det!"
 
 #: A.10-controlling-your-sound.md:30
 msgid "Synth Nodes"
-msgstr ""
+msgstr "Syntnoder"
 
 #: A.10-controlling-your-sound.md:32
 msgid ""
@@ -13688,6 +13769,11 @@ msgid ""
 "ntrol** it at a later point in time. For example, let's change the value of th"
 "e `cutoff:` opt after 1 beat:"
 msgstr ""
+"En mindre känd egenskap hos Sonic Pi är att funktionerna `play`, `synth` och "
+"`sample` returnerar något som kallas `SynthNode` och som motsvarar ett ljud "
+"som spelas. Du kan spara en sådan `SynthNode` i en vanlig variabel och sedan "
+"**styra** den vid ett senare tillfälle. Vi kan till exempel ändra värdet på "
+"tillvalet `cutoff:` efter ett slag:"
 
 #: A.10-controlling-your-sound.md:38
 #, no-wrap
@@ -13696,10 +13782,13 @@ msgid ""
 "sleep 1\n"
 "control sn, cutoff: 130"
 msgstr ""
+"sn = synth :prophet, note: :e1, release: 8, cutoff: 100\n"
+"sleep 1\n"
+"control sn, cutoff: 130"
 
 #: A.10-controlling-your-sound.md:44
 msgid "Let's look at each line in turn:"
-msgstr ""
+msgstr "Vi tittar på raderna i tur och ordning:"
 
 #: A.10-controlling-your-sound.md:46
 msgid ""
@@ -13710,12 +13799,20 @@ msgid ""
 "gful to you for your performances and for people reading your code. I chose `s"
 "n` as it's a nice short mnemonic for synth node."
 msgstr ""
+"Först startar vi synten `:prophet` med funktionen `synth` som vanligt. Vi "
+"sparar också resultatet i en variabel som heter `sn`. Den kunde ha hetat "
+"något helt annat, som `synth_node` eller `jane`. Namnet spelar ingen roll. "
+"Det är ändå viktigt att välja ett namn som är meningsfullt för dig när du "
+"uppträder och för andra som läser koden. Jag valde `sn` eftersom det är en "
+"kort minnesregel för syntnod."
 
 #: A.10-controlling-your-sound.md:54
 msgid ""
 "On line 2 we have a standard `sleep` command. This does nothing special - it j"
 "ust asks the computer to wait for 1 beat before moving onto the next line."
 msgstr ""
+"På rad 2 har vi det vanliga kommandot `sleep`. Det gör inget särskilt utan "
+"ber bara datorn vänta ett slag innan den går vidare till nästa rad."
 
 #: A.10-controlling-your-sound.md:58
 msgid ""
@@ -13724,10 +13821,14 @@ msgid ""
 "Run** button, you'll hear the `:prophet` synth start playing as before, but af"
 "ter 1 beat it will shift to sound a lot brighter."
 msgstr ""
+"På rad 3 börjar det roliga med styrningen. Här använder vi funktionen "
+"`control` för att be vår spelande `SynthNode` ändra gränsfrekvensen till "
+"`130`. Om du trycker på **Kör** hör du `:prophet` börja spela som förut, men "
+"efter ett slag blir ljudet mycket ljusare."
 
 #: A.10-controlling-your-sound.md:63
 msgid "Modulatable Options"
-msgstr ""
+msgstr "Modulerbara tillval"
 
 #: A.10-controlling-your-sound.md:65
 msgid ""
@@ -13741,18 +13842,26 @@ msgid ""
 "he `:beep` synth's `attack:` opt makes it clear that it's not possible to chan"
 "ge it:"
 msgstr ""
+"De flesta tillval för syntar och effekter i Sonic Pi kan ändras efter start. "
+"Det gäller dock inte alla. Höljesinställningarna `attack:`, `decay:`, "
+"`sustain:` och `release:` kan till exempel bara ställas in när synten "
+"startas. För att se vilka tillval som går att ändra bläddrar du ner till "
+"dokumentationen för varje tillval i den aktuella syntens eller effektens "
+"dokumentation. Leta efter formuleringarna ”May be changed whilst playing” "
+"eller ”Can not be changed once set”. Dokumentationen för tillvalet `attack:` "
+"i synten `:beep` visar till exempel tydligt att det inte går att ändra:"
 
 #: A.10-controlling-your-sound.md:76
 msgid "Default: 0"
-msgstr ""
+msgstr "Standardvärde: 0"
 
 #: A.10-controlling-your-sound.md:77
 msgid "Must be zero or greater"
-msgstr ""
+msgstr "Måste vara noll eller större"
 
 #: A.10-controlling-your-sound.md:78
 msgid "Can not be changed once set"
-msgstr ""
+msgstr "Kan inte ändras när det har ställts in"
 
 #: A.10-controlling-your-sound.md:79
 msgid "Scaled with current BPM value"
