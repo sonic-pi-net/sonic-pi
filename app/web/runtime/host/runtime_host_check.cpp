@@ -511,6 +511,14 @@ int main(int argc, char** argv)
         // a file it names is one file, and is asked for before the run starts
         const auto namedFile = stepped(etc, "kick = " + quoted(ownDir + "/kick.flac") + "\n", 1.0);
         check("a sound file a program names is loaded before it runs", namedFile->asked() == std::vector<std::string>{ ownDir + "/kick.flac" }, namedFile->askedFor());
+        // the same file with a backslash before its name, as a Windows path is written: doubled between double
+        // quotes, single between single quotes
+        const auto doubled = stepped(etc, "kick = " + quoted(ownDir + "\\\\kick.flac") + "\n", 1.0);
+        check("a sound file named with doubled backslashes between double quotes is loaded before it runs", doubled->asked() == std::vector<std::string>{ ownDir + "/kick.flac" }, doubled->askedFor());
+        const auto single = stepped(etc, "kick = '" + ownDir + "\\kick.flac'\n", 1.0);
+        check("a sound file named with a backslash between single quotes is loaded before it runs", single->asked() == std::vector<std::string>{ ownDir + "/kick.flac" }, single->askedFor());
+        const auto escaped = stepped(etc, "kick = " + quoted(ownDir + "/kick.flac\\n") + "\n", 1.0);
+        check("a string with an escape other than a backslash or a quote is not a path, and loads nothing", escaped->asked().empty(), escaped->askedFor());
 
         std::string all;
         for (const Host* h : { played.get(), builtIn.get(), byPath.get(), byPlace.get(), byName.get(), named.get(), namedFile.get() })

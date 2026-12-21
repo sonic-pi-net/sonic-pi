@@ -121,6 +121,24 @@ std::string expandUserPath(std::string p)
     return p;
 }
 
+// What a program wrote between quotes, as Ruby reads it, when it can be a path: a doubled backslash is one backslash
+// and a quote after a backslash is the quote. Between single quotes any other backslash is itself. Between double
+// quotes any other escape (a newline's, a tab's) makes a character that paths are not written with: nullopt.
+std::optional<std::string> literalText(const std::string& written, bool doubleQuoted)
+{
+    std::string text;
+    for (size_t i = 0; i < written.size(); i++)
+    {
+        const char c = written[i];
+        if (c != '\\' || i + 1 == written.size()) { text += c; continue; }
+        const char next = written[++i];
+        if (next == '\\' || next == (doubleQuoted ? '"' : '\'')) text += next;
+        else if (doubleQuoted) return std::nullopt;
+        else { text += c; text += next; }
+    }
+    return text;
+}
+
 } // namespace
 
 std::optional<SoundRecord> readSoundRecord(const uint8_t* p, uint32_t size)
@@ -1130,10 +1148,15 @@ void RuntimeHost::preload(const std::string& code)
             }
         }
     }
-    static const std::regex str("\"([^\"\\\\\n]{2,})\"|'([^'\\\\\n]{2,})'");
+    // a string quoted either way; a backslash and the character after it are taken together, so a Windows path
+    // written "C:\\Users\\me\\kick.flac" is one string
+    static const std::regex str("\"((?:[^\"\\\\\n]|\\\\.){2,})\"|'((?:[^'\\\\\n]|\\\\.){2,})'");
     for (std::sregex_iterator it(code.begin(), code.end(), str), end; it != end; ++it)
     {
-        const std::string lit = (*it)[1].matched ? (*it)[1] : (*it)[2];
+        const bool doubleQuoted = (*it)[1].matched;
+        const auto text = literalText(doubleQuoted ? (*it)[1] : (*it)[2], doubleQuoted);
+        if (!text) continue;
+        const std::string& lit = *text;
         if (lit.find('#') != std::string::npos) continue;                                   // interpolated: not a path yet
         if (lit.find('/') == std::string::npos && lit.find('\\') == std::string::npos && lit[0] != '~') continue;
         const std::string path = expandUserPath(lit);
