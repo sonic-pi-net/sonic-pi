@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 14:06+0000\n"
+"PO-Revision-Date: 2026-12-21 14:07+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -8638,6 +8638,8 @@ msgid ""
 "Let's take a quick look at how to use `sync` to wait for new events to be adde"
 "d to Time State:"
 msgstr ""
+"Vi tittar snabbt på hur `sync` kan vänta på att nya händelser läggs till i "
+"Time State:"
 
 #: 10.2-Sync.md:20
 #, no-wrap
@@ -8649,6 +8651,12 @@ msgid ""
 "sleep 2\n"
 "set :foo, 1"
 msgstr ""
+"in_thread do\n"
+"  sync :foo\n"
+"  sample :ambi_lunar_land\n"
+"end\n"
+"sleep 2\n"
+"set :foo, 1"
 
 #: 10.2-Sync.md:31
 msgid ""
@@ -8657,6 +8665,10 @@ msgid ""
 "d then `set` `:foo` to be `1`. This then releases the `sync` which then moves "
 "to the next line which is to trigger the `:ambi_lunar_land` sample."
 msgstr ""
+"I det här exemplet skapar vi först en tråd som väntar på att en `:foo`-"
+"händelse ska läggas till i Time State. Efter tråddeklarationen väntar vi i 2 "
+"taktslag och sätter sedan `:foo` till `1` med `set`. Då släpper `sync` fram "
+"tråden till nästa rad, som spelar samplingen `:ambi_lunar_land`."
 
 #: 10.2-Sync.md:37
 msgid ""
@@ -8665,16 +8677,22 @@ msgid ""
 "of the thread which triggered it via `set` or `cue` so it may also be used to "
 "sync time."
 msgstr ""
+"Observera att `sync` alltid väntar på *framtida händelser* och blockerar den "
+"aktuella tråden tills en ny händelse inträffar. Funktionen ärver också den "
+"logiska tiden från tråden som utlöste händelsen med `set` eller `cue` och "
+"kan därför användas för att synkronisera tiden."
 
 #: 10.2-Sync.md:42
 msgid "Passing values into the Future"
-msgstr ""
+msgstr "Skicka värden till framtiden"
 
 #: 10.2-Sync.md:44
 msgid ""
 "In the example above we set `:foo` to `1` which we did nothing with. We can ac"
 "tually get this value from the thread calling `sync`:"
 msgstr ""
+"I exemplet ovan satte vi `:foo` till `1` utan att använda värdet. Vi kan "
+"faktiskt hämta värdet i tråden som anropar `sync`:"
 
 #: 10.2-Sync.md:47
 #, no-wrap
@@ -8686,6 +8704,12 @@ msgid ""
 "sleep 2\n"
 "set :foo, 0.5"
 msgstr ""
+"in_thread do\n"
+"  amp = sync :foo\n"
+"  sample :ambi_lunar_land, amp: amp\n"
+"end\n"
+"sleep 2\n"
+"set :foo, 0.5"
 
 #: 10.2-Sync.md:58
 msgid ""
@@ -8694,14 +8718,17 @@ msgid ""
 " an error if the value you are attempting to store in the Time State is not va"
 "lid."
 msgstr ""
+"Värden som skickas med `set` och `cue` måste vara trådsäkra, alltså "
+"oföränderliga ringar, tal, symboler eller frysta strängar. Sonic Pi ger ett "
+"fel om värdet du försöker lagra i Time State är ogiltigt."
 
 #: 10.3-Pattern-Matching.md:1
 msgid "10.3 Pattern Matching"
-msgstr ""
+msgstr "10.3 Mönstermatchning"
 
 #: 10.3-Pattern-Matching.md:3
 msgid "Pattern Matching"
-msgstr ""
+msgstr "Mönstermatchning"
 
 #: 10.3-Pattern-Matching.md:5
 msgid ""
@@ -8712,70 +8739,82 @@ msgid ""
 "d pattern matching system to `get` and `sync` with 'similar' rather than 'iden"
 "tical' paths. Let's take a look."
 msgstr ""
+"När du hämtar och lagrar information i Time State kan du använda mer "
+"komplexa nycklar än enkla symboler som `:foo` och `:bar`. Du kan också "
+"använda strängar i URL-format som kallas sökvägar, till exempel `\"/foo/bar/"
+"baz\"`. Med sökvägar kan vi utnyttja Sonic Pis avancerade mönstermatchning "
+"för att använda `get` och `sync` med ”liknande” sökvägar i stället för ”"
+"identiska”. Vi tar en titt."
 
 #: 10.3-Pattern-Matching.md:13
 msgid "Match any path segment"
-msgstr ""
+msgstr "Matcha valfritt sökvägssegment"
 
 #: 10.3-Pattern-Matching.md:15
 msgid "Let's assume we want to wait for the next event that has three path segments:"
-msgstr ""
+msgstr "Anta att vi vill vänta på nästa händelse med tre sökvägssegment:"
 
 #: 10.3-Pattern-Matching.md:17
 #, no-wrap
 msgid "sync \"/*/*/*\""
-msgstr ""
+msgstr "sync \"/*/*/*\""
 
 #: 10.3-Pattern-Matching.md:21
 msgid ""
 "This will match any Time State event with exactly three path segments, regardl"
 "ess of their names. For example:"
 msgstr ""
+"Det här matchar alla Time State-händelser med exakt tre sökvägssegment, "
+"oavsett vad de heter. Till exempel:"
 
 #: 10.3-Pattern-Matching.md:24 10.3-Pattern-Matching.md:46
 #: 10.3-Pattern-Matching.md:68 10.3-Pattern-Matching.md:78
 msgid "`cue \"/foo/bar/baz\"`"
-msgstr ""
+msgstr "`cue \"/foo/bar/baz\"`"
 
 #: 10.3-Pattern-Matching.md:25
 msgid "`cue \"/foo/baz/quux\"`"
-msgstr ""
+msgstr "`cue \"/foo/baz/quux\"`"
 
 #: 10.3-Pattern-Matching.md:26
 msgid "`cue \"/eggs/beans/toast\"`"
-msgstr ""
+msgstr "`cue \"/eggs/beans/toast\"`"
 
 #: 10.3-Pattern-Matching.md:27
 msgid "`cue \"/moog/synths/rule\"`"
-msgstr ""
+msgstr "`cue \"/moog/synths/rule\"`"
 
 #: 10.3-Pattern-Matching.md:29
 msgid ""
 "However, it will *not* match paths with fewer or more path segments. The follo"
 "wing will not match:"
 msgstr ""
+"Det matchar däremot *inte* sökvägar med färre eller fler segment. Följande "
+"matchar inte:"
 
 #: 10.3-Pattern-Matching.md:32
 msgid "`cue \"/foo/bar\"`"
-msgstr ""
+msgstr "`cue \"/foo/bar\"`"
 
 #: 10.3-Pattern-Matching.md:33
 msgid "`cue \"/foo/baz/quux/quaax\"`"
-msgstr ""
+msgstr "`cue \"/foo/baz/quux/quaax\"`"
 
 #: 10.3-Pattern-Matching.md:34
 msgid "`cue \"/eggs\"`"
-msgstr ""
+msgstr "`cue \"/eggs\"`"
 
 #: 10.3-Pattern-Matching.md:36
 msgid ""
 "Each `*` means *any content*. So we could match paths with just one segment wi"
 "th `/*` or paths with five segments with `/*/*/*/*/*`"
 msgstr ""
+"Varje `*` betyder *valfritt innehåll*. Vi kan alltså matcha sökvägar med "
+"bara ett segment med `/*` eller sökvägar med fem segment med `/*/*/*/*/*`"
 
 #: 10.3-Pattern-Matching.md:38
 msgid "Matching partial segments"
-msgstr ""
+msgstr "Matcha delar av segment"
 
 #: 10.3-Pattern-Matching.md:40
 msgid ""
@@ -8785,30 +8824,34 @@ msgid ""
 "` and the middle segment can be anything that starts with `b`. So, it would ma"
 "tch:"
 msgstr ""
+"Om vi vet vad segmentet börjar eller slutar med kan vi använda `*` "
+"tillsammans med en del av namnet. Till exempel matchar `\"/foo/b*/baz\"` "
+"alla sökvägar med tre segment där det första är `foo`, det sista `baz` och "
+"det mittersta börjar med `b`. Det matchar alltså:"
 
 #: 10.3-Pattern-Matching.md:47
 msgid "`cue \"/foo/baz/baz\"`"
-msgstr ""
+msgstr "`cue \"/foo/baz/baz\"`"
 
 #: 10.3-Pattern-Matching.md:48
 msgid "`cue \"/foo/beans/baz\"`"
-msgstr ""
+msgstr "`cue \"/foo/beans/baz\"`"
 
 #: 10.3-Pattern-Matching.md:50
 msgid "However, it wouldn't match the following:"
-msgstr ""
+msgstr "Däremot matchar det inte följande:"
 
 #: 10.3-Pattern-Matching.md:52
 msgid "`cue \"/foo/flibble/baz\"`"
-msgstr ""
+msgstr "`cue \"/foo/flibble/baz\"`"
 
 #: 10.3-Pattern-Matching.md:53
 msgid "`cue \"/foo/abaz/baz\"`"
-msgstr ""
+msgstr "`cue \"/foo/abaz/baz\"`"
 
 #: 10.3-Pattern-Matching.md:54
 msgid "`cue \"/foo/beans/baz/eggs\"`"
-msgstr ""
+msgstr "`cue \"/foo/beans/baz/eggs\"`"
 
 #: 10.3-Pattern-Matching.md:56
 msgid ""
