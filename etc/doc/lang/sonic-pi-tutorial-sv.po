@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 14:34+0000\n"
+"PO-Revision-Date: 2026-12-21 14:36+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -12967,6 +12967,11 @@ msgid ""
 "know that you could use Minecraft to create amazing visuals just like a profes"
 "sional VJ."
 msgstr ""
+"Alla har spelat Minecraft. Ni har säkert byggt fantastiska konstruktioner, "
+"konstruerat kluriga fällor och till och med gjort sinnrika rälsbanor med "
+"redstone-brytare. Men hur många av er har uppträtt med Minecraft? Vi slår "
+"vad om att ni inte visste att det går att använda Minecraft för att skapa "
+"fantastiska visuella effekter som en professionell VJ."
 
 #: A.08-minecraft-vj.md:23
 msgid ""
@@ -12976,20 +12981,26 @@ msgid ""
 "an app called Sonic Pi which makes coding Minecraft not only easy but also inc"
 "redibly fun."
 msgstr ""
+"Om musen var ditt enda sätt att ändra Minecraft skulle du få svårt att ändra "
+"saker tillräckligt snabbt. Som tur är levereras din Raspberry Pi med en "
+"version av Minecraft som går att styra med kod. Där finns också programmet "
+"Sonic Pi, som gör det både enkelt och otroligt roligt att koda Minecraft."
 
 #: A.08-minecraft-vj.md:29
 msgid ""
 "In today's article we'll be showing you some of the tips and tricks that we've"
 " used to create performances in night clubs and music venues around the world."
 msgstr ""
+"I dagens artikel visar vi några av de knep vi har använt för att skapa "
+"framträdanden på nattklubbar och musikscener runt om i världen."
 
 #: A.08-minecraft-vj.md:33
 msgid "Let's get started..."
-msgstr ""
+msgstr "Då sätter vi i gång …"
 
 #: A.08-minecraft-vj.md:35
 msgid "Getting Started"
-msgstr ""
+msgstr "Komma i gång"
 
 #: A.08-minecraft-vj.md:37
 msgid ""
@@ -12998,21 +13009,27 @@ msgid ""
 "Sonic Pi. In Minecraft, create a new world, and in Sonic Pi choose a fresh buf"
 "fer and write in this code:"
 msgstr ""
+"Vi börjar med en enkel uppvärmning för att friska upp grunderna. Ta först "
+"fram din Raspberry Pi och starta både Minecraft och Sonic Pi. Skapa en ny "
+"värld i Minecraft och välj en ny buffert i Sonic Pi. Skriv sedan in den här "
+"koden:"
 
 #: A.08-minecraft-vj.md:42
 #, no-wrap
 msgid "mc_message \"Let's get started...\""
-msgstr ""
+msgstr "mc_message \"Nu sätter vi i gång …\""
 
 #: A.08-minecraft-vj.md:46
 msgid ""
 "Hit the Run button and you'll see the message over in the Minecraft window. OK"
 ", we're ready to start, let's have some fun......"
 msgstr ""
+"Tryck på Kör så ser du meddelandet i Minecraft-fönstret. Nu är vi redo att "
+"börja. Nu ska vi ha lite kul …"
 
 #: A.08-minecraft-vj.md:49
 msgid "Sand Storms"
-msgstr ""
+msgstr "Sandstormar"
 
 #: A.08-minecraft-vj.md:51
 msgid ""
@@ -13021,26 +13038,30 @@ msgid ""
 "s to create a sand storm by dropping sand blocks from the sky. For that all we"
 " need are a few basic fns:"
 msgstr ""
+"När vi använder Minecraft för visuella effekter försöker vi hitta sådant som "
+"både ser intressant ut och är lätt att skapa med kod. Ett roligt knep är att "
+"skapa en sandstorm genom att låta sandblock falla från himlen. För det "
+"behöver vi bara några grundläggande funktioner."
 
 #: A.08-minecraft-vj.md:56
 msgid "`sleep` - for inserting a delay between actions"
-msgstr ""
+msgstr "`sleep` – för att lägga in en paus mellan åtgärder"
 
 #: A.08-minecraft-vj.md:57
 msgid "`mc_location` - to find our current location"
-msgstr ""
+msgstr "`mc_location` – för att hitta vår nuvarande position"
 
 #: A.08-minecraft-vj.md:58
 msgid "`mc_set_block`- to place sand blocks at a specific location"
-msgstr ""
+msgstr "`mc_set_block` – för att placera sandblock på en viss position"
 
 #: A.08-minecraft-vj.md:59
 msgid "`rrand` - to allow us to generate random values within a range"
-msgstr ""
+msgstr "`rrand` – för att generera slumpvärden inom ett intervall"
 
 #: A.08-minecraft-vj.md:60
 msgid "`live_loop` - to allow us to continually make it rain sand"
-msgstr ""
+msgstr "`live_loop` – för att låta sanden fortsätta falla"
 
 #: A.08-minecraft-vj.md:62
 msgid ""
@@ -13050,6 +13071,11 @@ msgid ""
 "the *lang* tab in the Help system and then look up the fns directly along with"
 " all the other exciting things you can do."
 msgstr ""
+"Om du inte känner till någon av de inbyggda funktionerna, som `rrand`, "
+"skriver du bara ordet i bufferten, klickar på det och trycker på `Control-i` "
+"för att visa den inbyggda dokumentationen. Du kan också gå till fliken "
+"*lang* i hjälpsystemet och slå upp funktionerna direkt, tillsammans med allt "
+"annat spännande du kan göra."
 
 #: A.08-minecraft-vj.md:68
 msgid ""
@@ -13057,6 +13083,9 @@ msgid ""
 "m. Grab your current location and use it to create a few sand blocks up in the"
 " sky nearby:"
 msgstr ""
+"Låt oss låta det regna lite innan vi släpper loss stormens fulla kraft. "
+"Hämta din nuvarande position och använd den för att skapa några sandblock "
+"uppe i luften i närheten:"
 
 #: A.08-minecraft-vj.md:72
 #, no-wrap
@@ -13070,6 +13099,14 @@ msgid ""
 "sleep 2\n"
 "mc_set_block :sand, x, y + 20, z + 8"
 msgstr ""
+"x, y, z = mc_location\n"
+"mc_set_block :sand, x, y + 20, z + 5\n"
+"sleep 2\n"
+"mc_set_block :sand, x, y + 20, z + 6\n"
+"sleep 2\n"
+"mc_set_block :sand, x, y + 20, z + 7\n"
+"sleep 2\n"
+"mc_set_block :sand, x, y + 20, z + 8"
 
 #: A.08-minecraft-vj.md:83
 msgid ""
@@ -13078,6 +13115,10 @@ msgid ""
 "g. Don't worry, if you missed them just hit Run again for another batch of san"
 "d rain - just make sure you're looking the right way!"
 msgstr ""
+"När du trycker på Kör kanske du måste se dig omkring lite. Beroende på "
+"vilket håll du tittar åt kan blocken börja falla bakom dig. Om du missar dem "
+"trycker du bara på Kör igen för en ny sanddusch – se bara till att titta åt "
+"rätt håll!"
 
 #: A.08-minecraft-vj.md:89
 msgid ""
@@ -13088,6 +13129,13 @@ msgid ""
 " We chose the same x coordinate, a y coordinate 20 blocks higher and then succ"
 "essively larger z coordinates so the sand dropped in a line away from Steve."
 msgstr ""
+"Vi går snabbt igenom vad som händer här. På första raden hämtar vi Steves "
+"position som koordinater med funktionen `mc_location` och lägger dem i "
+"variablerna `x`, `y` och `z`. På följande rader använder vi funktionen "
+"`mc_set_block` för att placera sand vid samma koordinater som Steve, med "
+"några ändringar. Vi väljer samma x-koordinat, en y-koordinat 20 block högre "
+"och sedan allt större z-koordinater, så att sanden faller i en rad bort från "
+"Steve."
 
 #: A.08-minecraft-vj.md:97
 msgid ""
@@ -13095,10 +13143,13 @@ msgid ""
 "ding more lines, changing the sleep times, try mixing `:sand` with `:gravel` a"
 "nd choose different coordinates. Just experiment and have fun!"
 msgstr ""
+"Ta gärna koden och börja experimentera själv. Lägg till fler rader, ändra "
+"paustiderna, blanda `:sand` med `:gravel` och välj andra koordinater. Prova "
+"dig fram och ha kul!"
 
 #: A.08-minecraft-vj.md:101
 msgid "Live Loops Unleashed"
-msgstr ""
+msgstr "Liveloopar släppta fria"
 
 #: A.08-minecraft-vj.md:103
 msgid ""
@@ -13106,6 +13157,9 @@ msgid ""
 "e_loop` - Sonic Pi's magical ability which unleashes the full power of live co"
 "ding - changing code on-the-fly whilst it's running!"
 msgstr ""
+"Nu är det dags att låta stormen rasa genom att släppa lös den fulla kraften "
+"i `live_loop` – Sonic Pis magiska möjlighet att livekoda och ändra koden "
+"medan den körs!"
 
 #: A.08-minecraft-vj.md:107
 #, no-wrap
@@ -13120,6 +13174,15 @@ msgid ""
 "  sleep 0.125\n"
 "end"
 msgstr ""
+"live_loop :sand_storm do\n"
+"  x, y, z = mc_location\n"
+"  xd = rrand(-10, 10)\n"
+"  zd = rrand(-10, 10)\n"
+"  co = rrand(70, 130)\n"
+"  synth :cnoise, attack: 0, release: 0.125, cutoff: co\n"
+"  mc_set_block :sand, x + xd, y+20, z+zd\n"
+"  sleep 0.125\n"
+"end"
 
 #: A.08-minecraft-vj.md:119
 msgid ""
@@ -13127,18 +13190,20 @@ msgid ""
 "h loop we're finding Steve's location like before but then generating 3 random"
 " values:"
 msgstr ""
+"Vad roligt! Vi loopar ganska snabbt, åtta gånger i sekunden, och i varje "
+"varv hämtar vi som tidigare Steves position. Sedan skapar vi tre slumpvärden."
 
 #: A.08-minecraft-vj.md:123
 msgid "`xd` - the difference for x which will be between -10 and 10"
-msgstr ""
+msgstr "`xd` – skillnaden i x-led, mellan -10 och 10"
 
 #: A.08-minecraft-vj.md:124
 msgid "`zd` - the difference for z also between -10 and 10"
-msgstr ""
+msgstr "`zd` – skillnaden i z-led, också mellan -10 och 10"
 
 #: A.08-minecraft-vj.md:125
 msgid "`co` - a cutoff value for the low pass filter between 70 and 130"
-msgstr ""
+msgstr "`co` – gränsfrekvensen för lågpassfiltret, mellan 70 och 130"
 
 #: A.08-minecraft-vj.md:127
 msgid ""
@@ -13146,6 +13211,9 @@ msgid ""
 "s sand falling in random locations around Steve along with a percussive rain-l"
 "ike sound from the `:cnoise` synth."
 msgstr ""
+"Sedan använder vi slumpvärdena i funktionerna `synth` och `mc_set_block`. Då "
+"faller sand på slumpmässiga platser runt Steve samtidigt som synten "
+"`:cnoise` ger ett slagverksliknande, regnigt ljud."
 
 #: A.08-minecraft-vj.md:131
 msgid ""
@@ -13157,6 +13225,12 @@ msgid ""
 "g and changing things around. How different can you make the visuals without s"
 "topping the code?"
 msgstr ""
+"För dig som är ny på liveloopar är det nu det verkligen blir roligt med "
+"Sonic Pi. Medan koden körs och sanden vräker ner kan du ändra något värde, "
+"kanske paustiden till `0.25` eller blocktypen från `:sand` till `:gravel`. "
+"Tryck sedan på Kör *igen*. Vips! Saker ändrades utan att koden stoppades. Så "
+"kan du uppträda som en riktig VJ. Fortsätt öva och ändra saker. Hur "
+"annorlunda kan du få effekterna att se ut utan att stoppa koden?"
 
 #: A.08-minecraft-vj.md:139
 msgid "Epic Block Patterns"
