@@ -12,7 +12,7 @@
 //
 // The rules are ./submenu.css: the list (.docs-list, .docs-group, .docs-item), the filter (.docs-search-wrap),
 // the column (.ic-side) and the fold (.ic-fold-bar, .ic-fold). On a wide screen the column scrolls on its own;
-// under 820px of container the list drops open over the page from the strip, or from a chip the host puts
+// where the two do not fit side by side (ui/submenu.css) the list drops open over the page from the strip, or from a chip the host puts
 // elsewhere (the site bar's: fold.js's toggleFold).
 import { fold, adoptFold } from "../fold.js";
 

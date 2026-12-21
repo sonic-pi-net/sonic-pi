@@ -2763,14 +2763,14 @@ brand.addEventListener("click", (e) => { showSiteNav(true); if (infoApi?.page ==
 // The page says what is lit and whether its list is open (info.js tellFold); the examples have their own (ui/flip.js).
 const siteStrip = $("site-strip");
 // the page's own bar when its build wrote one (scripts/build-site.mjs), there from the first paint, taken over
-const stripBar = createPageBar({ adopt: siteStrip.querySelector(".pb"), onPrev: () => infoApi?.stepContents(-1), onNext: () => infoApi?.stepContents(1), onJump: () => (phoneMedia.matches ? infoApi?.toggleContents() : infoApi?.revealContents()), onGroup: (i) => infoApi?.contentsGroup(i) });
+const stripBar = createPageBar({ adopt: siteStrip.querySelector(".pb"), onPrev: () => infoApi?.stepContents(-1), onNext: () => infoApi?.stepContents(1), onJump: () => infoApi?.jumpContents(), onGroup: (i) => infoApi?.contentsGroup(i) });
 stripBar.el.classList.add("pb-eased");
 if (!stripBar.el.parentNode) siteStrip.append(stripBar.el);
 function paintContentsChip(fold) {
   document.body.classList.toggle("contents-open", !!fold?.open);   // the page holds still and a tap on it only closes the list (below)
   siteStrip.classList.toggle("on", !!fold && !fold.bare);   // bare: the page names where it is itself (a phone's examples, the flip's bar)
   if (!fold) return;
-  document.documentElement.style.setProperty("--strip-left", `${phoneMedia.matches ? 0 : fold.sideRight ?? 0}px`);
+  document.documentElement.style.setProperty("--strip-left", `${fold.sideRight ?? 0}px`);   // 0 with the list folded: it is not beside the page
   stripBar.groups(fold.groups ?? [], (k) => infoApi?.contentsItem(k));
   stripBar.set({ eyebrow: fold.group ?? "", main: fold.label, prev: fold.at > 0, next: fold.at < (fold.count ?? 1) - 1, prevTitle: fold.prevTitle, nextTitle: fold.nextTitle, said: fold.label, open: fold.open });
   stripBar.fill(fold.at ?? 0);

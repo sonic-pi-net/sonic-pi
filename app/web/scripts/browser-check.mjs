@@ -6034,14 +6034,15 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
 
       {
         // A change of the page's width (the plugin's zoom: Cmd + and Cmd -) keeps the same example at the top of the
-        // Examples column (flip.js). Going from 880 to 733 wide removes the list beside the cards and makes every card
+        // Examples column (flip.js). Going from 1100 wide (the plugin's window as it first opens) to 733 (zoomed to
+        // 150%) folds the list that was beside the cards (ui/submenu.css) and makes every card
         // shorter. WebKit then moves the column's scroll and sends a scroll event before the ResizeObserver's callback
         // runs: with that scroll taken as the user's, the column went from the seventh card to the ninth.
         // The page asks for reduced motion, so each ArrowDown turns the column at once and puts the new card at the
         // front in the key's own handler (flip.js place). A glide ran on the clock and ended on a 180 ms timer, and in
         // WebKit on Linux one lost the first step (CI, 13 Dec 2026). The width change is the same either way: the
         // ResizeObserver puts the card back without a glide.
-        const zm = await browser.newPage({ ...HTTPS, viewport: { width: 880, height: 608 }, reducedMotion: "reduce" });
+        const zm = await browser.newPage({ ...HTTPS, viewport: { width: 1100, height: 608 }, reducedMotion: "reduce" });
         zm.setDefaultTimeout(HANG);
         await zm.goto(BASE + "code.html#examples");
         // the front card's place in the column once it is at the column's top, and the column's width then.
@@ -6055,13 +6056,15 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           return Math.abs(off) < 2 && { nth: cards.indexOf(c), width: t.clientWidth };
         };
         const shown = (want) => zm.waitForFunction(frontAtTop, want, { timeout: HANG }).then((h) => h.jsonValue(), (e) => { timedOut(e); return null; });
-        const zoomed = { reduced: await zm.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches), start: await shown({ nth: 0 }) };
+        const listBeside = () => zm.evaluate(() => [...document.querySelectorAll(".ic-fold-bar > .ic-side")].some((side) => getComputedStyle(side).position === "static" && side.getBoundingClientRect().width > 0));
+        const zoomed = { reduced: await zm.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches), start: await shown({ nth: 0 }), besideBefore: await listBeside() };
         await zm.locator(".qs-levels.flip").focus();
         for (let nth = 1; nth <= 6; nth++) { await zm.keyboard.press("ArrowDown"); zoomed.stepped = await shown({ nth }); }
         await zm.setViewportSize({ width: 733, height: 507 });
         zoomed.after = await shown({ not: zoomed.stepped?.width });
-        check("the Examples column keeps the same card at its top when the page's width changes",
-          zoomed.reduced && zoomed.stepped?.nth === 6 && zoomed.after?.nth === 6 && zoomed.after.width !== zoomed.stepped.width, JSON.stringify(zoomed));
+        zoomed.besideAfter = await listBeside();
+        check("the Examples column keeps the same card at its top when the page's width changes and its list folds",
+          zoomed.reduced && zoomed.besideBefore && !zoomed.besideAfter && zoomed.stepped?.nth === 6 && zoomed.after?.nth === 6 && zoomed.after.width !== zoomed.stepped.width, JSON.stringify(zoomed));
         await zm.close();
       }
 

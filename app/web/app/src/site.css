@@ -347,14 +347,17 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
 #examples .flip .qs-card { width: 100%; max-width: 820px; margin-inline: auto; }   /* a wide column: the card a readable width, centred */
 
 /* a wide screen: the page bar (main.js) stands over the page's column; the column starts under it (main.js measures the bar) */
-@container (min-width: 821px) {
+@container (width >= calc(320px + 42rem)) {   /* the list fits beside the page (ui/submenu.css) */
   .ic-main { padding-top: var(--strip-h, 0px); scroll-padding-top: var(--strip-h, 0px); }
+  /* the list beside the pages in their own colour, a hairline its edge: one surface with the page and the nav above
+     it (style.css: the page bar and the foot likewise). Folded, opening over the page, it keeps its frost. */
+  .site-body .ic-fold-bar > .ic-side { background: var(--Background); }
 }
-/* a phone: one column; the page's list folds behind a chip above the page (info.js adds it), About's mark and ways stack on top */
-@container (max-width: 820px) {   /* the fold itself: shared.css */
+/* the list folded: one column; the page's list folds behind a chip above the page (info.js adds it), About's mark and ways stack on top */
+@container (width < calc(320px + 42rem)) {   /* the fold itself: ui/submenu.css */
   .ic-page.ic-split { display: block; height: auto; }
   .ic-main { overflow: visible; height: auto; }
-  .ic-main > .wrapper.style1.first { min-height: 0; padding: 1em 0 1.5em !important; }   /* no first-screen height on a phone: the page just flows */
+  .ic-main > .wrapper.style1.first { min-height: 0; padding: 1em 0 1.5em !important; }   /* no first-screen height: the page just flows */
   #intro { text-align: var(--align); }
   .site-body .ic-fold-bar { position: static; z-index: auto; padding: 0; border-bottom: none; }   /* the shell's one strip folds the list (main.js): a page's own fold is the list's anchor only */
   /* the list drops from under the shell's strip wherever the page has scrolled to (--ic-top: main.js placeInfo), and
@@ -362,6 +365,9 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
      list hung from a sticky strip would frost nothing and read as opaque */
   .site-body .ic-fold-bar > .ic-side { position: fixed; top: var(--list-top, var(--ic-top, 0px)); left: 0; right: 0; z-index: 50; overscroll-behavior: contain; touch-action: pan-y; }   /* a swipe scrolls the list, never the page behind it */
   .site-body .ic-fold-bar > .ic-fold { display: none; }
+}
+/* a phone's width, whatever the list does: what the pages' own tables and grids need there */
+@container (max-width: 820px) {
   /* the support table at a phone's width: the rows wrap, the two value columns narrow, the header its words alone */
   #connectivity .row > .u6 { width: auto; max-width: 100%; margin: 0; }
   :is(#connectivity, #web-or-app) .conn-table { table-layout: fixed; width: 100%; }
@@ -397,9 +403,7 @@ body.reduce-motion .way-card .wc-edge path { animation: none !important; transit
 .supporter-names { columns: 4 9.5em; column-gap: 1.5em; max-width: 54em; margin-block: 0; margin-inline: var(--align-inset); padding: 0; list-style: none; text-align: left; line-height: 1.35; color: var(--softForeground); }
 .supporter-names li { break-inside: avoid; margin: 0; padding: 0 0 0.5em; }
 
-/* the list beside the pages in their own colour, a hairline its edge: one surface with the page and the nav above it
-   (style.css: the page bar and the foot likewise). A phone's list, opening over the page, keeps its frost. */
-@media (min-width: 761px) { .site-body .ic-fold-bar > .ic-side { background: var(--Background); } }
+
 
 /* Getting Sonic Pi (site/pages/home.html): each platform its name and a line, then one rounded group with a row
    per download — a chip tag, what it runs on with its version and needs on a line under, the file it is at the end,

@@ -476,10 +476,12 @@ export function createInfo(card, hooks) {
     code: map.code,
     tabs: map.pages.map((p) => p.key),
     go,
-    /** The page's contents, open or shut (a phone's chip in the bar). */
+    /** The page's contents, open or shut (the chip in the bar, the list folded). */
     toggleContents() { current.fold?.toggleFold(); },
-    /** A wide screen's list, always open: where you are in it brought into view. */
+    /** The list beside the page, always open: where you are in it brought into view. */
     revealContents() { const a = side()?.querySelector(".active"); a?.scrollIntoView({ block: "center", behavior: "smooth" }); a?.focus({ preventScroll: true }); },
+    /** The bar's middle, tapped: the list opened or shut where it is folded, and where you are in it shown where it is beside the page. */
+    jumpContents() { if (current.fold?.folded()) this.toggleContents(); else this.revealContents(); },
     /** The page's next or previous entry (by 1 or -1), or a group's first: the page bar's ‹ › and line. */
     stepContents, contentsGroup, contentsItem: (k) => contentsItem(k),
     /** The card put away (the editor showing): the address is the editor's, and Code is the tab lit */

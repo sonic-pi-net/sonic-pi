@@ -60,6 +60,7 @@ function wire(bar) {
   bar.foldLabel = label;
   bar.toggleFold = () => { set(!side.classList.contains("open")); watch(); };
   bar.closeFold = () => set(false);
+  bar.folded = () => overlay();   // whether the list is folded now (ui/submenu.css decides; no width is tested here)
   chip.addEventListener("click", () => set(!side.classList.contains("open")));
   const overlay = () => /^(absolute|fixed)$/.test(getComputedStyle(side).position);   // folded (a phone, or a dropdown): the list drops over the page (fixed under the app's strip: site.css)
   side.addEventListener("click", (e) => { if (e.target.closest(".docs-item, a") && overlay()) set(false); });
