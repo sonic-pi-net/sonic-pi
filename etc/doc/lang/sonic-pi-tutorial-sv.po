@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 15:25+0000\n"
+"PO-Revision-Date: 2026-12-21 15:27+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -17585,31 +17585,31 @@ msgstr ""
 
 #: B.02-Shortcut-Cheatsheet.md:21
 msgid "Main Application Manipulation"
-msgstr ""
+msgstr "Styra huvudprogrammet"
 
 #: B.02-Shortcut-Cheatsheet.md:23
 msgid "`M-r` - Run code"
-msgstr ""
+msgstr "`M-r` – Kör kod"
 
 #: B.02-Shortcut-Cheatsheet.md:24
 msgid "`M-s` - Stop code"
-msgstr ""
+msgstr "`M-s` – Stoppa kod"
 
 #: B.02-Shortcut-Cheatsheet.md:25
 msgid "`M-i` - Toggle Help System"
-msgstr ""
+msgstr "`M-i` – Visa eller dölj hjälpsystemet"
 
 #: B.02-Shortcut-Cheatsheet.md:26
 msgid "`M-p` - Toggle Preferences"
-msgstr ""
+msgstr "`M-p` – Visa eller dölj inställningarna"
 
 #: B.02-Shortcut-Cheatsheet.md:27
 msgid "`M-{` - Switch buffer to the left"
-msgstr ""
+msgstr "`M-{` – Byt till bufferten till vänster"
 
 #: B.02-Shortcut-Cheatsheet.md:28
 msgid "`M-}` - Switch buffer to the right"
-msgstr ""
+msgstr "`M-}` – Byt till bufferten till höger"
 
 #: B.02-Shortcut-Cheatsheet.md:29
 msgid "`S-M-0` - Switch to buffer 0"
@@ -17629,53 +17629,55 @@ msgstr ""
 
 #: B.02-Shortcut-Cheatsheet.md:33
 msgid "`M-+` - Increase text size of current buffer"
-msgstr ""
+msgstr "`M-+` – Öka textstorleken i aktuell buffert"
 
 #: B.02-Shortcut-Cheatsheet.md:34
 msgid "`M--` - Decrease text size of current buffer"
-msgstr ""
+msgstr "`M--` – Minska textstorleken i aktuell buffert"
 
 #: B.02-Shortcut-Cheatsheet.md:37
 msgid "Selection/Copy/Paste"
-msgstr ""
+msgstr "Markera, kopiera och klistra in"
 
 #: B.02-Shortcut-Cheatsheet.md:39
 msgid "`M-a` - Select all"
-msgstr ""
+msgstr "`M-a` – Markera allt"
 
 #: B.02-Shortcut-Cheatsheet.md:40
 msgid "`M-c` - Copy selection to paste buffer"
-msgstr ""
+msgstr "`M-c` – Kopiera markeringen till inklistringsbufferten"
 
 #: B.02-Shortcut-Cheatsheet.md:41
 msgid "`M-]` - Copy selection to paste buffer"
-msgstr ""
+msgstr "`M-]` – Kopiera markeringen till inklistringsbufferten"
 
 #: B.02-Shortcut-Cheatsheet.md:42
 msgid "`M-x` - Cut selection to paste buffer"
-msgstr ""
+msgstr "`M-x` – Klipp ut markeringen till inklistringsbufferten"
 
 #: B.02-Shortcut-Cheatsheet.md:43
 msgid "`C-]` - Cut selection to paste buffer"
-msgstr ""
+msgstr "`C-]` – Klipp ut markeringen till inklistringsbufferten"
 
 #: B.02-Shortcut-Cheatsheet.md:44
 msgid "`C-k` - Cut to the end of the line"
-msgstr ""
+msgstr "`C-k` – Klipp ut till radslutet"
 
 #: B.02-Shortcut-Cheatsheet.md:45
 msgid "`M-v` - Paste from paste buffer to editor"
-msgstr ""
+msgstr "`M-v` – Klistra in från inklistringsbufferten i redigeraren"
 
 #: B.02-Shortcut-Cheatsheet.md:46
 msgid "`C-y` - Paste from paste buffer to editor"
-msgstr ""
+msgstr "`C-y` – Klistra in från inklistringsbufferten i redigeraren"
 
 #: B.02-Shortcut-Cheatsheet.md:47
 msgid ""
 "`C-SPACE` - Set mark. Navigation will now manipulate highlighted region. Use `"
 "C-g` to escape."
 msgstr ""
+"`C-SPACE` – Sätt märke. Navigeringen ändrar nu det markerade området. Använd "
+"`C-g` för att avbryta."
 
 #: B.02-Shortcut-Cheatsheet.md:48
 msgid "`S-C-a` - Select to beginning of line"
@@ -17703,47 +17705,49 @@ msgstr ""
 
 #: B.02-Shortcut-Cheatsheet.md:55
 msgid "Text Manipulation"
-msgstr ""
+msgstr "Redigera text"
 
 #: B.02-Shortcut-Cheatsheet.md:57
 msgid "`M-m` - Align all text"
-msgstr ""
+msgstr "`M-m` – Justera all text"
 
 #: B.02-Shortcut-Cheatsheet.md:58
 msgid "`Tab` - Align current line or selection (or select autocompletion)"
 msgstr ""
+"`Tab` – Justera aktuell rad eller markering (eller välj automatisk "
+"komplettering)"
 
 #: B.02-Shortcut-Cheatsheet.md:59
 msgid "`C-l` - Centre editor"
-msgstr ""
+msgstr "`C-l` – Centrera redigeraren"
 
 #: B.02-Shortcut-Cheatsheet.md:60
 msgid "`M-/` - Comment/Uncomment current line or selection"
-msgstr ""
+msgstr "`M-/` – Kommentera eller avkommentera aktuell rad eller markering"
 
 #: B.02-Shortcut-Cheatsheet.md:61
 msgid "`C-t` - Transpose/swap characters"
-msgstr ""
+msgstr "`C-t` – Byt plats på tecken"
 
 #: B.02-Shortcut-Cheatsheet.md:62
 msgid "`M-u` - Convert next word (or selection) to upper case."
-msgstr ""
+msgstr "`M-u` – Gör nästa ord (eller markeringen) till versaler."
 
 #: B.02-Shortcut-Cheatsheet.md:63
 msgid "`M-l` - Convert next word (or selection) to lower case."
-msgstr ""
+msgstr "`M-l` – Gör nästa ord (eller markeringen) till gemener."
 
 #: B.02-Shortcut-Cheatsheet.md:67
 msgid "`C-a` - Move to beginning of line"
-msgstr ""
+msgstr "`C-a` – Gå till radens början"
 
 #: B.02-Shortcut-Cheatsheet.md:68
 msgid "`C-e` - Move to end of line"
-msgstr ""
+msgstr "`C-e` – Gå till radens slut"
 
 #: B.02-Shortcut-Cheatsheet.md:69
 msgid "`C-p` - Move to previous line"
-msgstr ""
+msgstr "`C-p` – Gå till föregående rad"
 
 #: B.02-Shortcut-Cheatsheet.md:70
 msgid "`C-n` - Move to next line"
