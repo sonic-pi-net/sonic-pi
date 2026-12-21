@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 14:10+0000\n"
+"PO-Revision-Date: 2026-12-21 14:12+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -9451,15 +9451,17 @@ msgid ""
 "If your connected MIDI device is a synthesiser, you should be able to hear it "
 "playing a note. To disable it use `midi_note_off`:"
 msgstr ""
+"Om MIDI-enheten du har anslutit är en synt bör du höra den spela en ton. För "
+"att stänga av tonen använder du `midi_note_off`:"
 
 #: 11.2-MIDI-Out.md:47
 #, no-wrap
 msgid "midi_note_off :e3"
-msgstr ""
+msgstr "midi_note_off :e3"
 
 #: 11.2-MIDI-Out.md:51
 msgid "Selecting a MIDI device"
-msgstr ""
+msgstr "Välja MIDI-enhet"
 
 #: 11.2-MIDI-Out.md:53
 msgid ""
@@ -9471,43 +9473,56 @@ msgid ""
 ". In more complicated setups, you may wish to be more selective about which MI"
 "DI device receives which message(s) and on which channel."
 msgstr ""
+"Som standard skickar Sonic Pi varje MIDI-meddelande till alla anslutna "
+"enheter på alla MIDI-kanaler. Då blir det enkelt att arbeta med en enda "
+"ansluten enhet utan att ställa in något. Ibland hanterar en MIDI-enhet "
+"kanalerna på ett särskilt sätt, kanske med en separat kanal för varje ton. "
+"Du kanske också vill ansluta flera MIDI-enheter samtidigt. I mer "
+"komplicerade uppställningar kan du vilja välja vilken enhet som ska få "
+"vilket meddelande och på vilken kanal."
 
 #: 11.2-MIDI-Out.md:62
 msgid ""
 "We can specify which device to send to using the `port:` opt, using the device"
 " name as displayed in the preferences:"
 msgstr ""
+"Med tillvalet `port:` kan vi ange vilken enhet vi skickar till. Använd "
+"enhetsnamnet som visas i inställningarna:"
 
 #: 11.2-MIDI-Out.md:65
 #, no-wrap
 msgid "midi_note_on :e3, port: \"moog_minitaur\""
-msgstr ""
+msgstr "midi_note_on :e3, port: \"moog_minitaur\""
 
 #: 11.2-MIDI-Out.md:69
 msgid ""
 "We can also specify which channel to send to using the `channel:` opt (using a"
 " value in the range 1-16):"
 msgstr ""
+"Vi kan också ange vilken kanal vi skickar till med tillvalet `channel:`, med "
+"ett värde mellan 1 och 16:"
 
 #: 11.2-MIDI-Out.md:72
 #, no-wrap
 msgid "midi_note_on :e3, channel: 3"
-msgstr ""
+msgstr "midi_note_on :e3, channel: 3"
 
 #: 11.2-MIDI-Out.md:76
 msgid ""
 "Of course we can also specify both at the same time to send to a specific devi"
 "ce on a specific channel:"
 msgstr ""
+"Vi kan förstås ange båda samtidigt för att skicka till en viss enhet på en "
+"viss kanal:"
 
 #: 11.2-MIDI-Out.md:79
 #, no-wrap
 msgid "midi_note_on :e3, port: \"moog_minitaur\", channel: 5"
-msgstr ""
+msgstr "midi_note_on :e3, port: \"moog_minitaur\", channel: 5"
 
 #: 11.2-MIDI-Out.md:83
 msgid "MIDI Studio"
-msgstr ""
+msgstr "MIDI-studio"
 
 #: 11.2-MIDI-Out.md:85
 msgid ""
@@ -9516,6 +9531,9 @@ msgid ""
 " your synth with code using the `midi_*` fns and also manipulate the audio usi"
 "ng `live_audio` and FX:"
 msgstr ""
+"En riktigt rolig sak är att ansluta ljudutgången på MIDI-synten till en av "
+"ljudingångarna på ljudkortet. Då kan du styra synten med kod via `midi_*`-"
+"funktionerna och bearbeta ljudet med `live_audio` och effekter:"
 
 #: 11.2-MIDI-Out.md:90
 #, no-wrap
@@ -9535,14 +9553,17 @@ msgid ""
 "te off events with a single command. Check out its documentation for further i"
 "nformation)."
 msgstr ""
+"(Funktionen `midi` är en praktisk genväg för att skicka både note on- och "
+"note off-händelser med ett enda kommando. Läs dokumentationen för mer "
+"information.)"
 
 #: 12-OSC.md:1
 msgid "12 OSC"
-msgstr ""
+msgstr "12 OSC"
 
 #: 12-OSC.md:3
 msgid "OSC"
-msgstr ""
+msgstr "OSC"
 
 #: 12-OSC.md:5
 msgid ""
@@ -9552,6 +9573,11 @@ msgid ""
 " computer and on external computers) which opens up the potential for control "
 "way beyond MIDI which has limitations due to its 1980s design."
 msgstr ""
+"Utöver MIDI kan du skicka information till och från Sonic Pi över nätverket "
+"med ett enkelt protokoll som heter OSC, Open Sound Control. Det låter dig "
+"skicka meddelanden till och från externa program, både på din egen dator och "
+"på andra datorer. Då får du möjligheter att styra långt utöver vad MIDI med "
+"sitt utförande från 1980-talet medger."
 
 #: 12-OSC.md:12
 msgid ""
@@ -9560,14 +9586,18 @@ msgid ""
 "nguage) and work directly with Sonic Pi. What you can use this for is only lim"
 "ited by your imagination."
 msgstr ""
+"Du kan till exempel skriva ett program i ett annat programmeringsspråk som "
+"skickar och tar emot OSC. Det finns OSC-bibliotek för nästan alla vanliga "
+"språk. Programmet kan då arbeta direkt med Sonic Pi. Möjligheterna begränsas "
+"bara av fantasin."
 
 #: 12.1-Receiving-OSC.md:1
 msgid "12.1 Receiving OSC"
-msgstr ""
+msgstr "12.1 Ta emot OSC"
 
 #: 12.1-Receiving-OSC.md:3
 msgid "Receiving OSC"
-msgstr ""
+msgstr "Ta emot OSC"
 
 #: 12.1-Receiving-OSC.md:5
 msgid ""
@@ -9583,11 +9613,11 @@ msgstr ""
 
 #: 12.1-Receiving-OSC.md:15
 msgid "A Basic OSC Listener"
-msgstr ""
+msgstr "En enkel OSC-lyssnare"
 
 #: 12.1-Receiving-OSC.md:17
 msgid "Let's build a basic OSC listener:"
-msgstr ""
+msgstr "Vi bygger en enkel OSC-lyssnare:"
 
 #: 12.1-Receiving-OSC.md:19
 #, no-wrap
@@ -9611,7 +9641,7 @@ msgstr ""
 
 #: 12.1-Receiving-OSC.md:36
 msgid "Sending OSC to Sonic Pi"
-msgstr ""
+msgstr "Skicka OSC till Sonic Pi"
 
 #: 12.1-Receiving-OSC.md:38
 msgid ""
@@ -9619,6 +9649,8 @@ msgid ""
 "ary. For example, if we're sending OSC from Python we might do something like "
 "this:"
 msgstr ""
+"Vi kan skicka OSC till Sonic Pi från alla programmeringsspråk med ett OSC-"
+"bibliotek. Från Python kan det till exempel se ut så här:"
 
 #: 12.1-Receiving-OSC.md:42
 #, no-wrap
@@ -9633,7 +9665,7 @@ msgstr ""
 msgid ""
 "Or, if we're sending OSC from Clojure we might do something like this from the"
 " REPL:"
-msgstr ""
+msgstr "Eller så här från Clojures interaktiva skal:"
 
 #: 12.1-Receiving-OSC.md:52
 #, no-wrap
@@ -9645,7 +9677,7 @@ msgstr ""
 
 #: 12.1-Receiving-OSC.md:58
 msgid "Receiving from External Machines"
-msgstr ""
+msgstr "Ta emot från externa datorer"
 
 #: 12.1-Receiving-OSC.md:60
 msgid ""
@@ -9669,14 +9701,19 @@ msgid ""
 "OSC which enable you to build your own custom touch controls with sliders, but"
 "tons, dials etc. This can provide you with an enormous range of input options."
 msgstr ""
+"Observera att vissa program, som TouchOSC för iPhone och Android, har stöd "
+"för att skicka OSC som standard. När du har börjat lyssna efter externa "
+"datorer och känner till din IP-adress kan du genast skicka meddelanden från "
+"appar som TouchOSC. Där kan du bygga egna pekreglage med skjutreglage, "
+"knappar, rattar och annat. Det ger många möjligheter att mata in värden."
 
 #: 12.2-Sending-OSC.md:1
 msgid "12.2 Sending OSC"
-msgstr ""
+msgstr "12.2 Skicka OSC"
 
 #: 12.2-Sending-OSC.md:3
 msgid "Sending OSC"
-msgstr ""
+msgstr "Skicka OSC"
 
 #: 12.2-Sending-OSC.md:5
 msgid ""
@@ -9685,6 +9722,9 @@ msgid ""
 "messages in time with our music). We just need to know which IP address and po"
 "rt we're sending to. Let's give it a try:"
 msgstr ""
+"Förutom att ta emot OSC och arbeta med det via Time State kan vi skicka OSC-"
+"meddelanden i takt med musiken, precis som vi kan med MIDI-meddelanden. Vi "
+"behöver bara veta vilken IP-adress och port vi skickar till. Vi provar:"
 
 #: 12.2-Sending-OSC.md:10
 #, no-wrap
@@ -9708,13 +9748,16 @@ msgstr ""
 
 #: 12.2-Sending-OSC.md:25
 msgid "Sending OSC to other programs"
-msgstr ""
+msgstr "Skicka OSC till andra program"
 
 #: 12.2-Sending-OSC.md:27
 msgid ""
 "Of course, sending OSC messages to ourselves may be fun but it's not that usef"
 "ul. The real benefit starts when we send messages to other programs:"
 msgstr ""
+"Det kan förstås vara roligt att skicka OSC-meddelanden till sig själv, men "
+"det är inte särskilt användbart. Nyttan märks när vi skickar meddelanden "
+"till andra program:"
 
 #: 12.2-Sending-OSC.md:32
 #, no-wrap
@@ -9722,6 +9765,8 @@ msgid ""
 "use_osc \"localhost\", 123456\n"
 "osc \"/hello/world\""
 msgstr ""
+"use_osc \"localhost\", 123456\n"
+"osc \"/hello/world\""
 
 #: 12.2-Sending-OSC.md:37
 msgid ""
@@ -9729,6 +9774,9 @@ msgid ""
 "ing to port 123456. If there is, then it will receive a `\"/hello/world` OSC me"
 "ssage with which it can do what it wants."
 msgstr ""
+"Här antar vi att ett annat program på samma dator lyssnar på port 123456. I "
+"så fall får det ett OSC-meddelande med sökvägen `/hello/world` som det kan "
+"göra vad det vill med."
 
 #: 12.2-Sending-OSC.md:41
 msgid ""
