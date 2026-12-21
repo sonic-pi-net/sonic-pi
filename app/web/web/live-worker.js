@@ -10,7 +10,7 @@
  * which this worker asks for, and every view of the records, which it gets in batches.
  * sonic_pi.js WorkerSession is the page's half.
  *
- * Page → worker: live {channel, clock, sampleRoom}, run {code, group}, room {bufnum},
+ * Page → worker: live {channel, clock}, run {code, group},
  * stop, silence {fade, since}, lost, node {kind, id, at}, stopJob {job}, stopGroup {group, fade}, stopRun {job, fade}, cue {address, args}, groupUnder {group, parent}, linkBpm {bpm}, timeWarp {ms}, volume {volume}, drive {gain}, loaded {synthdef|bufnum, ok}.
  * Worker → page: ready {version, samples} or failed {error}; reply {id, value|error};
  * batch {records, table, heap, perf, started, host, running, t0};
@@ -73,6 +73,7 @@ class RemoteLoader {
   #urls = new Map();          // an external synthdef's name → its URL (load_synthdef)
   #loads = new Map();         // bufnum → promise of loaded
   #buffersReady = new Set();
+  #refused = new Set();       // buffers whose load failed
   #waiting = new Map();       // "d:name" / "b:bufnum" → resolve
   #ops = [];
 
@@ -105,10 +106,12 @@ class RemoteLoader {
     return this.#defs.get(name);
   }
 
+  // A load that failed is asked for again the next time the buffer is named: by the next Run that plays it
+  // (preload), when the memory may have room for it. A sound waiting on it meanwhile is told it failed (bufferLoaded).
   loadBuffer(bufnum, file) {
-    if (!this.#loads.has(bufnum)) {
+    if (!this.#loads.has(bufnum) || this.#refused.delete(bufnum)) {
       this.#loads.set(bufnum, new Promise((resolve) => this.#waiting.set(`b:${bufnum}`, resolve))
-        .then((ok) => { if (ok) this.#buffersReady.add(bufnum); return ok; }));
+        .then((ok) => { if (ok) this.#buffersReady.add(bufnum); else this.#refused.add(bufnum); return ok; }));
       this.#ask(["sample", bufnum, file]);
     }
     return this.#loads.get(bufnum);
@@ -122,6 +125,7 @@ class RemoteLoader {
     this.#ask(["free", bufnum, file]);
     this.#loads.delete(bufnum);
     this.#buffersReady.delete(bufnum);
+    this.#refused.delete(bufnum);
   }
 
   /** What a program needs (LiveCore#needs), all asked for at once. */
@@ -312,7 +316,6 @@ const handle = async ({ data: d }) => {
         return readEgress(d.port);
       case "live":
         anchor = d.clock;
-        deps.sampleRoom = d.sampleRoom;   // the engine's room for samples, as the page read it from the engine
         core = new LiveCore(runtime, deps);
         // :white, the source every program starts on, arrives with the engine — and is part of what `live`
         // means, so a message that lands while it is still coming waits for it rather than running without it
@@ -327,13 +330,6 @@ const handle = async ({ data: d }) => {
     }
     await live;                               // everything else waits for the engine
     switch (d.type) {
-      case "room": {
-        // the page's engine refused a load, its area full: the runtime frees a sample if it has one to free. The
-        // answer follows the free it asked of the page (RemoteLoader#ask posts in a microtask queued before this one)
-        const freed = core.makeSampleRoom(d.bufnum);
-        flushSoon();   // the runtime's word of what it freed, for the page's log
-        return queueMicrotask(() => reply(d.id, freed));
-      }
       case "run": {
         // a source other than :white is fetched before the run starts, never in the middle of it
         await Promise.all(programTables(d.code).map((t) => runtime.installTable(t)));

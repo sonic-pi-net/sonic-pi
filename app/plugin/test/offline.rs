@@ -697,6 +697,45 @@ fn a_sample_by_its_path_and_one_from_a_folder_by_its_place_both_sound() {
     }
 }
 
+/// The engine's area for samples starts at 4 MB and grows as samples load. Each of these four is a stereo sample
+/// of 11 to 15 seconds, over 4 MB of frames on its own and about 18 MB together, so every one of them needs the
+/// area to have grown. All four sound, and no load is refused.
+#[test]
+fn samples_larger_than_the_sample_area_starts_at_all_load_and_sound() {
+    let instance = offline();
+    render_until_loaded(&instance);
+    let heard = listening(&instance);
+    instance.run(
+        "[:arovane_beat_a, :arovane_beat_b, :arovane_beat_d, :arovane_beat_e].each do |s|\n  sample s, finish: 0.02\n  sleep 1\nend\n",
+    );
+    let left = render(&instance, seconds(4.5));
+    deaf(&instance);
+    assert!(errors(&heard).is_empty(), "{:?}", errors(&heard));
+    assert_eq!(onsets(&left).len(), 4, "four samples, a second apart: {:?}", onsets(&left));
+}
+
+/// A sample that cannot be read is an error naming it as the player would: its file's name for one of the player's
+/// own, with the reason after it.
+#[test]
+fn a_sample_file_that_is_not_audio_is_an_error_naming_the_file() {
+    let dir = std::env::temp_dir().join(format!("sonic-pi-plugin-test-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a folder for the file");
+    let path = dir.join("not_audio.flac");
+    std::fs::write(&path, b"this is text, not audio").expect("the file");
+    let instance = offline();
+    render_until_loaded(&instance);
+    let heard = listening(&instance);
+    instance.run(&format!("sample {:?}\n", path.to_string_lossy()));
+    render(&instance, seconds(1.5));
+    deaf(&instance);
+    std::fs::remove_dir_all(&dir).ok();
+    let shown = errors(&heard);
+    assert!(
+        shown.iter().any(|e| e.starts_with("The sample not_audio.flac could not be loaded: ") && e.ends_with('.') && !e.ends_with("..")),
+        "{shown:?}"
+    );
+}
+
 // ── A synthdef of the player's own: load_synthdef ─────────────────────────────
 
 /// whoosh as a note of 440 Hz half a second long: long enough to measure its pitch.

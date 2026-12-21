@@ -345,7 +345,6 @@ bool RuntimeHost::boot(const Paths& paths, std::string* err)
         return false;
     }
     if (m_deps.engineReportsNodes) sp_follow_node_reports(1);
-    if (m_deps.sampleRoom) sp_sample_room(double(m_deps.sampleRoom));
     return true;
 }
 
@@ -891,15 +890,6 @@ void RuntimeHost::bufferLoaded(int, bool)
     post([this] { pump(); });
 }
 
-void RuntimeHost::makeSampleRoom(int bufnum, std::function<void(bool)> done)
-{
-    post([this, bufnum, done = std::move(done)] {
-        const bool freed = sp_make_sample_room(bufnum, now()) != 0;
-        drain();   // the free it asked for reaches the loader before `done` asks for the load again
-        if (done) done(freed);
-    });
-}
-
 void RuntimeHost::synthdefLoaded(const std::string&, bool)
 {
     post([this] { pump(); });
@@ -1119,7 +1109,6 @@ void RuntimeHost::preload(const std::string& code)
         if (asked.count(path)) return;
         asked.insert(path);
         const int bufnum = bufferFor(path);
-        drain();   // numbering it may have freed others to make room (EngineIds): their frees go to the loader first
         if (bufnum >= 0) loader->loadBuffer(bufnum, path);   // the loader knows what it has asked for already
     };
     if (!m_sampleFiles.empty())

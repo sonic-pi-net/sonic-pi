@@ -619,8 +619,7 @@ async function ensureSession() {
     // — a reload, with the last page's memory not yet let go, the more so. So a phone reserves a slice of that.
     // Said as SuperSonic's own option (maxBufferMemory), which sizes the reservation and tells its sample pool where
     // it ends: given the reservation alone the pool believes it has the default, asks the memory to grow past its
-    // ceiling, and the browser's refusal is what a load fails with. The runtime is told the room there is (sonic_pi.js
-    // Bridge#sampleRoom) and frees its least recently played sample to load another.
+    // ceiling, and the browser's refusal is what a load fails with. A sample that does not fit is refused.
     const phone = window.matchMedia("(max-width: 760px)").matches || (navigator.maxTouchPoints > 1 && /iPhone|iPad|Android/.test(navigator.userAgent));
     const engine = silentShowcase ? silentEngine() : await m.bootEngine({
       ...(bytes ? { wasmBytes: bytes } : {}),   // fetched above, beside the runtime (no bytes: SuperSonic fetches its own)

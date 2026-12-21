@@ -421,7 +421,7 @@ const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
 // visit's pointer to Help, CHECK_ONLY=brand Sonic Pi's icon and name on a phone, CHECK_ONLY=scope the main scope's
 // resting out of sight and in silence, CHECK_ONLY=record Record's run of the code, CHECK_ONLY=history the plugin's History page in About,
 // CHECK_ONLY=home the home page's three cards, its demo on a phone and the headline's place on every page, CHECK_ONLY=learn the Learn page's ways in, CHECK_ONLY=prefs the preferences' tabs, CHECK_ONLY=height a phone's page when Safari has
-// its height wrong, CHECK_ONLY=samples fills a phone's sample area and loads into it, CHECK_ONLY=growth counts DOM elements after filling the six logs, CHECK_ONLY=logs scrolls the logs and the cues back and to their end, and CHECK_ONLY=layout runs the layout
+// its height wrong, CHECK_ONLY=refused fills a phone's sample memory and plays a sample, CHECK_ONLY=growth counts DOM elements after filling the six logs, CHECK_ONLY=logs scrolls the logs and the cues back and to their end, and CHECK_ONLY=layout runs the layout
 // checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide window's), without the rest of the
 // run.
 const ONLY = process.env.CHECK_ONLY ?? "";
@@ -2197,49 +2197,54 @@ const recordChecks = async (browser) => {
   const live = await take({ playing: true });
   check("Record, with a loop playing, records it as it is", live.lit && !live.ran && !live.errors.length, JSON.stringify(live));
 };
-// ── A full sample area: the runtime's oldest sample goes, and the load is asked for again ──
-// The engine holds loaded samples in an area of a fixed size (96 MB on a phone, main.js), and the runtime frees its
-// least recently played sample before a load that would not fit (scheduler.rb EngineIds). Its sum is of its own
-// samples alone, so the engine can be full when the sum says there is room: here the check fills the area itself,
-// through the engine, with buffers the runtime knows nothing of. The page then hears the engine refuse a load, asks
-// the runtime for room, waits for the engine to let the freed sample go, and loads again (sonic_pi.js Bridge).
-// Nothing is timed: each step waits for the run to be over, a line in the log, or a load's own answer.
-// The runtime's oldest sample is the one it loaded longest ago: none is played here.
-const sampleRoomChecks = async (browser) => {
+// ── The DOM element count stays flat as the logs fill ──
+// The four logs in the Logs pane and the two in the Debug pane each keep their last 5000 lines in memory and render
+// only the rows near the scroll position (line-window.js). Before 2026-12-18 the Debug pane rendered all 5000 rows of
+// each log: with a two-loop program playing and the pane open, the page dropped from 60 fps to 4 within a minute.
+// This check plays nothing and reads no clock. It calls logs.add() 6000 times per log, opens both panes, calls
+// logs.add() 6000 more times per log, then three times opens both panes and drags the panel divider. It counts DOM
+// elements (including those in shadow roots) and document.getAnimations() before and after the second 6000.
+// ── A full sample memory: a sample that does not fit is refused, and the player is told once a Run ──
+// SuperSonic holds loaded samples in a pool with a ceiling (96 MB on a phone, main.js). The check fills it through
+// the engine with buffers the runtime knows nothing of, then plays a sample: the load is refused, and the error
+// pane says so in the player's terms. A second Run asks for the load again and says so again. Nothing is timed:
+// each step waits for a run to start or for the error pane.
+const sampleRefusedChecks = async (browser) => {
   const ctx = await browser.newContext({ ...HTTPS, ...devices["iPhone 15"] });
   ctx.setDefaultTimeout(HANG);
   await ctx.addInitScript(() => { try { localStorage.setItem("sp-help-seen", "true"); } catch {} });
   const pg = await ctx.newPage();
   const errors = [];
   pg.on("pageerror", (e) => errors.push(e.message));
-  const warned = [];   // what the page's loader said of a sample it could not load (sonic_pi.js Bridge#loadBuffer)
-  pg.on("console", (m) => { if (m.type() === "warning" && m.text().startsWith("sample")) warned.push(m.text().slice(0, 200)); });
-  // A sample loaded by a run of its own (load_sample), the run over: whether it loaded (true) or was refused (false).
-  // Nothing is played: a sample still sounding is never freed (app/test/live-core.test.mjs has that), and when a
-  // sound is over is a matter of the engine's clock, which no step here should have to wait on.
-  const load = async (name) => {
+  // the page's loader warns in the console each time a load of bd_haus fails (sonic_pi.js Bridge#loadBuffer), which
+  // is each time the error is said
+  let failed = 0;
+  pg.on("console", (m) => { if (m.type() === "warning" && m.text().startsWith("sample bd_haus")) failed++; });
+  // Runs `code` and waits for the run to have started.
+  const run = async (code) => {
     const runs = await pg.evaluate(() => window.sonicPi.logs.recent("Runtime", 2000).filter((l) => /\brun \d+ started/.test(l)).length);
-    await pg.evaluate((name) => window.sonicPi.editor.setCode(`load_sample :${name}`), name);
+    await pg.evaluate((code) => window.sonicPi.editor.setCode(code), code);
     await pg.click("#btn-run");
     await pg.waitForFunction((runs) => window.sonicPi.logs.recent("Runtime", 2000).filter((l) => /\brun \d+ started/.test(l)).length > runs, runs, { timeout: HANG }).catch(timedOut);
-    const loaded = await pg.evaluate((name) => window.sonicPi.session.bridge.sampleReady(name), name);
-    await pg.waitForFunction(() => window.sonicPi.liveJobs === 0, null, { timeout: HANG }).catch(timedOut);
-    return loaded;
   };
-  // the samples the runtime has freed, by its lines in the log, once there are `n` of them (a line reaches the log
-  // in the worker's next batch, after the load it made room for has been answered)
-  const freed = async (n) => {
-    await pg.waitForFunction((n) => window.sonicPi.logs.recent("Runtime", 2000).filter((l) => l.includes("free buffer")).length >= n, n, { timeout: HANG }).catch(timedOut);
-    return pg.evaluate(() => window.sonicPi.logs.recent("Runtime", 2000).filter((l) => l.includes("free buffer")).map((l) => /\(([^)]*)\)/.exec(l)?.[1].split("/").pop()));
+  const over = () => pg.waitForFunction(() => window.sonicPi.liveJobs === 0, null, { timeout: HANG }).catch(timedOut);
+  // Plays bd_haus and returns the error pane's text once the pane shows.
+  const play = async () => {
+    await run("sample :bd_haus");
+    await pg.waitForSelector("#error-pane:not([hidden])", { timeout: HANG }).catch(timedOut);
+    const said = await pg.locator("#error-pane").textContent();
+    await over();
+    return said;
   };
   try {
     await pg.goto(BASE + "#app");
     await pg.waitForFunction(() => window.sonicPi?.keys, null, { timeout: HANG });
-    const first = await load("loop_amen");
-    // The rest of the area, taken through the engine in pieces of 16 MB down to 16 KB, each size until the engine
-    // refuses one: what is left free is then less than the smallest sample loaded below. A mono 16-bit WAV at the
-    // engine's own rate, so each takes four bytes a frame there. The refusal is SuperSonic's own or the browser's
-    // (the area asked to grow past its ceiling), and its words are each browser's: the check prints them.
+    // a first run starts the engine: it loads a sample other than the one played below, and plays nothing
+    await run("load_sample :loop_amen");
+    await pg.evaluate(() => window.sonicPi.session.bridge.sampleReady("loop_amen"));
+    await over();
+    // The pool, taken in pieces of 16 MB down to 16 KB, each size until the engine refuses one: what is left free
+    // is then less than bd_haus needs. A mono 16-bit WAV at the engine's own rate, so each takes four bytes a frame.
     const filled = await pg.evaluate(async () => {
       const engine = window.sonicPi.engine, rate = engine.audioContext.sampleRate;
       const wav = (frames) => {
@@ -2248,35 +2253,28 @@ const sampleRoomChecks = async (browser) => {
         v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); text(36, "data"); v.setUint32(40, frames * 2, true);
         return b;
       };
-      let bufnum = 600, bytes = 0, refused = "";
+      let bufnum = 600, bytes = 0, code = "";
       for (let frames = 1 << 22; frames >= 1 << 12; frames >>= 2) {
         for (;;) {
           try { await engine.loadSample(bufnum, wav(frames)); bufnum++; bytes += frames * 4; }
-          catch (e) { refused = String(e?.message ?? e); break; }
+          catch (e) { code = String(e?.code ?? e?.message ?? e); break; }
         }
       }
-      return { bytes, refused };
+      return { bytes, code };
     });
-    check("the engine's sample area on a phone fills, and says so", first === true && filled.bytes > 32 * 1024 * 1024 && filled.bytes < 96 * 1024 * 1024 && filled.refused !== "", JSON.stringify({ first, ...filled }));
-    const second = await load("bd_haus");
-    const afterSecond = await freed(1);
-    check("a sample the full area refuses loads once the least recently played has been freed", second === true && afterSecond.join() === "loop_amen.flac", JSON.stringify({ second, freed: afterSecond }));
-    const third = await load("loop_amen");
-    const afterThird = await freed(2);
-    check("a freed sample loads again when it is next asked for, in the room of the one loaded before it", third === true && afterThird.join() === "loop_amen.flac,bd_haus.flac", JSON.stringify({ third, freed: afterThird }));
-    const fourth = await load("loop_amen_full");
-    const afterFourth = await freed(3);
-    check("with nothing left to free that makes room, the load fails as it did", fourth === false && afterFourth.join() === "loop_amen.flac,bd_haus.flac,loop_amen.flac", JSON.stringify({ fourth, freed: afterFourth, warned }));
-    check("no page error while the sample area was full", errors.length === 0, errors.join(" | "));
+    check("the sample memory on a phone fills, and SuperSonic refuses the next load as full", filled.bytes > 32 * 1024 * 1024 && filled.bytes < 96 * 1024 * 1024 && filled.code === "full", JSON.stringify(filled));
+    const SAID = "The sample :bd_haus could not be loaded: the sample memory is full.";
+    const first = await play();
+    check("a sample the full memory refuses is said in the error pane", first.includes(SAID), first.slice(0, 300));
+    await pg.keyboard.press("Escape");   // the pane away, so that the next one is the next Run's
+    await pg.evaluate(() => { document.getElementById("error-pane").hidden = true; });
+    const second = await play();
+    check("the next Run asks for the sample again, and says so again", second.includes(SAID), second.slice(0, 300));
+    check("each Run's load of the sample failed once", failed === 2, `${failed} failures in two Runs`);
+    check("no page error while the sample memory was full", errors.length === 0, errors.join(" | "));
   } finally { await ctx.close(); }
 };
-// ── The DOM element count stays flat as the logs fill ──
-// The four logs in the Logs pane and the two in the Debug pane each keep their last 5000 lines in memory and render
-// only the rows near the scroll position (line-window.js). Before 2026-12-18 the Debug pane rendered all 5000 rows of
-// each log: with a two-loop program playing and the pane open, the page dropped from 60 fps to 4 within a minute.
-// This check plays nothing and reads no clock. It calls logs.add() 6000 times per log, opens both panes, calls
-// logs.add() 6000 more times per log, then three times opens both panes and drags the panel divider. It counts DOM
-// elements (including those in shadow roots) and document.getAnimations() before and after the second 6000.
+
 const growthChecks = async (browser) => {
   const { ctx, pg, errors } = await appPage(browser, { viewport: { width: 1440, height: 900 } });
   const LINES = 6000;   // add() calls per log per round: more than the 5000 lines a log keeps
@@ -2860,7 +2858,6 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
   }
   try {
     if (ONLY === "record") { await recordChecks(browser); continue; }   // Record runs the code when nothing is playing
-    if (ONLY === "samples") { await sampleRoomChecks(browser); continue; }   // a full sample area: the oldest sample freed, the load asked for again
     if (ONLY === "history") { await historyChecks(browser); continue; }   // the plugin's changelog in About
     if (ONLY === "home") { await homeChecks(browser); await headlineChecks(browser); await homeDemoChecks(browser); await windowChecks(browser); continue; }   // the home page's three cards, and its demo on a phone
     if (ONLY === "prefs") { await prefsChecks(browser); continue; }   // the preferences' tabs
@@ -2870,6 +2867,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (ONLY === "layout") { await layoutChecks(browser); continue; }
     if (ONLY === "completion") { await completionChecks(browser); continue; }   // the completion popup's looks and place, on a fake clock
     if (ONLY === "panes") { await paneChecks(browser); continue; }
+    if (ONLY === "refused") { await sampleRefusedChecks(browser); continue; }   // a full sample memory: the load refused, and said
     if (ONLY === "growth") { await growthChecks(browser); continue; }   // DOM element count after filling the logs
     if (ONLY === "logs") { await logScrollChecks(browser); continue; }   // the logs and the cues scrolled back, then to their end
     if (ONLY === "docs") { await docsChecks(browser); await insertDragChecks(browser); continue; }
@@ -6755,11 +6753,11 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await phone.close();
     await flashLeftChecks(browser);
     await recordChecks(browser);
-    await sampleRoomChecks(browser);
     await historyChecks(browser);
     await layoutChecks(browser);
     await completionChecks(browser);
     await paneChecks(browser);
+    await sampleRefusedChecks(browser);
     await growthChecks(browser);
     await logScrollChecks(browser);
     await docsChecks(browser);

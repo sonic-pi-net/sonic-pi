@@ -67,10 +67,6 @@ module SonicPi
       alias_method :__exist_without_probe?, :exist?
       def exist?(path) = @files.key?(path) || probe(path) || __exist_without_probe?(path)
 
-      # A sample's buffer is named by its path (Language#__buffer_file).
-      alias_method :__path_of_file_web, :path_of_file
-      def path_of_file(file) = Native.files? ? file : __path_of_file_web(file)
-
       alias_method :__directory_without_probe?, :directory?
       def directory?(path) = (probe(path) && @dirs.key?(path)) || __directory_without_probe?(path)
     end
