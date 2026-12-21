@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 14:43+0000\n"
+"PO-Revision-Date: 2026-12-21 14:46+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -13865,11 +13865,11 @@ msgstr "Kan inte ändras när det har ställts in"
 
 #: A.10-controlling-your-sound.md:79
 msgid "Scaled with current BPM value"
-msgstr ""
+msgstr "Skalas med aktuellt BPM-värde"
 
 #: A.10-controlling-your-sound.md:81
 msgid "Multiple Changes"
-msgstr ""
+msgstr "Flera ändringar"
 
 #: A.10-controlling-your-sound.md:83
 msgid ""
@@ -13877,6 +13877,9 @@ msgid ""
 " free to change it as many times as you like. For example, we can turn our `:p"
 "rophet` into a mini arpeggiator with the following:"
 msgstr ""
+"Medan en synt spelar är du inte begränsad till att ändra den en gång. Du kan "
+"ändra den hur många gånger du vill. Vi kan till exempel göra om vår "
+"`:prophet` till en liten arpeggiator så här:"
 
 #: A.10-controlling-your-sound.md:87
 #, no-wrap
@@ -13889,6 +13892,13 @@ msgid ""
 "  sleep 0.125\n"
 "end"
 msgstr ""
+"notes = (scale :e3, :minor_pentatonic)\n"
+"sn = synth :prophet, note: :e1, release: 8, cutoff: 100\n"
+"sleep 1\n"
+"16.times do\n"
+"  control sn, note: notes.tick\n"
+"  sleep 0.125\n"
+"end"
 
 #: A.10-controlling-your-sound.md:97
 msgid ""
@@ -13901,21 +13911,31 @@ msgid ""
 "d (thanks to the fabulous power of Sonic Pi's rings). For a bit of variety try"
 " replacing `.tick` with `.choose` and see if you can hear the difference."
 msgstr ""
+"I den här kodsnutten lade vi till ett par saker. Först definierade vi en ny "
+"variabel som heter `notes` och innehåller tonerna vi vill gå igenom. En "
+"arpeggiator är bara ett fint namn på något som går igenom en följd av toner "
+"i ordning. Sedan ersatte vi vårt enda anrop till `control` med en iteration "
+"som anropar den 16 gånger. Vid varje anrop till `control` använder vi "
+"`.tick` för att gå igenom vår ring `notes`, som automatiskt börjar om när "
+"den tar slut. Så praktiska är ringarna i Sonic Pi. För lite variation kan du "
+"byta `.tick` mot `.choose` och se om du hör skillnaden."
 
 #: A.10-controlling-your-sound.md:107
 msgid ""
 "Note that we can change multiple opts simultaneously. Try changing the control"
 " line to the following and listen for the difference:"
 msgstr ""
+"Lägg märke till att vi kan ändra flera tillval samtidigt. Prova att ändra "
+"control-raden till följande och lyssna efter skillnaden:"
 
 #: A.10-controlling-your-sound.md:110
 #, no-wrap
 msgid "control sn, note: notes.tick, cutoff: rrand(70, 130)"
-msgstr ""
+msgstr "control sn, note: notes.tick, cutoff: rrand(70, 130)"
 
 #: A.10-controlling-your-sound.md:114
 msgid "Sliding"
-msgstr ""
+msgstr "Glidningar"
 
 #: A.10-controlling-your-sound.md:116
 msgid ""
@@ -13928,6 +13948,12 @@ msgid ""
 " moved a slider or dial. Of course, Sonic Pi can also do this too using the `_"
 "slide:` opts."
 msgstr ""
+"När vi styr en `SynthNode` svarar den exakt i tid och ändrar tillvalets "
+"värde omedelbart, som om du tryckt på en knapp eller slagit om en brytare. "
+"Det kan låta rytmiskt och slagverksartat, särskilt om tillvalet styr en del "
+"av klangfärgen, som `cutoff:`. Ibland vill du dock att ändringen ska ske "
+"mjukt, som när du för ett skjutreglage eller vrider på ett vred. Det går "
+"förstås också i Sonic Pi med tillvalen `_slide:`."
 
 #: A.10-controlling-your-sound.md:125
 msgid ""
@@ -13937,6 +13963,11 @@ msgid ""
 "han all the other opts in that they tell the synth note how to behave **next t"
 "ime they are controlled**. Let's take a look:"
 msgstr ""
+"Varje tillval som kan ändras har också ett särskilt motsvarande `_slide:`-"
+"tillval där du kan ange glidningstiden. Till exempel har `amp:` ett "
+"`amp_slide:` och `cutoff:` ett `cutoff_slide:`. Dessa tillval fungerar lite "
+"annorlunda än de andra. De talar om för synttonen hur den ska bete sig "
+"**nästa gång den styrs**. Vi tittar på ett exempel:"
 
 #: A.10-controlling-your-sound.md:131
 #, no-wrap
@@ -13945,6 +13976,9 @@ msgid ""
 "sleep 1\n"
 "control sn, cutoff: 130"
 msgstr ""
+"sn = synth :prophet, note: :e1, release: 8, cutoff: 70, cutoff_slide: 2\n"
+"sleep 1\n"
+"control sn, cutoff: 130"
 
 #: A.10-controlling-your-sound.md:137
 msgid ""
@@ -13959,6 +13993,16 @@ msgid ""
 "ferent so you can have the cutoff sliding slowly, the amp sliding fast and the"
 " pan sliding somewhere in between if that's what you're looking to create..."
 msgstr ""
+"Lägg märke till att exemplet är precis som förut, förutom tillägget "
+"`cutoff_slide:`. Det anger att nästa gång syntens `cutoff:` styrs ska det ta "
+"2 slag att glida från det aktuella värdet till det nya. När vi använder "
+"`control` hör du därför gränsfrekvensen glida från 70 till 130. Det ger "
+"ljudet en intressant dynamik. Prova att ändra tiden för `cutoff_slide:` till "
+"ett kortare värde, som 0.5, eller ett längre, som 4, och hör hur ljudet "
+"förändras. Du kan glida mellan värden för alla ändringsbara tillval på "
+"precis det här sättet. Varje `_slide:`-värde kan vara helt annorlunda, så "
+"gränsfrekvensen kan glida långsamt, amplituden snabbt och panoreringen "
+"någonstans däremellan om det är vad du vill åstadkomma …"
 
 #: A.10-controlling-your-sound.md:151
 msgid ""
@@ -13967,6 +14011,10 @@ msgid ""
 "ynths although with a slightly different syntax. Check out section 7.2 of the "
 "built-in tutorial for more information on controlling FX."
 msgstr ""
+"Vi tittar på ett kort exempel som visar möjligheterna med att styra syntar "
+"efter att de startats. Du kan också låta effekter glida mellan värden precis "
+"som syntar, men med lite annan syntax. Se avsnitt 7.2 i den inbyggda "
+"handledningen för mer information om styrning av effekter."
 
 #: A.10-controlling-your-sound.md:157
 msgid ""
@@ -13975,6 +14023,9 @@ msgid ""
 "h, the FX and the sleep times and see if you can turn it into something comple"
 "tely different!"
 msgstr ""
+"Kopiera koden till en ledig buffert och lyssna. Stanna inte där – lek med "
+"koden. Ändra glidningstiderna, tonerna, synten, effekterna och paustiderna "
+"och se om du kan göra något helt annat av den!"
 
 #: A.10-controlling-your-sound.md:162
 #, no-wrap
@@ -13993,14 +14044,28 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"live_loop :moon_rise do\n"
+"  with_fx :echo, mix: 0, mix_slide: 8 do |fx|\n"
+"    control fx, mix: 1\n"
+"    notes = (scale :e3, :minor_pentatonic, num_octaves: 2).shuffle\n"
+"    sn = synth :prophet , sustain: 8, note: :e1, cutoff: 70, cutoff_slide: "
+"8\n"
+"    control sn, cutoff: 130\n"
+"    sleep 2\n"
+"    32.times do\n"
+"      control sn, note: notes.tick, pan: rrand(-1, 1)\n"
+"      sleep 0.125\n"
+"    end\n"
+"  end\n"
+"end"
 
 #: A.11-beat-tracking.md:1
 msgid "A.11 Tick Tock"
-msgstr ""
+msgstr "A.11 Tick tack"
 
 #: A.11-beat-tracking.md:3
 msgid "Tracking the Beat"
-msgstr ""
+msgstr "Håll takten"
 
 #: A.11-beat-tracking.md:5
 msgid ""
@@ -14011,10 +14076,15 @@ msgid ""
 "system. By the end of this article you'll be ticking your way through rhythms "
 "and riffs on your way to being a live coding DJ."
 msgstr ""
+"Förra månaden gjorde vi en teknisk djupdykning i slumpgenereringen som Sonic "
+"Pi bygger på. Vi utforskade hur den deterministiskt kan ge oss nya sätt att "
+"styra koden dynamiskt. Den här månaden fortsätter vi på det tekniska spåret "
+"och tittar på Sonic Pis unika tick-system. När du läst artikeln kommer du "
+"att kunna ticka dig igenom rytmer och riff på väg mot att bli livekodande DJ."
 
 #: A.11-beat-tracking.md:13
 msgid "Beat Counting"
-msgstr ""
+msgstr "Räkna slag"
 
 #: A.11-beat-tracking.md:15
 msgid ""
@@ -14023,17 +14093,23 @@ msgid ""
 " precise control over when a beat actually occurs and even supports multiple b"
 "eats with their own tempos."
 msgstr ""
+"När vi skapar musik vill vi ofta göra olika saker beroende på vilket slag "
+"det är. Sonic Pi har ett särskilt system för att räkna slag som heter "
+"`tick`. Det ger dig exakt kontroll över när ett slag inträffar och stöder "
+"även flera slagföljder med egna tempon."
 
 #: A.11-beat-tracking.md:20
 msgid ""
 "Let's have a play - to advance the beat we just need to call `tick`. Open up a"
 " fresh buffer, type in the following and hit Run:"
 msgstr ""
+"Vi provar. För att gå vidare till nästa slag behöver vi bara anropa `tick`. "
+"Öppna en ny buffert, skriv in följande och tryck på Kör:"
 
 #: A.11-beat-tracking.md:23
 #, no-wrap
 msgid "puts tick #=> 0"
-msgstr ""
+msgstr "puts tick #=> 0"
 
 #: A.11-beat-tracking.md:27
 msgid ""
@@ -14042,6 +14118,10 @@ msgid ""
 "a fresh beat counting from 0. However, whilst the run is still active, we can "
 "advance the beat as many times as we want:"
 msgstr ""
+"Det här returnerar det aktuella slaget, `0`. Lägg märke till att det alltid "
+"blir `0` även om du trycker på Kör flera gånger. Varje körning börjar "
+"nämligen räkna slagen från 0. Medan körningen pågår kan vi däremot gå vidare "
+"hur många gånger vi vill:"
 
 #: A.11-beat-tracking.md:32
 #, no-wrap
@@ -14050,6 +14130,9 @@ msgid ""
 "puts tick #=> 1\n"
 "puts tick #=> 2"
 msgstr ""
+"puts tick #=> 0\n"
+"puts tick #=> 1\n"
+"puts tick #=> 2"
 
 #: A.11-beat-tracking.md:38
 msgid ""
@@ -14058,10 +14141,13 @@ msgid ""
 "0` means the code `puts foo` prints `0` to the log at that point in the progra"
 "m."
 msgstr ""
+"När du ser symbolen `#=>` i slutet av en kodrad betyder det att raden "
+"skriver texten till höger i loggen. Exempelvis betyder `puts foo #=> 0` att "
+"koden `puts foo` skriver `0` till loggen på den platsen i programmet."
 
 #: A.11-beat-tracking.md:43
 msgid "Checking the Beat"
-msgstr ""
+msgstr "Kontrollera slaget"
 
 #: A.11-beat-tracking.md:45
 msgid ""
@@ -14069,6 +14155,9 @@ msgid ""
 "he current beat. Sometimes we just want to look at the current beat without ha"
 "ving to increment it which we can do via `look`:"
 msgstr ""
+"Vi har sett att `tick` gör två saker. Det ökar slagnumret med ett och "
+"returnerar det aktuella slaget. Ibland vill vi bara titta på det aktuella "
+"slaget utan att öka det. Då kan vi använda `look`:"
 
 #: A.11-beat-tracking.md:49
 #, no-wrap
@@ -14078,6 +14167,10 @@ msgid ""
 "puts look #=> 1\n"
 "puts look #=> 1"
 msgstr ""
+"puts tick #=> 0\n"
+"puts tick #=> 1\n"
+"puts look #=> 1\n"
+"puts look #=> 1"
 
 #: A.11-beat-tracking.md:56
 msgid ""
@@ -14086,6 +14179,10 @@ msgid ""
 "rned `0`, then `1` as expected, then the two `look`s just returned the last be"
 "at value twice which was `1`."
 msgstr ""
+"I den här koden ökar vi slagnumret två gånger och anropar sedan `look` två "
+"gånger. I loggen ser vi `0`, `1`, `1`, `1`. De första två `tick`-anropen "
+"returnerade som väntat `0` och sedan `1`. De två `look`-anropen returnerade "
+"bara det senaste slagnumret, `1`, båda gångerna."
 
 #: A.11-beat-tracking.md:64
 msgid ""
@@ -14097,6 +14194,13 @@ msgid ""
 "ts the beat. Secondly it looks up the ring value using the beat as the index. "
 "Let's take a look:"
 msgstr ""
+"Nu kan vi gå vidare med `tick` och kontrollera slaget med `look`. Vad gör vi "
+"sedan? Vi behöver något att gå igenom. Sonic Pi använder ringar för att "
+"representera riff, melodier och rytmer, och tick-systemet är särskilt "
+"utformat för att fungera med dem. Ringar har faktiskt en egen punktversion "
+"av `tick` som gör två saker. Först fungerar den som vanlig tick och ökar "
+"slagnumret. Sedan hämtar den ringens värde med slagnumret som index. Vi "
+"tittar på ett exempel:"
 
 #: A.11-beat-tracking.md:72
 #, no-wrap
