@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 13:37+0000\n"
+"PO-Revision-Date: 2026-12-21 13:39+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -3585,15 +3585,20 @@ msgid ""
 "uare brackets and separating them with commas: `[60, 65, 72]`. Next I just nee"
 "d to pass them to `choose`:"
 msgstr ""
+"En vanlig uppgift är att slumpmässigt välja ett värde ur en lista med kända "
+"värden. Jag kanske vill spela någon av tonerna 60, 65 eller 72. Med `choose` "
+"kan jag välja ett värde ur en lista. Först lägger jag talen i en lista genom "
+"att sätta dem inom hakparenteser och skilja dem åt med kommatecken, som i "
+"`[60, 65, 72]`. Sedan skickar jag listan till `choose`:"
 
 #: 04-Randomisation.md:122
 #, no-wrap
 msgid "choose([60, 65, 72])"
-msgstr ""
+msgstr "choose([60, 65, 72])"
 
 #: 04-Randomisation.md:126
 msgid "Let's hear what that sounds like:"
-msgstr ""
+msgstr "Vi lyssnar på hur det låter:"
 
 #: 04-Randomisation.md:128
 #, no-wrap
@@ -3603,10 +3608,14 @@ msgid ""
 "  sleep 1\n"
 "end"
 msgstr ""
+"loop do\n"
+"  play choose([60, 65, 72])\n"
+"  sleep 1\n"
+"end"
 
 #: 04-Randomisation.md:135
 msgid "rrand"
-msgstr ""
+msgstr "rrand"
 
 #: 04-Randomisation.md:137
 msgid ""
@@ -3616,10 +3625,15 @@ msgid ""
 " always be a float - meaning it's not a whole number but a fraction of a numbe"
 "r. Examples of floats returned by `rrand(20, 110)`:"
 msgstr ""
+"Vi har redan sett `rrand`, men vi går igenom det igen. Funktionen returnerar "
+"ett slumptal mellan två värden, med gränserna uteslutna. Den ger alltså "
+"aldrig det lägre eller det högre värdet, bara något däremellan. Talet är "
+"alltid ett flyttal, alltså inte ett heltal utan ett tal med en bråkdel. "
+"Exempel på flyttal från `rrand(20, 110)` följer:"
 
 #: 04-Randomisation.md:148
 msgid "rrand_i"
-msgstr ""
+msgstr "rrand_i"
 
 #: 04-Randomisation.md:150
 msgid ""
@@ -3629,10 +3643,14 @@ msgid ""
 " rather than exclusive of the range). Examples of numbers returned by `rrand_i"
 "(20, 110)` are:"
 msgstr ""
+"Ibland vill du ha ett slumpmässigt heltal i stället för ett flyttal. Då "
+"kommer `rrand_i` till undsättning. Den fungerar ungefär som `rrand`, men kan "
+"också returnera det lägsta och högsta värdet. Intervallets gränser ingår "
+"alltså. Här är exempel på tal från `rrand_i(20, 110)`:"
 
 #: 04-Randomisation.md:160
 msgid "rand"
-msgstr ""
+msgstr "rand"
 
 #: 04-Randomisation.md:162
 msgid ""
@@ -3640,6 +3658,10 @@ msgid ""
 "ecify (exclusive). By default it will return a value between 0 and one. It's t"
 "herefore useful for choosing random `amp:` values:"
 msgstr ""
+"Den här funktionen returnerar ett slumpmässigt flyttal mellan 0, som ingår, "
+"och det högsta värde du anger, som inte ingår. Som standard returnerar den "
+"ett värde mellan 0 och 1. Den passar därför bra för att välja slumpmässiga "
+"`amp:`-värden:"
 
 #: 04-Randomisation.md:167
 #, no-wrap
@@ -3649,20 +3671,26 @@ msgid ""
 "  sleep 0.25\n"
 "end"
 msgstr ""
+"loop do\n"
+"  play 60, amp: rand\n"
+"  sleep 0.25\n"
+"end"
 
 #: 04-Randomisation.md:174
 msgid "rand_i"
-msgstr ""
+msgstr "rand_i"
 
 #: 04-Randomisation.md:176
 msgid ""
 "Similar to the relationship between `rrand_i` and `rrand`, `rand_i` will retur"
 "n a random whole number between 0 and the max value you specify."
 msgstr ""
+"Precis som för förhållandet mellan `rrand_i` och `rrand` returnerar `rand_i` "
+"ett slumpmässigt heltal mellan 0 och det högsta värde du anger."
 
 #: 04-Randomisation.md:179
 msgid "dice"
-msgstr ""
+msgstr "dice"
 
 #: 04-Randomisation.md:181
 msgid ""
@@ -3673,10 +3701,16 @@ msgid ""
 "r, just like fantasy role-play games, you might find value in a 4 sided dice, "
 "or a 12 sided dice, or a 20 sided dice - perhaps even a 120 sided dice!"
 msgstr ""
+"Ibland vill du efterlikna ett tärningskast. Det är ett specialfall av "
+"`rrand_i` där det lägsta värdet alltid är 1. När du anropar `dice` anger du "
+"antalet sidor på tärningen. En vanlig tärning har 6 sidor, så `dice(6)` ger "
+"på liknande sätt något av värdena 1, 2, 3, 4, 5 eller 6. Men precis som i "
+"fantasysällskapsspel kan du ha nytta av en fyrsidig, tolvsidig eller "
+"tjugosidig tärning, kanske till och med en med 120 sidor!"
 
 #: 04-Randomisation.md:189
 msgid "one_in"
-msgstr ""
+msgstr "one_in"
 
 #: 04-Randomisation.md:191
 msgid ""
@@ -3687,18 +3721,24 @@ msgid ""
 "eful for `if` statements which we will cover in a subsequent section of this t"
 "utorial."
 msgstr ""
+"Slutligen kanske du vill efterlikna sannolikheten att slå högsta möjliga "
+"värde, till exempel en sexa på en vanlig tärning. `one_in` returnerar därför "
+"sant med sannolikheten ett på antalet sidor på tärningen. `one_in(6)` "
+"returnerar alltså sant med sannolikheten 1 av 6 och annars falskt. "
+"Sanningsvärden är mycket användbara i `if`-satser, som vi går igenom senare "
+"i handledningen."
 
 #: 04-Randomisation.md:198
 msgid "Now, go and jumble up your code with some randomness!"
-msgstr ""
+msgstr "Ge dig nu på koden och blanda om den med lite slump!"
 
 #: 05-Programming-Structures.md:1
 msgid "5 Programming Structures"
-msgstr ""
+msgstr "5 Programstrukturer"
 
 #: 05-Programming-Structures.md:3
 msgid "Programming Structures"
-msgstr ""
+msgstr "Programstrukturer"
 
 #: 05-Programming-Structures.md:5
 msgid ""
@@ -3706,6 +3746,9 @@ msgid ""
 " and creating simple melodies and rhythms by `sleep`ing between sounds, you mi"
 "ght be wondering what else the world of code can offer you..."
 msgstr ""
+"Nu har du lärt dig grunderna i att skapa ljud med `play` och `sample` och "
+"enkla melodier och rytmer genom att använda `sleep` mellan ljuden. Kanske "
+"undrar du vad kodens värld mer kan erbjuda …"
 
 #: 05-Programming-Structures.md:10
 msgid ""
@@ -3713,18 +3756,21 @@ msgid ""
 "uctures such as looping, conditionals, functions and threads give you amazingl"
 "y powerful tools to express your musical ideas."
 msgstr ""
+"Nu väntar något riktigt spännande! Grundläggande programstrukturer som "
+"loopar, villkor, funktioner och trådar ger dig kraftfulla verktyg för att "
+"uttrycka dina musikaliska idéer."
 
 #: 05-Programming-Structures.md:14
 msgid "Let's get stuck in with the basics..."
-msgstr ""
+msgstr "Vi börjar med grunderna …"
 
 #: 05.1-Blocks.md:1
 msgid "5.1 Blocks"
-msgstr ""
+msgstr "5.1 Block"
 
 #: 05.1-Blocks.md:3
 msgid "Blocks"
-msgstr ""
+msgstr "Block"
 
 #: 05.1-Blocks.md:5
 msgid ""
@@ -3735,6 +3781,12 @@ msgid ""
 " For example, we may wish to loop it, to add reverb to it, to only run it 1 ti"
 "me out of 5, etc. Consider the following code:"
 msgstr ""
+"En struktur du ofta ser i Sonic Pi är blocket. Med block kan vi göra "
+"användbara saker med större kodavsnitt. Med parametrar för syntar och "
+"samplingar kunde vi ändra något som hände på en enda rad. Ibland vill vi "
+"däremot göra något med flera kodrader. Vi kanske vill upprepa dem i en loop, "
+"lägga till efterklang eller bara köra dem en gång av fem. Titta på följande "
+"kod:"
 
 #: 05.1-Blocks.md:13
 #, no-wrap
@@ -3745,6 +3797,11 @@ msgid ""
 "sleep 0.5\n"
 "play 62"
 msgstr ""
+"play 50\n"
+"sleep 0.5\n"
+"sample :elec_plip\n"
+"sleep 0.5\n"
+"play 62"
 
 #: 05.1-Blocks.md:21
 msgid ""
@@ -3752,6 +3809,9 @@ msgid ""
 "block *starts* and where it *ends*. We use `do` for start and `end` for end. F"
 "or example:"
 msgstr ""
+"För att göra något med ett kodavsnitt måste vi tala om för Sonic Pi var "
+"kodblocket *börjar* och var det *slutar*. Vi använder `do` för början och "
+"`end` för slutet. Till exempel:"
 
 #: 05.1-Blocks.md:25
 #, no-wrap
@@ -3764,6 +3824,13 @@ msgid ""
 "  play 62\n"
 "end"
 msgstr ""
+"do\n"
+"  play 50\n"
+"  sleep 0.5\n"
+"  sample :elec_plip\n"
+"  sleep 0.5\n"
+"  play 62\n"
+"end"
 
 #: 05.1-Blocks.md:35
 msgid ""
@@ -3774,6 +3841,12 @@ msgid ""
 "s important to know that wrapping your code within `do` and `end` tells Sonic "
 "Pi you wish to do something special with that chunk of code."
 msgstr ""
+"Det här är dock ännu inte komplett och fungerar inte. Prova så får du ett "
+"felmeddelande. Vi har nämligen inte talat om för Sonic Pi vad vi vill göra "
+"med det här *do/end-blocket*. Det gör vi genom att skriva särskild kod före "
+"`do`. Vi går igenom flera sådana kodavsnitt senare i handledningen. Just nu "
+"är det viktigt att veta att när du omsluter kod med `do` och `end` talar du "
+"om för Sonic Pi att du vill göra något särskilt med det kodavsnittet."
 
 #: 05.2-Iteration-and-Loops.md:1
 msgid "5.2 Iteration and Loops"
