@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 13:40+0000\n"
+"PO-Revision-Date: 2026-12-21 13:42+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -4250,6 +4250,9 @@ msgid ""
 " second choice is wrapped between the `else` and the `end`. Just like do/end b"
 "locks you can put multiple lines of code in either place. For example:"
 msgstr ""
+"Lägg märke till att det första alternativet står mellan `if` och `else` och "
+"det andra mellan `else` och `end`. Precis som i block med do/end kan du ha "
+"flera kodrader på båda ställena. Till exempel:"
 
 #: 05.3-Conditionals.md:50
 #, no-wrap
@@ -4265,22 +4268,34 @@ msgid ""
 "  \n"
 "end"
 msgstr ""
+"loop do\n"
+"  if one_in(2)\n"
+"    sample :drum_heavy_kick\n"
+"    sleep 0.5\n"
+"  else\n"
+"    sample :drum_cymbal_closed\n"
+"    sleep 0.25\n"
+"  end\n"
+"  \n"
+"end"
 
 #: 05.3-Conditionals.md:64
 msgid ""
 "This time we're sleeping for a different amount of time depending on which cho"
 "ice we make."
-msgstr ""
+msgstr "Nu väntar vi olika länge beroende på vilket alternativ som väljs."
 
 #: 05.3-Conditionals.md:68
 msgid "Simple if"
-msgstr ""
+msgstr "Enkel if-sats"
 
 #: 05.3-Conditionals.md:70
 msgid ""
 "Sometimes you want to optionally execute just one line of code. This is possib"
 "le by placing `if` and then the question at the end. For example:"
 msgstr ""
+"Ibland vill du bara köra en enda kodrad om ett visst villkor är uppfyllt. "
+"Det går genom att sätta `if` och sedan villkoret sist på raden. Till exempel:"
 
 #: 05.3-Conditionals.md:73
 #, no-wrap
@@ -4294,20 +4309,30 @@ msgid ""
 "  sleep 1.5\n"
 "end"
 msgstr ""
+"use_synth :dsaw\n"
+"loop do\n"
+"  play 50, amp: 0.3, release: 2\n"
+"  play 53, amp: 0.3, release: 2 if one_in(2)\n"
+"  play 57, amp: 0.3, release: 2 if one_in(3)\n"
+"  play 60, amp: 0.3, release: 2 if one_in(4)\n"
+"  sleep 1.5\n"
+"end"
 
 #: 05.3-Conditionals.md:85
 msgid ""
 "This will play chords of different numbers with the chance of each note playin"
 "g having a different probability."
 msgstr ""
+"Det här spelar ackord med olika antal toner. Varje ton har en egen "
+"sannolikhet att spelas."
 
 #: 05.4-Threads.md:1
 msgid "5.4 Threads"
-msgstr ""
+msgstr "5.4 Trådar"
 
 #: 05.4-Threads.md:3
 msgid "Threads"
-msgstr ""
+msgstr "Trådar"
 
 #: 05.4-Threads.md:5
 msgid ""
@@ -4316,22 +4341,30 @@ msgid ""
 ", then a bit of drums, then more bass... However, the timing soon gets hard to"
 " think about, especially when you start weaving in more elements."
 msgstr ""
+"Du har gjort en grym basgång och ett fett beat. Hur spelar du dem samtidigt? "
+"En lösning är att väva ihop dem för hand. Spela lite bas, sedan lite trummor "
+"och sedan mer bas … Men snart blir tajmningen svår att hålla reda på, "
+"särskilt när du lägger till fler delar."
 
 #: 05.4-Threads.md:11
 msgid ""
 "What if Sonic Pi could weave things for you automatically? Well, it can, and y"
 "ou do it with a special thing called a *thread*."
 msgstr ""
+"Tänk om Sonic Pi kunde väva ihop dem åt dig automatiskt? Det kan det, med "
+"hjälp av något som kallas en *tråd*."
 
 #: 05.4-Threads.md:14
 msgid "Infinite Loops"
-msgstr ""
+msgstr "Oändliga loopar"
 
 #: 05.4-Threads.md:16
 msgid ""
 "To keep this example simple, you'll have to imagine that this is a phat beat a"
 "nd a killer bassline:"
 msgstr ""
+"För att hålla exemplet enkelt får du föreställa dig att det här är ett fett "
+"beat och en grym basgång:"
 
 #: 05.4-Threads.md:19
 #, no-wrap
@@ -4346,6 +4379,15 @@ msgid ""
 "  sleep 0.5\n"
 "end"
 msgstr ""
+"loop do\n"
+"  sample :drum_heavy_kick\n"
+"  sleep 1\n"
+"end\n"
+"loop do\n"
+"  use_synth :fm\n"
+"  play 40, release: 0.2\n"
+"  sleep 0.5\n"
+"end"
 
 #: 05.4-Threads.md:32
 msgid ""
@@ -4355,10 +4397,15 @@ msgid ""
 "rt something at the same time as the rest of the code. This is where threads c"
 "ome to the rescue."
 msgstr ""
+"Som vi redan har sett är loopar som *svarta hål* för programmet. När det väl "
+"går in i en loop kommer det aldrig ut förrän du trycker på stopp. Hur spelar "
+"vi båda looparna samtidigt? Vi måste tala om för Sonic Pi att vi vill starta "
+"något samtidigt som resten av koden körs. Det är här trådar kommer till "
+"undsättning."
 
 #: 05.4-Threads.md:38
 msgid "Threads to the Rescue"
-msgstr ""
+msgstr "Trådar till undsättning"
 
 #: 05.4-Threads.md:40
 #, no-wrap
@@ -4375,6 +4422,17 @@ msgid ""
 "  sleep 0.5\n"
 "end"
 msgstr ""
+"in_thread do\n"
+"  loop do\n"
+"    sample :drum_heavy_kick\n"
+"    sleep 1\n"
+"  end\n"
+"end\n"
+"loop do\n"
+"  use_synth :fm\n"
+"  play 40, release: 0.2\n"
+"  sleep 0.5\n"
+"end"
 
 #: 05.4-Threads.md:55
 msgid ""
@@ -4383,10 +4441,14 @@ msgid ""
 "atement after the do/end block (which happens to be the second loop). Try it a"
 "nd you'll hear both the drums and the bassline weaved together!"
 msgstr ""
+"Genom att lägga den första loopen i ett do/end-block med `in_thread` säger "
+"vi åt Sonic Pi att köra blockets innehåll *precis samtidigt* som nästa sats "
+"efter blocket, som här är den andra loopen. Prova så hör du hur trummorna "
+"och basgången vävs ihop!"
 
 #: 05.4-Threads.md:61
 msgid "Now, what if we wanted to add a synth on top. Something like:"
-msgstr ""
+msgstr "Men tänk om vi vill lägga till en synt ovanpå? Något i stil med:"
 
 #: 05.4-Threads.md:63
 #, no-wrap
@@ -4408,6 +4470,22 @@ msgid ""
 "  sleep 2\n"
 "end"
 msgstr ""
+"in_thread do\n"
+"  loop do\n"
+"    sample :drum_heavy_kick\n"
+"    sleep 1\n"
+"  end\n"
+"end\n"
+"loop do\n"
+"  use_synth :fm\n"
+"  play 40, release: 0.2\n"
+"  sleep 0.5\n"
+"end\n"
+"loop do\n"
+"  use_synth :zawa\n"
+"  play 52, release: 2.5, phase: 2, amp: 0.5\n"
+"  sleep 2\n"
+"end"
 
 #: 05.4-Threads.md:84
 msgid ""
@@ -4415,6 +4493,9 @@ msgid ""
 "ime as the second loop due to the `in_thread`. However, *the third loop is nev"
 "er reached*. We therefore need another thread:"
 msgstr ""
+"Nu har vi samma problem som förut. Den första loopen spelas samtidigt som "
+"den andra tack vare `in_thread`. Men *den tredje loopen nås aldrig*. Vi "
+"behöver alltså en tråd till:"
 
 #: 05.4-Threads.md:88
 #, no-wrap
@@ -4438,10 +4519,28 @@ msgid ""
 "  sleep 2\n"
 "end"
 msgstr ""
+"in_thread do\n"
+"  loop do\n"
+"    sample :drum_heavy_kick\n"
+"    sleep 1\n"
+"  end\n"
+"end\n"
+"in_thread do\n"
+"  loop do\n"
+"    use_synth :fm\n"
+"    play 40, release: 0.2\n"
+"    sleep 0.5\n"
+"  end\n"
+"end\n"
+"loop do\n"
+"  use_synth :zawa\n"
+"  play 52, release: 2.5, phase: 2, amp: 0.5\n"
+"  sleep 2\n"
+"end"
 
 #: 05.4-Threads.md:111
 msgid "Runs as threads"
-msgstr ""
+msgstr "Körningar som trådar"
 
 #: 05.4-Threads.md:113
 msgid ""
@@ -4450,10 +4549,14 @@ msgid ""
 "es will layer sounds over each other. As the runs themselves are threads, they"
 " will automatically weave the sounds together for you."
 msgstr ""
+"Det kanske överraskar dig att du faktiskt skapar en ny tråd för koden varje "
+"gång du trycker på knappen Kör. Därför läggs ljuden ovanpå varandra om du "
+"trycker flera gånger. Eftersom körningarna själva är trådar väver de "
+"automatiskt ihop ljuden åt dig."
 
 #: 05.4-Threads.md:119
 msgid "Scope"
-msgstr ""
+msgstr "Räckvidd"
 
 #: 05.4-Threads.md:121
 msgid ""
@@ -4464,6 +4567,11 @@ msgid ""
 "itching the synth in the *current thread* - no other thread will have their sy"
 "nth switched. Let's see this in action:"
 msgstr ""
+"När du lär dig behärska Sonic Pi märker du att trådar är de viktigaste "
+"byggstenarna för din musik. En viktig uppgift för dem är att hålla *aktuella "
+"inställningar* åtskilda mellan trådarna. Vad betyder det? När du byter synt "
+"med `use_synth` byter du bara synt i den *aktuella tråden*. Ingen annan tråd "
+"får sin synt utbytt. Vi ser hur det fungerar:"
 
 #: 05.4-Threads.md:129
 #, no-wrap
@@ -4477,16 +4585,26 @@ msgid ""
 "sleep 1\n"
 "play 50"
 msgstr ""
+"play 50\n"
+"sleep 1\n"
+"in_thread do\n"
+"  use_synth :tb303\n"
+"  play 50\n"
+"end\n"
+"sleep 1\n"
+"play 50"
 
 #: 05.4-Threads.md:142
 msgid ""
 "Notice how the middle sound was different to the others? The `use_synth` state"
 "ment only affected the thread it was in and not the outer main run thread."
 msgstr ""
+"Märkte du att det mittersta ljudet skilde sig från de andra? Satsen "
+"`use_synth` påverkade bara tråden den fanns i och inte den yttre huvudtråden."
 
 #: 05.4-Threads.md:146
 msgid "Inheritance"
-msgstr ""
+msgstr "Arv"
 
 #: 05.4-Threads.md:148
 msgid ""
@@ -4494,6 +4612,8 @@ msgid ""
 "ly inherit all of the current settings from the current thread. Let's see that"
 ":"
 msgstr ""
+"När du skapar en ny tråd med `in_thread` ärver den automatiskt alla aktuella "
+"inställningar från den befintliga tråden. Vi tittar på det:"
 
 #: 05.4-Threads.md:152
 #, no-wrap
