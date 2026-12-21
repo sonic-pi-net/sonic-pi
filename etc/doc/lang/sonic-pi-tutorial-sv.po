@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 15:36+0000\n"
+"PO-Revision-Date: 2026-12-21 15:38+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -1357,7 +1357,7 @@ msgstr ""
 msgid ""
 "Now multiple sounds at the same time (by not sleeping between successive calls"
 " to `play`):"
-msgstr ""
+msgstr "Nu flera ljud samtidigt (utan att vänta mellan anropen till `play`):"
 
 #: 02.3-Switching-Synths.md:60
 #, no-wrap
@@ -1369,6 +1369,12 @@ msgid ""
 "use_synth :prophet\n"
 "play 57"
 msgstr ""
+"use_synth :tb303\n"
+"play 38\n"
+"use_synth :dsaw\n"
+"play 50\n"
+"use_synth :prophet\n"
+"play 57"
 
 #: 02.3-Switching-Synths.md:69
 msgid ""
@@ -1962,6 +1968,10 @@ msgid ""
 " of the sounds. This allows you to easily layer sounds together creating inter"
 "esting overlap effects."
 msgstr ""
+"Lägg märke till att Sonic Pi inte väntar tills ett ljud har klingat ut innan "
+"nästa startas. Kommandot `sleep` anger bara tiden mellan ljudens *starter*. "
+"Därmed kan du enkelt lägga ljud ovanpå varandra och skapa intressanta "
+"överlappningar."
 
 #: 03.1-Triggering-Samples.md:42
 msgid "Discovering Samples"
@@ -1974,6 +1984,9 @@ msgid ""
 " this help screen, choose your category and then you'll see a list of availabl"
 "e sounds."
 msgstr ""
+"Det finns två sätt att upptäcka vilka samplingar som finns i Sonic Pi. Först "
+"kan du använda det här hjälpsystemet. Klicka på Samples i menyn längst ner "
+"på hjälpsidan och välj en kategori så ser du en lista över tillgängliga ljud."
 
 #: 03.1-Triggering-Samples.md:49
 msgid ""
@@ -3136,6 +3149,9 @@ msgid ""
 "ample whose filename contains both the substrings `\"120\"` and `\"A#\"` we can fi"
 "nd it easily with the following code:"
 msgstr ""
+"Vi kan till och med använda flera filter samtidigt. Vill vi till exempel "
+"hitta en sampling vars filnamn innehåller både delsträngarna `\"120\"` och "
+"`\"A#\"` går det enkelt med följande kod:"
 
 #: 03.7-Sample-Packs.md:124
 #, no-wrap
@@ -3171,14 +3187,20 @@ msgid ""
 "s* and *filters*. Sources are information used to create the list of potential"
 " candidates. A source can take two forms:"
 msgstr ""
+"Systemet med förargument för samplingsfilter förstår två slags information, "
+"*källor* och *filter*. Källorna används för att skapa en lista med möjliga "
+"kandidater. En källa kan ha två former:"
 
 #: 03.7-Sample-Packs.md:142
 msgid "`\"/path/to/samples\"` - a string representing a valid path to a directory"
 msgstr ""
+"`\"/path/to/samples\"` – en sträng som anger en giltig sökväg till en katalog"
 
 #: 03.7-Sample-Packs.md:143
 msgid "`\"/path/to/samples/foo.wav\"` - a string representing a valid path to a sample"
 msgstr ""
+"`\"/path/to/samples/foo.wav\"` – en sträng som anger en giltig sökväg till "
+"en sampling"
 
 #: 03.7-Sample-Packs.md:145
 msgid ""
@@ -7564,6 +7586,15 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"define :my_sound do\n"
+"  play 50\n"
+"  sleep 1\n"
+"end\n"
+"in_thread(name: :looper) do\n"
+"  loop do\n"
+"    my_sound\n"
+"  end\n"
+"end"
 
 #: 09.1-Live-Coding-Fundamentals.md:31
 msgid ""
@@ -7581,6 +7612,9 @@ msgid ""
 " for a beat. We then define a named thread called `:looper` which just loops a"
 "round calling `my_sound` repeatedly."
 msgstr ""
+"Här har vi en funktionsdefinition som bara spelar ton 50 och väntar ett "
+"slag. Sedan definierar vi en namngiven tråd som heter `:looper`, vilken "
+"anropar `my_sound` om och om igen."
 
 #: 09.1-Live-Coding-Fundamentals.md:39
 msgid "If you run this code, you'll hear note 50 repeating again and again..."
@@ -7606,6 +7640,10 @@ msgid ""
 "nction. We gave `:my_sound` a new definition. When the `:looper` thread looped"
 " around it simply called the new definition."
 msgstr ""
+"Det tillkom inget nytt lager eftersom vi använder namngivna trådar, som bara "
+"tillåter en tråd per namn. Ljudet ändrades däremot eftersom vi "
+"*omdefinierade* funktionen. Vi gav `:my_sound` en ny definition. När tråden "
+"`:looper` tog ett nytt varv anropade den helt enkelt den nya definitionen."
 
 #: 09.1-Live-Coding-Fundamentals.md:52
 msgid ""
@@ -7624,6 +7662,11 @@ msgid ""
 "  sleep 0.25\n"
 "end"
 msgstr ""
+"define :my_sound do\n"
+"  use_synth :tb303\n"
+"  play 50, release: 0.3\n"
+"  sleep 0.25\n"
+"end"
 
 #: 09.1-Live-Coding-Fundamentals.md:63
 msgid ""
@@ -7642,6 +7685,11 @@ msgid ""
 "  sleep 0.5\n"
 "end"
 msgstr ""
+"define :my_sound do\n"
+"  use_synth :tb303\n"
+"  play chord(:e3, :minor), release: 0.3\n"
+"  sleep 0.5\n"
+"end"
 
 #: 09.1-Live-Coding-Fundamentals.md:75
 msgid "How about playing random notes from the chord:"
@@ -7656,6 +7704,11 @@ msgid ""
 "  sleep 0.25\n"
 "end"
 msgstr ""
+"define :my_sound do\n"
+"  use_synth :tb303\n"
+"  play choose(chord(:e3, :minor)), release: 0.3\n"
+"  sleep 0.25\n"
+"end"
 
 #: 09.1-Live-Coding-Fundamentals.md:85
 msgid "Or using a random cutoff value:"
@@ -7670,6 +7723,11 @@ msgid ""
 "  sleep 0.25\n"
 "end"
 msgstr ""
+"define :my_sound do\n"
+"  use_synth :tb303\n"
+"  play choose(chord(:e3, :minor)), release: 0.2, cutoff: rrand(60, 130)\n"
+"  sleep 0.25\n"
+"end"
 
 #: 09.1-Live-Coding-Fundamentals.md:95
 msgid "Finally, add some drums:"
@@ -7685,6 +7743,12 @@ msgid ""
 "  sleep 0.25\n"
 "end"
 msgstr ""
+"define :my_sound do\n"
+"  use_synth :tb303\n"
+"  sample :drum_bass_hard, rate: rrand(0.5, 2)\n"
+"  play choose(chord(:e3, :minor)), release: 0.2, cutoff: rrand(60, 130)\n"
+"  sleep 0.25\n"
+"end"
 
 #: 09.1-Live-Coding-Fundamentals.md:106
 msgid "Now things are getting exciting!"
@@ -9575,6 +9639,13 @@ msgid ""
 "  sleep 0.125\n"
 "end"
 msgstr ""
+"with_fx :reverb, room: 1 do\n"
+"  live_audio :moog\n"
+"end\n"
+"live_loop :moog_trigger do\n"
+"  midi (octs :e1, 3).tick, sustain: 0.1\n"
+"  sleep 0.125\n"
+"end"
 
 #: 11.2-MIDI-Out.md:101
 msgid ""
@@ -10479,6 +10550,9 @@ msgid ""
 "and ask your question there. You'll find someone friendly and willing to lend "
 "a hand."
 msgstr ""
+"Har du frågor som handledningen inte tar upp kan du gå till [Sonic Pis "
+"gemenskapsforum](https://in-thread.sonic-pi.net/) och ställa dem där. Där "
+"finns vänliga människor som gärna hjälper till."
 
 #: 99-Conclusions.md:16
 msgid ""
@@ -10504,7 +10578,7 @@ msgstr "*Det finns inga misstag, bara möjligheter.*"
 
 #: 99-Conclusions.md:26
 msgid "[Sam Aaron](https://twitter.com/samaaron)"
-msgstr ""
+msgstr "[Sam Aaron](https://twitter.com/samaaron)"
 
 #: A-Articles.md:1
 msgid "A Appendix A - MagPi Articles"
@@ -11038,6 +11112,13 @@ msgid ""
 " - choose your own values. Try negative numbers, really small numbers and larg"
 "e numbers. Have fun!"
 msgstr ""
+"Tryck nu på Kör eller på `Meta-r`. Du lyssnar på härliga körljud. Ändra "
+"hastigheten från `0.4` till `0.38` medan ljudet spelas. Kör igen. Oj! Hörde "
+"du att kören bytte ton? Ändra tillbaka till `0.4` för att återställa ljudet. "
+"Prova sedan `0.2`, `0.19` och till sist `0.4` igen. Märker du hur en enda "
+"parameter som ändras under körning ger dig kontroll över musiken? Lek nu med "
+"hastigheten och välj egna värden. Prova negativa, riktigt små och stora tal. "
+"Ha kul!"
 
 #: A.02-live-coding.md:77
 msgid "Sleeping is important"
@@ -16049,6 +16130,15 @@ msgid ""
 "e you a long time to master this, but once you do, you'll be able to improvise"
 " on stage and express your ideas fluently."
 msgstr ""
+"Många musiker kan se på ett notblad och höra musiken i huvudet utan att "
+"spela den. Det är en mycket användbar färdighet som passar bra i "
+"övningspassen för livekodning. Det viktiga är att få en uppfattning om hur "
+"koden kommer att låta. Du behöver inte höra den exakt i huvudet, men det "
+"hjälper att veta om den blir snabb, långsam, stark, rytmisk, melodisk, "
+"slumpmässig och så vidare. Slutmålet är att kunna vända på processen, höra "
+"musik i huvudet och veta vilken kod som behövs. Det kan ta lång tid att "
+"bemästra, men då kan du improvisera på scen och uttrycka dina idéer "
+"obehindrat."
 
 #: A.16-practice.md:124
 msgid ""
@@ -16295,7 +16385,7 @@ msgstr ""
 
 #: A.17-sample-stretching.md:75
 msgid "Sample, Rate and Pitch"
-msgstr ""
+msgstr "Sampling, hastighet och tonhöjd"
 
 #: A.17-sample-stretching.md:77
 msgid ""
@@ -16515,6 +16605,16 @@ msgid ""
 "p for a given pipe 'added it to the mix' making the sound richer and more comp"
 "lex. Now, let's see how we can pull out all the stops with Sonic Pi."
 msgstr ""
+"Det här är den första av en kort serie artiklar om ljuddesign med Sonic Pi. "
+"Vi ska snabbt gå igenom flera tekniker för att skapa ett eget unikt ljud. "
+"Först ut är *additiv syntes*. Det låter kanske komplicerat, men om vi "
+"förklarar orden blir innebörden tydlig. Additiv betyder att kombinera saker "
+"och syntes att skapa ljud. Additiv syntes innebär alltså helt enkelt att "
+"*kombinera befintliga ljud till nya*. Tekniken har mycket gamla anor. "
+"Medeltidens piporglar hade till exempel många pipor som lät lite olika och "
+"som kunde kopplas in eller ur med registerdragen. När man drog ut ett "
+"register lades dess pipor till i klangen och gjorde den rikare och mer "
+"komplex. Nu ska vi se hur vi kan dra ut alla register med Sonic Pi."
 
 #: A.18-additive-synthesis.md:21
 msgid "Simple Combinations"
@@ -16649,6 +16749,9 @@ msgid ""
 "this in one synth. Try playing with the `detune:` opt of `:dsaw`, `:dpulse` an"
 "d `:dtri`."
 msgstr ""
+"Vissa inbyggda syntar har redan ett tillval för avstämning som gör precis "
+"detta i en enda synt. Prova tillvalet `detune:` för `:dsaw`, `:dpulse` och "
+"`:dtri`."
 
 #: A.18-additive-synthesis.md:92
 msgid "Amplitude shaping"
@@ -16738,6 +16841,30 @@ msgid ""
 "sleep 1\n"
 "bell :g2"
 msgstr ""
+"define :bell do |n|\n"
+"  # Triangle waves for the 'hit'\n"
+"  synth :tri, note: n - 12, release: 0.1\n"
+"  synth :tri, note: n + 0.1, release: 0.1\n"
+"  synth :tri, note: n - 0.1, release: 0.1\n"
+"  synth :tri, note: n, release: 0.2\n"
+"  # Sine waves for the 'ringing'\n"
+"  synth :sine, note: n + 24, release: 2\n"
+"  synth :sine, note: n + 24.1, release: 2\n"
+"  synth :sine, note: n + 24.2, release: 0.5\n"
+"  synth :sine, note: n + 11.8, release: 2\n"
+"  synth :sine, note: n, release: 2\n"
+"  # Low sine waves for the bass\n"
+"  synth :sine, note: n - 11.8, release: 2\n"
+"  synth :sine, note: n - 12, release: 2\n"
+"end\n"
+"# Play a melody with our new bell!\n"
+"bell :e3\n"
+"sleep 1\n"
+"bell :c2\n"
+"sleep 1\n"
+"bell :d3\n"
+"sleep 1\n"
+"bell :g2"
 
 #: A.19-subtractive-synthesis.md:1
 msgid "A.19 Sound Design - Subtractive Synthesis"
@@ -16903,7 +17030,7 @@ msgstr ""
 
 #: A.19-subtractive-synthesis.md:86
 msgid "Low Pass Filter"
-msgstr ""
+msgstr "Lågpassfilter"
 
 #: A.19-subtractive-synthesis.md:88
 msgid ""
@@ -17054,11 +17181,11 @@ msgstr ""
 
 #: A.20-creative-coding-in-the-classroom.md:1
 msgid "A.20 Creative coding in the classroom with Sonic Pi"
-msgstr ""
+msgstr "A.20 Kreativ kodning i klassrummet med Sonic Pi"
 
 #: A.20-creative-coding-in-the-classroom.md:3
 msgid "Creative coding in the classroom with Sonic Pi"
-msgstr ""
+msgstr "Kreativ kodning i klassrummet med Sonic Pi"
 
 #: A.20-creative-coding-in-the-classroom.md:5
 msgid ""
