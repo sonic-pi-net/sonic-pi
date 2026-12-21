@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 13:42+0000\n"
+"PO-Revision-Date: 2026-12-21 13:44+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -4625,6 +4625,12 @@ msgid ""
 "  play 55\n"
 "end"
 msgstr ""
+"use_synth :tb303\n"
+"play 50\n"
+"sleep 1\n"
+"in_thread do\n"
+"  play 55\n"
+"end"
 
 #: 05.4-Threads.md:162
 msgid ""
@@ -4632,20 +4638,25 @@ msgid ""
 "s played from a separate thread? Any of the settings modified with the various"
 " `use_*` functions will behave in the same way."
 msgstr ""
+"Märkte du att den andra tonen spelas med synten `:tb303` trots att den "
+"spelades i en separat tråd? Alla inställningar som ändras med de olika "
+"funktionerna `use_*` fungerar på samma sätt."
 
 #: 05.4-Threads.md:166
 msgid ""
 "When threads are created, they inherit all the settings from their parent but "
 "they don't share any changes back."
 msgstr ""
+"När trådar skapas ärver de alla inställningar från sin förälder, men de "
+"delar inte tillbaka sina ändringar."
 
 #: 05.4-Threads.md:169
 msgid "Naming Threads"
-msgstr ""
+msgstr "Namnge trådar"
 
 #: 05.4-Threads.md:171
 msgid "Finally, we can give our threads names:"
-msgstr ""
+msgstr "Till sist kan vi ge våra trådar namn:"
 
 #: 05.4-Threads.md:173
 #, no-wrap
@@ -4664,12 +4675,27 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"in_thread(name: :bass) do\n"
+"  loop do\n"
+"    use_synth :prophet\n"
+"    play chord(:e2, :m7).choose, release: 0.6\n"
+"    sleep 0.5\n"
+"  end\n"
+"end\n"
+"in_thread(name: :drums) do\n"
+"  loop do\n"
+"    sample :elec_snare\n"
+"    sleep 1\n"
+"  end\n"
+"end"
 
 #: 05.4-Threads.md:190
 msgid ""
 "Look at the log pane when you run this code. See how the log reports the name "
 "of the thread with the message?"
 msgstr ""
+"Titta i loggpanelen när du kör koden. Ser du hur loggen visar trådens namn "
+"tillsammans med meddelandet?"
 
 #: 05.4-Threads.md:193
 #, no-wrap
@@ -4677,10 +4703,12 @@ msgid ""
 "[Run 36, Time 4.0, Thread :bass]\n"
 " |- synth :prophet, {release: 0.6, note: 47}"
 msgstr ""
+"[Run 36, Time 4.0, Thread :bass]\n"
+" |- synth :prophet, {release: 0.6, note: 47}"
 
 #: 05.4-Threads.md:198
 msgid "Only One Thread per Name Allowed"
-msgstr ""
+msgstr "Bara en tråd per namn"
 
 #: 05.4-Threads.md:200
 msgid ""
@@ -4688,6 +4716,8 @@ msgid ""
 "name may be running at the same time. Let's explore this. Consider the followi"
 "ng code:"
 msgstr ""
+"En sista sak att veta om namngivna trådar är att bara en tråd med ett visst "
+"namn får köras åt gången. Vi undersöker det med följande kod:"
 
 #: 05.4-Threads.md:204
 #, no-wrap
@@ -4699,6 +4729,12 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"in_thread do\n"
+"  loop do\n"
+"    sample :loop_amen\n"
+"    sleep sample_duration :loop_amen\n"
+"  end\n"
+"end"
 
 #: 05.4-Threads.md:213
 msgid ""
@@ -4706,6 +4742,9 @@ msgid ""
 " a couple of times. Listen to the cacophony of multiple amen breaks looping ou"
 "t of time with each other. Ok, you can press Stop now."
 msgstr ""
+"Klistra in koden i en buffert och tryck på Kör. Tryck en gång till, och "
+"sedan ytterligare några gånger. Lyssna på kakofonin när flera amen break-"
+"loopar spelas ur takt med varandra. Så där, nu kan du trycka på Stopp."
 
 #: 05.4-Threads.md:217
 msgid ""
@@ -4714,10 +4753,13 @@ msgid ""
 "press the Run button three times, you'll have three layers of loops playing si"
 "multaneously."
 msgstr ""
+"Det här beteendet har vi sett gång på gång. När du trycker på Kör läggs "
+"ljudet ovanpå det som redan spelas. Har du en loop och trycker på Kör tre "
+"gånger spelas tre lager av loopen samtidigt."
 
 #: 05.4-Threads.md:222
 msgid "However, with named threads it is different:"
-msgstr ""
+msgstr "Med namngivna trådar är det däremot annorlunda:"
 
 #: 05.4-Threads.md:224
 #, no-wrap
@@ -4729,37 +4771,49 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"in_thread(name: :amen) do\n"
+"  loop do\n"
+"    sample :loop_amen\n"
+"    sleep sample_duration :loop_amen\n"
+"  end\n"
+"end"
 
 #: 05.4-Threads.md:233
 msgid ""
 "Try pressing the Run button multiple times with this code. You'll only ever he"
 "ar one amen break loop. You'll also see this in the log:"
 msgstr ""
+"Prova att trycka på Kör flera gånger med den här koden. Du hör ändå bara en "
+"amen break-loop. Det här visas också i loggen:"
 
 #: 05.4-Threads.md:236
 #, no-wrap
 msgid "==> Skipping thread creation: thread with name :amen already exists."
-msgstr ""
+msgstr "==> Skipping thread creation: thread with name :amen already exists."
 
 #: 05.4-Threads.md:240
 msgid ""
 "Sonic Pi is telling you that a thread with the name `:amen` is already playing"
 ", so it's not creating another."
 msgstr ""
+"Sonic Pi talar om att en tråd med namnet `:amen` redan spelas och att ingen "
+"ny tråd skapas."
 
 #: 05.4-Threads.md:243
 msgid ""
 "This behaviour may not seem immediately useful to you now - but it will be ver"
 "y handy when we start to live code..."
 msgstr ""
+"Det här beteendet kanske inte verkar särskilt användbart just nu, men det "
+"blir till stor hjälp när vi börjar programmera live …"
 
 #: 05.5-Functions.md:1
 msgid "5.5 Functions"
-msgstr ""
+msgstr "5.5 Funktioner"
 
 #: 05.5-Functions.md:3
 msgid "Functions"
-msgstr ""
+msgstr "Funktioner"
 
 #: 05.5-Functions.md:5
 msgid ""
@@ -4768,10 +4822,14 @@ msgid ""
 " a very powerful way to do this. They give us the ability to give a name to a "
 "bunch of code. Let's take a look."
 msgstr ""
+"När du börjar skriva mycket kod kanske du vill hitta sätt att ordna och "
+"strukturera den så att den blir prydligare och lättare att förstå. "
+"Funktioner är ett kraftfullt sätt att göra det. Med dem kan vi ge ett namn "
+"åt en samling kodrader. Vi tar en titt."
 
 #: 05.5-Functions.md:10
 msgid "Defining functions"
-msgstr ""
+msgstr "Definiera funktioner"
 
 #: 05.5-Functions.md:12
 #, no-wrap
@@ -4783,6 +4841,12 @@ msgid ""
 "  sleep 2\n"
 "end"
 msgstr ""
+"define :foo do\n"
+"  play 50\n"
+"  sleep 1\n"
+"  play 55\n"
+"  sleep 2\n"
+"end"
 
 #: 05.5-Functions.md:21
 msgid ""
@@ -4792,6 +4856,11 @@ msgid ""
 "t anything we want such as `bar`, `baz` or ideally something meaningful to you"
 " like `main_section` or `lead_riff`."
 msgstr ""
+"Här har vi definierat en ny funktion som heter `foo`. Vi gör det med vårt "
+"gamla bekanta do/end-block och det magiska ordet `define` följt av namnet vi "
+"vill ge funktionen. Vi behövde inte kalla den `foo`. Den kunde ha hetat vad "
+"som helst, till exempel `bar`, `baz` eller helst något som betyder något för "
+"dig, som `main_section` eller `lead_riff`."
 
 #: 05.5-Functions.md:27
 msgid ""
@@ -4802,11 +4871,13 @@ msgstr ""
 
 #: 05.5-Functions.md:31
 msgid "Calling functions"
-msgstr ""
+msgstr "Anropa funktioner"
 
 #: 05.5-Functions.md:33
 msgid "Once we have defined our function we can call it by just writing its name:"
 msgstr ""
+"När vi har definierat funktionen kan vi anropa den genom att bara skriva "
+"dess namn:"
 
 #: 05.5-Functions.md:36
 #, no-wrap
@@ -4823,6 +4894,17 @@ msgid ""
 "  foo\n"
 "end"
 msgstr ""
+"define :foo do\n"
+"  play 50\n"
+"  sleep 1\n"
+"  play 55\n"
+"  sleep 0.5\n"
+"end\n"
+"foo\n"
+"sleep 1\n"
+"2.times do\n"
+"  foo\n"
+"end"
 
 #: 05.5-Functions.md:53
 msgid ""
@@ -4830,10 +4912,13 @@ msgid ""
 "`play` or `sample`. This gives us a great way to express ourselves and to crea"
 "te new meaningful words for use in our compositions."
 msgstr ""
+"Vi kan till och med använda `foo` inuti iterationsblock eller överallt där "
+"vi annars skulle ha skrivit `play` eller `sample`. Det ger oss ett fint sätt "
+"att uttrycka oss och skapa nya meningsfulla ord för våra kompositioner."
 
 #: 05.5-Functions.md:57
 msgid "Functions are remembered across runs"
-msgstr ""
+msgstr "Funktioner sparas mellan körningar"
 
 #: 05.5-Functions.md:59
 msgid ""
@@ -4843,11 +4928,16 @@ msgid ""
 "change that. When you define a function, Sonic Pi *remembers* it. Let's try it"
 ". Delete all the code in your buffer and replace it with:"
 msgstr ""
+"Hittills har Sonic Pi börjat från ett helt tomt blad varje gång du tryckt på "
+"Kör. Programmet känner bara till det som finns i bufferten. Du kan inte "
+"hänvisa till kod i en annan buffert eller tråd. Funktioner ändrar dock på "
+"detta. När du definierar en funktion *minns* Sonic Pi den. Vi provar. Ta "
+"bort all kod i bufferten och ersätt den med:"
 
 #: 05.5-Functions.md:66
 #, no-wrap
 msgid "foo"
-msgstr ""
+msgstr "foo"
 
 #: 05.5-Functions.md:70
 msgid ""
@@ -4856,10 +4946,14 @@ msgid ""
 "ven after you deleted it from the buffer, it remembered what you had typed. Th"
 "is behaviour only works with functions created using `define` (and `defonce`)."
 msgstr ""
+"Tryck på Kör och lyssna på funktionen. Vart tog koden vägen? Hur visste "
+"Sonic Pi vad som skulle spelas? Sonic Pi mindes helt enkelt funktionen. Även "
+"när du tog bort den ur bufferten mindes programmet vad du hade skrivit. Det "
+"här fungerar bara med funktioner som skapats med `define` och `defonce`."
 
 #: 05.5-Functions.md:76
 msgid "Parameterised functions"
-msgstr ""
+msgstr "Funktioner med parametrar"
 
 #: 05.5-Functions.md:78
 msgid ""
@@ -4867,6 +4961,9 @@ msgid ""
 "ues to `rrand`, you can teach your functions to accept arguments. Let's take a"
 " look:"
 msgstr ""
+"Du kanske vill veta att du kan lära dina funktioner att ta emot argument, "
+"precis som du kan skicka lägsta och högsta värden till `rrand`. Vi tar en "
+"titt:"
 
 #: 05.5-Functions.md:82
 #, no-wrap
@@ -4878,12 +4975,20 @@ msgid ""
 "sleep 0.5\n"
 "my_player 90"
 msgstr ""
+"define :my_player do |n|\n"
+"  play n\n"
+"end\n"
+"my_player 80\n"
+"sleep 0.5\n"
+"my_player 90"
 
 #: 05.5-Functions.md:92
 msgid ""
 "This isn't very exciting, but it illustrates the point. We've created our own "
 "version of `play` called `my_player` which is parameterised."
 msgstr ""
+"Det här är kanske inte så spännande, men det visar principen. Vi har skapat "
+"en egen version av `play` som heter `my_player` och tar en parameter."
 
 #: 05.5-Functions.md:95
 msgid ""
