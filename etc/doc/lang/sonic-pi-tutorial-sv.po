@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 14:20+0000\n"
+"PO-Revision-Date: 2026-12-21 14:22+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -11227,7 +11227,7 @@ msgstr "A.3 Kodade beat"
 
 #: A.03-coded-beats.md:3
 msgid "Coded Beats"
-msgstr ""
+msgstr "Kodade rytmer"
 
 #: A.03-coded-beats.md:5
 msgid ""
@@ -11242,6 +11242,15 @@ msgid ""
 "of easily introducing new and interesting elements into your live coded perfor"
 "mances."
 msgstr ""
+"En av de mest spännande och omvälvande tekniska utvecklingarna inom modern "
+"musik var uppfinningen av samplern. Det var en låda som du kunde spela in "
+"vilket ljud som helst med och sedan bearbeta och spela upp ljuden på många "
+"intressanta sätt. Du kunde till exempel hitta ett trumsolo (ett break) på en "
+"gammal skiva, spela in det i samplern och sedan spela upp det om och om igen "
+"med halv hastighet som grund för dina nya rytmer. Så föddes den tidiga "
+"hiphopmusiken. I dag är det nästan omöjligt att hitta elektronisk musik som "
+"inte innehåller någon form av samplingar. Med samplingar kan du enkelt lägga "
+"till nya och intressanta inslag i dina liveprogrammerade framträdanden."
 
 #: A.03-coded-beats.md:17
 msgid ""
@@ -11249,10 +11258,13 @@ msgid ""
 "y Pi! The built-in live coding app Sonic Pi has an extremely powerful sampler "
 "built into its core. Let's play with it!"
 msgstr ""
+"Var får du tag på en sampler då? Du har redan en, din Raspberry Pi! I den "
+"inbyggda liveprogrammeringsappen Sonic Pi finns en mycket kraftfull sampler. "
+"Vi leker lite med den!"
 
 #: A.03-coded-beats.md:21
 msgid "The Amen Break"
-msgstr ""
+msgstr "Amen break"
 
 #: A.03-coded-beats.md:23
 msgid ""
@@ -11263,12 +11275,20 @@ msgid ""
 " used in a wide variety of other styles such as drum and bass, breakbeat, hard"
 "core techno and breakcore."
 msgstr ""
+"En av de klassiska och mest välkända samplingarna av ett trumbreak kallas "
+"Amen break. Det spelades först 1969 i låten ”Amen Brother” av The Winstons "
+"som en del av ett trumbreak. Men när de tidiga hiphopmusikerna upptäckte det "
+"på 80-talet och använde det i samplers började det också användas flitigt i "
+"många andra stilar, som drum and bass, breakbeat, hardcoretechno och "
+"breakcore."
 
 #: A.03-coded-beats.md:30
 msgid ""
 "I'm sure you're excited to hear that it's also built right into Sonic Pi. Clea"
 "r up a buffer and throw in the following code:"
 msgstr ""
+"Du blir säkert glad av att höra att det också finns inbyggt i Sonic Pi. Töm "
+"en buffert och lägg in följande kod:"
 
 #: A.03-coded-beats.md:37
 msgid ""
@@ -11276,16 +11296,21 @@ msgid ""
 "s in the history of dance music. However, this sample wasn't famous for being "
 "played as a one-shot, it was built for being looped."
 msgstr ""
+"Tryck på *Kör* och vips! Du lyssnar på ett av de mest inflytelserika "
+"trumbreaken i dansmusikens historia. Men samplingen blev inte känd för att "
+"spelas en enda gång. Den var gjord för att loopas."
 
 #: A.03-coded-beats.md:42
 msgid "Beat Stretching"
-msgstr ""
+msgstr "Sträcka ut taktslag"
 
 #: A.03-coded-beats.md:44
 msgid ""
 "Let's loop the Amen Break by using our old friend the `live_loop` introduced i"
 "n this tutorial last month:"
 msgstr ""
+"Vi loopar Amen break med vår gamla bekant `live_loop`, som vi introducerade "
+"i handledningen förra månaden:"
 
 #: A.03-coded-beats.md:47
 #, no-wrap
@@ -11295,6 +11320,10 @@ msgid ""
 "  sleep 2\n"
 "end"
 msgstr ""
+"live_loop :amen_break do\n"
+"  sample :loop_amen\n"
+"  sleep 2\n"
+"end"
 
 #: A.03-coded-beats.md:54
 msgid ""
@@ -11303,12 +11332,18 @@ msgid ""
 "`:loop_amen` sample only lasts for `1.753` beats. We therefore have a silence "
 "of `2 - 1.753 = 0.247` beats. Even though it's short, it's still noticeable."
 msgstr ""
+"Visst loopar det, men det blir en irriterande paus varje varv. Det beror på "
+"att vi bad loopen vänta i `2` taktslag. Med standardtempot 60 BPM varar "
+"samplingen `:loop_amen` bara `1.753` taktslag. Vi får därför en tystnad på "
+"`2 - 1.753 = 0.247` taktslag. Den är kort men hörs ändå."
 
 #: A.03-coded-beats.md:60
 msgid ""
 "To fix this issue we can use the `beat_stretch:` opt to ask Sonic Pi to stretc"
 "h (or shrink) the sample to match the specified number of beats."
 msgstr ""
+"För att lösa det kan vi använda tillvalet `beat_stretch:` och be Sonic Pi "
+"sträcka ut eller förkorta samplingen till det angivna antalet taktslag."
 
 #: A.03-coded-beats.md:63
 msgid ""
@@ -11317,6 +11352,9 @@ msgid ""
 "arameter is a real mouthful so we just call them *opts* to keep things nice an"
 "d simple."
 msgstr ""
+"Med funktionerna `sample` och `synth` i Sonic Pi kan du styra mycket med "
+"valfria parametrar som `amp:`, `cutoff:` och `release:`. För att slippa säga "
+"”valfri parameter” hela tiden kallar vi dem bara *tillval*."
 
 #: A.03-coded-beats.md:68
 #, no-wrap
@@ -11326,16 +11364,22 @@ msgid ""
 "  sleep 2\n"
 "end  "
 msgstr ""
+"live_loop :amen_break do\n"
+"  sample :loop_amen, beat_stretch: 2\n"
+"  sleep 2\n"
+"end  "
 
 #: A.03-coded-beats.md:75
 msgid ""
 "Now we're dancing! Although, perhaps we want to speed it up or slow it down to"
 " suit the mood."
 msgstr ""
+"Nu går det att dansa! Men vi kanske vill öka eller sänka tempot så att det "
+"passar stämningen."
 
 #: A.03-coded-beats.md:78
 msgid "Playing with Time"
-msgstr ""
+msgstr "Leka med tiden"
 
 #: A.03-coded-beats.md:80
 msgid ""
@@ -11344,6 +11388,9 @@ msgid ""
 "the tempo. This is super easy in Sonic Pi - just throw in a `use_bpm` into you"
 "r live loop:"
 msgstr ""
+"Tänk om vi vill byta stil till gammaldags hiphop eller breakcore? Ett enkelt "
+"sätt är att leka med tiden, alltså ändra tempot. Det är väldigt enkelt i "
+"Sonic Pi. Lägg bara in `use_bpm` i din liveloop:"
 
 #: A.03-coded-beats.md:85
 #, no-wrap
@@ -11354,6 +11401,11 @@ msgid ""
 "  sleep 2\n"
 "end "
 msgstr ""
+"live_loop :amen_break do\n"
+"  use_bpm 30\n"
+"  sample :loop_amen, beat_stretch: 2\n"
+"  sleep 2\n"
+"end "
 
 #: A.03-coded-beats.md:93
 msgid ""
@@ -11361,6 +11413,10 @@ msgid ""
 "for 2 and our BPM is 30, yet everything is in time. The `beat_stretch` opt wor"
 "ks with the current BPM to make sure everything just works."
 msgstr ""
+"När du rappar över de långsamma rytmerna, lägg märke till att vi fortfarande "
+"väntar i 2 och att tempot är 30 BPM, men allt håller takten. Tillvalet "
+"`beat_stretch` anpassar sig till det aktuella tempot så att allt bara "
+"fungerar."
 
 #: A.03-coded-beats.md:97
 msgid ""
@@ -11371,7 +11427,7 @@ msgstr ""
 
 #: A.03-coded-beats.md:103
 msgid "Filtering"
-msgstr ""
+msgstr "Filtrera"
 
 #: A.03-coded-beats.md:105
 msgid ""
@@ -11379,6 +11435,10 @@ msgid ""
 " by the `sample` synth. First up is `cutoff:` which controls the cutoff filter"
 " of the sampler. By default this is disabled but you can easily turn it on:"
 msgstr ""
+"Nu när vi kan loopa samplingar live tittar vi på några av de roligaste "
+"tillvalen i synten `sample`. Först ut är `cutoff:`, som styr samplerns "
+"gränsfrekvensfilter. Det är avstängt som standard, men du kan enkelt slå på "
+"det:"
 
 #: A.03-coded-beats.md:110
 #, no-wrap
@@ -11389,6 +11449,11 @@ msgid ""
 "  sleep 2\n"
 "end  "
 msgstr ""
+"live_loop :amen_break do\n"
+"  use_bpm 50\n"
+"  sample :loop_amen, beat_stretch: 2, cutoff: 70\n"
+"  sleep 2\n"
+"end  "
 
 #: A.03-coded-beats.md:118
 msgid ""
@@ -11400,16 +11465,25 @@ msgid ""
 "f the top of the grass. The `cutoff:` opt is like the length setting - determi"
 "ning how much grass is left over."
 msgstr ""
+"Prova att ändra tillvalet `cutoff:`. Höj värdet på `cutoff:` till 100, tryck "
+"på *Kör* och vänta ett varv så att du hör skillnaden. Låga värden som 50 "
+"låter mjuka och basiga, medan höga värden som 100 och 120 ger ett fylligare "
+"och raspigare ljud. Det beror på att tillvalet `cutoff:` skär bort ljudets "
+"höga frekvenser, ungefär som en gräsklippare klipper av toppen på gräset. "
+"Tillvalet motsvarar gräsklipparens höjdinställning och avgör hur mycket gräs "
+"som blir kvar."
 
 #: A.03-coded-beats.md:128
 msgid "Slicing"
-msgstr ""
+msgstr "Skiva upp ljudet"
 
 #: A.03-coded-beats.md:130
 msgid ""
 "Another great tool to play with is the slicer FX. This will chop (slice) the s"
 "ound up. Wrap the `sample` line with the FX code like this:"
 msgstr ""
+"Ett annat roligt verktyg är effekten slicer. Den skär upp ljudet i bitar. "
+"Omslut raden med `sample` med effektkoden så här:"
 
 #: A.03-coded-beats.md:133
 #, no-wrap
@@ -11422,6 +11496,13 @@ msgid ""
 "  sleep 2\n"
 "end"
 msgstr ""
+"live_loop :amen_break do\n"
+"  use_bpm 50\n"
+"  with_fx :slicer, phase: 0.25, wave: 0, mix: 1 do\n"
+"    sample :loop_amen, beat_stretch: 2, cutoff: 100\n"
+"  end\n"
+"  sleep 2\n"
+"end"
 
 #: A.03-coded-beats.md:143
 msgid ""
@@ -11435,6 +11516,14 @@ msgid ""
 "e shapes. 0 is a saw wave, (hard in, fade out) 1 is a square wave (hard in, ha"
 "rd out) and 2 is a triangle wave (fade in, fade out)."
 msgstr ""
+"Lägg märke till hur ljudet studsar lite mer upp och ner. (Du kan höra "
+"originalljudet utan effekten genom att sätta tillvalet `mix:` till `0`.) "
+"Prova nu att ändra tillvalet `phase:`. Det anger skivningstakten i taktslag. "
+"Ett mindre värde som `0.125` skär snabbare och ett större som `0.5` "
+"långsammare. Att halvera eller dubblera värdet på `phase:` stegvis brukar "
+"alltid låta bra. Ändra till sist `wave:` till 0, 1 eller 2 och lyssna på hur "
+"ljudet ändras. Det är olika vågformer. 0 är en sågvåg (direkt in, tona ut), "
+"1 en fyrkantsvåg (direkt in och ut) och 2 en triangelvåg (tona in och ut)."
 
 #: A.03-coded-beats.md:157
 msgid ""
@@ -11444,6 +11533,11 @@ msgid ""
 "d see where you can take it. Please do share what you create! See you next tim"
 "e..."
 msgstr ""
+"Låt oss till sist resa tillbaka i tiden till den tidiga drum and bass-scenen "
+"i Bristol med månadens exempel. Oroa dig inte för mycket för vad allt "
+"betyder. Skriv bara in det, tryck på Kör och börja sedan liveprogrammera "
+"genom att ändra tillvalens värden och se vart du kommer. Dela gärna med dig "
+"av det du skapar! Vi ses nästa gång …"
 
 #: A.03-coded-beats.md:163
 #, no-wrap
@@ -11470,14 +11564,35 @@ msgid ""
 "  sleep 4\n"
 "end"
 msgstr ""
+"use_bpm 100\n"
+"live_loop :amen_break do\n"
+"  p = [0.125, 0.25, 0.5].choose\n"
+"  with_fx :slicer, phase: p, wave: 0, mix: rrand(0.7, 1) do\n"
+"    r = [1, 1, 1, -1].choose\n"
+"    sample :loop_amen, beat_stretch: 2, rate: r, amp: 2\n"
+"  end\n"
+"  sleep 2\n"
+"end\n"
+"live_loop :bass_drum do\n"
+"  sample :bd_haus, cutoff: 70, amp: 1.5\n"
+"  sleep 0.5\n"
+"end\n"
+"live_loop :landing do\n"
+"  bass_line = (knit :e1, 3, [:c1, :c2].choose, 1)\n"
+"  with_fx :slicer, phase: [0.25, 0.5].choose, invert_wave: 1, wave: 0 do\n"
+"    s = synth :square, note: bass_line.tick, sustain: 4, cutoff: 60\n"
+"    control s, cutoff_slide: 4, cutoff: 120\n"
+"  end\n"
+"  sleep 4\n"
+"end"
 
 #: A.04-synth-riffs.md:1
 msgid "A.4 Synth Riffs"
-msgstr ""
+msgstr "A.4 Syntiff"
 
 #: A.04-synth-riffs.md:3
 msgid "Synth Riffs"
-msgstr ""
+msgstr "Syntiff"
 
 #: A.04-synth-riffs.md:5
 msgid ""
