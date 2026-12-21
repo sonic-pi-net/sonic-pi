@@ -4506,8 +4506,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         return got;
       })();
       check("a tutorial's inline code is one size, its coloured parts its words' as its plain ones are; its links and highlighted words the site's colours", words?.spans > 0 && words.off === 0 && words.link && words.strong, JSON.stringify(words));
-      // The tutorial fills a wide reading area (site.css: the whole of it bigger, 19 of 15, and wider where there is the
-      // room), a narrower one's as it was; its cards' Play and Stop smaller than a quickstart card's, with no words
+      // The tutorial in a wide reading area is bigger (site.css: the whole of it, 19 of 15) and its column wider, and in a
+      // narrower one neither; its cards' Play and Stop smaller than a quickstart card's, with no words
       // beside them; and a click in a zoomed card's code lands where it is made (CodeMirror allows for the zoom)
       const tutAt = async (width, height) => {
         const ctx = await browser.newContext({ ...HTTPS, viewport: { width, height } });
@@ -4521,7 +4521,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           card.id = "tut-probe";
           card.scrollIntoView({ block: "center", behavior: "instant" });
           const part = card.closest(".tut-part"), area = card.closest(".tut-page").getBoundingClientRect();
-          return { zoom: Number(getComputedStyle(part).zoom), fills: Math.round((100 * part.getBoundingClientRect().width) / area.width), ring: parseFloat(getComputedStyle(card.querySelector(".qs-transport")).getPropertyValue("--qs-scope")) };
+          return { zoom: Number(getComputedStyle(part).zoom), column: Math.round(part.getBoundingClientRect().width), area: Math.round(area.width), ring: parseFloat(getComputedStyle(card.querySelector(".qs-transport")).getPropertyValue("--qs-scope")) };
         });
         return { ctx, tp, got };
       };
@@ -4546,8 +4546,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await wide.ctx.close();
       const narrow = await tutAt(1152, 720);
       await narrow.ctx.close();
-      check("the tutorial fills a wide reading area, bigger and wider, and a narrower one's as it was; its Play and Stop smaller than a quickstart card's; a click in a zoomed card's code lands where it is made",
-        Math.abs((wide.got?.zoom ?? 0) - 19 / 15) < 0.01 && wide.got.fills >= 85 && narrow.got?.zoom === 1 && wide.got.ring === 52 && typed === "play X70",
+      check("the tutorial in a wide reading area is bigger and its column half as wide again as in a narrower one; its Play and Stop smaller than a quickstart card's; a click in a zoomed card's code lands where it is made",
+        Math.abs((wide.got?.zoom ?? 0) - 19 / 15) < 0.01 && narrow.got?.zoom === 1 && wide.got.column >= 1.5 * narrow.got.column && wide.got.column < wide.got.area && wide.got.ring === 52 && typed === "play X70",
         JSON.stringify({ wide: wide.got, narrow: narrow.got, typed }));
       // A short side column (a laptop with the Debug panel open): the scope gives up its height first,
       // to its least (40px), so that the log and the cues have a head and five lines each where the room allows, and
