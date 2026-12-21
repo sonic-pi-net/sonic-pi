@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 13:28+0000\n"
+"PO-Revision-Date: 2026-12-21 13:30+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -1825,15 +1825,15 @@ msgstr ""
 
 #: 02.4-Durations-with-Envelopes.md:208
 msgid "Now go and have a play adding envelopes to your sounds..."
-msgstr ""
+msgstr "Prova nu att lägga till ljudkurvor i dina ljud …"
 
 #: 03-Samples.md:1
 msgid "3 Samples"
-msgstr ""
+msgstr "3 Samplingar"
 
 #: 03-Samples.md:3
 msgid "Samples"
-msgstr ""
+msgstr "Samplingar"
 
 #: 03-Samples.md:5
 msgid ""
@@ -1842,6 +1842,10 @@ msgid ""
 "ake a microphone outside, go and record the gentle sound of rain hitting canva"
 "s, you've just created a sample."
 msgstr ""
+"Ett annat bra sätt att utveckla din musik är att använda förinspelade ljud. "
+"Inom hiphopen kallas sådana ljud traditionellt *samplingar*. Om du tar med "
+"dig en mikrofon ut och spelar in det mjuka ljudet av regn mot en duk har du "
+"just skapat en sampling."
 
 #: 03-Samples.md:10
 msgid ""
@@ -1849,25 +1853,30 @@ msgid ""
 "th 130 public domain samples ready for you to jam with, it lets you play and m"
 "anipulate your own. Let's get to it..."
 msgstr ""
+"Med Sonic Pi kan du göra mycket roligt med samplingar. Programmet levereras "
+"med 130 samplingar som är fria att använda, och du kan också spela upp och "
+"bearbeta egna inspelningar. Nu sätter vi igång …"
 
 #: 03.1-Triggering-Samples.md:1
 msgid "3.1 Triggering Samples"
-msgstr ""
+msgstr "3.1 Spela upp samplingar"
 
 #: 03.1-Triggering-Samples.md:3
 msgid "Triggering Samples"
-msgstr ""
+msgstr "Spela upp samplingar"
 
 #: 03.1-Triggering-Samples.md:5
 msgid ""
 "Playing beeps is only the beginning. Something that's a lot of fun is triggeri"
 "ng pre-recorded samples. Try it:"
 msgstr ""
+"Att spela pip är bara början. Det är också riktigt roligt att spela upp "
+"förinspelade ljud. Prova detta:"
 
 #: 03.1-Triggering-Samples.md:8
 #, no-wrap
 msgid "sample :ambi_lunar_land"
-msgstr ""
+msgstr "sample :ambi_lunar_land"
 
 #: 03.1-Triggering-Samples.md:12
 msgid ""
@@ -1875,6 +1884,9 @@ msgid ""
 "e you use the `play` command. To play multiple samples and notes just write th"
 "em one after another:"
 msgstr ""
+"Sonic Pi innehåller många samplingar som du kan leka med. Du kan använda dem "
+"precis som kommandot `play`. Om du vill spela flera samplingar och toner "
+"skriver du dem efter varandra:"
 
 #: 03.1-Triggering-Samples.md:16
 #, no-wrap
@@ -1884,10 +1896,14 @@ msgid ""
 "sample :ambi_lunar_land\n"
 "sample :ambi_drone"
 msgstr ""
+"play 36\n"
+"play 48\n"
+"sample :ambi_lunar_land\n"
+"sample :ambi_drone"
 
 #: 03.1-Triggering-Samples.md:23
 msgid "If you want to space them out in time, use the `sleep` command:"
-msgstr ""
+msgstr "Om du vill sprida ut dem i tiden använder du kommandot `sleep`:"
 
 #: 03.1-Triggering-Samples.md:25
 #, no-wrap
@@ -1901,6 +1917,14 @@ msgid ""
 "sleep 1\n"
 "play 36"
 msgstr ""
+"sample :ambi_lunar_land\n"
+"sleep 1\n"
+"play 48\n"
+"sleep 0.5\n"
+"play 36\n"
+"sample :ambi_drone\n"
+"sleep 1\n"
+"play 36"
 
 #: 03.1-Triggering-Samples.md:36
 msgid ""
@@ -1912,7 +1936,7 @@ msgstr ""
 
 #: 03.1-Triggering-Samples.md:42
 msgid "Discovering Samples"
-msgstr ""
+msgstr "Upptäck samplingar"
 
 #: 03.1-Triggering-Samples.md:44
 msgid ""
@@ -1928,50 +1952,53 @@ msgid ""
 "of a sample group such as: `sample :ambi_` and you'll see a drop-down of sampl"
 "e names appear for you to select. Try the following category prefixes:"
 msgstr ""
+"Du kan också använda *automatisk komplettering*. Skriv början av ett "
+"samplingsnamn, till exempel `sample :ambi_`, så visas en rullgardinslista "
+"med namn som du kan välja bland. Prova följande kategoriprefix:"
 
 #: 03.1-Triggering-Samples.md:54
 msgid "`:ambi_`"
-msgstr ""
+msgstr "`:ambi_`"
 
 #: 03.1-Triggering-Samples.md:55
 msgid "`:bass_`"
-msgstr ""
+msgstr "`:bass_`"
 
 #: 03.1-Triggering-Samples.md:56
 msgid "`:elec_`"
-msgstr ""
+msgstr "`:elec_`"
 
 #: 03.1-Triggering-Samples.md:57
 msgid "`:perc_`"
-msgstr ""
+msgstr "`:perc_`"
 
 #: 03.1-Triggering-Samples.md:58
 msgid "`:guit_`"
-msgstr ""
+msgstr "`:guit_`"
 
 #: 03.1-Triggering-Samples.md:59
 msgid "`:drum_`"
-msgstr ""
+msgstr "`:drum_`"
 
 #: 03.1-Triggering-Samples.md:60
 msgid "`:misc_`"
-msgstr ""
+msgstr "`:misc_`"
 
 #: 03.1-Triggering-Samples.md:61
 msgid "`:bd_`"
-msgstr ""
+msgstr "`:bd_`"
 
 #: 03.1-Triggering-Samples.md:63
 msgid "Now start mixing samples into your compositions!"
-msgstr ""
+msgstr "Börja nu blanda in samplingar i dina kompositioner!"
 
 #: 03.2-Sample-Params.md:1
 msgid "3.2 Sample Parameters"
-msgstr ""
+msgstr "3.2 Samplingsparametrar"
 
 #: 03.2-Sample-Params.md:3
 msgid "Sample Parameters: Amp and Pan"
-msgstr ""
+msgstr "Samplingsparametrar – amplitud och panorering"
 
 #: 03.2-Sample-Params.md:5
 msgid ""
@@ -1979,25 +2006,29 @@ msgid ""
 "es support exactly the same parameterisation mechanism. Let's revisit our frie"
 "nds `amp:` and `pan:`."
 msgstr ""
+"Som vi såg med syntarna kan vi enkelt styra ljuden med parametrar. "
+"Samplingar stöder precis samma mekanism för parametrar. Vi tar en titt på "
+"våra gamla bekanta `amp:` och `pan:`."
 
 #: 03.2-Sample-Params.md:9
 msgid "Amping samples"
-msgstr ""
+msgstr "Ändra samplingarnas amplitud"
 
 #: 03.2-Sample-Params.md:11
 msgid ""
 "You can change the amplitude of samples with exactly the same approach you use"
 "d for synths:"
 msgstr ""
+"Du kan ändra samplingarnas amplitud på precis samma sätt som för syntarna:"
 
 #: 03.2-Sample-Params.md:14
 #, no-wrap
 msgid "sample :ambi_lunar_land, amp: 0.5"
-msgstr ""
+msgstr "sample :ambi_lunar_land, amp: 0.5"
 
 #: 03.2-Sample-Params.md:18
 msgid "Panning samples"
-msgstr ""
+msgstr "Panorera samplingar"
 
 #: 03.2-Sample-Params.md:20
 msgid ""
@@ -2005,6 +2036,9 @@ msgid ""
 "w we'd play the amen break in the left ear and then half way through play it a"
 "gain through the right ear:"
 msgstr ""
+"Vi kan också använda parametern `pan:` för samplingar. Så här spelar vi till "
+"exempel amen break i vänster öra och sedan en gång till i höger öra när "
+"halva ljudet har spelats:"
 
 #: 03.2-Sample-Params.md:24
 #, no-wrap
@@ -2013,24 +2047,30 @@ msgid ""
 "sleep 0.877\n"
 "sample :loop_amen, pan: 1"
 msgstr ""
+"sample :loop_amen, pan: -1\n"
+"sleep 0.877\n"
+"sample :loop_amen, pan: 1"
 
 #: 03.2-Sample-Params.md:30
 msgid "Note that 0.877 is half the duration of the `:loop_amen` sample in seconds."
 msgstr ""
+"Observera att 0.877 är halva längden i sekunder för samplingen `:loop_amen`."
 
 #: 03.2-Sample-Params.md:33
 msgid ""
 "Finally, note that if you set some synth defaults with `use_synth_defaults` (w"
 "hich we will discuss later), these will be ignored by `sample`."
 msgstr ""
+"Observera också att om du anger standardvärden för syntar med "
+"`use_synth_defaults` (som vi går igenom senare) ignoreras de av `sample`."
 
 #: 03.3-Stretching-Samples.md:1
 msgid "3.3 Stretching Samples"
-msgstr ""
+msgstr "3.3 Sträck ut samplingar"
 
 #: 03.3-Stretching-Samples.md:3
 msgid "Stretching Samples"
-msgstr ""
+msgstr "Sträcka ut samplingar"
 
 #: 03.3-Stretching-Samples.md:5
 msgid ""
@@ -2039,10 +2079,14 @@ msgid ""
 "en more unique and interesting. First, let's explore the ability to *stretch* "
 "and *squash* samples."
 msgstr ""
+"Nu när vi kan spela olika syntar och samplingar för att skapa musik är det "
+"dags att lära sig ändra dem för att göra musiken ännu mer särpräglad och "
+"intressant. Först utforskar vi hur man kan *sträcka ut* och *trycka ihop* "
+"samplingar."
 
 #: 03.3-Stretching-Samples.md:10
 msgid "Sample Representation"
-msgstr ""
+msgstr "Hur samplingar lagras"
 
 #: 03.3-Stretching-Samples.md:12
 msgid ""
@@ -2056,32 +2100,44 @@ msgid ""
 "d. However, it's also fun to change the speed with which the numbers are fed t"
 "o the speaker to change the sound."
 msgstr ""
+"Samplingar är förinspelade ljud som lagras som tal. Talen anger hur "
+"högtalarmembranet ska röra sig för att återskapa ljudet. Membranet kan röra "
+"sig inåt och utåt, så talen behöver bara ange hur långt inåt eller utåt det "
+"ska vara vid varje tidpunkt. För att troget återge ett inspelat ljud behöver "
+"en sampling vanligtvis lagra många tusen tal per sekund! Sonic Pi skickar "
+"talen i rätt takt för att få datorns högtalare att röra sig inåt och utåt så "
+"att ljudet återskapas. Men det är också roligt att ändra hastigheten som "
+"talen skickas med och på så sätt förändra ljudet."
 
 #: 03.3-Stretching-Samples.md:23
 msgid "Changing Rate"
-msgstr ""
+msgstr "Ändra uppspelningshastigheten"
 
 #: 03.3-Stretching-Samples.md:25
 msgid ""
 "Let's play with one of the ambient sounds: `:ambi_choir`. To play it with the "
 "default rate, you can pass a `rate:` opt to `sample`:"
 msgstr ""
+"Vi provar ett av de omgivande ljuden, `:ambi_choir`. För att spela upp det "
+"med standardhastigheten kan du skicka med tillvalet `rate:` till `sample`:"
 
 #: 03.3-Stretching-Samples.md:28
 #, no-wrap
 msgid "sample :ambi_choir, rate: 1"
-msgstr ""
+msgstr "sample :ambi_choir, rate: 1"
 
 #: 03.3-Stretching-Samples.md:32
 msgid ""
 "This plays it at normal rate (1), so nothing special yet. However, we're free "
 "to change that number to something else. How about `0.5`:"
 msgstr ""
+"Det spelas upp med normal hastighet (1), så än så länge händer inget "
+"särskilt. Men vi kan ändra talet till något annat. Vad sägs om `0.5`?"
 
 #: 03.3-Stretching-Samples.md:35
 #, no-wrap
 msgid "sample :ambi_choir, rate: 0.5"
-msgstr ""
+msgstr "sample :ambi_choir, rate: 0.5"
 
 #: 03.3-Stretching-Samples.md:39
 msgid ""
@@ -2089,55 +2145,64 @@ msgid ""
 "as long to play, secondly the sound is an octave lower. Let's explore these th"
 "ings in a little more detail."
 msgstr ""
+"Oj! Vad händer här? Två saker faktiskt. För det första tar samplingen "
+"dubbelt så lång tid att spela upp. För det andra är ljudet en oktav lägre. "
+"Vi tittar lite närmare på detta."
 
 #: 03.3-Stretching-Samples.md:43
 msgid "Let's stretch"
-msgstr ""
+msgstr "Vi sträcker ut"
 
 #: 03.3-Stretching-Samples.md:45
 msgid ""
 "A sample that's fun to stretch and compress is the Amen Break. At normal rate,"
 " we might imagine throwing it into a *drum 'n' bass* track:"
 msgstr ""
+"En sampling som är rolig att sträcka ut och trycka ihop är amen break. Med "
+"normal hastighet skulle vi kunna tänka oss den i ett *drum ’n’ bass*-spår:"
 
 #: 03.3-Stretching-Samples.md:48 03.4-Enveloped-Samples.md:17
 #: 03.5-Partial-Samples.md:9 A.03-coded-beats.md:33 A.12-sample-slicing.md:22
 #: A.20-creative-coding-in-the-classroom.md:185
 #, no-wrap
 msgid "sample :loop_amen"
-msgstr ""
+msgstr "sample :loop_amen"
 
 #: 03.3-Stretching-Samples.md:52
 msgid ""
 "However by changing the rate we can switch up genres. Try half speed for *old "
 "school hip-hop*:"
 msgstr ""
+"Genom att ändra hastigheten kan vi byta genre. Prova halv hastighet för *old "
+"school-hiphop*:"
 
 #: 03.3-Stretching-Samples.md:55 03.5-Partial-Samples.md:16
 #: A.20-creative-coding-in-the-classroom.md:194
 #, no-wrap
 msgid "sample :loop_amen, rate: 0.5"
-msgstr ""
+msgstr "sample :loop_amen, rate: 0.5"
 
 #: 03.3-Stretching-Samples.md:59
 msgid "If we speed it up, we enter *jungle* territory:"
-msgstr ""
+msgstr "Om vi ökar hastigheten hamnar vi i *jungle*-territorium:"
 
 #: 03.3-Stretching-Samples.md:61 A.17-sample-stretching.md:46
 #, no-wrap
 msgid "sample :loop_amen, rate: 1.5"
-msgstr ""
+msgstr "sample :loop_amen, rate: 1.5"
 
 #: 03.3-Stretching-Samples.md:65
 msgid ""
 "Now for our final party trick - let's see what happens if we use a negative ra"
 "te:"
 msgstr ""
+"Och nu till vårt sista partytrick – vi ser vad som händer om vi använder en "
+"negativ hastighet:"
 
 #: 03.3-Stretching-Samples.md:68
 #, no-wrap
 msgid "sample :loop_amen, rate: -1"
-msgstr ""
+msgstr "sample :loop_amen, rate: -1"
 
 #: 03.3-Stretching-Samples.md:72
 msgid ""
@@ -2148,7 +2213,7 @@ msgstr ""
 
 #: 03.3-Stretching-Samples.md:76
 msgid "A Simple Explanation of Sample Rate"
-msgstr ""
+msgstr "En enkel förklaring av uppspelningshastighet"
 
 #: 03.3-Stretching-Samples.md:78
 msgid ""
@@ -2161,6 +2226,15 @@ msgid ""
 "rate), the shorter it gets, the more you stretch (lower rate), the longer it g"
 "ets."
 msgstr ""
+"Ett användbart sätt att tänka på samplingar är att föreställa sig fjädrar. "
+"Att ändra uppspelningshastigheten är som att trycka ihop eller sträcka ut "
+"fjädern. Spelar du samplingen med hastigheten 2 *trycker du ihop fjädern* "
+"till halva dess normala längd. Då tar uppspelningen hälften så lång tid "
+"eftersom samplingen är kortare. Spelar du den med halv hastighet *sträcker "
+"du ut fjädern* till dubbla längden. Då tar uppspelningen dubbelt så lång tid "
+"eftersom samplingen är längre. Ju mer du trycker ihop den (högre hastighet), "
+"desto kortare blir den. Ju mer du sträcker ut den (lägre hastighet), desto "
+"längre blir den."
 
 #: 03.3-Stretching-Samples.md:87
 msgid ""
@@ -2168,16 +2242,21 @@ msgid ""
 " is similar to the sample sounding *higher pitched*. Stretching the spring dec"
 "reases its density and is similar to the sound having a *lower pitch*."
 msgstr ""
+"När du trycker ihop en fjäder ökar dess täthet (antalet varv per cm). På "
+"liknande sätt får samplingen *högre tonhöjd*. När du sträcker ut fjädern "
+"minskar tätheten, ungefär som när ljudet får *lägre tonhöjd*."
 
 #: 03.3-Stretching-Samples.md:93
 msgid "The Maths Behind Sample Rate"
-msgstr ""
+msgstr "Matematiken bakom uppspelningshastigheten"
 
 #: 03.3-Stretching-Samples.md:95
 msgid ""
 "(This section is provided for those that are interested in the details. Please"
 " feel free to skip it...)"
 msgstr ""
+"(Det här avsnittet är till för den som är intresserad av detaljerna. Hoppa "
+"gärna över det …)"
 
 #: 03.3-Stretching-Samples.md:98
 msgid ""
