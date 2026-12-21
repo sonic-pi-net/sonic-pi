@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 15:44+0000\n"
+"PO-Revision-Date: 2026-12-21 15:47+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -25,17 +25,16 @@ msgid "Welcome friend :-)"
 msgstr "Välkommen kompis :-)"
 
 #: 01-Welcome-to-Sonic-Pi.md:5
-#, fuzzy
 msgid ""
 "Welcome to Sonic Pi. Hopefully you're as excited to get started making your ow"
 "n sounds as I am to show you. It's going to be a really *fun* ride where you'l"
 "l learn all about music, synthesis, programming, composition, performance and "
 "more."
 msgstr ""
-"Välkommen till Sonic Pi. Hoppas du tycker det skall bli lika kul att skapa kna"
-"siga ljud som jag ser fram emot att lära dig. Det kommer bli en riktigt *kul* "
-"resa, där du kommer lära dig allt om musik, syntes, programmering, komposition"
-", framträdande och mycket mer."
+"Välkommen till Sonic Pi. Förhoppningsvis är du lika ivrig att börja skapa "
+"egna ljud som jag är att visa dig hur. Det blir *riktigt roligt* att lära "
+"sig om musik, syntes, programmering, komposition, framträdanden och mycket "
+"mer."
 
 #: 01-Welcome-to-Sonic-Pi.md:10
 msgid ""
@@ -409,9 +408,8 @@ msgid "*H* - Scope Viewer"
 msgstr "*H* - Musikvy"
 
 #: 01.2-Exploring-the-Interface.md:19
-#, fuzzy
 msgid "*I* - Cue Viewer"
-msgstr "*F* - Logg"
+msgstr "*I* – Händelsevisaren"
 
 #: 01.2-Exploring-the-Interface.md:21
 msgid "A. Play Controls"
@@ -562,9 +560,8 @@ msgstr ""
 "."
 
 #: 01.2-Exploring-the-Interface.md:93
-#, fuzzy
 msgid "I. Cue Viewer"
-msgstr "F. Logg"
+msgstr "I. Händelsevisaren"
 
 #: 01.2-Exploring-the-Interface.md:95
 msgid ""
@@ -583,6 +580,18 @@ msgid ""
 "ng happening. This is covered in more detail in Sections 10 to 12 of this tuto"
 "rial."
 msgstr ""
+"Alla interna och externa händelser, som kallas cues i Sonic Pi, loggas "
+"automatiskt i händelsevisaren. Om du till exempel har en MIDI-kontroller "
+"ansluten och trycker på en av dess knappar ser du en ny händelse med "
+"kontrollerns namn och vilken knapp du tryckte på. När du har bemästrat "
+"grunderna i att skapa ljud vill du börja starta ljud eller hela ljudavsnitt "
+"utifrån sådana händelser. En cue-händelse anger bara att något har hänt. "
+"Varje varv i en liveloop skickar exempelvis en händelse som loggas i "
+"visaren. Även externa händelser, som MIDI-meddelanden från ansluten "
+"utrustning och OSC-meddelanden från andra program eller datorer, visas där. "
+"Du kan också skapa händelser direkt med funktionen `cue`. Allt som visas i "
+"händelsevisaren kan användas för att utlösa något. Det beskrivs närmare i "
+"avsnitt 10–12."
 
 #: 01.3-Learning-through-Play.md:1
 msgid "1.3 Learning through Play"
@@ -733,13 +742,12 @@ msgid "Intense. Press it again. And again. *And again...*"
 msgstr "Häftigt. Tryck på det igen. Och igen. *Och igen...*"
 
 #: 02.1-Your-First-Beeps.md:19
-#, fuzzy
 msgid ""
 "Woah, fun! I'm sure you could keep doing that all day. But wait, before you lo"
 "se yourself in an infinite stream of beeps, try changing the number:"
 msgstr ""
-"Coolt. Jag är säker på att du skulle kunna hålla på så hela dagen. Men vänta, "
-"innan du försvinner in i en oändlig ström av pip, pröva att ändra siffran:"
+"Oj, vad kul! Du skulle nog kunna fortsätta hela dagen. Men innan du "
+"försvinner i en oändlig ström av pip kan du prova att ändra talet:"
 
 #: 02.1-Your-First-Beeps.md:23
 #, no-wrap
@@ -969,11 +977,12 @@ msgid ""
 "There's also a handy shortcut for a rest (a musical way of saying not to play "
 "anything instead of a note) using `:r`, `:rest` or `nil`."
 msgstr ""
+"Det finns också en praktisk genväg för en paus, alltså att inte spela någon "
+"ton, med `:r`, `:rest` eller `nil`."
 
 #: 02.1-Your-First-Beeps.md:128
-#, fuzzy
 msgid "Now go *wild* and have fun making your own tunes."
-msgstr "Ha nu *riktigt kul* när du gör dina egna låtar."
+msgstr "Släpp nu loss och ha kul med att skapa egna melodier."
 
 #: 02.2-Synth-Params.md:1
 msgid "2.2 Synth Options"
@@ -1018,15 +1027,14 @@ msgstr ""
 " `amp:` and envelope opts (kontur på svenska, förklaras i en annan sektion)."
 
 #: 02.2-Synth-Params.md:22
-#, fuzzy
 msgid ""
 "Opts have two major parts, their name (the name of the control) and their valu"
 "e (the value you want to set the control at). For example, you might have an o"
 "pt called `cheese:` and want to set it with a value of `1`."
 msgstr ""
-"Opts består av två delar, deras namn (namnet på kontrollen) och värdet (värdet"
-" du vill sätta kontrollen till). Till exempel kanske du har en opt som heter `"
-"cheese:` och vill sätta värdet till `1`."
+"Tillval har två huvuddelar, ett namn (reglagets namn) och ett värde (det du "
+"vill ställa in reglaget på). Du kan till exempel ha ett tillval som heter "
+"`cheese:` och vilja ge det värdet `1`."
 
 #: 02.2-Synth-Params.md:27
 msgid ""
@@ -2264,6 +2272,9 @@ msgid ""
 "at different rates. Try very fast rates. Try really slow rates. See what inter"
 "esting sounds you can produce."
 msgstr ""
+"Oj! Det spelas *baklänges*! Prova nu många olika samplingar med olika "
+"hastigheter. Testa riktigt höga och riktigt låga hastigheter. Se vilka "
+"intressanta ljud du kan skapa."
 
 #: 03.3-Stretching-Samples.md:76
 msgid "A Simple Explanation of Sample Rate"
@@ -3537,6 +3548,10 @@ msgid ""
 "  sleep rrand(0.2, 2)\n"
 "end"
 msgstr ""
+"loop do\n"
+"  sample :perc_bell, rate: rrand(0.125, 1.5)\n"
+"  sleep rrand(0.2, 2)\n"
+"end"
 
 #: 04-Randomisation.md:63
 msgid "Random cutoff"
@@ -5416,6 +5431,16 @@ msgid ""
 "  sleep 0.5\n"
 "end"
 msgstr ""
+"a = (ring 6, 5, 4, 3, 2, 1)\n"
+"live_loop :sorted do\n"
+"  a = a.sort\n"
+"  sleep 0.5\n"
+"  puts \"sorted: \", a\n"
+"end\n"
+"live_loop :shuffled do\n"
+"  a = a.shuffle\n"
+"  sleep 0.5\n"
+"end"
 
 #: 05.6-Variables.md:154
 msgid ""
@@ -5808,6 +5833,13 @@ msgid ""
 "ain) a reverb pedal. The output of the reverb pedal can then be plugged into t"
 "he amplifier:"
 msgstr ""
+"Om allt det här låter lite krångligt behöver du inte oroa dig. När du har "
+"lekt med det en stund blir det tydligare. En enkel jämförelse är gitarrens "
+"effektpedaler. Det finns många sorters pedaler. Vissa ger efterklang, andra "
+"distorsion och så vidare. En gitarrist kopplar gitarren till en effektpedal, "
+"till exempel en distorsionspedal, och kopplar sedan med en annan kabel "
+"vidare till en efterklangspedal. Från den kan signalen gå vidare till "
+"förstärkaren:"
 
 #: 06-FX.md:29
 #, no-wrap
@@ -5824,6 +5856,11 @@ msgid ""
 "d of needing someone else to control things for you, that's where the computer"
 " steps in."
 msgstr ""
+"Det här kallas att kedja effekter, och Sonic Pi stöder precis det. Varje "
+"pedal har ofta vred och skjutreglage för att styra mängden distorsion, "
+"efterklang, eko och så vidare. Även det stöds i Sonic Pi. Tänk dig sedan att "
+"gitarristen spelar medan någon annan ändrar pedalernas inställningar. Sonic "
+"Pi stöder också detta. Datorn kan sköta reglagen åt dig."
 
 #: 06-FX.md:41
 msgid "Let's explore FX!"
@@ -9257,6 +9294,14 @@ msgid ""
 "/midi:nanokey2_keyboard:0:1/note_on   [53, 96]\n"
 "/midi:nanokey2_keyboard:0:1/note_off  [55, 64]"
 msgstr ""
+"/midi:nanokey2_keyboard:0:1/note_off  [55, 64]\n"
+"/midi:nanokey2_keyboard:0:1/note_on   [53, 102]\n"
+"/midi:nanokey2_keyboard:0:1/note_off  [57, 64]\n"
+"/midi:nanokey2_keyboard:0:1/note_off  [53, 64]\n"
+"/midi:nanokey2_keyboard:0:1/note_on   [57, 87]\n"
+"/midi:nanokey2_keyboard:0:1/note_on   [55, 81]\n"
+"/midi:nanokey2_keyboard:0:1/note_on   [53, 96]\n"
+"/midi:nanokey2_keyboard:0:1/note_off  [55, 64]"
 
 #: 11.1-MIDI-In.md:47
 msgid ""
@@ -9280,6 +9325,12 @@ msgid ""
 "lue and also `sync` waiting for the next MIDI value using everything we learne"
 "d in section 10 of this tutorial."
 msgstr ""
+"Händelserna består av två delar. Först kommer händelsens namn, som `/"
+"midi:nanokey2_keyboard:0:1/note_on`, och sedan dess värden, som `[18, 62]`. "
+"Det är just dessa två saker vi behöver för att lagra information i Time "
+"State. *Sonic Pi lägger automatiskt in inkommande MIDI-händelser i Time "
+"State*. Du kan därför använda `get` för det senaste MIDI-värdet och `sync` "
+"för att vänta på nästa, med det vi lärde oss i avsnitt 10."
 
 #: 11.1-MIDI-In.md:61
 msgid "Controlling Code"
@@ -9303,6 +9354,10 @@ msgid ""
 "  synth :piano, note: note\n"
 "end"
 msgstr ""
+"live_loop :midi_piano do\n"
+"  note, velocity = sync \"/midi:nanokey2_keyboard:0:1/note_on\"\n"
+"  synth :piano, note: note\n"
+"end"
 
 #: 11.1-MIDI-In.md:75
 msgid ""
@@ -9354,6 +9409,10 @@ msgid ""
 "  synth :piano, note: note, amp: velocity / 127.0\n"
 "end"
 msgstr ""
+"live_loop :midi_piano do\n"
+"  note, velocity = sync \"/midi:nanokey2_keyboard:0:1/note_on\"\n"
+"  synth :piano, note: note, amp: velocity / 127.0\n"
+"end"
 
 #: 11.1-MIDI-In.md:103
 msgid ""
@@ -9408,6 +9467,11 @@ msgid ""
 "  synth :piano, note: note, amp: velocity / 127.0\n"
 "end"
 msgstr ""
+"live_loop :midi_piano do\n"
+"  use_real_time\n"
+"  note, velocity = sync \"/midi:nanokey2_keyboard:0:1/note_on\"\n"
+"  synth :piano, note: note, amp: velocity / 127.0\n"
+"end"
 
 #: 11.1-MIDI-In.md:133
 msgid ""
@@ -9749,6 +9813,11 @@ msgid ""
 "  synth :prophet, note: a, cutoff: b, sustain: c\n"
 "end"
 msgstr ""
+"live_loop :foo do\n"
+"  use_real_time\n"
+"  a, b, c = sync \"/osc*/trigger/prophet\"\n"
+"  synth :prophet, note: a, cutoff: b, sustain: c\n"
+"end"
 
 #: 12.1-Receiving-OSC.md:27
 msgid ""
@@ -9759,6 +9828,12 @@ msgid ""
 "eed to send an OSC message with the path `/trigger/prophet` for our `sync` to "
 "stop blocking and the prophet synth to be triggered."
 msgstr ""
+"I exemplet angav vi en OSC-sökväg, `\"/osc*/trigger/prophet\"`, som vi "
+"synkroniserar med. Det kan vara vilken giltig OSC-sökväg som helst. Alla "
+"bokstäver och siffror stöds och `/` används som i en URL för att dela upp "
+"sökvägen i flera ord. Sonic Pi lägger till prefixet `/osc` i alla inkommande "
+"OSC-meddelanden. Vi behöver därför skicka ett OSC-meddelande med sökvägen `/"
+"trigger/prophet` för att `sync` ska sluta vänta och synten prophet startas."
 
 #: 12.1-Receiving-OSC.md:36
 msgid "Sending OSC to Sonic Pi"
@@ -15854,7 +15929,7 @@ msgstr ""
 
 #: A.15-performance.md:97
 msgid "4. Use the Main Mixer"
-msgstr ""
+msgstr "4. Använd huvudmixern"
 
 #: A.15-performance.md:99
 msgid ""
@@ -15865,6 +15940,11 @@ msgid ""
 "xample, whilst some code is running and making sound, enter this into a spare "
 "buffer and hit `Run`:"
 msgstr ""
+"En av Sonic Pis bäst bevarade hemligheter är att allt ljud passerar genom en "
+"huvudmixer. Den har både ett lågpass- och ett högpassfilter, så du kan "
+"enkelt ändra allt ljud på en gång. Du når mixerns funktioner via "
+"`set_mixer_control!`. Medan annan kod spelar ljud kan du till exempel skriva "
+"följande i en ledig buffert och trycka på `Run`:"
 
 #: A.15-performance.md:107
 msgid "` set_mixer_control! lpf: 50 `"
@@ -15961,6 +16041,12 @@ msgid ""
 "clunky at first - just keep practicing and before you know it you'll be live c"
 "oding for a real audience."
 msgstr ""
+"Den här månaden avslutar vi med en utmaning. Försök ägna en vecka åt att öva "
+"på en av idéerna varje dag. Öva till exempel manuella starter en dag, "
+"grundläggande arbete med `live_loop` nästa dag och experimentera med "
+"huvudmixern dagen därpå. Upprepa sedan. Oroa dig inte om det känns långsamt "
+"och ovant i början. Fortsätt öva, så livekodar du snart inför en riktig "
+"publik."
 
 #: A.16-practice.md:1
 msgid "A.16 How to Practice Live Coding"
@@ -17090,6 +17176,8 @@ msgid ""
 "![Varying amounts of low pass filtering](../../../etc/doc/images/tutorial/arti"
 "cles/A.19-subtractive-synthesis/subtractive-synthesis-waveforms.png)"
 msgstr ""
+"![Olika grad av lågpassfiltrering](../../../etc/doc/images/tutorial/articles/"
+"A.19-subtractive-synthesis/subtractive-synthesis-waveforms.png)"
 
 #: A.19-subtractive-synthesis.md:90
 msgid ""
@@ -17169,6 +17257,14 @@ msgid ""
 "ats. Finally we also trigger a source signal synth so we can hear the effect o"
 "f the modulated low pass filter."
 msgstr ""
+"Vi tittar snabbt på vad som händer här. Först startar vi ett vanligt "
+"effektblock med `:lpf` och ett lågt startvärde på `50` för `cutoff:`. Första "
+"raden slutar dock också med det märkliga `|fx|`. Det är en valfri del av "
+"syntaxen för `with_fx` som låter dig namnge och styra den körande "
+"effektsynten direkt. Rad 2 gör just detta genom att sätta `cutoff_slide:` "
+"till 3 och målvärdet för `cutoff:` till `130`. Effektens `cutoff:` börjar då "
+"glida från `50` till `130` under 3 slag. Till sist startar vi också en synt "
+"som källsignal så att vi hör effekten av det modulerade lågpassfiltret."
 
 #: A.19-subtractive-synthesis.md:140
 msgid ""
@@ -17859,7 +17955,7 @@ msgstr ""
 
 #: B.01-Using-Shortcuts.md:81
 msgid "For a full list take a look at section B.2 Shortcut Cheatsheet."
-msgstr ""
+msgstr "För hela listan, se avsnitt B.2 med kortkommandon."
 
 #: B.02-Shortcut-Cheatsheet.md:1
 msgid "B.2 Shortcut Cheatsheet"
@@ -17957,19 +18053,19 @@ msgstr "`M-}` – Byt till bufferten till höger"
 
 #: B.02-Shortcut-Cheatsheet.md:29
 msgid "`S-M-0` - Switch to buffer 0"
-msgstr ""
+msgstr "`S-M-0` – Byt till buffert 0"
 
 #: B.02-Shortcut-Cheatsheet.md:30
 msgid "`S-M-1` - Switch to buffer 1"
-msgstr ""
+msgstr "`S-M-1` – Byt till buffert 1"
 
 #: B.02-Shortcut-Cheatsheet.md:31
 msgid "..."
-msgstr ""
+msgstr "..."
 
 #: B.02-Shortcut-Cheatsheet.md:32
 msgid "`S-M-9` - Switch to buffer 9"
-msgstr ""
+msgstr "`S-M-9` – Byt till buffert 9"
 
 #: B.02-Shortcut-Cheatsheet.md:33
 msgid "`M-+` - Increase text size of current buffer"
