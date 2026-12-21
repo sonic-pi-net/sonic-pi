@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 15:17+0000\n"
+"PO-Revision-Date: 2026-12-21 15:20+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -16242,16 +16242,16 @@ msgstr ""
 #: A.17-sample-stretching.md:63
 #, no-wrap
 msgid "sample :elec_filt_snare, rate: 1"
-msgstr ""
+msgstr "sample :elec_filt_snare, rate: 1"
 
 #: A.17-sample-stretching.md:65
 msgid "Now, play it backwards:"
-msgstr ""
+msgstr "Spela nu upp den baklänges:"
 
 #: A.17-sample-stretching.md:67
 #, no-wrap
 msgid "sample :elec_filt_snare, rate: -1"
-msgstr ""
+msgstr "sample :elec_filt_snare, rate: -1"
 
 #: A.17-sample-stretching.md:69
 msgid ""
@@ -16260,6 +16260,9 @@ msgid ""
 "ative rates and have fun. It's particularly amusing with the `:misc_burp` samp"
 "le!"
 msgstr ""
+"Du kan förstås spela den baklänges dubbelt så snabbt med värdet `-2` eller i "
+"halvfart med `-0.5`. Prova olika negativa värden och ha kul. Särskilt roligt "
+"är det med samplingen `:misc_burp`!"
 
 #: A.17-sample-stretching.md:75
 msgid "Sample, Rate and Pitch"
@@ -16274,6 +16277,11 @@ msgid ""
 " - as you're heading towards the sound source the pitch is higher than when yo"
 "u're moving away from the sound - the so-called Doppler effect. Why is this?"
 msgstr ""
+"När du ändrar hastigheten för samplingar påverkas tonhöjden. Högre hastighet "
+"ger högre tonhöjd och lägre hastighet ger lägre tonhöjd. Du kan ha hört "
+"effekten i vardagen när du cyklar eller kör förbi ett pipande "
+"övergångsställe. När du närmar dig ljudkällan är tonhöjden högre än när du "
+"avlägsnar dig. Det kallas dopplereffekten. Varför blir det så?"
 
 #: A.17-sample-stretching.md:85
 msgid ""
@@ -16283,6 +16291,11 @@ msgid ""
 "igure C. Notice that the waves of higher notes are more compact and the waves "
 "of lower notes are more spread out."
 msgstr ""
+"Tänk dig ett enkelt pip som representeras av en sinusvåg. Om vi ritar upp "
+"ett pip med ett oscilloskop ser vi något som i figur A. Ett pip en oktav "
+"högre ser ut som i figur B och ett en oktav lägre som i figur C. Lägg märke "
+"till att vågorna för högre toner ligger tätare och de för lägre toner "
+"glesare."
 
 #: A.17-sample-stretching.md:91
 msgid ""
@@ -16299,6 +16312,16 @@ msgid ""
 "beep. It will also make the beep shorter as we will work through all the circl"
 "es faster. This is shown in Figure E."
 msgstr ""
+"En sampling av ett pip är helt enkelt en mängd tal (x- och y-koordinater) "
+"som återskapar de ursprungliga kurvorna när de ritas i ett diagram. Se figur "
+"D där varje cirkel motsvarar en koordinat. För att omvandla koordinaterna "
+"till ljud igen går datorn igenom varje x-värde och skickar motsvarande y-"
+"värde till högtalarna. Datorn behöver dock inte gå igenom x-värdena lika "
+"snabbt som de spelades in. Avståndet mellan cirklarna, som motsvarar tid, "
+"kan alltså tänjas ut eller pressas ihop. Om datorn går igenom x-värdena "
+"snabbare än vid inspelningen hamnar cirklarna tätare och pipet får högre "
+"tonhöjd. Pipet blir också kortare eftersom alla cirklar passeras snabbare. "
+"Det visas i figur E."
 
 #: A.17-sample-stretching.md:105
 msgid ""
@@ -16308,10 +16331,14 @@ msgid ""
 "tching and compressing many sine waves all at the same time in exactly this ma"
 "nner."
 msgstr ""
+"Till sist är det bra att veta att matematikern Fourier bevisade att alla "
+"ljud består av många samverkande sinusvågor. När vi komprimerar eller tänjer "
+"ut ett inspelat ljud gör vi alltså precis så här med många sinusvågor "
+"samtidigt."
 
 #: A.17-sample-stretching.md:111
 msgid "Pitch Bending"
-msgstr ""
+msgstr "Böja tonhöjden"
 
 #: A.17-sample-stretching.md:113
 msgid ""
@@ -16322,6 +16349,11 @@ msgid ""
 "ower. This means that for melodic samples, playing it alongside itself at doub"
 "le/half rates actually sounds rather nice:"
 msgstr ""
+"Som vi sett ger högre hastighet högre tonhöjd och lägre hastighet lägre "
+"tonhöjd. Ett enkelt och användbart knep är att dubblerad hastighet höjer "
+"tonen en oktav och halverad hastighet sänker den en oktav. För melodiska "
+"samplingar låter det därför ganska fint att spela upp dem samtidigt i dubbel "
+"hastighet eller halvfart:"
 
 #: A.17-sample-stretching.md:121
 #, no-wrap
@@ -16330,6 +16362,9 @@ msgid ""
 "sample :bass_trance_c, rate: 2\n"
 "sample :bass_trance_c, rate: 0.5"
 msgstr ""
+"sample :bass_trance_c, rate: 1\n"
+"sample :bass_trance_c, rate: 2\n"
+"sample :bass_trance_c, rate: 0.5"
 
 #: A.17-sample-stretching.md:127
 msgid ""
@@ -16337,6 +16372,9 @@ msgid ""
 "e semitone (one note up on a piano)? Sonic Pi makes this very easy via the `rp"
 "itch:` opt:"
 msgstr ""
+"Men tänk om vi bara vill ändra hastigheten så att tonhöjden stiger en "
+"halvton, ett steg på ett piano? I Sonic Pi är det enkelt med tillvalet "
+"`rpitch:`:"
 
 #: A.17-sample-stretching.md:131
 #, no-wrap
@@ -16345,6 +16383,9 @@ msgid ""
 "sample :bass_trance_c, rpitch: 3\n"
 "sample :bass_trance_c, rpitch: 7"
 msgstr ""
+"sample :bass_trance_c\n"
+"sample :bass_trance_c, rpitch: 3\n"
+"sample :bass_trance_c, rpitch: 7"
 
 #: A.17-sample-stretching.md:137
 msgid ""
@@ -16353,6 +16394,9 @@ msgid ""
 "onds to a rate of `1.4983`. Finally, we can even combine `rate:` and `rpitch:`"
 " opts:"
 msgstr ""
+"Titta i loggen till höger så ser du att `rpitch:` med värdet `3` motsvarar "
+"hastigheten `1.1892` och `rpitch:` med värdet `7` motsvarar `1.4983`. Till "
+"sist kan vi också kombinera tillvalen `rate:` och `rpitch:`:"
 
 #: A.17-sample-stretching.md:142
 #, no-wrap
@@ -16365,6 +16409,13 @@ msgid ""
 "sleep 1\n"
 "sample :ambi_choir, rate: 0.25, rpitch: 1"
 msgstr ""
+"sample :ambi_choir, rate: 0.25, rpitch: 3\n"
+"sleep 3\n"
+"sample :ambi_choir, rate: 0.25, rpitch: 5\n"
+"sleep 2\n"
+"sample :ambi_choir, rate: 0.25, rpitch: 6\n"
+"sleep 1\n"
+"sample :ambi_choir, rate: 0.25, rpitch: 1"
 
 #: A.17-sample-stretching.md:155
 msgid ""
@@ -16395,14 +16446,30 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"live_loop :beats do\n"
+"  sample :guit_em9, rate: [0.25, 0.5, -1].choose, amp: 2\n"
+"  sample :loop_garzul, rate: [0.5, 1].choose\n"
+"  sleep 8\n"
+"end\n"
+" \n"
+"live_loop :melody do\n"
+"  oct = [-1, 1, 2].choose * 12\n"
+"  with_fx :reverb, amp: 2 do\n"
+"    16.times do\n"
+"      n = (scale 0, :minor_pentatonic).choose\n"
+"      sample :bass_voxy_hit_c, rpitch: n + 4 + oct\n"
+"      sleep 0.125\n"
+"    end\n"
+"  end\n"
+"end"
 
 #: A.18-additive-synthesis.md:1
 msgid "A.18 Sound Design - Additive Synthesis"
-msgstr ""
+msgstr "A.18 Ljuddesign – additiv syntes"
 
 #: A.18-additive-synthesis.md:3
 msgid "Additive Synthesis"
-msgstr ""
+msgstr "Additiv syntes"
 
 #: A.18-additive-synthesis.md:5
 msgid ""
@@ -16422,22 +16489,24 @@ msgstr ""
 
 #: A.18-additive-synthesis.md:21
 msgid "Simple Combinations"
-msgstr ""
+msgstr "Enkla kombinationer"
 
 #: A.18-additive-synthesis.md:23
 msgid ""
 "Let's start with the most basic sound there is - the humble pure-toned sine wa"
 "ve:"
 msgstr ""
+"Vi börjar med det enklaste ljudet, den anspråkslösa sinusvågen med sin rena "
+"ton:"
 
 #: A.18-additive-synthesis.md:26
 #, no-wrap
 msgid "synth :sine, note: :d3"
-msgstr ""
+msgstr "synth :sine, note: :d3"
 
 #: A.18-additive-synthesis.md:30
 msgid "Now, let's see how this sounds combined with a square wave:"
-msgstr ""
+msgstr "Nu hör vi hur det låter tillsammans med en fyrkantsvåg:"
 
 #: A.18-additive-synthesis.md:32
 #, no-wrap
@@ -16445,6 +16514,8 @@ msgid ""
 "synth :sine, note: :d3\n"
 "synth :square, note: :d3"
 msgstr ""
+"synth :sine, note: :d3\n"
+"synth :square, note: :d3"
 
 #: A.18-additive-synthesis.md:37
 msgid ""
@@ -16454,10 +16525,15 @@ msgid ""
 "ints to create new colours, adding too many colours will result in a messy bro"
 "wn, similarly - adding too many sounds together will result in a muddy sound."
 msgstr ""
+"Lägg märke till hur de två ljuden bildar ett nytt, rikare ljud tillsammans. "
+"Vi kan förstås fortsätta och lägga till så många ljud vi behöver. Men vi får "
+"vara försiktiga med antalet. När vi blandar färger för att skapa nya nyanser "
+"blir resultatet en rörig brun färg om vi tar för många. På samma sätt kan "
+"för många ljud tillsammans bli grötiga."
 
 #: A.18-additive-synthesis.md:45
 msgid "Blending"
-msgstr ""
+msgstr "Blanda ljuden"
 
 #: A.18-additive-synthesis.md:47
 msgid ""
@@ -16465,6 +16541,9 @@ msgid ""
 "e wave at an octave higher (for that high bright sound) yet only play it at am"
 "p `0.4` so it adds something extra to the sound rather than taking it over:"
 msgstr ""
+"Vi lägger till något som gör ljudet lite ljusare. Vi kan använda en "
+"triangelvåg en oktav högre för den ljusa klangen, men spela den med amp "
+"`0.4` så att den ger något extra utan att ta över:"
 
 #: A.18-additive-synthesis.md:52
 #, no-wrap
@@ -16473,6 +16552,9 @@ msgid ""
 "synth :square, note: :d3\n"
 "synth :tri, note: :d4, amp: 0.4"
 msgstr ""
+"synth :sine, note: :d3\n"
+"synth :square, note: :d3\n"
+"synth :tri, note: :d4, amp: 0.4"
 
 #: A.18-additive-synthesis.md:58
 msgid ""
@@ -16481,10 +16563,14 @@ msgid ""
 "pts to modify each source sound before it is mixed in for even more combinatio"
 "ns of sounds."
 msgstr ""
+"Prova nu att skapa egna ljud genom att kombinera 2 eller fler syntar i olika "
+"oktaver och med olika amplitud. Du kan också ändra tillvalen för varje synt "
+"och påverka varje ljud innan det blandas in. Då får du ännu fler "
+"kombinationer."
 
 #: A.18-additive-synthesis.md:64
 msgid "Detuning"
-msgstr ""
+msgstr "Avstämning"
 
 #: A.18-additive-synthesis.md:66
 msgid ""
@@ -16492,6 +16578,9 @@ msgid ""
 "r switched octave. How might it sound if we didn't stick to octaves but instea"
 "d chose a slightly higher or lower note? Let's try it:"
 msgstr ""
+"Hittills har vi kombinerat syntarna på samma tonhöjd eller bytt oktav. Hur "
+"skulle det låta om vi i stället valde en något högre eller lägre ton? Vi "
+"provar:"
 
 #: A.18-additive-synthesis.md:70
 #, no-wrap
