@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 13:54+0000\n"
+"PO-Revision-Date: 2026-12-21 13:55+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -6749,12 +6749,12 @@ msgstr "När vi indexerar listor räknar vi alltså inte 1, 2, 3 … utan 0, 1, 
 
 #: 08.1-Lists.md:62
 msgid "Let's look at this in a little more detail. Take a look at this list:"
-msgstr ""
+msgstr "Vi tittar lite närmare på detta. Ta en titt på den här listan:"
 
 #: 08.1-Lists.md:64
 #, no-wrap
 msgid "[52, 55, 59]"
-msgstr ""
+msgstr "[52, 55, 59]"
 
 #: 08.1-Lists.md:68
 msgid ""
@@ -6762,11 +6762,14 @@ msgid ""
 " that list? Yes, of course, it's `55`. That was easy. Let's see if we can get "
 "the computer to answer it for us too:"
 msgstr ""
+"Det här är inget särskilt skrämmande. Vad är då det andra elementet i "
+"listan? Jo, förstås `55`. Det var lätt. Vi ser om vi kan få datorn att svara "
+"också:"
 
 #: 08.1-Lists.md:72 08.4-Rings.md:12
 #, no-wrap
 msgid "puts [52, 55, 59][1]"
-msgstr ""
+msgstr "puts [52, 55, 59][1]"
 
 #: 08.1-Lists.md:76
 msgid ""
@@ -6778,6 +6781,13 @@ msgid ""
 "ent. We need to surround our index with square brackets and because counting s"
 "tarts at `0`, the index for the second element is `1`. Look:"
 msgstr ""
+"Det ser kanske lite konstigt ut om du aldrig har sett något liknande. Men "
+"det är inte så svårt. Raden ovan har tre delar, ordet `puts`, vår lista `52, "
+"55, 59` och vårt index `[1]`. Först skriver vi `puts` eftersom vi vill att "
+"Sonic Pi ska skriva svaret i loggen. Sedan ger vi den vår lista och till "
+"sist ber vi med indexet om det andra elementet. Vi måste sätta indexet inom "
+"hakparenteser. Eftersom vi börjar räkna från `0` är indexet för det andra "
+"elementet `1`. Titta:"
 
 #: 08.1-Lists.md:85
 #, no-wrap
@@ -6785,6 +6795,8 @@ msgid ""
 "# indexes:  0   1   2\n"
 "           [52, 55, 59]"
 msgstr ""
+"# index:    0   1   2\n"
+"           [52, 55, 59]"
 
 #: 08.1-Lists.md:90
 msgid ""
@@ -6793,21 +6805,28 @@ msgid ""
 "ow you might use a list in your next code jam. For example, what musical struc"
 "tures might be represented as a series of numbers..."
 msgstr ""
+"Prova att köra koden `puts [52, 55, 59][1]` så ser du `55` dyka upp i "
+"loggen. Byt ut indexet `1` mot andra index, prova längre listor och fundera "
+"på hur du kan använda en lista nästa gång du spelar med kod. Vilka "
+"musikaliska strukturer skulle till exempel kunna representeras av en följd "
+"av tal?"
 
 #: 08.2-Chords.md:1
 msgid "8.2 Chords"
-msgstr ""
+msgstr "8.2 Ackord"
 
 #: 08.2-Chords.md:5
 msgid ""
 "Sonic Pi has built-in support for chord names which will return lists. Try it "
 "for yourself:"
 msgstr ""
+"Sonic Pi har inbyggt stöd för ackordnamn som ger listor med toner. Prova "
+"själv:"
 
 #: 08.2-Chords.md:8
 #, no-wrap
 msgid "play chord(:E3, :minor)"
-msgstr ""
+msgstr "play chord(:E3, :minor)"
 
 #: 08.2-Chords.md:12
 msgid ""
@@ -6815,35 +6834,38 @@ msgid ""
 " lists (and is easier to read for other people). So what other chords does Son"
 "ic Pi support? Well, a *lot*. Try some of these:"
 msgstr ""
+"Nu börjar det hända saker. Det där ser mycket trevligare ut än de rena "
+"listorna och är lättare för andra att läsa. Vilka andra ackord stöder Sonic "
+"Pi? Väldigt många. Prova några av dessa:"
 
 #: 08.2-Chords.md:16
 msgid "`chord(:E3, :m7)`"
-msgstr ""
+msgstr "`chord(:E3, :m7)`"
 
 #: 08.2-Chords.md:17
 msgid "`chord(:E3, :minor)`"
-msgstr ""
+msgstr "`chord(:E3, :minor)`"
 
 #: 08.2-Chords.md:18
 msgid "`chord(:E3, :dim7)`"
-msgstr ""
+msgstr "`chord(:E3, :dim7)`"
 
 #: 08.2-Chords.md:19
 msgid "`chord(:E3, :dom7)`"
-msgstr ""
+msgstr "`chord(:E3, :dom7)`"
 
 #: 08.2-Chords.md:21
 msgid "Arpeggios"
-msgstr ""
+msgstr "Arpeggion"
 
 #: 08.2-Chords.md:23
 msgid "We can easily turn chords into arpeggios with the function `play_pattern`:"
-msgstr ""
+msgstr "Med funktionen `play_pattern` kan vi enkelt göra arpeggion av ackord:"
 
 #: 08.2-Chords.md:26
 #, no-wrap
 msgid "play_pattern chord(:E3, :m7)"
-msgstr ""
+msgstr "play_pattern chord(:E3, :m7)"
 
 #: 08.2-Chords.md:30
 msgid ""
@@ -6856,20 +6878,22 @@ msgstr ""
 #: 08.2-Chords.md:35
 #, no-wrap
 msgid "play_pattern_timed chord(:E3, :m7), 0.25"
-msgstr ""
+msgstr "play_pattern_timed chord(:E3, :m7), 0.25"
 
 #: 08.2-Chords.md:39
 msgid "We can even pass a list of times which it will treat as a circle of times:"
 msgstr ""
+"Vi kan till och med skicka en lista med tidsvärden, som då används om och om "
+"igen:"
 
 #: 08.2-Chords.md:42
 #, no-wrap
 msgid "play_pattern_timed chord(:E3, :m13), [0.25, 0.5]"
-msgstr ""
+msgstr "play_pattern_timed chord(:E3, :m13), [0.25, 0.5]"
 
 #: 08.2-Chords.md:46
 msgid "This is the equivalent to:"
-msgstr ""
+msgstr "Det här motsvarar"
 
 #: 08.2-Chords.md:48
 #, no-wrap
@@ -6892,7 +6916,7 @@ msgstr ""
 
 #: 08.2-Chords.md:65
 msgid "Which would you prefer to write?"
-msgstr ""
+msgstr "Vilket skulle du helst skriva?"
 
 #: 08.2-Chords.md:67
 msgid ""
@@ -6911,35 +6935,38 @@ msgstr ""
 
 #: 08.3-Scales.md:1
 msgid "8.3 Scales"
-msgstr ""
+msgstr "8.3 Skalor"
 
 #: 08.3-Scales.md:3
 msgid "Scales"
-msgstr ""
+msgstr "Skalor"
 
 #: 08.3-Scales.md:5
 msgid ""
 "Sonic Pi has support for a wide range of scales. How about playing a C3 major "
 "scale?"
 msgstr ""
+"Sonic Pi stöder en lång rad skalor. Vad sägs om att spela en C-durskala från "
+"C3?"
 
 #: 08.3-Scales.md:8
 #, no-wrap
 msgid "play_pattern_timed scale(:c3, :major), 0.125, release: 0.1"
-msgstr ""
+msgstr "play_pattern_timed scale(:c3, :major), 0.125, release: 0.1"
 
 #: 08.3-Scales.md:12
 msgid "We can even ask for more octaves:"
-msgstr ""
+msgstr "Vi kan till och med be om fler oktaver:"
 
 #: 08.3-Scales.md:14
 #, no-wrap
 msgid "play_pattern_timed scale(:c3, :major, num_octaves: 3), 0.125, release: 0.1"
 msgstr ""
+"play_pattern_timed scale(:c3, :major, num_octaves: 3), 0.125, release: 0.1"
 
 #: 08.3-Scales.md:18
 msgid "How about all the notes in a pentatonic scale?"
-msgstr ""
+msgstr "Hur blir det med alla toner i en pentatonisk skala?"
 
 #: 08.3-Scales.md:20
 #, no-wrap
