@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 14:48+0000\n"
+"PO-Revision-Date: 2026-12-21 14:51+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -14566,30 +14566,40 @@ msgid ""
 " of the sample and `1` is the end. So, to play the first half of the Amen Brea"
 "k, we just need to specify a `finish:` of `0.5`:"
 msgstr ""
+"Hur kodar vi då Sonic Pi så att det spelar upp en sampling i en annan "
+"ordning? För att svara behöver vi titta på tillvalen `start:` och `finish:` "
+"för `sample`. De styr var uppspelningen av talen som representerar ljudet "
+"börjar och slutar. Båda tillvalen anges med ett tal mellan `0` och `1`, där "
+"`0` är samplingens början och `1` dess slut. För att spela första halvan av "
+"Amen Break behöver vi bara ange `finish:` till `0.5`:"
 
 #: A.12-sample-slicing.md:66
 msgid "We can add in a `start:` value to play an even smaller section of the sample:"
 msgstr ""
+"Vi kan lägga till ett `start:`-värde för att spela upp en ännu mindre del av "
+"samplingen:"
 
 #: A.12-sample-slicing.md:68
 #, no-wrap
 msgid "sample :loop_amen, start: 0.25, finish: 0.5"
-msgstr ""
+msgstr "sample :loop_amen, start: 0.25, finish: 0.5"
 
 #: A.12-sample-slicing.md:72
 msgid ""
 "For fun, you can even have the `finish:` opt's value be *before* `start:` and "
 "it will play the section backwards:"
 msgstr ""
+"För skojs skull kan du till och med sätta `finish:` *före* `start:`. Då "
+"spelas avsnittet baklänges:"
 
 #: A.12-sample-slicing.md:75
 #, no-wrap
 msgid "sample :loop_amen, start: 0.5, finish: 0.25"
-msgstr ""
+msgstr "sample :loop_amen, start: 0.5, finish: 0.25"
 
 #: A.12-sample-slicing.md:79
 msgid "Re-ordering Sample Playback"
-msgstr ""
+msgstr "Ändra uppspelningsordningen"
 
 #: A.12-sample-slicing.md:81
 msgid ""
@@ -14597,6 +14607,9 @@ msgid ""
 "back in any order and also how to play a specific part of a sample we can now "
 "start having fun playing a sample back in the 'wrong' order."
 msgstr ""
+"Nu vet vi att en sampling bara är en lista med tal som kan spelas upp i "
+"valfri ordning och hur man spelar en viss del av den. Då kan vi börja ha kul "
+"med att spela upp den i ”fel” ordning."
 
 #: A.12-sample-slicing.md:86
 msgid ""
@@ -14614,6 +14627,13 @@ msgid ""
 "s one possible re-ordering of the slices. We can then play this back to create"
 " a new beat. Take a look at the code to do this:"
 msgstr ""
+"Vi delar upp vår Amen Break i 8 lika stora skivor och blandar dem sedan. "
+"Titta på figuren. Överst visar A) diagrammet för ursprungliga samplingsdata. "
+"När vi delar upp dem i 8 skivor får vi B). Lägg märke till att varje skiva "
+"har fått en egen färg så att de går att skilja åt. Överst ser du varje "
+"skivas start- och slutvärden. C) visar slutligen en möjlig omordning av "
+"skivorna. Vi kan spela upp dem så och skapa ett nytt komp. Titta på koden "
+"som gör detta:"
 
 #: A.12-sample-slicing.md:97
 #, no-wrap
@@ -14627,6 +14647,14 @@ msgid ""
 "  sleep sample_duration :loop_amen, start: s, finish: f\n"
 "end"
 msgstr ""
+"live_loop :beat_slicer do\n"
+"  slice_idx = rand_i(8)\n"
+"  slice_size = 0.125\n"
+"  s = slice_idx * slice_size\n"
+"  f = s + slice_size\n"
+"  sample :loop_amen, start: s, finish: f\n"
+"  sleep sample_duration :loop_amen, start: s, finish: f\n"
+"end"
 
 #: A.12-sample-slicing.md:108
 msgid ""
@@ -14635,6 +14663,10 @@ msgid ""
 "xactly this: `rand_i(8)`. We then store this random slice index in the variabl"
 "e `slice_idx`."
 msgstr ""
+"Vi väljer en slumpmässig skiva att spela, vilket ska vara ett tal mellan 0 "
+"och 7 (kom ihåg att vi börjar räkna vid 0). Sonic Pi har en praktisk "
+"funktion för just detta, `rand_i(8)`. Sedan lagrar vi skivans slumpmässiga "
+"index i variabeln `slice_idx`."
 
 #: A.12-sample-slicing.md:113
 msgid ""
@@ -14642,24 +14674,33 @@ msgid ""
 "y for us to convert our `slice_idx` into a value between 0 and 1 so we can use"
 " it as our `start:` opt."
 msgstr ""
+"Vi definierar `slice_size` till 1/8 eller 0.125. Värdet `slice_size` behövs "
+"för att omvandla `slice_idx` till ett värde mellan 0 och 1 som vi kan "
+"använda som `start:`."
 
 #: A.12-sample-slicing.md:117
 msgid ""
 "We calculate the start position `s` by multiplying the `slice_idx` by the `sli"
 "ce_size`."
 msgstr ""
+"Vi beräknar startpositionen `s` genom att multiplicera `slice_idx` med "
+"`slice_size`."
 
 #: A.12-sample-slicing.md:120
 msgid ""
 "We calculate the finish position `f` by adding the `slice_size` to the start p"
 "osition `s`."
 msgstr ""
+"Vi beräknar slutpositionen `f` genom att lägga `slice_size` till "
+"startpositionen `s`."
 
 #: A.12-sample-slicing.md:123
 msgid ""
 "We can now play the sample slice by plugging in the `s` and `f` values into th"
 "e `start:` and `finish:` opts for `sample`."
 msgstr ""
+"Nu kan vi spela skivan genom att sätta in värdena `s` och `f` i tillvalen "
+"`start:` och `finish:` för `sample`."
 
 #: A.12-sample-slicing.md:126
 msgid ""
@@ -14669,12 +14710,19 @@ msgid ""
 " the duration. Therefore, by passing `sample_duration` our `start:` and `finis"
 "h:` opts, we can find out the duration of a single slice."
 msgstr ""
+"Innan vi spelar nästa skiva behöver vi veta hur länge vi ska vänta med "
+"`sleep`. Det ska vara lika länge som skivan spelas. Som tur är finns "
+"`sample_duration` i Sonic Pi. Den tar samma tillval som `sample` och "
+"returnerar längden. Genom att skicka med våra `start:`- och `finish:`-värden "
+"till `sample_duration` får vi alltså längden på en enda skiva."
 
 #: A.12-sample-slicing.md:133
 msgid ""
 "We wrap all of this code in a `live_loop` so that we continue to pick new rand"
 "om slices to play."
 msgstr ""
+"Vi lägger all kod i en `live_loop` så att vi fortsätter välja nya "
+"slumpmässiga skivor att spela."
 
 #: A.12-sample-slicing.md:139
 msgid ""
@@ -14684,6 +14732,10 @@ msgid ""
 "ke the code below as a starting point and see if you can take it in your own d"
 "irection and create something new..."
 msgstr ""
+"Vi kombinerar allt vi sett i ett sista exempel som visar hur vi på liknande "
+"sätt kan kombinera slumpmässigt skivade rytmer med lite bas och få början "
+"till en intressant låt. Nu är det din tur – använd koden nedan som "
+"utgångspunkt och se om du kan skapa något eget …"
 
 #: A.12-sample-slicing.md:145
 #, no-wrap
@@ -14706,14 +14758,31 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"live_loop :sliced_amen do\n"
+"  n = 8\n"
+"  s =  line(0, 1, steps: n).choose\n"
+"  f = s + (1.0 / n)\n"
+"  sample :loop_amen, beat_stretch: 2, start: s, finish: f\n"
+"  sleep 2.0  / n\n"
+"end\n"
+"live_loop :acid_bass do\n"
+"  with_fx :reverb, room: 1, reps: 32, amp: 0.6 do\n"
+"    tick\n"
+"    n = (octs :e0, 3).look - (knit 0, 3 * 8, -4, 3 * 8).look\n"
+"    co = rrand(70, 110)\n"
+"    synth :beep, note: n + 36, release: 0.1, wave: 0, cutoff: co\n"
+"    synth :tb303, note: n, release: 0.2, wave: 0, cutoff: co\n"
+"    sleep (ring 0.125, 0.25).look\n"
+"  end\n"
+"end"
 
 #: A.13-probabilistic-sequencer.md:1
 msgid "A.13 Code a Probabilistic Sequencer"
-msgstr ""
+msgstr "A.13 Koda en sannolikhetsstyrd sequencer"
 
 #: A.13-probabilistic-sequencer.md:3
 msgid "Code a Probabilistic Sequencer"
-msgstr ""
+msgstr "Koda en sannolikhetsstyrd sequencer"
 
 #: A.13-probabilistic-sequencer.md:5
 msgid ""
@@ -14723,10 +14792,15 @@ msgid ""
 "ever-ending melodies. Today we're going to learn a new technique which uses ra"
 "ndomisation for rhythm - probabilistic beats!"
 msgstr ""
+"I ett tidigare avsnitt i Sonic Pi-serien utforskade vi hur slumpgenerering "
+"kan ge variation, överraskningar och förändring i våra livekodade låtar och "
+"framträdanden. Vi valde till exempel toner slumpmässigt ur en skala för att "
+"skapa melodier som aldrig tar slut. I dag ska vi lära oss en ny teknik som "
+"använder slumpen för rytm – sannolikhetsstyrda taktslag!"
 
 #: A.13-probabilistic-sequencer.md:12
 msgid "Probability"
-msgstr ""
+msgstr "Sannolikhet"
 
 #: A.13-probabilistic-sequencer.md:14
 msgid ""
@@ -14740,6 +14814,14 @@ msgid ""
 "s means you have a 1 in 6 chance of throwing a 1. We can emulate dice rolls in"
 " Sonic Pi with the fn `dice`. Let's roll one 8 times:"
 msgstr ""
+"Innan vi kan skapa nya komp och synthrytmer behöver vi dyka ner i grunderna "
+"i sannolikhetslära. Det kanske låter avskräckande och krångligt, men det är "
+"faktiskt lika enkelt som att kasta en tärning! Vad händer när du kastar en "
+"vanlig sexsidig spel­tärning? Du får antingen 1, 2, 3, 4, 5 eller 6 med "
+"precis samma chans för varje tal. Eftersom tärningen har sex sidor får du i "
+"genomsnitt en etta vart sjätte kast om du kastar väldigt många gånger. "
+"Chansen att få en etta är alltså en på sex. Vi kan efterlikna tärningskast "
+"med funktionen `dice` i Sonic Pi. Vi kastar 8 gånger:"
 
 #: A.13-probabilistic-sequencer.md:25
 #, no-wrap
@@ -14749,16 +14831,22 @@ msgid ""
 "  sleep 1\n"
 "end"
 msgstr ""
+"8.times do\n"
+"  puts dice\n"
+"  sleep 1\n"
+"end"
 
 #: A.13-probabilistic-sequencer.md:32
 msgid ""
 "Notice how the log prints values between 1 and 6 just as if we'd rolled a real"
 " dice ourselves."
 msgstr ""
+"Lägg märke till att loggen skriver ut värden mellan 1 och 6, precis som om "
+"vi hade kastat en riktig tärning."
 
 #: A.13-probabilistic-sequencer.md:35
 msgid "Random Beats"
-msgstr ""
+msgstr "Slumpmässiga taktslag"
 
 #: A.13-probabilistic-sequencer.md:37
 msgid ""
@@ -14767,6 +14855,10 @@ msgid ""
 " you didn't. You now have a probabilistic drum machine working with a probabil"
 "ity of 1/6! Let's hear what that sounds like:"
 msgstr ""
+"Tänk dig att du har en trumma och kastar en tärning varje gång du ska slå på "
+"den. Får du en etta slår du på trumman, annars låter du bli. Nu har du en "
+"sannolikhetsstyrd trummaskin med sannolikheten 1/6! Vi lyssnar på hur det "
+"låter:"
 
 #: A.13-probabilistic-sequencer.md:42
 #, no-wrap
@@ -14776,6 +14868,10 @@ msgid ""
 "  sleep 0.125\n"
 "end"
 msgstr ""
+"live_loop :random_beat do\n"
+"  sample :drum_snare_hard if dice == 1\n"
+"  sleep 0.125\n"
+"end"
 
 #: A.13-probabilistic-sequencer.md:50
 msgid ""
@@ -14793,10 +14889,20 @@ msgid ""
 ". The second line simply waits for `0.125` seconds before rolling the dice aga"
 "in."
 msgstr ""
+"Vi går snabbt igenom raderna. Först skapar vi en ny `live_loop` som heter "
+"`:random_beat` och som upprepar de två raderna mellan `do` och `end`. Första "
+"raden anropar `sample` för att spela ett förinspelat ljud, här "
+"`:drum_snare_hard`. Raden slutar dock med villkoret `if`. Den körs bara om "
+"uttrycket till höger om `if` är `true`. Här är uttrycket `dice == 1`. Det "
+"anropar funktionen `dice` som, vilket vi sett, returnerar ett värde mellan "
+"`1` och 6. Sedan använder vi likhetsoperatorn `==` för att kontrollera om "
+"värdet är `1`. Om värdet är `1` blir uttrycket `true` och virveltrumman "
+"låter. Annars blir det `false` och trumslaget hoppas över. Den andra raden "
+"väntar helt enkelt `0.125` sekunder innan tärningen kastas igen."
 
 #: A.13-probabilistic-sequencer.md:65
 msgid "Changing Probabilities"
-msgstr ""
+msgstr "Ändra sannolikheten"
 
 #: A.13-probabilistic-sequencer.md:67
 msgid ""
