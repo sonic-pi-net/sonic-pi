@@ -3591,6 +3591,21 @@ function languagePrefs(box) {
   if (languageChosen) box.appendChild(el("div", "device-list", tr("The new language will be applied when you next start Sonic Pi.")));
 }
 
+// The foot of the preferences while there is more below: the settings fade out under a chevron, which scrolls on to them
+// (style.css .pref-more). For the eye and the pointer alone: the keyboard and a screen reader reach every setting as it is
+const showPrefsMore = () => { const p = $("prefs-pane"); p.classList.toggle("more", p.scrollHeight - p.clientHeight - p.scrollTop > 8); };
+const prefsSized = new ResizeObserver(showPrefsMore);
+$("prefs-pane").addEventListener("scroll", showPrefsMore, { passive: true });
+function prefsMore(pane, head) {
+  const more = el("div", "pref-more"), down = el("button");
+  more.setAttribute("aria-hidden", "true");
+  down.type = "button"; down.tabIndex = -1;
+  down.innerHTML = icon("chevron-down");
+  down.addEventListener("click", () => pane.scrollBy({ top: pane.clientHeight - head.offsetHeight - more.offsetHeight, behavior: motionPrefs.reduce ? "auto" : "smooth" }));
+  more.append(down);
+  return more;
+}
+
 function buildPrefs() {
   const pane = $("prefs-pane");
   if (!document.body.classList.contains("prefs-open")) return;
@@ -3629,7 +3644,8 @@ function buildPrefs() {
   body.setAttribute("role", "tabpanel");
   body.setAttribute("aria-labelledby", `pref-tab-${prefTab}`);
   head.append(panelTop(tr("Preferences"), () => showPrefs(false), $("btn-prefs")), tabs);
-  pane.append(head, body);
+  pane.append(head, body, prefsMore(pane, head));
+  prefsSized.disconnect(); prefsSized.observe(pane); prefsSized.observe(body);   // a group shown or hidden, the window resized
 
   // A group: its heading, and its settings in `box`. With no name it is the tab's own, under no heading. Given `on`, the heading is the group's own switch, and its
   // settings show only while it is on

@@ -231,14 +231,13 @@ body.scope-line:not(.info-open, .no-scope) #site-nav .ic-tabs { flex: 0 1 auto; 
    ground is its theme's and a button's changes as it is hovered) */
 #theme-menu { --cut: 12px; --e: var(--Button); --w: 2px; border-radius: 0; background-color: var(--pop-bg); background-image: linear-gradient(225deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0), linear-gradient(45deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0); background-origin: border-box; background-attachment: scroll; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
 :is(#theme-menu :is(.scheme-btn, .tm-reset), .round-btn.dialog-close) { position: relative; border-radius: 0; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
-:is(#theme-menu :is(.scheme-btn, .tm-reset), .round-btn.dialog-close)::after { content: ""; position: absolute; inset: calc(-1 * var(--b, 1px)); pointer-events: none; border: 0 solid var(--e); background-image: linear-gradient(225deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0), linear-gradient(45deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0); background-origin: border-box; }
+#theme-menu :is(.scheme-btn, .tm-reset)::after { content: ""; position: absolute; inset: calc(-1 * var(--b, 1px)); pointer-events: none; border: 0 solid var(--e); background-image: linear-gradient(225deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0), linear-gradient(45deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0); background-origin: border-box; }
 #theme-menu .scheme-btn { --cut: 10px; --w: 1px; --e: color-mix(in srgb, var(--card-border, var(--WindowBorder)) 60%, transparent); }
 /* the chosen theme: an edge in the accent inside the tile (a ring outside it would be cut away) */
 #theme-menu .scheme-btn.active { outline: none; }
 #theme-menu .scheme-btn.active::after { --e: var(--HighlightedBackground); --w: 3px; border-width: 3px; }
 #theme-menu .tm-reset { --cut: 7px; --w: 2px; --b: 2px; --e: var(--Button); }
 .panel-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }   /* a panel's title, and its close at the right (main.js panelTop; as .sm-top) */
-.panel-title { margin: 0; }
 #theme-menu .scheme-grid { margin-bottom: 10px; }
 #theme-menu .pref-row > span:first-child { flex-basis: 6.5em; }
 #site-nav .sn-stop { order: -1; visibility: visible; width: 24px; height: 24px; margin: 0 14px 4px 0; color: var(--faintText); }
@@ -967,15 +966,15 @@ body.focus-mode #main { grid-template-columns: 1fr 0 0 !important; grid-template
   overflow: hidden;
 }
 .sc-head { display: flex; align-items: center; gap: 18px; padding: 18px 22px 12px; }
-.sc-title { margin: 0; color: var(--HighlightedBackground); font: 700 var(--t-lead) var(--title-font); white-space: nowrap; }
-/* a dialog's close (the shortcuts', Info's): a button with an edge, in the text's colour. Two classes: .round-btn,
- * further down, has none and is grey */
-.round-btn.dialog-close { flex: none; width: 30px; height: 30px; border: 1.5px solid color-mix(in srgb, var(--Foreground) 55%, transparent); color: var(--Foreground); }
-.round-btn.dialog-close svg { width: 18px; height: 18px; }
-.round-btn.dialog-close:hover, .round-btn.dialog-close:focus-visible { border-color: var(--HighlightedBackground); background: var(--accentTint); color: var(--HighlightedBackground); outline: none; }
-/* cut as the theme menu's things are (above): its edge across each cut in --e, which goes with its border */
-.round-btn.dialog-close { --cut: 7px; --w: 1.5px; --b: 1.5px; --e: color-mix(in srgb, var(--Foreground) 55%, transparent); }
-.round-btn.dialog-close:is(:hover, :focus-visible) { --e: var(--HighlightedBackground); }
+.sc-title, .panel-title { margin: 0; color: var(--HighlightedBackground); font: 700 var(--t-lead) var(--title-font); white-space: nowrap; }
+/* a dialog's close (the shortcuts', Info's): a soft cut-corner block in the faintest of the greys (theme.js
+ * ghostForeground: surface3 is lost on a band), the X in the text's colour; the accent under the pointer. Two
+ * classes: .round-btn, further down, has no block and is grey */
+.round-btn.dialog-close { flex: none; width: 26px; height: 26px; border: 0; background: var(--ghostForeground); color: var(--WindowForeground); }
+.round-btn.dialog-close svg { width: 16px; height: 16px; }
+.round-btn.dialog-close:hover, .round-btn.dialog-close:focus-visible { background: var(--HighlightedBackground); color: var(--accentContrastText); outline: none; }
+/* cut as the theme menu's things are (above); a block, so no edge to draw across the cuts */
+.round-btn.dialog-close { --cut: 7px; }
 .sc-done { min-width: 5.5em; }
 .sc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 0 22px 10px; }
 .sc-bar[hidden] { display: none; }
@@ -1242,15 +1241,15 @@ canvas[data-sound="off"] { opacity: 0; transition: opacity 3s ease-out; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 30px;
+  width: 28px;
+  height: 26px;
   padding: 0;
   border: none;
   background: none;
   color: var(--WindowForeground);
   cursor: pointer;
 }
-.sp-edit-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 2; }
+.sp-edit-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 2; }
 /* as native's (editortoolbar.cpp): no button filled at rest; the one pointed at lit its whole height */
 .sp-edit-btn:hover, .sp-edit-btn:focus-visible { background: var(--HoverButton); color: var(--ButtonText); outline: none; }
 /* on hover, show the icon's solid drawing (icons.js SOLID) instead of the line one */
@@ -1541,16 +1540,37 @@ body.prefs-open #prefs-pane { display: block; }
 .pref-body { max-width: 520px; margin-inline: auto; }
 /* The tabs (main.js PREF_TABS): one row, always in view and all named, the chosen one lined as the top bar's is. Not the
    .seg: its filled blocks are the settings' own choices, under these */
-#prefs-pane { container-type: inline-size; padding-top: 0; }
-.pref-head { position: sticky; top: 0; z-index: 1; max-width: 520px; margin: 0 auto 16px; padding-top: 10px; background: var(--PaneBackground); }   /* the title, the X and the tabs, in view however far a tab is scrolled */
+#prefs-pane { container-type: inline-size; padding-top: 0; --foot: 24px; }   /* --foot: its padding below, which .pref-more reaches down over */
+@media (min-width: 761px) and (min-height: 561px) { #prefs-pane { --foot: 12px; } }
+.pref-head { position: sticky; top: 0; z-index: 1; margin: 0 -16px 16px; padding: 10px max(16px, calc((100% + 32px - 520px) / 2)) 0; border-bottom: 1px solid var(--WindowBorder);
+  background: var(--raisedSurface); }   /* the title, the X and the tabs on a band of their own (theme.js surface2: a strip beside the page), in view however far a tab is scrolled */
 .pref-head .panel-top { margin-bottom: 2px; }
-.pref-tabs { display: flex; justify-content: space-between; border-bottom: 1px solid var(--WindowBorder); }
-.pref-tabs button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: min-content; padding: 10px 2px 8px; margin-bottom: -1px; border: 0; border-bottom: 3px solid transparent;
+.pref-head { overflow-x: clip; }   /* the spread grid below is wider than the band: its empty margins give the pane nothing to scroll sideways to */
+/* One row where the seven names fit (274px of text, a fifth more in some Safaris, and the gaps): each as wide as its
+   name, a fixed gap between. Under that a grid of equal cells across the pane, four to a row, three in the narrowest
+   column (where a quarter of it is narrower than "Controllers"); the icon and the name centred in the cell. */
+.pref-tabs { display: grid; grid-template-columns: repeat(7, auto); justify-content: start; column-gap: 16px; justify-items: center; }
+/* Another language's names are longer: plain equal cells inside the band, and less between seven in a row */
+:root:not(:lang(en)) .pref-tabs { column-gap: 6px; margin-inline: 0; }
+/* Spread to the pane's edges, for the English names, which --in is measured on: the grid is wider than the band by what puts its outer columns' centres --in from each
+   edge (half the widest name there), so the first names start under the title and the last end under the X, the
+   columns between at equal steps. For n columns that is (100% / 2n - --in) * n / (n - 1) each side. */
+@container (max-width: 410px) { .pref-tabs { grid-template-columns: repeat(4, 1fr); column-gap: 0; row-gap: 4px; padding-bottom: 2px; --in: 18px; margin-inline: calc((var(--in) - 12.5%) * 4 / 3); } }
+@container (max-width: 275px) { .pref-tabs { grid-template-columns: repeat(3, 1fr); --in: 31px; margin-inline: calc((var(--in) - 100% / 6) * 3 / 2); } }   /* four cells of 69px and up hold "Controllers" (61px) with room either side */
+.pref-tabs button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: min-content; padding: 7px 0 6px; border: 0; border-bottom: 3px solid transparent;
   background: none; color: var(--softForeground); font: 600 var(--t-label)/1.3 var(--prose-font); text-align: center; cursor: pointer; }   /* a language's longer name breaks at its hyphen or space, and pushes no other */
 .pref-tabs button:hover { color: var(--WindowForeground); }
 .pref-tabs button.active { color: var(--HighlightedBackground); border-bottom-color: currentColor; }
 .pref-tabs button:focus-visible { outline: 2px solid var(--HighlightedBackground); outline-offset: -2px; }
 .pref-tabs .tb-icon { width: 20px; height: 20px; }
+/* more below (main.js prefsMore): the last of the settings in view fade out, as the completion's words do, and a chevron
+   scrolls on. Over the settings and taking no room of its own; the pointer goes through all but the chevron */
+.pref-more { position: sticky; bottom: calc(-1 * var(--foot)); z-index: 1; display: flex; align-items: flex-end; justify-content: center; height: 44px; margin: -44px -16px 0; pointer-events: none; visibility: hidden;
+  background: linear-gradient(to bottom, transparent, var(--PaneBackground) 80%); }
+#prefs-pane.more .pref-more { visibility: visible; }
+.pref-more button { display: flex; padding: 2px 14px; border: 0; background: none; color: var(--softForeground); cursor: pointer; pointer-events: auto; }
+.pref-more button:hover { color: var(--HighlightedBackground); }
+.pref-more svg { width: var(--glyph); height: var(--glyph); fill: none; stroke: currentColor; stroke-width: 2.5; }
 .pref-group { margin: 0 0 20px; }
 .pref-group:last-child { margin-bottom: 0; }
 #prefs-pane h3 {

@@ -1819,7 +1819,7 @@ const languageChecks = async (browser) => {
     const got = await pg.evaluate(() => {
       const tabs = [...document.querySelectorAll("#prefs-pane .pref-tabs button")], span = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
       return { lang: document.documentElement.lang, picked: document.querySelector("#pref-body .sc-select")?.value, pane: document.getElementById("prefs-pane").getAttribute("aria-label"),
-        over: tabs.filter((t, i) => tabs[i + 1] && span(t).right > tabs[i + 1].getBoundingClientRect().left + 0.5).map((t) => t.textContent) };
+        over: tabs.filter((t, i) => tabs[i + 1] && tabs[i + 1].offsetTop === t.offsetTop && span(t).right > span(tabs[i + 1]).left + 0.5).map((t) => t.textContent) };
     });
     check(`a browser in ${locale}${chosen ? `, ${chosen} chosen` : ""}, ${width}px wide: the page is in ${want}, and only that language is fetched`,
       got.lang === want && got.picked === (chosen ?? "en") && got.pane === texts.Preferences && !got.over.length && !errors.length && JSON.stringify(asked) === JSON.stringify(want === "en" ? [] : [want]), JSON.stringify({ ...got, asked, errors }));
@@ -1895,7 +1895,19 @@ const prefsChecks = async (browser) => {
     check(`Preferences at ${width}px: a switch's own settings show while it is on, and a heading's switch hides its whole group`, JSON.stringify(parts) === JSON.stringify([[true, true], [true, false], [false, false], [true, true]]), JSON.stringify(parts));
 
     await pg.locator("#pref-tab-animate").press("ArrowRight").catch(timedOut);
+    // more below: the last settings fade out at the pane's very foot, under a chevron that scrolls on, until the end
+    await prefTab(pg, "animate"); await settled(pg);
+    const foot = () => pg.evaluate(() => { const p = document.getElementById("prefs-pane"), m = p.querySelector(".pref-more"); return { shown: getComputedStyle(m).visibility === "visible", left: Math.round(p.scrollHeight - p.clientHeight - p.scrollTop), gap: Math.round(p.getBoundingClientRect().top + p.clientTop + p.clientHeight - m.getBoundingClientRect().bottom) }; });
+    const first = await foot();
+    await pg.click(".pref-more button").catch(timedOut); await settled(pg);
+    const next = await foot();
+    await pg.evaluate(() => { const p = document.getElementById("prefs-pane"); p.scrollTop = p.scrollHeight; }); await settled(pg);
+    const last = await foot();
+    check(`Preferences at ${width}px: with more below, the settings fade out at the pane's foot, the chevron there scrolls on, and both go at the end`,
+      first.shown && first.left > 8 && first.gap === 0 && next.left < first.left && !last.shown && last.left <= 1, JSON.stringify({ first, next, last }));
     // the scope, the log and the cues under every tab, in the same places; a phone's tabs cover them (its scope is in its top bar)
+    // 1100px: its tabs are in two rows, and the window is made taller, for the shortest tabs not to scroll
+    if (width === 1100) await pg.setViewportSize({ width, height: 1000 });
     const under = {}, tabsAt = {}, scrolls = {};
     for (const id of ["scope", "log", "code", "run", "animate", "controllers", "keys"]) {
       await prefTab(pg, id); await settled(pg);
@@ -1908,6 +1920,7 @@ const prefsChecks = async (browser) => {
     }
     check(`Preferences at ${width}px: the tabs and the settings' edge stay where they are from a tab that scrolls to one that does not`,
       new Set(Object.values(tabsAt)).size === 1 && new Set(Object.values(scrolls)).size === 2, JSON.stringify({ tabsAt, scrolls }));
+    if (width === 1100) await pg.setViewportSize({ width, height: 900 });
     const places = new Set(Object.values(under).map((u) => JSON.stringify(u)));
     check(`Preferences at ${width}px: ${width > 760 ? "the scope, the log and the cues stay in view under every tab, and none moves" : "every tab covers the column"}`,
       places.size === 1 && under.scope.every((p) => (width > 760 ? p && p[1] >= 60 : p === null)), JSON.stringify(under));

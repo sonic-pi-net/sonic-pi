@@ -106,7 +106,7 @@ button, a, [role="button"], .hg-button, label, summary { touch-action: manipulat
 /* a thing floating over the page (a menu, a tooltip, a dropdown list): --pop-* above, one surface */
 /* A kicker: the small uppercase label over a title, a group's name in a list, a table's column heads, a pane's
    name — one voice, in the accent unless a site says otherwise (--kicker-color). */
-.kicker, .tut-step-k, .panel-title, .course-kicker, .conn-table th, .docs-group, .info-versions dt, .pane-head, #drawer-head, .logs-title, .insight-table th, .pg-subhead, .sc-group, #prefs-pane h3 {
+.kicker, .tut-step-k, .course-kicker, .conn-table th, .docs-group, .info-versions dt, .pane-head, #drawer-head, .logs-title, .insight-table th, .pg-subhead, .sc-group, #prefs-pane h3 {
   font: 700 var(--t-label) / 1.4 var(--prose-font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--kicker-color, var(--HighlightedBackground));
 }
 /* every scrolling thing: native's bar (theme/app.qss) — 10px, no arrows, the track clear, the handle the theme's grey
