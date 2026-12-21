@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 14:16+0000\n"
+"PO-Revision-Date: 2026-12-21 14:18+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -10387,6 +10387,12 @@ msgid ""
 "tandard FX opt `amp:` which operates on the audio *after* the FX has been able"
 " to manipulate the audio:"
 msgstr ""
+"Som vi också såg skickar `:sound_out` och `:sound_out_stereo` som standard "
+"ljudet både till sin yttre kontext, som alla effekter brukar göra, *och* "
+"till den angivna utgången på ljudkortet. Ibland vill du kanske *bara* skicka "
+"till ljudkortets utgång och undvika att ljudet blandas in och skickas till "
+"standardutgångarna 1 och 2. Det går med det vanliga effekttillvalet `amp:`, "
+"som påverkar ljudet *efter* att effekten har bearbetat det:"
 
 #: 13.3-Sound-Out.md:82
 #, no-wrap
@@ -10395,6 +10401,9 @@ msgid ""
 "  sample :loop_amen                      # A\n"
 "end"
 msgstr ""
+"with_fx :sound_out, output: 3, amp: 0 do # B\n"
+"  sample :loop_amen                      # A\n"
+"end"
 
 #: 13.3-Sound-Out.md:88
 msgid ""
@@ -10406,6 +10415,12 @@ msgid ""
 "t receive any audio, and channel 3 will receive a mono mix of the amen drum br"
 "eak."
 msgstr ""
+"I exemplet ovan skickas samplingen `:loop_amen` till sin yttre kontext, "
+"effekten `:sound_out`. Den skickar en monomix till ljudkortets utgång 3 och "
+"multiplicerar sedan ljudet med 0, så att det tystnar. Det är den tystade "
+"signalen som skickas vidare till `:sound_out`-effektens yttre kontext, "
+"standardutgången. Med den här koden får standardutgångarna alltså inget "
+"ljud, medan kanal 3 får en monomix av amen break."
 
 #: 99-Conclusions.md:1
 msgid "99 Conclusions"
@@ -10413,7 +10428,7 @@ msgstr ""
 
 #: 99-Conclusions.md:3
 msgid "Conclusions"
-msgstr ""
+msgstr "Avslutning"
 
 #: 99-Conclusions.md:5
 msgid ""
@@ -10423,6 +10438,10 @@ msgid ""
 "ee to dive back in when you have a question that might be covered in one of th"
 "e sections."
 msgstr ""
+"Här slutar introduktionshandledningen för Sonic Pi. Förhoppningsvis har du "
+"lärt dig något på vägen. Oroa dig inte om du inte förstod allt. Fortsätt "
+"spela och ha kul så lär du dig i din egen takt. Kom gärna tillbaka när du "
+"har en fråga som något av avsnitten kan besvara."
 
 #: 99-Conclusions.md:11
 msgid ""
@@ -10438,16 +10457,21 @@ msgid ""
 "ion in this help system. There are a number of features that haven't been cove"
 "red in this tutorial that are waiting for your discovery."
 msgstr ""
+"Till sist vill jag också bjuda in dig att läsa vidare i resten av "
+"dokumentationen i hjälpsystemet. Där finns flera funktioner som vi inte har "
+"tagit upp i handledningen och som väntar på att upptäckas."
 
 #: 99-Conclusions.md:21
 msgid ""
 "So play, have fun, share your code, perform for your friends, show your screen"
 "s and remember:"
 msgstr ""
+"Spela, ha kul, dela din kod, uppträd för dina vänner, visa vad som finns på "
+"skärmen och kom ihåg"
 
 #: 99-Conclusions.md:24
 msgid "*There are no mistakes, only opportunities.*"
-msgstr ""
+msgstr "*Det finns inga misstag, bara möjligheter.*"
 
 #: 99-Conclusions.md:26
 msgid "[Sam Aaron](https://twitter.com/samaaron)"
@@ -10455,19 +10479,21 @@ msgstr ""
 
 #: A-Articles.md:1
 msgid "A Appendix A - MagPi Articles"
-msgstr ""
+msgstr "A Bilaga A – MagPi-artiklar"
 
 #: A-Articles.md:3
 msgid "MagPi Articles"
-msgstr ""
+msgstr "MagPi-artiklar"
 
 #: A-Articles.md:5
 msgid "Appendix A collects all the Sonic Pi articles written for the MagPi magazine."
 msgstr ""
+"I bilaga A finns alla artiklar om Sonic Pi som skrivits för tidskriften "
+"MagPi."
 
 #: A-Articles.md:8
 msgid "Dive into Topics"
-msgstr ""
+msgstr "Välj ett ämne"
 
 #: A-Articles.md:10
 msgid ""
@@ -10476,20 +10502,25 @@ msgid ""
 "all of Sonic Pi, they instead each focus on a specific aspect of Sonic Pi and "
 "cover it in a fun and accessible way."
 msgstr ""
+"Artiklarna behöver inte läsas i någon bestämd ordning och överlappar till "
+"stor del handledningen. Var och en fokuserar på en särskild aspekt av Sonic "
+"Pi och går igenom den på ett roligt och lättillgängligt sätt."
 
 #: A-Articles.md:15
 msgid "Read the MagPi"
-msgstr ""
+msgstr "Läs MagPi"
 
 #: A-Articles.md:17
 msgid ""
 "You can see them in their glorious professionally typeset form in the free PDF"
 " downloads of The MagPi here: https://www.raspberrypi.org/magpi/"
 msgstr ""
+"Du kan läsa dem i sin fint professionellt satta form i de kostnadsfria PDF-"
+"numren av The MagPi här: https://www.raspberrypi.org/magpi/"
 
 #: A-Articles.md:20
 msgid "Suggest a Topic"
-msgstr ""
+msgstr "Föreslå ett ämne"
 
 #: A-Articles.md:22
 msgid ""
@@ -10498,18 +10529,21 @@ msgid ""
 "ic_Pi](http://twitter.com/sonic_pi). You never know - your suggestion might be"
 " the subject of the next article!"
 msgstr ""
+"Saknar du ett ämne som intresserar dig i artiklarna? Föreslå det gärna! "
+"Enklast är att twittra ditt förslag till [@Sonic_Pi](http://twitter.com/"
+"sonic_pi). Vem vet, ditt förslag kanske blir ämnet för nästa artikel!"
 
 #: A.01-tips.md:1
 msgid "A.1 Tips for Sonic Pi"
-msgstr ""
+msgstr "A.1 Tips för Sonic Pi"
 
 #: A.01-tips.md:3
 msgid "Five Top Tips"
-msgstr ""
+msgstr "Fem topptips"
 
 #: A.01-tips.md:5
 msgid "1. There are no mistakes"
-msgstr ""
+msgstr "1. Det finns inga misstag"
 
 #: A.01-tips.md:7
 msgid ""
@@ -10522,10 +10556,18 @@ msgid ""
 "on't like and keep the things you do. The more 'mistakes' you allow yourself t"
 "o make the quicker you'll learn and discover your personal coding sound."
 msgstr ""
+"Det viktigaste att lära sig med Sonic Pi är att det egentligen inte finns "
+"några misstag. Du lär dig bäst genom att prova, prova och prova igen. Testa "
+"massor av olika saker, sluta oroa dig för om koden låter bra och börja "
+"experimentera med så många syntar, toner, effekter och tillval som möjligt. "
+"Mycket kommer att låta så illa att du skrattar, men du hittar också riktiga "
+"guldkorn som låter fantastiskt. Släpp det du inte gillar och behåll det du "
+"tycker om. Ju fler ”misstag” du tillåter dig att göra, desto snabbare lär du "
+"dig och upptäcker ditt eget ljud när du kodar."
 
 #: A.01-tips.md:18
 msgid "2. Use the FX"
-msgstr ""
+msgstr "2. Använd effekterna"
 
 #: A.01-tips.md:20
 msgid ""
@@ -10540,6 +10582,15 @@ msgid ""
 "u'd like the FX added to and wrap it with the FX code. Let's look at an exampl"
 "e. Say you had the following code:"
 msgstr ""
+"Säg att du redan behärskar grunderna i att skapa ljud med `sample` och "
+"`play` i Sonic Pi. Vad kommer härnäst? Visste du att Sonic Pi stöder över 27 "
+"studioeffekter som ändrar ljudet från koden? Effekterna liknar bildfilter i "
+"ritprogram, men i stället för att göra bilden suddig eller svartvit kan du "
+"lägga till efterklang, distorsion och eko i ljudet. Tänk dig att du kopplar "
+"gitarrkabeln till valfri effektpedal och sedan till förstärkaren. I Sonic Pi "
+"är effekterna enkla att använda och kräver inga kablar! Välj bara vilken del "
+"av koden som ska få effekten och omslut den med effektkoden. Vi tittar på "
+"ett exempel. Säg att du har följande kod:"
 
 #: A.01-tips.md:32
 #, no-wrap
@@ -10550,12 +10601,19 @@ msgid ""
 "  sleep 0.5\n"
 "end"
 msgstr ""
+"sample :loop_garzul\n"
+"16.times do\n"
+"  sample :bd_haus\n"
+"  sleep 0.5\n"
+"end"
 
 #: A.01-tips.md:41
 msgid ""
 "If you wanted to add FX to the `:loop_garzul` sample, you'd just tuck it insid"
 "e a `with_fx` block like this:"
 msgstr ""
+"Om du vill lägga en effekt på samplingen `:loop_garzul` lägger du bara in "
+"den i ett block med `with_fx` så här:"
 
 #: A.01-tips.md:44
 #, no-wrap
@@ -10568,12 +10626,20 @@ msgid ""
 "  sleep 0.5\n"
 "end"
 msgstr ""
+"with_fx :flanger do\n"
+"  sample :loop_garzul\n"
+"end\n"
+"16.times do\n"
+"  sample :bd_haus\n"
+"  sleep 0.5\n"
+"end"
 
 #: A.01-tips.md:55
 msgid ""
 "Now, if you wanted to add FX to the bass drum, go and wrap that with `with_fx`"
 " too:"
 msgstr ""
+"Vill du också lägga en effekt på bastrumman omsluter du den med `with_fx`:"
 
 #: A.01-tips.md:58
 #, no-wrap
@@ -10588,16 +10654,27 @@ msgid ""
 "  end\n"
 "end"
 msgstr ""
+"with_fx :flanger do\n"
+"  sample :loop_garzul\n"
+"end\n"
+"with_fx :echo do\n"
+"  16.times do\n"
+"    sample :bd_haus\n"
+"    sleep 0.5\n"
+"  end\n"
+"end"
 
 #: A.01-tips.md:71
 msgid ""
 "Remember, you can wrap *any* code within `with_fx` and any sounds created will"
 " pass through that FX."
 msgstr ""
+"Kom ihåg att du kan omsluta *all* kod med `with_fx` så att alla ljud som "
+"skapas går genom effekten."
 
 #: A.01-tips.md:75
 msgid "3. Parameterise your synths"
-msgstr ""
+msgstr "3. Ställ in syntarna"
 
 #: A.01-tips.md:77
 msgid ""
@@ -10608,22 +10685,30 @@ msgid ""
 "l things called optional parameters or opts for short. Let's take a quick look"
 ". Copy this code into a workspace and hit run:"
 msgstr ""
+"För att verkligen upptäcka ditt eget ljud när du kodar vill du snart veta "
+"hur du ändrar och styr syntar och effekter. Du kanske vill ändra längden på "
+"en ton, lägga till mer efterklang eller ändra tiden mellan ekona. Sonic Pi "
+"ger dig stor kontroll över just detta med särskilda tillval, även kallade "
+"valfria parametrar. Vi tar en snabb titt. Kopiera koden till en arbetsyta "
+"och tryck på Kör:"
 
 #: A.01-tips.md:85
 #, no-wrap
 msgid "sample :guit_em9"
-msgstr ""
+msgstr "sample :guit_em9"
 
 #: A.01-tips.md:89
 msgid ""
 "Ooh, a lovely guitar sound! Now, let's start playing with it. How about changi"
 "ng its rate?"
 msgstr ""
+"Vilket fint gitarrljud! Nu börjar vi leka med det. Vad sägs om att ändra "
+"uppspelningshastigheten?"
 
 #: A.01-tips.md:92 A.17-sample-stretching.md:25
 #, no-wrap
 msgid "sample :guit_em9, rate: 0.5"
-msgstr ""
+msgstr "sample :guit_em9, rate: 0.5"
 
 #: A.01-tips.md:96
 msgid ""
