@@ -34,8 +34,8 @@
           "code": "notes = (scale :e2, :minor_pentatonic, num_octaves: 2).shuffle\n\nwith_fx :bitcrusher, bits: 10 do\n  live_loop :glide do\n    # One long note\n    s = synth :dsaw, note: notes.look, sustain: 16, release: 0, note_slide: 0.08\n    64.times do\n      # Slide to the next pitch\n      control s, note: notes.tick\n      sleep 0.25\n    end\n  end\nend\n"
         },
         {
-          "title": "Same Tune Every Time",
-          "code": "live_loop :tune do\n  # Same seed, same tune - try another number\n  use_random_seed 679\n  use_synth :beep\n  with_fx :echo, phase: 0.75, mix: 0.4 do\n    16.times do\n      play (scale :e3, :minor_pentatonic).choose, release: 0.2,\n           pan: rrand(-0.7, 0.7)\n      sleep 0.25\n    end\n  end\nend\n"
+          "title": "Random Riff",
+          "code": "live_loop :riff do\n  # Same seed, same riff - try another number\n  use_random_seed 679\n  use_synth :beep\n  with_fx :echo, phase: 0.75, mix: 0.4 do\n    16.times do\n      play (scale :e3, :minor_pentatonic).choose, release: 0.2,\n           pan: rrand(-0.7, 0.7)\n      sleep 0.25\n    end\n  end\nend\n"
         }
       ]
     },
