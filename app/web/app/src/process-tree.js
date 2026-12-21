@@ -28,6 +28,7 @@
 // to the line it is at. It changes nothing that plays — nothing here stops a
 // thread, a block or a run (a shift-click once did), so nothing here can be
 // done by accident. Stopping is the transport's, and a card's own buttons'.
+import { tr, trn } from "./i18n.js";
 import { css, typeSize } from "./theme.js";
 import { animateWhileShown } from "./ui/shown.js";
 import { perfAdd } from "./perf.js";
@@ -123,9 +124,9 @@ export function layoutTargets(nodes) {
 
 /** A thread's name as a program would say it. */
 export function processLabel(row) {
-  if (row.kind === KIND.session) return "session";
-  if (row.kind === KIND.group) return row.label ?? `group ${row.group}`;
-  if (row.kind === KIND.run) return `run ${row.job}`;
+  if (row.kind === KIND.session) return tr("session");
+  if (row.kind === KIND.group) return row.label ?? tr("group %1", row.group);
+  if (row.kind === KIND.run) return tr("run %1", row.job);
   if (row.kind === KIND.main) return "main";
   if (row.kind === KIND.fx) return `with_fx :${(row.name ?? "").replace(/^sonic-pi-fx_/, "")}`;
   if (row.kind === KIND.sample) return `sample :${(row.sample || row.name || "").replace(/\.(flac|wav|wave|aiff?|ogg|oga|mp3)$/i, "")}`;
@@ -137,7 +138,8 @@ export function processLabel(row) {
   return `in_thread ${String(row.id).split(".").pop()}`;
 }
 
-const STATE_WORDS = ["running", "sleeping", "waiting on sync", "done", "failed", "stopped"];
+const STATE_WORDS = [tr("running"), tr("sleeping"), tr("waiting on sync"), tr("done"), tr("failed"), tr("stopped")];
+const escapeHTML = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 /**
  * @param root element to fill
@@ -166,7 +168,7 @@ export function createProcessTree(root, hooks) {
   labelToggle.className = `sp-mini-btn ptree-labels${labels ? " on" : ""}`;
   labelToggle.type = "button";
   labelToggle.innerHTML = icon("tag");
-  labelToggle.title = "Show labels";   // also its name for a screen reader (tooltip.js moves it to aria-label)
+  labelToggle.title = tr("Show labels");   // also its name for a screen reader (tooltip.js moves it to aria-label)
   labelToggle.setAttribute("aria-pressed", String(labels));
   labelToggle.addEventListener("click", () => {
     labels = !labels;
@@ -180,7 +182,7 @@ export function createProcessTree(root, hooks) {
   wrap.className = "ptree-canvas";
   const canvas = document.createElement("canvas");
   canvas.setAttribute("role", "img");
-  canvas.setAttribute("aria-label", "The program's threads, drawn as a tree");
+  canvas.setAttribute("aria-label", tr("The program's threads, drawn as a tree"));
   const tip = document.createElement("div");
   tip.className = "ptree-tip";
   tip.hidden = true;
@@ -280,7 +282,7 @@ export function createProcessTree(root, hooks) {
       ctx.fillStyle = css("faintForeground");
       ctx.font = `${typeSize("small")} ui-monospace, Menlo, monospace`;
       ctx.textAlign = "center";
-      ctx.fillText("(no running threads)", w / 2, box && box.y1 + 12 > h / 2 ? (box.y1 + h) / 2 : h / 2);   // under the counts' box, where that stands over the tree
+      ctx.fillText(tr("(no running threads)"), w / 2, box && box.y1 + 12 > h / 2 ? (box.y1 + h) / 2 : h / 2);   // under the counts' box, where that stands over the tree
       ctx.textAlign = "left";
       screen.clear();
       tip.hidden = true;
@@ -418,15 +420,15 @@ export function createProcessTree(root, hooks) {
     const count = (f) => (rows || []).filter(f).length;
     // each count in a box of its own width (style.css .ptree-n), so a count going from 9 to 12 moves nothing after it
     // each with its mark as the tree draws it (style.css .ptree-mark-*)
-    const swatch = (key, label, n, mark = "thread") => `<span class="ptree-stat"><i class="ptree-mark-${mark}" style="color:${css(key)}"></i>${label} <span class="ptree-n">${n}</span></span>`;
-    const html = swatch("NumberForeground", "Runs", count((r) => r.kind === KIND.run && r.state === STATE.running), "run")
-      + swatch("FunctionMethodNameForeground", "Live loops", count((r) => r.kind === KIND.liveLoop && r.ended < 0))
-      + swatch("KeywordForeground", "Named", count((r) => r.kind === KIND.named && r.ended < 0))
-      + swatch("DoubleQuotedStringForeground", "Threads", count((r) => (r.kind === KIND.thread || r.kind === KIND.main) && r.ended < 0))
+    const swatch = (key, label, n, mark = "thread") => `<span class="ptree-stat"><i class="ptree-mark-${mark}" style="color:${css(key)}"></i>${escapeHTML(label)} <span class="ptree-n">${n}</span></span>`;
+    const html = swatch("NumberForeground", tr("Runs"), count((r) => r.kind === KIND.run && r.state === STATE.running), "run")
+      + swatch("FunctionMethodNameForeground", tr("Live loops"), count((r) => r.kind === KIND.liveLoop && r.ended < 0))
+      + swatch("KeywordForeground", tr("Named"), count((r) => r.kind === KIND.named && r.ended < 0))
+      + swatch("DoubleQuotedStringForeground", tr("Threads"), count((r) => (r.kind === KIND.thread || r.kind === KIND.main) && r.ended < 0))
       + swatch("KeywordForeground", "FX", count((r) => r.kind === KIND.fx && r.ended < 0), "fx")
-      + swatch("FunctionMethodNameForeground", "Synths", count((r) => r.kind === KIND.synth && r.state === STATE.running), "sound")
-      + swatch("DoubleQuotedStringForeground", "Samples", count((r) => r.kind === KIND.sample && r.state === STATE.running), "sound")
-      + `<span class="ptree-stat ptree-waiting" title="Waiting on a sync"><i class="ptree-mark-waiting"></i>Sync <span class="ptree-n">${count((r) => r.state === STATE.waiting)}</span></span>`;
+      + swatch("FunctionMethodNameForeground", tr("Synths"), count((r) => r.kind === KIND.synth && r.state === STATE.running), "sound")
+      + swatch("DoubleQuotedStringForeground", tr("Samples"), count((r) => r.kind === KIND.sample && r.state === STATE.running), "sound")
+      + `<span class="ptree-stat ptree-waiting" title="${escapeHTML(tr("Waiting on a sync"))}"><i class="ptree-mark-waiting"></i>${escapeHTML(tr("Sync"))} <span class="ptree-n">${count((r) => r.state === STATE.waiting)}</span></span>`;
     if (stats.innerHTML !== html) stats.innerHTML = html;
   }
 
@@ -435,16 +437,16 @@ export function createProcessTree(root, hooks) {
     if (!s) { tip.hidden = true; return; }
     const lines = [processLabel(n)];
     if (n.kind === KIND.fx || isSound(n)) {
-      const words = n.kind === KIND.fx ? ["its block is running", "its block has ended: waiting on its threads and sounds", "", "freed"] : ["sounding", "", "", "ended"];
-      lines.push((words[n.state] ?? "") + (n.line > 0 ? ` · line ${n.line}` : ""));
-      if (n.kind === KIND.fx && n.state === STATE.sleeping && n.events > 0) lines.push(`threads it waits on: ${n.events}`);
+      const words = n.kind === KIND.fx ? [tr("its block is running"), tr("its block has ended: waiting on its threads and sounds"), "", tr("freed")] : [tr("sounding"), "", "", tr("ended")];
+      lines.push((words[n.state] ?? "") + (n.line > 0 ? ` · ${tr("line %1", n.line)}` : ""));
+      if (n.kind === KIND.fx && n.state === STATE.sleeping && n.events > 0) lines.push(tr("threads it waits on: %1", n.events));
     } else if (n.kind !== KIND.session) {
       if (n.kind !== KIND.run) lines[0] += `  ·  ${n.id}`;
-      let state = n.kind === KIND.run ? (n.state === STATE.running ? "running" : "finished") : STATE_WORDS[n.state] ?? "";
-      if (n.state === STATE.sleeping && now != null && n.wake >= 0) state += ` · wakes in ${Math.max(0, n.wake - now).toFixed(2)}s`;
-      if (n.line > 0) state += ` · line ${n.line}`;
+      let state = n.kind === KIND.run ? (n.state === STATE.running ? tr("running") : tr("finished")) : STATE_WORDS[n.state] ?? "";
+      if (n.state === STATE.sleeping && now != null && n.wake >= 0) state += ` · ${tr("wakes in %1s", Math.max(0, n.wake - now).toFixed(2))}`;
+      if (n.line > 0) state += ` · ${tr("line %1", n.line)}`;
       lines.push(state);
-      if (n.kind !== KIND.run) lines.push(`beat ${Math.round(n.beat * 100) / 100} · ${Math.round(n.bpm * 10) / 10} bpm · ${n.events} sounds${n.redefs ? ` · redefined ${n.redefs}×` : ""}`);
+      if (n.kind !== KIND.run) lines.push([tr("beat %1", Math.round(n.beat * 100) / 100), tr("%1 bpm", Math.round(n.bpm * 10) / 10), trn("%1 sound", "%1 sounds", n.events), ...(n.redefs ? [tr("redefined %1×", n.redefs)] : [])].join(" · "));
     }
     tip.textContent = lines.join("\n");
     tip.hidden = false;

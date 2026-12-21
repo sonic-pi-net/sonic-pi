@@ -16,6 +16,7 @@ import { execFileSync } from "node:child_process";
 import { themeDefaultsCSS } from "./lib/theme-defaults.mjs";
 import { pageVersions } from "./lib/versions.mjs";
 import { logo } from "./lib/site/logo.mjs";
+import { buildLanguages } from "./build-lang.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = path.join(ROOT, "app/src");
@@ -70,7 +71,8 @@ const options = {
   // The web's version (package.json) and the date and commit of the build, for main.js to show
   // ... and Sonic Pi's mark, from native's square logo as the site's pages have it (lib/site/logo.mjs), for the
   // plugin's licence screen (licence.js)
-  define: { __SONIC_PI_VERSIONS__: JSON.stringify(pageVersions(ROOT)), __SONIC_PI_LOGO__: JSON.stringify(logo(path.resolve(process.env.NATIVE_DIR || path.join(ROOT, "../.."), "app/gui/images/logo-square.svg"))?.punched ?? "") },
+  // ... the languages there are (lang/, written for the page as this is read: build-lang.mjs), for i18n.js
+  define: { __SONIC_PI_LANGUAGES__: JSON.stringify(buildLanguages(ROOT)), __SONIC_PI_VERSIONS__: JSON.stringify(pageVersions(ROOT)), __SONIC_PI_LOGO__: JSON.stringify(logo(path.resolve(process.env.NATIVE_DIR || path.join(ROOT, "../.."), "app/gui/images/logo-square.svg"))?.punched ?? "") },
   plugins: [externals, shaders, { name: "static", setup(b) { b.onEnd(async (r) => { if (!r.errors.length) { await copyStatic(); console.log("built web/app.js, web/app.css"); } }); } }],
 };
 

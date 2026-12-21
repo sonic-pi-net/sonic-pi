@@ -19,6 +19,7 @@
 //   loading.cancel()             Stop: nothing more to wait for
 //   loading.sounding()           the sound started: the rings take the canvas
 //   loading.showing              the comet is on the stop (its rings wait: main.js showJobs)
+import { tr } from "./i18n.js";
 import { css } from "./theme.js";
 
 const SHOW_AFTER = 200;   // ms: a load quicker than this (the files cached) shows nothing
@@ -86,7 +87,7 @@ export function createLoadingStop({ box, canvas, playing = () => false, after = 
     if (visible || !parts || playing()) return;
     visible = true;
     document.body.classList.add("loading");   // the stop shows, its square the canvas's (style.css)
-    box.setAttribute("aria-label", "Loading: press to stop");
+    box.setAttribute("aria-label", tr("Loading: press to stop"));
     last = 0;
     raf = requestAnimationFrame(draw);
   }

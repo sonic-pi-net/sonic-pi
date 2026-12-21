@@ -477,7 +477,7 @@ function document(page, { code = false } = {}) {
   html = swap(html, '<div class="ic-tabs"></div>', `<div class="ic-tabs">${tabs(code ? "code" : page.tab ?? page.key)}</div>`);
   if (code) html = swap(html, '<a class="sn-code"', '<a class="sn-code active" aria-current="page"');   // the bar's code icon, lit in the editor
   if (!code && bars.has(page.key)) html = swap(html, '<div id="site-strip">\n</div>', `<div id="site-strip" class="on">${bars.get(page.key)}</div>`);
-  html = swap(html, '<a class="skip-link" href="#app">', `<a class="skip-link" href="#${code ? "main" : `${page.key}-content`}">`);
+  html = swap(html, '<a class="skip-link" href="#app" data-i18n>', `<a class="skip-link" href="#${code ? "main" : `${page.key}-content`}" data-i18n>`);
   if (!code) {
     html = swap(html, "<body>", '<body class="info-open">');
     // the editor behind the page: out of reach of a keyboard and a screen reader while the page covers it (main.js
@@ -485,7 +485,7 @@ function document(page, { code = false } = {}) {
     for (const part of ['<div id="toolbar"', '<div id="main"', '<footer id="statusbar"']) html = swap(html, part, `${part} inert`);
     html = swap(html, '<div id="info-card" hidden>', '<div id="info-card">');
     // and its heading a part of the page's: the page's own title is the document's one <h1>
-    html = swap(html, '<h1 class="sr-only">Sonic Pi: the code editor</h1>', '<h2 class="sr-only">Sonic Pi: the code editor</h2>');
+    html = swap(html, '<h1 class="sr-only" data-i18n>Sonic Pi: the code editor</h1>', '<h2 class="sr-only" data-i18n>Sonic Pi: the code editor</h2>');
   }
   // a tutorial chapter marked as one: the site's stylesheet (landing.css) is the other pages', the tutorial has its own
   // (site.css .tut-page)

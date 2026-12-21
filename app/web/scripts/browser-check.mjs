@@ -1783,6 +1783,29 @@ const homeChecks = async (browser) => {
   }
 };
 
+// The app in a person's language (app/src/i18n.js): their browser's first one there is, or the one chosen in the
+// preferences; English asks for no language's file. A tab's name in the preferences stays clear of the next one's
+const languageChecks = async (browser) => {
+  for (const [locale, chosen, want] of [["en-GB", null, "en"], ["de-DE", null, "de"], ["de-DE", "ja", "ja"], ["xx-XX", null, "en"]]) for (const width of want === "de" ? [1440, 390] : [1440]) {
+    const ctx = await browser.newContext({ ...HTTPS, locale, viewport: { width, height: 900 }, reducedMotion: "reduce" }), pg = await ctx.newPage(), errors = [], asked = [];
+    ctx.setDefaultTimeout(HANG);
+    if (chosen) await ctx.addInitScript((c) => localStorage.setItem("sp-language", JSON.stringify(c)), chosen);
+    pg.on("pageerror", (e) => errors.push(e.message));
+    pg.on("request", (r) => { const m = /data\/lang\/([\w-]+)\.json/.exec(r.url()); if (m) asked.push(m[1]); });
+    await pg.goto(BASE + "code.html"); await pg.waitForFunction(() => window.sonicPi?.keys, null, { timeout: HANG }).catch(timedOut);
+    const texts = want === "en" ? { Preferences: "Preferences" } : await (await ctx.request.get(`${BASE}data/lang/${want}.json`)).json();
+    await openPrefs(pg);
+    const got = await pg.evaluate(() => {
+      const tabs = [...document.querySelectorAll("#prefs-pane .pref-tabs button")], span = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+      return { lang: document.documentElement.lang, pane: document.getElementById("prefs-pane").getAttribute("aria-label"),
+        over: tabs.filter((t, i) => tabs[i + 1] && span(t).right > tabs[i + 1].getBoundingClientRect().left + 0.5).map((t) => t.textContent) };
+    });
+    check(`a browser in ${locale}${chosen ? `, ${chosen} chosen` : ""}, ${width}px wide: the page is in ${want}, and only that language is fetched`,
+      got.lang === want && got.pane === texts.Preferences && !got.over.length && !errors.length && JSON.stringify(asked) === JSON.stringify(want === "en" ? [] : [want]), JSON.stringify({ ...got, asked, errors }));
+    await ctx.close();
+  }
+};
+
 // The preferences (main.js buildPrefs): seven tabs, each laid out on one right edge with nothing cut off; a switch's own
 // settings show while it is on; the scope, the log and the cues stay in view under them; the tab is kept
 const prefsChecks = async (browser) => {
@@ -2861,6 +2884,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (ONLY === "history") { await historyChecks(browser); continue; }   // the plugin's changelog in About
     if (ONLY === "home") { await homeChecks(browser); await headlineChecks(browser); await homeDemoChecks(browser); await windowChecks(browser); continue; }   // the home page's three cards, and its demo on a phone
     if (ONLY === "prefs") { await prefsChecks(browser); continue; }   // the preferences' tabs
+    if (ONLY === "language") { await languageChecks(browser); continue; }   // the page in a person's language
     if (ONLY === "learn") { await learnChecks(browser); continue; }   // the Learn page's ways in
     if (ONLY === "flashes") { await flashLeftChecks(browser); continue; }   // a lit shape no longer drawn has nothing left animating
     if (ONLY === "height") { await pageHeightChecks(browser); continue; }   // a keyboard gone, its room still counted
@@ -5381,6 +5405,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await homeDemoChecks(browser);
       await learnChecks(browser);
       await prefsChecks(browser);
+      await languageChecks(browser);
       await windowChecks(browser);
 
       {

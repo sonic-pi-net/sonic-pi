@@ -10,7 +10,7 @@ const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
 // throws as the panel is built, and everything after it is left out: "Show block guides" did, 13 Dec 2026.
 test("every icon the preferences and the theme menu name is one icons.js has", () => {
   const src = read("../src/main.js");
-  const tabs = [...(src.match(/^const PREF_TABS = (.*);$/m)?.[1] ?? "").matchAll(/\["\w+", "[^"]+", "([\w-]+)"\]/g)].map((m) => m[1]);
+  const tabs = [...(src.match(/^const PREF_TABS = (.*);$/m)?.[1] ?? "").matchAll(/\["\w+", tr\("[^"]+"\), "([\w-]+)"\]/g)].map((m) => m[1]);
   assert.equal(tabs.length, 7, `the tabs' icons were found: ${tabs}`);
   const rows = ["pref-monochrome", "pref-invert"];
   for (const n of rows) assert.ok(src.includes(`"${n}"`), `main.js names ${n}`);

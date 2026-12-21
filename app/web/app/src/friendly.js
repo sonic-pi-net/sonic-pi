@@ -10,6 +10,7 @@
 //
 // explainRecord(r, { code, prefix, wrap }, known) takes an error record from web/gui-stream.js, converts its line and
 // column to a position in `code`, and calls explainError. main.js showError and ui/deck.js error() both call it.
+import { tr, trn } from "./i18n.js";
 import { loopName } from "./loop-name.js";
 import { DO } from "./indent.js";
 
@@ -134,7 +135,6 @@ function wordAt(line, word) {
   return m ? [m.index + m[1].length, m.index + m[1].length + m[2].length] : null;
 }
 
-const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const example = (known, fn) => (known.usage.get(fn) ? { code: known.usage.get(fn), fn } : undefined);
 
 // ── Syntax errors: the code could not be read ─────────────────────────────
@@ -160,9 +160,9 @@ function explainSyntax(raw, code, line, col, known) {
         const stray = /[,'"]/.exec(w[2])[0];
         const from = w[1].length, to = from + w[2].length;
         return {
-          headline: `\`${w[2]}\` has a stray \`${stray}\` in it. Did you mean \`${guess}\`?`,
+          headline: tr("`%1` has a stray `%2` in it. Did you mean `%3`?", w[2], stray, guess),
           line, from, to,
-          fix: { line, from, to, insert: guess, label: `Change it to \`${guess}\`` },
+          fix: { line, from, to, insert: guess, label: tr("Change it to `%1`", guess) },
           example: example(known, guess),
         };
       }
@@ -177,9 +177,9 @@ function explainSyntax(raw, code, line, col, known) {
     if (dots.length) {
       const d = dots.sort((a, b) => Math.abs(a.at - c0) - Math.abs(b.at - c0))[0];
       return {
-        headline: `\`${d.text}\` needs a \`0\` in front of it: a number starts with a digit, so write \`0${d.text}\`.`,
+        headline: tr("`%1` needs a `0` in front of it: a number starts with a digit, so write `0%2`.", d.text, d.text),
         line, from: d.at, to: d.at + d.text.length,
-        fix: { line, from: d.at, to: d.at, insert: "0", label: `Use \`0${d.text}\`` },
+        fix: { line, from: d.at, to: d.at, insert: "0", label: tr("Use `0%1`", d.text) },
       };
     }
   }
@@ -188,9 +188,9 @@ function explainSyntax(raw, code, line, col, known) {
   if (/unterminated string/.test(msg)) {
     const q = L[c0] === "'" ? "'" : '"';
     return {
-      headline: `This text in quotes never ends: it starts with \`${q}\` but has no closing \`${q}\`.`,
+      headline: tr("This text in quotes never ends: it starts with `%1` but has no closing `%2`.", q, q),
       line, from: c0, to: c0 + 1,
-      fix: { line, from: L.length, to: L.length, insert: q, label: `Close it with \`${q}\` at the end of the line` },
+      fix: { line, from: L.length, to: L.length, insert: q, label: tr("Close it with `%1` at the end of the line", q) },
     };
   }
 
@@ -200,9 +200,9 @@ function explainSyntax(raw, code, line, col, known) {
     const close = PAIRS[bracket.kind], B = at(bracket.line);
     const endAt = bare(B).trimEnd().length;
     return {
-      headline: `This \`${bracket.kind}\` is never closed: it needs a \`${close}\` to match it.`,
+      headline: tr("This `%1` is never closed: it needs a `%2` to match it.", bracket.kind, close),
       line: bracket.line, from: bracket.col, to: bracket.col + 1,
-      fix: { line: bracket.line, from: endAt, to: endAt, insert: close, label: `Add \`${close}\` at the end of line ${bracket.line}` },
+      fix: { line: bracket.line, from: endAt, to: endAt, insert: close, label: tr("Add `%1` at the end of line %2", close, bracket.line) },
     };
   }
 
@@ -235,12 +235,14 @@ function explainSyntax(raw, code, line, col, known) {
       if (indentOf(s).length > ind.length) last = n; else break;
     }
     const fn = firstFn(B);
-    const what = block.kind === "do" ? (fn ? `\`${B.trim().replace(FROM_DO, "")}\`` : "this block") : `this \`${block.kind}\``;
+    const headline = block.kind !== "do" ? tr("This `%1` on line %2 has no `end` to finish it.", block.kind, block.line)
+      : fn ? tr("`%1` on line %2 has no `end` to finish it.", B.trim().replace(FROM_DO, ""), block.line)
+      : tr("This block on line %1 has no `end` to finish it.", block.line);
     return {
-      headline: `${what[0].toUpperCase()}${what.slice(1)} on line ${block.line} has no \`end\` to finish it.`,
-      hint: "Every `do` needs an `end` to show where its block stops.",
+      headline,
+      hint: tr("Every `do` needs an `end` to show where its block stops."),
       line: block.line, from: block.col, to: block.col + block.kind.length,
-      fix: { line: last, from: at(last).length, to: at(last).length, insert: `\n${ind}end`, label: `Add \`end\` after line ${last}` },
+      fix: { line: last, from: at(last).length, to: at(last).length, insert: `\n${ind}end`, label: tr("Add `end` after line %1", last) },
     };
   }
 
@@ -253,24 +255,24 @@ function explainSyntax(raw, code, line, col, known) {
       if ((fn && known.blockFns.has(fn)) || /\.(times|each\w*|map)\s*$/.test(s)) {
         const call = at(n).trim();
         return {
-          headline: `\`${call}\` needs a \`do\` at the end of its line to start its block.`,
-          hint: `That's why the \`end\` on line ${line} has nothing to finish.`,
+          headline: tr("`%1` needs a `do` at the end of its line to start its block.", call),
+          hint: tr("That's why the `end` on line %1 has nothing to finish.", line),
           line: n, from: s.length, to: s.length,
-          fix: { line: n, from: s.length, to: s.length, insert: " do", label: `Add \`do\` to the end of line ${n}` },
+          fix: { line: n, from: s.length, to: s.length, insert: " do", label: tr("Add `do` to the end of line %1", n) },
           example: example(known, fn),
         };
       }
     }
-    return here("This `end` has nothing to finish.", {
-      hint: "Remove it, or check that the block above it starts with a `do`.",
-      ...(L.trim() === "end" ? { fix: { line, from: 0, to: L.length, insert: "", label: "Remove this `end`" } } : {}),
+    return here(tr("This `end` has nothing to finish."), {
+      hint: tr("Remove it, or check that the block above it starts with a `do`."),
+      ...(L.trim() === "end" ? { fix: { line, from: 0, to: L.length, insert: "", label: tr("Remove this `end`") } } : {}),
     });
   }
 
   // a closing bracket with nothing to close
   if (/unexpected '[)\]}]'/.test(msg) && /[)\]}]/.test(tok)) {
     const gap = /\s*$/.exec(before)[0].length;
-    return here(`This \`${tok}\` has nothing to close.`, { fix: { line, from: c0 - gap, to: c0 + 1, insert: "", label: `Remove the \`${tok}\`` } });
+    return here(tr("This `%1` has nothing to close.", tok), { fix: { line, from: c0 - gap, to: c0 + 1, insert: "", label: tr("Remove the `%1`", tok) } });
   }
 
   // the line before ends mid-thought (a comma, an opt with no value), so this line was read as more of it
@@ -281,17 +283,17 @@ function explainSyntax(raw, code, line, col, known) {
     if (label) {
       const v = known.optDefault.get(label[1]);
       return {
-        headline: `\`${label[1]}:\` on line ${prevN} is missing its value.`,
-        hint: `Give it one, like \`${label[1]}: ${v ?? 1}\`.`,
+        headline: tr("`%1:` on line %2 is missing its value.", label[1], prevN),
+        hint: tr("Give it one, like `%1: %2`.", label[1], v ?? 1),
         line: prevN, from: label.index, to: prev.length,
-        fix: { line: prevN, from: prev.length, to: prev.length, insert: ` ${v ?? 1}`, label: `Give \`${label[1]}:\` the value \`${v ?? 1}\`` },
+        fix: { line: prevN, from: prev.length, to: prev.length, insert: ` ${v ?? 1}`, label: tr("Give `%1:` the value `%2`", label[1], v ?? 1) },
       };
     }
     if (prev.endsWith(",")) {
       return {
-        headline: `Line ${prevN} ends with a comma, so Sonic Pi read this line as more of it.`,
+        headline: tr("Line %1 ends with a comma, so Sonic Pi read this line as more of it.", prevN),
         line: prevN, from: prev.length - 1, to: prev.length,
-        fix: { line: prevN, from: prev.length - 1, to: prev.length, insert: "", label: `Remove the comma at the end of line ${prevN}` },
+        fix: { line: prevN, from: prev.length - 1, to: prev.length, insert: "", label: tr("Remove the comma at the end of line %1", prevN) },
       };
     }
   }
@@ -300,8 +302,8 @@ function explainSyntax(raw, code, line, col, known) {
   if (/^[a-z_]\w*:$/.test(tok) && L[c0 + tok.length] !== ":" && /[\w)\]"':]\s*$/.test(before)) {
     const gap = /\s*$/.exec(before)[0].length;
     const fn = firstFn(L);
-    return here(`Opts are separated by commas: \`${tok}\` needs a \`,\` before it.`, {
-      fix: { line, from: c0 - gap, to: c0, insert: ", ", label: `Add a comma before \`${tok}\`` },
+    return here(tr("Opts are separated by commas: `%1` needs a `,` before it.", tok), {
+      fix: { line, from: c0 - gap, to: c0, insert: ", ", label: tr("Add a comma before `%1`", tok) },
       example: example(known, fn),
     });
   }
@@ -310,44 +312,44 @@ function explainSyntax(raw, code, line, col, known) {
   if (/^[A-Za-z_]/.test(tok) && /\d$/.test(before)) {
     const num = /[\d.]+$/.exec(before)[0];
     return {
-      headline: `\`${num}${tok}\` isn't a number: a number can't have letters straight after it.`,
+      headline: tr("`%1%2` isn't a number: a number can't have letters straight after it.", num, tok),
       line, from: c0, to: c0 + tok.length,   // the letters marked, as native marks them: they are what was not expected
-      fix: { line, from: c0, to: c0 + tok.length, insert: "", label: `Use \`${num}\`` },
+      fix: { line, from: c0, to: c0 + tok.length, insert: "", label: tr("Use `%1`", num) },
     };
   }
 
   // two commas in a row
   if (/unexpected ','/.test(msg) && /,\s*$/.test(before)) {
-    return here("There are two commas in a row here.", { fix: { line, from: c0, to: c0 + 1, insert: "", label: "Remove the extra comma" } });
+    return here(tr("There are two commas in a row here."), { fix: { line, from: c0, to: c0 + 1, insert: "", label: tr("Remove the extra comma") } });
   }
 
   // two values with no comma between them: play :c4 :e4
   if (/unexpected (integer|float|local variable or method|symbol|string|':'|constant)/.test(msg) && /[\w)\]"']\s+$/.test(before) && !ENDS_IN_DO_OR_END.test(before)) {
     const gap = /\s*$/.exec(before)[0].length;
-    return here(`Two values in a row need a comma between them: add a \`,\` before \`${tok === ":" ? L.slice(c0).split(/[\s,)]/)[0] : tok}\`.`, {
-      fix: { line, from: c0 - gap, to: c0 - gap, insert: ",", label: "Add the comma" },
+    return here(tr("Two values in a row need a comma between them: add a `,` before `%1`.", tok === ":" ? L.slice(c0).split(/[\s,)]/)[0] : tok), {
+      fix: { line, from: c0 - gap, to: c0 - gap, insert: ",", label: tr("Add the comma") },
     });
   }
 
   if (/fraction part after numeric literal/.test(msg)) {
     const head = /[\d.]+$/.exec(before)?.[0] ?? "", tail = /^[\d.]+/.exec(L.slice(c0))?.[0] ?? "";
-    return { headline: `\`${head}${tail}\` has more than one decimal point: a number can only have one.`, line, from: c0 - head.length, to: c0 + tail.length };
+    return { headline: tr("`%1%2` has more than one decimal point: a number can only have one.", head, tail), line, from: c0 - head.length, to: c0 + tail.length };
   }
   if (/block parameters to end with `\|`/.test(msg)) {
     const m = /\|\s*([\w, ]*)$/.exec(bare(at(line - 1) || "").trimEnd()) ?? /\|\s*([\w, ]*)$/.exec(bare(L).trimEnd());
     const n = m && /\|\s*[\w, ]*$/.test(bare(at(line - 1)).trimEnd()) ? line - 1 : line;
     const s = bare(at(n)).trimEnd();
     return {
-      headline: "The block's `|` needs a matching `|` after its names, like `do |i|`.",
+      headline: tr("The block's `|` needs a matching `|` after its names, like `do |i|`."),
       line: n, from: s.lastIndexOf("|"), to: s.length,
-      fix: { line: n, from: s.length, to: s.length, insert: "|", label: "Add the closing `|`" },
+      fix: { line: n, from: s.length, to: s.length, insert: "|", label: tr("Add the closing `|`") },
     };
   }
-  if (/expected an expression after the operator/.test(msg)) return here(`The \`${before.trim().slice(-1)}\` needs something after it.`);
-  if (/receiver for unary `-`/.test(msg)) return here("The `-` needs a number after it, like `-1`.");
+  if (/expected an expression after the operator/.test(msg)) return here(tr("The `%1` needs something after it.", before.trim().slice(-1)));
+  if (/receiver for unary `-`/.test(msg)) return here(tr("The `-` needs a number after it, like `-1`."));
 
-  return here(tok ? `Sonic Pi didn't expect \`${tok}\` here.` : "Sonic Pi couldn't make sense of this line.", {
-    hint: "Look for a missing comma, bracket, `do` or `end` just before it.",
+  return here(tok ? tr("Sonic Pi didn't expect `%1` here.", tok) : tr("Sonic Pi couldn't make sense of this line."), {
+    hint: tr("Look for a missing comma, bracket, `do` or `end` just before it."),
   });
 }
 
@@ -357,9 +359,9 @@ function explainSyntax(raw, code, line, col, known) {
 // and what to do. No line: it is the link's fault, not the code's.
 function explainLink(raw) {
   const said = (headline, hint) => ({ headline, hint, line: 0, from: 0, to: 0 });
-  if (/cut short/.test(raw)) return said("This link is missing part of its code: it was cut short on its way here.", "A copy that missed the end, or a message that clipped a long link. Ask for the link again, or for the program as a file.");
-  if (/newer Sonic Pi/.test(raw)) return said("This link was made by a newer Sonic Pi than this page.", "Reload the page for the latest Sonic Pi, then open the link again.");
-  return said("This link's code could not be read: part of it is missing or changed.", "Ask for the link again, or for the program as a file. From another Sonic Pi? Reload this page first: the link may be newer than it.");
+  if (/cut short/.test(raw)) return said(tr("This link is missing part of its code: it was cut short on its way here."), tr("A copy that missed the end, or a message that clipped a long link. Ask for the link again, or for the program as a file."));
+  if (/newer Sonic Pi/.test(raw)) return said(tr("This link was made by a newer Sonic Pi than this page."), tr("Reload the page for the latest Sonic Pi, then open the link again."));
+  return said(tr("This link's code could not be read: part of it is missing or changed."), tr("Ask for the link again, or for the program as a file. From another Sonic Pi? Reload this page first: the link may be newer than it."));
 }
 
 function explainRuntime(cls, raw, code, line, thread, known, fault) {
@@ -377,17 +379,17 @@ function explainRuntime(cls, raw, code, line, thread, known, fault) {
     const name = m[1];
     if (!/^[A-Za-z_]/.test(name)) {
       const op = L.indexOf(` ${name} `);
-      if (op >= 0) return { headline: `Something on this line has no value (it's \`nil\`), so \`${name}\` can't work with it.`, hint: "A variable that was never given a value, or a function that gives nothing back, is `nil`.", line, from: op + 1, to: op + 1 + name.length };
-      return out(`Something on this line has no value (it's \`nil\`), so \`${name}\` can't work with it.`, null, {
-        hint: "A variable that was never given a value, or a function that gives nothing back, is `nil`.",
+      if (op >= 0) return { headline: tr("Something on this line has no value (it's `nil`), so `%1` can't work with it.", name), hint: tr("A variable that was never given a value, or a function that gives nothing back, is `nil`."), line, from: op + 1, to: op + 1 + name.length };
+      return out(tr("Something on this line has no value (it's `nil`), so `%1` can't work with it.", name), null, {
+        hint: tr("A variable that was never given a value, or a function that gives nothing back, is `nil`."),
       });
     }
     const defined = [...code.matchAll(/\bdefine\s+:(\w+)/g)].map((d) => d[1]);
     const assigned = [...code.matchAll(/^\s*([a-z_]\w*)\s*=[^=]/gm)].map((d) => d[1]);
     const setAt = lines.findIndex((s) => new RegExp(`^\\s*${name}\\s*=[^=]`).test(s)) + 1;
     if (setAt > line) {
-      return out(`\`${name}\` is used here, on line ${line}, before it's given a value on line ${setAt}.`, name, {
-        hint: `Move \`${lines[setAt - 1].trim()}\` above line ${line}.`,
+      return out(tr("`%1` is used here, on line %2, before it's given a value on line %3.", name, line, setAt), name, {
+        hint: tr("Move `%1` above line %2.", lines[setAt - 1].trim(), line),
       });
     }
     // half a word split by a stray . ; , ' or space (sl.eep names sl, pla y names y): the word rejoined is a function's
@@ -400,33 +402,34 @@ function explainRuntime(cls, raw, code, line, thread, known, fault) {
       if (!g) continue;
       const stray = sm[0].slice(sm[1].length, sm[1].length + 1);
       return {
-        headline: `\`${sm[0]}\` has a stray ${stray === " " ? "space" : `\`${stray}\``} in it. Did you mean \`${g}\`?`,
+        headline: stray === " " ? tr("`%1` has a stray space in it. Did you mean `%2`?", sm[0], g) : tr("`%1` has a stray `%2` in it. Did you mean `%3`?", sm[0], stray, g),
         line, from: sm.index, to: sm.index + sm[0].length,
-        fix: { line, from: sm.index, to: sm.index + sm[0].length, insert: g, label: `Change it to \`${g}\`` },
+        fix: { line, from: sm.index, to: sm.index + sm[0].length, insert: g, label: tr("Change it to `%1`", g) },
         example: example(known, g),
       };
     }
     // a name with a .method after it (notes.tick) is a value, a variable: only the code's own are candidates
     const asValue = new RegExp(`(?<![\\w.])${esc}\\s*\\.\\w`).test(L);
     if (asValue && !closest(name, assigned)) {
-      return out(`\`${name}\` hasn't been given a value.`, name, { hint: `Give it one before it's used, like \`${name} = (ring 60, 64, 67)\`.` });
+      return out(tr("`%1` hasn't been given a value.", name), name, { hint: tr("Give it one before it's used, like `%1 = (ring 60, 64, 67)`.", name) });
     }
     const guess = closest(name, asValue ? assigned : [...known.fns, ...defined, ...assigned]);
     if (guess) {
-      return out(`Sonic Pi doesn't know \`${name}\`. Did you mean \`${guess}\`?`, name, {
-        fix: replace(name, guess, `Change \`${name}\` to \`${guess}\``),
+      return out(tr("Sonic Pi doesn't know `%1`. Did you mean `%2`?", name, guess), name, {
+        fix: replace(name, guess, tr("Change `%1` to `%2`", name, guess)),
         example: assigned.includes(guess) || defined.includes(guess) ? undefined : example(known, guess),   // the code's own name has no docs
       });
     }
-    return out(`Sonic Pi doesn't know \`${name}\`.`, name, {
-      hint: `If it's a variable, give it a value before it's used (\`${name} = 1\`). If it's a function of your own, make it first with \`define :${name} do … end\`.`,
+    return out(tr("Sonic Pi doesn't know `%1`.", name), name, {
+      hint: tr("If it's a variable, give it a value before it's used (`%1 = 1`). If it's a function of your own, make it first with `define :%2 do … end`.", name, name),
     });
   }
 
-  const unknownName = (kind, list, word, helpTab) => {
+  // says: { none, near, where }: there is none of that name; the same with the name that may have been meant; where they are listed
+  const unknownName = (list, word, says) => {
     const guess = closest(word, list);
-    return out(`There's no ${kind} called \`:${word}\`.${guess ? ` Did you mean \`:${guess}\`?` : ""}`, `:${word}`, {
-      ...(guess ? { fix: replace(`:${word}`, `:${guess}`, `Change it to \`:${guess}\``) } : { hint: `Help's ${helpTab} lists them all.` }),
+    return out(guess ? says.near(word, guess) : says.none(word), `:${word}`, {
+      ...(guess ? { fix: replace(`:${word}`, `:${guess}`, tr("Change it to `:%1`", guess)) } : { hint: says.where }),
     });
   };
   // the unknown-opt warning (Preferences: Warn about unknown opts): an opt nothing takes, ignored as Sonic Pi ignores
@@ -436,14 +439,16 @@ function explainRuntime(cls, raw, code, line, thread, known, fault) {
     const own = known.opts[kind](name);
     const guess = closest(opt, own) ?? closest(opt, known.allOpts);
     const what = kind === "sample" ? "`sample`" : `\`:${name}\``;
-    if (!guess) return out(`\`${opt}:\` isn't an opt ${what} takes, so Sonic Pi ignores it.`, `${opt}:`, { hint: `The docs for ${what} list the opts it takes.` });
-    return out(`\`${opt}:\` isn't an opt, so it does nothing here. Did you mean \`${guess}:\`?`, `${opt}:`, {
+    if (!guess) return out(tr("`%1:` isn't an opt %2 takes, so Sonic Pi ignores it.", opt, what), `${opt}:`, { hint: tr("The docs for %1 list the opts it takes.", what) });
+    return out(tr("`%1:` isn't an opt, so it does nothing here. Did you mean `%2:`?", opt, guess), `${opt}:`, {
       // a real opt, but not one this synth has: said, so the fix is not taken for a cure
-      ...(own.includes(guess) ? {} : { hint: `${what} doesn't use \`${guess}:\` either: other synths do.` }),
-      fix: replace(`${opt}:`, `${guess}:`, `Change it to \`${guess}:\``),
+      ...(own.includes(guess) ? {} : { hint: tr("%1 doesn't use `%2:` either: other synths do.", what, guess) }),
+      fix: replace(`${opt}:`, `${guess}:`, tr("Change it to `%1:`", guess)),
     });
   }
-  if ((m = /Unknown sample :(\w+)/.exec(raw))) return unknownName("sample", known.samples, m[1], "Samples tab");
+  if ((m = /Unknown sample :(\w+)/.exec(raw))) return unknownName(known.samples, m[1], {
+    none: (w) => tr("There's no sample called `:%1`.", w), near: (w, g) => tr("There's no sample called `:%1`. Did you mean `:%2`?", w, g), where: tr("Help's Samples tab lists them all."),
+  });
   // Safe mode: an opt given a value its synth doesn't allow. The runtime sends the rule itself (SonicPi::OptError's
   // fault, from validation.rb, the same rule native checks), so this says the rule in Sonic Pi's friendliest words
   // and works out a value that would do — neither is read back out of the sentence the runtime raised.
@@ -461,7 +466,7 @@ function explainRuntime(cls, raw, code, line, thread, known, fault) {
     }
     const opt = fault.as && new RegExp(`\\b${fault.as}:`).test(text) ? fault.as : fault.opt;
     const v = typeof fault.value === "number" ? fault.value : Number(fault.value);
-    let got = fault.value == null ? "nothing" : String(fault.value);
+    let got = fault.value == null ? tr("nothing") : String(fault.value);
     const num = Number.isFinite(v);
     // the nearest end of the range, when the value has overshot one
     const near = (lo, hi) => (num ? (lo != null && v < lo ? lo : hi != null && v > hi ? hi : null) : null);
@@ -471,43 +476,45 @@ function explainRuntime(cls, raw, code, line, thread, known, fault) {
       const step = Number.isInteger(n) && Math.abs(n) > 2 ? 1 : 0.01;
       return Number(((below ? n - step : n + step)).toFixed(2));
     };
-    let said = "isn't a value Sonic Pi will take here", to = null;
+    // each rule's whole sentence, given the opt and its value here
+    let said = (o, g) => tr("`%1:` isn't a value Sonic Pi will take here, but here it's `%2`.", o, g), to = null;
     switch (rule.kind) {
       case "positive":
-        if (rule.incl) { said = "can't be less than 0"; to = near(0, null); }
-        else { said = "must be more than 0"; to = num && v <= 0 ? inside(0, false) : null; }
+        if (rule.incl) { said = (o, g) => tr("`%1:` can't be less than 0, but here it's `%2`.", o, g); to = near(0, null); }
+        else { said = (o, g) => tr("`%1:` must be more than 0, but here it's `%2`.", o, g); to = num && v <= 0 ? inside(0, false) : null; }
         break;
       case "min":
-        if (rule.incl) { said = `can't be less than ${rule.min}`; to = near(rule.min, null); }
-        else { said = `must be over ${rule.min}`; to = num && v <= rule.min ? inside(rule.min, false) : null; }
+        if (rule.incl) { said = (o, g) => tr("`%1:` can't be less than %3, but here it's `%2`.", o, g, rule.min); to = near(rule.min, null); }
+        else { said = (o, g) => tr("`%1:` must be over %3, but here it's `%2`.", o, g, rule.min); to = num && v <= rule.min ? inside(rule.min, false) : null; }
         break;
       case "max":
-        if (rule.incl) { said = `can't be more than ${rule.max}`; to = near(null, rule.max); }
-        else { said = `must be under ${rule.max}`; to = num && v >= rule.max ? inside(rule.max, true) : null; }
+        if (rule.incl) { said = (o, g) => tr("`%1:` can't be more than %3, but here it's `%2`.", o, g, rule.max); to = near(null, rule.max); }
+        else { said = (o, g) => tr("`%1:` must be under %3, but here it's `%2`.", o, g, rule.max); to = num && v >= rule.max ? inside(rule.max, true) : null; }
         break;
       case "between":
-        said = rule.incl ? `must be between ${rule.min} and ${rule.max}` : `must be between ${rule.min} and ${rule.max}, and neither of them`;
+        said = rule.incl ? (o, g) => tr("`%1:` must be between %3 and %4, but here it's `%2`.", o, g, rule.min, rule.max)
+                         : (o, g) => tr("`%1:` must be between %3 and %4, and neither of them, but here it's `%2`.", o, g, rule.min, rule.max);
         to = rule.incl ? near(rule.min, rule.max)
                        : num && v <= rule.min ? inside(rule.min, false) : num && v >= rule.max ? inside(rule.max, true) : null;
         break;
       case "one_of": {
         const list = rule.options ?? [];
-        said = `must be one of ${list.join(", ")}`;
+        said = (o, g) => tr("`%1:` must be one of %3, but here it's `%2`.", o, g, list.join(", "));
         if (num && list.length) to = list.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
         break;
       }
       case "not":
-        said = `can't be ${rule.value}`;
+        said = (o, g) => tr("`%1:` can't be %3, but here it's `%2`.", o, g, rule.value);
         break;
       case "positive_or":
-        said = `must be more than 0, or ${rule.other} to turn it off`;
+        said = (o, g) => tr("`%1:` must be more than 0, or %3 to turn it off, but here it's `%2`.", o, g, rule.other);
         to = num && v < 0 && v !== rule.other ? rule.other : null;
         break;
       case "sum_max":
-        said = `and \`${rule.other}:\` can't add up to more than ${rule.max}`;
+        said = (o, g) => tr("`%1:` and `%3:` can't add up to more than %4, but here it's `%2`.", o, g, rule.other, rule.max);
         break;
       case "buffer_like":
-        said = "needs a sample's name, like `:loop_amen`";
+        said = (o, g) => tr("`%1:` needs a sample's name, like `:loop_amen`, but here it's `%2`.", o, g);
         break;
     }
     // the value as written, when it is a plain number: then it can be set right in one tap, and it is quoted back
@@ -515,21 +522,29 @@ function explainRuntime(cls, raw, code, line, thread, known, fault) {
     const lit = new RegExp(`\\b${opt}:\\s*(-?[\\d.]+)(?![\\w.])`).exec(text);
     if (lit && num && Number(lit[1]) === v) got = lit[1];
     return {
-      headline: `\`${opt}:\` ${said}, but here it's \`${got}\`.`,
+      headline: said(opt, got),
       line: at,
       ...(lit ? { from: lit.index, to: lit.index + lit[0].length }
               : (() => { const [from, t] = wordAt(text, `${opt}:`) ?? [indentOf(text).length, text.trimEnd().length]; return { from, to: t }; })()),
-      ...(lit && to != null ? { fix: { line: at, from: lit.index + lit[0].length - lit[1].length, to: lit.index + lit[0].length, insert: String(to), label: `Use \`${opt}: ${to}\`` } } : {}),
+      ...(lit && to != null ? { fix: { line: at, from: lit.index + lit[0].length - lit[1].length, to: lit.index + lit[0].length, insert: String(to), label: tr("Use `%1: %2`", opt, to) } } : {}),
     };
   }
 
-  if ((m = /Unknown synth :(\w+)/.exec(raw))) return unknownName("synth", known.synths, m[1], "Synths tab");
-  if ((m = /Unknown FX :(\w+)/i.exec(raw))) return unknownName("FX", known.fx, m[1], "FX tab");
-  if ((m = /Unknown chord name: :?(\w+)/.exec(raw))) return unknownName("chord", known.chords, m[1], "`chord` page");
-  if ((m = /Unknown scale name: :?(\w+)/.exec(raw))) return unknownName("scale", known.scales, m[1], "`scale` page");
+  if ((m = /Unknown synth :(\w+)/.exec(raw))) return unknownName(known.synths, m[1], {
+    none: (w) => tr("There's no synth called `:%1`.", w), near: (w, g) => tr("There's no synth called `:%1`. Did you mean `:%2`?", w, g), where: tr("Help's Synths tab lists them all."),
+  });
+  if ((m = /Unknown FX :(\w+)/i.exec(raw))) return unknownName(known.fx, m[1], {
+    none: (w) => tr("There's no FX called `:%1`.", w), near: (w, g) => tr("There's no FX called `:%1`. Did you mean `:%2`?", w, g), where: tr("Help's FX tab lists them all."),
+  });
+  if ((m = /Unknown chord name: :?(\w+)/.exec(raw))) return unknownName(known.chords, m[1], {
+    none: (w) => tr("There's no chord called `:%1`.", w), near: (w, g) => tr("There's no chord called `:%1`. Did you mean `:%2`?", w, g), where: tr("Help's `chord` page lists them all."),
+  });
+  if ((m = /Unknown scale name: :?(\w+)/.exec(raw))) return unknownName(known.scales, m[1], {
+    none: (w) => tr("There's no scale called `:%1`.", w), near: (w, g) => tr("There's no scale called `:%1`. Did you mean `:%2`?", w, g), where: tr("Help's `scale` page lists them all."),
+  });
   if ((m = /Invalid note: :?(\S+)/.exec(raw))) {
-    return out(`\`:${m[1].replace(/^:/, "")}\` isn't a note Sonic Pi knows.`, `:${m[1].replace(/^:/, "")}`, {
-      hint: "A note is a letter from `a` to `g`, then `s` for sharp or `b` for flat if it needs one, then its octave: `:c4`, `:fs3`, `:eb5`.",
+    return out(tr("`:%1` isn't a note Sonic Pi knows.", m[1].replace(/^:/, "")), `:${m[1].replace(/^:/, "")}`, {
+      hint: tr("A note is a letter from `a` to `g`, then `s` for sharp or `b` for flat if it needs one, then its octave: `:c4`, `:fs3`, `:eb5`."),
     });
   }
   if ((m = /wrong number of arguments \(given (\d+), expected (\d+)(\+|\.\.\d+)?\)/.exec(raw))) {
@@ -541,30 +556,34 @@ function explainRuntime(cls, raw, code, line, thread, known, fault) {
       const C = lines[call - 1] ?? L;
       const span = wordAt(C, own) ?? [0, 0];
       return {
-        headline: `\`${own}\` takes ${want === 0 ? "no values" : plural(want, "value")}, but it was given ${given}.`,
-        hint: want === 0 ? `To give it values, name them after its \`do\`: \`define :${own} do |n|\`.` : `Its \`|…|\` after \`define :${own} do\` names each value it takes.`,
+        headline: want === 0 ? tr("`%1` takes no values, but it was given %2.", own, given) : trn("`%2` takes %1 value, but it was given %3.", "`%2` takes %1 values, but it was given %3.", want, own, given),
+        hint: want === 0 ? tr("To give it values, name them after its `do`: `define :%1 do |n|`.", own) : tr("Its `|…|` after `define :%1 do` names each value it takes.", own),
         line: call || line, from: span[0], to: span[1],
       };
     }
     const fn = firstFn;
     const ex = example(known, fn);
-    const needs = m[3] === "+" ? `at least ${plural(want, "value")}` : plural(want, "value");
-    return out(fn ? `\`${fn}\` needs ${needs}, but it was given ${given}.` : `This needs ${needs}, but it was given ${given}.`, fn, {
+    const atLeast = m[3] === "+";
+    const headline = fn ? (atLeast ? trn("`%2` needs at least %1 value, but it was given %3.", "`%2` needs at least %1 values, but it was given %3.", want, fn, given)
+                                   : trn("`%2` needs %1 value, but it was given %3.", "`%2` needs %1 values, but it was given %3.", want, fn, given))
+      : atLeast ? trn("This needs at least %1 value, but it was given %2.", "This needs at least %1 values, but it was given %2.", want, given)
+                : trn("This needs %1 value, but it was given %2.", "This needs %1 values, but it was given %2.", want, given);
+    return out(headline, fn, {
       ...(ex ? { example: ex } : {}),
     });
   }
   if ((m = /(\w+) does not work with a do\/end block\. Perhaps you meant (\w+)/.exec(raw))) {
-    return out(`\`${m[1]}\` doesn't take a \`do\`/\`end\` block. For a block, use \`${m[2]}\`.`, m[1], {
-      fix: replace(m[1], m[2], `Change \`${m[1]}\` to \`${m[2]}\``),
+    return out(tr("`%1` doesn't take a `do`/`end` block. For a block, use `%2`.", m[1], m[2]), m[1], {
+      fix: replace(m[1], m[2], tr("Change `%1` to `%2`", m[1], m[2])),
       example: example(known, m[2]),
     });
   }
   if (/String cannot be converted to|no implicit conversion of String/.test(raw)) {
-    return out("Text in quotes was used where a number is needed.", null, { hint: "Numbers go without quotes: `0.5`, not `\"0.5\"`." });
+    return out(tr("Text in quotes was used where a number is needed."), null, { hint: tr("Numbers go without quotes: `0.5`, not `\"0.5\"`.") });
   }
   if (/nil can't be coerced|nil cannot be converted|no implicit conversion (of|from) nil/.test(raw)) {
-    return out("Something here has no value (it's `nil`) where a number is needed.", null, {
-      hint: "A variable that was never given a value, or a function that gives nothing back, is `nil`.",
+    return out(tr("Something here has no value (it's `nil`) where a number is needed."), null, {
+      hint: tr("A variable that was never given a value, or a function that gives nothing back, is `nil`."),
     });
   }
   if (/ZeroTimeLoopError|did not sleep or sync/.test(cls + raw)) {
@@ -575,12 +594,12 @@ function explainRuntime(cls, raw, code, line, thread, known, fault) {
     if (start) {
       const ind = indentOf(lines[start - 1]);
       for (let n = start + 1; n <= lines.length; n++) {
-        if (indentOf(lines[n - 1]) === ind && lines[n - 1].trim() === "end") { fix = { line: n, from: 0, to: 0, insert: `${ind}  sleep 1\n`, label: `Add \`sleep 1\` before line ${n}'s \`end\`` }; break; }
+        if (indentOf(lines[n - 1]) === ind && lines[n - 1].trim() === "end") { fix = { line: n, from: 0, to: 0, insert: `${ind}  sleep 1\n`, label: tr("Add `sleep 1` before line %1's `end`", n) }; break; }
       }
     }
     return {
-      headline: "All live loops must call `sleep` or `sync` otherwise they spin wildly out of control.",
-      hint: `The live loop${name ? ` \`:${name}\`` : ""} never sleeps or syncs.`,
+      headline: tr("All live loops must call `sleep` or `sync` otherwise they spin wildly out of control."),
+      hint: name ? tr("The live loop `:%1` never sleeps or syncs.", name) : tr("The live loop never sleeps or syncs."),
       line: start || line, from: 0, to: 0, fix,
       example: example(known, "live_loop"),
     };

@@ -6,6 +6,7 @@
 // the cues passing between threads. Beside it, a table of each thread's
 // state, the line it is at, its beat, tempo and rate of sounds. And a piano
 // roll: the notes themselves.
+import { tr, trc } from "./i18n.js";
 import { css, typeSize } from "./theme.js";
 import { animateWhileShown } from "./ui/shown.js";
 import { createProcessTree } from "./process-tree.js";
@@ -73,11 +74,11 @@ export function flashAt(e, now) {
 
 /** What a lane's thread is doing, in words: the status where there is one, and after the end whether it still sounds. */
 export function threadState(lane, s, now) {
-  if (lane.error) return "error";
-  if (s?.state === "sleeping") return now != null ? `sleeping ${Math.max(0, s.wake - now).toFixed(2)}s` : "sleeping";
-  if (s?.state === "waiting") return `sync ${s.on}`;
-  if (lane.ended != null) return soundingAfter(lane, now) ? "ended · sounding" : "ended";
-  return "running";
+  if (lane.error) return { kind: "error", text: tr("error") };
+  if (s?.state === "sleeping") return { kind: "sleeping", text: now != null ? tr("sleeping %1s", Math.max(0, s.wake - now).toFixed(2)) : tr("sleeping") };
+  if (s?.state === "waiting") return { kind: "sync", text: tr("sync %1", s.on) };
+  if (lane.ended != null) return { kind: "ended", text: soundingAfter(lane, now) ? tr("ended · sounding") : tr("ended") };
+  return { kind: "running", text: tr("running") };
 }
 
 /** Whether a lane has sounds still to play, or playing, at `now`: a thread that ends in a time_warp leaves a bar's worth. */
@@ -176,7 +177,7 @@ export function createInsight(root, hooks) {
   // (the notes it played).
   const views = el("div", "seg insight-views");
   let view = "processes";
-  for (const [id, label] of [["processes", "Processes"], ["timeline", "Timeline"], ["roll", "Piano roll"]]) {
+  for (const [id, label] of [["processes", tr("Processes")], ["timeline", tr("Timeline")], ["roll", tr("Piano roll")]]) {
     const b = el("button", id === view ? "active" : "", label);
     b.type = "button";
     b.dataset.view = id;
@@ -197,7 +198,7 @@ export function createInsight(root, hooks) {
   for (const secs of [4, 8, 16, 32]) {
     const b = el("button", secs === windowSecs ? "active" : "", `${secs}s`);
     b.type = "button";
-    b.setAttribute("aria-label", `${secs} seconds`);
+    b.setAttribute("aria-label", tr("%1 seconds", secs));
     b.setAttribute("aria-pressed", String(secs === windowSecs));
     b.addEventListener("click", () => { windowTarget = secs; [...windows.children].forEach((c) => { c.classList.toggle("active", c === b); c.setAttribute("aria-pressed", String(c === b)); }); });
     windows.appendChild(b);
@@ -209,10 +210,11 @@ export function createInsight(root, hooks) {
   const pauseSeg = el("div", "seg insight-pause-seg");
   const pause = el("button", "insight-pause");
   pause.type = "button";
-  pause.innerHTML = `${icon("player-pause")}<span class="seg-label">Pause</span>`;
-  pause.setAttribute("aria-label", "Pause");
+  pause.innerHTML = `${icon("player-pause")}<span class="seg-label"></span>`;
+  pause.lastChild.textContent = tr("Pause");
+  pause.setAttribute("aria-label", tr("Pause"));
   pause.setAttribute("aria-pressed", "false");
-  pause.title = "Pause timeline";
+  pause.title = tr("Pause timeline");
   pause.addEventListener("click", () => {
     paused = !paused;
     frozenNow = paused ? hooks.now() : null;
@@ -227,7 +229,7 @@ export function createInsight(root, hooks) {
   const clear = el("button", "sp-mini-btn insight-clear");   // a button that does something, not one of the switch's views
   clear.type = "button";
   clear.innerHTML = icon("eraser");
-  clear.title = "Clear timeline";   // its name too, for a screen reader
+  clear.title = tr("Clear timeline");   // its name too, for a screen reader
   // The table is drawn only while it can be seen (ui/shown.js): what changes meanwhile is drawn when it next shows,
   // so a closed pane adds nothing to the document, and its rows (the threads of the last few seconds) are not
   // remade for nobody at every status.
@@ -237,7 +239,7 @@ export function createInsight(root, hooks) {
   clear.addEventListener("click", clearAll);
   clearSeg.appendChild(clear);
   const legend = el("span", "insight-legend");
-  legend.innerHTML = '<i class="lg-note"></i>note <i class="lg-sample"></i>sample <i class="lg-sleep"></i>sleep <i class="lg-wait"></i>sync <i class="lg-cue"></i>cue';
+  for (const [mark, name] of [["note", tr("note")], ["sample", tr("sample")], ["sleep", tr("sleep")], ["wait", tr("sync")], ["cue", tr("cue")]]) legend.append(el("i", `lg-${mark}`), `${name} `);
   timelineControls.append(windows, legend, clearSeg);   // Clear only where there is a record to clear: not the tree's
   head.append(timelineControls, pauseSeg);
 
@@ -245,7 +247,7 @@ export function createInsight(root, hooks) {
   const canvasWrap = el("div", "insight-canvas");
   const canvas = el("canvas");
   canvas.setAttribute("role", "img");
-  canvas.setAttribute("aria-label", "The threads over time, drawn: the table beside it has them as rows");
+  canvas.setAttribute("aria-label", tr("The threads over time, drawn: the table beside it has them as rows"));
   canvasWrap.appendChild(canvas);
   const tableWrap = el("div", "insight-table table-wrap");
   const table = el("table");
@@ -386,38 +388,39 @@ export function createInsight(root, hooks) {
     // its neighbours, and the numbers keep their digits still (fixed places, right-aligned, tabular)
     const cols = el("colgroup");
     for (const c of ["thread", "state", "line", "beat", "bpm", "rate", "total", "last"]) cols.appendChild(el("col", `ic-${c}`));
-    thead.innerHTML = '<tr><th>thread</th><th>state</th><th class="num">line</th><th class="num">beat</th><th class="num">bpm</th><th class="num">sounds/s</th><th class="num">total</th><th>last</th></tr>';
+    const heads = thead.appendChild(el("tr"));
+    for (const [name, cls] of [[tr("thread"), ""], [tr("state"), ""], [tr("line"), "num"], [tr("beat"), "num"], [tr("bpm"), "num"], [tr("sounds/s"), "num"], [tr("total"), "num"], [trc("a thread's last sound", "last"), ""]]) heads.append(el("th", cls, name));
     table.append(cols, thead);
     const tbody = el("tbody");
     for (const t of rows) {
       const s = live.get(t.id);
-      const tr = el("tr");
+      const row = el("tr");
       const chip = el("i", "insight-chip");
       chip.style.background = colourOf(t);
       const name = el("td");
       name.append(chip, el("span", "", labelOf(t)));
-      name.title = `thread ${t.id}`;   // the id as the runtime has it, for anyone who wants it
+      name.title = tr("thread %1", t.id);   // the id as the runtime has it, for anyone who wants it
       const state = threadState(t, s, now);
       const line = s?.line ?? t.events[t.events.length - 1]?.line ?? null;
       t.line = line;
       // sounds a second over the last four seconds, while the thread runs: blank once it has ended
       const recent = now != null && t.ended == null ? t.recent.filter((x) => x > now - 4 && x <= now).length / 4 : null;
       const num = (text) => el("td", "num", text);
-      tr.append(name, el("td", `insight-state ${state.split(" ")[0]}`, state), num(line ?? ""), num(s ? s.beat.toFixed(2) : ""), num(s ? round(s.bpm, 1) : ""), num(recent == null ? "" : recent.toFixed(1)), num(String(t.count)), el("td", "insight-last", t.error ?? t.last));
-      for (const td of [tr.children[1], tr.lastChild]) td.title = td.textContent;   // a sync or a last event cut short by its column: the whole of it on hover
+      row.append(name, el("td", `insight-state ${state.kind}`, state.text), num(line ?? ""), num(s ? s.beat.toFixed(2) : ""), num(s ? round(s.bpm, 1) : ""), num(recent == null ? "" : recent.toFixed(1)), num(String(t.count)), el("td", "insight-last", t.error ?? t.last));
+      for (const td of [row.children[1], row.lastChild]) td.title = td.textContent;   // a sync or a last event cut short by its column: the whole of it on hover
       if (line) {
-        tr.classList.add("jump");
-        tr.title = `Go to line ${line}`;
-        tr.addEventListener("click", () => hooks.jump(line, t.job));
+        row.classList.add("jump");
+        row.title = tr("Go to line %1", line);
+        row.addEventListener("click", () => hooks.jump(line, t.job));
       }
-      tbody.appendChild(tr);
+      tbody.appendChild(row);
     }
     if (!rows.length) {
-      const tr = el("tr");
-      const td = el("td", "insight-empty", "Run a program to see its threads here.");
+      const row = el("tr");
+      const td = el("td", "insight-empty", tr("Run a program to see its threads here."));
       td.colSpan = 8;
-      tr.appendChild(td);
-      tbody.appendChild(tr);
+      row.appendChild(td);
+      tbody.appendChild(row);
     }
     table.appendChild(tbody);
   }
@@ -456,7 +459,7 @@ export function createInsight(root, hooks) {
     ctx.font = `${typeSize("label")} ui-monospace, Menlo, monospace`;
     if (now == null) {
       ctx.fillStyle = css("faintForeground");
-      ctx.fillText("Press Run: each thread will get a lane here.", 110, 30);
+      ctx.fillText(tr("Press Run: each thread will get a lane here."), 110, 30);
       return;
     }
     // the label column fits the longest label on show, and no label is ever cut
@@ -633,7 +636,7 @@ export function createInsight(root, hooks) {
     ctx.lineTo(x(now), h);
     ctx.stroke();
     ctx.fillStyle = css("HighlightedBackground");
-    ctx.fillText("now", x(now) + 4, Math.min(h - 4, lanesBottom + 14));
+    ctx.fillText(tr("now"), x(now) + 4, Math.min(h - 4, lanesBottom + 14));
   }
   shown = animateWhileShown(root, (t) => { if (tableStale) { tableStale = false; renderTable(); } draw(t); });
   setInterval(() => { if (shown.shown && !paused) renderTable(); }, 500);   // the table as it stands, twice a second, while it can be seen

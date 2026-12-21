@@ -14,6 +14,7 @@
 // the column (.ic-side) and the fold (.ic-fold-bar, .ic-fold). On a wide screen the column scrolls on its own;
 // where the two do not fit side by side (ui/submenu.css) the list drops open over the page from the strip, or from a chip the host puts
 // elsewhere (the site bar's: fold.js's toggleFold).
+import { tr } from "../i18n.js";
 import { fold, adoptFold } from "../fold.js";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -26,7 +27,7 @@ const SEARCH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 3.5h5l
  * @param o.onFilter (count) => void: the filter typed, this many items left
  * @param o.sheet    on a narrow page the folded list opens as a sheet over the screen (fold.js)
  */
-export function createSubmenu({ label = "Contents", filter = null, onPick = null, onFilter = null, adopt = null, sheet = false } = {}) {
+export function createSubmenu({ label = tr("Contents"), filter = null, onPick = null, onFilter = null, adopt = null, sheet = false } = {}) {
   if (adopt) return adopted(adopt, onPick);
   const side = el("nav", "ic-side");
   const list = el("div", "docs-list");

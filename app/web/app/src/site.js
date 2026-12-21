@@ -4,6 +4,7 @@
 // engine on a scope slot of its own, and "Open in Sonic Pi" showing the editor
 // with that code, the sound carrying on since the engine is one.
 import { KEPT_KEYS as THEME_KEYS, onChange as onThemeChange } from "./theme.js";
+import { LANGUAGE_KEY, tr } from "./i18n.js";
 import { heldPress } from "./ui/held-press.js";
 import { createCard } from "./ui/card.js";
 import { createDeck } from "./ui/deck.js";
@@ -68,7 +69,7 @@ export function mountSnippets(pres, hooks, host, root) {
   pres.forEach((pre, i) => {
     let h = pre.previousElementSibling;
     while (h && !/^H[1-6]$/.test(h.tagName)) h = h.previousElementSibling;
-    const section = pre.dataset.title ?? h?.textContent.trim().replace(/\s+/g, " ") ?? "Example";   // a block may name itself (a page's teaser)
+    const section = pre.dataset.title ?? h?.textContent.trim().replace(/\s+/g, " ") ?? tr("Example");   // a block may name itself (a page's teaser)
     const n = (counts.get(section) ?? 0) + 1; counts.set(section, n);
     pre.querySelectorAll(".copy-button").forEach((b) => b.remove());   // the page's own copy button: the card has one
     const open = opens(pre, hooks);   // asked while the block is still in its article
@@ -108,7 +109,7 @@ export function mountWays(host, hooks, scroller, root = document, panel = null, 
 
   const row = el("div", "sp-ways-row seg");   // the choices are the app's chip, the chosen one its filled one
   row.setAttribute("role", "group");
-  row.setAttribute("aria-label", host.dataset.label ?? "Which program");
+  row.setAttribute("aria-label", host.dataset.label ?? tr("Which program"));
   card.setBlurb(ways[0].about);   // what the chosen one does, where a card says what it is: its footer
   const buttons = ways.map((w, i) => {
     const b = el("button", "sp-way", w.title);
@@ -163,7 +164,7 @@ export function mountSeedDial(host, hooks, scroller, root = document) {
     clearTimeout(runTimer);
     const own = seedOf(way.code);
     const least = own % SEED_STEP;
-    knob = own == null ? null : dial({ name: "seed", min: least, max: least + SEED_STEP * (SEED_STEPS - 1), step: SEED_STEP, default: own, doc: "The random seed. Every number plays something different, and the same number always plays the same." }, turned, { detail: false });
+    knob = own == null ? null : dial({ name: "seed", min: least, max: least + SEED_STEP * (SEED_STEPS - 1), step: SEED_STEP, default: own, doc: tr("The random seed. Every number plays something different, and the same number always plays the same.") }, turned, { detail: false });
     room.hidden = !knob;
     room.replaceChildren(...(knob ? [knob.root] : []));
     sync();   // the card's code as the visitor left it
@@ -193,7 +194,7 @@ export function mountMidiKeys(host, hooks, scroller, root = document) {
   // Presses made meanwhile are held, the last one playing when it is up (ui/held-press.js): never all of them at once.
   const WAIT_MOST = 6000;
   // While it starts the card says so, where it says what is wrong with a program: keys pressed into silence look broken.
-  const STARTING = "Starting…", said = card.el.querySelector(".qs-state");
+  const STARTING = tr("Starting…"), said = card.el.querySelector(".qs-state");
   const start = () => {
     const run = card.onRun?.();   // the run clears what the card last said: the word goes up after it
     if (said && !said.textContent) said.textContent = STARTING;
@@ -283,7 +284,7 @@ export function mountShowcase(host, root = document) {
     // the log's and cues' text at its smallest beside the code, and no metronome strip (the room goes to the log and
     // the cues); and this page's colours, so the frame opens in them (a change made here afterwards it is told: below)
     const storage = { "sp-log-smaller": "8", "sp-metro-shown": "false" };
-    for (const key of THEME_KEYS) { try { const kept = localStorage.getItem(key); if (kept != null) storage[key] = kept; } catch {} }
+    for (const key of [...THEME_KEYS, LANGUAGE_KEY]) { try { const kept = localStorage.getItem(key); if (kept != null) storage[key] = kept; } catch {} }   // and the language chosen: the showcase is in the page's
     frame.showcase = { code, view, audio, line: Number(host.dataset.line) || 1, plugin: host.dataset.plugin, storage, follows: THEME_KEYS };
     frame.src = host.dataset.src ?? "code.html";
     host.prepend(frame);

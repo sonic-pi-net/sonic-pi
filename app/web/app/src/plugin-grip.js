@@ -11,6 +11,7 @@
 //
 //   page → plugin   { t: "resizeStart" }           a drag begins: note the size now
 //                   { t: "resizeBy", dx, dy }      the pointer is this far from where it began
+import { tr } from "./i18n.js";
 
 /**
  * @param plugin     window.__sonicPiPlugin: post(message)
@@ -21,8 +22,8 @@ export function createResizeGrip({ plugin, document, nextFrame = (fn) => request
   const grip = document.createElement("div");
   grip.setAttribute("id", "plugin-grip");
   grip.setAttribute("role", "separator");
-  grip.setAttribute("aria-label", "Drag to change the plugin's size");
-  grip.setAttribute("title", "Drag to resize");
+  grip.setAttribute("aria-label", tr("Drag to change the plugin's size"));
+  grip.setAttribute("title", tr("Drag to resize"));
   let from = null, at = null, waiting = false;
   const say = () => { waiting = false; if (from && at) plugin.post({ t: "resizeBy", dx: Math.round(at.x - from.x), dy: Math.round(at.y - from.y) }); };
   const end = (e) => { if (!from) return; from = at = null; grip.releasePointerCapture?.(e.pointerId); grip.classList.remove("dragging"); };

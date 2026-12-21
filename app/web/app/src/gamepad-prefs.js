@@ -9,6 +9,7 @@
  * off. Version 1.1.0 showed a plugin the web's section, which said "the engine has no gamepad support" beside a
  * switch that did nothing.
  */
+import { tr } from "./i18n.js";
 
 export const DEVICES_CUE = "/gamepad/devices";   // the runtime's cue as a controller comes or goes: its names (gamepad_cues.rb)
 
@@ -41,19 +42,19 @@ export function gamepadSection({ inPlugin = false, browserApi = false, cues = tr
     return {
       toggle: null,
       // none is said only once the runtime has said there are none: before its first word the page does not know
-      notes: ["Game controllers are enabled: their buttons and sticks arrive as cues", ...(pads && !names.length ? ["No controllers connected"] : [])],
+      notes: [tr("Game controllers are enabled: their buttons and sticks arrive as cues"), ...(pads && !names.length ? [tr("No controllers connected")] : [])],
       pads: names.map((name) => [name, true]),
       padSwitches: false,
     };
   }
   const section = { toggle: { on: cues && browserApi, disabled: !browserApi }, notes: [], pads: [], padSwitches: true };
-  if (!browserApi) section.notes.push("This browser has no gamepad support");
+  if (!browserApi) section.notes.push(tr("This browser has no gamepad support"));
   else if (!cues) {}
-  else if (!engine) section.notes.push("Controllers are listed once the engine has started: press Run");
-  else if (!engineGamepad) section.notes.push(`Game controllers are not available: ${describe(engineError ?? "the engine has no gamepad support")}`);
+  else if (!engine) section.notes.push(tr("Controllers are listed once the engine has started: press Run"));
+  else if (!engineGamepad) section.notes.push(tr("Game controllers are not available: %1", describe(engineError ?? tr("the engine has no gamepad support"))));
   else {
     section.pads = pads ?? [];
-    if (!section.pads.length) section.notes.push("No controllers yet: plug one in and press a button on it (the browser shows a controller only once it has been pressed)");
+    if (!section.pads.length) section.notes.push(tr("No controllers yet: plug one in and press a button on it (the browser shows a controller only once it has been pressed)"));
   }
   return section;
 }

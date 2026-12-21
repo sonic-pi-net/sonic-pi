@@ -6,6 +6,7 @@
 // and scales lit on it, synths and FX to audition, samples to play. Native's
 // slider mode is a slider over the value under the caret, which edits the
 // buffer as it moves.
+import { tr } from "../i18n.js";
 import { autocompletion, startCompletion, completionStatus, currentCompletions, selectedCompletion, selectedCompletionIndex, setSelectedCompletion, acceptCompletion, closeCompletion } from "@codemirror/autocomplete";
 import { announce, Announcement } from "../announce.js";
 import { EditorView, ViewPlugin, showTooltip, tooltips, keymap, repositionTooltips } from "@codemirror/view";
@@ -173,7 +174,7 @@ function detailFor(it, hooks) {
     const last = hooks.cueValue?.(it.text);
     if (last == null || last === "") return null;
     const root = el("div", "sp-cinfo");
-    root.appendChild(el("div", "sp-cinfo-title", "last carried"));
+    root.appendChild(el("div", "sp-cinfo-title", tr("last carried")));
     root.appendChild(el("div", "sp-cinfo-cue-val", String(last)));
     return root;
   }
@@ -181,7 +182,7 @@ function detailFor(it, hooks) {
   // an opt's summary is its doc's first sentence (api.js optSummary), which the doc below says: its title is its name
   root.appendChild(el("div", "sp-cinfo-title", titleFor(it)));
   const web = hooks.webSupport?.(it.text);   // a function the web build does not have: said before anything else
-  if (web) root.appendChild(el("p", "doc-unsupported sp-cinfo-web", `${web.kind === "never" ? "Never on the web" : "Not on the web yet"}: ${web.reason}.`));
+  if (web) root.appendChild(el("p", "doc-unsupported sp-cinfo-web", web.kind === "never" ? tr("Never on the web: %1.", web.reason) : tr("Not on the web yet: %1.", web.reason)));
   if (it.usage) {
     const card = el("div", "sp-cinfo-usage");
     card.appendChild(renderCode(it.usage));
@@ -197,7 +198,7 @@ function detailFor(it, hooks) {
     // it), its frequency and wave, its place on a piano; the keyboard to play it is the list's own (notePiano)
     const figure = el("div", "sp-note-figure"), staff = grandStaff((it.text.startsWith(":") ? it.text : it.summary).slice(1));
     if (staff) figure.append(staff);
-    figure.append(el("div", "sp-docs-label", "Frequency"), frequencyWave(it.note), el("div", "sp-docs-label", "On a piano"), pianoRange(it.note));
+    figure.append(el("div", "sp-docs-label", tr("Frequency")), frequencyWave(it.note), el("div", "sp-docs-label", tr("On a piano")), pianoRange(it.note));
     root.appendChild(figure);
   } else if ((it.kind === "chord" || it.kind === "scale") && it.intervals) {
     const tonic = it.note ?? 60;
@@ -209,22 +210,22 @@ function detailFor(it, hooks) {
     const figure = el("div", "sp-theory"), between = it.intervals.some((i) => i !== Math.round(i));
     figure.append(pitchClock(it.intervals, { size: 128, tonic, name: it.tonicName, chord: it.kind === "chord" ? it.chord ?? "" : null }), stepPattern(it.intervals, { width: 160, height: 128 }));
     root.appendChild(figure);
-    if (between) root.appendChild(el("div", "sp-docs-label", "Steps in commas, 53 to an octave"));
+    if (between) root.appendChild(el("div", "sp-docs-label", tr("Steps in commas, 53 to an octave")));
     else root.appendChild(piano({ from: tonic - (tonic % 12), to: Math.max(tonic - (tonic % 12) + 23, top + (11 - (top % 12))), lit: new Set(notes), root: tonic, onKey: (n) => hooks.playNote?.(n), keyWidth: 20, keyHeight: 60 }));
-    actions.appendChild(miniButton(it.kind === "chord" ? "▶ Play chord" : "▶ Play scale", () => (it.kind === "chord" ? hooks.playChord : hooks.playScale)?.(notes)));
+    actions.appendChild(miniButton(it.kind === "chord" ? tr("▶ Play chord") : tr("▶ Play scale"), () => (it.kind === "chord" ? hooks.playChord : hooks.playScale)?.(notes)));
   } else if (it.kind === "synth") {
     // its keys are how it is heard: pressed, or swept across
     const name = it.text.replace(/^:/, "");
     root.appendChild(piano({ from: 48, to: 71, onKey: (n) => hooks.playNote?.(n, { synth: name }) }));
-    actions.appendChild(miniButton("Docs", () => hooks.showDocs?.(it.text, "synths"), "Open the help pane for this entry"));
+    actions.appendChild(miniButton(tr("Docs"), () => hooks.showDocs?.(it.text, "synths"), tr("Open the help pane for this entry")));
   } else if (it.kind === "fx") {
     // and an FX's, a note played through it
     const name = it.text.replace(/^:/, "");
     root.appendChild(piano({ from: 48, to: 71, onKey: (n) => hooks.playNote?.(n, { fx: name }) }));
-    actions.appendChild(miniButton("Docs", () => hooks.showDocs?.(it.text, "fx"), "Open the help pane for this entry"));
+    actions.appendChild(miniButton(tr("Docs"), () => hooks.showDocs?.(it.text, "fx"), tr("Open the help pane for this entry")));
   } else if (it.kind === "sample") {
     actions.classList.add("sp-cinfo-listen");   // kept under the small popup's list (style.css): each sample heard without leaving the list
-    actions.appendChild(miniButton("▶ Play", () => hooks.playSample?.(it.text.replace(/^:/, "")), "Play this sample"));
+    actions.appendChild(miniButton("▶ Play", () => hooks.playSample?.(it.text.replace(/^:/, "")), tr("Play this sample")));
   } else if (it.kind === "range") {
     const bar = el("div", "sp-rangebar");
     const mark = el("i");
@@ -233,7 +234,7 @@ function detailFor(it, hooks) {
     root.appendChild(el("div", "sp-cinfo-range", `${formatValue(it.rmin, it.rmin, it.rmax)} … ${formatValue(it.rmax, it.rmin, it.rmax)}`));
     root.appendChild(bar);
   } else if (it.kind === "fn") {
-    actions.appendChild(miniButton("Docs ↗", () => hooks.showDocs?.(it.text, "lang"), "Open the help pane for this entry"));
+    actions.appendChild(miniButton(tr("Docs ↗"), () => hooks.showDocs?.(it.text, "lang"), tr("Open the help pane for this entry")));
   }
   if (it.doc) {
     const doc = el("div", "sp-doc sp-cinfo-doc");
@@ -258,7 +259,7 @@ function detailFor(it, hooks) {
 export function completionDocText(completion) {
   const it = completion?.data;
   if (!it) return "";
-  let text = it.usage ? `Usage: ${it.usage}. ` : "";
+  let text = it.usage ? `${tr("Usage: %1.", it.usage)} ` : "";
   if (it.doc) {
     const div = document.createElement("div");
     // a pause where the doc breaks: its paragraphs, rows and headings, and each opt's name from its doc
@@ -281,7 +282,7 @@ export function toggleCompletionDocs(view) {
   if (!shape || !small(view) || completionStatus(view.state) !== "active") return false;
   shape.show(!shape.docs);
   const c = selectedCompletion(view.state);
-  announce(shape.docs ? (c && completionDocText(c)) || "Docs" : "List", true, Announcement.Navigation);
+  announce(shape.docs ? (c && completionDocText(c)) || tr("Docs") : tr("List"), true, Announcement.Navigation);
   return true;
 }
 export function moveCompletion(view, delta) {
@@ -298,13 +299,13 @@ export function rowAnnouncement(completion, at, total) {
   const it = completion.data;
   const parts = [completion.label, KIND_LABEL[completion.type] ?? ""];
   if (it?.summary && it.summary !== completion.label) parts.push(it.summary);
-  parts.push(`${at + 1} of ${total}`);
+  parts.push(tr("%1 of %2", at + 1, total));
   return parts.filter(Boolean).join(", ");
 }
 
 // Each row's kind as native's icon: λ for a function, and one for each other kind
 const KIND_ICON = { fn: "λ", opt: ":", optval: "=", range: "↔", note: "♪", synth: "∿", fx: "≈", sample: "▸", chord: "♫", scale: "♫", tuning: "♮", example: "✎", port: "⇄", cue: "⚑" };
-const KIND_LABEL = { fn: "function", opt: "opt", optval: "value", range: "range", note: "note", synth: "synth", fx: "fx", sample: "sample", chord: "chord", scale: "scale", tuning: "tuning", example: "example", port: "MIDI port", cue: "cue" };
+const KIND_LABEL = { fn: tr("function"), opt: tr("opt"), optval: tr("value"), range: tr("range"), note: tr("note"), synth: tr("synth"), fx: tr("fx"), sample: tr("sample"), chord: tr("chord"), scale: tr("scale"), tuning: tr("tuning"), example: tr("example"), port: tr("MIDI port"), cue: tr("cue") };
 // a scale's or a chord's badge is its own pitch-class clock (ui/theory.js), the shape its notes make, in place of a
 // musical note (Sam, 13 Dec 2026, "swap out the awful music note glyph, and do something much more interesting in
 // that space"); every other kind its character
@@ -350,7 +351,7 @@ const notePiano = ViewPlugin.fromClass(class {
     const arrow = (dir) => {
       const b = el("button", "sp-cpiano-nav");
       b.innerHTML = icon(dir < 0 ? "chevron-left" : "chevron-right");
-      b.type = "button"; b.tabIndex = -1; b.title = dir < 0 ? "An octave down" : "An octave up";
+      b.type = "button"; b.tabIndex = -1; b.title = dir < 0 ? tr("An octave down") : tr("An octave up");
       b.disabled = dir < 0 ? from === 0 : to >= 127;
       b.addEventListener("mousedown", (e) => { e.preventDefault(); shift(12 * dir); });
       return b;
@@ -534,7 +535,7 @@ const popupShape = ViewPlugin.fromClass(class {
       const foot = this.foot = el("div", "sp-ac-foot"), sw = el("div", "sp-ac-switch");
       sw.setAttribute("role", "group");   // two pressed-or-not buttons (not tabs: CodeMirror finds the chosen row as the popup's first [aria-selected])
       sw.append(el("i"));   // the thumb that slides under the chosen one
-      for (const [id, label, says] of [["list", "List", "Show the list of completions"], ["docs", "Docs", "Show the docs for the chosen word"]]) {
+      for (const [id, label, says] of [["list", tr("List"), tr("Show the list of completions")], ["docs", tr("Docs"), tr("Show the docs for the chosen word")]]) {
         const b = el("button", null, label);
         b.type = "button"; b.tabIndex = -1; b.dataset.view = id;
         b.title = docsKey ? `${says} (${docsKey})` : says;
@@ -807,7 +808,7 @@ export function completionExtensions(api, hooks = {}) {
     if (!slot || completionStatus(view.state) === "active") return false;
     view.dispatch({ effects: holdSlider.of(!held) });
     const { lo, hi } = slot.range;
-    announce(held ? `${slot.opt.replace(/:$/, "")} slider released` : `${slot.opt.replace(/:$/, "")} slider, ${formatValue(slot.value, lo, hi)}. Up and Down change it, Tab lets go`, true, Announcement.Navigation);
+    announce(held ? tr("%1 slider released", slot.opt.replace(/:$/, "")) : tr("%1 slider, %2. Up and Down change it, Tab lets go", slot.opt.replace(/:$/, ""), formatValue(slot.value, lo, hi)), true, Announcement.Navigation);
     return true;
   }
   const sliderKeys = Prec.highest(keymap.of([
@@ -884,7 +885,7 @@ export function completionExtensions(api, hooks = {}) {
         input.max = hi;
         input.step = gridFor(lo, hi);
         label.textContent = slot.opt;
-        input.setAttribute("aria-label", `${slot.opt} ${slot.owner ? `of ${slot.owner}` : ""}`.trim());
+        input.setAttribute("aria-label", slot.owner ? tr("%1 of %2", slot.opt, slot.owner) : slot.opt);
       }
       if (!dragging) input.value = slot.value;
       out.textContent = formatValue(slot.value, lo, hi);

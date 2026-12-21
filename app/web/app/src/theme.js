@@ -7,6 +7,7 @@
 // its native key: --Foreground, --SymbolForeground, --Scope ...
 
 import { FLASH_BRIGHTNESS } from "./flash.js";
+import { tr } from "./i18n.js";
 
 const PREFS_KEY = "sp-theme";
 const VARS_KEY = "sp-theme-vars";   // the colours last applied, as CSS variables: a page puts them back before its first paint
@@ -174,7 +175,9 @@ export async function loadThemes(base = "./") {
   return themes;
 }
 
-export const schemes = () => Object.entries(themes.schemes).map(([id, s]) => ({ id, name: s.name, colours: s.colours }));
+// the schemes' names as shown, by their names in themes.json (test/theme-names.test.mjs: every one of them is here)
+export const SCHEME_NAMES = { Light: tr("Light"), Dark: tr("Dark"), "High Contrast": tr("High Contrast"), "Mild Dark": tr("Mild Dark"), Phosphor: tr("Phosphor"), Signal: tr("Signal") };
+export const schemes = () => Object.entries(themes.schemes).map(([id, s]) => ({ id, name: SCHEME_NAMES[s.name] ?? s.name, colours: s.colours }));
 export const settings = () => ({ ...state });
 export const onChange = (fn) => (listeners.add(fn), () => listeners.delete(fn));
 

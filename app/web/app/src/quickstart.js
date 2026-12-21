@@ -5,6 +5,7 @@
 // (native's tabler glyphs), then the code, then its blurb beside the card's
 // scope — which is the play/stop control, as in native's quickstart pane and
 // on sonic-pi.net: the transport disc with the stereo rings drawn around it.
+import { tr, trn } from "./i18n.js";
 import { icon } from "./icons.js";
 import { announce, Announcement } from "./announce.js";
 import { createCard } from "./ui/card.js";
@@ -56,8 +57,8 @@ export function createQuickstart(root, data, hooks) {
   const out = el("button", "qs-exit");
   out.type = "button";
   out.innerHTML = icon("x", "");
-  out.append(el("span", "", "Decks"));
-  out.title = "Back to the decks";
+  out.append(el("span", "", tr("Decks")));
+  out.title = tr("Back to the decks");
   const barTitle = el("span", "qs-bar-title");
   const barStart = el("span", "qs-bar-start");   // out and the name at the left; the pill in the middle of the bar
   barStart.append(out, barTitle);
@@ -69,10 +70,10 @@ export function createQuickstart(root, data, hooks) {
   const pager = el("div", "qs-pager");
   const pill = el("div", "qs-pager-pill");
   const prev = el("button", "qs-nav"); prev.innerHTML = icon("chevron-left");
-  prev.title = "Previous cards";
+  prev.title = tr("Previous cards");
   const dots = el("div", "qs-dots");
   const next = el("button", "qs-nav"); next.innerHTML = icon("chevron-right");
-  next.title = "Next cards";
+  next.title = tr("Next cards");
   pill.append(prev, dots, next);
   pager.append(pill);
   root.append(head, carousel, pager);
@@ -80,14 +81,14 @@ export function createQuickstart(root, data, hooks) {
   data.decks.forEach((d, i) => {
     const b = el("button", "", d.title);
     b.type = "button";
-    b.addEventListener("click", () => { deck = i; page = 0; store.set(DECK_KEY, String(i)); render(); announce(`${d.title} deck, ${d.cards.length} cards`, false, Announcement.Navigation); });
+    b.addEventListener("click", () => { deck = i; page = 0; store.set(DECK_KEY, String(i)); render(); announce(trn("%2 deck, %1 card", "%2 deck, %1 cards", d.cards.length, d.title), false, Announcement.Navigation); });
     tabs.appendChild(b);
   });
   // native's "Card N of M" as the cards move, "First card." and "Last card." at the ends
   const sayPage = (moved) => {
     const d = data.decks[deck];
-    if (!moved) announce(page === 0 ? "First card." : "Last card.", false, Announcement.Navigation);
-    else announce(first() === 0 ? `${d.title}: the deck's introduction` : `Card ${first()} of ${d.cards.length}`, false, Announcement.Navigation);
+    if (!moved) announce(page === 0 ? tr("First card.") : tr("Last card."), false, Announcement.Navigation);
+    else announce(first() === 0 ? tr("%1: the deck's introduction", d.title) : tr("Card %1 of %2", first(), d.cards.length), false, Announcement.Navigation);
   };
   const turn = (by) => { const was = page; page += by; if (page !== was) inDeck = true; render(); sayPage(page !== was); };
   out.addEventListener("click", () => {
@@ -95,7 +96,7 @@ export function createQuickstart(root, data, hooks) {
     page = 0;
     focusAfter = "start";
     render();
-    announce(`Decks. ${data.decks[deck].title}: the deck's introduction`, false, Announcement.Navigation);
+    announce(tr("Decks. %1: the deck's introduction", data.decks[deck].title), false, Announcement.Navigation);
   });
   function deal() {
     const d = data.decks[deck], n = dealt();
@@ -107,7 +108,7 @@ export function createQuickstart(root, data, hooks) {
     inDeck = true;
     page = pageCount() - 1;   // the last page: the new card, the tile after it
     render();
-    announce(`Card ${n + 1} of ${d.cards.length}: ${d.cards[n].title}`, false, Announcement.Navigation);
+    announce(tr("Card %1 of %2: %3", n + 1, d.cards.length, d.cards[n].title), false, Announcement.Navigation);
   }
   const hasNextDeck = () => dealt() >= data.decks[deck].cards.length && deck < data.decks.length - 1;
   function nextDeck() {
@@ -120,7 +121,7 @@ export function createQuickstart(root, data, hooks) {
     focusAfter = "start";
     render();
     const d = data.decks[deck];
-    announce(`New deck: ${d.title}, ${d.cards.length} cards`, false, Announcement.Navigation);
+    announce(trn("New deck: %2, %1 card", "New deck: %2, %1 cards", d.cards.length, d.title), false, Announcement.Navigation);
   }
   const forward = () => (page < pageCount() - 1 ? turn(1) : hasNextDeck() ? nextDeck() : deal());
   prev.addEventListener("click", () => turn(-1));
@@ -203,13 +204,13 @@ export function createQuickstart(root, data, hooks) {
     dots.classList.toggle("qs-count", pages > 6);
     if (pages > 6) {
       const a = first(page, per), b = Math.min(n, a + per - 1);
-      dots.textContent = a === 0 ? "Intro" : `${a === b ? a : `${a}–${b}`} of ${d.cards.length}`;
+      dots.textContent = a === 0 ? tr("Intro") : tr("%1 of %2", a === b ? a : `${a}–${b}`, d.cards.length);
       return;
     }
     for (let i = 0; i < pages; i++) {
       const dot = el("button", `qs-dot${i === page ? " active" : i < page ? " seen" : ""}`);
-      dot.title = `Page ${i + 1}`;
-      dot.setAttribute("aria-label", `Page ${i + 1} of ${pages}`);
+      dot.title = tr("Page %1", i + 1);
+      dot.setAttribute("aria-label", tr("Page %1 of %2", i + 1, pages));
       dot.setAttribute("aria-pressed", String(i === page));
       dot.addEventListener("click", () => { const was = page; page = i; if (page !== was) inDeck = true; focusAfter = "dot"; render(); sayPage(page !== was); });
       dots.appendChild(dot);
@@ -253,7 +254,7 @@ export function createQuickstart(root, data, hooks) {
   // cards beside it; the deck's name is its label, as "Next card" is the tile's.
   function introCard(d, n) {
     const art = el("section", "qs-card qs-intro");
-    art.setAttribute("aria-label", `${d.title}: the deck's introduction`);
+    art.setAttribute("aria-label", tr("%1: the deck's introduction", d.title));
     const body = el("div", "qs-card-body");
     body.append(el("h2", "qs-intro-label", d.title));
     const desc = el("p", "qs-desc");
@@ -267,10 +268,10 @@ export function createQuickstart(root, data, hooks) {
     start.type = "button";
     start.innerHTML = `<span class="qs-start-disc" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5 -6.5z"/></svg></span>`;
     const words = el("span", "qs-start-words");
-    words.append(el("span", "qs-start-say", n === 0 ? "Start deck" : n < len ? "Carry on" : "Play through again"),
-      el("span", "qs-start-sub", n === 0 ? `${len} cards` : n < len ? `${n} of ${len} cards dealt` : `all ${len} cards dealt`));
+    words.append(el("span", "qs-start-say", n === 0 ? tr("Start deck") : n < len ? tr("Carry on") : tr("Play through again")),
+      el("span", "qs-start-sub", n === 0 ? trn("%1 card", "%1 cards", len) : n < len ? trn("%2 of %1 card dealt", "%2 of %1 cards dealt", len, n) : trn("all %1 card dealt", "all %1 cards dealt", len)));
     start.append(words);
-    start.title = n === 0 ? `First card: ${d.cards[0]?.title ?? ""}` : n < len ? `Latest card: ${d.cards[n - 1].title}` : `First card: ${d.cards[0].title}`;
+    start.title = n === 0 ? tr("First card: %1", d.cards[0]?.title ?? "") : n < len ? tr("Latest card: %1", d.cards[n - 1].title) : tr("First card: %1", d.cards[0].title);
     start.addEventListener("click", () => {
       if (n === 0) return deal();
       const was = page;
@@ -312,8 +313,8 @@ export function createQuickstart(root, data, hooks) {
     const b = el("button", "qs-next-card");
     b.type = "button";
     b.innerHTML = `<span class="qs-next-disc">${icon("chevron-right", "")}</span>`;
-    b.append(el("span", "qs-next-label", "Next card"), el("span", "qs-next-title", d.cards[n].title), el("span", "qs-next-count", `${n + 1} of ${d.cards.length}`));
-    b.title = `Next card: ${d.cards[n].title}`;
+    b.append(el("span", "qs-next-label", tr("Next card")), el("span", "qs-next-title", d.cards[n].title), el("span", "qs-next-count", tr("%1 of %2", n + 1, d.cards.length)));
+    b.title = tr("Next card: %1", d.cards[n].title);
     b.addEventListener("click", deal);
     return b;
   }
@@ -323,8 +324,8 @@ export function createQuickstart(root, data, hooks) {
     const b = el("button", "qs-next-card");
     b.type = "button";
     b.innerHTML = `<span class="qs-next-disc">${icon("chevron-right", "")}</span>`;
-    b.append(el("span", "qs-next-label", "Next deck"), el("span", "qs-next-title", nd.title), el("span", "qs-next-count", `${nd.cards.length} cards`));
-    b.title = `Next deck: ${nd.title}`;
+    b.append(el("span", "qs-next-label", tr("Next deck")), el("span", "qs-next-title", nd.title), el("span", "qs-next-count", trn("%1 card", "%1 cards", nd.cards.length)));
+    b.title = tr("Next deck: %1", nd.title);
     b.addEventListener("click", nextDeck);
     return b;
   }

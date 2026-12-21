@@ -19,6 +19,7 @@
 // own name is the heading (a button's words, a preference row's label), as
 // native's manager gives every tip the same shape (resolveTip); a heading
 // that only repeats the body is dropped.
+import { tr } from "./i18n.js";
 import { settings } from "./theme.js";
 
 // CARET: the caret's width and height, to one side of its point; CUT: the box's cut corners (style.css .sp-tip --caret, --tip-cut)
@@ -105,7 +106,7 @@ export function installTooltips(root = document.body) {
     const m = /^(.*?)\s*\(([^()]+)\)$/.exec(text);
     // its key, or a pair of them (a size's smaller and larger: "⌃- / ⌃="), in the chip
     if (m && m[2].split(" / ").every((k) => CHORD.test(k.trim()))) { bodyText = m[1]; shortcut = m[2].trim(); }
-    return { target: t, title: heading(t, bodyText), body: bodyText, shortcut, link: t.dataset.tipLink ?? "", linkText: t.dataset.tipLinkText ?? "Docs" };
+    return { target: t, title: heading(t, bodyText), body: bodyText, shortcut, link: t.dataset.tipLink ?? "", linkText: t.dataset.tipLinkText ?? tr("Docs") };
   }
 
   // the heading: data-tip-title, else the control's own name as it shows — a button's visible words, a row's label

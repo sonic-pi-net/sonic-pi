@@ -9,7 +9,8 @@
 // back to its default from its row, the keys a browser keeps for itself
 // flagged, a key taken by another shown as not in force, and a preset's key
 // customised from its row. A sheet over the page, as the Info card is.
-import { DEFS, DEF, GROUPS, PRESETS, MODES, parseIni, serializeIni } from "./shortcuts.js";
+import { tr, trn } from "./i18n.js";
+import { groupName, DEFS, DEF, GROUPS, PRESETS, MODES, parseIni, serializeIni } from "./shortcuts.js";
 import { icon } from "./icons.js";
 import { saveFile, filePicker } from "./file-dialogs.js";
 
@@ -51,11 +52,11 @@ export function createShortcutEditor({ keys, unavailable = {}, standalone = fals
   // The keymap beside the title, then one row of tools, then a line of hint:
   // the list starts as near the top as it can, and the rest is in the rows.
   const head = el("div", "sc-head");
-  const title = el("h3", "sc-title", "Keyboard shortcuts");
+  const title = el("h3", "sc-title", tr("Keyboard shortcuts"));
   title.id = "sc-title";
   const modeSeg = el("div", "seg sc-modes");
   modeSeg.setAttribute("role", "radiogroup");
-  modeSeg.setAttribute("aria-label", "Keymap");
+  modeSeg.setAttribute("aria-label", tr("Keymap"));
   for (const [id, label] of MODES) {
     const b = button("", label);
     b.dataset.mode = id;
@@ -63,19 +64,19 @@ export function createShortcutEditor({ keys, unavailable = {}, standalone = fals
     b.addEventListener("click", () => { state.hint = null; state.confirmReset = false; keys.setMode(id); });
     modeSeg.appendChild(b);
   }
-  const closeBtn = button("round-btn square dialog-close", "", "Close (Esc)");
+  const closeBtn = button("round-btn square dialog-close", "", tr("Close (Esc)"));
   closeBtn.innerHTML = icon("x");
   head.append(title, modeSeg, el("span", "sc-spacer"), closeBtn);
 
   const tools = el("div", "sc-bar sc-tools");
   const search = el("input", "sc-search");
-  Object.assign(search, { type: "search", placeholder: "Search", spellcheck: false });
-  search.setAttribute("aria-label", "Search commands and keys");
-  const byKeyBtn = button("sc-bykey", "", "Find what a key does: press it");
+  Object.assign(search, { type: "search", placeholder: tr("Search"), spellcheck: false });
+  search.setAttribute("aria-label", tr("Search commands and keys"));
+  const byKeyBtn = button("sc-bykey", "", tr("Find what a key does: press it"));
   byKeyBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h17l3 3v9h-17l-3 -3zM5 10h2M9 10h2M13 10h2M17 10h2M5 14h2M9 14h6M17 14h2"/></svg>';
   const byKeyChip = button("sc-chip", "");
   const showSeg = el("div", "seg sc-show");
-  for (const [id, label] of [["all", "All"], ["changed", "Changed"], ["clashes", "Clashes"]]) {
+  for (const [id, label] of [["all", tr("All")], ["changed", tr("Changed")], ["clashes", tr("Clashes")]]) {
     const b = button("", label);
     b.dataset.show = id;
     b.addEventListener("click", () => { state.show = id; render(); });
@@ -85,25 +86,25 @@ export function createShortcutEditor({ keys, unavailable = {}, standalone = fals
 
   const customBar = el("div", "sc-bar sc-custom");
   const baseSelect = el("select", "sc-select");
-  baseSelect.setAttribute("aria-label", "Custom's base keymap");
+  baseSelect.setAttribute("aria-label", tr("Custom's base keymap"));
   for (const [id, label] of PRESETS) baseSelect.appendChild(Object.assign(el("option", "", label), { value: id }));
   const changedLabel = el("span", "sc-changed");
-  const resetBtn = button("sc-quiet", "Reset…");
+  const resetBtn = button("sc-quiet", tr("Reset…"));
   const resetConfirm = el("span", "sc-confirm");
-  customBar.append(el("span", "sc-label", "Base"), baseSelect, changedLabel, el("span", "sc-spacer"), resetBtn, resetConfirm);
+  customBar.append(el("span", "sc-label", tr("Base")), baseSelect, changedLabel, el("span", "sc-spacer"), resetBtn, resetConfirm);
 
   const hint = el("p", "sc-hint");
   const list = el("div", "sc-list");
   list.setAttribute("role", "list");
 
   const foot = el("div", "sc-foot");
-  const importBtn = button("sp-mini-btn", "Import…", "Read native Sonic Pi's v5-keyboard-shortcuts.ini");
-  const exportBtn = button("sp-mini-btn", "Export…", "Write native Sonic Pi's v5-keyboard-shortcuts.ini");
+  const importBtn = button("sp-mini-btn", tr("Import…"), tr("Read native Sonic Pi's v5-keyboard-shortcuts.ini"));
+  const exportBtn = button("sp-mini-btn", tr("Export…"), tr("Write native Sonic Pi's v5-keyboard-shortcuts.ini"));
   const file = Object.assign(el("input"), { type: "file", accept: ".ini,text/plain", hidden: true });
   // the way out, where a sheet's is looked for; the × and Escape close it too
-  const doneBtn = button("sp-mini-btn primary sc-done", "Done", "Close (Esc)");
+  const doneBtn = button("sp-mini-btn primary sc-done", tr("Done"), tr("Close (Esc)"));
   doneBtn.addEventListener("click", close);
-  foot.append(el("span", "sc-foot-note", "native Sonic Pi's own .ini"), importBtn, exportBtn, el("span", "sc-spacer"), doneBtn, file);
+  foot.append(el("span", "sc-foot-note", tr("native Sonic Pi's own .ini")), importBtn, exportBtn, el("span", "sc-spacer"), doneBtn, file);
 
   const live = el("div", "sr-only");
   live.setAttribute("aria-live", "polite");
@@ -167,7 +168,7 @@ export function createShortcutEditor({ keys, unavailable = {}, standalone = fals
     if (state.byKey && r.chord !== state.byKey && !r.secondaries.includes(state.byKey)) return false;
     const words = state.query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return true;
-    const hay = [r.d.desc, r.d.id, r.d.group, keys.words(r.chord ?? r.configured), ...r.secondaries.map(keys.words)].join(" ").toLowerCase();
+    const hay = [r.d.desc, r.d.id, r.d.group, groupName(r.d.group), keys.words(r.chord ?? r.configured), ...r.secondaries.map(keys.words)].join(" ").toLowerCase();
     return words.every((w) => hay.includes(w));
   }
 
@@ -186,7 +187,7 @@ export function createShortcutEditor({ keys, unavailable = {}, standalone = fals
     }
     customBar.hidden = !custom;
     baseSelect.value = keys.custom.base;
-    changedLabel.textContent = changed ? `${changed} changed` : "no changes";
+    changedLabel.textContent = changed ? tr("%1 changed", changed) : tr("no changes");
     resetBtn.hidden = state.confirmReset;
     resetBtn.disabled = !changed;
     resetConfirm.hidden = !state.confirmReset;
@@ -196,23 +197,23 @@ export function createShortcutEditor({ keys, unavailable = {}, standalone = fals
       const id = b.dataset.show;
       b.classList.toggle("active", id === state.show);
       b.hidden = (id === "changed" && !custom) || (id === "clashes" && !clashes && state.show !== "clashes");
-      b.textContent = id === "changed" ? `Changed ${changed}` : id === "clashes" ? `Clashes ${clashes}` : "All";
+      b.textContent = id === "changed" ? tr("Changed %1", changed) : id === "clashes" ? tr("Clashes %1", clashes) : tr("All");
     }
     showSeg.hidden = !custom && !clashes && state.show === "all";   // with nothing to filter by, "All" on its own says nothing
     byKeyBtn.classList.toggle("listening", state.listening);
     byKeyChip.hidden = !state.byKey;
     if (state.byKey) {
       byKeyChip.textContent = `${fmt(state.byKey)} ×`;
-      byKeyChip.title = "Show every command again";
+      byKeyChip.title = tr("Show every command again");
     }
 
     // one line, not a paragraph: which keymap this is, and what a key press does here
     hint.textContent = state.listening
-      ? "Press the keys to find what they run."
+      ? tr("Press the keys to find what they run.")
       : custom
-        ? `Custom, on ${presetName(keys.custom.base)}. Click a key, then press the new one; Backspace leaves none.`
-        : `${presetName(keys.mode)} is native's keymap, read only. Click a key to customise it.`;
-    if (reserved && !state.listening) hint.appendChild(el("span", "sc-warn", `  !  ${reserved} ${reserved === 1 ? "key is" : "keys are"} ${inHost ? "the host's own" : "the browser's own until Sonic Pi is installed as an app"}`));
+        ? tr("Custom, on %1. Click a key, then press the new one; Backspace leaves none.", presetName(keys.custom.base))
+        : tr("%1 is native's keymap, read only. Click a key to customise it.", presetName(keys.mode));
+    if (reserved && !state.listening) hint.appendChild(el("span", "sc-warn", `  !  ${inHost ? trn("%1 key is the host's own", "%1 keys are the host's own", reserved) : trn("%1 key is the browser's own until Sonic Pi is installed as an app", "%1 keys are the browser's own until Sonic Pi is installed as an app", reserved)}`));
 
     const had = list.contains(document.activeElement) ? document.activeElement : null;
     const hadId = had?.closest("[data-id]")?.dataset.id, hadRole = had?.dataset.role;
@@ -221,7 +222,7 @@ export function createShortcutEditor({ keys, unavailable = {}, standalone = fals
     for (const group of GROUPS) {
       const inGroup = rows.filter((r) => r.d.group === group && visible(r));
       if (!inGroup.length) continue;
-      list.appendChild(el("div", "sc-group", group));
+      list.appendChild(el("div", "sc-group", groupName(group)));
       for (const r of inGroup) {
         list.appendChild(rowEl(r, custom));
         if (state.clash?.id === r.d.id) list.appendChild(clashEl());
@@ -229,7 +230,7 @@ export function createShortcutEditor({ keys, unavailable = {}, standalone = fals
         shown++;
       }
     }
-    if (!shown) list.appendChild(el("div", "sc-empty", state.byKey ? `Nothing is on ${fmt(state.byKey)}.` : "No shortcut matches."));
+    if (!shown) list.appendChild(el("div", "sc-empty", state.byKey ? tr("Nothing is on %1.", fmt(state.byKey)) : tr("No shortcut matches.")));
     if (state.clash) list.querySelector("[data-role='reassign']")?.focus();
     else if (state.hint) list.querySelector("[data-role='customise']")?.focus();
     else if (hadId) focusIn(hadId, hadRole === "reset" && !list.querySelector(`[data-id="${hadId}"] [data-role="reset"]`) ? "key" : hadRole);
@@ -246,19 +247,19 @@ export function createShortcutEditor({ keys, unavailable = {}, standalone = fals
 
     const desc = el("div", "sc-desc", d.desc);
     if (r.unavailable) {
-      const tag = el("span", "sc-tag", "native only");
+      const tag = el("span", "sc-tag", tr("native only"));
       tag.title = r.unavailable;
       desc.appendChild(tag);
     }
 
     const tips = [];
-    if (r.clash.length) tips.push(`Also on ${r.clash.map(name).join(", ")}. A key on two commands runs neither, as in native Sonic Pi.`);
-    if (r.takenBy.length) tips.push(`Not in force: ${fmt(r.configured)} is on ${r.takenBy.map(name).join(", ")}, which you set.`);
-    if (r.moved) tips.push(keys.browserZoom(r.configured) ? `${fmt(r.configured)} is ${inHost ? "the interface's size" : "the browser's zoom"}, so this is ${fmt(r.chord)}.` : `${fmt(r.configured)} is the menu bar's key here, so this is ${fmt(r.chord)}.`);
-    if (r.own) tips.push(`Changed from ${r.base ? fmt(r.base) : "none"}.`);
-    if (r.reserved) tips.push(inHost ? `The host keeps ${fmt(r.chord)} for itself (its project, its settings, its windows).` : `The browser keeps ${fmt(r.chord)} for itself (its tabs, windows or address bar): it reaches Sonic Pi installed as an app.`);
+    if (r.clash.length) tips.push(tr("Also on %1. A key on two commands runs neither, as in native Sonic Pi.", r.clash.map(name).join(", ")));
+    if (r.takenBy.length) tips.push(tr("Not in force: %1 is on %2, which you set.", fmt(r.configured), r.takenBy.map(name).join(", ")));
+    if (r.moved) tips.push(keys.browserZoom(r.configured) ? (inHost ? tr("%1 is the interface's size, so this is %2.", fmt(r.configured), fmt(r.chord)) : tr("%1 is the browser's zoom, so this is %2.", fmt(r.configured), fmt(r.chord))) : tr("%1 is the menu bar's key here, so this is %2.", fmt(r.configured), fmt(r.chord)));
+    if (r.own) tips.push(r.base ? tr("Changed from %1.", fmt(r.base)) : tr("Changed from none."));
+    if (r.reserved) tips.push(inHost ? tr("The host keeps %1 for itself (its project, its settings, its windows).", fmt(r.chord)) : tr("The browser keeps %1 for itself (its tabs, windows or address bar): it reaches Sonic Pi installed as an app.", fmt(r.chord)));
     if (r.unavailable) tips.push(r.unavailable);
-    if (r.secondaries.length) tips.push(`Also works: ${r.secondaries.map(fmt).join(", ")}.`);
+    if (r.secondaries.length) tips.push(tr("Also works: %1.", r.secondaries.map(fmt).join(", ")));
 
     const keysBox = el("div", "sc-keys");
     if (r.clash.length || r.reserved || r.takenBy.length) {
@@ -272,20 +273,20 @@ export function createShortcutEditor({ keys, unavailable = {}, standalone = fals
     key.dataset.role = "key";
     key.classList.toggle("off", !r.chord && !!r.configured);
     key.classList.toggle("none", !shownChord);
-    key.textContent = shownChord ? fmt(shownChord) : "none";
-    key.title = [...tips, custom ? "Click to change" : "Click to customise"].join("\n");
-    key.setAttribute("aria-label", `${d.desc}: ${shownChord ? fmt(shownChord) : "no shortcut"}. ${tips.join(" ")} ${custom ? "Press Enter to change" : ""}`.trim());
+    key.textContent = shownChord ? fmt(shownChord) : tr("none");
+    key.title = [...tips, custom ? tr("Click to change") : tr("Click to customise")].join("\n");
+    key.setAttribute("aria-label", `${d.desc}: ${shownChord ? fmt(shownChord) : tr("no shortcut")}. ${tips.join(" ")} ${custom ? tr("Press Enter to change") : ""}`.trim());
     key.addEventListener("click", () => (keys.mode === "custom" ? startRecording(d.id) : showHint(d.id)));
     key.addEventListener("blur", () => { if (state.recording === d.id) stopRecording(); });
     keysBox.appendChild(key);
     if (custom && r.own) {
-      const back = button("sc-reset", "↺", `Back to ${r.base ? fmt(r.base) : "none"}`);
+      const back = button("sc-reset", "↺", r.base ? tr("Back to %1", fmt(r.base)) : tr("Back to none"));
       back.dataset.role = "reset";
       back.addEventListener("click", () => {
         const c = keys.custom;
         delete c.keys[d.id];
         keys.setCustom(c);
-        say(`${d.desc}: back to ${r.base ? fmt(r.base) : "none"}`);
+        say(r.base ? tr("%1: back to %2", d.desc, fmt(r.base)) : tr("%1: back to none", d.desc));
         focusIn(d.id);
       });
       keysBox.appendChild(back);
@@ -303,9 +304,9 @@ export function createShortcutEditor({ keys, unavailable = {}, standalone = fals
     const key = keyButton(id);
     if (!key) return;
     key.classList.add("recording");
-    key.textContent = "Type shortcut…";
+    key.textContent = tr("Type shortcut…");
     key.focus();
-    say(`Recording a shortcut for ${name(id)}. Press the keys. Backspace for none, Escape to keep it.`);
+    say(tr("Recording a shortcut for %1. Press the keys. Backspace for none, Escape to keep it.", name(id)));
   }
 
   function stopRecording() {
@@ -315,7 +316,7 @@ export function createShortcutEditor({ keys, unavailable = {}, standalone = fals
     if (!key) return;
     const r = model().find((m) => m.d.id === id);
     key.classList.remove("recording");
-    key.textContent = r.chord ?? r.configured ? fmt(r.chord ?? r.configured) : "none";
+    key.textContent = r.chord ?? r.configured ? fmt(r.chord ?? r.configured) : tr("none");
   }
 
   function commit(id, notation) {
@@ -326,13 +327,13 @@ export function createShortcutEditor({ keys, unavailable = {}, standalone = fals
     if (clashes.length) {
       state.clash = { id, notation, chord, clashes };
       render();
-      say(`${fmt(chord)} is already on ${clashes.map(name).join(", ")}. Reassign it, keep both, or cancel.`);
+      say(tr("%1 is already on %2. Reassign it, keep both, or cancel.", fmt(chord), clashes.map(name).join(", ")));
       return;
     }
     setCustomKeys({ [id]: notation });
     focusIn(id);
-    say(chord ? `${name(id)}: ${fmt(chord)}` : `${name(id)}: no shortcut`);
-    if (chord && !standalone && keys.reserved(chord)) toast(`${fmt(chord)} is ${inHost ? "the host's own" : "a browser-owned combination"} and is unavailable for use`);
+    say(chord ? `${name(id)}: ${fmt(chord)}` : tr("%1: no shortcut", name(id)));
+    if (chord && !standalone && keys.reserved(chord)) toast(inHost ? tr("%1 is the host's own and is unavailable for use", fmt(chord)) : tr("%1 is a browser-owned combination and is unavailable for use", fmt(chord)));
   }
 
   // The recorder and the key search take every key first, before any shortcut sees it
@@ -353,7 +354,7 @@ export function createShortcutEditor({ keys, unavailable = {}, standalone = fals
       state.listening = false;
       render();
       if (id) focusIn(id); else byKeyBtn.focus();
-      say("Kept as it was");
+      say(tr("Kept as it was"));
       return;
     }
     const notation = keys.notation(e);
@@ -363,7 +364,7 @@ export function createShortcutEditor({ keys, unavailable = {}, standalone = fals
       state.byKey = keys.resolve(notation);
       render();
       byKeyChip.focus();
-      say(`Showing what is on ${fmt(state.byKey)}`);
+      say(tr("Showing what is on %1", fmt(state.byKey)));
       return;
     }
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
@@ -375,17 +376,17 @@ export function createShortcutEditor({ keys, unavailable = {}, standalone = fals
     const { id, notation, chord, clashes } = state.clash;
     const box = el("div", "sc-inline sc-clash");
     box.setAttribute("role", "alert");
-    box.appendChild(el("span", "", `${fmt(chord)} is already on ${clashes.map(name).join(", ")}.`));
+    box.appendChild(el("span", "", tr("%1 is already on %2.", fmt(chord), clashes.map(name).join(", "))));
     const actions = el("span", "sc-actions");
-    const reassign = button("sp-mini-btn primary", "Reassign to this");
+    const reassign = button("sp-mini-btn primary", tr("Reassign to this"));
     reassign.dataset.role = "reassign";
-    const both = button("sp-mini-btn", "Keep both");
-    const cancel = button("sp-mini-btn", "Cancel");
+    const both = button("sp-mini-btn", tr("Keep both"));
+    const cancel = button("sp-mini-btn", tr("Cancel"));
     reassign.addEventListener("click", () => {
       state.clash = null;
       setCustomKeys({ ...Object.fromEntries(clashes.map((c) => [c, ""])), [id]: notation });
       focusIn(id);
-      say(`${fmt(chord)} is now ${name(id)}`);
+      say(tr("%1 is now %2", fmt(chord), name(id)));
     });
     both.addEventListener("click", () => {
       state.clash = null;
@@ -411,11 +412,11 @@ export function createShortcutEditor({ keys, unavailable = {}, standalone = fals
   function hintEl() {
     const id = state.hint, preset = keys.mode;
     const box = el("div", "sc-inline");
-    box.appendChild(el("span", "", `${presetName(preset)} is read only. Customise it to change this key, and keep the rest.`));
+    box.appendChild(el("span", "", tr("%1 is read only. Customise it to change this key, and keep the rest.", presetName(preset))));
     const actions = el("span", "sc-actions");
-    const go = button("sp-mini-btn primary", `Customise ${presetName(preset)}`);
+    const go = button("sp-mini-btn primary", tr("Customise %1", presetName(preset)));
     go.dataset.role = "customise";
-    const no = button("sp-mini-btn", "Not now");
+    const no = button("sp-mini-btn", tr("Not now"));
     go.addEventListener("click", () => {
       state.hint = null;
       if (keys.custom.base !== preset) changeBase(preset);
@@ -434,12 +435,12 @@ export function createShortcutEditor({ keys, unavailable = {}, standalone = fals
 
   function paintResetConfirm(changed) {
     resetConfirm.textContent = "";
-    const yes = button("sp-mini-btn primary", "Reset");
-    const no = button("sp-mini-btn", "Keep them");
+    const yes = button("sp-mini-btn primary", tr("Reset"));
+    const no = button("sp-mini-btn", tr("Keep them"));
     yes.addEventListener("click", () => {
       state.confirmReset = false;
       keys.setCustom({ base: keys.custom.base, keys: {} });
-      say(`Back to ${presetName(keys.custom.base)}`);
+      say(tr("Back to %1", presetName(keys.custom.base)));
       resetBtn.focus();
     });
     no.addEventListener("click", () => {
@@ -447,7 +448,7 @@ export function createShortcutEditor({ keys, unavailable = {}, standalone = fals
       render();
       resetBtn.focus();
     });
-    resetConfirm.append(el("span", "", `Discard ${changed === 1 ? "your change" : `all ${changed} changes`}?`), yes, no);
+    resetConfirm.append(el("span", "", changed === 1 ? tr("Discard your change?") : trn("Discard all %1 change?", "Discard all %1 changes?", changed)), yes, no);
   }
 
   // ── Controls ──
@@ -466,7 +467,7 @@ export function createShortcutEditor({ keys, unavailable = {}, standalone = fals
     state.byKey = null;
     render();
     byKeyBtn.focus();
-    if (state.listening) say("Press the keys to find what is on them");
+    if (state.listening) say(tr("Press the keys to find what is on them"));
   });
   byKeyChip.addEventListener("click", () => { state.byKey = null; render(); byKeyBtn.focus(); });
   // the file is picked in the browser's Open dialog, or in the plugin's (file-dialogs.js)
@@ -475,8 +476,8 @@ export function createShortcutEditor({ keys, unavailable = {}, standalone = fals
     keys.setCustom({ base: base ?? "mac", keys: imported });   // native's import: a file naming no base is on Mac
     keys.setMode("custom");
     const n = Object.keys(imported).length;
-    toast(`imported ${f.name}: ${presetName(base ?? "mac")} with ${n} change${n === 1 ? "" : "s"}`);
-  }, (why) => toast(`the file could not be read: ${why}`)));
+    toast(trn("imported %2: %3 with %1 change", "imported %2: %3 with %1 changes", n, f.name, presetName(base ?? "mac")));
+  }, (why) => toast(tr("the file could not be read: %1", why))));
   exportBtn.addEventListener("click", () => {
     const custom = keys.mode === "custom" ? keys.custom : { base: keys.mode, keys: {} };
     save("sonic-pi-shortcuts.ini", new Blob([serializeIni(custom)], { type: "text/plain" }));

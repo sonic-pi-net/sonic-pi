@@ -7,14 +7,15 @@
 // keyboard-shortcuts .ini read and written. No DOM here: main.js dispatches
 // what a key press matches, shortcuts-ui.js is the editor.
 import { base as baseKeys, shift as shiftKeys } from "w3c-keyname";
-import { SHORTCUT_DEFS, SOURCE } from "./shortcut-defs.js";
+import { tr } from "./i18n.js";
+import { SHORTCUT_DEFS, SHORTCUT_GROUPS, SOURCE } from "./shortcut-defs.js";
 
 export { SOURCE };
 
 // The web build's own commands, in native's shape, on keys no keymap uses.
 const WEB_DEFS = [
-  { id: "FlightMark", desc: "Mark this moment in the flight recorder (I heard that)", group: "Web", mac: "ShiftMeta+h", win: "ShiftMeta+h", emacs: "ShiftMeta+h", secondary: { mac: [], other: [] } },
-  { id: "FlightSave", desc: "Save a flight report", group: "Web", mac: "ShiftMeta+e", win: "ShiftMeta+e", emacs: "ShiftMeta+e", secondary: { mac: [], other: [] } },
+  { id: "FlightMark", desc: tr("Mark this moment in the flight recorder (I heard that)"), group: "Web", mac: "ShiftMeta+h", win: "ShiftMeta+h", emacs: "ShiftMeta+h", secondary: { mac: [], other: [] } },
+  { id: "FlightSave", desc: tr("Save a flight report"), group: "Web", mac: "ShiftMeta+e", win: "ShiftMeta+e", emacs: "ShiftMeta+e", secondary: { mac: [], other: [] } },
 ];
 // Secondary keys the web adds to native's: Cmd/Ctrl+Enter,
 // Cmd/Ctrl+. and Cmd/Ctrl+/ for Run, Stop and Comment. Like native's, a
@@ -46,8 +47,10 @@ export const DEFS = [...SHORTCUT_DEFS, ...WEB_DEFS].map((d) => ({
 }));
 export const DEF = new Map(DEFS.map((d) => [d.id, d]));
 export const GROUPS = [...new Set(DEFS.map((d) => d.group))];
-export const PRESETS = [["mac", "Mac"], ["win", "Windows | Linux"], ["emacs", "Emacs Live"]];
-export const MODES = [...PRESETS, ["custom", "Custom"]];
+/** A group's name as shown: `group` itself is what the page tells it by, the same in every language. */
+export const groupName = (group) => SHORTCUT_GROUPS[group] ?? { Web: tr("Web") }[group] ?? group;
+export const PRESETS = [["mac", tr("Mac")], ["win", tr("Windows | Linux")], ["emacs", tr("Emacs Live")]];
+export const MODES = [...PRESETS, ["custom", tr("Custom")]];
 const PRESET_IDS = new Set(PRESETS.map(([id]) => id));
 const MODE_IDS = new Set(MODES.map(([id]) => id));
 

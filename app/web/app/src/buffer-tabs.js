@@ -5,10 +5,11 @@
 // a tap does what the mode picker above them says: run (switch and run, layering, as Run does), show (switch only),
 // exec (switch, stop what the buffers are playing, and run: the drum pad's replace). JAM steps through its layouts:
 // off, a row of pads, a grid of big ones in two rows (style.css). A set of another size has its pads made again.
+import { tr, trc } from "./i18n.js";
 import { icon } from "./icons.js";
 
 export const JAM_LAYOUTS = ["off", "row", "grid"];
-const JAM_MODES = [["run", "run", "Tapping a pad will play its buffer on top of whatever is already playing"], ["show", "show", "Tapping a pad will just switch to its buffer"], ["exec", "exec", "Tapping a pad will stop the other buffers and play just this one"]];
+const JAM_MODES = [["run", trc("what tapping a pad does", "run"), tr("Tapping a pad will play its buffer on top of whatever is already playing")], ["show", trc("what tapping a pad does", "show"), tr("Tapping a pad will just switch to its buffer")], ["exec", trc("what tapping a pad does", "exec"), tr("Tapping a pad will stop the other buffers and play just this one")]];
 
 /**
  * root: the element the tabs are drawn in; workspace; title(i): a pad's title (its shortcut with it); onPick(i): a pad
@@ -26,7 +27,7 @@ export function createBufferTabs({ root, workspace, title, onPick, store, transp
   // made once: the row, and in it the chip's slot, the modes, and JAM; the pads made again whenever the size changes
   const modes = el("div", "jam-modes");
   modes.setAttribute("role", "radiogroup");
-  modes.setAttribute("aria-label", "What tapping a pad will do");
+  modes.setAttribute("aria-label", tr("What tapping a pad will do"));
   for (const [id, label, tip] of JAM_MODES) {
     const b = el("button", "jam-mode", label);
     b.type = "button"; b.dataset.mode = id; b.title = tip; b.setAttribute("role", "radio");
@@ -35,7 +36,7 @@ export function createBufferTabs({ root, workspace, title, onPick, store, transp
   }
   const row = el("div", "buffer-tabs-row"), slot = el("span", "set-slot"), list = el("div", "buffer-tabs-list"), metro = el("span", "metro-slot");
   list.setAttribute("role", "tablist");
-  list.setAttribute("aria-label", "Buffers");
+  list.setAttribute("aria-label", tr("Buffers"));
   const toggle = el("button", "jam-toggle");
   toggle.type = "button";
   toggle.addEventListener("click", () => { jam.layout = JAM_LAYOUTS[(JAM_LAYOUTS.indexOf(jam.layout) + 1) % JAM_LAYOUTS.length]; store.set("sp-jam", jam.layout); paint(); });
@@ -44,7 +45,7 @@ export function createBufferTabs({ root, workspace, title, onPick, store, transp
   // place of a narrow page's toggle for the metronome, drive and volume (main.js metroToggle)
   row.append(slot, modes, list, toggle, metro);
   root.replaceChildren(row);
-  root.setAttribute("aria-label", "Buffers");
+  root.setAttribute("aria-label", tr("Buffers"));
 
   let made = 0;
   function makePads(n) {
@@ -66,7 +67,7 @@ export function createBufferTabs({ root, workspace, title, onPick, store, transp
       b.dataset.idx = i;
       b.title = title(i);
       b.setAttribute("role", "tab");
-      b.setAttribute("aria-label", `Buffer ${i}`);
+      b.setAttribute("aria-label", tr("Buffer %1", i));
       b.dataset.tipTitle = "";   // its number is no heading for "Code buffer N": the tip is the one line, as native's tab's
       // a pad: with jam on it fires as the finger lands (a drum pad's feel); otherwise on the lift, unless it was a drag
       let x0 = 0, y0 = 0, dragged = false, firedOnDown = false;
@@ -89,9 +90,10 @@ export function createBufferTabs({ root, workspace, title, onPick, store, transp
     root.classList.toggle("jam-grid", jam.layout === "grid");
     toggle.classList.toggle("on", jam.on);
     toggle.setAttribute("aria-pressed", String(jam.on));
-    toggle.innerHTML = jam.layout === "grid" ? `JAM ${icon("layout-grid", "jam-grid-glyph")}` : "JAM";
-    toggle.title = { off: "Jam mode: the buffer pads will play the moment you tap them", row: "Jam mode is on, a row of pads: tap for big pads", grid: "Jam mode is on, big pads: tap to turn jam off" }[jam.layout];
-    toggle.setAttribute("aria-label", { off: "Jam mode off", row: "Jam mode on, a row of pads", grid: "Jam mode on, big pads" }[jam.layout]);
+    toggle.textContent = tr("JAM");
+    if (jam.layout === "grid") toggle.insertAdjacentHTML("beforeend", ` ${icon("layout-grid", "jam-grid-glyph")}`);
+    toggle.title = { off: tr("Jam mode: the buffer pads will play the moment you tap them"), row: tr("Jam mode is on, a row of pads: tap for big pads"), grid: tr("Jam mode is on, big pads: tap to turn jam off") }[jam.layout];
+    toggle.setAttribute("aria-label", { off: tr("Jam mode off"), row: tr("Jam mode on, a row of pads"), grid: tr("Jam mode on, big pads") }[jam.layout]);
     for (const b of modes.children) { const on = b.dataset.mode === jam.mode; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); }
     const active = workspace.active;
     for (const b of list.querySelectorAll(".buffer-tab")) {
@@ -106,8 +108,8 @@ export function createBufferTabs({ root, workspace, title, onPick, store, transp
     for (const light of list.querySelectorAll(".buffer-arm")) {
       const i = Number(light.dataset.idx), on = transport.has(i);
       light.setAttribute("aria-pressed", String(on));
-      light.setAttribute("aria-label", `Sync buffer ${i}'s start and stop to the DAW`);   // on or off is the button's pressed state
-      light.title = "Start and stop this buffer with the DAW";
+      light.setAttribute("aria-label", tr("Sync buffer %1's start and stop to the DAW", i));   // on or off is the button's pressed state
+      light.title = tr("Start and stop this buffer with the DAW");
     }
   }
   workspace.subscribe(paint);

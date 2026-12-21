@@ -74,6 +74,9 @@ ruby scripts/gen-synth-data.rb               # the synths, their opts and their 
 ruby scripts/gen-editor-data.rb              # what the editor knows: completions, reference, cards
 node scripts/gen-example-specs.mjs           # the app's examples as specs
 node scripts/gen-shortcuts.mjs               # the keyboard shortcuts, read from the GUI's source
+node scripts/gen-pot.mjs --update            # after an edit to the app's words: the texts to translate
+node scripts/import-ts.mjs                   # v5's translations of the texts the app shares with it
+node scripts/find-unmarked.mjs <url>         # texts on the page nobody marked for translation
 ```
 
 ## What is where
@@ -82,6 +85,10 @@ node scripts/gen-shortcuts.mjs               # the keyboard shortcuts, read from
   piano roll, shortcuts.
 * `runtime/` — the runtime's Ruby, the C that hosts it, and the generated
   data it needs. `runtime/bin/` has the harnesses.
+* `lang/` — the app's words to translate (`sonic-pi.pot`) and each language's
+  translation of them. `app/src/i18n.js` says how a text is marked: `tr("…")`
+  in a module, `data-i18n` on the page. `scripts/build-lang.mjs` makes the
+  files the page loads.
 * `specs/` — a program each, with the server's recording beside it.
   `specs/README.md` has the format.
 * `oracle/harness/oracle.rb` — runs the server against a recording studio

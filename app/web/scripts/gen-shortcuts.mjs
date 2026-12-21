@@ -80,11 +80,17 @@ fs.writeFileSync(OUT, `// SPDX-License-Identifier: AGPL-3.0-or-later
 // (MainWindow::shortcutDefs): regenerate rather than edit. Each row is one
 // command: its id, description and menu group, its key in each of native's
 // keymaps in native's notation (mac, win, emacs), the QAction it drives, and
-// its undocumented secondary keys on a Mac and elsewhere.
+// its undocumented secondary keys on a Mac and elsewhere. Descriptions and group
+// names are marked for translation: native has them in its own translations.
+import { tr } from "./i18n.js";
+
 export const SOURCE = ${JSON.stringify(source)};
 
 export const SHORTCUT_DEFS = [
-${[...rows.values()].map((r) => `  ${JSON.stringify(r)},`).join("\n")}
+${[...rows.values()].map((r) => `  ${JSON.stringify(r).replace(`"desc":${JSON.stringify(r.desc)}`, `"desc":tr(${JSON.stringify(r.desc)})`)},`).join("\n")}
 ];
+
+// each menu group's name as shown
+export const SHORTCUT_GROUPS = { ${[...new Set([...rows.values()].map((r) => r.group))].map((g) => `${JSON.stringify(g)}: tr(${JSON.stringify(g)})`).join(", ")} };
 `);
 console.log(`wrote ${path.relative(ROOT, OUT)}: ${rows.size} shortcuts from ${source.sonic_pi ?? SP}`);

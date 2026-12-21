@@ -16,6 +16,7 @@
 // The web's code has one size for every buffer, where native's buffers each
 // have a zoom: a set's zooms are carried through as they came (workspace.js
 // keeps them with the set), so a set passed through the web keeps them.
+import { tr } from "./i18n.js";
 
 export const MAX_BUFFERS = 10;
 export const VERSION = 1;
@@ -79,7 +80,7 @@ export function deserialise(text) {
       const h = HEADER_ANY.exec(line);
       if (h) {
         if (parseInt(h[1], 10) > VERSION) {
-          load.error = `it was made by a newer version of Sonic Pi (set format v${h[1]}, where this one reads up to v${VERSION}): update Sonic Pi to open it`;
+          load.error = tr("it was made by a newer version of Sonic Pi (set format v%1, where this one reads up to v%2): update Sonic Pi to open it", h[1], VERSION);
           return load;
         }
         found ||= n === 0;
@@ -102,7 +103,7 @@ export function deserialise(text) {
     }
     sections[at].push(line);
   }
-  if (!found) { load.error = "not a Sonic Pi set file"; return load; }
+  if (!found) { load.error = tr("not a Sonic Pi set file"); return load; }
   sections.forEach((s, i) => { if (s?.length) load.buffers[i] = s.join("\n"); });
   load.ok = true;
   return load;

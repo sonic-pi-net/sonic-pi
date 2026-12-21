@@ -5,6 +5,7 @@
 // re-indent and its editing commands, which native's shortcuts run in
 // whichever keymap the player picked (./shortcuts.js; main.js presses them
 // through command()).
+import { tr, trn } from "./i18n.js";
 import { EditorState, Compartment, StateField, StateEffect, RangeSet, ChangeSet, MapMode } from "@codemirror/state";
 import { icon, inner, paths } from "./icons.js";
 import { EditorView, ViewPlugin, layer, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, Decoration, WidgetType, GutterMarker, gutterLineClass } from "@codemirror/view";
@@ -37,22 +38,16 @@ import { loopHeaderLine, scopeLineAfter } from "./loop-scope-place.js";
 
 export const NUM_BUFFERS = 10;   // the most a set can have (workspace.js MAX_BUFFERS); each set its own number
 // the first buffer on a first visit (workspace.js puts it there): notes to hear, change and hear again — short lines,
-// few words, the same on every screen (the toolbar's buttons, not their keys)
-export const STARTER = `# Welcome to Sonic Pi!
-#
-# Press ▶ to run and hear this code.
-#
-# Try changing the notes
-# and press ▶ again.
-#
-# Stuck? Press Δ for help.
-# Have fun!
+// few words, the same on every screen (the toolbar's buttons, not their keys). Its words are comments in the person's
+// language, each line made one here, so no translation can put a word into the code
+const starter = (words) => `${words.split("\n").map((l) => `# ${l}`.trim()).join("\n")}
 
 use_synth :pluck
 play 48
 play 52
 play 72
 `;
+export const STARTER = starter(tr("Welcome to Sonic Pi!\n\nPress ▶ to run and hear this code.\n\nTry changing the notes\nand press ▶ again.\n\nStuck? Press Δ for help.\nHave fun!"));
 const FONT_KEY = "sp-font-size";
 const LOG_KEY = "sp-log-smaller";
 /** The log and the cues are the code's size less this many px, chosen in Preferences, never under `least`. Native's
@@ -60,8 +55,9 @@ const LOG_KEY = "sp-log-smaller";
  *  code size: here the log sits further under the code by default, and can go further (28 November 2026). */
 export const LOG_SMALLER = { initial: 7, max: 12, least: 6 };
 /** Whether a buffer's text is free for code arriving: nothing in it, or the first visit's starter as it came. */
-// (and a starter an earlier version gave, still untouched in a buffer: as free as today's)
-export const FORMER_STARTERS = [`# Welcome to Sonic Pi!
+// (and a starter an earlier version gave, still untouched in a buffer: as free as today's; and today's in English, from
+// before the person chose a language)
+export const FORMER_STARTERS = [starter("Welcome to Sonic Pi!\n\nPress ▶ to run and hear this code.\n\nTry changing the notes\nand press ▶ again.\n\nStuck? Press Δ for help.\nHave fun!"), `# Welcome to Sonic Pi!
 #
 # Press ▶ to run and hear this code.
 #
@@ -455,8 +451,8 @@ class WaitWidget extends WidgetType {
   toDOM() {
     const el = document.createElement("span");
     el.className = "sp-wait";
-    el.title = `${this.who}: waiting on sync ${this.key}`;
-    el.append(document.createElement("i"), document.createTextNode("waiting"));
+    el.title = tr("%1: waiting on sync %2", this.who, this.key);
+    el.append(document.createElement("i"), document.createTextNode(tr("waiting")));
     return el;
   }
   ignoreEvent() { return true; }
@@ -499,7 +495,7 @@ export function loopScopeCanvas(name, slot) {
   const c = document.createElement("canvas");
   c.className = "sp-loop-scope";
   c.dataset.slot = String(slot);
-  c.title = name + "'s scope";
+  c.title = tr("%1's scope", name);
   c.setAttribute("aria-hidden", "true");
   sayHeard(c);   // silent until it hears its loop: a loop that starts quiet never shows a flat line
   return c;
@@ -609,24 +605,25 @@ const blockGuideLayer = layer({
 // Toolbar icons come from icons.js: undo, redo, cut, copy, paste and search, the same six as native's editortoolbar.cpp.
 // inner() adds the solid drawing, shown on hover by style.css .sp-edit-btn.
 
+const COMMAND_OF = { undo: "Undo", redo: "Redo", cut: "Cut", copy: "Copy", paste: "Paste", search: "Find" };   // each button's command in the keymap
 function editToolbar(view) {
   const bar = document.createElement("div");
   bar.className = "sp-edit-toolbar";
   const selected = () => { const { from, to } = view.state.selection.main; return view.state.sliceDoc(from, to); };
   const write = (text) => { try { navigator.clipboard.writeText(text).catch(() => {}); } catch {} };
   const actions = [
-    ["undo", "Undo (Cmd/Ctrl+Z)", () => undo(view)],
-    ["redo", "Redo (Cmd/Ctrl+Shift+Z)", () => redo(view)],
+    ["undo", tr("Undo (Cmd/Ctrl+Z)"), () => undo(view)],
+    ["redo", tr("Redo (Cmd/Ctrl+Shift+Z)"), () => redo(view)],
     null,
-    ["cut", "Cut", () => { const t = selected(); if (!t) return; write(t); view.dispatch({ ...view.state.replaceSelection(""), userEvent: "delete.cut" }); }],
-    ["copy", "Copy", () => { const t = selected(); if (t) write(t); }],
-    ["paste", "Paste", async () => {
+    ["cut", tr("Cut"), () => { const t = selected(); if (!t) return; write(t); view.dispatch({ ...view.state.replaceSelection(""), userEvent: "delete.cut" }); }],
+    ["copy", tr("Copy"), () => { const t = selected(); if (t) write(t); }],
+    ["paste", tr("Paste"), async () => {
       try {
         const t = await navigator.clipboard.readText();
         if (t) view.dispatch({ ...view.state.replaceSelection(t), userEvent: "input.paste", scrollIntoView: true });
       } catch { /* the browser said no: Cmd/Ctrl+V still pastes */ }
     }],
-    ["search", "Find (Cmd/Ctrl+F)", () => openSearchPanel(view)],
+    ["search", tr("Find (Cmd/Ctrl+F)"), () => openSearchPanel(view)],
   ];
   for (const action of actions) {
     if (!action) { bar.appendChild(Object.assign(document.createElement("span"), { className: "sp-edit-gap" })); continue; }
@@ -638,7 +635,7 @@ function editToolbar(view) {
     b.setAttribute("aria-label", title);
     // what titleKeys() puts the shortcut after: the button's words and native's command
     b.dataset.text = title.replace(/ \(.*\)$/, "");
-    b.dataset.command = { undo: "Undo", redo: "Redo", cut: "Cut", copy: "Copy", paste: "Paste", search: "Find" }[id];
+    b.dataset.command = COMMAND_OF[id];
     b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${inner(id)}</svg>`;
     b.addEventListener("mousedown", (e) => e.preventDefault());   // the editor keeps its selection
     b.addEventListener("click", async () => { await run(); if (id !== "search") view.focus(); });
@@ -708,7 +705,7 @@ function findSpeech(state) {
   const sel = state.selection.main;
   let total = 0, current = 0;
   for (let c = q.getCursor(state); !c.next().done;) { total++; if (c.value.from === sel.from && c.value.to === sel.to) current = total; }
-  return current ? `${current} of ${total}` : total ? `${total} matches` : "No results";
+  return current ? tr("%1 of %2", current, total) : total ? trn("%1 match", "%1 matches", total) : tr("No results");
 }
 const sayFind = (view) => announce(findSpeech(view.state), true, Announcement.Navigation);
 const findNextSaid = (view) => { const r = findNext(view); sayFind(view); return r; };
@@ -719,16 +716,16 @@ function findPanel(view) {
   const glass = make("span", "sp-find-icon");
   glass.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${paths("search")}</svg>`;
   const input = make("input", "sp-find-input");
-  Object.assign(input, { type: "text", placeholder: "Find", spellcheck: false, autocomplete: "off" });
-  input.setAttribute("aria-label", "Find");
+  Object.assign(input, { type: "text", placeholder: tr("Find"), spellcheck: false, autocomplete: "off" });
+  input.setAttribute("aria-label", tr("Find"));
   const count = make("span", "sp-find-count");
-  const aa = make("button", "sp-find-aa", "Aa");
+  const aa = make("button", "sp-find-aa", tr("Aa"));
   aa.type = "button";
-  aa.title = "Match case";
+  aa.title = tr("Match case");
   aa.setAttribute("aria-pressed", String(forceCase));
   const prev = make("button", "sp-find-nav"), next = make("button", "sp-find-nav"), close = make("button", "sp-find-close");
   prev.innerHTML = icon("chevron-up"); next.innerHTML = icon("chevron-down"); close.innerHTML = icon("x");   // native's: up for the previous match, down for the next
-  for (const [b, t] of [[prev, "Previous match (Shift+Enter)"], [next, "Next match (Enter)"], [close, "Close find (Escape)"]]) { b.type = "button"; b.title = t; b.setAttribute("aria-label", t); }
+  for (const [b, t] of [[prev, tr("Previous match (Shift+Enter)")], [next, tr("Next match (Enter)")], [close, tr("Close find (Escape)")]]) { b.type = "button"; b.title = t; b.setAttribute("aria-label", t); }
   dom.append(glass, input, count, aa, prev, next, close);
 
   const query = () => new SearchQuery({ search: input.value, caseSensitive: forceCase || /[A-Z]/.test(input.value) });
@@ -748,7 +745,7 @@ function findPanel(view) {
     const { state } = view, sel = state.selection.main;
     let total = 0, current = 0;
     for (let c = q.getCursor(state); !c.next().done;) { total++; if (c.value.from === sel.from && c.value.to === sel.to) current = total; }
-    count.textContent = total ? (current ? `${current}/${total}` : String(total)) : "No results";
+    count.textContent = total ? (current ? `${current}/${total}` : String(total)) : tr("No results");
     count.classList.toggle("none", !total);   // native's no-results state: the count in the accent
   };
   input.addEventListener("input", () => { select(); paintCount(); sayFind(view); });
@@ -965,7 +962,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
   ];
 
   // the editor's name for a screen reader, as native's "Code Editor Buffer 0", and how to leave it (Tab indents here, as in native)
-  const named = (i) => EditorView.contentAttributes.of({ "aria-label": `Code Editor Buffer ${i}`, "aria-description": "Tab indents. F6 moves to the next pane, Shift+F6 to the previous." });
+  const named = (i) => EditorView.contentAttributes.of({ "aria-label": tr("Code Editor Buffer %1", i), "aria-description": tr("Tab indents. F6 moves to the next pane, Shift+F6 to the previous.") });
   const makeState = (doc, i) => EditorState.create({ doc, extensions: [extensions, named(i)] });
   // the editor lives in a shadow root on its mount (./shadow.js): its flashes and scopes, changing as a program
   // plays, are out of sight of a page-wide watcher (an ad blocker's), whose scans of the page otherwise freeze it
@@ -992,7 +989,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
       const moved = i !== shownBuffer;
       shownKey = key; shownBuffer = i;
       hooks.onBuffer?.(i);
-      if (moved) announce(`Buffer ${i}`, false, Announcement.Navigation);
+      if (moved) announce(tr("Buffer %1", i), false, Announcement.Navigation);
       reportCaret(view.state);
       view.focus();
     }

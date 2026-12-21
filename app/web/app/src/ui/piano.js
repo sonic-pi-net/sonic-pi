@@ -3,6 +3,7 @@
 // list's under its rows, and the synth and FX pages' instrument. A key pressed plays; held down, the pointer swept
 // across the keys plays each one it passes, as a glissando does — a finger's as well as a mouse's.
 
+import { tr } from "../i18n.js";
 import { icon } from "../icons.js";
 
 const NOTE_NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
@@ -75,8 +76,8 @@ export const keySize = {
 export function keySizeSwitch() {
   const wrap = el("span", "pg-octave pg-size"), seg = el("span", "seg");
   seg.setAttribute("role", "group");
-  seg.setAttribute("aria-label", "Octaves shown");
-  const choices = [[false, "keys-few", "One octave, wider keys"], [true, "keys-many", "Two octaves, narrower keys"]].map(([on, glyph, tip]) => {
+  seg.setAttribute("aria-label", tr("Octaves shown"));
+  const choices = [[false, "keys-few", tr("One octave, wider keys")], [true, "keys-many", tr("Two octaves, narrower keys")]].map(([on, glyph, tip]) => {
     const b = el("button");
     b.innerHTML = icon(glyph, "");
     b.type = "button";

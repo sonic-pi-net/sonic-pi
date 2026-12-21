@@ -3,6 +3,7 @@
 // as the page scrolls, behind a chip that drops it open over the page; an item picked, or a tap elsewhere,
 // folds it away. On a wide screen the strip is the list's column and the chip is not shown. The site pages,
 // the tutorial and the app's docs pane fold alike, from here and shared.css.
+import { tr } from "./i18n.js";
 import { visiblePage } from "./visible.js";
 
 const el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
@@ -38,7 +39,7 @@ function wire(bar) {
       if (!closer) {
         closer = el("button", "ic-sheet-close");
         closer.type = "button";
-        closer.setAttribute("aria-label", "Close");
+        closer.setAttribute("aria-label", tr("Close"));
         closer.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>';
         closer.addEventListener("click", (e) => { e.stopPropagation(); set(false); });
       }

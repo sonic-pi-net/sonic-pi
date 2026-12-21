@@ -8,6 +8,7 @@
 //
 //   const flip = createFlip(track, { levels: [{ title, keys }], card: (key) => el, onChange: (key) => … });
 //   track.before(flip.el);   flip.go(key);   flip.on → whether it flips now
+import { tr, trn } from "../i18n.js";
 import { createPageBar } from "./pagebar.js";
 
 /**
@@ -26,10 +27,10 @@ export function createFlip(track, { levels, card, title, onChange = null, onJump
   // from the start, the first card at the front: the rest far (paint, below) before the page first lays them out
   keys.forEach((k, j) => card(k)?.classList.toggle("flip-far", j > 2));
 
-  const pb = createPageBar({ onPrev: () => step(-1), onNext: () => step(1), onJump, onGroup: (i) => go(levels[i].keys[0]), label: "All examples" });
+  const pb = createPageBar({ onPrev: () => step(-1), onNext: () => step(1), onJump, onGroup: (i) => go(levels[i].keys[0]), label: tr("All examples") });
   const bar = pb.el;
   bar.classList.add("flip-bar");
-  pb.groups(levels.map((l) => ({ title: `${l.title}: ${l.keys.length} examples`, n: l.keys.length })), (k) => go(keys[k]));
+  pb.groups(levels.map((l) => ({ title: trn("%2: %1 example", "%2: %1 examples", l.keys.length, l.title), n: l.keys.length })), (k) => go(keys[k]));
 
   const on = () => track.scrollHeight > track.clientHeight + 1 && getComputedStyle(track).overflowY !== "visible";
   // where a card stands against the column's top, as drawn: under a zoom (the pages' on a wide screen) the layout's

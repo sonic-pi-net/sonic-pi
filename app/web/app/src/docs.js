@@ -4,6 +4,7 @@
 // pages: a faceplate of dials for the numeric opts, grouped as native groups
 // them, the program those settings make, play and stop, and a QWERTY piano
 // (a w s e d f t g y h u j k o l p, z and x for octaves, Space for the demo).
+import { tr, trn } from "./i18n.js";
 import { renderCode } from "./highlight.js";
 import { icon, icon as glyph } from "./icons.js";
 import { createSubmenu } from "./ui/submenu.js";
@@ -18,8 +19,8 @@ import { envelopeView, levelAt } from "./ui/envelope.js";
 
 // native's, but the examples and the tutorial: they are pages of the site (its Examples tab, its tutorial's book)
 const SECTIONS = [
-  ["synths", "Synths"],
-  ["fx", "FX"], ["samples", "Samples"], ["lang", "Lang"],
+  ["synths", tr("Synths")],
+  ["fx", "FX"], ["samples", tr("Samples")], ["lang", tr("Lang")],
 ];
 const PLACE_KEY = "sp-docs-place";
 const store = {
@@ -52,6 +53,7 @@ export const displayName = (p) => (/[a-z][A-Z]/.test(p.title) ? titleCase(p.key)
 // ── Dials ─────────────────────────────────────────────────────────────────
 
 const GROUPS = ["PITCH", "ENVELOPE", "FILTER", "MOD", "CHARACTER", "OUT"];
+const GROUP_NAMES = { PITCH: tr("PITCH"), ENVELOPE: tr("ENVELOPE"), FILTER: tr("FILTER"), MOD: tr("MOD"), CHARACTER: tr("CHARACTER"), OUT: tr("OUT") };   // as shown
 // an FX's Out module (createInstrument UNIVERSAL): the opts taken out of their group and shown beside Play and Stop
 const UNIVERSAL_FX = ["mix", "note", "amp"];
 // a synth's metadata may say which module an opt sits in (its opt's "group"); else its name does
@@ -88,13 +90,13 @@ function ranged(o, opts) {
 // `play` is the same sound at a note of the player's own: a key on the FX's piano plays what the card is already
 // putting through it, rather than some other synth. A sample has no note to play, so those fall back to a synth.
 const FX_INPUTS = [
-  { key: "drums", label: "Drums", code: "sample :loop_amen, beat_stretch: 2", sleep: 2 },
-  { key: "pluck", label: "Pluck", code: "synth :pluck, note: :e4", sleep: 1, play: (n) => `synth :pluck, note: ${n}` },
-  { key: "pad", label: "Pad", code: "synth :dsaw, note: :e2, sustain: 4", sleep: 4, play: (n) => `synth :dsaw, note: ${n}, sustain: 2` },
+  { key: "drums", label: tr("Drums"), code: "sample :loop_amen, beat_stretch: 2", sleep: 2 },
+  { key: "pluck", label: tr("Pluck"), code: "synth :pluck, note: :e4", sleep: 1, play: (n) => `synth :pluck, note: ${n}` },
+  { key: "pad", label: tr("Pad"), code: "synth :dsaw, note: :e2, sustain: 4", sleep: 4, play: (n) => `synth :dsaw, note: ${n}, sustain: 2` },
   // the FX that work on pitch want what native's autotuner asks for: one clean voice, and one a little out of tune —
   // four tenths of a semitone sharp, sour on its own, pulled into tune by the FX (its switch off and on is the two)
-  { key: "tone", label: "Sour tone", code: "synth :saw, note: 60.4, sustain: 4", sleep: 4, kinds: ["pitch"], play: (n) => `synth :saw, note: ${n}, sustain: 2` },
-  { key: "voice", label: "Voice", code: "sample :ambi_choir", sleep: 4 },
+  { key: "tone", label: tr("Sour tone"), code: "synth :saw, note: 60.4, sustain: 4", sleep: 4, kinds: ["pitch"], play: (n) => `synth :saw, note: ${n}, sustain: 2` },
+  { key: "voice", label: tr("Voice"), code: "sample :ambi_choir", sleep: 4 },
 ];
 const FX_KINDS = {
   space: ["reverb", "gverb", "echo", "ping_pong"],
@@ -113,9 +115,9 @@ const isCodeLine = (e) => e.tagName === "P" && e.children.length === 1 && e.firs
 function optTip(opt) {
   const first = (opt.doc ?? "").trim().match(/^.*?[.!?](?=\s|$)/s)?.[0] ?? (opt.doc ?? "").trim();
   const d = opt.default;
-  const def = typeof d === "string" && d.startsWith(":") ? `same as ${d.slice(1)}` : String(d ?? "");
+  const def = typeof d === "string" && d.startsWith(":") ? tr("same as %1", d.slice(1)) : String(d ?? "");
   const said = first && !/[.!?]$/.test(first) ? `${first}.` : first;   // a doc that forgets its full stop
-  return def ? `${said} Default: ${def}` : said;
+  return def ? tr("%1 Default: %2", said, def) : said;
 }
 
 // a panel's label for an opt, as a console abbreviates: attack_level → ATK LVL, max_delay_time → MAX DLY TIME. The
@@ -147,7 +149,7 @@ export function dial(opt, onChange, { off = null, detail = true } = {}) {
 
   const root = el("div", "dial");
   root.tabIndex = 0;
-  root.title = follows ? `${optTip(opt)}\nFollows ${follows} until you change it. Double-click to follow again.` : optTip(opt);
+  root.title = follows ? tr("%1\nFollows %2 until you change it. Double-click to follow again.", optTip(opt), follows) : optTip(opt);
   if (detail) root.dataset.tipLink = `#opt-${opt.name}`;   // its tip goes on to the opt's detail below (tooltip.js)
   root.dataset.tipTitle = opt.name;   // and leads with its name, large: the panel's label is a small one
   // a slider to a screen reader: the opt's name, its range and its value
@@ -189,9 +191,9 @@ export function dial(opt, onChange, { off = null, detail = true } = {}) {
     const a = (angle * Math.PI) / 180;
     pointer.setAttribute("cx", 24 + 18 * Math.cos(a));
     pointer.setAttribute("cy", 24 + 18 * Math.sin(a));
-    val.textContent = isOff() ? "off" : dialText(value, step);
+    val.textContent = isOff() ? tr("off") : dialText(value, step);
     root.setAttribute("aria-valuenow", String(value));
-    root.setAttribute("aria-valuetext", isOff() ? "off" : paired ? `${dialText(value, step)}, tracking ${follows}` : dialText(value, step));
+    root.setAttribute("aria-valuetext", isOff() ? tr("off") : paired ? tr("%1, tracking %2", dialText(value, step), follows) : dialText(value, step));
     root.classList.toggle("changed", changedNow());
     root.classList.toggle("off", isOff());
     root.classList.toggle("paired", paired);
@@ -252,8 +254,8 @@ function switchedDial(opt, onChange) {
   const sw = el("button", "switch pg-toggle dial-switch");
   sw.type = "button";
   sw.setAttribute("role", "switch");
-  sw.setAttribute("aria-label", `${opt.name} on`);
-  sw.title = `${opt.name}: on or off. Default: off`;
+  sw.setAttribute("aria-label", tr("%1 on", opt.name));
+  sw.title = tr("%1: on or off. Default: off", opt.name);
   sw.appendChild(el("span", "track")).setAttribute("aria-hidden", "true");
   const root = el("div", "dial-switched");
   root.append(knob.root, sw);
@@ -496,7 +498,7 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
     if (g === "ENVELOPE") envelopeBox = box;
     if (g === "PITCH") pitchBox = box;
     if (g === "OUT" && !isFx) outBox = box;
-    const name = g === "OUT" && isFx ? "LEVELS" : g;   // in and out and how much of each: one module, not an Out beside an Out
+    const name = g === "OUT" && isFx ? tr("LEVELS") : GROUP_NAMES[g];   // in and out and how much of each: one module, not an Out beside an Out
     box.appendChild(el(`h${Math.min(6, heading + 1)}`, "pg-group-name", name));
     const row = opts.length ? el("div", "pg-dials") : null, made = [];
     if (row) {
@@ -541,13 +543,13 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
   // a dial turned in one view is the same dial in the other.
   const basicLine = el("div", "pg-basic");
   const coreRegion = el("div", "pg-region pg-region-core"), spareRegion = el("div", "pg-region pg-region-spare");
-  coreRegion.setAttribute("role", "group"); coreRegion.setAttribute("aria-label", "The basics");
-  coreRegion.appendChild(el("span", "pg-module-name", isFx ? "Mix" : "Env"));   // a synth's core is its envelope; an FX's is how much of it is heard
-  spareRegion.setAttribute("role", "group"); spareRegion.setAttribute("aria-label", `${isFx ? "The FX's" : "The synth's"} own`);
+  coreRegion.setAttribute("role", "group"); coreRegion.setAttribute("aria-label", tr("The basics"));
+  coreRegion.appendChild(el("span", "pg-module-name", isFx ? tr("Mix") : tr("Env")));   // a synth's core is its envelope; an FX's is how much of it is heard
+  spareRegion.setAttribute("role", "group"); spareRegion.setAttribute("aria-label", isFx ? tr("The FX's own") : tr("The synth's own"));
   // named for its role, as the other modules are (Env, Out, In): the synth's own dials. The synth's name is the card's
   // title; on the module it was one word too many, and a long one (SC-808 Closed Hi-Hat) either wrapped over the
   // dials or, kept to a line, made the module a wide empty box
-  spareRegion.appendChild(el("span", "pg-module-name", isFx ? "FX" : "Synth"));
+  spareRegion.appendChild(el("span", "pg-module-name", isFx ? "FX" : tr("Synth")));
   basicLine.append(coreRegion, spareRegion);
   // note, amp and pan: every synth's, so every synth has them in the same place — beside Play and Stop, over the keys,
   // in Basic and All alike; the panel above is what differs from synth to synth. An FX's Out is the same idea: how
@@ -555,8 +557,8 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
   const UNIVERSAL = isFx ? UNIVERSAL_FX.filter((n) => n !== "note" || PITCH_FX.has(p.key)) : ["note", "amp", "pan"];
   const universal = el("div", "pg-universal");
   universal.setAttribute("role", "group");
-  universal.setAttribute("aria-label", isFx ? "Mix and amp" : "Note, amp and pan");
-  universal.appendChild(el("span", "pg-module-name", "Out"));
+  universal.setAttribute("aria-label", isFx ? tr("Mix and amp") : tr("Note, amp and pan"));
+  universal.appendChild(el("span", "pg-module-name", tr("Out")));
   // a dial's home is the module it was built in, taken before the universal three are moved out of theirs: an FX
   // shows them in its Levels module in All, and beside Play and Stop in Basic, so they go home and back
   const homes = new Map(dials.map((d) => [d, { row: d.root.parentNode }]));
@@ -644,7 +646,7 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
   // Stop its transport, on press as the keys are
   const card = createCard({
     title: name, key: `instrument/${p.key}`, code: programFor(null), actions: insert ? ["reset", "copy", "insert"] : ["reset", "copy"], still: true, onPress: true, level: heading,
-    tips: { reset: "Reset all controls to their defaults" },   // native's instrument page: the dials go back, not code that was written
+    tips: { reset: tr("Reset all controls to their defaults") },   // native's instrument page: the dials go back, not code that was written
     // the synth's one-sentence summary (its metadata's), else its description's first sentence — but not on its own
     // docs page, where its full description is the next thing under the card and the summary only says it again
     blurb: place === "docs" ? "" : (p.summary || firstSentence(p.doc_html)),
@@ -719,17 +721,17 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
     }
     pianoBox.textContent = "";
     pianoBox.appendChild(piano({ from: base, to: base + octaves * 12, labels, onKey: playKey, keyWidth: W, keyHeight: INSTRUMENT_KEY_HEIGHT }));
-    pianoBox.title = `From C${base / 12 - 1}`;
+    pianoBox.title = tr("From C%1", base / 12 - 1);
   };
   if (fit) new ResizeObserver(() => { if (pianoBox.clientWidth && Math.abs(pianoBox.clientWidth - drawnFor) > 4) drawPiano(); }).observe(pianoBox);
   if (fit) keySize.follow(pianoBox, drawPiano);   // redraw when the keyboard size switch changes
   const shiftOctave = (by) => { base = Math.min(96, Math.max(24, base + by)); drawPiano(); };
   const down = button("zoom-btn", "", () => shiftOctave(-12));   // the app's − and + (the panes' zoom buttons), Tabler's circles
   down.innerHTML = glyph("circle-minus", "");
-  down.title = "Octave down (z)"; down.setAttribute("aria-label", "Octave down");
+  down.title = tr("Octave down (z)"); down.setAttribute("aria-label", tr("Octave down"));
   const up = button("zoom-btn", "", () => shiftOctave(12));
   up.innerHTML = glyph("circle-plus", "");
-  up.title = "Octave up (x)"; up.setAttribute("aria-label", "Octave up");
+  up.title = tr("Octave up (x)"); up.setAttribute("aria-label", tr("Octave up"));
   const withKey = (b, key) => { const w = el("span", "pg-octave"); w.append(b, el("kbd", "", key)); return w; };   // each octave button with its key under it
   keysWrap.append(pianoBox);   // the keys have the whole width: the octave buttons are over them
   // over the keys: Play and Stop and the octave buttons on the left, the universal three on the right
@@ -746,11 +748,11 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
   const inputBox = el("div", "pg-region pg-region-in");
   if (isFx) {
     inputBox.setAttribute("role", "group");
-    inputBox.setAttribute("aria-label", "What goes into the FX");
-    inputBox.appendChild(el("span", "pg-module-name", "In"));
+    inputBox.setAttribute("aria-label", tr("What goes into the FX"));
+    inputBox.appendChild(el("span", "pg-module-name", tr("In")));
     const row = el("div", "seg pg-inputs");
     row.setAttribute("role", "radiogroup");
-    row.setAttribute("aria-label", "What goes into the FX");
+    row.setAttribute("aria-label", tr("What goes into the FX"));
     const chips = FX_INPUTS.filter((src) => !src.kinds || src.kinds.includes(fxKind(p.key))).map((src) => {
       const chip = button("", src.label, () => {
         if (input === src.key) return;
@@ -765,7 +767,7 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
     });
     const fxSwitch = button("switch pg-fx-on on", null, () => { fxOn = !fxOn; paintInput(); update(); if (demo.job != null) { demo.onStop?.(); setTimeout(() => demo.onRun?.(), 320); } });
     fxSwitch.setAttribute("role", "switch");
-    fxSwitch.title = `Turn ${p.title} on or off to hear what it does`;
+    fxSwitch.title = tr("Turn %1 on or off to hear what it does", p.title);
     fxSwitch.append(el("span", "track"), el("span", "", "FX"));
     fxSwitch.firstChild.setAttribute("aria-hidden", "true");
     var paintInput = () => {
@@ -853,7 +855,7 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
   // they do not fit. Pan is the full set's. All puts every opt back where the full set has it.
   const pitch = el("div", "pg-region pg-region-pitch");
   pitch.setAttribute("role", "group");
-  pitch.appendChild(el("span", "pg-module-name", "Pitch"));
+  pitch.appendChild(el("span", "pg-module-name", tr("Pitch")));
   // On a phone Basic is the same on every card, a synth's and an FX's: one row of knobs, its own and then Out's, and the
   // bar over the keys (octaveBar): − over the low end, the keyboard size switch, + over the high. So a synth has no
   // Pitch module there: its note is in Out.
@@ -861,7 +863,7 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
   // at the start of the Pitch module, left of Note, or in the rack for a synth with no note opt (the noises). arrange()
   // puts whichever module holds it first in the last row.
   const keySide = el("div", "pg-key-side");
-  keySide.setAttribute("role", "group"); keySide.setAttribute("aria-label", "Keyboard size and octave");
+  keySide.setAttribute("role", "group"); keySide.setAttribute("aria-label", tr("Keyboard size and octave"));
   // The Pitch module is the same in Basic and in All (the maximised card), in the same place. The Out module next to it
   // holds release and amp in Basic, and amp and pan in All, where release goes back to the Envelope module.
   let pitchOn = "", pitchAt = "";   // pitchOn: "basic", "all" or "" (no Pitch module: an FX, a synth with no note opt, or Basic on a phone); pitchAt: the layout pitchMode last applied
@@ -893,21 +895,21 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
       pitch.remove();
       universal.append(...CORE.map(byName).filter(Boolean).map((d) => d.root));
       byName("pan")?.root.remove();   // pan shows in All only
-      universal.setAttribute("aria-label", byName("note") ? "Note, release and amp" : "Release and amp");
+      universal.setAttribute("aria-label", byName("note") ? tr("Note, release and amp") : tr("Release and amp"));
     } else if (on) {
       if (!phoneSynth) { octaves.remove(); octaveBar.remove(); pitch.append(downKey, upKey, ...size); }
-      pitch.setAttribute("aria-label", phoneSynth ? "Pitch" : "Octave and note");
+      pitch.setAttribute("aria-label", phoneSynth ? tr("Pitch") : tr("Octave and note"));
       pitch.append(...[byName("note")].filter(Boolean).map((d) => d.root));
       const out = showBasic ? ["release", "amp"] : ["amp", "pan"];
       universal.append(...out.map(byName).filter(Boolean).map((d) => d.root));
       if (showBasic) byName("pan")?.root.remove();   // pan shows in All only
       else { const rel = byName("release"); if (rel) homeAgain(rel); }   // back in the Envelope module, after sustain
-      universal.setAttribute("aria-label", showBasic ? "Release and amp" : "Amp and pan");
+      universal.setAttribute("aria-label", showBasic ? tr("Release and amp") : tr("Amp and pan"));
     } else {
       pitch.remove();
       if (!phoneSynth) octaves.append(downKey, upKey, ...size);
       universal.append(...UNIVERSAL.map(byName).filter(Boolean).map((d) => d.root));   // back in Out, in its order
-      universal.setAttribute("aria-label", "Note, amp and pan");
+      universal.setAttribute("aria-label", tr("Note, amp and pan"));
       const rel = byName("release");
       if (rel) (showBasic && basicNames.has("release") ? coreRegion : homes.get(rel).row).appendChild(rel.root);
     }
@@ -1091,7 +1093,7 @@ export function createDocs(root, ref, hooks) {
   // "web" for what the web build never has, "runtime" for what the runtime lacks yet
   const supportOf = (key) => (ref.support?.notOnWeb.includes(key) ? "web" : ref.support?.missing.includes(key) ? "runtime" : null);
   // what the web build says of a function it does not have: never (a browser cannot), or not yet, and why
-  const webNote = (key) => { const w = ref.support?.why?.[key]; return w ? `${w.kind === "never" ? "Never on the web" : "Not on the web yet"}: ${w.reason}.` : "Not in the web build."; };
+  const webNote = (key) => { const w = ref.support?.why?.[key]; return w ? (w.kind === "never" ? tr("Never on the web: %1.", w.reason) : tr("Not on the web yet: %1.", w.reason)) : tr("Not in the web build."); };
   const playingJobs = new Map(); // job → reset the button
   let keyHandler = null;
 
@@ -1102,7 +1104,7 @@ export function createDocs(root, ref, hooks) {
   head.append(tabs);
   const body = el("div", "docs-body");
   // native's list column: its filter on top, then the section's pages (ui/submenu.js)
-  const menu = createSubmenu({ label: "Contents", filter: "Filter…", sheet: true, onPick: (key) => open(place.section, key), onFilter: (n) => announce(`${n} topics`, false, Announcement.Navigation) });   // native's count as the filter is typed
+  const menu = createSubmenu({ label: tr("Contents"), filter: tr("Filter…"), sheet: true, onPick: (key) => open(place.section, key), onFilter: (n) => announce(trn("%1 topic", "%1 topics", n), false, Announcement.Navigation) });   // native's count as the filter is typed
   const content = el("div", "docs-content");
   body.append(menu.el, content);
   // the synth or FX picker button in a narrow pane (renderInstrument); the menu's fold event keeps its aria-expanded and .open in step
@@ -1120,7 +1122,7 @@ export function createDocs(root, ref, hooks) {
   function snippet(page, code, { runnable = true } = {}) {
     let h = page.lastElementChild;
     while (h && !/^H[1-4]$/.test(h.tagName)) h = h.previousElementSibling;
-    const section = h?.textContent.trim().replace(/\s+/g, " ") ?? "Example";
+    const section = h?.textContent.trim().replace(/\s+/g, " ") ?? tr("Example");
     const n = (counts.get(section) ?? 0) + 1; counts.set(section, n);
     return deck.add(createCard({ title: n > 1 ? `${section} · ${n}` : section, code, key: `${place.section}/${place.key}/${section}/${n}`, actions: ["edit", "reset", "copy", "insert", "drag"], hooks, playable: runnable })).el;
   }
@@ -1133,7 +1135,7 @@ export function createDocs(root, ref, hooks) {
         // a program's own synths (load_synthdef, their metadata: synth-meta.js) first, under their own heading
         const all = ref[section].pages.map((p) => ({ key: p.key, title: p.user ? p.title : displayName(p), user: !!p.user })).sort((a, b) => a.key.localeCompare(b.key));
         const mine = all.filter((i) => i.user);
-        return mine.length ? [{ group: "Your synths" }, ...mine, { group: "Sonic Pi's" }, ...all.filter((i) => !i.user)] : all;
+        return mine.length ? [{ group: tr("Your synths") }, ...mine, { group: tr("Sonic Pi's") }, ...all.filter((i) => !i.user)] : all;
       }
       case "samples": return ref.samples.groups.map((g) => ({ key: g.title, title: g.title }));
       case "lang": return ref.lang.pages.map((p) => ({ key: p.key, title: p.key, absent: !!supportOf(p.key) }));
@@ -1142,7 +1144,7 @@ export function createDocs(root, ref, hooks) {
   }
 
   function renderList() {
-    menu.set(items(place.section).map((it) => it.group ? { group: it.group } : { key: it.key, title: it.title, sub: !!it.depth, absent: !!it.absent, hint: it.absent ? "Not in the web runtime yet" : null }));
+    menu.set(items(place.section).map((it) => it.group ? { group: it.group } : { key: it.key, title: it.title, sub: !!it.depth, absent: !!it.absent, hint: it.absent ? tr("Not in the web runtime yet") : null }));
     menu.active(place.key);
   }
 
@@ -1150,7 +1152,7 @@ export function createDocs(root, ref, hooks) {
     deck.detach(); counts.clear();   // the page's cards are about to be replaced
     place.section = section;
     [...tabs.children].forEach((b, i) => { const on = SECTIONS[i][0] === section; b.classList.toggle("active", on); b.setAttribute("aria-pressed", String(on)); });
-    if (menu.search) menu.search.placeholder = `Filter ${SECTIONS.find(([id]) => id === section)?.[1] ?? ""}…`;
+    if (menu.search) menu.search.placeholder = tr("Filter %1…", SECTIONS.find(([id]) => id === section)?.[1] ?? "");
     const all = items(section).filter((i) => !i.group);
     const target = key && all.some((i) => i.key === key) ? key : (place.section === section && all.some((i) => i.key === place.key) ? place.key : all[0]?.key);
     await open(section, target);
@@ -1193,13 +1195,13 @@ export function createDocs(root, ref, hooks) {
     if (support) {
       const note = el("p", "doc-unsupported");
       if (support === "web") note.textContent = webNote(p.key);
-      else note.innerHTML = 'Not in the web runtime yet. <a href="specs.html">The spec browser</a> shows what the runtime does.';
+      else note.append(tr("Not in the web runtime yet."), " ", Object.assign(el("a", "", tr("See what the runtime does in the spec browser.")), { href: "specs.html" }));
       page.appendChild(note);
     }
     // the summary leads, when it came in at the end of its line; then how it is called, unless that is only its name again
     const summary = el("p", "doc-summary");
     summary.appendChild(el("span", "", p.summary));
-    if (p.introduced) summary.appendChild(el("span", "doc-meta", `Introduced in v${String(p.introduced).replace(/^v/, "")}`));   // the data says "v4.0" already
+    if (p.introduced) summary.appendChild(el("span", "doc-meta", tr("Introduced in v%1", String(p.introduced).replace(/^v/, ""))));   // the data says "v4.0" already
     page.appendChild(summary);
     if (String(p.usage).trim() !== p.key) {
       const usage = el("div", "doc-usage");
@@ -1208,7 +1210,7 @@ export function createDocs(root, ref, hooks) {
     }
     page.insertAdjacentHTML("beforeend", p.doc_html);
     if (p.examples?.length) {
-      page.appendChild(el("h2", "", "Examples"));
+      page.appendChild(el("h2", "", tr("Examples")));
       for (const ex of p.examples) page.appendChild(snippet(page, ex.code, { runnable: ex.runnable }));
     }
   }
@@ -1241,8 +1243,8 @@ export function createDocs(root, ref, hooks) {
       if (shared.length >= 2) { name.textContent = s.slice(shared.length); name.prepend(el("span", "sample-dim", `:${shared}`)); }
       const insert = button("sp-mini-btn sample-insert", "", () => hooks.insert(`sample :${s}`));
       insert.innerHTML = icon("plus");
-      insert.setAttribute("aria-label", "Insert");
-      insert.title = `Insert sample :${s} into the code`;
+      insert.setAttribute("aria-label", tr("Insert"));
+      insert.title = tr("Insert sample :%1 into the code", s);
       hooks.dragInsert?.(insert, () => ({ code: `sample :${s}` }));
       row.append(play, code, insert);
       // the whole row plays it, a bigger target than its button: all but Insert, and a selection being made in it
@@ -1274,7 +1276,7 @@ export function createDocs(root, ref, hooks) {
       picker.type = "button";
       picker.innerHTML = `<span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>`;
       picker.firstChild.textContent = name;
-      picker.setAttribute("aria-label", `${name}: choose another ${isFx ? "FX" : "synth"}`);
+      picker.setAttribute("aria-label", isFx ? tr("%1: choose another FX", name) : tr("%1: choose another synth", name));
       picker.setAttribute("aria-expanded", "false");
       let wasOpen = false;
       picker.addEventListener("pointerdown", () => { wasOpen = menu.el.classList.contains("open"); });
@@ -1301,14 +1303,14 @@ export function createDocs(root, ref, hooks) {
 
     page.append(doc);   // the dials say each opt and its default (their tooltips); the detail is below
 
-    page.appendChild(el("div", "pg-subhead", "Opts in detail"));
+    page.appendChild(el("div", "pg-subhead", tr("Opts in detail")));
     const grid = el("div", "opt-grid");
     for (const o of p.opts) {
       const card = el("div", "opt-card");
       card.id = `opt-${o.name}`;
       const range = o.options ? o.options.join(", ") : typeof o.min === "number" ? `${o.min} … ${o.max}` : "";
-      card.innerHTML = `<div class="opt-name"><code>${escapeHTML(o.name)}:</code>${o.slidable ? ' <span class="opt-slidable">slidable</span>' : ""}</div>`
-        + `<div class="opt-default">Default: <code>${escapeHTML(o.default ?? "none")}</code>${range ? ` · Range: <code>${escapeHTML(range)}</code>` : ""}</div>`
+      card.innerHTML = `<div class="opt-name"><code>${escapeHTML(o.name)}:</code>${o.slidable ? ` <span class="opt-slidable">${escapeHTML(tr("slidable"))}</span>` : ""}</div>`
+        + `<div class="opt-default">${escapeHTML(tr("Default:"))} <code>${escapeHTML(o.default ?? tr("none"))}</code>${range ? ` · ${escapeHTML(tr("Range:"))} <code>${escapeHTML(range)}</code>` : ""}</div>`
         + `<p>${optDocHTML(o.doc)}</p>`;
       grid.appendChild(card);
     }

@@ -5,6 +5,7 @@
 // while held and fading through its release; a slide bends the bar to its
 // new pitch and a kill cuts it short. Samples get drum-map rows beneath.
 // Keys light as their notes sound, in the colour of the thread playing them.
+import { tr } from "./i18n.js";
 import { css, typeSize } from "./theme.js";
 import { animateWhileShown } from "./ui/shown.js";
 import { perfAdd } from "./perf.js";
@@ -235,7 +236,7 @@ export function createRollModel({ defaults = () => null } = {}) {
         const open = openMidi.get(key);
         if (open) { open.off = r.time; openMidi.delete(key); }
         if (r.path === "/note_on" && (velocity ?? 1) > 0) {
-          const n = { ...who, midi: true, synth: `midi ch ${channel === -1 ? "all" : channel}`, start: r.time, amp: (velocity ?? 127) / 127, segs: [{ at: r.time, note }], off: null };
+          const n = { ...who, midi: true, synth: channel === -1 ? tr("midi ch all") : tr("midi ch %1", channel), start: r.time, amp: (velocity ?? 127) / 127, segs: [{ at: r.time, note }], off: null };
           notes.push(n);
           openMidi.set(key, n);
         }
@@ -340,7 +341,7 @@ export function createPianoRoll(root, hooks) {
   const wrap = el("div", "roll-canvas");
   const canvas = el("canvas");
   canvas.setAttribute("role", "img");
-  canvas.setAttribute("aria-label", "Piano roll: the notes each thread plays, by pitch and time");
+  canvas.setAttribute("aria-label", tr("Piano roll: the notes each thread plays, by pitch and time"));
   const tip = el("div", "roll-tip");
   tip.hidden = true;
   wrap.append(canvas, tip);
@@ -416,7 +417,7 @@ export function createPianoRoll(root, hooks) {
   function renderChips() {
     const now = hooks.now();
     const anchor = model.anchor();
-    info.textContent = anchor ? `${round(anchor.bpm, 1)} bpm · bars counted by ${hooks.label(anchor.thread, anchor.name)}` : "";
+    info.textContent = anchor ? tr("%1 bpm · bars counted by %2", round(anchor.bpm, 1), hooks.label(anchor.thread, anchor.name)) : "";
     const since = now == null ? -Infinity : now - hooks.windowSecs() * 0.8;   // the past the roll shows
     const ids = new Map();
     for (const n of model.notes()) if (model.span(n, now ?? Infinity).end >= since) ids.set(n.thread, n.name);
@@ -427,13 +428,13 @@ export function createPianoRoll(root, hooks) {
     chipsKey = key;
     chips.textContent = "";
     if (!list.length) {
-      chips.appendChild(el("span", "roll-hint", "Each thread that plays gets a colour here: click one to hide it."));
+      chips.appendChild(el("span", "roll-hint", tr("Each thread that plays gets a colour here: click one to hide it.")));
       return;
     }
     for (const t of list) {
       const b = el("button", `roll-chip${t.off ? " off" : ""}`);
       b.type = "button";
-      b.title = t.off ? `Show ${t.label}` : `Hide ${t.label}`;
+      b.title = t.off ? tr("Show %1", t.label) : tr("Hide %1", t.label);
       const dot = el("i");
       dot.style.background = t.colour;
       b.append(dot, el("span", "", t.label));
@@ -466,7 +467,7 @@ export function createPianoRoll(root, hooks) {
     const next = { notes: [], hits: [], rows: [], lit: [], range: [lo, hi], bpm: null };
     if (now == null) {
       ctx.fillStyle = css("faintForeground");
-      ctx.fillText("Press Run: the notes each thread plays will scroll past here.", KEYS_W + 12, 30);
+      ctx.fillText(tr("Press Run: the notes each thread plays will scroll past here."), KEYS_W + 12, 30);
       frame = next;
       return;
     }
@@ -712,7 +713,7 @@ export function createPianoRoll(root, hooks) {
 
     if (!shown.length && !hits.length) {
       ctx.fillStyle = css("faintForeground");
-      ctx.fillText("Notes will scroll past here as the threads play them.", KEYS_W + 12, TOP + 24);
+      ctx.fillText(tr("Notes will scroll past here as the threads play them."), KEYS_W + 12, TOP + 24);
     }
 
     // now

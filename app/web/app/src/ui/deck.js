@@ -12,6 +12,7 @@
 //   const deck = createDeck({ …, kept }, host, where);   // a plugin's: its runs are labelled, for a page made again to take back
 //   deck.add(card);            // and deck.detach() before the cards are replaced: a playing one is adopted back by its key
 //   deck.runs(live); deck.error(r, explain); deck.flashLines(job, lines, joined); deck.setHeld(held); deck.record(r); deck.release(job); deck.owns(job)   // from the session (main.js)
+import { tr } from "../i18n.js";
 const SLOTS = 8;   // scope slots the cards share, below the live loops' (10 up), as native's cards have
 // wrapped() puts a card's code inside with_fx :scope_out, so the card's rings draw only that card's sound. Leading
 // use_real_time and use_debug false lines stay above the with_fx line: the scope_out is created 0.5 s ahead
@@ -98,7 +99,7 @@ export function createDeck(hooks, host = null, where = hooks.where ?? null) {
     card.setBooting(false);
     g.starting--;
     if (job == null) {
-      card.setError(card.el.querySelector(".qs-state").textContent || "The program did not start");
+      card.setError(card.el.querySelector(".qs-state").textContent || tr("The program did not start"));
       if (playing === g && !g.jobs.size) { playing = null; card.setPlaying(false); }
       return;
     }

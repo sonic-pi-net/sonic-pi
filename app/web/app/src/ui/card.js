@@ -16,6 +16,7 @@
 // The line a sound came from flashes, as the editor's do. An error in the program shows in the footer, as the
 // app's error strip. Every colour is the theme's; the sizes take the --qs-code-size and --qs-title-size tokens,
 // so a pane sets its own (style.css, site.css).
+import { tr } from "../i18n.js";
 import { EditorView, keymap, Decoration } from "@codemirror/view";
 import { EditorState, Prec } from "@codemirror/state";
 import { defaultKeymap, history, historyKeymap, indentLess } from "@codemirror/commands";
@@ -39,7 +40,7 @@ import { LOOK_TRAIL, lookLevel, lookFadeIn, lookFadeOut, newLookPatch, fillLookP
 import { carry, carryNothing } from "../drop-preview.js";
 import { TRANSPORT, TRANSPORT_STOP, SIZE_LABELS, MAX_LABELS, sizeOf } from "./card-html.js";
 
-const MAX_TIPS = { max: "Fill the pane with this card.", min: "Put this card back in its place." };
+const MAX_TIPS = { max: tr("Fill the pane with this card."), min: tr("Put this card back in its place.") };
 
 // The classes CodeMirror puts on an editor in a root (its base theme's, the highlighter's): a still block wears
 // them too, so CodeMirror's own rules lay both out alike. Asked once per root, of a throwaway editor, which
@@ -267,8 +268,9 @@ export function createTransport({ onRun = null, onStop = null, onPress = false }
   const left = scope("qs-scope-play"), right = scope("qs-scope-stop");
   const run = el("button", "qs-run");
   run.type = "button";
-  run.title = "Play this card";   // native's CodeCard
-  run.innerHTML = `${TRANSPORT}<span class="sr-only">Play</span>`;
+  run.title = tr("Play this card");   // native's CodeCard
+  run.innerHTML = `${TRANSPORT}<span class="sr-only"></span>`;
+  run.lastChild.textContent = tr("Play");
   // onPress (an instrument's, beside its keys): Play and Stop act as the pointer goes down, as a key does, not when it
   // comes up; a click from the keyboard (Enter, Space) still acts, and the press's own click is not taken twice
   const act = (b, fn) => {
@@ -280,8 +282,9 @@ export function createTransport({ onRun = null, onStop = null, onPress = false }
   left.box.appendChild(run);
   const halt = el("button", "qs-run qs-stop");
   halt.type = "button";
-  halt.title = "Stop this card.";
-  halt.innerHTML = `${TRANSPORT_STOP}<span class="sr-only">Stop</span>`;
+  halt.title = tr("Stop this card.");
+  halt.innerHTML = `${TRANSPORT_STOP}<span class="sr-only"></span>`;
+  halt.lastChild.textContent = tr("Stop");
   halt.disabled = true;
   act(halt, () => onStop?.());
   right.box.appendChild(halt);
@@ -416,12 +419,12 @@ export function createCard(o) {
   head.appendChild(h);
   const buttons = {};
   if (actions.includes("edit")) {
-    buttons.edit = action("edit", "Edit", "Change this card's code. Play it to hear your change.", () => setEditing(!editing));
+    buttons.edit = action("edit", tr("Edit"), tr("Change this card's code. Play it to hear your change."), () => setEditing(!editing));
     buttons.edit.setAttribute("aria-pressed", "false");
   }
-  if (actions.includes("reset")) buttons.reset = action("reset", "Reset", tips.reset ?? "Put this card's code back as it was written.", () => { setCode(original); store.set(storeKey, null); api.onReset?.(); });
+  if (actions.includes("reset")) buttons.reset = action("reset", tr("Reset"), tips.reset ?? tr("Put this card's code back as it was written."), () => { setCode(original); store.set(storeKey, null); api.onReset?.(); });
   if (actions.includes("copy")) {
-    buttons.copy = action("copy", "Copy", "Copy this card's code to the clipboard.", async () => {
+    buttons.copy = action("copy", tr("Copy"), tr("Copy this card's code to the clipboard."), async () => {
       try { await (hooks.copy ? hooks.copy(code()) : navigator.clipboard.writeText(code())); } catch {}
       buttons.copy.classList.add("done");
       buttons.copy.querySelector("svg").innerHTML = inner("check");
@@ -429,11 +432,11 @@ export function createCard(o) {
     });
   }
   if (actions.includes("insert")) {
-    buttons.insert = action("insert", "Insert into the editor", "Add this card to your code at the cursor.", () => hooks.insert?.(code()));
+    buttons.insert = action("insert", tr("Insert into the editor"), tr("Add this card to your code at the cursor."), () => hooks.insert?.(code()));
     hooks.dragInsert?.(buttons.insert, () => ({ title, code: code().replace(/\n?$/, "\n") }));
   }
   if (actions.includes("drag")) {
-    buttons.drag = action("drag", "Drag into the editor", "Drag me into your editor.");
+    buttons.drag = action("drag", tr("Drag into the editor"), tr("Drag me into your editor."));
     buttons.drag.draggable = true;
     // The card is carried by name as well as by its text (drop-preview.js carry): an editor it passes over shows it
     // where it would land, which the drag's own data, hidden from the page until the drop, could not tell it. Anywhere
@@ -446,7 +449,7 @@ export function createCard(o) {
     });
     buttons.drag.addEventListener("dragend", carryNothing);
   }
-  if (open) buttons.open = action("open", "Open in Sonic Pi", "Open this card's code in the editor.", (ev) => { ev.stopPropagation(); open(code(), api.job); });
+  if (open) buttons.open = action("open", tr("Open in Sonic Pi"), tr("Open this card's code in the editor."), (ev) => { ev.stopPropagation(); open(code(), api.job); });
   buttons.maximize = action("maximize", MAX_LABELS.max, MAX_TIPS.max, () => turn(!(turning ?? !!max)));
   buttons.maximize.setAttribute("aria-pressed", "false");
   if (extra) head.append(...[extra].flat());
@@ -513,7 +516,7 @@ export function createCard(o) {
   // the code, reachable from the keyboard (a long line scrolls: arrows scroll it) and named for a screen reader
   body.tabIndex = 0;
   body.setAttribute("role", "group");
-  body.setAttribute("aria-label", `${title}, code`);
+  body.setAttribute("aria-label", tr("%1, code", title));
   const scopes = cardLoopScopes(body, hooks);
   let view = null;
   // Play, from its button or its key: the code being edited is aligned first when the editor's is on Run

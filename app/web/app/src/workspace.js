@@ -19,6 +19,7 @@
 // file's text, so what the browser keeps is what a file or a link would carry. Edits are written after a pause
 // (schedule); anything else at once. The storage from before the workspace (sp-buffer:<i>, sp-sets), and buffer names
 // kept in the list before they were in the files, are read once and carried over.
+import { tr } from "./i18n.js";
 import { serialise, deserialise, MAX_BUFFERS, NAME_MAX } from "./set-bundle.js";
 
 export { MAX_BUFFERS, NAME_MAX };
@@ -49,7 +50,7 @@ export function createWorkspace({ storage, starter = "", formerStarters = [], de
   const sets = new Map();
   let currentId = null;
 
-  const blankSet = (fields) => ({ id: newId(), name: "My Set", description: "", size: clampSize(defaultSize), used: now(), active: 0, buffers: new Array(MAX_BUFFERS).fill(""), zooms: [], meta: {}, bufferNames: {}, ...fields });
+  const blankSet = (fields) => ({ id: newId(), name: tr("My Set"), description: "", size: clampSize(defaultSize), used: now(), active: 0, buffers: new Array(MAX_BUFFERS).fill(""), zooms: [], meta: {}, bufferNames: {}, ...fields });
   // a set's buffer names as the workspace keeps them, { i: name }, from a file's names (ten, "" for none)
   const namesOf = (names) => Object.fromEntries(names.map((n, i) => [i, n]).filter(([, n]) => n));
   // a set from its file's text; names a list kept before names were in the files are the fallback, for a file without
@@ -213,7 +214,7 @@ export function createWorkspace({ storage, starter = "", formerStarters = [], de
     },
 
     /** A buffer's code arriving: where it went, { buffer, set } (set, its name, when a new one). */
-    openProgram(code, { name = "Shared Code", bufferName = "" } = {}) {
+    openProgram(code, { name = tr("Shared Code"), bufferName = "" } = {}) {
       const c = current();
       // already here, to the character (a link's page reloaded, a file loaded twice): that buffer shown, no second copy
       const here = isBlank(code) ? -1 : c.buffers.slice(0, c.size).indexOf(code);
@@ -232,17 +233,17 @@ export function createWorkspace({ storage, starter = "", formerStarters = [], de
       }
       const buffers = new Array(MAX_BUFFERS).fill("");
       buffers[0] = code;
-      const s = push({ name: words(name, NAME_MAX) || "Shared Code", buffers, bufferNames: words(bufferName, NAME_MAX) ? { 0: words(bufferName, NAME_MAX) } : {} });
+      const s = push({ name: words(name, NAME_MAX) || tr("Shared Code"), buffers, bufferNames: words(bufferName, NAME_MAX) ? { 0: words(bufferName, NAME_MAX) } : {} });
       tell("set");
       return { buffer: 0, set: s.name };
     },
     /** A set's file text arriving: { ok, error, name, description }. */
-    openSet(text, { fallbackName = "Shared Set" } = {}) {
+    openSet(text, { fallbackName = tr("Shared Set") } = {}) {
       const load = deserialise(text);
       if (!load.ok) return { ok: false, error: load.error };
       const size = sizeFor(load.meta, load.buffers);
       const s = push({
-        name: words(load.meta.name, NAME_MAX) || words(fallbackName, NAME_MAX) || "Shared Set", description: words(load.meta.description, DESCRIPTION_MAX),
+        name: words(load.meta.name, NAME_MAX) || words(fallbackName, NAME_MAX) || tr("Shared Set"), description: words(load.meta.description, DESCRIPTION_MAX),
         size, active: Math.min(load.current, size - 1), buffers: load.buffers, zooms: load.zooms, meta: load.meta, bufferNames: namesOf(load.names),
       });
       tell("set");
@@ -250,9 +251,9 @@ export function createWorkspace({ storage, starter = "", formerStarters = [], de
     },
 
     /** A new set, empty and the default size, named and described as asked, shown; the one showing kept. → { id, name } */
-    newSet({ name = "New Set", description = "" } = {}) {
+    newSet({ name = tr("New Set"), description = "" } = {}) {
       const c = current();
-      const s = blankSet({ name: words(name, NAME_MAX) || "New Set", description: words(description, DESCRIPTION_MAX), used: now() });
+      const s = blankSet({ name: words(name, NAME_MAX) || tr("New Set"), description: words(description, DESCRIPTION_MAX), used: now() });
       s.name = uniqueName(s.name, s);
       sets.set(s.id, s);
       currentId = s.id;

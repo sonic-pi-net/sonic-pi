@@ -14,6 +14,7 @@
 //   plugin → page   SAYS_LICENCE, JSON                { licensed: true, name, id } or { licensed: false, why, from?, until?, copied? }
 //                                                     copied: whose licence the plugin found on the clipboard, if it found one
 
+import { tr } from "./i18n.js";
 import { filePicker } from "./file-dialogs.js";
 
 /** The plugin's message kind for how it stands (app/plugin/core/instance.rs SAYS_LICENCE). */
@@ -23,12 +24,12 @@ const THANKS_MS = 5400;   // how long the thanks are on show before they fade
 const FADE_MS = 900;      // the fade, in and out (style.css)
 
 const REFUSED = {
-  "not-a-licence": "That has no licence in it. Paste the email your licence came in, or the licence itself.",
-  damaged: "Part of that licence is missing. Paste the whole of it, down to its last line.",
-  unsupported: "That licence is newer than this plugin. Update the plugin and enter it again.",
-  "not-genuine": "That licence could not be verified. Paste it exactly as it was sent to you.",
-  "wrong-product": "That licence is for something else, not Sonic Pi Plugin.",
-  revoked: "That licence has been revoked. Write to us if you think that is a mistake.",
+  "not-a-licence": tr("That has no licence in it. Paste the email your licence came in, or the licence itself."),
+  damaged: tr("Part of that licence is missing. Paste the whole of it, down to its last line."),
+  unsupported: tr("That licence is newer than this plugin. Update the plugin and enter it again."),
+  "not-genuine": tr("That licence could not be verified. Paste it exactly as it was sent to you."),
+  "wrong-product": tr("That licence is for something else, not Sonic Pi Plugin."),
+  revoked: tr("That licence has been revoked. Write to us if you think that is a mistake."),
 };
 
 // Sonic Pi's heart, as the support card has it: filled, in the accent, with a glow (style.css). For the thanks.
@@ -37,12 +38,12 @@ const HEART = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><
 // The same, of a licence nobody has just entered: the one the plugin had kept, which stood once and no longer does
 // (revoked since, or kept by an older plugin). The screen opens on these, so they say which licence they mean.
 const KEPT = {
-  "not-a-licence": "The licence on this computer could not be read. Paste your licence again.",
-  damaged: "The licence on this computer is damaged. Paste your licence again.",
-  unsupported: "The licence on this computer is newer than this plugin. Update the plugin.",
-  "not-genuine": "The licence on this computer could not be verified. Paste your licence again, exactly as it was sent to you.",
-  "wrong-product": "The licence on this computer is for something else, not Sonic Pi Plugin.",
-  revoked: "The licence on this computer has been revoked. Paste a new one, or write to us if you think that is a mistake.",
+  "not-a-licence": tr("The licence on this computer could not be read. Paste your licence again."),
+  damaged: tr("The licence on this computer is damaged. Paste your licence again."),
+  unsupported: tr("The licence on this computer is newer than this plugin. Update the plugin."),
+  "not-genuine": tr("The licence on this computer could not be verified. Paste your licence again, exactly as it was sent to you."),
+  "wrong-product": tr("The licence on this computer is for something else, not Sonic Pi Plugin."),
+  revoked: tr("The licence on this computer has been revoked. Paste a new one, or write to us if you think that is a mistake."),
 };
 
 /**
@@ -50,11 +51,14 @@ const KEPT = {
  * kept: the licence is the one the plugin had kept, not one a person has just entered.
  */
 export function licenceWords(standing, { kept = false } = {}) {
-  if (standing.licensed) return `Licensed to ${standing.name}`;
+  if (standing.licensed) return tr("Licensed to %1", standing.name);
   if (standing.why === "none") return "";
-  const which = kept ? "The licence on this computer" : "That licence";
-  if (standing.why === "version") return `${which} is for Sonic Pi ${standing.from} up to ${standing.until}, which this plugin is not.`;
-  return (kept ? KEPT : REFUSED)[standing.why] ?? `${which} was not taken. Paste it exactly as it was sent to you.`;
+  if (standing.why === "version") {
+    return kept ? tr("The licence on this computer is for Sonic Pi %1 up to %2, which this plugin is not.", standing.from, standing.until)
+      : tr("That licence is for Sonic Pi %1 up to %2, which this plugin is not.", standing.from, standing.until);
+  }
+  return (kept ? KEPT : REFUSED)[standing.why]
+    ?? (kept ? tr("The licence on this computer was not taken. Paste it exactly as it was sent to you.") : tr("That licence was not taken. Paste it exactly as it was sent to you."));
 }
 
 /**
@@ -74,23 +78,24 @@ export function createLicenceGate({ plugin, document, onStanding = () => {}, log
     gate = el("div", "licence-gate");
     gate.setAttribute("role", "dialog");
     gate.setAttribute("aria-modal", "true");
-    gate.setAttribute("aria-label", "Enter your licence");
+    gate.setAttribute("aria-label", tr("Enter your licence"));
     card = el("div", "licence-card");
     mark = el("div", "licence-mark");
     // the logo with ids of its own: the page may hold the same drawing elsewhere, out of sight, and a mask found by
     // id there (the first of the two) cuts nothing here
     mark.innerHTML = logo.replace(/\bid="([^"]+)"/g, 'id="$1-licence"').replace(/(url\(#|href="#)([^")]+)/g, "$1$2-licence");
     const lead = el("p", "licence-lead");
-    lead.innerHTML = 'Paste your licence to <b>begin</b>.';
+    // the word between the *s in the accent (style.css)
+    tr("Paste your licence to *begin*.").split("*").forEach((s, i) => lead.append(i % 2 ? el("b", "", s) : s));
     box = el("textarea", "licence-box");
-    box.setAttribute("aria-label", "Your licence");
-    box.setAttribute("placeholder", "Paste your licence here");
+    box.setAttribute("aria-label", tr("Your licence"));
+    box.setAttribute("placeholder", tr("Paste your licence here"));
     box.setAttribute("spellcheck", "false");
     box.setAttribute("rows", "5");
     say = el("p", "licence-say");
     say.setAttribute("role", "status");
     say.setAttribute("aria-live", "polite");
-    const unlock = el("button", "licence-unlock", "Unlock");
+    const unlock = el("button", "licence-unlock", tr("Unlock"));
     unlock.setAttribute("type", "button");
     const enter = () => { const text = box.value; if (!text.trim()) return; entered = true; plugin.post({ t: "licenceEnter", text }); };
     // a paste is the whole of it: sent once the box has it (the event comes before the text is in)
@@ -105,7 +110,7 @@ export function createLicenceGate({ plugin, document, onStanding = () => {}, log
     picker.setAttribute("type", "file");
     picker.setAttribute("accept", ".txt,.eml,text/plain,message/rfc822");
     picker.hidden = true;
-    const choose = el("button", "licence-choose", "or choose a licence file");
+    const choose = el("button", "licence-choose", tr("or choose a licence file"));
     choose.setAttribute("type", "button");
     // picked in the plugin's own Open dialog (file-dialogs.js)
     choose.addEventListener("click", filePicker(picker, take));
@@ -115,8 +120,8 @@ export function createLicenceGate({ plugin, document, onStanding = () => {}, log
     copied.setAttribute("type", "button");
     copied.hidden = true;
     copied.addEventListener("click", () => { entered = true; plugin.post({ t: "licenceUseCopied" }); });
-    card.append(mark, el("h1", "licence-title", "Welcome to the Sonic Pi Plugin"), lead, copied, box, say, unlock, choose, picker,
-      el("p", "licence-buy", "No licence yet? Get one at sonic-pi.net/plugin"));
+    card.append(mark, el("h1", "licence-title", tr("Welcome to the Sonic Pi Plugin")), lead, copied, box, say, unlock, choose, picker,
+      el("p", "licence-buy", tr("No licence yet? Get one at sonic-pi.net/plugin")));
     gate.appendChild(card);
     document.body.appendChild(gate);
     box.focus();
@@ -127,7 +132,7 @@ export function createLicenceGate({ plugin, document, onStanding = () => {}, log
     if (!standing.licensed) {
       show();
       copied.hidden = !standing.copied;
-      copied.textContent = standing.copied ? `Use the licence you copied, for ${standing.copied}` : "";
+      copied.textContent = standing.copied ? tr("Use the licence you copied, for %1", standing.copied) : "";
       // what was refused: the licence a person has just entered, or (nothing entered) the one the plugin had kept
       say.textContent = licenceWords(standing, { kept: !entered });
       entered = false;
@@ -140,12 +145,12 @@ export function createLicenceGate({ plugin, document, onStanding = () => {}, log
     entered = false;
     mark.innerHTML = HEART;   // the logo asked; the heart thanks
     mark.classList.add("licence-heart");
-    say.textContent = `Thank you, ${standing.name}.`;
+    say.textContent = tr("Thank you, %1.", standing.name);
     going.classList.add("licensed");
     // the thanks fade in, stay a good while and fade out; Begin, which has the keyboard, ends them sooner
     let leaving = false;
     const leave = () => { if (leaving) return; leaving = true; going.classList.add("going"); later(() => going.remove(), FADE_MS); };
-    const begin = el("button", "licence-begin", "Begin");
+    const begin = el("button", "licence-begin", tr("Begin"));
     begin.setAttribute("type", "button");
     begin.addEventListener("click", leave);
     card.appendChild(begin);

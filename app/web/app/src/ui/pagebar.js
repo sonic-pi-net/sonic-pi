@@ -15,11 +15,12 @@
 // arriving with the script and moving the page down), its parts taken over rather than made.
 //
 // The rules are ./pagebar.css, loaded by the app and by the site pages' shadow root alike.
+import { tr } from "../i18n.js";
 import { icon } from "../icons.js";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
-export function createPageBar({ onPrev = null, onNext = null, onJump = null, onGroup = null, label = "Contents", adopt = null } = {}) {
+export function createPageBar({ onPrev = null, onNext = null, onJump = null, onGroup = null, label = tr("Contents"), adopt = null } = {}) {
   const bar = adopt ?? el("div", "pb");
   const part = (cls) => bar.querySelector(`.${cls}`);
   const prev = adopt ? part("pb-prev") : el("button", "pb-nav pb-prev");
@@ -30,8 +31,8 @@ export function createPageBar({ onPrev = null, onNext = null, onJump = null, onG
   const said = adopt ? part("pb-said") : el("span", "pb-said");
   const line = adopt ? part("pb-line") : el("div", "pb-line");
   if (!adopt) {   // the same parts as scripts/build-site.mjs writes (pageBar)
-    prev.type = "button"; prev.innerHTML = icon("chevron-left", ""); prev.setAttribute("aria-label", "Previous");
-    next.type = "button"; next.innerHTML = icon("chevron-right", ""); next.setAttribute("aria-label", "Next");
+    prev.type = "button"; prev.innerHTML = icon("chevron-left", ""); prev.setAttribute("aria-label", tr("Previous"));
+    next.type = "button"; next.innerHTML = icon("chevron-right", ""); next.setAttribute("aria-label", tr("Next"));
     now.type = "button"; now.title = label; now.setAttribute("aria-haspopup", "true");
     const words = el("span", "pb-words");
     words.append(eyebrow, main);
@@ -92,8 +93,8 @@ export function createPageBar({ onPrev = null, onNext = null, onJump = null, onG
       main.textContent = m;
       prev.disabled = !p; next.disabled = !n;
       prev.title = prevTitle; next.title = nextTitle;
-      prev.setAttribute("aria-label", prevTitle ? `Previous: ${prevTitle}` : "Previous");
-      next.setAttribute("aria-label", nextTitle ? `Next: ${nextTitle}` : "Next");
+      prev.setAttribute("aria-label", prevTitle ? tr("Previous: %1", prevTitle) : tr("Previous"));
+      next.setAttribute("aria-label", nextTitle ? tr("Next: %1", nextTitle) : tr("Next"));
       if (open != null) api.open(open);
       if (s != null && s !== said.textContent) said.textContent = s;
     },

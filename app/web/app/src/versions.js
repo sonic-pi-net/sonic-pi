@@ -10,6 +10,7 @@
  * file is the desktop app's and is not read here. scripts/lib/versions.mjs reads package.json and the commit; this
  * file only formats.
  */
+import { tr } from "./i18n.js";
 
 const VERSION = /^((\d+)\.\d+)(?:\.\d+)*(?:-(.+))?$/;
 
@@ -24,7 +25,7 @@ export const sonicPiVersion = (version, plugin = "") => {
 };
 
 /** The status line: Sonic Pi and its number, and where it runs: "Sonic Pi 6.0 · VST" (or AU), "Sonic Pi 6 · Web". */
-export const versionLine = (version, plugin = "") => `${sonicPiVersion(version, plugin)} · ${plugin || "Web"}`;
+export const versionLine = (version, plugin = "") => `${sonicPiVersion(version, plugin)} · ${plugin || tr("Web")}`;
 
 /** The build's name, for machines and bug reports: which build and its version in full, as its release's tag names
  * it ("plugin-v6.0.0", "plugin-v6.1.0-beta2", "web-v6.0.0"), or "" with the version not known. */
@@ -34,8 +35,8 @@ export const buildName = (version, plugin = "") => {
 };
 
 /** The label of About's first row: "Plugin" in a DAW, "Build" in a browser. */
-export const targetKind = (plugin) => (plugin ? "Plugin" : "Build");
+export const targetKind = (plugin) => (plugin ? tr("Plugin") : tr("Build"));
 
 /** The text of About's first row: the plugin's format ("VST", "AU"), or on the web the date and commit the page
  * was built from ("Web 2026-12-11 ab516558e"): what tells one publish of the site from another. */
-export const targetVersion = (plugin, build = "") => (plugin || `Web ${build}`.trim());
+export const targetVersion = (plugin, build = "") => (plugin || `${tr("Web")} ${build}`.trim());

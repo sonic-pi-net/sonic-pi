@@ -52,12 +52,12 @@ test("a lane is the place a thread was started from: the parent and the line, so
 test("a thread's state says when it has ended but its sounds have not", () => {
   const now = 100;
   const lane = { ended: 99, error: null, events: [{ time: 99.5, dur: 2 }] };
-  assert.equal(threadState(lane, null, now), "ended · sounding");
-  assert.equal(threadState({ ended: 90, error: null, events: [{ time: 90, dur: 1 }] }, null, now), "ended");
-  assert.equal(threadState({ ended: null, error: null, events: [] }, { state: "sleeping", wake: 100.54 }, now), "sleeping 0.54s");
-  assert.equal(threadState({ ended: null, error: null, events: [] }, { state: "waiting", on: ":tick" }, now), "sync :tick");
-  assert.equal(threadState({ ended: null, error: null, events: [] }, null, now), "running");
-  assert.equal(threadState({ ended: null, error: "Boom", events: [] }, null, now), "error");
+  assert.equal(threadState(lane, null, now).text, "ended · sounding");
+  assert.equal(threadState({ ended: 90, error: null, events: [{ time: 90, dur: 1 }] }, null, now).text, "ended");
+  assert.equal(threadState({ ended: null, error: null, events: [] }, { state: "sleeping", wake: 100.54 }, now).text, "sleeping 0.54s");
+  assert.equal(threadState({ ended: null, error: null, events: [] }, { state: "waiting", on: ":tick" }, now).text, "sync :tick");
+  assert.equal(threadState({ ended: null, error: null, events: [] }, null, now).text, "running");
+  assert.equal(threadState({ ended: null, error: "Boom", events: [] }, null, now).text, "error");
 });
 
 test("the beat grid is anchored on a sleep the program made: beats from there at its tempo, bars every four", () => {

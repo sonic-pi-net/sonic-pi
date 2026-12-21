@@ -12,6 +12,7 @@
 // address becomes the page's own. The app, its engine and whatever plays carry on; Back and Forward go between
 // pages as they would between documents. Every other link is the card's: an anchor scrolls, #docs/… opens the docs
 // pane, code.html is the editor, and anything off-site opens in a new tab so the music carries on.
+import { tr } from "./i18n.js";
 import { mountExamples, mountSnippets, mountMidiKeys, mountWays, mountSeedDial, mountShowcase } from "./site.js";
 import { mountWayCards, mountCodeLane } from "./way-cards.js";
 import { mountHoloLogo } from "./holo-bar.js";
@@ -313,7 +314,7 @@ export function createInfo(card, hooks) {
       hooks.contents?.({
         // the group over where you are, the same on every page (a page's heading, an example's level); a group's own
         // first entry is its Introduction, not its name twice
-        group: it ? groups[it.group]?.title ?? "" : "", label: it ? (it.title === groups[it.group]?.title ? "Introduction" : it.title) : bar.foldLabel,
+        group: it ? groups[it.group]?.title ?? "" : "", label: it ? (it.title === groups[it.group]?.title ? tr("Introduction") : it.title) : bar.foldLabel,
         at: Math.max(0, at), count: items.length,
         groups: groups.map((g) => ({ title: g.title, n: g.n })), prevTitle: items[at - 1]?.title ?? "", nextTitle: at >= 0 ? items[at + 1]?.title ?? "" : items[0]?.title ?? "",
         open: bar.classList.contains("open"), bare: !!p.bare?.(), listTop: p.listTop?.() ?? null,

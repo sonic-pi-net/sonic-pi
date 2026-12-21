@@ -14,6 +14,7 @@
 // A browser never tells a page a file's path, so in a browser only a file's text can go in. The plugin tells the page
 // the paths of the files dragged onto it (bridge.js), a folder's ending in a slash, so there everything goes in, and
 // what will go in can be shown while it is still being dragged (dragged; drop-preview.js).
+import { trn } from "./i18n.js";
 import { isSet } from "./set-bundle.js";
 
 /** The files that go in as their text. */
@@ -106,6 +107,5 @@ export function dragged(paths, indent = "") {
 export function draggedKinds(kinds, indent = "", paths = false) {
   const n = kinds.length, sounds = kinds.filter((k) => /^audio\//i.test(k)).length;
   if (!n) return { title: "", code: "" };
-  const what = sounds === n ? "sound" : "file";
-  return { title: `${n} ${what}${n === 1 ? "" : "s"}`, code: paths ? `${indent}sample "…"\n`.repeat(sounds) : "" };
+  return { title: sounds === n ? trn("%1 sound", "%1 sounds", n) : trn("%1 file", "%1 files", n), code: paths ? `${indent}sample "…"\n`.repeat(sounds) : "" };
 }

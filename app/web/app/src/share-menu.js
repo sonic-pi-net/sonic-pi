@@ -8,6 +8,7 @@
 // A QR code carries the link's digits form (share.js encodeDigits) in the code's numeric mode, a third more than
 // the text link would hold, and stops at a size a phone reads off a screen (share.js qrCode, native's own: past it,
 // it says so and points at the link or the file, rather than show a code too dense to scan.
+import { tr, trn } from "./i18n.js";
 import { icon } from "./icons.js";
 import { qrCode } from "./share.js";
 import { saveFile } from "./file-dialogs.js";
@@ -24,10 +25,10 @@ const SCAN_MIN = 3;  // CSS px a module needs to be read off a screen by a phone
  */
 // the link's two ways side by side, then its QR code, then its file
 const ACTS = [
-  ["copy", "copy", "Copy link", "Copy the link"],
-  ["show", "link", "Show link", "Show the link"],
-  ["qr", "qrcode", "QR code", "Show a QR code"],
-  ["file", "download", "Save file", (s) => `Save as a ${s.fileKind} file`],
+  ["copy", "copy", tr("Copy link"), tr("Copy the link")],
+  ["show", "link", tr("Show link"), tr("Show the link")],
+  ["qr", "qrcode", tr("QR code"), tr("Show a QR code")],
+  ["file", "download", tr("Save file"), (s) => tr("Save as a %1 file", s.fileKind)],
 ];
 
 export function createShareMenu({ button, menu, scopes, clipboard, ready = null, save = saveFile }) {
@@ -62,14 +63,14 @@ export function createShareMenu({ button, menu, scopes, clipboard, ready = null,
     menu.innerHTML = "";
     // its head: the word, and a dialog's close, as About's
     const top = el("div", "sm-top"), shut = el("button", "round-btn square dialog-close");
-    shut.type = "button"; shut.title = "Close (Esc)"; shut.setAttribute("aria-label", "Close");
+    shut.type = "button"; shut.title = tr("Close (Esc)"); shut.setAttribute("aria-label", tr("Close"));
     shut.innerHTML = icon("x");
     shut.addEventListener("click", close);
-    top.append(el("div", "sm-step", "Save and Share"), shut);
+    top.append(el("div", "sm-step", tr("Save and Share")), shut);
     menu.append(top);
     const what = el("div", "sm-what");
     what.setAttribute("role", "radiogroup");
-    what.setAttribute("aria-label", "What to share");
+    what.setAttribute("aria-label", tr("What to share"));
     const keys = Object.keys(scopes);
     const choose = (key) => { if (scope === key) return; scope = key; render(); menu.querySelector(".sm-what [aria-checked=true]").focus(); };
     for (const key of keys) {
@@ -130,14 +131,14 @@ export function createShareMenu({ button, menu, scopes, clipboard, ready = null,
     const row = (label, hint, id) => { const r = el("div", "sm-field-head"), l = el("label", "sm-field-label", label); l.htmlFor = id; r.append(l); if (hint) r.append(el("span", "sm-field-hint", hint)); return r; };
     const name = el("input", "sm-field");
     name.value = f.name; name.maxLength = f.nameMax; name.id = "sm-name"; name.spellcheck = false;
-    box.append(row("Name", "", name.id), name);
+    box.append(row(tr("Name"), "", name.id), name);
     let about = null;
     if (f.descriptionMax) {
       about = el("textarea", "sm-field sm-field-about");
       about.rows = 3; about.id = "sm-about";
       about.value = f.description; about.maxLength = f.descriptionMax;
-      about.placeholder = "Describe this set...";
-      box.append(row("Description", "optional", about.id), about);
+      about.placeholder = tr("Describe this set...");
+      box.append(row(tr("Description"), tr("optional"), about.id), about);
     }
     let timer = 0;
     const keep = () => { clearTimeout(timer); timer = setTimeout(() => { f.set(name.value, about?.value); tileSum.textContent = s.summary; }, 300); };
@@ -174,11 +175,11 @@ export function createShareMenu({ button, menu, scopes, clipboard, ready = null,
   async function copy() {
     const s = scopes[scope], url = s.link();
     try { await clipboard(url); } catch { show("show"); return; }   // no clipboard to be had: the link, to copy by hand
-    done("copy", "Copied", "Link copied");
+    done("copy", tr("Copied"), tr("Link copied"));
   }
   async function file() {
     const s = scopes[scope], name = await s.save();
-    if (name) done("file", "Saved", `Saved ${name}`);
+    if (name) done("file", tr("Saved"), tr("Saved %1", name));
   }
   // a QR code or the link, shown in the panel in place of its body; the same one pressed again puts the body back
   function show(act) {
@@ -199,8 +200,8 @@ export function createShareMenu({ button, menu, scopes, clipboard, ready = null,
       field.readOnly = true;
       field.value = url;
       field.rows = 3;
-      field.setAttribute("aria-label", "The link");
-      detailOf.append(field, el("div", "sm-note", `${url.length} characters${scope === "buffer" ? " · the address bar has it too" : ""}`));
+      field.setAttribute("aria-label", tr("The link"));
+      detailOf.append(field, el("div", "sm-note", scope === "buffer" ? trn("%1 character · the address bar has it too", "%1 characters · the address bar has it too", url.length) : trn("%1 character", "%1 characters", url.length)));
       field.focus();
       return;
     }
@@ -211,7 +212,7 @@ export function createShareMenu({ button, menu, scopes, clipboard, ready = null,
     const detailOf = view;
     const qr = qrCode(url);
     if (!qr) {
-      detailOf.append(el("div", "sm-note", `${scope === "set" ? "this set is" : "this program is"} too big for a QR code a phone can read: copy the link or save it as a file instead`));
+      detailOf.append(el("div", "sm-note", scope === "set" ? tr("this set is too big for a QR code a phone can read: copy the link or save it as a file instead") : tr("this program is too big for a QR code a phone can read: copy the link or save it as a file instead")));
       return;
     }
     // As wide as the panel, or larger: the whole panel, over the dimmed page, as much of the screen as it can have
@@ -224,10 +225,10 @@ export function createShareMenu({ button, menu, scopes, clipboard, ready = null,
       backdrop.classList.toggle("sm-dim", large);
       menu.style.width = "";
       const fine = !large && view.clientWidth / (n + 8) < SCAN_MIN;
-      const bigger = el("button", fine ? "sm-save primary" : "sm-save", large ? "Smaller" : "Larger");
+      const bigger = el("button", fine ? "sm-save primary" : "sm-save", large ? tr("Smaller") : tr("Larger"));
       bigger.setAttribute("aria-pressed", String(large));
       bigger.addEventListener("click", () => { large = !large; draw(); menu.querySelector(".sm-qr-buttons .sm-save")?.focus(); });
-      const image = el("button", "sm-save", "Save the image");
+      const image = el("button", "sm-save", tr("Save the image"));
       // for printing: 8 pixels a module, whatever the screen
       image.addEventListener("click", () => drawQR(qr, 8).toBlob((blob) => save(`sonic-pi-${s.title.replace(/[^\w-]+/g, "-")}.png`, blob)));
       const buttons = el("div", "sm-qr-buttons");
@@ -241,7 +242,7 @@ export function createShareMenu({ button, menu, scopes, clipboard, ready = null,
         menu.style.width = `${size + around}px`;
       }
       const canvas = fitQR(qr, size);
-      canvas.title = large ? "Make it smaller" : "Make it larger";
+      canvas.title = large ? tr("Make it smaller") : tr("Make it larger");
       canvas.classList.toggle("large", large);
       canvas.addEventListener("click", () => { large = !large; draw(); });
       detailOf.prepend(canvas);
@@ -267,7 +268,7 @@ function drawQR(qr, modulePx) {
   canvas.className = "sm-qr";
   canvas.width = canvas.height = px;
   canvas.setAttribute("role", "img");
-  canvas.setAttribute("aria-label", "QR code of the link");
+  canvas.setAttribute("aria-label", tr("QR code of the link"));
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, px, px);
