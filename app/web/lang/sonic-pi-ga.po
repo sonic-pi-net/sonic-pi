@@ -95,9 +95,8 @@ msgid "Load"
 msgstr ""
 
 #: app/src/index.html
-#, fuzzy
 msgid "Load into Buffer..."
-msgstr "Luchtaigh isteach sa Mhaolán..."
+msgstr "Lódáil isteach sa mhaolán..."
 
 #: app/src/index.html
 msgid "Save or share your code"
@@ -190,7 +189,7 @@ msgstr "Scoránaigh infheictheacht an phána sainroghanna"
 #: app/src/index.html
 #: app/src/main.js
 msgid "Preferences"
-msgstr "Roghanna"
+msgstr "Sainroghanna"
 
 #: app/src/index.html
 msgid "Show Preferences"
@@ -222,7 +221,7 @@ msgstr ""
 #: app/src/index.html
 #, fuzzy
 msgid "Run context"
-msgstr "Comhthéacs Rite"
+msgstr "Comhthéacs Rith"
 
 #: app/src/index.html
 msgid "Line: 1, Position: 1"
@@ -236,7 +235,6 @@ msgstr ""
 #: app/src/main.js
 #: app/src/share-menu.js
 #: app/src/shortcuts-ui.js
-#, fuzzy
 msgid "Close (Esc)"
 msgstr "Dún (Esc)"
 
@@ -265,7 +263,6 @@ msgid "Copy"
 msgstr "Cóipeáil"
 
 #: app/src/index.html
-#, fuzzy
 msgid "Jump to error"
 msgstr "Léim chuig an earráid"
 
@@ -315,7 +312,6 @@ msgid "Cues"
 msgstr "Leideanna"
 
 #: app/src/index.html
-#, fuzzy
 msgid "Clear"
 msgstr "Glan"
 
@@ -346,17 +342,14 @@ msgstr ""
 
 #: app/src/index.html
 #: app/src/main.js
-#, fuzzy
 msgid "Click repeatedly to the beat to set the BPM manually. Accuracy increases with every additional click."
 msgstr "Cliceáil arís agus arís eile leis an mbuille chun an BPM a shocrú de láimh. Méadaíonn an cruinneas le gach cliceáil bhreise."
 
 #: app/src/index.html
-#, fuzzy
 msgid "Tap tempo"
 msgstr "Tapáil tempo"
 
 #: app/src/index.html
-#, fuzzy
 msgid "Tap"
 msgstr "Tapáil"
 
@@ -397,7 +390,6 @@ msgid "Volume"
 msgstr "Airde"
 
 #: app/src/index.html
-#, fuzzy
 msgid "Global Time Warp"
 msgstr "Dlúth Ama Dhomhanda"
 
@@ -407,14 +399,12 @@ msgid "Global time warp"
 msgstr "Dlúth Ama Dhomhanda"
 
 #: app/src/index.html
-#, fuzzy
 msgid "Slide to shift the phase of all triggered synths / FX and sent MIDI/OSC events. Negative values trigger everything earlier, positive values trigger things later. The unit is milliseconds."
-msgstr "Sleamhnaigh chun pas gach sintéise / FX truicearaithe agus gach imeachta MIDI/OSC seolta a bhogadh. Truicearaíonn luachanna diúltacha gach rud níos luaithe, truicearaíonn luachanna deimhneacha rudaí níos déanaí. Is é an milleasoicind an t-aonad."
+msgstr "Sleamhnaigh chun céim na sintéiseoirí/éifeachtaí spreagtha go léir agus imeachtaí MIDI/OSC seolta a athrú. Spreagann luachanna diúltacha gach rud níos luaithe, spreagann luachanna dearfacha rudaí níos déanaí. Is é an t-aonad milleasoicindí."
 
 #: app/src/index.html
-#, fuzzy
 msgid "Adjust to shift the phase of all triggered synths / FX and sent MIDI/OSC events. Negative values trigger everything earlier, positive values trigger things later. Edit, drag or scroll to modify. Double click to reset to 0. The unit is milliseconds."
-msgstr "Coigeartaigh chun pas gach sintéise / FX truicearaithe agus gach imeachta MIDI/OSC seolta a bhogadh. Truicearaíonn luachanna diúltacha gach rud níos luaithe, truicearaíonn luachanna deimhneacha rudaí níos déanaí. Cuir in eagar, tarraing nó scrollaigh chun é a athrú. Déchliceáil chun athshocrú go 0. Is é an milleasoicind an t-aonad."
+msgstr "Coigeartaigh chun céim na sintéiseoirí/éifeachtaí spreagtha go léir agus imeachtaí MIDI/OSC a sheoltar a athrú. Spreagann luachanna diúltacha gach rud níos luaithe, spreagann luachanna dearfacha rudaí níos déanaí. Cuir in eagar, tarraing nó scrollaigh chun modhnú. Cliceáil faoi dhó chun athshocrú go 0. Is milleasoicindí an t-aonad."
 
 #: app/src/index.html
 msgid "Global time warp in ms"
@@ -438,21 +428,18 @@ msgid "Short pieces of code to get you started."
 msgstr ""
 
 #: app/src/index.html
-#, fuzzy
 msgid "Cards"
 msgstr "Cártaí"
 
 #: app/src/index.html
-#, fuzzy
 msgid "Tutorial, examples and reference documentation."
 msgstr "Rang teagaisc, samplaí agus doiciméadú tagartha."
 
 #: app/src/index.html
 #: app/src/completion/cm.js
 #: app/src/tooltip.js
-#, fuzzy
 msgid "Docs"
-msgstr "Docs"
+msgstr "Doiciméid"
 
 #: app/src/index.html
 #: app/src/main.js
@@ -465,9 +452,8 @@ msgid "SuperSonic's metrics, node tree and logs."
 msgstr ""
 
 #: app/src/index.html
-#, fuzzy
 msgid "Debug"
-msgstr "Dífhabhtú"
+msgstr "Dífhabhtaigh"
 
 #: app/src/index.html
 msgid "A live view of Sonic Pi's logs."
@@ -475,7 +461,6 @@ msgstr ""
 
 #: app/src/index.html
 #: app/src/main.js
-#, fuzzy
 msgid "Logs"
 msgstr "Logaí"
 
@@ -503,7 +488,6 @@ msgid "OSC to and from SuperSonic"
 msgstr ""
 
 #: app/src/index.html
-#, fuzzy
 msgid "Status"
 msgstr "Stádas"
 
@@ -750,7 +734,6 @@ msgstr ""
 
 #: app/src/buffer-tabs.js
 #: app/src/editor.js
-#, fuzzy
 msgid "Buffer %1"
 msgstr "Maolán %1"
 
@@ -825,9 +808,8 @@ msgid "▶ Play scale"
 msgstr ""
 
 #: app/src/completion/cm.js
-#, fuzzy
 msgid "Open the help pane for this entry"
-msgstr "Oscail an pána cabhrach don iontráil seo"
+msgstr "Oscail an painéal cabhrach don iontráil seo"
 
 #: app/src/completion/cm.js
 #, fuzzy
@@ -835,9 +817,8 @@ msgid "Play this sample"
 msgstr "Seinn an sampla seo"
 
 #: app/src/completion/cm.js
-#, fuzzy
 msgid "Docs ↗"
-msgstr "Docs ↗"
+msgstr "Doiciméid ↗"
 
 #: app/src/completion/cm.js
 msgid "Usage: %1."
@@ -850,9 +831,8 @@ msgstr ""
 #: app/src/completion/cm.js
 #: app/src/editor.js
 #: app/src/quickstart.js
-#, fuzzy
 msgid "%1 of %2"
-msgstr "%1 as %2"
+msgstr "%1 de %2"
 
 #: app/src/completion/cm.js
 msgid "function"
@@ -1028,6 +1008,10 @@ msgid "%1: on or off. Default: off"
 msgstr ""
 
 #: app/src/docs.js
+msgid "ENV"
+msgstr ""
+
+#: app/src/docs.js
 #, fuzzy
 msgid "LEVELS"
 msgstr "Leibhéil"
@@ -1069,31 +1053,22 @@ msgid "Out"
 msgstr ""
 
 #: app/src/docs.js
-#, fuzzy
 msgid "Reset all controls to their defaults"
 msgstr "Athshocraigh gach rialtán go dtí a réamhshocruithe"
 
 #: app/src/docs.js
-msgid "From C%1"
-msgstr ""
-
-#: app/src/docs.js
-#, fuzzy
 msgid "Octave down (z)"
 msgstr "Ochtach síos (z)"
 
 #: app/src/docs.js
-#, fuzzy
 msgid "Octave down"
 msgstr "Ochtach síos"
 
 #: app/src/docs.js
-#, fuzzy
 msgid "Octave up (x)"
 msgstr "Ochtach suas (x)"
 
 #: app/src/docs.js
-#, fuzzy
 msgid "Octave up"
 msgstr "Ochtach suas"
 
@@ -1213,9 +1188,8 @@ msgid "Opts in detail"
 msgstr ""
 
 #: app/src/docs.js
-#, fuzzy
 msgid "slidable"
-msgstr "insleamhnaithe"
+msgstr "inslaoite"
 
 #: app/src/docs.js
 msgid "Default:"
@@ -1327,7 +1301,6 @@ msgid "Close find (Escape)"
 msgstr "Dún an cuardach (Escape)"
 
 #: app/src/editor.js
-#, fuzzy
 msgid "Code Editor Buffer %1"
 msgstr "Maolán Eagarthóir Cóid %1"
 
@@ -2080,7 +2053,6 @@ msgid "ready"
 msgstr "Réidh..."
 
 #: app/src/main.js
-#, fuzzy
 msgid "Sonic Pi is ready"
 msgstr "Tá Sonic Pi réidh"
 
@@ -2178,12 +2150,10 @@ msgid "Code buffer %1"
 msgstr "Maolán cóid %1"
 
 #: app/src/main.js
-#, fuzzy
 msgid "Run started"
 msgstr "Tosaíodh an rith"
 
 #: app/src/main.js
-#, fuzzy
 msgid "Stopped"
 msgstr "Stoptha"
 
@@ -2232,12 +2202,10 @@ msgid "Fixed line %1"
 msgstr ""
 
 #: app/src/main.js
-#, fuzzy
 msgid "Hide details"
 msgstr "Folaigh sonraí"
 
 #: app/src/main.js
-#, fuzzy
 msgid "Copied ✓"
 msgstr "Cóipeáilte ✓"
 
@@ -2280,7 +2248,6 @@ msgid "Error - no example found with name: :%1"
 msgstr ""
 
 #: app/src/main.js
-#, fuzzy
 msgid "Copied to clipboard"
 msgstr "Cóipeáilte chuig an ngearrthaisce"
 
@@ -2375,17 +2342,16 @@ msgstr ""
 #: app/src/main.js
 #, fuzzy
 msgid "Two independent scopes for the left and right channels"
-msgstr "Dhá scóip neamhspleácha do na cainéil chlé agus dheas."
+msgstr "Dá scóip neamhspleácha don chainéal clé agus don chainéal deas."
 
 #: app/src/main.js
-#, fuzzy
 msgid "Lissajous"
 msgstr "Lissajous"
 
 #: app/src/main.js
 #, fuzzy
 msgid "Illustrates the phase relationship between the left and right channels"
-msgstr "Léiríonn sé an gaol pas idir na cainéil chlé agus dheas."
+msgstr "Léiríonn sé an gaol céime idir na cainéil chlé agus dheas."
 
 #: app/src/main.js
 msgctxt "scope view"
@@ -2448,7 +2414,6 @@ msgid "tap tempo: %1 bpm"
 msgstr "Tapáil tempo: %1 BPM"
 
 #: app/src/main.js
-#, fuzzy
 msgid "Full screen mode on."
 msgstr "Lánscáileán ar."
 
@@ -2564,7 +2529,6 @@ msgid "Recording: %1"
 msgstr ""
 
 #: app/src/main.js
-#, fuzzy
 msgid "Stop Recording"
 msgstr "Stop an Taifeadadh"
 
@@ -2573,7 +2537,6 @@ msgid "Stop recording and save the WAV"
 msgstr ""
 
 #: app/src/main.js
-#, fuzzy
 msgid "Recording"
 msgstr "Taifeadadh"
 
@@ -2613,19 +2576,16 @@ msgid "Drag or scroll to spread the colours apart."
 msgstr ""
 
 #: app/src/main.js
-#, fuzzy
 msgid "Monochrome"
-msgstr "Monacróm"
+msgstr "Monacrómach"
 
 #: app/src/main.js
-#, fuzzy
 msgid "Show the whole interface in greyscale."
-msgstr "Taispeáin an comhéadan ar fad i liathscála."
+msgstr "Taispeáin an comhéadan ar fad i scála liath."
 
 #: app/src/main.js
-#, fuzzy
 msgid "Invert colours"
-msgstr "Inbhéartaigh dathanna"
+msgstr "Aisiompaigh dathanna"
 
 #: app/src/main.js
 msgid "Invert every colour."
@@ -2702,12 +2662,10 @@ msgid "Language"
 msgstr "Teanga"
 
 #: app/src/main.js
-#, fuzzy
 msgid "Change the language of the interface and tutorial."
 msgstr "Athraigh teanga an chomhéadain agus an teagaisc."
 
 #: app/src/main.js
-#, fuzzy
 msgid "System language"
 msgstr "Teanga an chórais"
 
@@ -2796,9 +2754,8 @@ msgid "When enabled, starting a recording while nothing is playing also runs the
 msgstr ""
 
 #: app/src/main.js
-#, fuzzy
 msgid "Speak run and stop"
-msgstr "Fógair rith agus stop"
+msgstr "Labhair, rith agus stop"
 
 #: app/src/main.js
 msgid "When enabled, a screen reader says \"Run started\" and \"Stopped\"."
@@ -2813,7 +2770,6 @@ msgid "Safe mode"
 msgstr "Mód sábháilte"
 
 #: app/src/main.js
-#, fuzzy
 msgid "Checks synth arguments before triggering. If disabled, certain synth opt values may create unexpectedly loud or uncomfortable sounds."
 msgstr "Seiceálann sé argóintí sintéise roimh thruicear. Má tá sé díchumasaithe, d'fhéadfadh luachanna áirithe opt sintéise fuaimeanna a chruthú atá ard nó míchompordach gan choinne."
 
@@ -2830,7 +2786,6 @@ msgid "External synths and FX"
 msgstr ""
 
 #: app/src/main.js
-#, fuzzy
 msgid ""
 "When enabled, Sonic Pi will allow synths and FX loaded via load_synthdefs to be triggered.\n"
 "\n"
@@ -2994,7 +2949,6 @@ msgid "Motion"
 msgstr ""
 
 #: app/src/main.js
-#, fuzzy
 msgid "Reduce animations"
 msgstr "Laghdaigh beochan"
 
@@ -3068,27 +3022,24 @@ msgid "Print synths"
 msgstr ""
 
 #: app/src/main.js
-#, fuzzy
 msgid "If disabled, activity such as synth and sample triggering will not be printed to the log by default."
-msgstr "Má tá sé díchumasaithe, ní phriontálfar gníomhaíocht ar nós truicear sintéise agus samplaí sa logchomhad de réir réamhshocraithe."
+msgstr "Má dhéantar é a dhíchumasú, ní dhéanfar gníomhaíocht, ar nós truicearáil sintéiseoirí agus samplaí, a phriontáil chuig an loga de réir réamhshocraithe."
 
 #: app/src/main.js
 msgid "Print cues"
 msgstr ""
 
 #: app/src/main.js
-#, fuzzy
 msgid "If disabled, cues will still trigger. However, they will not be visible in the logs."
-msgstr "Má tá sé díchumasaithe, gníomhóidh leideanna fós. Mar sin féin, ní bheidh siad le feiceáil sna logaí."
+msgstr "Má dhíchumasaítear iad, spreagfar na comharthaí fós. Ní bheidh siad le feiceáil sna logaí, áfach."
 
 #: app/src/main.js
 msgid "Clear on run"
 msgstr ""
 
 #: app/src/main.js
-#, fuzzy
 msgid "If enabled, the log is cleared each time the run button is pressed."
-msgstr "Má tá sé cumasaithe, glantar an logchomhad gach uair a bhrúitear an cnaipe rith."
+msgstr "Má tá sé cumasaithe, glantar an loga gach uair a bhrúitear an cnaipe reatha."
 
 #: app/src/main.js
 msgid "Cues pane"
@@ -3103,9 +3054,8 @@ msgid "MIDI in and out to the host DAW is enabled under the port name \"%1\""
 msgstr ""
 
 #: app/src/main.js
-#, fuzzy
 msgid "Game controllers"
-msgstr "Rialtóirí cluiche"
+msgstr "Ceapacha cluiche"
 
 #: app/src/main.js
 msgid "Gamepad cues"
@@ -3116,12 +3066,10 @@ msgid "Automatically route incoming game controller events to cues."
 msgstr ""
 
 #: app/src/main.js
-#, fuzzy
 msgid "Untick to ignore this device"
-msgstr "Díthiceáil chun neamhaird a dhéanamh den ghléas seo"
+msgstr "Díroghnaigh chun neamhaird a dhéanamh den fheiste seo"
 
 #: app/src/main.js
-#, fuzzy
 msgid "Shortcuts"
 msgstr "Aicearraí"
 
@@ -3174,12 +3122,10 @@ msgid "Hiding buttons..."
 msgstr ""
 
 #: app/src/main.js
-#, fuzzy
 msgid "Focus mode on. Press %1 to exit."
 msgstr "Mód fócais ar. Brúigh %1 chun scor."
 
 #: app/src/main.js
-#, fuzzy
 msgid "Focus mode off."
 msgstr "Mód fócais as."
 
@@ -3385,7 +3331,6 @@ msgid "Back to the decks"
 msgstr ""
 
 #: app/src/quickstart.js
-#, fuzzy
 msgid "Previous cards"
 msgstr "Cártaí roimhe seo"
 
@@ -3848,14 +3793,12 @@ msgid "Click Link Tap Tempo"
 msgstr "Cliceáil ar Nasc Tapáil Tempo"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Move focus to the next visible pane"
 msgstr "Bog an fócas go dtí an chéad phána infheicthe eile"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Move focus to the previous visible pane"
-msgstr "Bog an fócas go dtí an pána infheicthe roimhe seo"
+msgstr "Bog an fócas go dtí an phána infheicthe roimhe seo"
 
 #: app/src/shortcut-defs.js
 msgid "Place focus on the code editor"
@@ -3931,12 +3874,10 @@ msgid "Set a mark in the text"
 msgstr "Socraigh marc sa téacs"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Trigger code completion"
-msgstr "Gníomhachtaigh comhlánú an chóid"
+msgstr "Spreag comhlánú cóid"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Show autocomplete documentation for the current context"
 msgstr "Taispeáin doiciméadú uathchríochnaithe don chomhthéacs reatha"
 
@@ -4013,34 +3954,28 @@ msgid "Move Cursor Left by Word"
 msgstr "Bog an cúrsóir ar chlé de réir focal"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Select to Start of Line"
-msgstr "Roghnaigh go tús na líne"
+msgstr "Roghnaigh go dtí tús na líne"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Select to End of Line"
-msgstr "Roghnaigh go deireadh na líne"
+msgstr "Roghnaigh go dtí deireadh na líne"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Select Word Right"
-msgstr "Roghnaigh focal ar dheis"
+msgstr "Roghnaigh an focal ar dheis"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Select Word Left"
-msgstr "Roghnaigh focal ar chlé"
+msgstr "Roghnaigh an focal ar chlé"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Select to Start of Document"
-msgstr "Roghnaigh go tús na cáipéise"
+msgstr "Roghnaigh go dtí tús na cáipéise"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Select to End of Document"
-msgstr "Roghnaigh go deireadh na cáipéise"
+msgstr "Roghnaigh go dtí deireadh na cáipéise"
 
 #: app/src/shortcut-defs.js
 msgid "Vertically center the caret in the editor"
@@ -4075,14 +4010,12 @@ msgid "Lowercase word or selection"
 msgstr "Focal nó roghnúchán cás íochtair"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Toggle focus mode (fullscreen editor with all distractions hidden)"
-msgstr "Scoránaigh mód fócais (eagarthóir lánscáileáin agus gach seachrán i bhfolach)"
+msgstr "Mód fócais scoránaigh (eagarthóir lánscáileáin agus gach seachrán i bhfolach)"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Pause or resume the audio oscilloscopes"
-msgstr "Cuir na hoscilloscopes fuaime ar sos nó atosaigh iad"
+msgstr "Cuir na hoscillascóip fuaime ar sos nó atosaigh iad"
 
 #: app/src/shortcut-defs.js
 msgid "Live"
@@ -4097,7 +4030,6 @@ msgid "Visuals"
 msgstr "Radharcanna"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Accessibility"
 msgstr "Inrochtaineacht"
 
@@ -4145,7 +4077,6 @@ msgid "Base"
 msgstr "Bun:"
 
 #: app/src/shortcuts-ui.js
-#, fuzzy
 msgid "Import…"
 msgstr "Iompórtáil…"
 
@@ -4154,7 +4085,6 @@ msgid "Read native Sonic Pi's v5-keyboard-shortcuts.ini"
 msgstr ""
 
 #: app/src/shortcuts-ui.js
-#, fuzzy
 msgid "Export…"
 msgstr "Easpórtáil…"
 
@@ -4299,7 +4229,6 @@ msgid "%1: back to none"
 msgstr ""
 
 #: app/src/shortcuts-ui.js
-#, fuzzy
 msgid "Type shortcut…"
 msgstr "Clóscríobh aicearra…"
 
@@ -4336,12 +4265,10 @@ msgid "%1 is already on %2."
 msgstr ""
 
 #: app/src/shortcuts-ui.js
-#, fuzzy
 msgid "Reassign to this"
 msgstr "Athshann don cheann seo"
 
 #: app/src/shortcuts-ui.js
-#, fuzzy
 msgid "Keep both"
 msgstr "Coinnigh an dá cheann"
 
@@ -4364,7 +4291,6 @@ msgstr ""
 #: app/src/shortcuts-ui.js
 #: app/src/ui/card-html.js
 #: app/src/ui/card.js
-#, fuzzy
 msgid "Reset"
 msgstr "Athshocraigh"
 
@@ -4406,22 +4332,18 @@ msgid "Web"
 msgstr ""
 
 #: app/src/shortcuts.js
-#, fuzzy
 msgid "Mac"
 msgstr "Mac"
 
 #: app/src/shortcuts.js
-#, fuzzy
 msgid "Windows | Linux"
 msgstr "Windows | Linux"
 
 #: app/src/shortcuts.js
-#, fuzzy
 msgid "Emacs Live"
 msgstr "Emacs Live"
 
 #: app/src/shortcuts.js
-#, fuzzy
 msgid "Custom"
 msgstr "Saincheaptha"
 
@@ -4450,17 +4372,14 @@ msgid "High Contrast"
 msgstr "Ardchodarsnacht"
 
 #: app/src/theme.js
-#, fuzzy
 msgid "Mild Dark"
-msgstr "Dorcha Séimh"
+msgstr "Dorcha Éadrom"
 
 #: app/src/theme.js
-#, fuzzy
 msgid "Phosphor"
 msgstr "Fosfar"
 
 #: app/src/theme.js
-#, fuzzy
 msgid "Signal"
 msgstr "Comhartha"
 
@@ -4522,7 +4441,6 @@ msgid "Put this card's code back as it was written."
 msgstr ""
 
 #: app/src/ui/card.js
-#, fuzzy
 msgid "Copy this card's code to the clipboard."
 msgstr "Cóipeáil cód an chárta seo chuig an ngearrthaisce."
 
@@ -4531,7 +4449,6 @@ msgid "Insert into the editor"
 msgstr ""
 
 #: app/src/ui/card.js
-#, fuzzy
 msgid "Add this card to your code at the cursor."
 msgstr "Cuir an cárta seo le do chód ag an gcúrsóir."
 
@@ -4540,7 +4457,6 @@ msgid "Drag into the editor"
 msgstr ""
 
 #: app/src/ui/card.js
-#, fuzzy
 msgid "Drag me into your editor."
 msgstr "Tarraing mise isteach i d'eagarthóir."
 
@@ -4579,6 +4495,14 @@ msgid "Next: %1"
 msgstr ""
 
 #: app/src/ui/piano.js
+msgid "In code: play %1 or play %2."
+msgstr ""
+
+#: app/src/ui/piano.js
+msgid "Keyboard shortcut: %1."
+msgstr ""
+
+#: app/src/ui/piano.js
 msgid "Octaves shown"
 msgstr ""
 
@@ -4595,6 +4519,5 @@ msgid "Plugin"
 msgstr ""
 
 #: app/src/workspace.js
-#, fuzzy
 msgid "My Set"
-msgstr "Mo Sheit"
+msgstr "Mo Thacar"

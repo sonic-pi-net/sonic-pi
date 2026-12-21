@@ -25,7 +25,6 @@ msgstr ""
 #: app/src/index.html
 #: app/src/main.js
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Code"
 msgstr "Kod"
 
@@ -52,7 +51,7 @@ msgstr "Sonic Pi"
 #: app/src/main.js
 #: app/src/shortcut-defs.js
 msgid "Run the code in the current buffer"
-msgstr "Kör koden i nuvarande buffer"
+msgstr "Kör koden i den aktuella bufferten"
 
 #: app/src/index.html
 #: app/src/main.js
@@ -63,7 +62,7 @@ msgstr "Kör"
 #: app/src/main.js
 #: app/src/shortcut-defs.js
 msgid "Stop all running code"
-msgstr "Stoppa all körande kod"
+msgstr "Stoppa all kod som körs"
 
 #: app/src/index.html
 #: app/src/ui/card-html.js
@@ -75,7 +74,7 @@ msgstr "Stoppa"
 #: app/src/main.js
 #: app/src/shortcut-defs.js
 msgid "Start recording to a WAV audio file"
-msgstr "Börja spela in till en WAV-ljudfil"
+msgstr "Börja spela in ljud till en WAV-fil"
 
 #: app/src/index.html
 msgid "Record"
@@ -97,7 +96,7 @@ msgstr ""
 
 #: app/src/index.html
 msgid "Load into Buffer..."
-msgstr ""
+msgstr "Läs in i buffert…"
 
 #: app/src/index.html
 msgid "Save or share your code"
@@ -116,39 +115,37 @@ msgstr ""
 #: app/src/main.js
 #: app/src/shortcut-defs.js
 msgid "Decrease Text Size"
-msgstr "Minska textstorlek"
+msgstr "Minska textstorleken"
 
 #: app/src/index.html
 #, fuzzy
 msgid "Code size down"
-msgstr "Minska kodstorlek"
+msgstr "Förminska texten i redigeraren"
 
 #: app/src/index.html
-#, fuzzy
 msgid "Code Size Down"
-msgstr "Minska kodstorlek"
+msgstr "Förminska texten i redigeraren"
 
 #: app/src/index.html
 #: app/src/main.js
 #: app/src/shortcut-defs.js
 msgid "Increase Text Size"
-msgstr "Öka textstorlek"
+msgstr "Öka textstorleken"
 
 #: app/src/index.html
 #, fuzzy
 msgid "Code size up"
-msgstr "Öka kodstorlek"
+msgstr "Förstora texten i redigeraren"
 
 #: app/src/index.html
-#, fuzzy
 msgid "Code Size Up"
-msgstr "Öka kodstorlek"
+msgstr "Förstora texten i redigeraren"
 
 #: app/src/index.html
 #: app/src/main.js
 #: app/src/shortcut-defs.js
 msgid "Toggle visibility of audio oscilloscope"
-msgstr "Växla synlighet av ljud oscilloskop"
+msgstr "Visa eller dölj oscilloskopet"
 
 #: app/src/index.html
 #: app/src/main.js
@@ -156,7 +153,6 @@ msgid "Scope"
 msgstr "Oscilloskop"
 
 #: app/src/index.html
-#, fuzzy
 msgid "Show Scopes"
 msgstr "Visa oscilloskop"
 
@@ -174,14 +170,13 @@ msgstr ""
 #: app/src/main.js
 #: app/src/shortcut-defs.js
 msgid "Toggle the visibility of the help pane"
-msgstr "Visa hjälppanelen"
+msgstr "Visa eller dölj hjälppanelen"
 
 #: app/src/index.html
 msgid "Help"
 msgstr "Hjälp"
 
 #: app/src/index.html
-#, fuzzy
 msgid "Show Help"
 msgstr "Visa hjälp"
 
@@ -189,7 +184,7 @@ msgstr "Visa hjälp"
 #: app/src/main.js
 #: app/src/shortcut-defs.js
 msgid "Toggle the visibility of the preferences pane"
-msgstr "Visa inställningspanelen"
+msgstr "Visa eller dölj inställningspanelen"
 
 #: app/src/index.html
 #: app/src/main.js
@@ -197,23 +192,20 @@ msgid "Preferences"
 msgstr "Inställningar"
 
 #: app/src/index.html
-#, fuzzy
 msgid "Show Preferences"
 msgstr "Visa inställningar"
 
 #: app/src/index.html
 #: app/src/main.js
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Toggle fullscreen mode"
 msgstr "Växla helskärmsläge"
 
 #: app/src/index.html
 msgid "Full screen"
-msgstr "Fullskärm"
+msgstr "Helskärm"
 
 #: app/src/index.html
-#, fuzzy
 msgid "Full Screen Mode"
 msgstr "Helskärmsläge"
 
@@ -244,13 +236,12 @@ msgstr ""
 #: app/src/share-menu.js
 #: app/src/shortcuts-ui.js
 msgid "Close (Esc)"
-msgstr ""
+msgstr "Stäng (Esc)"
 
 #: app/src/index.html
 #: app/src/fold.js
 #: app/src/main.js
 #: app/src/share-menu.js
-#, fuzzy
 msgid "Close"
 msgstr "Stäng"
 
@@ -268,13 +259,12 @@ msgstr ""
 #: app/src/main.js
 #: app/src/ui/card-html.js
 #: app/src/ui/card.js
-#, fuzzy
 msgid "Copy"
 msgstr "Kopiera"
 
 #: app/src/index.html
 msgid "Jump to error"
-msgstr ""
+msgstr "Gå till felet"
 
 #: app/src/index.html
 #: app/src/plugin-grip.js
@@ -318,17 +308,17 @@ msgstr "Logg"
 
 #: app/src/index.html
 #: app/src/main.js
-#, fuzzy
 msgid "Cues"
-msgstr "Cues"
+msgstr "Synksignaler"
 
 #: app/src/index.html
 msgid "Clear"
-msgstr ""
+msgstr "Töm"
 
 #: app/src/index.html
+#, fuzzy
 msgid "clear"
-msgstr ""
+msgstr "Töm"
 
 #: app/src/index.html
 msgid "Clear the log"
@@ -353,16 +343,15 @@ msgstr ""
 #: app/src/index.html
 #: app/src/main.js
 msgid "Click repeatedly to the beat to set the BPM manually. Accuracy increases with every additional click."
-msgstr ""
+msgstr "Klicka i takt med musiken för att ställa in tempot i slag per minut. För varje klick blir tempot mer exakt."
 
 #: app/src/index.html
-#, fuzzy
 msgid "Tap tempo"
-msgstr "Tap Tempo"
+msgstr "Slå takten"
 
 #: app/src/index.html
 msgid "Tap"
-msgstr ""
+msgstr "Slå takten"
 
 #: app/src/index.html
 msgid "Current tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 120."
@@ -400,19 +389,20 @@ msgstr ""
 
 #: app/src/index.html
 msgid "Global Time Warp"
-msgstr ""
+msgstr "Global tidsförskjutning"
 
 #: app/src/index.html
+#, fuzzy
 msgid "Global time warp"
-msgstr ""
+msgstr "Global tidsförskjutning"
 
 #: app/src/index.html
 msgid "Slide to shift the phase of all triggered synths / FX and sent MIDI/OSC events. Negative values trigger everything earlier, positive values trigger things later. The unit is milliseconds."
-msgstr ""
+msgstr "Dra för att förskjuta tidpunkten då syntar och effekter startar och MIDI- och OSC-händelser skickas. Negativa värden tidigarelägger allt och positiva värden senarelägger det. Värdena anges i millisekunder."
 
 #: app/src/index.html
 msgid "Adjust to shift the phase of all triggered synths / FX and sent MIDI/OSC events. Negative values trigger everything earlier, positive values trigger things later. Edit, drag or scroll to modify. Double click to reset to 0. The unit is milliseconds."
-msgstr ""
+msgstr "Förskjut tidpunkten då syntar och effekter startar och MIDI- och OSC-händelser skickas. Negativa värden tidigarelägger allt och positiva värden senarelägger det. Skriv, dra eller rulla för att ändra värdet i millisekunder. Dubbelklicka för att återställa det till 0."
 
 #: app/src/index.html
 msgid "Global time warp in ms"
@@ -437,17 +427,17 @@ msgstr ""
 
 #: app/src/index.html
 msgid "Cards"
-msgstr ""
+msgstr "Kort"
 
 #: app/src/index.html
 msgid "Tutorial, examples and reference documentation."
-msgstr ""
+msgstr "Handledning, exempel och referensdokumentation."
 
 #: app/src/index.html
 #: app/src/completion/cm.js
 #: app/src/tooltip.js
 msgid "Docs"
-msgstr ""
+msgstr "Dokumentation"
 
 #: app/src/index.html
 #: app/src/main.js
@@ -460,7 +450,6 @@ msgid "SuperSonic's metrics, node tree and logs."
 msgstr ""
 
 #: app/src/index.html
-#, fuzzy
 msgid "Debug"
 msgstr "Felsökning"
 
@@ -471,7 +460,7 @@ msgstr ""
 #: app/src/index.html
 #: app/src/main.js
 msgid "Logs"
-msgstr ""
+msgstr "Loggar"
 
 #: app/src/index.html
 #, fuzzy
@@ -479,12 +468,14 @@ msgid "Documentation"
 msgstr "Dokumentation"
 
 #: app/src/index.html
+#, fuzzy
 msgid "Quickstart cards"
-msgstr ""
+msgstr "Snabbstartskort…"
 
 #: app/src/index.html
+#, fuzzy
 msgid "Metrics"
-msgstr ""
+msgstr "mätvärden"
 
 #: app/src/index.html
 msgid "Messages"
@@ -496,7 +487,7 @@ msgstr ""
 
 #: app/src/index.html
 msgid "Status"
-msgstr ""
+msgstr "Status"
 
 #: app/src/index.html
 #: app/src/main.js
@@ -742,7 +733,7 @@ msgstr ""
 #: app/src/buffer-tabs.js
 #: app/src/editor.js
 msgid "Buffer %1"
-msgstr ""
+msgstr "Buffert %1"
 
 #: app/src/buffer-tabs.js
 msgid "JAM"
@@ -816,7 +807,7 @@ msgstr ""
 
 #: app/src/completion/cm.js
 msgid "Open the help pane for this entry"
-msgstr ""
+msgstr "Öppna hjälppanelen för den här posten"
 
 #: app/src/completion/cm.js
 msgid "Play this sample"
@@ -824,7 +815,7 @@ msgstr ""
 
 #: app/src/completion/cm.js
 msgid "Docs ↗"
-msgstr ""
+msgstr "Hjälp ↗"
 
 #: app/src/completion/cm.js
 msgid "Usage: %1."
@@ -838,7 +829,7 @@ msgstr ""
 #: app/src/editor.js
 #: app/src/quickstart.js
 msgid "%1 of %2"
-msgstr ""
+msgstr "%1 av %2"
 
 #: app/src/completion/cm.js
 msgid "function"
@@ -868,7 +859,7 @@ msgstr ""
 #: app/src/completion/cm.js
 #, fuzzy
 msgid "fx"
-msgstr "Fx"
+msgstr "Effekter"
 
 #: app/src/completion/cm.js
 #: app/src/insight.js
@@ -926,18 +917,15 @@ msgstr ""
 
 #: app/src/docs.js
 #: app/src/process-tree.js
-#, fuzzy
 msgid "Synths"
 msgstr "Syntar"
 
 #: app/src/docs.js
 #: app/src/process-tree.js
-#, fuzzy
 msgid "Samples"
-msgstr "Samples"
+msgstr "Samplingar"
 
 #: app/src/docs.js
-#, fuzzy
 msgid "Lang"
 msgstr "Språk"
 
@@ -1000,8 +988,9 @@ msgid ""
 msgstr ""
 
 #: app/src/docs.js
+#, fuzzy
 msgid "off"
-msgstr ""
+msgstr "Av"
 
 #: app/src/docs.js
 msgid "%1, tracking %2"
@@ -1013,6 +1002,10 @@ msgstr ""
 
 #: app/src/docs.js
 msgid "%1: on or off. Default: off"
+msgstr ""
+
+#: app/src/docs.js
+msgid "ENV"
 msgstr ""
 
 #: app/src/docs.js
@@ -1057,27 +1050,23 @@ msgstr ""
 
 #: app/src/docs.js
 msgid "Reset all controls to their defaults"
-msgstr ""
-
-#: app/src/docs.js
-msgid "From C%1"
-msgstr ""
+msgstr "Återställ alla reglage till standardvärdena"
 
 #: app/src/docs.js
 msgid "Octave down (z)"
-msgstr ""
+msgstr "En oktav ned (z)"
 
 #: app/src/docs.js
 msgid "Octave down"
-msgstr ""
+msgstr "En oktav ned"
 
 #: app/src/docs.js
 msgid "Octave up (x)"
-msgstr ""
+msgstr "En oktav upp (x)"
 
 #: app/src/docs.js
 msgid "Octave up"
-msgstr ""
+msgstr "En oktav upp"
 
 #: app/src/docs.js
 msgid "What goes into the FX"
@@ -1153,8 +1142,9 @@ msgid "Not in the web runtime yet"
 msgstr ""
 
 #: app/src/docs.js
+#, fuzzy
 msgid "Filter %1…"
-msgstr ""
+msgstr "Filtrera %1…"
 
 #: app/src/docs.js
 msgid "Not in the web runtime yet."
@@ -1170,7 +1160,6 @@ msgstr ""
 
 #: app/src/docs.js
 #: app/src/main.js
-#, fuzzy
 msgid "Examples"
 msgstr "Exempel"
 
@@ -1196,7 +1185,7 @@ msgstr ""
 
 #: app/src/docs.js
 msgid "slidable"
-msgstr ""
+msgstr "kan ändras gradvis"
 
 #: app/src/docs.js
 msgid "Default:"
@@ -1258,12 +1247,10 @@ msgid "Redo (Cmd/Ctrl+Shift+Z)"
 msgstr ""
 
 #: app/src/editor.js
-#, fuzzy
 msgid "Cut"
 msgstr "Klipp ut"
 
 #: app/src/editor.js
-#, fuzzy
 msgid "Paste"
 msgstr "Klistra in"
 
@@ -1306,9 +1293,8 @@ msgid "Close find (Escape)"
 msgstr ""
 
 #: app/src/editor.js
-#, fuzzy
 msgid "Code Editor Buffer %1"
-msgstr "Kodredigerarbuffert %1"
+msgstr "Kodbuffert %1"
 
 #: app/src/editor.js
 msgid "Tab indents. F6 moves to the next pane, Shift+F6 to the previous."
@@ -2056,11 +2042,11 @@ msgstr ""
 #: app/src/main.js
 #, fuzzy
 msgid "ready"
-msgstr "Klar..."
+msgstr "Klar…"
 
 #: app/src/main.js
 msgid "Sonic Pi is ready"
-msgstr ""
+msgstr "Sonic Pi är redo"
 
 #: app/src/main.js
 msgid "Error - the runtime could not load"
@@ -2147,7 +2133,6 @@ msgid "no docs for %1"
 msgstr ""
 
 #: app/src/main.js
-#, fuzzy
 msgid "Line: %1,  Position: %2"
 msgstr "Rad: %1,  Position: %2"
 
@@ -2156,18 +2141,17 @@ msgid "Code buffer %1"
 msgstr ""
 
 #: app/src/main.js
-#, fuzzy
 msgid "Run started"
-msgstr "Körning startad"
+msgstr "Körningen har startat"
 
 #: app/src/main.js
-#, fuzzy
 msgid "Stopped"
 msgstr "Stoppad"
 
 #: app/src/main.js
+#, fuzzy
 msgid "buffer %1"
-msgstr ""
+msgstr "Buffert %1"
 
 #: app/src/main.js
 #: app/src/process-tree.js
@@ -2210,11 +2194,11 @@ msgstr ""
 
 #: app/src/main.js
 msgid "Hide details"
-msgstr ""
+msgstr "Dölj detaljer"
 
 #: app/src/main.js
 msgid "Copied ✓"
-msgstr ""
+msgstr "Kopierat ✓"
 
 #: app/src/main.js
 msgid "Copied the error to the clipboard"
@@ -2237,8 +2221,9 @@ msgid "buffers"
 msgstr ""
 
 #: app/src/main.js
+#, fuzzy
 msgid "cards"
-msgstr ""
+msgstr "Kort"
 
 #: app/src/main.js
 #: app/src/process-tree.js
@@ -2255,7 +2240,7 @@ msgstr ""
 
 #: app/src/main.js
 msgid "Copied to clipboard"
-msgstr ""
+msgstr "Kopierat till urklipp"
 
 #: app/src/main.js
 msgid "copy failed"
@@ -2346,16 +2331,18 @@ msgid "Stereo"
 msgstr ""
 
 #: app/src/main.js
+#, fuzzy
 msgid "Two independent scopes for the left and right channels"
-msgstr ""
+msgstr "Ett separat oscilloskop för vänster respektive höger kanal."
 
 #: app/src/main.js
 msgid "Lissajous"
-msgstr ""
+msgstr "Lissajous"
 
 #: app/src/main.js
+#, fuzzy
 msgid "Illustrates the phase relationship between the left and right channels"
-msgstr ""
+msgstr "Visar fasförhållandet mellan vänster och höger kanal."
 
 #: app/src/main.js
 msgctxt "scope view"
@@ -2411,16 +2398,17 @@ msgid "Drive in percent"
 msgstr ""
 
 #: app/src/main.js
+#, fuzzy
 msgid "tap tempo: %1 bpm"
-msgstr ""
+msgstr "Angivet tempo: %1 BPM"
 
 #: app/src/main.js
 msgid "Full screen mode on."
-msgstr ""
+msgstr "Helskärmsläget är aktiverat."
 
 #: app/src/main.js
 msgid "Full screen mode off."
-msgstr "Helskärmsläge av."
+msgstr "Helskärmsläget är avstängt."
 
 #: app/src/main.js
 msgid "%1 could not be read: %2"
@@ -2531,14 +2519,13 @@ msgstr ""
 
 #: app/src/main.js
 msgid "Stop Recording"
-msgstr ""
+msgstr "Stoppa inspelningen"
 
 #: app/src/main.js
 msgid "Stop recording and save the WAV"
 msgstr ""
 
 #: app/src/main.js
-#, fuzzy
 msgid "Recording"
 msgstr "Inspelning"
 
@@ -2547,8 +2534,9 @@ msgid "Recording stopped after an hour"
 msgstr ""
 
 #: app/src/main.js
+#, fuzzy
 msgid "Stop recording..."
-msgstr ""
+msgstr "Stoppa inspelningen"
 
 #: app/src/main.js
 msgid "Nothing was recorded"
@@ -2559,8 +2547,9 @@ msgid "Saved %1: %2 s"
 msgstr ""
 
 #: app/src/main.js
+#, fuzzy
 msgid "Rotate hue"
-msgstr ""
+msgstr "Vrid färgtonen"
 
 #: app/src/main.js
 msgid "Drag or scroll to rotate the hue of every colour."
@@ -2576,15 +2565,15 @@ msgstr ""
 
 #: app/src/main.js
 msgid "Monochrome"
-msgstr ""
+msgstr "Gråskala"
 
 #: app/src/main.js
 msgid "Show the whole interface in greyscale."
-msgstr ""
+msgstr "Visa hela gränssnittet i gråskala."
 
 #: app/src/main.js
 msgid "Invert colours"
-msgstr ""
+msgstr "Invertera färger"
 
 #: app/src/main.js
 msgid "Invert every colour."
@@ -2656,26 +2645,24 @@ msgid "Keyboard"
 msgstr ""
 
 #: app/src/main.js
-#, fuzzy
 msgid "Language"
 msgstr "Språk"
 
 #: app/src/main.js
 msgid "Change the language of the interface and tutorial."
-msgstr ""
+msgstr "Byt språk för gränssnittet och handledningen."
 
 #: app/src/main.js
 msgid "System language"
-msgstr ""
+msgstr "Systemspråk"
 
 #: app/src/main.js
 msgid "%1 (%2% translated)"
 msgstr ""
 
 #: app/src/main.js
-#, fuzzy
 msgid "The new language will be applied when you next start Sonic Pi."
-msgstr "Det nya språket kommer att användas nästa gång du startar Sonic Pi."
+msgstr "Det nya språket används nästa gång du startar Sonic Pi."
 
 #: app/src/main.js
 msgid "Code size"
@@ -2726,9 +2713,8 @@ msgid "Cursor position"
 msgstr ""
 
 #: app/src/main.js
-#, fuzzy
 msgid "When enabled, Sonic Pi's editor will show a pane which will display context-specific information for the code such as the current line and position of the cursor."
-msgstr "När aktiverad visar Sonic Pi:s redigerare en panel med kontextspecifik information om koden, till exempel aktuell rad och markörens position."
+msgstr "När alternativet är aktiverat visar redigeraren en panel med information om den aktuella koden, till exempel radnummer och markörposition."
 
 #: app/src/main.js
 msgid "Metronome controls"
@@ -2756,7 +2742,7 @@ msgstr ""
 
 #: app/src/main.js
 msgid "Speak run and stop"
-msgstr ""
+msgstr "Läs upp start och stopp"
 
 #: app/src/main.js
 msgid "When enabled, a screen reader says \"Run started\" and \"Stopped\"."
@@ -2768,11 +2754,11 @@ msgstr ""
 
 #: app/src/main.js
 msgid "Safe mode"
-msgstr "Felsäkert läge"
+msgstr "Säkert ljudläge"
 
 #: app/src/main.js
 msgid "Checks synth arguments before triggering. If disabled, certain synth opt values may create unexpectedly loud or uncomfortable sounds."
-msgstr ""
+msgstr "Kontrollerar syntens argument innan den startar. Om du stänger av kontrollen kan vissa parametervärden ge oväntat starka eller obehagliga ljud."
 
 #: app/src/main.js
 msgid "Warn about unknown opts"
@@ -2792,6 +2778,9 @@ msgid ""
 "\n"
 "When disabled, Sonic Pi will complain when you attempt to use a synth or FX which isn't recognised."
 msgstr ""
+"När alternativet är aktiverat kan du använda syntar och effekter som du har läst in med load_synthdefs.\n"
+"\n"
+"När alternativet är avstängt visas ett felmeddelande om du försöker använda en synt eller effekt som Sonic Pi inte känner igen."
 
 #: app/src/main.js
 #: app/src/shortcut-defs.js
@@ -2948,7 +2937,7 @@ msgstr ""
 
 #: app/src/main.js
 msgid "Reduce animations"
-msgstr ""
+msgstr "Minska animeringarna"
 
 #: app/src/main.js
 msgid "When enabled, nothing in Sonic Pi's interface moves or flashes. It follows your system's reduce motion setting unless you change it here."
@@ -2960,7 +2949,6 @@ msgstr ""
 
 #: app/src/main.js
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "View"
 msgstr "Visa"
 
@@ -3022,7 +3010,7 @@ msgstr ""
 
 #: app/src/main.js
 msgid "If disabled, activity such as synth and sample triggering will not be printed to the log by default."
-msgstr ""
+msgstr "Om alternativet är avstängt loggas normalt inga händelser när syntar och samplingar spelas upp."
 
 #: app/src/main.js
 msgid "Print cues"
@@ -3030,7 +3018,7 @@ msgstr ""
 
 #: app/src/main.js
 msgid "If disabled, cues will still trigger. However, they will not be visible in the logs."
-msgstr ""
+msgstr "Även när alternativet är avstängt skickas synksignalerna, men de visas inte i loggarna."
 
 #: app/src/main.js
 msgid "Clear on run"
@@ -3038,16 +3026,15 @@ msgstr ""
 
 #: app/src/main.js
 msgid "If enabled, the log is cleared each time the run button is pressed."
-msgstr ""
+msgstr "När alternativet är aktiverat rensas loggen varje gång du trycker på Kör."
 
 #: app/src/main.js
 msgid "Cues pane"
 msgstr ""
 
 #: app/src/main.js
-#, fuzzy
 msgid "Toggle visibility of cue log which displays internal cues & incoming OSC/MIDI messages."
-msgstr "Växla synligheten för cue-loggen som visar interna cues och inkommande OSC-/MIDI-meddelanden."
+msgstr "Visa eller dölj signalloggen, som visar interna synksignaler och inkommande OSC- och MIDI-meddelanden."
 
 #: app/src/main.js
 msgid "MIDI in and out to the host DAW is enabled under the port name \"%1\""
@@ -3055,7 +3042,7 @@ msgstr ""
 
 #: app/src/main.js
 msgid "Game controllers"
-msgstr ""
+msgstr "Spelkontroller"
 
 #: app/src/main.js
 msgid "Gamepad cues"
@@ -3067,12 +3054,11 @@ msgstr ""
 
 #: app/src/main.js
 msgid "Untick to ignore this device"
-msgstr ""
+msgstr "Avmarkera för att ignorera enheten"
 
 #: app/src/main.js
-#, fuzzy
 msgid "Shortcuts"
-msgstr "Genvägar"
+msgstr "Kortkommandon"
 
 #: app/src/main.js
 msgid "Touch"
@@ -3124,11 +3110,11 @@ msgstr ""
 
 #: app/src/main.js
 msgid "Focus mode on. Press %1 to exit."
-msgstr ""
+msgstr "Fokusläget är aktiverat. Tryck på %1 för att avsluta det."
 
 #: app/src/main.js
 msgid "Focus mode off."
-msgstr ""
+msgstr "Fokusläget är avstängt."
 
 #: app/src/main.js
 msgid "theme: %1"
@@ -3230,8 +3216,9 @@ msgid "session"
 msgstr ""
 
 #: app/src/process-tree.js
+#, fuzzy
 msgid "run %1"
-msgstr ""
+msgstr "Kör %1"
 
 #: app/src/process-tree.js
 msgid "waiting on sync"
@@ -3332,7 +3319,7 @@ msgstr ""
 
 #: app/src/quickstart.js
 msgid "Previous cards"
-msgstr ""
+msgstr "Föregående kort"
 
 #: app/src/quickstart.js
 msgid "Next cards"
@@ -3567,7 +3554,6 @@ msgstr ""
 
 #: app/src/sets-view.js
 #: app/src/shortcuts-ui.js
-#, fuzzy
 msgid "Cancel"
 msgstr "Avbryt"
 
@@ -3685,20 +3671,19 @@ msgstr ""
 
 #: app/src/shortcut-defs.js
 msgid "Save current buffer as an external file"
-msgstr "Spara nuvarande buffer som en extern fil"
+msgstr "Spara den aktuella bufferten som en extern fil"
 
 #: app/src/shortcut-defs.js
 msgid "Load an external file in the current buffer"
-msgstr "Ladda en extern fil i nuvarande buffer"
+msgstr "Läs in en extern fil i den aktuella bufferten"
 
 #: app/src/shortcut-defs.js
 msgid "Align code to improve readability"
-msgstr "Justera koden för att förbättra läsbarheten"
+msgstr "Justera kodens indrag så att den blir lättare att läsa"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Comment/Uncomment code"
-msgstr "Kommentera/avkommentera kod"
+msgstr "Kommentera eller avkommentera kod"
 
 #: app/src/shortcut-defs.js
 msgid "Find text in the current buffer"
@@ -3713,132 +3698,108 @@ msgid "Jump to the previous match"
 msgstr ""
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Transpose Characters"
-msgstr "Transponera tecken"
+msgstr "Byt plats på två tecken"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Shift Line or Selection Up"
-msgstr "Flytta rad eller markering uppåt"
+msgstr "Flytta raden eller markeringen uppåt"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Shift Line or Selection Down"
-msgstr "Flytta rad eller markering nedåt"
+msgstr "Flytta raden eller markeringen nedåt"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Look up documentation for the current word"
-msgstr "Slå upp dokumentation för det aktuella ordet"
+msgstr "Slå upp det aktuella ordet i dokumentationen"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Cycle through the available colour themes"
-msgstr "Bläddra genom tillgängliga färgteman"
+msgstr "Växla mellan de tillgängliga färgtemana"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Switch to the previous tab"
-msgstr "Byt till föregående tabb"
+msgstr "Byt till föregående flik"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Switch to the next tab"
-msgstr "Byt till nästa tabb"
+msgstr "Byt till nästa flik"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Switch to tab 1"
-msgstr "Byt till tabb 1"
+msgstr "Byt till flik 1"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Switch to tab 2"
-msgstr "Byt till tabb 2"
+msgstr "Byt till flik 2"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Switch to tab 3"
-msgstr "Byt till tabb 3"
+msgstr "Byt till flik 3"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Switch to tab 4"
-msgstr "Byt till tabb 4"
+msgstr "Byt till flik 4"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Switch to tab 5"
-msgstr "Byt till tabb 5"
+msgstr "Byt till flik 5"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Switch to tab 6"
-msgstr "Byt till tabb 6"
+msgstr "Byt till flik 6"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Switch to tab 7"
-msgstr "Byt till tabb 7"
+msgstr "Byt till flik 7"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Switch to tab 8"
-msgstr "Byt till tabb 8"
+msgstr "Byt till flik 8"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Switch to tab 9"
-msgstr "Byt till tabb 9"
+msgstr "Byt till flik 9"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Switch to tab 0"
-msgstr "Byt till tabb 0"
+msgstr "Byt till flik 0"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Connect or disconnect the Link Metronome from the network"
-msgstr "Anslut eller koppla bort Link-metronomen från nätverket"
+msgstr "Anslut Link-metronomen till nätverket eller koppla från den"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Click Link Tap Tempo"
-msgstr "Klicka Link Tap Tempo"
+msgstr "Klicka för att ange Link-tempot genom att slå takten"
 
 #: app/src/shortcut-defs.js
 msgid "Move focus to the next visible pane"
-msgstr ""
+msgstr "Flytta fokus till nästa synliga panel"
 
 #: app/src/shortcut-defs.js
 msgid "Move focus to the previous visible pane"
-msgstr ""
+msgstr "Flytta fokus till föregående synliga panel"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Place focus on the code editor"
-msgstr "Sätt fokus på kodredigeraren"
+msgstr "Flytta fokus till kodredigeraren"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Place focus on the logs"
-msgstr "Sätt fokus på loggarna"
+msgstr "Flytta fokus till loggarna"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Place focus on the context pane"
-msgstr "Sätt fokus på kontextpanelen"
+msgstr "Flytta fokus till panelen för kodkontext"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Place focus on the cue event pane"
-msgstr "Sätt fokus på cue-händelsepanelen"
+msgstr "Flytta fokus till panelen för synksignaler"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Place focus on preferences"
-msgstr "Sätt fokus på inställningar"
+msgstr "Flytta fokus till inställningarna"
 
 #: app/src/shortcut-defs.js
 msgid "Place focus on the help docs listing"
@@ -3849,9 +3810,8 @@ msgid "Place focus on the help docs details"
 msgstr ""
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Place focus on errors"
-msgstr "Sätt fokus på fel"
+msgstr "Flytta fokus till felmeddelandena"
 
 #: app/src/shortcut-defs.js
 msgid "Place focus on the help cards"
@@ -3866,220 +3826,180 @@ msgid "Place focus on the help debug pane"
 msgstr ""
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Place focus on BPM Scrubber"
-msgstr "Sätt fokus på BPM-reglaget"
+msgstr "Flytta fokus till temporeglaget"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Place focus on TimeWarp Scrubber"
-msgstr "Sätt fokus på TimeWarp-reglaget"
+msgstr "Flytta fokus till reglaget för tidsförskjutning"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Show or hide the buttons"
-msgstr "Visa eller göm knapparna"
+msgstr "Visa eller dölj knapparna"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Show or hide the cue log"
-msgstr "Visa eller göm cue-loggen"
+msgstr "Visa eller dölj signalloggen"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Show or hide the log"
-msgstr "Visa eller göm loggen"
+msgstr "Visa eller dölj loggen"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Set a mark in the text"
-msgstr "Sätt en markering i texten"
+msgstr "Sätt ett märke i texten"
 
 #: app/src/shortcut-defs.js
 msgid "Trigger code completion"
-msgstr ""
+msgstr "Öppna kodkompletteringen"
 
 #: app/src/shortcut-defs.js
 msgid "Show autocomplete documentation for the current context"
-msgstr ""
+msgstr "Visa dokumentation för kodkomplettering i det aktuella sammanhanget"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Move Cursor Down"
-msgstr "Flytta markör nedåt"
+msgstr "Flytta markören nedåt"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Move Cursor Up"
-msgstr "Flytta markör uppåt"
+msgstr "Flytta markören uppåt"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Move Cursor Up 10 Lines"
-msgstr "Flytta markör 10 rader uppåt"
+msgstr "Flytta markören tio rader uppåt"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Move Cursor Down 10 Lines"
-msgstr "Flytta markör 10 rader nedåt"
+msgstr "Flytta markören tio rader nedåt"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Cut to the end of the line"
-msgstr "Klipp ut till radens slut"
+msgstr "Klipp ut till radslutet"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Copy the current selection"
-msgstr "Kopiera nuvarande markering"
+msgstr "Kopiera markeringen"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Cut the current selection"
-msgstr "Klipp ut nuvarande markering"
+msgstr "Klipp ut markeringen"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Paste the current selection"
-msgstr "Klistra in nuvarande markering"
+msgstr "Klistra in markeringen"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Move Cursor Right"
-msgstr "Flytta markör åt höger"
+msgstr "Flytta markören åt höger"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Move Cursor Left"
-msgstr "Flytta markör åt vänster"
+msgstr "Flytta markören åt vänster"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Delete Right"
 msgstr "Radera åt höger"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Delete Left"
 msgstr "Radera åt vänster"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Move Cursor to Start of Line"
-msgstr "Flytta markör till radens början"
+msgstr "Flytta markören till radens början"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Move Cursor to End of Line"
-msgstr "Flytta markör till radens slut"
+msgstr "Flytta markören till radens slut"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Move Cursor to Start of Document"
-msgstr "Flytta markör till dokumentets början"
+msgstr "Flytta markören till dokumentets början"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Move Cursor to End of Document"
-msgstr "Flytta markör till dokumentets slut"
+msgstr "Flytta markören till dokumentets slut"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Move Cursor Right by Word"
-msgstr "Flytta markör ett ord åt höger"
+msgstr "Flytta markören ett ord åt höger"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Move Cursor Left by Word"
-msgstr "Flytta markör ett ord åt vänster"
+msgstr "Flytta markören ett ord åt vänster"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Select to Start of Line"
 msgstr "Markera till radens början"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Select to End of Line"
 msgstr "Markera till radens slut"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Select Word Right"
 msgstr "Markera ord till höger"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Select Word Left"
 msgstr "Markera ord till vänster"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Select to Start of Document"
 msgstr "Markera till dokumentets början"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Select to End of Document"
 msgstr "Markera till dokumentets slut"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Vertically center the caret in the editor"
-msgstr "Centrera markören vertikalt i redigeraren"
+msgstr "Centrera markören i höjdled i redigeraren"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Undo the last action"
-msgstr "Ångra senaste åtgärden"
+msgstr "Ångra den senaste åtgärden"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Redo the last undo"
-msgstr "Gör om senaste ångringen"
+msgstr "Gör om den senast ångrade åtgärden"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Select all text"
 msgstr "Markera all text"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Delete word to the right"
-msgstr "Radera ord till höger"
+msgstr "Radera ordet till höger"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Delete word to the left"
-msgstr "Radera ord till vänster"
+msgstr "Radera ordet till vänster"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Uppercase word or selection"
-msgstr "Gör ord eller markering till versaler"
+msgstr "Gör om ordet eller markeringen till versaler"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Lowercase word or selection"
-msgstr "Gör ord eller markering till gemener"
+msgstr "Gör om ordet eller markeringen till gemener"
 
 #: app/src/shortcut-defs.js
 msgid "Toggle focus mode (fullscreen editor with all distractions hidden)"
-msgstr ""
+msgstr "Växla fokusläge (visa enbart redigeraren i helskärm)"
 
 #: app/src/shortcut-defs.js
 msgid "Pause or resume the audio oscilloscopes"
-msgstr ""
+msgstr "Pausa eller återuppta visningen i oscilloskopen"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Live"
 msgstr "Live"
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Focus"
-msgstr "Fokusera"
+msgstr "Fokus"
 
 #: app/src/shortcut-defs.js
 msgid "Visuals"
@@ -4087,7 +4007,7 @@ msgstr "Visualiseringar"
 
 #: app/src/shortcut-defs.js
 msgid "Accessibility"
-msgstr ""
+msgstr "Tillgänglighet"
 
 #: app/src/shortcuts-ui.js
 msgid "Keyboard shortcuts"
@@ -4130,10 +4050,9 @@ msgstr "Återställ"
 #: app/src/shortcuts-ui.js
 #, fuzzy
 msgid "Base"
-msgstr "Bas:"
+msgstr "Grundinställning:"
 
 #: app/src/shortcuts-ui.js
-#, fuzzy
 msgid "Import…"
 msgstr "Importera…"
 
@@ -4142,7 +4061,6 @@ msgid "Read native Sonic Pi's v5-keyboard-shortcuts.ini"
 msgstr ""
 
 #: app/src/shortcuts-ui.js
-#, fuzzy
 msgid "Export…"
 msgstr "Exportera…"
 
@@ -4287,9 +4205,8 @@ msgid "%1: back to none"
 msgstr ""
 
 #: app/src/shortcuts-ui.js
-#, fuzzy
 msgid "Type shortcut…"
-msgstr "Skriv genväg…"
+msgstr "Tryck på önskat kortkommando…"
 
 #: app/src/shortcuts-ui.js
 msgid "Recording a shortcut for %1. Press the keys. Backspace for none, Escape to keep it."
@@ -4324,12 +4241,10 @@ msgid "%1 is already on %2."
 msgstr ""
 
 #: app/src/shortcuts-ui.js
-#, fuzzy
 msgid "Reassign to this"
-msgstr "Tilldela om till denna"
+msgstr "Flytta hit"
 
 #: app/src/shortcuts-ui.js
-#, fuzzy
 msgid "Keep both"
 msgstr "Behåll båda"
 
@@ -4352,7 +4267,6 @@ msgstr ""
 #: app/src/shortcuts-ui.js
 #: app/src/ui/card-html.js
 #: app/src/ui/card.js
-#, fuzzy
 msgid "Reset"
 msgstr "Återställ"
 
@@ -4394,22 +4308,18 @@ msgid "Web"
 msgstr ""
 
 #: app/src/shortcuts.js
-#, fuzzy
 msgid "Mac"
 msgstr "Mac"
 
 #: app/src/shortcuts.js
-#, fuzzy
 msgid "Windows | Linux"
 msgstr "Windows | Linux"
 
 #: app/src/shortcuts.js
-#, fuzzy
 msgid "Emacs Live"
 msgstr "Emacs Live"
 
 #: app/src/shortcuts.js
-#, fuzzy
 msgid "Custom"
 msgstr "Anpassad"
 
@@ -4427,27 +4337,27 @@ msgstr ""
 
 #: app/src/theme.js
 msgid "Light"
-msgstr "Ljus"
+msgstr "Ljust"
 
 #: app/src/theme.js
 msgid "Dark"
-msgstr "Mörk"
+msgstr "Mörkt"
 
 #: app/src/theme.js
 msgid "High Contrast"
-msgstr "Högkontrast"
+msgstr "Hög kontrast"
 
 #: app/src/theme.js
 msgid "Mild Dark"
-msgstr ""
+msgstr "Mjukt mörkt"
 
 #: app/src/theme.js
 msgid "Phosphor"
-msgstr ""
+msgstr "Fosfor"
 
 #: app/src/theme.js
 msgid "Signal"
-msgstr ""
+msgstr "Signal"
 
 #: app/src/ui/card-html.js
 msgid "Maximise"
@@ -4494,8 +4404,9 @@ msgid "Put this card back in its place."
 msgstr ""
 
 #: app/src/ui/card.js
+#, fuzzy
 msgid "Stop this card."
-msgstr ""
+msgstr "Stoppa det här kortet"
 
 #: app/src/ui/card.js
 msgid "Change this card's code. Play it to hear your change."
@@ -4507,7 +4418,7 @@ msgstr ""
 
 #: app/src/ui/card.js
 msgid "Copy this card's code to the clipboard."
-msgstr ""
+msgstr "Kopiera kortets kod till urklipp."
 
 #: app/src/ui/card.js
 msgid "Insert into the editor"
@@ -4515,7 +4426,7 @@ msgstr ""
 
 #: app/src/ui/card.js
 msgid "Add this card to your code at the cursor."
-msgstr ""
+msgstr "Infoga kortets kod vid markören."
 
 #: app/src/ui/card.js
 msgid "Drag into the editor"
@@ -4523,7 +4434,7 @@ msgstr ""
 
 #: app/src/ui/card.js
 msgid "Drag me into your editor."
-msgstr ""
+msgstr "Dra kortet till redigeraren."
 
 #: app/src/ui/card.js
 msgid "Open this card's code in the editor."
@@ -4560,6 +4471,14 @@ msgid "Next: %1"
 msgstr ""
 
 #: app/src/ui/piano.js
+msgid "In code: play %1 or play %2."
+msgstr ""
+
+#: app/src/ui/piano.js
+msgid "Keyboard shortcut: %1."
+msgstr ""
+
+#: app/src/ui/piano.js
 msgid "Octaves shown"
 msgstr ""
 
@@ -4577,4 +4496,4 @@ msgstr ""
 
 #: app/src/workspace.js
 msgid "My Set"
-msgstr ""
+msgstr "Min uppsättning"

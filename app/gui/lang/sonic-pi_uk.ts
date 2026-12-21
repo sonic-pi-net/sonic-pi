@@ -6,12 +6,12 @@
     <message>
         <location filename="../widgets/completionpopup.cpp" line="1088"/>
         <source>Docs ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>Документація</translation>
     </message>
     <message>
         <location filename="../widgets/completionpopup.cpp" line="1091"/>
         <source>Open the help pane for this entry</source>
-        <translation type="unfinished"></translation>
+        <translation>Відкрити вкладку з допомогою про цю річ</translation>
     </message>
     <message>
         <location filename="../widgets/completionpopup.cpp" line="1094"/>
@@ -26,12 +26,12 @@
     <message>
         <location filename="../widgets/completionpopup.cpp" line="1115"/>
         <source>Close (Esc)</source>
-        <translation type="unfinished"></translation>
+        <translation>Закрити (Esc)</translation>
     </message>
     <message>
         <location filename="../widgets/completionpopup.cpp" line="1953"/>
         <source>%1 of %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 з %2</translation>
     </message>
     <message>
         <location filename="../widgets/completionpopup.cpp" line="1968"/>
@@ -44,7 +44,7 @@
     <message>
         <location filename="../widgets/devicelistwidget.cpp" line="66"/>
         <source>Untick to ignore this device</source>
-        <translation type="unfinished"></translation>
+        <translation>Зніміть відмітку щоб ігнорувати цей пристрій</translation>
     </message>
 </context>
 <context>
@@ -130,7 +130,7 @@
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="203"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="204"/>
         <source>Link Name</source>
-        <translation type="unfinished"></translation>
+        <translation>Назва ланки</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="205"/>

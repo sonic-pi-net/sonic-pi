@@ -6,12 +6,12 @@
     <message>
         <location filename="../widgets/completionpopup.cpp" line="1088"/>
         <source>Docs ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>Τεκμηρίωση ↗</translation>
     </message>
     <message>
         <location filename="../widgets/completionpopup.cpp" line="1091"/>
         <source>Open the help pane for this entry</source>
-        <translation type="unfinished"></translation>
+        <translation>Άνοιγμα του πίνακα βοήθειας για αυτήν την καταχώριση</translation>
     </message>
     <message>
         <location filename="../widgets/completionpopup.cpp" line="1094"/>
@@ -26,12 +26,12 @@
     <message>
         <location filename="../widgets/completionpopup.cpp" line="1115"/>
         <source>Close (Esc)</source>
-        <translation type="unfinished"></translation>
+        <translation>Κλείσιμο (Esc)</translation>
     </message>
     <message>
         <location filename="../widgets/completionpopup.cpp" line="1953"/>
         <source>%1 of %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 από %2</translation>
     </message>
     <message>
         <location filename="../widgets/completionpopup.cpp" line="1968"/>
@@ -44,7 +44,7 @@
     <message>
         <location filename="../widgets/devicelistwidget.cpp" line="66"/>
         <source>Untick to ignore this device</source>
-        <translation type="unfinished"></translation>
+        <translation>Αποεπιλέξτε για να αγνοήσετε αυτήν τη συσκευή</translation>
     </message>
 </context>
 <context>
@@ -130,179 +130,179 @@
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="203"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="204"/>
         <source>Link Name</source>
-        <translation type="unfinished"></translation>
+        <translation>Όνομα Link</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="205"/>
         <source>The name other Link peers see for this Sonic Pi when browsing audio streams on the network.</source>
-        <translation type="unfinished"></translation>
+        <translation>Το όνομα με το οποίο οι άλλες συσκευές που χρησιμοποιούν το Link βλέπουν αυτό το Sonic Pi κατά την αναζήτηση ροών ήχου στο δίκτυο.</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="206"/>
         <source>Name visible to other Link peers</source>
-        <translation type="unfinished"></translation>
+        <translation>Όνομα ορατό σε άλλες συσκευές Link</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="217"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="220"/>
         <source>Latency</source>
-        <translation type="unfinished"></translation>
+        <translation>Καθυστέρηση</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="221"/>
         <source>milliseconds</source>
-        <translation type="unfinished"></translation>
+        <translation>χιλιοστά του δευτερολέπτου</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="225"/>
         <source>Receive Latency</source>
-        <translation type="unfinished"></translation>
+        <translation>Καθυστέρηση Λήψης</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="226"/>
         <source>Link Audio receive latency in ms. Smaller = closer to real-time monitoring; larger = more robust against network jitter. Engine-wide (applies to every link_audio subscription).</source>
-        <translation type="unfinished"></translation>
+        <translation>Καθυστέρηση λήψης ήχου μέσω Link σε χιλιοστά του δευτερολέπτου. Μικρότερη τιμή = παρακολούθηση ήχου πιο κοντά στον πραγματικό χρόνο. Μεγαλύτερη τιμή = μεγαλύτερη ανθεκτικότητα στις διακυμάνσεις της καθυστέρησης του δικτύου. Η ρύθμιση ισχύει για ολόκληρη τη μηχανή ήχου (εφαρμόζεται σε κάθε συνδρομή link_audio).</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="230"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="523"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="615"/>
         <source>%1 ms</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 χιλιοστά του δευτερολέπτου</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="248"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="262"/>
         <source>On</source>
-        <translation type="unfinished"></translation>
+        <translation>Ενεργό</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="248"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="262"/>
         <source>Off</source>
-        <translation type="unfinished"></translation>
+        <translation>Ανενεργό</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="250"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="255"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="264"/>
         <source>Stream Audio</source>
-        <translation type="unfinished"></translation>
+        <translation>Μετάδοση Ήχου</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="256"/>
         <source>When on, our audio channels are visible to other Link peers and stream to anyone who subscribes. Preference is remembered between sessions.</source>
-        <translation type="unfinished"></translation>
+        <translation>Όταν είναι ενεργοποιημένη, τα κανάλια ήχου μας είναι ορατά σε άλλες συσκευές που χρησιμοποιούν το Link και ο ήχος μεταδίδεται σε όποια συσκευή εγγράφεται στη ροή. Η ρύθμιση αποθηκεύεται και διατηρείται μεταξύ των συνεδριών.</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="300"/>
         <source>Visibility</source>
-        <translation type="unfinished"></translation>
+        <translation>Ορατότητα</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="318"/>
         <source>Peer</source>
-        <translation type="unfinished"></translation>
+        <translation>Ομότιμος κόμβος</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="318"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="564"/>
         <source>Channel</source>
-        <translation type="unfinished"></translation>
+        <translation>Κανάλι</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="318"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="564"/>
         <source>Status</source>
-        <translation type="unfinished"></translation>
+        <translation>Κατάσταση</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="319"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="564"/>
         <source>Buffered</source>
-        <translation type="unfinished"></translation>
+        <translation>Σε προσωρινή μνήμη</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="319"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="564"/>
         <source>Rate</source>
-        <translation type="unfinished"></translation>
+        <translation>Ρυθμός</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="319"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="564"/>
         <source>Bus</source>
-        <translation type="unfinished"></translation>
+        <translation>Δίαυλος</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="328"/>
         <source>Link Audio peers</source>
-        <translation type="unfinished"></translation>
+        <translation>Ομότιμοι κόμβοι Ήχου Link</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="472"/>
         <source>SuperSonic not connected</source>
-        <translation type="unfinished"></translation>
+        <translation>Το SuperSonic δεν είναι συνδεδεμένο</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="563"/>
         <source>Network Peer</source>
-        <translation type="unfinished"></translation>
+        <translation>Ομότιμος Κόμβος Δικτύου</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="563"/>
         <source>Local Peer</source>
-        <translation type="unfinished"></translation>
+        <translation>Local Peer → Τοπικός Ομότιμος Κόμβος</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="585"/>
         <source>on the network</source>
-        <translation type="unfinished"></translation>
+        <translation>στο δίκτυο</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="586"/>
         <source>on this machine</source>
-        <translation type="unfinished"></translation>
+        <translation>σε αυτόν τον υπολογιστή</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="588"/>
         <source>Click Link to find other peers %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Κάντε κλικ στο Link για να εντοπίσετε άλλους ομότιμους κόμβους %1</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="589"/>
         <source>Waiting for Link Audio peers %1…</source>
-        <translation type="unfinished"></translation>
+        <translation>Αναμονή για ομότιμους κόμβους Ήχου Link %1…</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="603"/>
         <source>Available</source>
-        <translation type="unfinished"></translation>
+        <translation>Διαθέσιμο</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="606"/>
         <source>Connecting…</source>
-        <translation type="unfinished"></translation>
+        <translation>Σύνδεση…</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="607"/>
         <source>Connected</source>
-        <translation type="unfinished"></translation>
+        <translation>Συνδεδεμένο</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="608"/>
         <source>Dropout</source>
-        <translation type="unfinished"></translation>
+        <translation>Διακοπή Ήχου</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="609"/>
         <source>Subscribed</source>
-        <translation type="unfinished"></translation>
+        <translation>Εγγεγραμμένο</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="618"/>
         <source>%1 kHz</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 κιλοχέρτζ</translation>
     </message>
 </context>
 <context>
@@ -310,37 +310,37 @@
     <message>
         <location filename="../widgets/linkvisibilitytoggle.cpp" line="16"/>
         <source>Local</source>
-        <translation type="unfinished"></translation>
+        <translation>Τοπικό</translation>
     </message>
     <message>
         <location filename="../widgets/linkvisibilitytoggle.cpp" line="16"/>
         <source>Network</source>
-        <translation type="unfinished"></translation>
+        <translation>Δίκτυο</translation>
     </message>
     <message>
         <location filename="../widgets/linkvisibilitytoggle.cpp" line="31"/>
         <source>Link visibility</source>
-        <translation type="unfinished"></translation>
+        <translation>Ορατότητα Link</translation>
     </message>
     <message>
         <location filename="../widgets/linkvisibilitytoggle.cpp" line="42"/>
         <source>Link Visibility: Local Network</source>
-        <translation type="unfinished"></translation>
+        <translation>Ορατότητα Link: Τοπικό δίκτυο</translation>
     </message>
     <message>
         <location filename="../widgets/linkvisibilitytoggle.cpp" line="43"/>
         <source>Link Visibility: Local Machine Only</source>
-        <translation type="unfinished"></translation>
+        <translation>Ορατότητα Link: Μόνο σε αυτόν τον υπολογιστή</translation>
     </message>
     <message>
         <location filename="../widgets/linkvisibilitytoggle.cpp" line="45"/>
         <source>Link is visible to other devices on your local network. They can sync tempo and stream audio with this Sonic Pi via Link. Click to switch to Local Machine Only mode to hide Link from the network.</source>
-        <translation type="unfinished"></translation>
+        <translation>Το Link είναι ορατό σε άλλες συσκευές στο τοπικό σας δίκτυο. Οι συσκευές αυτές μπορούν να συγχρονίζουν τον ρυθμό και να μεταδίδουν ήχο με αυτό το Sonic Pi μέσω του Link. Κάντε κλικ για να μεταβείτε στη λειτουργία «Μόνο σε αυτόν τον υπολογιστή» και να αποκρύψετε το Link από το δίκτυο.</translation>
     </message>
     <message>
         <location filename="../widgets/linkvisibilitytoggle.cpp" line="46"/>
         <source>Link is hidden from the local network. Link tempo sync and Link Audio only connect to other apps on this machine. Click to switch to Local Network mode to make Link visible to other machines on your local network.</source>
-        <translation type="unfinished"></translation>
+        <translation>Το Link είναι κρυφό από το τοπικό δίκτυο. Ο συγχρονισμός ρυθμού μέσω Link και το Link Audio συνδέονται μόνο με άλλες εφαρμογές σε αυτόν τον υπολογιστή. Κάντε κλικ για να μεταβείτε στη λειτουργία «Τοπικό δίκτυο» και να κάνετε το Link ορατό σε άλλους υπολογιστές στο τοπικό σας δίκτυο.</translation>
     </message>
 </context>
 <context>
@@ -348,7 +348,7 @@
     <message>
         <location filename="../widgets/logpanel.cpp" line="226"/>
         <source>Logs</source>
-        <translation type="unfinished"></translation>
+        <translation>Αρχεία καταγραφής</translation>
     </message>
 </context>
 <context>
@@ -439,12 +439,12 @@
         <location filename="../mainwindow.cpp" line="2892"/>
         <location filename="../mainwindow.cpp" line="2894"/>
         <source>Buffer files</source>
-        <translation>Αρχεία Bufer</translation>
+        <translation>Αρχεία περιοχών κώδικα</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="984"/>
         <source>Link Metronome &amp; Global Time Warp</source>
-        <translation type="unfinished">Link Μετρονόμος &amp; Καθολική Χρονική Στρέβλωση</translation>
+        <translation>Μετρονόμος Link &amp; Καθολική Χρονική Στρέβλωση</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="2876"/>
@@ -857,7 +857,7 @@
     <message>
         <location filename="../mainwindow.cpp" line="6006"/>
         <source>Live</source>
-        <translation type="unfinished">Live</translation>
+        <translation>Ζωντανά</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6028"/>
@@ -1363,7 +1363,7 @@
     <message>
         <location filename="../mainwindow.cpp" line="1941"/>
         <source>Live metrics, node tree and message logs for the SuperSonic audio engine.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ζωντανές μετρήσεις, δέντρο κόμβων και αρχεία καταγραφής μηνυμάτων για τη μηχανή ήχου SuperSonic.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="2545"/>
@@ -1379,13 +1379,13 @@
         <location filename="../mainwindow.cpp" line="2692"/>
         <location filename="../mainwindow.cpp" line="9177"/>
         <source>Boot error details</source>
-        <translation type="unfinished"></translation>
+        <translation>Λεπτομέρειες σφάλματος εκκίνησης</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="2699"/>
         <location filename="../mainwindow.cpp" line="9183"/>
         <source>Quit</source>
-        <translation type="unfinished"></translation>
+        <translation>Τερματισμός</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="2928"/>
@@ -1395,80 +1395,82 @@
     <message>
         <location filename="../mainwindow.cpp" line="2960"/>
         <source>Load Sonic Pi Set</source>
-        <translation type="unfinished"></translation>
+        <translation>Φόρτωση Συνόλου Sonic Pi</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="2961"/>
         <location filename="../mainwindow.cpp" line="3037"/>
         <source>Sonic Pi Sets</source>
-        <translation type="unfinished"></translation>
+        <translation>Σύνολα Sonic Pi</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="2976"/>
         <source>Cannot load set:
 %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>Δεν είναι δυνατή η φόρτωση του συνόλου:
+%1.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="2993"/>
         <source>Load the set %1?</source>
-        <translation type="unfinished"></translation>
+        <translation>Να φορτωθεί το σύνολο %1;</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="2994"/>
         <source>The current contents of all buffers will be replaced with the buffers stored in this set.</source>
-        <translation type="unfinished"></translation>
+        <translation>Τα τρέχοντα περιεχόμενα όλων των περιοχών κώδικα θα αντικατασταθούν από εκείνα που είναι αποθηκευμένα σε αυτό το σύνολο.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="2995"/>
         <source>Replace</source>
-        <translation type="unfinished"></translation>
+        <translation>Αντικατάσταση</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3014"/>
         <source>Set %1 loaded...</source>
-        <translation type="unfinished"></translation>
+        <translation>Το Σύνολο φορτώθηκε %1...</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3035"/>
         <source>Save Current Set</source>
-        <translation type="unfinished"></translation>
+        <translation>Αποθήκευση Τρέχοντος Συνόλου</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3036"/>
         <source>My Set</source>
-        <translation type="unfinished"></translation>
+        <translation>Το Σύνολο Μου</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3071"/>
         <source>Cannot save set:
 %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>Δεν είναι δυνατή η αποθήκευση του συνόλου:
+%1.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3078"/>
         <source>Set saved as %1...</source>
-        <translation type="unfinished"></translation>
+        <translation>Το Σύνολο αποθηκεύτηκε ως %1...</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3096"/>
         <source>Clear all buffers?</source>
-        <translation type="unfinished"></translation>
+        <translation>Να εκκαθαριστούν όλες οι περιοχές κώδικα;</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3097"/>
         <source>The contents of all buffers will be emptied and their text size reset.</source>
-        <translation type="unfinished"></translation>
+        <translation>Τα περιεχόμενα όλων των περιοχών κώδικα θα διαγραφούν και το μέγεθος του κειμένου τους θα επανέλθει στην προεπιλεγμένη τιμή.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3098"/>
         <source>Clear</source>
-        <translation type="unfinished"></translation>
+        <translation>Εκκαθάριση</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3114"/>
         <source>All buffers cleared...</source>
-        <translation type="unfinished"></translation>
+        <translation>Όλες οι περιοχές κώδικα εκκαθαρίστηκαν...</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3164"/>
@@ -1484,72 +1486,72 @@
     <message>
         <location filename="../mainwindow.cpp" line="3526"/>
         <source>Quickstart Cards...</source>
-        <translation type="unfinished"></translation>
+        <translation>Κάρτες γρήγορης εκκίνησης...</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3569"/>
         <source>Apprentice</source>
-        <translation type="unfinished"></translation>
+        <translation>Μαθητευόμενος</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3570"/>
         <source>Illusionist</source>
-        <translation type="unfinished"></translation>
+        <translation>Φαντασιοκόπος</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3571"/>
         <source>Magician</source>
-        <translation type="unfinished"></translation>
+        <translation>Tαχυδακτυλουργός</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3572"/>
         <source>Sorcerer</source>
-        <translation type="unfinished"></translation>
+        <translation>Μάγος</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3573"/>
         <source>Wizard</source>
-        <translation type="unfinished"></translation>
+        <translation>Αρχιμάγος</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3574"/>
         <source>Algomancer</source>
-        <translation type="unfinished"></translation>
+        <translation>Αλγομάντης</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3610"/>
         <source>Play When Opened</source>
-        <translation type="unfinished"></translation>
+        <translation>Αναπαραγωγή Κατά το Άνοιγμα</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3620"/>
         <source>Browse Examples in Help...</source>
-        <translation type="unfinished"></translation>
+        <translation>Περιήγηση στα Παραδείγματα της Βοήθειας...</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3626"/>
         <source>Browse FX in Help...</source>
-        <translation type="unfinished"></translation>
+        <translation>Περιήγηση στα Εφέ Ήχου στη Βοήθεια...</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3672"/>
         <source>Opened %1 in the Help panel.</source>
-        <translation type="unfinished"></translation>
+        <translation>Άνοιξε %1 στον πίνακα Βοήθειας.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3683"/>
         <source>Unable to load example: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Δεν είναι δυνατή η φόρτωση του παραδείγματος: %1</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3697"/>
         <source>Playing %1 from the Help panel.</source>
-        <translation type="unfinished"></translation>
+        <translation>Αναπαραγωγή του %1 από τον πίνακα Βοήθειας.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3732"/>
         <source>Docs</source>
-        <translation type="unfinished"></translation>
+        <translation>Τεκμηρίωση</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3891"/>
@@ -1579,12 +1581,12 @@
     <message>
         <location filename="../mainwindow.cpp" line="4740"/>
         <source>Reduce animations on</source>
-        <translation type="unfinished"></translation>
+        <translation>Η μείωση των κινούμενων εφέ είναι ενεργοποιημένη</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="4741"/>
         <source>Reduce animations off</source>
-        <translation type="unfinished"></translation>
+        <translation>Η μείωση των κινούμενων εφέ είναι απενεργοποιημένη</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5204"/>
@@ -2939,12 +2941,12 @@ Get Sonic Pi %1</source>
     <message>
         <location filename="../utils/ruby_help.h" line="3197"/>
         <source>Synths</source>
-        <translation type="unfinished">Synths</translation>
+        <translation>Συνθεσάιζερ</translation>
     </message>
     <message>
         <location filename="../utils/ruby_help.h" line="3247"/>
         <source>Fx</source>
-        <translation type="unfinished">Fx</translation>
+        <translation>Εφέ</translation>
     </message>
     <message>
         <location filename="../utils/ruby_help.h" line="3272"/>

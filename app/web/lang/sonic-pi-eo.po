@@ -1036,6 +1036,10 @@ msgid "%1: on or off. Default: off"
 msgstr ""
 
 #: app/src/docs.js
+msgid "ENV"
+msgstr ""
+
+#: app/src/docs.js
 msgid "LEVELS"
 msgstr ""
 
@@ -1077,10 +1081,6 @@ msgstr ""
 
 #: app/src/docs.js
 msgid "Reset all controls to their defaults"
-msgstr ""
-
-#: app/src/docs.js
-msgid "From C%1"
 msgstr ""
 
 #: app/src/docs.js
@@ -4588,6 +4588,14 @@ msgstr ""
 
 #: app/src/ui/pagebar.js
 msgid "Next: %1"
+msgstr ""
+
+#: app/src/ui/piano.js
+msgid "In code: play %1 or play %2."
+msgstr ""
+
+#: app/src/ui/piano.js
+msgid "Keyboard shortcut: %1."
 msgstr ""
 
 #: app/src/ui/piano.js

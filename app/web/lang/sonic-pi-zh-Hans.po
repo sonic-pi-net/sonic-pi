@@ -236,7 +236,6 @@ msgstr ""
 #: app/src/main.js
 #: app/src/share-menu.js
 #: app/src/shortcuts-ui.js
-#, fuzzy
 msgid "Close (Esc)"
 msgstr "关闭 (Esc)"
 
@@ -1027,6 +1026,10 @@ msgid "%1: on or off. Default: off"
 msgstr ""
 
 #: app/src/docs.js
+msgid "ENV"
+msgstr ""
+
+#: app/src/docs.js
 #, fuzzy
 msgid "LEVELS"
 msgstr "电平"
@@ -1071,10 +1074,6 @@ msgstr ""
 #, fuzzy
 msgid "Reset all controls to their defaults"
 msgstr "将所有控件重置为默认值"
-
-#: app/src/docs.js
-msgid "From C%1"
-msgstr ""
 
 #: app/src/docs.js
 #, fuzzy
@@ -4575,6 +4574,14 @@ msgstr ""
 
 #: app/src/ui/pagebar.js
 msgid "Next: %1"
+msgstr ""
+
+#: app/src/ui/piano.js
+msgid "In code: play %1 or play %2."
+msgstr ""
+
+#: app/src/ui/piano.js
+msgid "Keyboard shortcut: %1."
 msgstr ""
 
 #: app/src/ui/piano.js

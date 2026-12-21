@@ -245,7 +245,7 @@ msgstr ""
 #: app/src/share-menu.js
 #: app/src/shortcuts-ui.js
 msgid "Close (Esc)"
-msgstr ""
+msgstr "Κλείσιμο (Esc)"
 
 #: app/src/index.html
 #: app/src/fold.js
@@ -324,11 +324,12 @@ msgstr "Νύξεις"
 
 #: app/src/index.html
 msgid "Clear"
-msgstr ""
+msgstr "Εκκαθάριση"
 
 #: app/src/index.html
+#, fuzzy
 msgid "clear"
-msgstr ""
+msgstr "Εκκαθάριση"
 
 #: app/src/index.html
 msgid "Clear the log"
@@ -447,7 +448,7 @@ msgstr ""
 #: app/src/completion/cm.js
 #: app/src/tooltip.js
 msgid "Docs"
-msgstr ""
+msgstr "Τεκμηρίωση"
 
 #: app/src/index.html
 #: app/src/main.js
@@ -471,7 +472,7 @@ msgstr ""
 #: app/src/index.html
 #: app/src/main.js
 msgid "Logs"
-msgstr ""
+msgstr "Αρχεία καταγραφής"
 
 #: app/src/index.html
 #, fuzzy
@@ -479,8 +480,9 @@ msgid "Documentation"
 msgstr "Τεκμηρίωση"
 
 #: app/src/index.html
+#, fuzzy
 msgid "Quickstart cards"
-msgstr ""
+msgstr "Κάρτες γρήγορης εκκίνησης..."
 
 #: app/src/index.html
 msgid "Metrics"
@@ -496,7 +498,7 @@ msgstr ""
 
 #: app/src/index.html
 msgid "Status"
-msgstr ""
+msgstr "Κατάσταση"
 
 #: app/src/index.html
 #: app/src/main.js
@@ -816,7 +818,7 @@ msgstr ""
 
 #: app/src/completion/cm.js
 msgid "Open the help pane for this entry"
-msgstr ""
+msgstr "Άνοιγμα του πίνακα βοήθειας για αυτήν την καταχώριση"
 
 #: app/src/completion/cm.js
 msgid "Play this sample"
@@ -824,7 +826,7 @@ msgstr ""
 
 #: app/src/completion/cm.js
 msgid "Docs ↗"
-msgstr ""
+msgstr "Τεκμηρίωση ↗"
 
 #: app/src/completion/cm.js
 msgid "Usage: %1."
@@ -838,7 +840,7 @@ msgstr ""
 #: app/src/editor.js
 #: app/src/quickstart.js
 msgid "%1 of %2"
-msgstr ""
+msgstr "%1 από %2"
 
 #: app/src/completion/cm.js
 msgid "function"
@@ -868,7 +870,7 @@ msgstr ""
 #: app/src/completion/cm.js
 #, fuzzy
 msgid "fx"
-msgstr "Fx"
+msgstr "Εφέ"
 
 #: app/src/completion/cm.js
 #: app/src/insight.js
@@ -926,9 +928,8 @@ msgstr ""
 
 #: app/src/docs.js
 #: app/src/process-tree.js
-#, fuzzy
 msgid "Synths"
-msgstr "Synths"
+msgstr "Συνθεσάιζερ"
 
 #: app/src/docs.js
 #: app/src/process-tree.js
@@ -1000,8 +1001,9 @@ msgid ""
 msgstr ""
 
 #: app/src/docs.js
+#, fuzzy
 msgid "off"
-msgstr ""
+msgstr "Ανενεργό"
 
 #: app/src/docs.js
 msgid "%1, tracking %2"
@@ -1013,6 +1015,10 @@ msgstr ""
 
 #: app/src/docs.js
 msgid "%1: on or off. Default: off"
+msgstr ""
+
+#: app/src/docs.js
+msgid "ENV"
 msgstr ""
 
 #: app/src/docs.js
@@ -1057,10 +1063,6 @@ msgstr ""
 
 #: app/src/docs.js
 msgid "Reset all controls to their defaults"
-msgstr ""
-
-#: app/src/docs.js
-msgid "From C%1"
 msgstr ""
 
 #: app/src/docs.js
@@ -3069,7 +3071,7 @@ msgstr ""
 
 #: app/src/main.js
 msgid "Untick to ignore this device"
-msgstr ""
+msgstr "Αποεπιλέξτε για να αγνοήσετε αυτήν τη συσκευή"
 
 #: app/src/main.js
 #, fuzzy
@@ -4074,9 +4076,8 @@ msgid "Pause or resume the audio oscilloscopes"
 msgstr ""
 
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Live"
-msgstr "Live"
+msgstr "Ζωντανά"
 
 #: app/src/shortcut-defs.js
 #, fuzzy
@@ -4563,6 +4564,14 @@ msgid "Next: %1"
 msgstr ""
 
 #: app/src/ui/piano.js
+msgid "In code: play %1 or play %2."
+msgstr ""
+
+#: app/src/ui/piano.js
+msgid "Keyboard shortcut: %1."
+msgstr ""
+
+#: app/src/ui/piano.js
 msgid "Octaves shown"
 msgstr ""
 
@@ -4580,4 +4589,4 @@ msgstr ""
 
 #: app/src/workspace.js
 msgid "My Set"
-msgstr ""
+msgstr "Το Σύνολο Μου"

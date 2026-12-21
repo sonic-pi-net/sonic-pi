@@ -6,12 +6,12 @@
     <message>
         <location filename="../widgets/completionpopup.cpp" line="1088"/>
         <source>Docs ↗</source>
-        <translation type="unfinished">Docs ↗</translation>
+        <translation>Doiciméid ↗</translation>
     </message>
     <message>
         <location filename="../widgets/completionpopup.cpp" line="1091"/>
         <source>Open the help pane for this entry</source>
-        <translation type="unfinished">Oscail an pána cabhrach don iontráil seo</translation>
+        <translation>Oscail an painéal cabhrach don iontráil seo</translation>
     </message>
     <message>
         <location filename="../widgets/completionpopup.cpp" line="1094"/>
@@ -26,12 +26,12 @@
     <message>
         <location filename="../widgets/completionpopup.cpp" line="1115"/>
         <source>Close (Esc)</source>
-        <translation type="unfinished">Dún (Esc)</translation>
+        <translation>Dún (Esc)</translation>
     </message>
     <message>
         <location filename="../widgets/completionpopup.cpp" line="1953"/>
         <source>%1 of %2</source>
-        <translation type="unfinished">%1 as %2</translation>
+        <translation>%1 de %2</translation>
     </message>
     <message>
         <location filename="../widgets/completionpopup.cpp" line="1968"/>
@@ -44,7 +44,7 @@
     <message>
         <location filename="../widgets/devicelistwidget.cpp" line="66"/>
         <source>Untick to ignore this device</source>
-        <translation type="unfinished">Díthiceáil chun neamhaird a dhéanamh den ghléas seo</translation>
+        <translation>Díroghnaigh chun neamhaird a dhéanamh den fheiste seo</translation>
     </message>
 </context>
 <context>
@@ -130,179 +130,179 @@
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="203"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="204"/>
         <source>Link Name</source>
-        <translation type="unfinished">Ainm Link</translation>
+        <translation>Ainm an Naisc</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="205"/>
         <source>The name other Link peers see for this Sonic Pi when browsing audio streams on the network.</source>
-        <translation type="unfinished">An t-ainm a fheiceann piaraí Link eile don Sonic Pi seo agus iad ag brabhsáil sruthanna fuaime ar an líonra.</translation>
+        <translation>An t-ainm a fheiceann piaraí Link eile ar an Sonic Pi seo agus iad ag brabhsáil sruthanna fuaime ar an líonra.</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="206"/>
         <source>Name visible to other Link peers</source>
-        <translation type="unfinished">Ainm atá le feiceáil ag piaraí Link eile</translation>
+        <translation>Ainm le feiceáil ag piaraí Link eile</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="217"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="220"/>
         <source>Latency</source>
-        <translation type="unfinished">Aga Folaigh</translation>
+        <translation>Moill</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="221"/>
         <source>milliseconds</source>
-        <translation type="unfinished">milleasoicindí</translation>
+        <translation>milleasoicindí</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="225"/>
         <source>Receive Latency</source>
-        <translation type="unfinished">Aga Folaigh Glactha</translation>
+        <translation>Moill Glactha</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="226"/>
         <source>Link Audio receive latency in ms. Smaller = closer to real-time monitoring; larger = more robust against network jitter. Engine-wide (applies to every link_audio subscription).</source>
-        <translation type="unfinished">Aga folaigh glactha Link Audio in ms. Níos lú = níos gaire do mhonatóireacht fíor-ama; níos mó = níos athléimní in aghaidh giodam líonra. Ar fud an innill (baineann sé le gach suibscríbhinn link_audio).</translation>
+        <translation>Moill ghlactha Link Audio i milleasoicindí. Dá laghad í, is ea is gaire don mhonatóireacht fíor-ama í; dá mhéad í, is ea is fearr a sheasann sí i gcoinne luaineachtaí líonra (jitter). Ar leibhéal an innill (baineann sé le gach síntiús link_audio).</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="230"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="523"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="615"/>
         <source>%1 ms</source>
-        <translation type="unfinished">%1 ms</translation>
+        <translation>%1 ms</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="248"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="262"/>
         <source>On</source>
-        <translation type="unfinished">Air</translation>
+        <translation>Ar</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="248"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="262"/>
         <source>Off</source>
-        <translation type="unfinished">As</translation>
+        <translation>As</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="250"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="255"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="264"/>
         <source>Stream Audio</source>
-        <translation type="unfinished">Sruthaigh Fuaim</translation>
+        <translation>Sruthlaigh Fuaim</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="256"/>
         <source>When on, our audio channels are visible to other Link peers and stream to anyone who subscribes. Preference is remembered between sessions.</source>
-        <translation type="unfinished">Nuair atá sé air, tá ár gcainéil fuaime le feiceáil ag piaraí Link eile agus sruthaítear iad chuig aon duine a shuibscríobhann. Cuimhnítear ar an rogha idir seisiúin.</translation>
+        <translation>Nuair a bhíonn siad casta air, bíonn ár gcainéil fuaime le feiceáil ag piaraí Link eile agus déantar iad a shruthú chuig aon duine a dhéanann síntiús. Cuimhnítear an rogha idir seisiúin.</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="300"/>
         <source>Visibility</source>
-        <translation type="unfinished">Infheictheacht</translation>
+        <translation>Infheictheacht</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="318"/>
         <source>Peer</source>
-        <translation type="unfinished">Piara</translation>
+        <translation>Comhghleacaí</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="318"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="564"/>
         <source>Channel</source>
-        <translation type="unfinished">Cainéal</translation>
+        <translation>Cainéal</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="318"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="564"/>
         <source>Status</source>
-        <translation type="unfinished">Stádas</translation>
+        <translation>Stádas</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="319"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="564"/>
         <source>Buffered</source>
-        <translation type="unfinished">Maolánaithe</translation>
+        <translation>Maolaithe</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="319"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="564"/>
         <source>Rate</source>
-        <translation type="unfinished">Ráta</translation>
+        <translation>Rátáil</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="319"/>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="564"/>
         <source>Bus</source>
-        <translation type="unfinished">Bus</translation>
+        <translation>Bus</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="328"/>
         <source>Link Audio peers</source>
-        <translation type="unfinished">Piaraí Link Audio</translation>
+        <translation>Comhghleacaithe Link Audio</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="472"/>
         <source>SuperSonic not connected</source>
-        <translation type="unfinished">Níl SuperSonic nasctha</translation>
+        <translation>Níl SuperSonic ceangailte</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="563"/>
         <source>Network Peer</source>
-        <translation type="unfinished">Piara Líonra</translation>
+        <translation>Comhpháirtí Líonra</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="563"/>
         <source>Local Peer</source>
-        <translation type="unfinished">Piara Logánta</translation>
+        <translation>Comhghleacaí áitiúil</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="585"/>
         <source>on the network</source>
-        <translation type="unfinished">ar an líonra</translation>
+        <translation>ar an líonra</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="586"/>
         <source>on this machine</source>
-        <translation type="unfinished">ar an meaisín seo</translation>
+        <translation>ar an meaisín seo</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="588"/>
         <source>Click Link to find other peers %1</source>
-        <translation type="unfinished">Cliceáil Link chun piaraí eile a aimsiú %1</translation>
+        <translation>Cliceáil ar an nasc chun comhghleacaithe eile a aimsiú %1</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="589"/>
         <source>Waiting for Link Audio peers %1…</source>
-        <translation type="unfinished">Ag fanacht le piaraí Link Audio %1…</translation>
+        <translation>Ag fanacht le piaraí Link Audio %1…</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="603"/>
         <source>Available</source>
-        <translation type="unfinished">Ar Fáil</translation>
+        <translation>Ar fáil</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="606"/>
         <source>Connecting…</source>
-        <translation type="unfinished">Ag nascadh…</translation>
+        <translation>Ag nascadh…</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="607"/>
         <source>Connected</source>
-        <translation type="unfinished">Nasctha</translation>
+        <translation>Ceangailte</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="608"/>
         <source>Dropout</source>
-        <translation type="unfinished">Titim Amach</translation>
+        <translation>Fág amach</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="609"/>
         <source>Subscribed</source>
-        <translation type="unfinished">Suibscríofa</translation>
+        <translation>Liostáilte</translation>
     </message>
     <message>
         <location filename="../widgets/linkaudiostreamswidget.cpp" line="618"/>
         <source>%1 kHz</source>
-        <translation type="unfinished">%1 kHz</translation>
+        <translation>%1 kHz</translation>
     </message>
 </context>
 <context>
@@ -310,37 +310,37 @@
     <message>
         <location filename="../widgets/linkvisibilitytoggle.cpp" line="16"/>
         <source>Local</source>
-        <translation type="unfinished">Logánta</translation>
+        <translation>Áitiúil</translation>
     </message>
     <message>
         <location filename="../widgets/linkvisibilitytoggle.cpp" line="16"/>
         <source>Network</source>
-        <translation type="unfinished">Líonra</translation>
+        <translation>Líonra</translation>
     </message>
     <message>
         <location filename="../widgets/linkvisibilitytoggle.cpp" line="31"/>
         <source>Link visibility</source>
-        <translation type="unfinished">Infheictheacht Link</translation>
+        <translation>Infheictheacht an naisc</translation>
     </message>
     <message>
         <location filename="../widgets/linkvisibilitytoggle.cpp" line="42"/>
         <source>Link Visibility: Local Network</source>
-        <translation type="unfinished">Infheictheacht Link: Líonra Logánta</translation>
+        <translation>Infheictheacht an Naisc: Líonra Áitiúil</translation>
     </message>
     <message>
         <location filename="../widgets/linkvisibilitytoggle.cpp" line="43"/>
         <source>Link Visibility: Local Machine Only</source>
-        <translation type="unfinished">Infheictheacht Link: An Meaisín Seo Amháin</translation>
+        <translation>Infheictheacht na Nasc: Meaisín Áitiúil Amháin</translation>
     </message>
     <message>
         <location filename="../widgets/linkvisibilitytoggle.cpp" line="45"/>
         <source>Link is visible to other devices on your local network. They can sync tempo and stream audio with this Sonic Pi via Link. Click to switch to Local Machine Only mode to hide Link from the network.</source>
-        <translation type="unfinished">Tá Link le feiceáil ag gléasanna eile ar do líonra logánta. Is féidir leo tempo a shioncronú agus fuaim a shruthú leis an Sonic Pi seo trí Link. Cliceáil chun aistriú go mód An Meaisín Seo Amháin chun Link a chur i bhfolach ón líonra.</translation>
+        <translation>Tá Link le feiceáil ag gléasanna eile ar do líonra áitiúil. Is féidir leo an luas (tempo) a shioncronú agus fuaim a shruthú leis an Sonic Pi seo trí Link. Cliceáil chun aistriú go dtí an modh &apos;Meaisín Áitiúil Amháin&apos; (Local Machine Only) chun Link a cheilt ón líonra.</translation>
     </message>
     <message>
         <location filename="../widgets/linkvisibilitytoggle.cpp" line="46"/>
         <source>Link is hidden from the local network. Link tempo sync and Link Audio only connect to other apps on this machine. Click to switch to Local Network mode to make Link visible to other machines on your local network.</source>
-        <translation type="unfinished">Tá Link i bhfolach ón líonra logánta. Ní nascann sioncronú tempo Link agus Link Audio ach le haipeanna eile ar an meaisín seo. Cliceáil chun aistriú go mód Líonra Logánta chun Link a dhéanamh infheicthe do mheaisíní eile ar do líonra logánta.</translation>
+        <translation>Tá Link i bhfolach ón líonra áitiúil. Ní nascann sioncrónú ama Link ná fuaim Link ach le haipeanna eile ar an meaisín seo. Cliceáil chun aistriú go mód an Líonra Áitiúil ionas go mbeidh Link le feiceáil ag meaisíní eile ar do líonra áitiúil.</translation>
     </message>
 </context>
 <context>
@@ -348,7 +348,7 @@
     <message>
         <location filename="../widgets/logpanel.cpp" line="226"/>
         <source>Logs</source>
-        <translation type="unfinished">Logaí</translation>
+        <translation>Logaí</translation>
     </message>
 </context>
 <context>
@@ -357,7 +357,7 @@
         <location filename="../mainwindow.cpp" line="597"/>
         <location filename="../mainwindow.cpp" line="790"/>
         <source>Preferences</source>
-        <translation>Roghanna</translation>
+        <translation>Sainroghanna</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="559"/>
@@ -953,12 +953,12 @@
     <message>
         <location filename="../mainwindow.cpp" line="6155"/>
         <source>Windows | Linux Shortcut Mode</source>
-        <translation type="unfinished">Mód Aicearraí Windows | Linux</translation>
+        <translation>Mód Aicearraí Windows | Linux</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6165"/>
         <source>Custom Shortcut Mode</source>
-        <translation type="unfinished">Mód Aicearraí Saincheaptha</translation>
+        <translation>Mód Aicearraí Saincheaptha</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6170"/>
@@ -1370,17 +1370,17 @@
     <message>
         <location filename="../mainwindow.cpp" line="564"/>
         <source>Errors</source>
-        <translation type="unfinished">Earráidí</translation>
+        <translation>Earráidí</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="859"/>
         <source>Code Editor Buffer %1</source>
-        <translation type="unfinished">Maolán Eagarthóir Cóid %1</translation>
+        <translation>Maolán Eagarthóir Cóid %1</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="861"/>
         <source>Run Context</source>
-        <translation type="unfinished">Comhthéacs Rite</translation>
+        <translation>Comhthéacs Rith</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="1304"/>
@@ -1396,237 +1396,237 @@
         <location filename="../mainwindow.cpp" line="1940"/>
         <location filename="../mainwindow.cpp" line="3734"/>
         <source>Debug</source>
-        <translation type="unfinished">Dífhabhtú</translation>
+        <translation>Dífhabhtaigh</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="1941"/>
         <source>Live metrics, node tree and message logs for the SuperSonic audio engine.</source>
-        <translation type="unfinished">Méadracht bheo, crann nód agus logaí teachtaireachtaí don inneall fuaime SuperSonic.</translation>
+        <translation>Méadrachtaí fíor-ama, crann nóid agus logaí teachtaireachtaí don inneall fuaime SuperSonic.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="2545"/>
         <source>Enabling Audio Inputs...</source>
-        <translation type="unfinished">Ionchuir fhuaime á gcumasú...</translation>
+        <translation>Ag cumasú ionchur fuaime...</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="2549"/>
         <source>Disabling Audio Inputs...</source>
-        <translation type="unfinished">Ionchuir fhuaime á ndíchumasú...</translation>
+        <translation>Ag díghníomhachtú ionchur fuaime...</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="2692"/>
         <location filename="../mainwindow.cpp" line="9177"/>
         <source>Boot error details</source>
-        <translation type="unfinished">Sonraí earráide tosaithe</translation>
+        <translation>Sonraí faoin earráid tosaithe</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="2699"/>
         <location filename="../mainwindow.cpp" line="9183"/>
         <source>Quit</source>
-        <translation type="unfinished">Scoir</translation>
+        <translation>Scoir</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="2928"/>
         <source>Cancel</source>
-        <translation type="unfinished">Cuir ar ceal</translation>
+        <translation>Cuir ar ceal</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="2960"/>
         <source>Load Sonic Pi Set</source>
-        <translation type="unfinished">Luchtaigh Seit Sonic Pi</translation>
+        <translation>Luchtaigh Tacar Sonic Pi</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="2961"/>
         <location filename="../mainwindow.cpp" line="3037"/>
         <source>Sonic Pi Sets</source>
-        <translation type="unfinished">Seiteanna Sonic Pi</translation>
+        <translation>Tacair Sonic Pi</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="2976"/>
         <source>Cannot load set:
 %1.</source>
-        <translation type="unfinished">Ní féidir an seit a luchtú:
+        <translation>Ní féidir an tacar a luchtú:
 %1.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="2993"/>
         <source>Load the set %1?</source>
-        <translation type="unfinished">An seit %1 a luchtú?</translation>
+        <translation>Luchtaigh an tacar %1?</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="2994"/>
         <source>The current contents of all buffers will be replaced with the buffers stored in this set.</source>
-        <translation type="unfinished">Cuirfear na maoláin atá stóráilte sa seit seo in ionad ábhar reatha gach maoláin.</translation>
+        <translation>Cuirfear na maoláin atá stóráilte sa tacar seo in áit ábhar reatha na maolán go léir.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="2995"/>
         <source>Replace</source>
-        <translation type="unfinished">Ionadaigh</translation>
+        <translation>Ionadaigh</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3014"/>
         <source>Set %1 loaded...</source>
-        <translation type="unfinished">Luchtaíodh an seit %1...</translation>
+        <translation>Socrú %1 luchtaithe...</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3035"/>
         <source>Save Current Set</source>
-        <translation type="unfinished">Sábháil an Seit Reatha</translation>
+        <translation>Sábháil an tacar reatha</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3036"/>
         <source>My Set</source>
-        <translation type="unfinished">Mo Sheit</translation>
+        <translation>Mo Thacar</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3071"/>
         <source>Cannot save set:
 %1.</source>
-        <translation type="unfinished">Ní féidir an seit a shábháil:
+        <translation>Ní féidir an tacar a shábháil:
 %1.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3078"/>
         <source>Set saved as %1...</source>
-        <translation type="unfinished">Sábháladh an seit mar %1...</translation>
+        <translation>Tacar sábháilte mar %1...</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3096"/>
         <source>Clear all buffers?</source>
-        <translation type="unfinished">Gach maolán a ghlanadh?</translation>
+        <translation>Glan gach maolán?</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3097"/>
         <source>The contents of all buffers will be emptied and their text size reset.</source>
-        <translation type="unfinished">Folmhófar ábhar gach maoláin agus athshocrófar méid a dtéacs.</translation>
+        <translation>Folófar ábhar na maolán uile agus athshocrófar méid a gcuid téacs.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3098"/>
         <source>Clear</source>
-        <translation type="unfinished">Glan</translation>
+        <translation>Glan</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3114"/>
         <source>All buffers cleared...</source>
-        <translation type="unfinished">Glanadh gach maolán...</translation>
+        <translation>Gach maolán glanta...</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3164"/>
         <location filename="../mainwindow.cpp" line="3177"/>
         <source>Error: %1</source>
-        <translation type="unfinished">Earráid: %1</translation>
+        <translation>Earráid: %1</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3412"/>
         <source>Run started</source>
-        <translation type="unfinished">Tosaíodh an rith</translation>
+        <translation>Tosaíodh an rith</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3526"/>
         <source>Quickstart Cards...</source>
-        <translation type="unfinished">Cártaí Tús Tapa...</translation>
+        <translation>Cártaí Tús Tapa...</translation>
     </message>
     <message>
         <source>Load Card Set...</source>
-        <translation type="obsolete">Luchtaigh Seit Cártaí...</translation>
+        <translation type="obsolete">Luchtaigh an Tacar Cártaí...</translation>
     </message>
     <message>
         <source>Load Card Set</source>
-        <translation type="obsolete">Luchtaigh Seit Cártaí</translation>
+        <translation type="obsolete">Luchtaigh an Tacar Cártaí</translation>
     </message>
     <message>
         <source>Card sets (*.txt);;All files (*)</source>
-        <translation type="obsolete">Seiteanna cártaí (*.txt);;Gach comhad (*)</translation>
+        <translation type="obsolete">Tacair cártaí (*.txt);;Gach comhad (*)</translation>
     </message>
     <message>
         <source>&quot;%1&quot; is not a valid card set.
 
 %2</source>
-        <translation type="obsolete">Ní seit cártaí bailí é &quot;%1&quot;.
+        <translation type="obsolete">Ní tacar cártaí bailí é &quot;%1&quot;.
 
 %2</translation>
     </message>
     <message>
         <source>Loaded card set: %1</source>
-        <translation type="obsolete">Luchtaíodh seit cártaí: %1</translation>
+        <translation type="obsolete">Tacar cártaí luchtaithe: %1</translation>
     </message>
     <message>
         <source>Reset to Default Cards</source>
-        <translation type="obsolete">Athshocraigh go dtí na Cártaí Réamhshocraithe</translation>
+        <translation type="obsolete">Athshocraigh chuig Cártaí Réamhshocraithe</translation>
     </message>
     <message>
         <source>Reset to the default card set.</source>
-        <translation type="obsolete">Athshocraigh go dtí an seit cártaí réamhshocraithe.</translation>
+        <translation type="obsolete">Athshocraigh go dtí an tacar cártaí réamhshocraithe.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3569"/>
         <source>Apprentice</source>
-        <translation type="unfinished">Printíseach</translation>
+        <translation>Printíseach</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3570"/>
         <source>Illusionist</source>
-        <translation type="unfinished">Doilfeoir</translation>
+        <translation>Doilfeoir</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3571"/>
         <source>Magician</source>
-        <translation type="unfinished">Draíodóir</translation>
+        <translation>Draíodóir</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3572"/>
         <source>Sorcerer</source>
-        <translation type="unfinished">Asarlaí</translation>
+        <translation>Asarlaí</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3573"/>
         <source>Wizard</source>
-        <translation type="unfinished">Draoi</translation>
+        <translation>Draoi</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3574"/>
         <source>Algomancer</source>
-        <translation type="unfinished">Algadraoi</translation>
+        <translation>Algadraoi</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3610"/>
         <source>Play When Opened</source>
-        <translation type="unfinished">Seinn ar Oscailt</translation>
+        <translation>Seinn ar Oscailt</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3620"/>
         <source>Browse Examples in Help...</source>
-        <translation type="unfinished">Brabhsáil Samplaí sa Chabhair...</translation>
+        <translation>Brabhsáil samplaí sa Chabhair...</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3626"/>
         <source>Browse FX in Help...</source>
-        <translation type="unfinished">Brabhsáil FX sa Chabhair...</translation>
+        <translation>Brabhsáil FX sa Chabhair...</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3672"/>
         <source>Opened %1 in the Help panel.</source>
-        <translation type="unfinished">Osclaíodh %1 sa phainéal Cabhrach.</translation>
+        <translation>Osclaíodh %1 sa phainéal Cabhrach.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3683"/>
         <source>Unable to load example: %1</source>
-        <translation type="unfinished">Ní féidir an sampla a luchtú: %1</translation>
+        <translation>Ní féidir sampla a luchtú: %1</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3697"/>
         <source>Playing %1 from the Help panel.</source>
-        <translation type="unfinished">%1 á sheinm ón bpainéal Cabhrach.</translation>
+        <translation>%1 á sheinm ón bpainéal Cabhrach.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3732"/>
         <source>Docs</source>
-        <translation type="unfinished">Docs</translation>
+        <translation>Doiciméid</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3891"/>
         <source>Stopped</source>
-        <translation type="unfinished">Stoptha</translation>
+        <translation>Stoptha</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3910"/>
@@ -1651,12 +1651,12 @@
     <message>
         <location filename="../mainwindow.cpp" line="4740"/>
         <source>Reduce animations on</source>
-        <translation type="unfinished">Laghdaigh beochan ar</translation>
+        <translation>Laghdaigh beochan ar</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="4741"/>
         <source>Reduce animations off</source>
-        <translation type="unfinished">Laghdaigh beochan as</translation>
+        <translation>Laghdaigh beochan as</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5204"/>
@@ -1746,12 +1746,12 @@
     <message>
         <location filename="../mainwindow.cpp" line="5243"/>
         <source>Move focus to the next visible pane</source>
-        <translation type="unfinished">Bog an fócas go dtí an chéad phána infheicthe eile</translation>
+        <translation>Bog an fócas go dtí an chéad phána infheicthe eile</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5244"/>
         <source>Move focus to the previous visible pane</source>
-        <translation type="unfinished">Bog an fócas go dtí an pána infheicthe roimhe seo</translation>
+        <translation>Bog an fócas go dtí an phána infheicthe roimhe seo</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5246"/>
@@ -1801,12 +1801,12 @@
     <message>
         <location filename="../mainwindow.cpp" line="5262"/>
         <source>Trigger code completion</source>
-        <translation type="unfinished">Gníomhachtaigh comhlánú an chóid</translation>
+        <translation>Spreag comhlánú cóid</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5263"/>
         <source>Show autocomplete documentation for the current context</source>
-        <translation type="unfinished">Taispeáin doiciméadú uathchríochnaithe don chomhthéacs reatha</translation>
+        <translation>Taispeáin doiciméadú uathchríochnaithe don chomhthéacs reatha</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5264"/>
@@ -1822,37 +1822,37 @@
         <location filename="../mainwindow.cpp" line="5287"/>
         <location filename="../mainwindow.cpp" line="5668"/>
         <source>Select to Start of Line</source>
-        <translation type="unfinished">Roghnaigh go tús na líne</translation>
+        <translation>Roghnaigh go dtí tús na líne</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5288"/>
         <location filename="../mainwindow.cpp" line="5671"/>
         <source>Select to End of Line</source>
-        <translation type="unfinished">Roghnaigh go deireadh na líne</translation>
+        <translation>Roghnaigh go dtí deireadh na líne</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5289"/>
         <location filename="../mainwindow.cpp" line="5674"/>
         <source>Select Word Right</source>
-        <translation type="unfinished">Roghnaigh focal ar dheis</translation>
+        <translation>Roghnaigh an focal ar dheis</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5290"/>
         <location filename="../mainwindow.cpp" line="5677"/>
         <source>Select Word Left</source>
-        <translation type="unfinished">Roghnaigh focal ar chlé</translation>
+        <translation>Roghnaigh an focal ar chlé</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5291"/>
         <location filename="../mainwindow.cpp" line="5680"/>
         <source>Select to Start of Document</source>
-        <translation type="unfinished">Roghnaigh go tús na cáipéise</translation>
+        <translation>Roghnaigh go dtí tús na cáipéise</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5292"/>
         <location filename="../mainwindow.cpp" line="5683"/>
         <source>Select to End of Document</source>
-        <translation type="unfinished">Roghnaigh go deireadh na cáipéise</translation>
+        <translation>Roghnaigh go dtí deireadh na cáipéise</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5304"/>
@@ -1862,59 +1862,59 @@
     <message>
         <location filename="../mainwindow.cpp" line="5306"/>
         <source>Toggle focus mode (fullscreen editor with all distractions hidden)</source>
-        <translation type="unfinished">Scoránaigh mód fócais (eagarthóir lánscáileáin agus gach seachrán i bhfolach)</translation>
+        <translation>Mód fócais scoránaigh (eagarthóir lánscáileáin agus gach seachrán i bhfolach)</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5307"/>
         <source>Pause or resume the audio oscilloscopes</source>
-        <translation type="unfinished">Cuir na hoscilloscopes fuaime ar sos nó atosaigh iad</translation>
+        <translation>Cuir na hoscillascóip fuaime ar sos nó atosaigh iad</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5540"/>
         <source>Record Audio Only</source>
-        <translation type="unfinished">Taifead fuaim amháin</translation>
+        <translation>Taifead Fuaim Amháin</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5547"/>
         <source>Record Audio + Video</source>
-        <translation type="unfinished">Taifead fuaim + físeán</translation>
+        <translation>Taifead Fuaim + Físeán</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5563"/>
         <location filename="../mainwindow.cpp" line="5564"/>
         <source>Save Buffer As...</source>
-        <translation type="unfinished">Sábháil an Maolán Mar...</translation>
+        <translation>Sábháil an Maolán mar...</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5568"/>
         <location filename="../mainwindow.cpp" line="5569"/>
         <source>Load into Buffer...</source>
-        <translation type="unfinished">Luchtaigh isteach sa Mhaolán...</translation>
+        <translation>Lódáil isteach sa mhaolán...</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5573"/>
         <source>Load Set...</source>
-        <translation type="unfinished">Luchtaigh Seit...</translation>
+        <translation>Luchtaigh an Tacar...</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5576"/>
         <source>Save Set</source>
-        <translation type="unfinished">Sábháil Seit</translation>
+        <translation>Sábháil an Tacar</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5579"/>
         <source>Save Set As...</source>
-        <translation type="unfinished">Sábháil Seit Mar...</translation>
+        <translation>Sábháil an tacar mar...</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5582"/>
         <source>Clear All Buffers...</source>
-        <translation type="unfinished">Glan Gach Maolán...</translation>
+        <translation>Glan gach maolán...</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5586"/>
         <source>Align Code</source>
-        <translation type="unfinished">Ailínigh an Cód</translation>
+        <translation>Ailínigh an cód</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5598"/>
@@ -2079,22 +2079,22 @@
     <message>
         <location filename="../mainwindow.cpp" line="5735"/>
         <source>Pause or Resume Scopes</source>
-        <translation type="unfinished">Cuir Scóipeanna ar Sos nó Atosaigh Iad</translation>
+        <translation>Cuir Raonta ar Sos nó Atosaigh iad</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5738"/>
         <source>Focus Mode</source>
-        <translation type="unfinished">Mód Fócais</translation>
+        <translation>Modh Fócais</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5743"/>
         <source>Check for Updates on Launch</source>
-        <translation type="unfinished">Seiceáil le haghaidh Nuashonruithe ag Am Tosaithe</translation>
+        <translation>Seiceáil le haghaidh Nuashonruithe ar an Seoladh</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5752"/>
         <source>Check for Updates Now</source>
-        <translation type="unfinished">Seiceáil le haghaidh Nuashonruithe Anois</translation>
+        <translation>Seiceáil le haghaidh nuashonruithe anois</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5758"/>
@@ -2104,12 +2104,12 @@
     <message>
         <location filename="../mainwindow.cpp" line="5775"/>
         <source>Close Help</source>
-        <translation type="unfinished">Dún Cabhair</translation>
+        <translation>Dún Cabhair</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5776"/>
         <source>Close Help (%1)</source>
-        <translation type="unfinished">Dún Cabhair (%1)</translation>
+        <translation>Dún Cabhair (%1)</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5786"/>
@@ -2174,22 +2174,22 @@
     <message>
         <location filename="../mainwindow.cpp" line="5862"/>
         <source>Show Code Completion Help</source>
-        <translation type="unfinished">Taispeáin cabhair comhlánaithe cóid</translation>
+        <translation>Taispeáin cabhair comhlánaithe cóid</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5872"/>
         <source>Flash Code on Sound Trigger</source>
-        <translation type="unfinished">Splanc an Cód ar Thruicear Fuaime</translation>
+        <translation>Splanc an Cód ar Thruicear Fuaime</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5877"/>
         <source>Flash Gutter on Sound Trigger</source>
-        <translation type="unfinished">Splanc an Gáitéar ar Thruicear Fuaime</translation>
+        <translation>Splanc an Gáitéar ar Thruicear Fuaime</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5882"/>
         <source>Show Live Loop Scopes</source>
-        <translation type="unfinished">Taispeáin Scóipeanna Live Loop</translation>
+        <translation>Taispeáin Scóip Lúibe Beo</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5887"/>
@@ -2199,17 +2199,17 @@
     <message>
         <location filename="../mainwindow.cpp" line="5892"/>
         <source>Speak Run and Stop</source>
-        <translation type="unfinished">Fógair Rith agus Stop</translation>
+        <translation>Labhair, Rith agus Stop</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5897"/>
         <source>Reduce Animations</source>
-        <translation type="unfinished">Laghdaigh Beochan</translation>
+        <translation>Laghdaigh Beochan</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5945"/>
         <source>Enable Incoming Gamepad Cues</source>
-        <translation type="unfinished">Cumasaigh Leideanna Gamepad Isteach</translation>
+        <translation>Cumasaigh Leideanna Gamepad Isteach</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5975"/>
@@ -2229,37 +2229,37 @@
     <message>
         <location filename="../mainwindow.cpp" line="5989"/>
         <source>Trigger Autocomplete</source>
-        <translation type="unfinished">Gníomhachtaigh Uathchríochnú</translation>
+        <translation>Spreag an comhlánú uathoibríoch</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="5992"/>
         <source>Read Completion Details</source>
-        <translation type="unfinished">Léigh Sonraí an Chomhlánaithe</translation>
+        <translation>Léigh Sonraí na Críochnaithe</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6017"/>
         <source>Load Recent Set</source>
-        <translation type="unfinished">Luchtaigh Seit Le Déanaí</translation>
+        <translation>Luchtaigh an tacar is déanaí</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6109"/>
         <source>Mild Dark</source>
-        <translation type="unfinished">Dorcha Séimh</translation>
+        <translation>Dorcha Éadrom</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6114"/>
         <source>Phosphor</source>
-        <translation type="unfinished">Fosfar</translation>
+        <translation>Fosfar</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6119"/>
         <source>Signal</source>
-        <translation type="unfinished">Comhartha</translation>
+        <translation>Comhartha</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6126"/>
         <source>Pro Icons</source>
-        <translation type="unfinished">Deilbhíní Pro</translation>
+        <translation>Deilbhíní Gairmiúla</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6150"/>
@@ -2269,28 +2269,28 @@
     <message>
         <location filename="../mainwindow.cpp" line="6210"/>
         <source>MIDI</source>
-        <translation type="unfinished">MIDI</translation>
+        <translation>MIDI</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6304"/>
         <source>Game Controllers</source>
-        <translation type="unfinished">Rialtóirí Cluiche</translation>
+        <translation>Rialtóirí Cluiche</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6306"/>
         <source>Connected Controllers</source>
-        <translation type="unfinished">Rialtóirí Nasctha</translation>
+        <translation>Rialtóirí Ceangailte</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6307"/>
         <location filename="../mainwindow.cpp" line="8409"/>
         <source>No Connected Controllers</source>
-        <translation type="unfinished">Gan Rialtóirí Nasctha</translation>
+        <translation>Gan aon rialtóirí ceangailte</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6309"/>
         <source>OSC</source>
-        <translation type="unfinished">OSC</translation>
+        <translation>OSC</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6356"/>
@@ -2320,23 +2320,23 @@
     <message>
         <location filename="../mainwindow.cpp" line="6380"/>
         <source>Focus Next Pane</source>
-        <translation type="unfinished">Fócas ar an gCéad Phána Eile</translation>
+        <translation>Fócas ar an gCéad Phána Eile</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6383"/>
         <source>Focus Previous Pane</source>
-        <translation type="unfinished">Fócas ar an bPána Roimhe Seo</translation>
+        <translation>Fócas ar an bPána Roimhe Seo</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6446"/>
         <source>Recording</source>
-        <translation type="unfinished">Taifeadadh</translation>
+        <translation>Taifeadadh</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6454"/>
         <location filename="../mainwindow.cpp" line="6459"/>
         <source>Window Publishing</source>
-        <translation type="unfinished">Foilsiú Fuinneoige</translation>
+        <translation>Foilsiú Fuinneoige</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6469"/>
@@ -2346,38 +2346,38 @@
     <message>
         <location filename="../mainwindow.cpp" line="6532"/>
         <source>Accessibility</source>
-        <translation type="unfinished">Inrochtaineacht</translation>
+        <translation>Inrochtaineacht</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6990"/>
         <source>Stop Recording</source>
-        <translation type="unfinished">Stop an Taifeadadh</translation>
+        <translation>Stop an Taifeadadh</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="7011"/>
         <source>Recording started</source>
-        <translation type="unfinished">Tosaíodh an taifeadadh</translation>
+        <translation>Tosaíodh an taifeadadh</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="7011"/>
         <source>Recording stopped</source>
-        <translation type="unfinished">Stopadh an taifeadadh</translation>
+        <translation>Stopadh an taifeadadh</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="7104"/>
         <location filename="../mainwindow.cpp" line="7105"/>
         <source>Recording failed to start</source>
-        <translation type="unfinished">Theip ar thosú an taifeadta</translation>
+        <translation>Theip ar thosú an taifeadta</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="7884"/>
         <source>Filter %1...</source>
-        <translation type="unfinished">Scag %1...</translation>
+        <translation>Scag %1...</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="7885"/>
         <source>Filter %1 help topics</source>
-        <translation type="unfinished">Scag topaicí cabhrach %1</translation>
+        <translation>Scag topaicí cabhrach %1</translation>
     </message>
     <message numerus="yes">
         <location filename="../mainwindow.cpp" line="7910"/>
@@ -2391,29 +2391,29 @@
     <message>
         <location filename="../mainwindow.cpp" line="8151"/>
         <source>Enabling gamepad input...</source>
-        <translation type="unfinished">Ionchur gamepad á chumasú...</translation>
+        <translation>Ag cumasú ionchur an rialtáin cluiche...</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="8159"/>
         <source>Disabling gamepad input...</source>
-        <translation type="unfinished">Ionchur gamepad á dhíchumasú...</translation>
+        <translation>Ag díghníomhachtú ionchur an rialtáin cluiche...</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="8915"/>
         <location filename="../mainwindow.cpp" line="8986"/>
         <source>-- None --</source>
-        <translation type="unfinished">-- Ceann ar bith --</translation>
+        <translation>-- Ceann ar bith --</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="8916"/>
         <location filename="../mainwindow.cpp" line="8970"/>
         <source>-- DISABLED --</source>
-        <translation type="unfinished">-- DÍCHUMASAITHE --</translation>
+        <translation>-- DÍCHUMASAITHE --</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="9093"/>
         <source>Audio device switch failed</source>
-        <translation type="unfinished">Theip ar mhalartú an ghléis fuaime</translation>
+        <translation>Theip ar mhalartú an ghléis fuaime</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="9094"/>
@@ -2422,7 +2422,7 @@
   %1
 
 %2</source>
-        <translation type="unfinished">Níorbh fhéidir athrú go:
+        <translation>Níorbh fhéidir athrú go:
 
   %1
 
@@ -2431,7 +2431,7 @@
     <message>
         <location filename="../mainwindow.cpp" line="9109"/>
         <source>Audio input device unavailable</source>
-        <translation type="unfinished">Níl gléas ionchuir fuaime ar fáil</translation>
+        <translation>Níl gléas ionchuir fuaime ar fáil</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="9110"/>
@@ -2440,7 +2440,7 @@
   %1
 
 %2</source>
-        <translation type="unfinished">Níorbh fhéidir an gléas ionchuir fuaime a oscailt:
+        <translation>Níorbh fhéidir an gléas ionchuir fuaime a oscailt:
 
   %1
 
@@ -2455,19 +2455,19 @@
         <location filename="../mainwindow.cpp" line="425"/>
         <location filename="../mainwindow.cpp" line="426"/>
         <source>Sonic Pi is ready</source>
-        <translation type="unfinished">Tá Sonic Pi réidh</translation>
+        <translation>Tá Sonic Pi réidh</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="798"/>
         <source>Close the preferences panel.</source>
-        <translation type="unfinished">Dún painéal na sainroghanna.</translation>
+        <translation>Dún painéal na sainroghanna.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="841"/>
         <source># Welcome to Sonic Pi
 #
 # Type a line and press Run to hear it. Try:  play 60</source>
-        <translation type="unfinished"># Fáilte go Sonic Pi
+        <translation># Fáilte go Sonic Pi
 #
 # Clóscríobh líne agus brúigh Rith chun í a chloisteáil. Bain triail as:  play 60</translation>
     </message>
@@ -2478,95 +2478,95 @@
     <message>
         <location filename="../mainwindow.cpp" line="894"/>
         <source>Buffer %1</source>
-        <translation type="unfinished">Maolán %1</translation>
+        <translation>Maolán %1</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="1110"/>
         <source>Loaded example into the current buffer.</source>
-        <translation type="unfinished">Luchtaíodh an sampla isteach sa mhaolán reatha.</translation>
+        <translation>Luchtaíodh an sampla isteach sa mhaolán reatha.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="1164"/>
         <source>Playing %1 on the next beat.</source>
-        <translation type="unfinished">%1 á sheinm ar an gcéad bhuille eile.</translation>
+        <translation>%1 á sheinm ar an gcéad bhuille eile.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="1165"/>
         <source>Playing %1.</source>
-        <translation type="unfinished">%1 á sheinm.</translation>
+        <translation>Ag seinm %1.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="1204"/>
         <source>Inserted the card&apos;s code at the cursor. Press Run to hear it.</source>
-        <translation type="unfinished">Ionsádh cód an chárta ag an gcúrsóir. Brúigh Rith chun é a chloisteáil.</translation>
+        <translation>Ionsádh cód an chárta ag an gcúrsóir. Brúigh Rith chun é a chloisteáil.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="1205"/>
         <source>Inserted %1 at the cursor. Press Run to hear it.</source>
-        <translation type="unfinished">Ionsádh %1 ag an gcúrsóir. Brúigh Rith chun é a chloisteáil.</translation>
+        <translation>Ionsádh %1 ag an gcúrsóir. Brúigh Rith chun é a chloisteáil.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="1212"/>
         <source>Copied the card&apos;s code to the clipboard.</source>
-        <translation type="unfinished">Cóipeáladh cód an chárta chuig an ngearrthaisce.</translation>
+        <translation>Cóipeáladh cód an chárta chuig an ngearrthaisce.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="1213"/>
         <source>Copied %1 to the clipboard.</source>
-        <translation type="unfinished">Cóipeáladh %1 chuig an ngearrthaisce.</translation>
+        <translation>Cóipeáladh %1 chuig an ngearrthaisce.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="1235"/>
         <location filename="../mainwindow.cpp" line="3731"/>
         <source>Cards</source>
-        <translation type="unfinished">Cártaí</translation>
+        <translation>Cártaí</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="1236"/>
         <source>Quickstart cards: small runnable snippets to get going.</source>
-        <translation type="unfinished">Cártaí tús tapa: blúirí beaga inrite chun tosú.</translation>
+        <translation>Cártaí tús tapa: blúirí beaga inrite chun tosú.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="1238"/>
         <source>Tutorial, examples and reference documentation.</source>
-        <translation type="unfinished">Rang teagaisc, samplaí agus doiciméadú tagartha.</translation>
+        <translation>Rang teagaisc, samplaí agus doiciméadú tagartha.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="1254"/>
         <source>Close the help pane</source>
-        <translation type="unfinished">Dún an pána cabhrach</translation>
+        <translation>Dún an painéal cabhrach</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="1286"/>
         <source>logs</source>
-        <translation type="unfinished">logaí</translation>
+        <translation>logaí</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="1287"/>
         <source>metrics</source>
-        <translation type="unfinished">méadracht</translation>
+        <translation>méadracht</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="1581"/>
         <source>Full screen mode on.</source>
-        <translation type="unfinished">Lánscáileán ar.</translation>
+        <translation>Lánscáileán ar.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="1667"/>
         <source>Focus mode on. Press %1 to exit.</source>
-        <translation type="unfinished">Mód fócais ar. Brúigh %1 chun scor.</translation>
+        <translation>Mód fócais ar. Brúigh %1 chun scor.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="1673"/>
         <source>Focus mode off.</source>
-        <translation type="unfinished">Mód fócais as.</translation>
+        <translation>Mód fócais as.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="1306"/>
         <location filename="../mainwindow.cpp" line="1938"/>
         <location filename="../mainwindow.cpp" line="3733"/>
         <source>Logs</source>
-        <translation type="unfinished">Logaí</translation>
+        <translation>Logaí</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="372"/>
@@ -2591,7 +2591,7 @@
     <message>
         <location filename="../mainwindow.cpp" line="1939"/>
         <source>A live view of Sonic Pi&apos;s log files.</source>
-        <translation type="unfinished">Amharc beo ar chomhaid logála Sonic Pi.</translation>
+        <translation>Amharc beo ar chomhaid logála Sonic Pi.</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="3247"/>
@@ -2621,37 +2621,37 @@
     <message>
         <location filename="../mainwindow.cpp" line="6410"/>
         <source>Publish Window via Syphon</source>
-        <translation type="unfinished">Foilsigh an fhuinneog trí Syphon</translation>
+        <translation>Foilsigh an fhuinneog trí Syphon</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6415"/>
         <source>Include Mouse Cursor in Syphon Feed</source>
-        <translation type="unfinished">Cuir cúrsóir na luiche san áireamh i bhfotha Syphon</translation>
+        <translation>Cuir cúrsóir na luiche san áireamh i bhfotha Syphon</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6422"/>
         <source>Publish Window via Spout</source>
-        <translation type="unfinished">Foilsigh an fhuinneog trí Spout</translation>
+        <translation>Foilsigh an fhuinneog trí Spout</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6427"/>
         <source>Include Mouse Cursor in Spout Feed</source>
-        <translation type="unfinished">Cuir cúrsóir na luiche san áireamh i bhfotha Spout</translation>
+        <translation>Cuir cúrsóir na luiche san áireamh i bhfotha Spout</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6434"/>
         <source>Include Mouse Cursor in Session Recording</source>
-        <translation type="unfinished">Cuir cúrsóir na luiche san áireamh i dtaifeadadh an tseisiúin</translation>
+        <translation>Cuir cúrsóir na luiche san áireamh i dtaifeadadh an tseisiúin</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6439"/>
         <source>Flash Recording Icon</source>
-        <translation type="unfinished">Splanc deilbhín an taifeadta</translation>
+        <translation>Splanc deilbhín an taifeadta</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6447"/>
         <source>Recording Mode</source>
-        <translation type="unfinished">Mód Taifeadta</translation>
+        <translation>Mód Taifeadta</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="6464"/>
@@ -2691,17 +2691,17 @@
     <message>
         <location filename="../mainwindow.cpp" line="7119"/>
         <source>QuickTime Movie (*.mov)</source>
-        <translation type="unfinished">Scannán QuickTime (*.mov)</translation>
+        <translation>Scannán QuickTime (*.mov)</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="7122"/>
         <source>MP4 Video (*.mp4)</source>
-        <translation type="unfinished">Físeán MP4 (*.mp4)</translation>
+        <translation>Físeán MP4 (*.mp4)</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="7130"/>
         <source>Save Session Recording</source>
-        <translation type="unfinished">Sábháil taifeadadh an tseisiúin</translation>
+        <translation>Sábháil taifeadadh an tseisiúin</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="7153"/>
@@ -2726,7 +2726,7 @@
     <message>
         <location filename="../mainwindow.cpp" line="7866"/>
         <source>Help Topics</source>
-        <translation type="unfinished">Topaicí Cabhrach</translation>
+        <translation>Topaicí Cabhrach</translation>
     </message>
     <message>
         <location filename="../mainwindow.cpp" line="8084"/>
@@ -3003,46 +3003,46 @@ Faigh Sonic Pi% 1</translation>
     <message>
         <location filename="../widgets/metricspanel.cpp" line="714"/>
         <source>Node Tree</source>
-        <translation type="unfinished">Crann Nód</translation>
+        <translation>Crann Nód</translation>
     </message>
     <message>
         <location filename="../widgets/metricspanel.cpp" line="851"/>
         <source>Info</source>
-        <translation type="unfinished">Eolas</translation>
+        <translation>Eolas</translation>
     </message>
     <message>
         <location filename="../widgets/metricspanel.cpp" line="860"/>
         <source>To SuperSonic</source>
-        <translation type="unfinished">Chuig SuperSonic</translation>
+        <translation>Chuig SuperSonic</translation>
     </message>
     <message>
         <location filename="../widgets/metricspanel.cpp" line="861"/>
         <source>From SuperSonic</source>
-        <translation type="unfinished">Ó SuperSonic</translation>
+        <translation>Ó SuperSonic</translation>
     </message>
     <message>
         <location filename="../widgets/metricspanel.cpp" line="1690"/>
         <location filename="../widgets/metricspanel.cpp" line="1691"/>
         <source>Show metrics</source>
-        <translation type="unfinished">Taispeáin méadracht</translation>
+        <translation>Taispeáin méadracht</translation>
     </message>
     <message>
         <location filename="../widgets/metricspanel.cpp" line="1690"/>
         <location filename="../widgets/metricspanel.cpp" line="1691"/>
         <source>Minimise metrics</source>
-        <translation type="unfinished">Íoslaghdaigh méadracht</translation>
+        <translation>Íoslaghdaigh méadrachtaí</translation>
     </message>
     <message>
         <location filename="../widgets/metricspanel.cpp" line="1780"/>
         <location filename="../widgets/metricspanel.cpp" line="1781"/>
         <source>Show logs</source>
-        <translation type="unfinished">Taispeáin logaí</translation>
+        <translation>Taispeáin logaí</translation>
     </message>
     <message>
         <location filename="../widgets/metricspanel.cpp" line="1780"/>
         <location filename="../widgets/metricspanel.cpp" line="1781"/>
         <source>Minimise logs</source>
-        <translation type="unfinished">Íoslaghdaigh logaí</translation>
+        <translation>Íoslaghdaigh logaí</translation>
     </message>
 </context>
 <context>
@@ -3050,7 +3050,7 @@ Faigh Sonic Pi% 1</translation>
     <message>
         <location filename="../widgets/nodetreegraph.cpp" line="365"/>
         <source>(no active nodes)</source>
-        <translation type="unfinished">(gan nóid ghníomhacha)</translation>
+        <translation>(gan nóid ghníomhacha)</translation>
     </message>
 </context>
 <context>
@@ -3063,12 +3063,12 @@ Faigh Sonic Pi% 1</translation>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2132"/>
         <source>Type shortcut…</source>
-        <translation type="unfinished">Clóscríobh aicearra…</translation>
+        <translation>Clóscríobh aicearra…</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpiscintilla.cpp" line="2542"/>
         <source>defined in this buffer</source>
-        <translation type="unfinished">sainmhínithe sa mhaolán seo</translation>
+        <translation>sainmhínithe sa mhaolán seo</translation>
     </message>
 </context>
 <context>
@@ -3076,17 +3076,17 @@ Faigh Sonic Pi% 1</translation>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="284"/>
         <source>The file could not be opened for reading.</source>
-        <translation type="unfinished">Níorbh fhéidir an comhad a oscailt lena léamh.</translation>
+        <translation>Níorbh fhéidir an comhad a oscailt lena léamh.</translation>
     </message>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="291"/>
         <source>No card decks were found. A card set needs at least one &quot;# Deck: name&quot; line followed by &quot;## Card title&quot; cards.</source>
-        <translation type="unfinished">Níor aimsíodh aon phacaí cártaí. Teastaíonn ar a laghad líne &quot;# Deck: name&quot; amháin ó sheit cártaí agus cártaí &quot;## Card title&quot; ina diaidh.</translation>
+        <translation>Níor aimsíodh aon phacaí cártaí. Teastaíonn ar a laghad líne &quot;# Deck: name&quot; amháin ó sheit cártaí agus cártaí &quot;## Card title&quot; ina diaidh.</translation>
     </message>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="442"/>
         <source>quickstart</source>
-        <translation type="unfinished">tús tapa</translation>
+        <translation>tús tapa</translation>
     </message>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="771"/>
@@ -3106,12 +3106,12 @@ Faigh Sonic Pi% 1</translation>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="1044"/>
         <source>Stop this card</source>
-        <translation type="unfinished">Stop an cárta seo</translation>
+        <translation>Stop an cárta seo</translation>
     </message>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="1044"/>
         <source>Run this card</source>
-        <translation type="unfinished">Rith an cárta seo</translation>
+        <translation>Rith an cárta seo</translation>
     </message>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="1173"/>
@@ -3121,7 +3121,7 @@ Faigh Sonic Pi% 1</translation>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="1184"/>
         <source>%1 card deck</source>
-        <translation type="unfinished">Paca cártaí %1</translation>
+        <translation>Deic cártaí %1</translation>
     </message>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="1200"/>
@@ -3131,12 +3131,12 @@ Faigh Sonic Pi% 1</translation>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="1218"/>
         <source>Previous cards</source>
-        <translation type="unfinished">Cártaí roimhe seo</translation>
+        <translation>Cártaí roimhe seo</translation>
     </message>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="1219"/>
         <source>More cards</source>
-        <translation type="unfinished">Tuilleadh cártaí</translation>
+        <translation>Tuilleadh cártaí</translation>
     </message>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="1230"/>
@@ -3166,12 +3166,12 @@ Faigh Sonic Pi% 1</translation>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="1491"/>
         <source>Scroll to card %1 of %2</source>
-        <translation type="unfinished">Scrollaigh go cárta %1 as %2</translation>
+        <translation>Scrollaigh go cárta %1 as %2</translation>
     </message>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="1540"/>
         <source>Click to see the previous cards.</source>
-        <translation type="unfinished">Cliceáil chun na cártaí roimhe seo a fheiceáil.</translation>
+        <translation>Cliceáil chun na cártaí roimhe seo a fheiceáil.</translation>
     </message>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="1673"/>
@@ -3186,22 +3186,22 @@ Faigh Sonic Pi% 1</translation>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="2032"/>
         <source>Add %1 to the editor at the cursor</source>
-        <translation type="unfinished">Cuir %1 leis an eagarthóir ag an gcúrsóir</translation>
+        <translation>Cuir %1 leis an eagarthóir ag an gcúrsóir</translation>
     </message>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="2033"/>
         <source>Add this card to your code at the cursor.</source>
-        <translation type="unfinished">Cuir an cárta seo le do chód ag an gcúrsóir.</translation>
+        <translation>Cuir an cárta seo le do chód ag an gcúrsóir.</translation>
     </message>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="2047"/>
         <source>Copy %1 to the clipboard</source>
-        <translation type="unfinished">Cóipeáil %1 chuig an ngearrthaisce</translation>
+        <translation>Cóipeáil %1 chuig an ngearrthaisce</translation>
     </message>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="2048"/>
         <source>Copy this card&apos;s code to the clipboard.</source>
-        <translation type="unfinished">Cóipeáil cód an chárta seo chuig an ngearrthaisce.</translation>
+        <translation>Cóipeáil cód an chárta seo chuig an ngearrthaisce.</translation>
     </message>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="2124"/>
@@ -3215,22 +3215,22 @@ Faigh Sonic Pi% 1</translation>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="2079"/>
         <source>Drag me into your editor.</source>
-        <translation type="unfinished">Tarraing mise isteach i d&apos;eagarthóir.</translation>
+        <translation>Tarraing mise isteach i d&apos;eagarthóir.</translation>
     </message>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="2006"/>
         <source>Stop %1</source>
-        <translation type="unfinished">Stop %1</translation>
+        <translation>Stop %1</translation>
     </message>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="2006"/>
         <source>Run %1</source>
-        <translation type="unfinished">Rith %1</translation>
+        <translation>Rith %1</translation>
     </message>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="2007"/>
         <source>Play this card. Press again to stop.</source>
-        <translation type="unfinished">Seinn an cárta seo. Brúigh arís chun stopadh.</translation>
+        <translation>Seinn an cárta seo. Brúigh arís chun stopadh.</translation>
     </message>
     <message>
         <source>%1 card. %2</source>
@@ -3238,22 +3238,22 @@ Faigh Sonic Pi% 1</translation>
     </message>
     <message>
         <source>Press Space to play or stop, I to insert the code into the editor.</source>
-        <translation type="obsolete">Brúigh an Spásbharra chun seinm nó stopadh, I chun an cód a ionsá san eagarthóir.</translation>
+        <translation type="obsolete">Brúigh an eochair Spáis chun an t-ábhar a sheinm nó a stopadh, agus brúigh I chun an cód a chur isteach san eagarthóir.</translation>
     </message>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="2134"/>
         <source>Stop</source>
-        <translation type="unfinished">Stop</translation>
+        <translation>Stop</translation>
     </message>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="2134"/>
         <source>Run</source>
-        <translation type="unfinished">Rith</translation>
+        <translation>Rith</translation>
     </message>
     <message>
         <location filename="../widgets/quickstartpane.cpp" line="2135"/>
         <source>Insert at Cursor in Editor</source>
-        <translation type="unfinished">Ionsáigh ag an gCúrsóir san Eagarthóir</translation>
+        <translation>Ionsáigh ag an gCúrsóir san Eagarthóir</translation>
     </message>
 </context>
 <context>
@@ -3370,48 +3370,48 @@ nach n-aithnítear.</translation>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="867"/>
         <source>Audio Device</source>
-        <translation type="unfinished">Gléas Fuaime</translation>
+        <translation>Gléas Fuaime</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="868"/>
         <source>Configure audio driver, device, sample rate and buffer size.</source>
-        <translation type="unfinished">Cumraigh an tiománaí fuaime, an gléas, an ráta samplála agus méid an mhaoláin.</translation>
+        <translation>Cumraigh an tiománaí fuaime, an gléas, an ráta samplála agus méid an mhaoláin.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="873"/>
         <source>Driver</source>
-        <translation type="unfinished">Tiománaí</translation>
+        <translation>Tiománaí</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="749"/>
         <location filename="../widgets/settingswidget.cpp" line="881"/>
         <source>Output</source>
-        <translation type="unfinished">Aschur</translation>
+        <translation>Aschur</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="889"/>
         <source>Input</source>
-        <translation type="unfinished">Ionchur</translation>
+        <translation>Ionchur</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="913"/>
         <source>Sample Rate</source>
-        <translation type="unfinished">Ráta Samplála</translation>
+        <translation>Ráta Samplála</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="921"/>
         <source>Buffer Size</source>
-        <translation type="unfinished">Méid an Mhaoláin</translation>
+        <translation>Méid an Mhaoláin</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="998"/>
         <source>Recording</source>
-        <translation type="unfinished">Taifeadadh</translation>
+        <translation>Taifeadadh</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="999"/>
         <source>Choose what the rec button captures.</source>
-        <translation type="unfinished">Roghnaigh cad a ghabhann an cnaipe taifeadta.</translation>
+        <translation>Roghnaigh cad a ghabhann an cnaipe taifeadta.</translation>
     </message>
     <message>
         <source>Audio Only</source>
@@ -3420,7 +3420,7 @@ nach n-aithnítear.</translation>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1014"/>
         <source>SuperSonic writes a .wav of the master mix</source>
-        <translation type="unfinished">Scríobhann SuperSonic comhad .wav den mháistirmheascán</translation>
+        <translation>Scríobhann SuperSonic comhad .wav den mháistir-mheascán</translation>
     </message>
     <message>
         <source>Audio + Video</source>
@@ -3430,25 +3430,25 @@ nach n-aithnítear.</translation>
         <location filename="../widgets/settingswidget.cpp" line="1023"/>
         <source>Captures the Sonic Pi window plus master mix into a .mov
 using GPU-accelerated screen capture</source>
-        <translation type="unfinished">Gabhann fuinneog Sonic Pi mar aon leis an máistirmheascán i gcomhad .mov
+        <translation>Gabhann fuinneog Sonic Pi mar aon leis an máistirmheascán i gcomhad .mov
 ag baint úsáide as gabháil scáileáin luathaithe ag GPU</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1027"/>
         <source>Captures the Sonic Pi window plus master mix into an .mp4
 using GPU-accelerated screen capture</source>
-        <translation type="unfinished">Gabhann fuinneog Sonic Pi mar aon leis an máistirmheascán i gcomhad .mp4
+        <translation>Gabhann fuinneog Sonic Pi mar aon leis an máistirmheascán i gcomhad .mp4
 ag baint úsáide as gabháil scáileáin luathaithe ag GPU</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1068"/>
         <source>Powered by</source>
-        <translation type="unfinished">Á thiomáint ag</translation>
+        <translation>Cumhachtaithe ag</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1082"/>
         <source>Waiting for SuperSonic...</source>
-        <translation type="unfinished">Ag fanacht le SuperSonic...</translation>
+        <translation>Ag fanacht le SuperSonic...</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1088"/>
@@ -3458,7 +3458,7 @@ ag baint úsáide as gabháil scáileáin luathaithe ag GPU</translation>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1092"/>
         <source>Open System Settings</source>
-        <translation type="unfinished">Oscail Socruithe an Chórais</translation>
+        <translation>Oscail Socruithe an Chórais</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1181"/>
@@ -3490,93 +3490,93 @@ chuig agus ó ríomhchláir nó ríomhairí eile
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1508"/>
         <source>Mild Dark</source>
-        <translation type="unfinished">Dorcha Séimh</translation>
+        <translation>Dorcha Éadrom</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1509"/>
         <source>Phosphor</source>
-        <translation type="unfinished">Fosfar</translation>
+        <translation>Fosfar</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1510"/>
         <source>Signal</source>
-        <translation type="unfinished">Comhartha</translation>
+        <translation>Comhartha</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1518"/>
         <source>Light colour scheme.</source>
-        <translation type="unfinished">Scéim dathanna gheal.</translation>
+        <translation>Scéim dathanna éadrom.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1519"/>
         <source>Dark colour scheme.</source>
-        <translation type="unfinished">Scéim dathanna dhorcha.</translation>
+        <translation>Scéim dathanna dorcha.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1520"/>
         <source>High-contrast colour scheme for maximum legibility.</source>
-        <translation type="unfinished">Scéim dathanna ardchodarsnachta ar mhaithe le hinléiteacht uasta.</translation>
+        <translation>Scéim dathanna ardchodarsnachta chun an inléiteacht a uasmhéadú.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1521"/>
         <source>Mild Dark: a softer, low-contrast dark colour scheme.</source>
-        <translation type="unfinished">Dorcha Séimh: scéim dathanna dhorcha níos boige le codarsnacht íseal.</translation>
+        <translation>Dorcha Séimh: scéim dathanna dorcha atá níos boige agus a bhfuil codarsnacht íseal aici.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1522"/>
         <source>Phosphor: a green-on-black CRT colour scheme.</source>
-        <translation type="unfinished">Fosfar: scéim dathanna CRT glas-ar-dhubh.</translation>
+        <translation>Fosfar: scéim dathanna CRT ina bhfuil dath glas ar chúlra dubh.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1523"/>
         <source>Signal: high-contrast blue-and-gold colour scheme.</source>
-        <translation type="unfinished">Comhartha: scéim dathanna gorm-agus-órga le hardchodarsnacht.</translation>
+        <translation>Comhartha: scéim dathanna gorma agus órga a bhfuil ardchodarsnacht ag baint léi.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1528"/>
         <source>Pro icons</source>
-        <translation type="unfinished">Deilbhíní Pro</translation>
+        <translation>Deilbhíní pro</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1530"/>
         <source>Use the compact Pro toolbar icon set instead of the classic icons.</source>
-        <translation type="unfinished">Úsáid tacar dlúth deilbhíní Pro an bharra uirlisí in ionad na ndeilbhíní clasaiceacha.</translation>
+        <translation>Úsáid an tacar deilbhíní dlúth Pro don bharra uirlisí in áit na ndeilbhíní clasaiceacha.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1534"/>
         <source>Monochrome</source>
-        <translation type="unfinished">Monacróm</translation>
+        <translation>Monacrómach</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1536"/>
         <source>Show the whole interface in greyscale.</source>
-        <translation type="unfinished">Taispeáin an comhéadan ar fad i liathscála.</translation>
+        <translation>Taispeáin an comhéadan ar fad i scála liath.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1539"/>
         <source>Invert colours</source>
-        <translation type="unfinished">Inbhéartaigh dathanna</translation>
+        <translation>Aisiompaigh dathanna</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1541"/>
         <source>Invert every interface colour (photo-negative).</source>
-        <translation type="unfinished">Inbhéartaigh gach dath sa chomhéadan (claonchló).</translation>
+        <translation>Aisiompaigh gach dath comhéadain (diúltach grianghraf).</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1648"/>
         <location filename="../widgets/settingswidget.cpp" line="1671"/>
         <source>Rotate Hue</source>
-        <translation type="unfinished">Rothlaigh Lí</translation>
+        <translation>Rothlaigh an Dath</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1675"/>
         <source>Drag the dial to rotate the hue of every colour in the interface.</source>
-        <translation type="unfinished">Tarraing an diail chun lí gach datha sa chomhéadan a rothlú.</translation>
+        <translation>Tarraing an dhiailiú chun lí gach datha sa chomhéadan a rothlú.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1426"/>
         <source>Accessibility</source>
-        <translation type="unfinished">Inrochtaineacht</translation>
+        <translation>Inrochtaineacht</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="695"/>
@@ -3663,27 +3663,27 @@ Nuair atá sé díchumasaithe, déanann Tab eangú mar is gnách agus ní ailín
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1427"/>
         <source>Settings that support screen readers and other assistive tools.</source>
-        <translation type="unfinished">Socruithe a thacaíonn le léitheoirí scáileáin agus le huirlisí cúnta eile.</translation>
+        <translation>Socruithe a thacaíonn le léitheoirí scáileáin agus uirlisí cúnta eile.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1444"/>
         <source>If disabled, activity such as synth and sample triggering will not be printed to the log by default.</source>
-        <translation type="unfinished">Má tá sé díchumasaithe, ní phriontálfar gníomhaíocht ar nós truicear sintéise agus samplaí sa logchomhad de réir réamhshocraithe.</translation>
+        <translation>Má dhéantar é a dhíchumasú, ní dhéanfar gníomhaíocht, ar nós truicearáil sintéiseoirí agus samplaí, a phriontáil chuig an loga de réir réamhshocraithe.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1448"/>
         <source>If enabled, the log is cleared each time the run button is pressed.</source>
-        <translation type="unfinished">Má tá sé cumasaithe, glantar an logchomhad gach uair a bhrúitear an cnaipe rith.</translation>
+        <translation>Má tá sé cumasaithe, glantar an loga gach uair a bhrúitear an cnaipe reatha.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1452"/>
         <source>If disabled, cues will still trigger. However, they will not be visible in the logs.</source>
-        <translation type="unfinished">Má tá sé díchumasaithe, gníomhóidh leideanna fós. Mar sin féin, ní bheidh siad le feiceáil sna logaí.</translation>
+        <translation>Má dhíchumasaítear iad, spreagfar na comharthaí fós. Ní bheidh siad le feiceáil sna logaí, áfach.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1456"/>
         <source>If enabled, the log is scrolled to the bottom after every new message is displayed.</source>
-        <translation type="unfinished">Má tá sé cumasaithe, scrollaítear an logchomhad go dtí an bun tar éis gach teachtaireacht nua a thaispeáint.</translation>
+        <translation>Má tá sé cumasaithe, scrollaítear an loga go dtí an bun tar éis gach teachtaireacht nua a thaispeáint.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1496"/>
@@ -3751,48 +3751,48 @@ Mirror Stereo - simple left/right composite wave, with left on top, right on bot
 Mono - shows a combined view of the left and right channels (using RMS)
 Spectrum - shows the sound frequencies as a spectrum, from low to high frequencies
 Stereo - shows two independent scopes for left and right channels</source>
-        <translation type="unfinished">Tagann an oscilloscope fuaime i roinnt cineálacha ar féidir iad a fheiceáil ina n-aonar nó le chéile:
+        <translation>Tá roinnt leaganacha den oscalascóip fuaime ar fáil, ar féidir iad a fheiceáil ina n-aonar nó le chéile:
 
-Lissajous - léiríonn sé an gaol pas idir na cainéil chlé agus dheas
-Steirió Scáthánach - tonn chomhshuite shimplí clé/deas, leis an gclé ar barr agus an deas ar bun
-Mona - taispeánann sé amharc comhcheangailte ar na cainéil chlé agus dheas (ag úsáid RMS)
-Speictream - taispeánann sé minicíochtaí na fuaime mar speictream, ó mhinicíochtaí ísle go hard
-Steirió - taispeánann sé dhá scóip neamhspleácha do na cainéil chlé agus dheas</translation>
+Lissajous – léiríonn sé an gaol céime idir na cainéil chlé agus dheis
+Scáthán Steiréó (Mirror Stereo) – tonn chomhchodach shimplí chlé/dheas, leis an gcainéal clé ar barr agus an cainéal deas thíos
+Monafónach (Mono) – taispeánann sé na cainéil chlé agus dheis le chéile (ag baint úsáide as RMS)
+Speictream – taispeánann sé minicíochtaí fuaime mar speictream, ó mhinicíochtaí ísle go minicíochtaí arda
+Steiréó – taispeánann sé dhá oscalascóip neamhspleácha, ceann don chainéal clé agus ceann don chainéal deas</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1778"/>
         <source>Editor Visuals</source>
-        <translation type="unfinished">Amharcghnéithe an Eagarthóra</translation>
+        <translation>Eagarthóir Amharc-ábhair</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1781"/>
         <source>Flash code on sound trigger</source>
-        <translation type="unfinished">Splanc an cód ar thruicear fuaime</translation>
+        <translation>Cód a lasadh ar spreagadh fuaime</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1783"/>
         <source>When enabled, the editor briefly washes the code responsible for each sound as it is triggered.</source>
-        <translation type="unfinished">Nuair atá sé cumasaithe, soilsíonn an t-eagarthóir go gairid an cód atá freagrach as gach fuaim agus í á truicearú.</translation>
+        <translation>Nuair a bhíonn sé cumasaithe, déanann an t-eagarthóir an cód atá freagrach as gach fuaim a shoilsiú go hachomair nuair a spreagtar an fhuaim sin.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1785"/>
         <source>Flash gutter on sound trigger</source>
-        <translation type="unfinished">Splanc an gáitéar ar thruicear fuaime</translation>
+        <translation>Splanc a spreagadh trí fhuaim</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1787"/>
         <source>When enabled, the editor briefly shows a dot in the gutter next to the line responsible for each sound as it is triggered.</source>
-        <translation type="unfinished">Nuair atá sé cumasaithe, taispeánann an t-eagarthóir ponc go gairid sa gháitéar in aice na líne atá freagrach as gach fuaim agus í á truicearú.</translation>
+        <translation>Nuair a bhíonn sé cumasaithe, taispeánann an t-eagarthóir ponc go hachomair sa ghautter in aice leis an líne a spreagann gach fuaim, tráth a spreagtar í.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1789"/>
         <source>Show live loop scopes</source>
-        <translation type="unfinished">Taispeáin scóipeanna live loop</translation>
+        <translation>Taispeáin scóip lúibe beo</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1791"/>
         <source>When enabled, each running live loop shows a small oscilloscope and spectrum of its own audio next to its line in the editor.</source>
-        <translation type="unfinished">Nuair atá sé cumasaithe, taispeánann gach live loop atá ag rith oscilloscope beag agus speictream dá fhuaim féin in aice lena líne san eagarthóir.</translation>
+        <translation>Nuair a bhíonn sé cumasaithe, taispeánann gach lúb bheo atá ag rith oscalascóp beag agus speictream dá cuid fuaime féin in aice leis an líne a bhaineann léi san eagarthóir.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1792"/>
@@ -3807,18 +3807,18 @@ Steirió - taispeánann sé dhá scóip neamhspleácha do na cainéil chlé agus
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1804"/>
         <source>Flash brightness</source>
-        <translation type="unfinished">Gile na splaince</translation>
+        <translation>Gile an splancsholais</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1805"/>
         <location filename="../widgets/settingswidget.cpp" line="1808"/>
         <source>Flash Brightness</source>
-        <translation type="unfinished">Gile na Splaince</translation>
+        <translation>Gile an Splancsholais</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1806"/>
         <source>Drag or scroll to change how strongly the code flash washes the line.</source>
-        <translation type="unfinished">Tarraing nó scrollaigh chun a athrú cé chomh láidir is a shoilsíonn splanc an chóid an líne.</translation>
+        <translation>Tarraing nó scrollaigh chun an déine a athrú a mbíonn tionchar ag splanc an chóid ar an líne.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1846"/>
@@ -3853,12 +3853,12 @@ Steirió - taispeánann sé dhá scóip neamhspleácha do na cainéil chlé agus
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1936"/>
         <source>This check involves sending anonymous information about your platform and version.</source>
-        <translation type="unfinished">Is éard atá i gceist leis an tseiceáil seo ná faisnéis gan ainm a sheoladh faoi d&apos;ardán agus do leagan.</translation>
+        <translation>Áirítear leis an seiceáil seo faisnéis anaithnid a sheoladh maidir le d’ardán agus do leagan.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1940"/>
         <source>Force a check for updates now. This check involves sending anonymous information about your platform and version.</source>
-        <translation type="unfinished">Cuir seiceáil i bhfeidhm le haghaidh nuashonruithe anois. Is éard atá i gceist leis an tseiceáil seo ná faisnéis gan ainm a sheoladh faoi d&apos;ardán agus do leagan.</translation>
+        <translation>Cuir tús le seiceáil le haghaidh nuashonruithe anois. Áirítear leis an seiceáil seo faisnéis anaithnid a sheoladh maidir le d’ardán agus an leagan atá agat.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1978"/>
@@ -3890,32 +3890,32 @@ ar https://hosted.weblate.org/projects/sonic-pi/. Go raibh maith agat! :)</trans
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2629"/>
         <source>Illustrates the phase relationship between the left and right channels.</source>
-        <translation type="unfinished">Léiríonn sé an gaol pas idir na cainéil chlé agus dheas.</translation>
+        <translation>Léiríonn sé an gaol céime idir na cainéil chlé agus dheas.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2630"/>
         <source>A simple left/right composite wave, with left on top, right on bottom.</source>
-        <translation type="unfinished">Tonn chomhshuite shimplí clé/deas, leis an gclé ar barr agus an deas ar bun.</translation>
+        <translation>Tonn chomhchodach shimplí chlé/dheas, leis an taobh clé ar barr agus an taobh deas thíos.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2631"/>
         <source>A combined view of the left and right channels (using RMS).</source>
-        <translation type="unfinished">Amharc comhcheangailte ar na cainéil chlé agus dheas (ag úsáid RMS).</translation>
+        <translation>Radharc comhcheangailte ar na cainéil chlé agus dheis (ag baint úsáide as RMS).</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2632"/>
         <source>The sound frequencies as a spectrum, from low to high.</source>
-        <translation type="unfinished">Minicíochtaí na fuaime mar speictream, ó íseal go hard.</translation>
+        <translation>Na minicíochtaí fuaime mar speictream, ó íseal go hard.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2633"/>
         <source>Two independent scopes for the left and right channels.</source>
-        <translation type="unfinished">Dhá scóip neamhspleácha do na cainéil chlé agus dheas.</translation>
+        <translation>Dá scóip neamhspleácha don chainéal clé agus don chainéal deas.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2651"/>
         <source>Toggle the visibility of the %1 oscilloscope.</source>
-        <translation type="unfinished">Scoránaigh infheictheacht an oscilloscope %1.</translation>
+        <translation>Athraigh infheictheacht an osalascóip %1.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2696"/>
@@ -4004,7 +4004,7 @@ ar https://hosted.weblate.org/projects/sonic-pi/. Go raibh maith agat! :)</trans
     <message>
         <location filename="../widgets/settingswidget.cpp" line="3196"/>
         <source>remote session</source>
-        <translation type="unfinished">seisiún cianda</translation>
+        <translation>seisiún cianda</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="3220"/>
@@ -4178,67 +4178,67 @@ chuig an gcainteoir ceart agus vice versa.</translation>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1257"/>
         <source>MIDI input ports</source>
-        <translation type="unfinished">Poirt ionchuir MIDI</translation>
+        <translation>Poirt ionchuir MIDI</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1259"/>
         <source>MIDI output ports</source>
-        <translation type="unfinished">Poirt aschuir MIDI</translation>
+        <translation>Poirt aschuir MIDI</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1260"/>
         <source>MIDI input devices send MIDI messages directly to Sonic Pi and are received as cue events (similar to incoming OSC messages and internal cues).</source>
-        <translation type="unfinished">Seolann gléasanna ionchuir MIDI teachtaireachtaí MIDI go díreach chuig Sonic Pi agus faightear iad mar imeachtaí leide (cosúil le teachtaireachtaí OSC isteach agus leideanna inmheánacha).</translation>
+        <translation>Seolann feistí ionchuir MIDI teachtaireachtaí MIDI go díreach chuig Sonic Pi, áit a bhfaightear iad mar imeachtaí comhartha (cosúil le teachtaireachtaí OSC a thagann isteach agus comharthaí inmheánacha).</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1261"/>
         <source>MIDI output devices receive MIDI messages directly from Sonic Pi which can be sent via the midi_* fns.</source>
-        <translation type="unfinished">Faigheann gléasanna aschuir MIDI teachtaireachtaí MIDI go díreach ó Sonic Pi ar féidir iad a sheoladh trí na midi_* fns.</translation>
+        <translation>Faigheann feistí aschuir MIDI teachtaireachtaí MIDI go díreach ó Sonic Pi, ar féidir iad a sheoladh trí na feidhmeanna `midi_*`.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1263"/>
         <source>Inputs</source>
-        <translation type="unfinished">Ionchuir</translation>
+        <translation>Ionchuir</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1264"/>
         <source>Outputs</source>
-        <translation type="unfinished">Aschuir</translation>
+        <translation>Aschuir</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1286"/>
         <source>Game Controllers</source>
-        <translation type="unfinished">Rialtóirí Cluiche</translation>
+        <translation>Rialtóirí Cluiche</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1287"/>
         <source>Configure game controller behaviour</source>
-        <translation type="unfinished">Cumraigh iompar rialtóirí cluiche</translation>
+        <translation>Cumraigh iompar rialtóirí cluiche</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1289"/>
         <source>Enable incoming gamepad cues</source>
-        <translation type="unfinished">Cumasaigh leideanna gamepad isteach</translation>
+        <translation>Cumasaigh comharthaí ó ceap cluiche</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1291"/>
         <source>Enable or disable automatic conversion of game controller button and axis events to cue events.</source>
-        <translation type="unfinished">Cumasaigh nó díchumasaigh tiontú uathoibríoch imeachtaí cnaipí agus aiseanna rialtóra cluiche go himeachtaí leide.</translation>
+        <translation>Cumasaigh nó díchumasaigh tiontú uathoibríoch imeachtaí cnaipí agus aiseanna rialtóra cluiche go himeachtaí leide.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1293"/>
         <source>No connected game controllers</source>
-        <translation type="unfinished">Gan rialtóirí cluiche nasctha</translation>
+        <translation>Gan ceapacha cluiche nasctha</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1295"/>
         <source>Game controllers</source>
-        <translation type="unfinished">Rialtóirí cluiche</translation>
+        <translation>Ceapacha cluiche</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1296"/>
         <source>Connected game controllers send button and axis events to Sonic Pi which are received as cue events.</source>
-        <translation type="unfinished">Seolann rialtóirí cluiche nasctha imeachtaí cnaipí agus aiseanna chuig Sonic Pi agus faightear iad mar imeachtaí leide.</translation>
+        <translation>Seolann ceapacha cluiche nasctha imeachtaí cnaipí agus aiseanna chuig Sonic Pi agus faightear iad mar imeachtaí leide.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1498"/>
@@ -4278,12 +4278,12 @@ chuig an gcainteoir ceart agus vice versa.</translation>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1339"/>
         <source>Show code completion help</source>
-        <translation type="unfinished">Taispeáin cabhair comhlánaithe cóid</translation>
+        <translation>Taispeáin cabhair maidir le comhlánú cóid</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1341"/>
         <source>When enabled, the code completion popup includes helper panes - documentation, a note keyboard and value sliders. When disabled, it shows just the list of suggestions.</source>
-        <translation type="unfinished">Nuair atá sé cumasaithe, áirítear i bpreabfhuinneog comhlánaithe an chóid painéil chúnta - doiciméadú, méarchlár nótaí agus sleamhnáin luachanna. Nuair atá sé díchumasaithe, ní thaispeánann sé ach an liosta moltaí.</translation>
+        <translation>Nuair a bhíonn sé cumasaithe, cuimsíonn an fhuinneog aníos um chomhlánú cóid painéil chúnta – doiciméadúchán, méarchlár nótaí, agus sleamhnáin luachanna. Nuair a bhíonn sé díchumasaithe, ní thaispeántar ach an liosta moltaí.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1343"/>
@@ -4298,22 +4298,22 @@ chuig an gcainteoir ceart agus vice versa.</translation>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1347"/>
         <source>Speak run and stop</source>
-        <translation type="unfinished">Fógair rith agus stop</translation>
+        <translation>Labhair, rith agus stop</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1349"/>
         <source>When enabled, a screen reader announces &quot;Run started&quot; and &quot;Stopped&quot;. Disable this if you&apos;d rather hear the very start of your audio without it being ducked by the announcement.</source>
-        <translation type="unfinished">Nuair atá sé cumasaithe, fógraíonn léitheoir scáileáin &quot;Tosaíodh an rith&quot; agus &quot;Stoptha&quot;. Díchumasaigh é seo más fearr leat fíorthús d&apos;fhuaime a chloisteáil gan an fógra á maolú.</translation>
+        <translation>Nuair atá sé cumasaithe, fógraíonn léitheoir scáileáin &quot;Tosaíodh an rith&quot; agus &quot;Stoptha&quot;. Díchumasaigh é seo más fearr leat fíorthús d&apos;fhuaime a chloisteáil gan an fógra á maolú.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1351"/>
         <source>Reduce animations</source>
-        <translation type="unfinished">Laghdaigh beochan</translation>
+        <translation>Laghdaigh beochan</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1353"/>
         <source>When enabled, Sonic Pi keeps its interface still: panes and popups appear in place instead of sliding or gliding. Also switched on automatically while your operating system&apos;s reduce-animations accessibility setting is active.</source>
-        <translation type="unfinished">Nuair atá sé cumasaithe, coinníonn Sonic Pi a chomhéadan socair: nochtann pánaí agus preabfhuinneoga ina n-áit in ionad sleamhnú. Cuirtear air go huathoibríoch é freisin fad atá socrú inrochtaineachta do chórais oibriúcháin chun beochan a laghdú gníomhach.</translation>
+        <translation>Nuair atá sé cumasaithe, coinníonn Sonic Pi a chomhéadan socair: nochtann pánaí agus preabfhuinneoga ina n-áit in ionad sleamhnú. Cuirtear air go huathoibríoch é freisin fad atá socrú inrochtaineachta do chórais oibriúcháin chun beochan a laghdú gníomhach.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1355"/>
@@ -4378,7 +4378,7 @@ chuig an gcainteoir ceart agus vice versa.</translation>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1396"/>
         <source>Hide menu bar in full screen mode</source>
-        <translation type="unfinished">Folaigh an barra roghchláir sa mhód lánscáileáin</translation>
+        <translation>Folaigh an barra roghchláir sa mhód lánscáileáin</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1505"/>
@@ -4493,131 +4493,131 @@ Ní úsáidtear aon LAP fad atá an painéal i bhfolach.</translation>
         <location filename="../widgets/settingswidget.cpp" line="2231"/>
         <location filename="../widgets/settingswidget.cpp" line="2262"/>
         <source>Mac</source>
-        <translation type="unfinished">Mac</translation>
+        <translation>Mac</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2232"/>
         <location filename="../widgets/settingswidget.cpp" line="2263"/>
         <source>Windows | Linux</source>
-        <translation type="unfinished">Windows | Linux</translation>
+        <translation>Windows | Linux</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2233"/>
         <location filename="../widgets/settingswidget.cpp" line="2264"/>
         <source>Emacs Live</source>
-        <translation type="unfinished">Emacs Live</translation>
+        <translation>Emacs Live</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2234"/>
         <source>Custom</source>
-        <translation type="unfinished">Saincheaptha</translation>
+        <translation>Saincheaptha</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2255"/>
         <source>Mode:</source>
-        <translation type="unfinished">Mód:</translation>
+        <translation>Mód:</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2265"/>
         <source>Edit Shortcut</source>
-        <translation type="unfinished">Cuir Aicearra in Eagar</translation>
+        <translation>Cuir Aicearra in Eagar</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="957"/>
         <location filename="../widgets/settingswidget.cpp" line="2267"/>
         <source>Reset</source>
-        <translation type="unfinished">Athshocraigh</translation>
+        <translation>Athshocraigh</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2270"/>
         <source>Import…</source>
-        <translation type="unfinished">Iompórtáil…</translation>
+        <translation>Iompórtáil…</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2271"/>
         <source>Export…</source>
-        <translation type="unfinished">Easpórtáil…</translation>
+        <translation>Easpórtáil…</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2278"/>
         <source>Base:</source>
-        <translation type="unfinished">Bun:</translation>
+        <translation>Bun:</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2428"/>
         <source>Also assigned to: %1</source>
-        <translation type="unfinished">Sannta freisin do: %1</translation>
+        <translation>Sannta freisin do: %1</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2432"/>
         <source>Changed from default (%1)</source>
-        <translation type="unfinished">Athraithe ón réamhshocrú (%1)</translation>
+        <translation>Athraithe ón réamhshocrú (%1)</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2432"/>
         <source>unset</source>
-        <translation type="unfinished">gan socrú</translation>
+        <translation>gan socrú</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2442"/>
         <source>(no changes)</source>
-        <translation type="unfinished">(gan athruithe)</translation>
+        <translation>(gan athruithe)</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2443"/>
         <source>(%1 changed)</source>
-        <translation type="unfinished">(%1 athraithe)</translation>
+        <translation>(%1 athraithe)</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2534"/>
         <source>Shortcut already in use</source>
-        <translation type="unfinished">Aicearra in úsáid cheana</translation>
+        <translation>Aicearra in úsáid cheana</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2535"/>
         <source>&quot;%1&quot; is already assigned to: %2.</source>
-        <translation type="unfinished">Tá &quot;%1&quot; sannta cheana do: %2.</translation>
+        <translation>Tá &quot;%1&quot; sannta cheana do: %2.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2536"/>
         <source>What would you like to do?</source>
-        <translation type="unfinished">Cad ba mhaith leat a dhéanamh?</translation>
+        <translation>Cad ba mhaith leat a dhéanamh?</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2537"/>
         <source>Reassign to this</source>
-        <translation type="unfinished">Athshann don cheann seo</translation>
+        <translation>Athshann don cheann seo</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2538"/>
         <source>Keep both</source>
-        <translation type="unfinished">Coinnigh an dá cheann</translation>
+        <translation>Coinnigh an dá cheann</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2566"/>
         <source>Reset shortcuts?</source>
-        <translation type="unfinished">Athshocraigh na haicearraí?</translation>
+        <translation>Athshocraigh na haicearraí?</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2567"/>
         <source>This discards all your custom changes and restores the base preset. Continue?</source>
-        <translation type="unfinished">Caitheann sé seo amach do chuid athruithe saincheaptha go léir agus athchóiríonn sé an réamhshocrú bunúsach. Lean ar aghaidh?</translation>
+        <translation>Caitheann sé seo amach do chuid athruithe saincheaptha go léir agus athchóiríonn sé an réamhshocrú bunúsach. Lean ar aghaidh?</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2576"/>
         <source>Export Shortcuts</source>
-        <translation type="unfinished">Easpórtáil Aicearraí</translation>
+        <translation>Easpórtáil Aicearraí</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2577"/>
         <location filename="../widgets/settingswidget.cpp" line="2592"/>
         <source>Shortcut files (*.ini)</source>
-        <translation type="unfinished">Comhaid aicearraí (*.ini)</translation>
+        <translation>Comhaid aicearraí (*.ini)</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2591"/>
         <source>Import Shortcuts</source>
-        <translation type="unfinished">Iompórtáil Aicearraí</translation>
+        <translation>Iompórtáil Aicearraí</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="2706"/>
@@ -4628,7 +4628,7 @@ Ní úsáidtear aon LAP fad atá an painéal i bhfolach.</translation>
         <location filename="../widgets/settingswidget.cpp" line="2754"/>
         <location filename="../widgets/settingswidget.cpp" line="3048"/>
         <source>-- DISABLED --</source>
-        <translation type="unfinished">-- DÍCHUMASAITHE --</translation>
+        <translation>-- DÍCHUMASAITHE --</translation>
     </message>
     <message>
         <source>Switching audio device...</source>
@@ -4639,7 +4639,7 @@ Ní úsáidtear aon LAP fad atá an painéal i bhfolach.</translation>
         <location filename="../widgets/settingswidget.cpp" line="3057"/>
         <location filename="../widgets/settingswidget.cpp" line="3312"/>
         <source>-- None --</source>
-        <translation type="unfinished">-- Ceann ar bith --</translation>
+        <translation>-- Ceann ar bith --</translation>
     </message>
     <message>
         <source>System Default</source>
@@ -4652,27 +4652,27 @@ Ní úsáidtear aon LAP fad atá an painéal i bhfolach.</translation>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="3296"/>
         <source>ASIO devices have linked input/output.</source>
-        <translation type="unfinished">Tá ionchur/aschur nasctha ag gléasanna ASIO.</translation>
+        <translation>Tá ionchur/aschur nasctha ag gléasanna ASIO.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="3319"/>
         <source>Mirrors Output (ASIO is full-duplex).</source>
-        <translation type="unfinished">Scáthánaíonn sé an t-aschur (tá ASIO lándéphléacsach).</translation>
+        <translation>Scáthánaíonn sé an t-aschur (tá ASIO lándéphléacsach).</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="3358"/>
         <source>Sonic Pi doesn&apos;t have microphone access yet, so live_audio and :sound_in will be silent. Click below to grant access in System Settings.</source>
-        <translation type="unfinished">Níl rochtain ar an micreafón ag Sonic Pi go fóill, mar sin beidh live_audio agus :sound_in ina dtost. Cliceáil thíos chun rochtain a dheonú i Socruithe an Chórais.</translation>
+        <translation>Níl rochtain ar an micreafón ag Sonic Pi go fóill, mar sin beidh live_audio agus :sound_in ina dtost. Cliceáil thíos chun rochtain a dheonú i Socruithe an Chórais.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="3360"/>
         <source>Microphone access is restricted by system policy, so live_audio and :sound_in will be silent.</source>
-        <translation type="unfinished">Tá rochtain ar an micreafón srianta ag polasaí an chórais, mar sin beidh live_audio agus :sound_in ina dtost.</translation>
+        <translation>Tá rochtain ar an micreafón srianta ag polasaí an chórais, mar sin beidh live_audio agus :sound_in ina dtost.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="3362"/>
         <source>Microphone access not yet granted — click below to open System Settings.</source>
-        <translation type="unfinished">Níor deonaíodh rochtain ar an micreafón fós — cliceáil thíos chun Socruithe an Chórais a oscailt.</translation>
+        <translation>Níor deonaíodh rochtain ar an micreafón fós — cliceáil thíos chun Socruithe an Chórais a oscailt.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="3902"/>
@@ -4690,22 +4690,22 @@ Ní úsáidtear aon LAP fad atá an painéal i bhfolach.</translation>
         <location filename="../widgets/settingswidget.cpp" line="662"/>
         <location filename="../widgets/settingswidget.cpp" line="665"/>
         <source>Device switch timed out</source>
-        <translation type="unfinished">Imithe thar am le malartú an ghléis</translation>
+        <translation>Imithe thar am le malartú an ghléis</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="683"/>
         <source>Volume, audio inputs and outputs, safety checks and recording.</source>
-        <translation type="unfinished">Airde fuaime, ionchuir agus aschuir fuaime, seiceálacha sábháilteachta agus taifeadadh.</translation>
+        <translation>Airde fuaime, ionchuir agus aschuir fuaime, seiceálacha sábháilteachta agus taifeadadh.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="687"/>
         <source>OSC networking, MIDI devices and game controllers.</source>
-        <translation type="unfinished">Líonrú OSC, gléasanna MIDI agus rialtóirí cluiche.</translation>
+        <translation>Líonrú OSC, gléasanna MIDI agus rialtóirí cluiche.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="691"/>
         <source>Editor display, code completion, accessibility and pane visibility.</source>
-        <translation type="unfinished">Taispeáint an eagarthóra, comhlánú cóid, inrochtaineacht agus infheictheacht pánaí.</translation>
+        <translation>Taispeáint an eagarthóra, comhlánú cóid, inrochtaineacht agus infheictheacht pánaí.</translation>
     </message>
     <message>
         <source>Audio oscilloscopes and options useful when performing.</source>
@@ -4714,22 +4714,22 @@ Ní úsáidtear aon LAP fad atá an painéal i bhfolach.</translation>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="698"/>
         <source>Shortcuts</source>
-        <translation type="unfinished">Aicearraí</translation>
+        <translation>Aicearraí</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="699"/>
         <source>View and customise the keyboard shortcuts.</source>
-        <translation type="unfinished">Féach ar na haicearraí méarchláir agus saincheap iad.</translation>
+        <translation>Féach ar na haicearraí méarchláir agus saincheap iad.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="703"/>
         <source>Change the language of the interface and tutorial.</source>
-        <translation type="unfinished">Athraigh teanga an chomhéadain agus an teagaisc.</translation>
+        <translation>Athraigh teanga an chomhéadain agus an teagaisc.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="708"/>
         <source>Version information and update checking.</source>
-        <translation type="unfinished">Eolas faoin leagan agus seiceáil nuashonruithe.</translation>
+        <translation>Eolas faoin leagan agus seiceáil nuashonruithe.</translation>
     </message>
     <message>
         <source>Use this dial to change the system volume.</source>
@@ -4742,70 +4742,70 @@ Ní úsáidtear aon LAP fad atá an painéal i bhfolach.</translation>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="784"/>
         <source>ASIO uses one device for both input and output.</source>
-        <translation type="unfinished">Úsáideann ASIO gléas amháin don ionchur agus don aschur araon.</translation>
+        <translation>Úsáideann ASIO gléas amháin don ionchur agus don aschur araon.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="790"/>
         <source>If enabled, audio sent to the left speaker will be routed to the right speaker and vice versa.</source>
-        <translation type="unfinished">Má tá sé cumasaithe, seolfar fuaim atá dírithe ar an gcallaire clé chuig an gcallaire deas agus a mhalairt.</translation>
+        <translation>Má tá sé cumasaithe, seolfar fuaim atá dírithe ar an gcallaire clé chuig an gcallaire deas agus a mhalairt.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="793"/>
         <source>If enabled, right and left audio is mixed and the same signal is sent to both speakers. Useful when working with external systems that can only handle mono.</source>
-        <translation type="unfinished">Má tá sé cumasaithe, measctar an fhuaim chlé agus dheas agus seoltar an comhartha céanna chuig an dá challaire. Úsáideach agus tú ag obair le córais sheachtracha nach láimhseálann ach mona.</translation>
+        <translation>Má tá sé cumasaithe, measctar an fhuaim chlé agus dheas agus seoltar an comhartha céanna chuig an dá challaire. Úsáideach agus tú ag obair le córais sheachtracha nach láimhseálann ach mona.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="797"/>
         <source>Checks synth arguments before triggering. If disabled, certain synth opt values may create unexpectedly loud or uncomfortable sounds.</source>
-        <translation type="unfinished">Seiceálann sé argóintí sintéise roimh thruicear. Má tá sé díchumasaithe, d&apos;fhéadfadh luachanna áirithe opt sintéise fuaimeanna a chruthú atá ard nó míchompordach gan choinne.</translation>
+        <translation>Seiceálann sé argóintí sintéise roimh thruicear. Má tá sé díchumasaithe, d&apos;fhéadfadh luachanna áirithe opt sintéise fuaimeanna a chruthú atá ard nó míchompordach gan choinne.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="801"/>
         <source>When enabled, Sonic Pi will refuse to trigger synths and FX if it is too late to do so.
 
 When disabled, Sonic Pi will always attempt to trigger synths and FX even when a little late.</source>
-        <translation type="unfinished">Nuair atá sé cumasaithe, diúltóidh Sonic Pi sintéisí agus FX a thruicearú má tá sé ródhéanach chun é sin a dhéanamh.
+        <translation>Nuair a bhíonn sé cumasaithe, diúltóidh Sonic Pi sintéiseoirí agus éifeachtaí a spreagadh má bhíonn sé ró-dhéanach chun é sin a dhéanamh.
 
-Nuair atá sé díchumasaithe, déanfaidh Sonic Pi iarracht i gcónaí sintéisí agus FX a thruicearú fiú nuair atá sé beagán déanach.</translation>
+Nuair a bhíonn sé díchumasaithe, déanfaidh Sonic Pi iarracht i gcónaí sintéiseoirí agus éifeachtaí a spreagadh, fiú má bhíonn beagán moille i gceist.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="805"/>
         <source>When enabled, Sonic Pi will allow synths and FX loaded via load_synthdefs to be triggered.
 
 When disabled, Sonic Pi will complain when you attempt to use a synth or FX which isn&apos;t recognised.</source>
-        <translation type="unfinished">Nuair atá sé cumasaithe, ceadóidh Sonic Pi sintéisí agus FX a luchtaíodh trí load_synthdefs a thruicearú.
+        <translation>Nuair atá sé cumasaithe, ceadóidh Sonic Pi sintéisí agus FX a luchtaíodh trí load_synthdefs a thruicearú.
 
 Nuair atá sé díchumasaithe, déanfaidh Sonic Pi gearán nuair a dhéanann tú iarracht sintéis nó FX nach n-aithnítear a úsáid.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="930"/>
         <source>Remote desktop session: local audio hardware is usually unavailable, and ASIO devices may fail to start.</source>
-        <translation type="unfinished">Seisiún deisce cianda: de ghnáth ní bhíonn crua-earraí fuaime logánta ar fáil, agus seans nach dtosóidh gléasanna ASIO.</translation>
+        <translation>Seisiún deisce cianda: de ghnáth ní bhíonn crua-earraí fuaime logánta ar fáil, agus seans nach dtosóidh gléasanna ASIO.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1010"/>
         <source>Record Audio Only</source>
-        <translation type="unfinished">Taifead fuaim amháin</translation>
+        <translation>Taifead fuaim amháin</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1018"/>
         <source>Record Audio + Video</source>
-        <translation type="unfinished">Taifead fuaim + físeán</translation>
+        <translation>Taifead Fuaim + Físeán</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1182"/>
         <source>Sonic Pi can send and receive Open Sound Control messages to and from other programs or computers via the currently connected network.</source>
-        <translation type="unfinished">Is féidir le Sonic Pi teachtaireachtaí Open Sound Control a sheoladh agus a fháil chuig agus ó ríomhchláir nó ríomhairí eile tríd an líonra atá nasctha faoi láthair.</translation>
+        <translation>Is féidir le Sonic Pi teachtaireachtaí Open Sound Control a sheoladh agus a fháil chuig agus ó ríomhchláir nó ríomhairí eile tríd an líonra atá nasctha faoi láthair.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1213"/>
         <source>When checked, Sonic Pi will let you send and receive OSC messages to and from remote machines. When unchecked, only sending and receiving from the local machine will be enabled.</source>
-        <translation type="unfinished">Nuair atá sé ticeáilte, ligfidh Sonic Pi duit teachtaireachtaí OSC a sheoladh chuig agus a fháil ó mheaisíní cianda. Nuair nach bhfuil sé ticeáilte, ní chumasófar ach seoladh agus fáil ón meaisín logánta.</translation>
+        <translation>Nuair atá sé ticeáilte, ligfidh Sonic Pi duit teachtaireachtaí OSC a sheoladh chuig agus a fháil ó mheaisíní cianda. Nuair nach bhfuil sé ticeáilte, ní chumasófar ach seoladh agus fáil ón meaisín logánta.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1217"/>
         <source>When checked, Sonic Pi will listen for OSC messages. When unchecked, no OSC messages will be received.</source>
-        <translation type="unfinished">Nuair atá sé ticeáilte, éistfidh Sonic Pi le teachtaireachtaí OSC. Nuair nach bhfuil sé ticeáilte, ní bhfaighfear aon teachtaireachtaí OSC.</translation>
+        <translation>Nuair atá sé ticeáilte, éistfidh Sonic Pi le teachtaireachtaí OSC. Nuair nach bhfuil sé ticeáilte, ní bhfaighfear aon teachtaireachtaí OSC.</translation>
     </message>
     <message>
         <location filename="../widgets/settingswidget.cpp" line="1335"/>
@@ -4929,48 +4929,48 @@ Is éard atá i gceist leis an tseiceáil seo ná faisnéis gan ainm a sheoladh 
     <message>
         <location filename="../visualizer/scope_window.cpp" line="189"/>
         <source>Lissajous</source>
-        <translation type="unfinished">Lissajous</translation>
+        <translation>Lissajous</translation>
     </message>
     <message>
         <location filename="../visualizer/scope_window.cpp" line="190"/>
         <source>Left</source>
-        <translation type="unfinished">Clé</translation>
+        <translation>Clé</translation>
     </message>
     <message>
         <location filename="../visualizer/scope_window.cpp" line="191"/>
         <source>Right</source>
-        <translation type="unfinished">Deas</translation>
+        <translation>Deas</translation>
     </message>
     <message>
         <location filename="../visualizer/scope_window.cpp" line="192"/>
         <source>Mono</source>
-        <translation type="unfinished">Mona</translation>
+        <translation>Mona</translation>
     </message>
     <message>
         <location filename="../visualizer/scope_window.cpp" line="193"/>
         <source>Mirror Stereo</source>
-        <translation type="unfinished">Steirió Scáthánach</translation>
+        <translation>Steirió Scáthánach</translation>
     </message>
     <message>
         <location filename="../visualizer/scope_window.cpp" line="195"/>
         <source>Spectrum</source>
-        <translation type="unfinished">Speictream</translation>
+        <translation>Speictream</translation>
     </message>
     <message>
         <location filename="../visualizer/scope_window.cpp" line="212"/>
         <source>Pause or resume the audio oscilloscopes. Pausing freezes the current image so you can inspect it.</source>
-        <translation type="unfinished">Cuir na hoscilloscopes fuaime ar sos nó atosaigh iad. Reonn cur ar sos an íomhá reatha ionas gur féidir leat í a scrúdú.</translation>
+        <translation>Cuir na hoscalascóip fuaime ar sos nó atosú orthu. Má chuirtear ar sos iad, reoitear an íomhá reatha ionas gur féidir leat scrúdú a dhéanamh uirthi.</translation>
     </message>
     <message>
         <location filename="../visualizer/scope_window.cpp" line="214"/>
         <location filename="../visualizer/scope_window.cpp" line="218"/>
         <source>Pause scopes</source>
-        <translation type="unfinished">Cuir scóipeanna ar sos</translation>
+        <translation>Scóip a chur ar sos</translation>
     </message>
     <message>
         <location filename="../visualizer/scope_window.cpp" line="218"/>
         <source>Resume scopes</source>
-        <translation type="unfinished">Atosaigh scóipeanna</translation>
+        <translation>Scóip an atosúcháin</translation>
     </message>
 </context>
 <context>
@@ -4978,89 +4978,89 @@ Is éard atá i gceist leis an tseiceáil seo ná faisnéis gan ainm a sheoladh 
     <message>
         <location filename="../widgets/sonicpierrorcard.cpp" line="79"/>
         <source>Close (Esc)</source>
-        <translation type="unfinished">Dún (Esc)</translation>
+        <translation>Dún (Esc)</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpierrorcard.cpp" line="97"/>
         <source>The buffer (tab) and line where the error happened</source>
-        <translation type="unfinished">An maolán (cluaisín) agus an líne inar tharla an earráid</translation>
+        <translation>An maolán (cluaisín) agus an líne inar tharla an earráid</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpierrorcard.cpp" line="112"/>
         <source>The line of your code that caused the error</source>
-        <translation type="unfinished">An líne de do chód ba chúis leis an earráid</translation>
+        <translation>An líne de do chód ba chúis leis an earráid</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpierrorcard.cpp" line="133"/>
         <source>Doc Example:</source>
-        <translation type="unfinished">Sampla Docs:</translation>
+        <translation>Sampla Docs:</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpierrorcard.cpp" line="164"/>
         <location filename="../widgets/sonicpierrorcard.cpp" line="454"/>
         <source>Show details</source>
-        <translation type="unfinished">Taispeáin sonraí</translation>
+        <translation>Taispeáin sonraí</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpierrorcard.cpp" line="173"/>
         <location filename="../widgets/sonicpierrorcard.cpp" line="183"/>
         <source>Copy</source>
-        <translation type="unfinished">Cóipeáil</translation>
+        <translation>Cóipeáil</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpierrorcard.cpp" line="178"/>
         <source>Copy the whole error report (message, location, code and backtrace) to the clipboard</source>
-        <translation type="unfinished">Cóipeáil an tuairisc earráide iomlán (teachtaireacht, suíomh, cód agus cúl-lorg) chuig an ngearrthaisce</translation>
+        <translation>Cóipeáil an tuairisc earráide iomlán (teachtaireacht, suíomh, cód agus cúl-lorg) chuig an ngearrthaisce</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpierrorcard.cpp" line="179"/>
         <source>Copy error report</source>
-        <translation type="unfinished">Cóipeáil tuairisc earráide</translation>
+        <translation>Cóipeáil tuairisc earráide</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpierrorcard.cpp" line="182"/>
         <source>Copied ✓</source>
-        <translation type="unfinished">Cóipeáilte ✓</translation>
+        <translation>Cóipeáilte ✓</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpierrorcard.cpp" line="189"/>
         <source>Move the cursor to the error in your code</source>
-        <translation type="unfinished">Bog an cúrsóir go dtí an earráid i do chód</translation>
+        <translation>Bog an cúrsóir go dtí an earráid i do chód</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpierrorcard.cpp" line="405"/>
         <source>Open the documentation for %1</source>
-        <translation type="unfinished">Oscail an doiciméadú do %1</translation>
+        <translation>Oscail an doiciméadú do %1</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpierrorcard.cpp" line="413"/>
         <source>Usage example</source>
-        <translation type="unfinished">Sampla úsáide</translation>
+        <translation>Sampla úsáide</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpierrorcard.cpp" line="414"/>
         <source>Usage example - opens the %1 documentation</source>
-        <translation type="unfinished">Sampla úsáide - osclaíonn sé doiciméadú %1</translation>
+        <translation>Sampla úsáide - osclaíonn sé doiciméadú %1</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpierrorcard.cpp" line="439"/>
         <source>Jump to error</source>
-        <translation type="unfinished">Léim chuig an earráid</translation>
+        <translation>Léim chuig an earráid</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpierrorcard.cpp" line="454"/>
         <source>Hide details</source>
-        <translation type="unfinished">Folaigh sonraí</translation>
+        <translation>Folaigh sonraí</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpierrorcard.cpp" line="455"/>
         <source>Hide the full technical error and backtrace</source>
-        <translation type="unfinished">Folaigh an earráid theicniúil iomlán agus an cúl-lorg</translation>
+        <translation>Folaigh an earráid theicniúil iomlán agus an cúl-lorg</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpierrorcard.cpp" line="456"/>
         <source>Show the full technical error and backtrace</source>
-        <translation type="unfinished">Taispeáin an earráid theicniúil iomlán agus an cúl-lorg</translation>
+        <translation>Taispeáin an earráid theicniúil iomlán agus an cúl-lorg</translation>
     </message>
 </context>
 <context>
@@ -5068,7 +5068,7 @@ Is éard atá i gceist leis an tseiceáil seo ná faisnéis gan ainm a sheoladh 
     <message>
         <location filename="../widgets/sonicpilog.cpp" line="110"/>
         <source>Clear</source>
-        <translation type="unfinished">Glan</translation>
+        <translation>Glan</translation>
     </message>
 </context>
 <context>
@@ -5077,68 +5077,68 @@ Is éard atá i gceist leis an tseiceáil seo ná faisnéis gan ainm a sheoladh 
         <location filename="../widgets/sonicpimetro.cpp" line="115"/>
         <location filename="../widgets/sonicpimetro.cpp" line="410"/>
         <source>Link</source>
-        <translation type="unfinished">Link</translation>
+        <translation>Nasc</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="125"/>
         <source>Ableton Link</source>
-        <translation type="unfinished">Ableton Link</translation>
+        <translation>Nasc Ableton</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="127"/>
         <source>Share a tempo with other Link-enabled apps and devices, so everyone plays in time. Click to join or leave the shared session.
 
 Link works either on this machine only or across your local network. Switch modes with the ghost / network button at the end of this row.</source>
-        <translation type="unfinished">Comhroinn tempo le haipeanna agus gléasanna eile atá cumasaithe do Link, ionas go seinneann gach duine in am a chéile. Cliceáil chun dul isteach sa seisiún comhroinnte nó é a fhágáil.
+        <translation>Roinn luas (tempo) le aipeanna agus gléasanna eile a bhfuil Link cumasaithe iontu, ionas go mbeidh gach duine ag seinm in am. Cliceáil chun páirt a ghlacadh sa seisiún comhroinnte nó chun imeacht uaidh.
 
-Oibríonn Link ar an meaisín seo amháin nó ar fud do líonra logánta. Athraigh mód leis an gcnaipe taibhse / líonra ag deireadh na sraithe seo.</translation>
+Is féidir le Link feidhmiú ar an meaisín seo amháin nó thar do líonra áitiúil. Athraigh an modh ag baint úsáide as an gcnaipe &apos;taibhse&apos; / líonra ag deireadh an ró seo.</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="134"/>
         <source>Tap</source>
-        <translation type="unfinished">Tapáil</translation>
+        <translation>Tapáil</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="140"/>
         <source>Tap tempo</source>
-        <translation type="unfinished">Tapáil tempo</translation>
+        <translation>Tapáil tempo</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="142"/>
         <source>Click repeatedly to the beat to set the BPM manually. Accuracy increases with every additional click.</source>
-        <translation type="unfinished">Cliceáil arís agus arís eile leis an mbuille chun an BPM a shocrú de láimh. Méadaíonn an cruinneas le gach cliceáil bhreise.</translation>
+        <translation>Cliceáil arís agus arís eile leis an mbuille chun an BPM a shocrú de láimh. Méadaíonn an cruinneas le gach cliceáil bhreise.</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="151"/>
         <location filename="../widgets/sonicpimetro.cpp" line="152"/>
         <location filename="../widgets/sonicpimetro.cpp" line="165"/>
         <source>Global Time Warp</source>
-        <translation type="unfinished">Dlúth Ama Dhomhanda</translation>
+        <translation>Dlúth Ama Dhomhanda</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="153"/>
         <source>Slide to shift the phase of all triggered synths / FX and sent MIDI/OSC events. Negative values trigger everything earlier, positive values trigger things later. The unit is milliseconds.</source>
-        <translation type="unfinished">Sleamhnaigh chun pas gach sintéise / FX truicearaithe agus gach imeachta MIDI/OSC seolta a bhogadh. Truicearaíonn luachanna diúltacha gach rud níos luaithe, truicearaíonn luachanna deimhneacha rudaí níos déanaí. Is é an milleasoicind an t-aonad.</translation>
+        <translation>Sleamhnaigh chun céim na sintéiseoirí/éifeachtaí spreagtha go léir agus imeachtaí MIDI/OSC seolta a athrú. Spreagann luachanna diúltacha gach rud níos luaithe, spreagann luachanna dearfacha rudaí níos déanaí. Is é an t-aonad milleasoicindí.</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="162"/>
         <source>Time Warp Scrubber</source>
-        <translation type="unfinished">Scrubber Dlúth Ama</translation>
+        <translation>Scrobálaí Casadh Ama</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="166"/>
         <source>Adjust to shift the phase of all triggered synths / FX and sent MIDI/OSC events. Negative values trigger everything earlier, positive values trigger things later. Edit, drag or scroll to modify. Double click to reset to 0. The unit is milliseconds.</source>
-        <translation type="unfinished">Coigeartaigh chun pas gach sintéise / FX truicearaithe agus gach imeachta MIDI/OSC seolta a bhogadh. Truicearaíonn luachanna diúltacha gach rud níos luaithe, truicearaíonn luachanna deimhneacha rudaí níos déanaí. Cuir in eagar, tarraing nó scrollaigh chun é a athrú. Déchliceáil chun athshocrú go 0. Is é an milleasoicind an t-aonad.</translation>
+        <translation>Coigeartaigh chun céim na sintéiseoirí/éifeachtaí spreagtha go léir agus imeachtaí MIDI/OSC a sheoltar a athrú. Spreagann luachanna diúltacha gach rud níos luaithe, spreagann luachanna dearfacha rudaí níos déanaí. Cuir in eagar, tarraing nó scrollaigh chun modhnú. Cliceáil faoi dhó chun athshocrú go 0. Is milleasoicindí an t-aonad.</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="179"/>
         <source>BPM Scrubber</source>
-        <translation type="unfinished">Scrubber BPM</translation>
+        <translation>Scrobadóir BPM</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="181"/>
         <source>Link Tempo (BPM)</source>
-        <translation type="unfinished">Tempo Link (BPM)</translation>
+        <translation>Tempo Link (BPM)</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="182"/>
@@ -5149,92 +5149,92 @@ Oibríonn Link ar an meaisín seo amháin nó ar fud do líonra logánta. Athrai
         <location filename="../widgets/sonicpimetro.cpp" line="191"/>
         <location filename="../widgets/sonicpimetro.cpp" line="535"/>
         <source>Show Link Audio streams panel</source>
-        <translation type="unfinished">Taispeáin painéal sruthanna Link Audio</translation>
+        <translation>Taispeáin painéal sruthanna Link Audio</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="192"/>
         <source>Link Audio Streams</source>
-        <translation type="unfinished">Sruthanna Link Audio</translation>
+        <translation>Sruthanna Link Audio</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="193"/>
         <source>Show / hide the Link Audio streams panel.</source>
-        <translation type="unfinished">Taispeáin / folaigh painéal sruthanna Link Audio.</translation>
+        <translation>Taispeáin / folaigh painéal sruthanna Link Audio.</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="311"/>
         <source>Link visibility: public — visible to other devices on your network</source>
-        <translation type="unfinished">Infheictheacht Link: poiblí — le feiceáil ag gléasanna eile ar do líonra</translation>
+        <translation>Infheictheacht Link: poiblí — le feiceáil ag gléasanna eile ar do líonra</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="312"/>
         <source>Link visibility: local — hidden from the network</source>
-        <translation type="unfinished">Infheictheacht Link: logánta — i bhfolach ón líonra</translation>
+        <translation>Infheictheacht Link: logánta — i bhfolach ón líonra</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="332"/>
         <source>Link Visibility: Local Network</source>
-        <translation type="unfinished">Infheictheacht Link: Líonra Logánta</translation>
+        <translation>Infheictheacht Link: Líonra Logánta</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="333"/>
         <source>Link Visibility: Local Machine Only</source>
-        <translation type="unfinished">Infheictheacht Link: An Meaisín Seo Amháin</translation>
+        <translation>Infheictheacht Link: An Meaisín Seo Amháin</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="335"/>
         <source>Link is visible to other devices on your local network. They can sync tempo and stream audio with this Sonic Pi via Link. Click to switch to Local Machine Only mode to hide Link from the network.</source>
-        <translation type="unfinished">Tá Link le feiceáil ag gléasanna eile ar do líonra logánta. Is féidir leo tempo a shioncronú agus fuaim a shruthú leis an Sonic Pi seo trí Link. Cliceáil chun aistriú go mód An Meaisín Seo Amháin chun Link a chur i bhfolach ón líonra.</translation>
+        <translation>Tá Link le feiceáil ag gléasanna eile ar do líonra logánta. Is féidir leo tempo a shioncronú agus fuaim a shruthú leis an Sonic Pi seo trí Link. Cliceáil chun aistriú go mód An Meaisín Seo Amháin chun Link a chur i bhfolach ón líonra.</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="336"/>
         <source>Link is hidden from the local network. Link tempo sync and Link Audio only connect to other apps on this machine. Click to switch to Local Network mode to make Link visible to other machines on your local network.</source>
-        <translation type="unfinished">Tá Link i bhfolach ón líonra logánta. Ní nascann sioncronú tempo Link agus Link Audio ach le haipeanna eile ar an meaisín seo. Cliceáil chun aistriú go mód Líonra Logánta chun Link a dhéanamh infheicthe do mheaisíní eile ar do líonra logánta.</translation>
+        <translation>Tá Link i bhfolach ón líonra logánta. Ní nascann sioncronú tempo Link agus Link Audio ach le haipeanna eile ar an meaisín seo. Cliceáil chun aistriú go mód Líonra Logánta chun Link a dhéanamh infheicthe do mheaisíní eile ar do líonra logánta.</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="338"/>
         <source>Network visibility: public</source>
-        <translation type="unfinished">Infheictheacht líonra: poiblí</translation>
+        <translation>Infheictheacht líonra: poiblí</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="339"/>
         <source>Network visibility: local only</source>
-        <translation type="unfinished">Infheictheacht líonra: logánta amháin</translation>
+        <translation>Infheictheacht líonra: logánta amháin</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="360"/>
         <source>Link on — tempo synced with other devices on your network</source>
-        <translation type="unfinished">Link air — tempo sioncronaithe le gléasanna eile ar do líonra</translation>
+        <translation>Link air — tempo sioncronaithe le gléasanna eile ar do líonra</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="361"/>
         <source>Link on — local only, hidden from the network</source>
-        <translation type="unfinished">Link air — logánta amháin, i bhfolach ón líonra</translation>
+        <translation>Link air — logánta amháin, i bhfolach ón líonra</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="380"/>
         <source>Link off</source>
-        <translation type="unfinished">Link as</translation>
+        <translation>Link as</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="412"/>
         <source>1 Link</source>
-        <translation type="unfinished">1 Link</translation>
+        <translation>1 Link</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="414"/>
         <source>%1 Links</source>
-        <translation type="unfinished">%1 Link</translation>
+        <translation>%1 Link</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="499"/>
         <source>Tap tempo: %1 BPM</source>
-        <translation type="unfinished">Tapáil tempo: %1 BPM</translation>
+        <translation>Tapáil tempo: %1 BPM</translation>
     </message>
     <message>
         <location filename="../widgets/sonicpimetro.cpp" line="534"/>
         <source>Hide Link Audio streams panel</source>
-        <translation type="unfinished">Folaigh painéal sruthanna Link Audio</translation>
+        <translation>Folaigh painéal sruthanna Link Audio</translation>
     </message>
 </context>
 <context>
@@ -5251,7 +5251,7 @@ Oibríonn Link ar an meaisín seo amháin nó ar fud do líonra logánta. Athrai
     <message>
         <location filename="../utils/sonicpi_i18n.cpp" line="151"/>
         <source>System language</source>
-        <translation type="unfinished">Teanga an chórais</translation>
+        <translation>Teanga an chórais</translation>
     </message>
 </context>
 <context>
@@ -5260,7 +5260,7 @@ Oibríonn Link ar an meaisín seo amháin nó ar fud do líonra logánta. Athrai
         <location filename="../widgets/splashwidget.cpp" line="48"/>
         <location filename="../widgets/splashwidget.cpp" line="235"/>
         <source>Sonic Pi is starting</source>
-        <translation type="unfinished">Tá Sonic Pi ag tosú</translation>
+        <translation>Tá Sonic Pi ag tosú</translation>
     </message>
     <message>
         <source>created by</source>
@@ -5288,7 +5288,7 @@ Oibríonn Link ar an meaisín seo amháin nó ar fud do líonra logánta. Athrai
     <message>
         <location filename="../widgets/tutorialwidgets.h" line="1248"/>
         <source>%1 value</source>
-        <translation type="unfinished">luach %1</translation>
+        <translation>luach %1</translation>
     </message>
 </context>
 <context>
@@ -5296,7 +5296,7 @@ Oibríonn Link ar an meaisín seo amháin nó ar fud do líonra logánta. Athrai
     <message>
         <location filename="../widgets/tutorialwidgets.h" line="636"/>
         <source>Piano keyboard — play with your computer keys</source>
-        <translation type="unfinished">Méarchlár pianó — seinn le heochracha do ríomhaire</translation>
+        <translation>Méarchlár pianó — seinn le heochracha do ríomhaire</translation>
     </message>
 </context>
 <context>
@@ -5312,136 +5312,136 @@ Oibríonn Link ar an meaisín seo amháin nó ar fud do líonra logánta. Athrai
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="191"/>
         <source>documentation</source>
-        <translation type="unfinished">doiciméadú</translation>
+        <translation>doiciméadú</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="261"/>
         <location filename="../widgets/tutorialpane.cpp" line="1421"/>
         <location filename="../widgets/tutorialpane.cpp" line="1660"/>
         <source>Run this example</source>
-        <translation type="unfinished">Rith an sampla seo</translation>
+        <translation>Rith an sampla seo</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="262"/>
         <location filename="../widgets/tutorialpane.cpp" line="1661"/>
         <source>Run example</source>
-        <translation type="unfinished">Rith sampla</translation>
+        <translation>Rith sampla</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="265"/>
         <source>Load this example into the current buffer</source>
-        <translation type="unfinished">Luchtaigh an sampla seo isteach sa mhaolán reatha</translation>
+        <translation>Luchtaigh an sampla seo isteach sa mhaolán reatha</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="266"/>
         <source>Load example into buffer</source>
-        <translation type="unfinished">Luchtaigh sampla isteach sa mhaolán</translation>
+        <translation>Luchtaigh sampla isteach sa mhaolán</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="438"/>
         <source>Examples</source>
-        <translation type="unfinished">Samplaí</translation>
+        <translation>Samplaí</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="445"/>
         <source>Example %1</source>
-        <translation type="unfinished">Sampla %1</translation>
+        <translation>Sampla %1</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="455"/>
         <source>Introduced in %1</source>
-        <translation type="unfinished">Tugadh isteach i %1</translation>
+        <translation>Tabhartha isteach i %1</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="499"/>
         <source>%1 icon</source>
-        <translation type="unfinished">deilbhín %1</translation>
+        <translation>deilbhín %1</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="513"/>
         <source>Reset all controls to their defaults</source>
-        <translation type="unfinished">Athshocraigh gach rialtán go dtí a réamhshocruithe</translation>
+        <translation>Athshocraigh gach rialtán go dtí a réamhshocruithe</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="514"/>
         <source>Reset %1 controls</source>
-        <translation type="unfinished">Athshocraigh rialtáin %1</translation>
+        <translation>Athshocraigh rialtáin %1</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="706"/>
         <source>Octave down (z)</source>
-        <translation type="unfinished">Ochtach síos (z)</translation>
+        <translation>Ochtach síos (z)</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="707"/>
         <source>Octave down</source>
-        <translation type="unfinished">Ochtach síos</translation>
+        <translation>Ochtach síos</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="715"/>
         <source>Octave up (x)</source>
-        <translation type="unfinished">Ochtach suas (x)</translation>
+        <translation>Ochtach suas (x)</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="716"/>
         <source>Octave up</source>
-        <translation type="unfinished">Ochtach suas</translation>
+        <translation>Ochtach suas</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="765"/>
         <source>Jump to documentation for %1</source>
-        <translation type="unfinished">Léim go doiciméadú %1</translation>
+        <translation>Léim go doiciméadú %1</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="795"/>
         <source>Options</source>
-        <translation type="unfinished">Roghanna</translation>
+        <translation>Roghanna</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="854"/>
         <source>z/x: octave</source>
-        <translation type="unfinished">z/x: ochtach</translation>
+        <translation>z/x: ochtach</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="855"/>
         <source>octave %1%2</source>
-        <translation type="unfinished">ochtach %1%2</translation>
+        <translation>ochtach %1%2</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="1114"/>
         <source>Edit %1</source>
-        <translation type="unfinished">Cuir %1 in eagar</translation>
+        <translation>Cuir %1 in eagar</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="1422"/>
         <source>Run example %1</source>
-        <translation type="unfinished">Rith sampla %1</translation>
+        <translation>Rith sampla %1</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="1425"/>
         <location filename="../widgets/tutorialpane.cpp" line="1660"/>
         <source>Stop this example</source>
-        <translation type="unfinished">Stop an sampla seo</translation>
+        <translation>Stop an sampla seo</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="1426"/>
         <source>Stop example %1</source>
-        <translation type="unfinished">Stop sampla %1</translation>
+        <translation>Stop sampla %1</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="1430"/>
         <source>Copy code to clipboard</source>
-        <translation type="unfinished">Cóipeáil an cód chuig an ngearrthaisce</translation>
+        <translation>Cóipeáil an cód chuig an ngearrthaisce</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="1431"/>
         <source>Copy example %1</source>
-        <translation type="unfinished">Cóipeáil sampla %1</translation>
+        <translation>Cóipeáil sampla %1</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="1486"/>
         <source>Copied to clipboard</source>
-        <translation type="unfinished">Cóipeáilte chuig an ngearrthaisce</translation>
+        <translation>Cóipeáilte chuig an ngearrthaisce</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="1539"/>
@@ -5451,22 +5451,22 @@ Oibríonn Link ar an meaisín seo amháin nó ar fud do líonra logánta. Athrai
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="1562"/>
         <source>slidable</source>
-        <translation type="unfinished">insleamhnaithe</translation>
+        <translation>inslaoite</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="1591"/>
         <source>Previous chapter: %1</source>
-        <translation type="unfinished">An chaibidil roimhe seo: %1</translation>
+        <translation>An chaibidil roimhe seo: %1</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="1600"/>
         <source>Next chapter: %1</source>
-        <translation type="unfinished">An chéad chaibidil eile: %1</translation>
+        <translation>An chéad chaibidil eile: %1</translation>
     </message>
     <message>
         <location filename="../widgets/tutorialpane.cpp" line="1661"/>
         <source>Stop example</source>
-        <translation type="unfinished">Stop sampla</translation>
+        <translation>Stop sampla</translation>
     </message>
 </context>
 <context>
@@ -5474,27 +5474,27 @@ Oibríonn Link ar an meaisín seo amháin nó ar fud do líonra logánta. Athrai
     <message>
         <location filename="../widgets/welcomewidget.cpp" line="35"/>
         <source>Welcome to Sonic Pi</source>
-        <translation type="unfinished">Fáilte go dtí Pí Sonach</translation>
+        <translation>Fáilte go dtí Pí Sonach</translation>
     </message>
     <message>
         <location filename="../widgets/welcomewidget.cpp" line="84"/>
         <source>Hello, and welcome!</source>
-        <translation type="unfinished">Dia dhuit, agus fáilte!</translation>
+        <translation>Dia dhuit, agus fáilte!</translation>
     </message>
     <message>
         <location filename="../widgets/welcomewidget.cpp" line="94"/>
         <source>Sonic Pi is a musical instrument you play by writing code.</source>
-        <translation type="unfinished">Is uirlis cheoil é Sonic Pi a sheinneann tú trí chód a scríobh.</translation>
+        <translation>Is uirlis cheoil é Sonic Pi a sheinneann tú trí chód a scríobh.</translation>
     </message>
     <message>
         <location filename="../widgets/welcomewidget.cpp" line="104"/>
         <source>Remember, when you code live there are no mistakes, only opportunities...</source>
-        <translation type="unfinished">Cuimhnigh, nuair a chódálann tú beo níl aon bhotúin ann, níl ann ach deiseanna...</translation>
+        <translation>Cuimhnigh, nuair a chódálann tú beo níl aon bhotúin ann, níl ann ach deiseanna...</translation>
     </message>
     <message>
         <location filename="../widgets/welcomewidget.cpp" line="117"/>
         <source>Get Started</source>
-        <translation type="unfinished">Tosaigh</translation>
+        <translation>Cuir tús leis</translation>
     </message>
 </context>
 <context>
@@ -5502,12 +5502,12 @@ Oibríonn Link ar an meaisín seo amháin nó ar fud do líonra logánta. Athrai
     <message>
         <location filename="../widgets/zoombar.cpp" line="36"/>
         <source>Make %1 text smaller</source>
-        <translation type="unfinished">Déan téacs %1 níos lú</translation>
+        <translation>Déan téacs %1 níos lú</translation>
     </message>
     <message>
         <location filename="../widgets/zoombar.cpp" line="37"/>
         <source>Make %1 text larger</source>
-        <translation type="unfinished">Déan téacs %1 níos mó</translation>
+        <translation>Déan téacs %1 níos mó</translation>
     </message>
 </context>
 </TS>
