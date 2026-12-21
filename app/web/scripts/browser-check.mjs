@@ -1708,13 +1708,13 @@ const headlineChecks = async (browser) => {
 };
 
 // The home page's three cards (way-cards.js), laid out by the room they have (site.css @container hero): on a laptop and
-// a tablet on its side, Web and the App side by side and the Plugin under them; on an upright tablet and a phone, one
-// under another: Web, the Plugin, the App. Each button, name and price inside its card, the Plugin's formats inside its
+// a tablet, Web and the App side by side and the Plugin under them (a tablet's page has its whole width: its list is
+// folded, ui/submenu.css); on a phone, one under another: Web, the Plugin, the App. Each button, name and price inside its card, the Plugin's formats inside its
 // card, its code inside its window and big enough to read (at 834 to 1000px the button ran off the card and the code
 // shrank to nothing), and each button's words readable on its colour, and each price on its card, in every scheme a
 // visit can open in (High Contrast's Download was black on dark olive, and Light's orange Free was faint on cream)
 const homeChecks = async (browser) => {
-  for (const [width, rows] of [[1440, "web app, plugin"], [1024, "web app, plugin"], [834, "web, plugin, app"], [390, "web, plugin, app"]]) {
+  for (const [width, rows] of [[1440, "web app, plugin"], [1024, "web app, plugin"], [834, "web app, plugin"], [390, "web, plugin, app"]]) {
     const pg = await browser.newPage({ ...HTTPS, viewport: { width, height: 900 } });
     pg.setDefaultTimeout(HANG);
     await pg.goto(BASE + "index.html");
@@ -1924,7 +1924,7 @@ const prefsChecks = async (browser) => {
 // tutorial.html; the other four cards link to their sections; each chapter tile shows a line of code from its chapter.
 // Checked at laptop, upright tablet and phone widths for cut-off names or code and for horizontal overflow.
 const learnChecks = async (browser) => {
-  for (const [width, rows, across] of [[1440, 2, 3], [834, 3, 2], [390, 3, 1]]) {
+  for (const [width, rows, across] of [[1440, 2, 3], [834, 2, 3], [390, 3, 1]]) {
     const ctx = await browser.newContext({ ...HTTPS, viewport: { width, height: 900 }, reducedMotion: "reduce" }), pg = await ctx.newPage(), errors = [];
     ctx.setDefaultTimeout(HANG);
     pg.on("pageerror", (e) => errors.push(e.message));
