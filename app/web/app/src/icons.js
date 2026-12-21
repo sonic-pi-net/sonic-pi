@@ -71,6 +71,7 @@ const PATHS = {
 // the line drawing with its inside filled, so its outer edge is the line one's and nothing moves or grows as they
 // swap. A part with a stroke is drawn as the line one is; a part without is filled only. Details are holes
 // (fill-rule evenodd, as the group they are drawn in says).
+PATHS.list = PATHS["pref-log"];   // a list: the page bar's middle, where it opens the page's list (ui/pagebar.js)
 const SOLID = {
   maximize: '<path d="M4 10.5v-6.5h6.5M13.5 4h4.5l2 2v4.5M20 13.5v6.5h-6.5M10.5 20h-4.5l-2 -2v-4.5" fill="none" stroke="currentColor"/>',   // the same brackets at the same weight, their arms longer: more of the frame
   minimize: '<path d="M13.5 19v-5.5h5.5M13.5 5v5.5h5.5M5 13.5h5.5v5.5M5 10.5h5.5v-5.5" fill="none" stroke="currentColor"/>',   // and its corners longer, further in

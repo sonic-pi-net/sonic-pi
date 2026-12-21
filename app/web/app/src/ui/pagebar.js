@@ -9,6 +9,7 @@
 //   bar.groups([{ title, n }], (k) => …);            // the ticks, n a group; a tap on one goes to entry k
 //   bar.set({ eyebrow, main, prev, next, said });    // the words, and whether ‹ and › have somewhere to go
 //   bar.fill(f);                                     // how far through, in items (a fraction mid-way)
+//   bar.open(on);                                    // the list the middle opens is open (set's open says it too)
 //
 // adopt: a bar already in the page (the site's build writes one, so it is there at the first paint rather than
 // arriving with the script and moving the page down), its parts taken over rather than made.
@@ -34,8 +35,9 @@ export function createPageBar({ onPrev = null, onNext = null, onJump = null, onG
     now.type = "button"; now.title = label; now.setAttribute("aria-haspopup", "true");
     const words = el("span", "pb-words");
     words.append(eyebrow, main);
+    now.insertAdjacentHTML("beforeend", icon("list", "pb-list"));
     now.append(words);
-    now.insertAdjacentHTML("beforeend", icon("chevron-down", "pb-jump"));
+    now.insertAdjacentHTML("beforeend", icon("chevron-down", "pb-jump") + icon("x", "pb-shut"));   // shut, a chevron; open, a cross (pagebar.css)
     said.setAttribute("aria-live", "polite");
     const row = el("div", "pb-row");
     row.append(prev, now, next, said);
@@ -82,15 +84,17 @@ export function createPageBar({ onPrev = null, onNext = null, onJump = null, onG
       const here = groupOf[Math.max(0, Math.min(groupOf.length - 1, Math.round(f)))];
       groupEls.forEach((g, i) => g.classList.toggle("here", i === here));
     },
+    /** Whether the list the middle opens is open now: the middle says so, and a tap on it shuts the list. */
+    open(on) { now.classList.toggle("open", !!on); now.setAttribute("aria-expanded", String(!!on)); },
     /** The words, and whether ‹ and › lead anywhere. */
-    set({ eyebrow: e = "", main: m = "", prev: p = true, next: n = true, prevTitle = "", nextTitle = "", said: s = null, open = false } = {}) {
+    set({ eyebrow: e = "", main: m = "", prev: p = true, next: n = true, prevTitle = "", nextTitle = "", said: s = null, open = null } = {}) {
       eyebrow.textContent = e; eyebrow.hidden = !e;
       main.textContent = m;
       prev.disabled = !p; next.disabled = !n;
       prev.title = prevTitle; next.title = nextTitle;
       prev.setAttribute("aria-label", prevTitle ? `Previous: ${prevTitle}` : "Previous");
       next.setAttribute("aria-label", nextTitle ? `Next: ${nextTitle}` : "Next");
-      now.classList.toggle("open", open); now.setAttribute("aria-expanded", String(open));
+      if (open != null) api.open(open);
       if (s != null && s !== said.textContent) said.textContent = s;
     },
   };

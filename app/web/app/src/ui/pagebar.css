@@ -29,3 +29,16 @@
 .pb-tick > i { width: 0; background: color-mix(in srgb, var(--HighlightedBackground) 50%, transparent); transition: background-color 0.25s; }
 .pb-grp.here .pb-tick > i { background: var(--HighlightedBackground); }
 .pb.pb-eased .pb-tick > i { transition: width 0.25s ease-out, background-color 0.25s; }   /* a page steps an entry at a time: it eases; a flip's swipe sets it frame by frame */
+/* The middle where the page's list is folded away (ui/submenu.css says when): drawn as something to press, since a
+   tap on it drops the list open. A hairline box with one corner cut, a list's mark before the words, a chevron after
+   them. Open, its edge takes the accent and the chevron gives way to a cross: a tap on it shuts the list. */
+.pb-list, .pb-shut { display: none; flex: none; width: 18px; height: 18px; }
+@media (width < calc(320px + 42rem)) {
+  .pb-now { --cut: 9px; --cut-edge: calc(var(--cut) * 0.7071 + 1px); --line: color-mix(in srgb, var(--Foreground) 32%, transparent); justify-self: center; display: grid; grid-template-columns: 18px minmax(0, 1fr) 18px; gap: 10px; width: min(100%, 24em); padding: 5px 12px 6px; border: 1px solid var(--line); border-radius: 0; background-color: color-mix(in srgb, var(--Foreground) 5%, transparent); background-image: linear-gradient(225deg, var(--line) var(--cut-edge), transparent 0); background-origin: border-box; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%); }
+  .pb-now .pb-list { display: block; color: var(--mutedForeground); }
+  .pb-now .pb-jump { width: 18px; height: 18px; color: var(--Foreground); }
+  .pb-now.open { --line: var(--HighlightedBackground); }
+  .pb-now.open .pb-jump { display: none; }
+  .pb-now.open .pb-shut { display: block; color: var(--HighlightedBackground); }
+  @media (hover: hover) { .pb-now:not(.open):hover { --line: color-mix(in srgb, var(--Foreground) 60%, transparent); } }
+}

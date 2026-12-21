@@ -160,7 +160,7 @@ export function createInfo(card, hooks) {
   function adopt(body, key, title = document.title) {
     const page = body.querySelector(".ic-page");
     const main = page.querySelector(".ic-main");
-    const p = { key, body, page, title, main: page.querySelector("main, [role=main]"), mounts: [], looks: [], fold: null, bare: null, settled: false, ready: null };
+    const p = { key, body, page, title, main: page.querySelector("main, [role=main]"), mounts: [], looks: [], fold: null, bare: null, listTop: null, settled: false, ready: null };
     let menu = null;
 
     // the page's list: lit as the page scrolls; picked, the page goes there
@@ -237,6 +237,8 @@ export function createInfo(card, hooks) {
         onChange: (k) => { if (flip.on) { menu?.active(`example-${k}`, { scroll: false }); read(k === levels[0]?.keys[0] ? null : `example-${k}`); } },   // the list lit (tellFold hears it), the address at the card: the first, the page's own (as a page's first section is)
         onJump: () => menu?.toggleFold(),   // the bar's place, tapped: the whole list, to go anywhere
       });
+      bar?.addEventListener("fold", (e) => flip.open(e.detail.open));
+      p.listTop = () => (flip.on ? flip.el.getBoundingClientRect().bottom : null);   // flipping, the list drops from under the cards' bar, which stays in reach to shut it
       p.bare = () => flip.on;   // flipping, the card and the bar name where you are: the strip's chip would only say it again
       // the bar the page was written with (scripts/build-site.mjs) is this one's place: taken over, not doubled
       const written = grid.previousElementSibling?.classList.contains("flip-bar") ? grid.previousElementSibling : null;
@@ -314,7 +316,7 @@ export function createInfo(card, hooks) {
         group: it ? groups[it.group]?.title ?? "" : "", label: it ? (it.title === groups[it.group]?.title ? "Introduction" : it.title) : bar.foldLabel,
         at: Math.max(0, at), count: items.length,
         groups: groups.map((g) => ({ title: g.title, n: g.n })), prevTitle: items[at - 1]?.title ?? "", nextTitle: at >= 0 ? items[at + 1]?.title ?? "" : items[0]?.title ?? "",
-        open: bar.classList.contains("open"), bare: !!p.bare?.(),
+        open: bar.classList.contains("open"), bare: !!p.bare?.(), listTop: p.listTop?.() ?? null,
         sideRight: side?.offsetParent ? side.getBoundingClientRect().right : 0,   // a wide screen's list beside the page: the bar starts at its edge
       });
     };

@@ -2769,6 +2769,7 @@ if (!stripBar.el.parentNode) siteStrip.append(stripBar.el);
 function paintContentsChip(fold) {
   document.body.classList.toggle("contents-open", !!fold?.open);   // the page holds still and a tap on it only closes the list (below)
   siteStrip.classList.toggle("on", !!fold && !fold.bare);   // bare: the page names where it is itself (a phone's examples, the flip's bar)
+  if ((fold?.listTop ?? null) !== listFrom) { listFrom = fold?.listTop ?? null; if (infoOpen()) placeInfo(); }
   if (!fold) return;
   document.documentElement.style.setProperty("--strip-left", `${fold.sideRight ?? 0}px`);   // 0 with the list folded: it is not beside the page
   stripBar.groups(fold.groups ?? [], (k) => infoApi?.contentsItem(k));
@@ -2856,10 +2857,11 @@ const placeInfo = () => {
   const root = document.documentElement.style;
   root.setProperty("--nav-bottom", `${navBottom}px`);
   root.setProperty("--strip-h", `${stripH}px`);
-  root.setProperty("--list-top", `${navBottom + stripH}px`);
+  root.setProperty("--list-top", `${listFrom ?? navBottom + stripH}px`);
   if (stripH !== lastStripH) { lastStripH = stripH; requestAnimationFrame(() => $("info-body").dispatchEvent(new Event("scroll"))); }   // the page's place in its contents, looked at again from under the strip
 };
 let lastStripH = 0;
+let listFrom = null;   // where the page's own bar ends, when it has one in place of the strip (the examples' cards): its list drops from there
 window.addEventListener("resize", () => { if (infoOpen()) placeInfo(); });
 { const ro = new ResizeObserver(() => { if (infoOpen()) placeInfo(); }); ro.observe(siteNav); ro.observe($("site-strip")); }   // the bar grows a row on a phone once its tabs are in
 // The editor's foot floats over the code on a wide page (style.css #editor-foot): the code is padded by the foot's

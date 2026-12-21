@@ -56,7 +56,8 @@ function wire(bar) {
       closer.remove();
     }
   };
-  const set = (on) => { sheet(on); side.classList.toggle("open", on); bar.classList.toggle("open", on); chip.classList.toggle("open", on); chip.setAttribute("aria-expanded", String(on)); bar.dispatchEvent(new CustomEvent("fold", { detail: { open: on } })); };
+  const esc = (e) => { if (e.key === "Escape" && overlay()) { e.stopPropagation(); set(false); } };   // Escape shuts the dropped list and goes no further (window's capture: before the page's own Escape)
+  const set = (on) => { window.removeEventListener("keydown", esc, true); if (on) window.addEventListener("keydown", esc, true); sheet(on); side.classList.toggle("open", on); bar.classList.toggle("open", on); chip.classList.toggle("open", on); chip.setAttribute("aria-expanded", String(on)); bar.dispatchEvent(new CustomEvent("fold", { detail: { open: on } })); };
   bar.foldLabel = label;
   bar.toggleFold = () => { set(!side.classList.contains("open")); watch(); };
   bar.closeFold = () => set(false);
@@ -68,7 +69,8 @@ function wire(bar) {
   bar.addEventListener("pointerdown", () => { bar.dataset.inside = "1"; });
   const root = () => bar.getRootNode();
   let listening = null;
-  const away = (e) => { if (side.classList.contains("open") && !bar.contains(e.target)) set(false); };
+  // not a tap on a page bar's middle (ui/pagebar.js): that shuts the list itself, and shut here first it would open it again
+  const away = (e) => { if (side.classList.contains("open") && !bar.contains(e.target) && !e.composedPath().some((n) => n.classList?.contains("pb-now"))) set(false); };
   const watch = () => { const r = root(); if (r !== listening) { listening?.removeEventListener?.("pointerdown", away); listening = r; r.addEventListener("pointerdown", away); } };
   chip.addEventListener("click", watch);
   return bar;

@@ -155,6 +155,8 @@ export function createFlip(track, { levels, card, title, onChange = null, onJump
     el: bar,
     go,
     step,
+    /** The host's list, opened from the bar's middle, is open or shut. */
+    open: (on) => pb.open(on),
     /** Whether the column flips now (a phone's width). */
     get on() { return on(); },
     get key() { return keys[at] ?? null; },
