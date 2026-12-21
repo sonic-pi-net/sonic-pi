@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 14:04+0000\n"
+"PO-Revision-Date: 2026-12-21 14:06+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -8292,7 +8292,7 @@ msgstr "10.1 Set och Get"
 
 #: 10.1-Set-and-Get.md:3
 msgid "Set and Get"
-msgstr ""
+msgstr "Sätta och hämta"
 
 #: 10.1-Set-and-Get.md:5
 msgid ""
@@ -8300,39 +8300,46 @@ msgid ""
 "do with it are to `set` information and `get` information. Let's dive deeper.."
 "."
 msgstr ""
+"Sonic Pi har ett globalt minne som kallas Time State. De två viktigaste "
+"sakerna du gör med det är att `set` lagra information och `get` hämta "
+"information. Vi går djupare …"
 
 #: 10.1-Set-and-Get.md:9
 msgid "Set"
-msgstr ""
+msgstr "Sätta värden"
 
 #: 10.1-Set-and-Get.md:11
 msgid "To store information into the Time State we need two things:"
-msgstr ""
+msgstr "För att lagra information i Time State behöver vi två saker"
 
 #: 10.1-Set-and-Get.md:13
 msgid "the information we want to store,"
-msgstr ""
+msgstr "informationen vi vill lagra,"
 
 #: 10.1-Set-and-Get.md:14
 msgid "a unique name (key) for the information."
-msgstr ""
+msgstr "ett unikt namn (en nyckel) för informationen."
 
 #: 10.1-Set-and-Get.md:16
 msgid ""
 "For example, we might want to store the number `3000` with the key `:intensity"
 "`. This is possible using the `set` function:"
 msgstr ""
+"Vi kanske vill lagra talet `3000` med nyckeln `:intensity`. Det går med "
+"funktionen `set`:"
 
 #: 10.1-Set-and-Get.md:19
 #, no-wrap
 msgid "set :intensity, 3000"
-msgstr ""
+msgstr "set :intensity, 3000"
 
 #: 10.1-Set-and-Get.md:23
 msgid ""
 "We can use any name for our key. If information has already been stored with t"
 "hat key, our new `set` will override it:"
 msgstr ""
+"Vi kan använda vilket namn som helst som nyckel. Om information redan finns "
+"lagrad med den nyckeln skriver vårt nya anrop till `set` över den:"
 
 #: 10.1-Set-and-Get.md:26
 #, no-wrap
@@ -8340,6 +8347,8 @@ msgid ""
 "set :intensity, 1000\n"
 "set :intensity, 3000"
 msgstr ""
+"set :intensity, 1000\n"
+"set :intensity, 3000"
 
 #: 10.1-Set-and-Get.md:31
 msgid ""
@@ -8347,10 +8356,13 @@ msgid ""
 "all to `set` 'wins', so the number associated with `:intensity` will be `3000`"
 " as the first call to `set` is effectively overridden."
 msgstr ""
+"I exemplet lagrade vi båda talen under samma nyckel. Det sista anropet till "
+"`set` ”vinner”, så talet som hör till `:intensity` blir `3000` eftersom det "
+"första anropet till `set` i praktiken skrivs över."
 
 #: 10.1-Set-and-Get.md:35
 msgid "Get"
-msgstr ""
+msgstr "Hämta värden"
 
 #: 10.1-Set-and-Get.md:37
 msgid ""
@@ -8358,11 +8370,15 @@ msgid ""
 " it, which in our case is `:intensity`. We then just need to call `get[:intens"
 "ity]` which we can see by printing out the result to the log:"
 msgstr ""
+"För att hämta information från Time State behöver vi bara nyckeln som vi "
+"använde för att `set` lagra den, i vårt fall `:intensity`. Sedan anropar vi "
+"bara `get[:intensity]`. Vi kan se resultatet genom att skriva det till "
+"loggen:"
 
 #: 10.1-Set-and-Get.md:42
 #, no-wrap
 msgid "print get[:intensity] #=> prints 3000"
-msgstr ""
+msgstr "print get[:intensity] #=> prints 3000"
 
 #: 10.1-Set-and-Get.md:46
 msgid ""
@@ -8371,10 +8387,14 @@ msgid ""
 "the information is overridden (just like we clobbered the `:intensity` value o"
 "f `1000` to `3000` above) or Sonic Pi is closed."
 msgstr ""
+"Observera att anrop till `get` kan returnera information som lagrades med "
+"`set` under en tidigare körning. När information väl har lagrats med `set` "
+"är den tillgänglig tills den skrivs över, precis som när vi ändrade värdet "
+"för `:intensity` från `1000` till `3000` ovan, eller tills Sonic Pi stängs."
 
 #: 10.1-Set-and-Get.md:52
 msgid "Multiple Threads"
-msgstr ""
+msgstr "Flera trådar"
 
 #: 10.1-Set-and-Get.md:54
 msgid ""
@@ -8382,6 +8402,9 @@ msgid ""
 " threads or live loops. For example, you could have one live loop setting info"
 "rmation and another one getting it:"
 msgstr ""
+"Den stora fördelen med Time State är att det kan användas säkert mellan "
+"trådar och liveloopar. En liveloop kan till exempel lagra information medan "
+"en annan hämtar den:"
 
 #: 10.1-Set-and-Get.md:58
 #, no-wrap
@@ -8395,6 +8418,14 @@ msgid ""
 "  sleep 0.5\n"
 "end"
 msgstr ""
+"live_loop :setter do\n"
+"  set :foo, rrand(70, 130)\n"
+"  sleep 1\n"
+"end\n"
+"live_loop :getter do\n"
+"  puts get[:foo]\n"
+"  sleep 0.5\n"
+"end"
 
 #: 10.1-Set-and-Get.md:70
 msgid ""
@@ -8402,6 +8433,9 @@ msgid ""
 " will always produce the same result every time you hit run. Go on, try it. Se"
 "e if you get the following in your log:"
 msgstr ""
+"Det fina med att använda `get` och `set` mellan trådar så här är att "
+"resultatet alltid blir detsamma när du trycker på Kör. Prova själv och se om "
+"du får följande i loggen:"
 
 #: 10.1-Set-and-Get.md:74
 #, no-wrap
@@ -8423,6 +8457,22 @@ msgid ""
 "{run: 0, time: 3.5}\n"
 " └─ 75.6048583984375"
 msgstr ""
+"{run: 0, time: 0.0}\n"
+" └─ 125.72265625\n"
+"{run: 0, time: 0.5}\n"
+" └─ 125.72265625\n"
+"{run: 0, time: 1.0}\n"
+" └─ 76.26220703125\n"
+"{run: 0, time: 1.5}\n"
+" └─ 76.26220703125\n"
+"{run: 0, time: 2.0}\n"
+" └─ 114.93408203125\n"
+"{run: 0, time: 2.5}\n"
+" └─ 114.93408203125\n"
+"{run: 0, time: 3.0}\n"
+" └─ 75.6048583984375\n"
+"{run: 0, time: 3.5}\n"
+" └─ 75.6048583984375"
 
 #: 10.1-Set-and-Get.md:100
 msgid ""
@@ -8432,10 +8482,14 @@ msgid ""
 "ly what we wanted them to hear (just like playing an MP3 or internet stream so"
 "unds the same for all listeners)."
 msgstr ""
+"Prova att köra det några gånger. Visst blir det likadant varje gång? Det "
+"kallas deterministiskt beteende och är mycket viktigt när vi vill dela vår "
+"musik som kod och veta att den som kör koden hör precis det vi avsåg. Det är "
+"som när en MP3-fil eller en internetström låter likadant för alla lyssnare."
 
 #: 10.1-Set-and-Get.md:107
 msgid "A Simple Deterministic State System"
-msgstr ""
+msgstr "Ett enkelt deterministiskt tillståndssystem"
 
 #: 10.1-Set-and-Get.md:109
 msgid ""
@@ -8443,6 +8497,9 @@ msgid ""
 "o random behaviour. This stops us from being able to reliably reproduce code s"
 "uch as this:"
 msgstr ""
+"I avsnitt 5.6 talade vi om hur variabler som används mellan trådar kan ge "
+"slumpmässigt beteende. Det gör att vi inte tillförlitligt kan återskapa kod "
+"som den här:"
 
 #: 10.1-Set-and-Get.md:113
 #, no-wrap
@@ -8466,10 +8523,28 @@ msgid ""
 "  puts \"sorted: \", a\n"
 "end"
 msgstr ""
+"## Ett exempel på icke-deterministiskt beteende\n"
+"## (på grund av kapplöpningar när flera\n"
+"## liveloopar ändrar samma variabel\n"
+"## samtidigt).\n"
+"##  \n"
+"## Om du kör koden märker du\n"
+"## att listan som skrivs ut is\n"
+"## inte alltid är sorterad!\n"
+"a = (ring 6, 5, 4, 3, 2, 1)\n"
+"live_loop :shuffled do\n"
+"  a = a.shuffle\n"
+"  sleep 0.5\n"
+"end\n"
+"live_loop :sorted do\n"
+"  a = a.sort\n"
+"  sleep 0.5\n"
+"  puts \"sorted: \", a\n"
+"end"
 
 #: 10.1-Set-and-Get.md:136
 msgid "Let's take a look at how this might look using `get` and `set`:"
-msgstr ""
+msgstr "Vi tittar på hur det kan se ut med `get` och `set`:"
 
 #: 10.1-Set-and-Get.md:138
 #, no-wrap
@@ -8491,6 +8566,22 @@ msgid ""
 "  puts \"sorted: \", get[:a]\n"
 "end"
 msgstr ""
+"## Ett exempel på deterministiskt beteende\n"
+"## (trots samtidig åtkomst till delat tillstånd)\n"
+"## med Sonic Pis nya Time State-system.\n"
+"##\n"
+"## När koden körs är listan som\n"
+"## skrivs ut alltid sorterad!\n"
+"set :a, (ring 6, 5, 4, 3, 2, 1)\n"
+"live_loop :shuffled do\n"
+"  set :a, get[:a].shuffle\n"
+"  sleep 0.5\n"
+"end\n"
+"live_loop :sorted do\n"
+"  set :a, get[:a].sort\n"
+"  sleep 0.5\n"
+"  puts \"sorted: \", get[:a]\n"
+"end"
 
 #: 10.1-Set-and-Get.md:159
 msgid ""
@@ -8499,20 +8590,25 @@ msgid ""
 "any typical Sonic Pi code - *it does the same thing every time* in this case t"
 "hanks to the Time State system."
 msgstr ""
+"Märker du att koden är nästan identisk med versionen som använde en "
+"variabel? När du kör den beter den sig som du skulle vänta dig av vanlig "
+"Sonic Pi-kod. *Den gör samma sak varje gång*, här tack vare Time State."
 
 #: 10.1-Set-and-Get.md:164
 msgid ""
 "Therefore, when sharing information across live loops and threads, use `get` a"
 "nd `set` instead of variables for deterministic, reproducible behaviour."
 msgstr ""
+"När du delar information mellan liveloopar och trådar ska du därför använda "
+"`get` och `set` för ett deterministiskt, reproducerbart beteende."
 
 #: 10.2-Sync.md:1
 msgid "10.2 Sync"
-msgstr ""
+msgstr "10.2 Synkronisering"
 
 #: 10.2-Sync.md:3
 msgid "Sync"
-msgstr ""
+msgstr "Synkronisering"
 
 #: 10.2-Sync.md:5
 msgid ""
@@ -8525,10 +8621,17 @@ msgid ""
 " - any information that we plan to store in Time State we can sync on. In othe"
 "r words - *we `sync` on events yet to be inserted into Time State*."
 msgstr ""
+"I avsnitt 5.7 introducerades funktionerna `cue` och `sync` för att "
+"synkronisera trådar. Vad vi inte förklarade var att Time State står för den "
+"möjligheten. `set` är faktiskt en variant av `cue` och bygger på samma "
+"grundfunktion, som för in information i Time State. Även `sync` är utformat "
+"för att fungera smidigt med Time State. Vi kan synkronisera på all "
+"information vi tänker lagra där. Med andra ord, *vi använder `sync` på "
+"händelser som ännu inte har förts in i Time State*."
 
 #: 10.2-Sync.md:15
 msgid "Waiting for Events"
-msgstr ""
+msgstr "Vänta på händelser"
 
 #: 10.2-Sync.md:17
 msgid ""
