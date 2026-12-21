@@ -1892,7 +1892,7 @@ dependencies = [
 
 [[package]]
 name = "sonic-pi-plugin"
-version = "6.1.2"
+version = "6.2.0"
 dependencies = [
  "cc",
  "clockwork-audio-decode",

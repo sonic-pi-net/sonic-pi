@@ -1,11 +1,36 @@
 # Sonic Pi Plugin History
 
+- [v6.2.0](#v6.2.0), 21st Dec, 2026
 - [v6.1.2](#v6.1.2), 18th Dec, 2026
 - [v6.1.1](#v6.1.1), 17th Dec, 2026
 - [v6.1.0](#v6.1.0), 16th Dec, 2026
 - [v6.0.0](#v6.0.0), 14th Dec, 2026
 
 The full detail is in the git history.
+
+<a name="v6.2.0"></a>
+
+## Version 6.2.0
+
+21st Dec, 2026
+
+### New
+
+- 16 stereo outputs
+- 8 stereo inputs for `live_audio` (VST3).
+- `live_loop` now supports a new `out:` opt that lets you redirect its output to a different channel.
+
+### Improvements
+
+- Room for 2 GB of samples, up from 512 MB. A sample that doesn't fit gives an error.
+- Code that names large sample folders starts sooner. Samples in a folder are loaded as they are played.
+- Preferences have clearer tabs, and show when there are more settings below.
+- New fonts: IBM Plex Sans and Space Grotesk.
+- Synth and FX cards have improved layouts.
+
+### Bugfixes
+
+- A sample given by a Windows path with backslashes is loaded before the code runs, so its first play is no longer late.
 
 <a name="v6.1.2"></a>
 
