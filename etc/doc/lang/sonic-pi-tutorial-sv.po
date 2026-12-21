@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 13:52+0000\n"
+"PO-Revision-Date: 2026-12-21 13:54+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -6558,11 +6558,11 @@ msgstr ""
 
 #: 07.3-Sliding-Parameters.md:53
 msgid "Sliding FX Opts"
-msgstr ""
+msgstr "Glidande tillval för effekter"
 
 #: 07.3-Sliding-Parameters.md:55
 msgid "It is also possible to slide FX opts:"
-msgstr ""
+msgstr "Du kan också låta effekternas tillval glida:"
 
 #: 07.3-Sliding-Parameters.md:57
 #, no-wrap
@@ -6573,24 +6573,30 @@ msgid ""
 "  control e, phase: 0.025\n"
 "end"
 msgstr ""
+"with_fx :wobble, phase: 1, phase_slide: 5 do |e|\n"
+"  use_synth :dsaw\n"
+"  play 50, release: 5\n"
+"  control e, phase: 0.025\n"
+"end"
 
 #: 07.3-Sliding-Parameters.md:65
 msgid ""
 "Now have fun sliding things around for smooth transitions and flowing control."
 ".."
 msgstr ""
+"Lek nu med glidande värden för att få mjuka övergångar och följsam styrning …"
 
 #: 08-Data-Structures.md:1
 msgid "8 Data Structures"
-msgstr ""
+msgstr "8 Datastrukturer"
 
 #: 08-Data-Structures.md:3
 msgid "Data Structures"
-msgstr ""
+msgstr "Datastrukturer"
 
 #: 08-Data-Structures.md:5
 msgid "A very useful tool in a programmer's toolkit is a data structure."
-msgstr ""
+msgstr "En datastruktur är ett mycket användbart verktyg för en programmerare."
 
 #: 08-Data-Structures.md:7
 msgid ""
@@ -6598,6 +6604,9 @@ msgid ""
 "you may find it useful to have a series of notes to play one after another. Pr"
 "ogramming languages have data structures to allow you do exactly this."
 msgstr ""
+"Ibland vill du kanske representera och använda flera saker. Du kan till "
+"exempel ha nytta av en följd av toner att spela efter varandra. "
+"Programmeringsspråk har datastrukturer som låter dig göra just det."
 
 #: 08-Data-Structures.md:12
 msgid ""
@@ -6605,20 +6614,25 @@ msgid ""
 "and people are always inventing new ones. However, for now we only really need"
 " to consider a very simple data structure - the list."
 msgstr ""
+"Det finns många spännande och ovanliga datastrukturer för programmerare, och "
+"nya uppfinns hela tiden. Men just nu behöver vi bara titta på en mycket "
+"enkel datastruktur, listan."
 
 #: 08-Data-Structures.md:16
 msgid ""
 "Let's look at it in more detail. We'll cover its basic form and then also how "
 "lists can be used to represent scales and chords."
 msgstr ""
+"Vi tittar närmare på den. Vi går igenom dess grundform och hur listor kan "
+"representera skalor och ackord."
 
 #: 08.1-Lists.md:1
 msgid "8.1 Lists"
-msgstr ""
+msgstr "8.1 Listor"
 
 #: 08.1-Lists.md:3
 msgid "Lists"
-msgstr ""
+msgstr "Listor"
 
 #: 08.1-Lists.md:5
 msgid ""
@@ -6626,11 +6640,14 @@ msgid ""
 "he list. We met it very briefly before in the section on randomisation when we"
 " randomly chose from a list of notes to play:"
 msgstr ""
+"I det här avsnittet tittar vi på en mycket användbar datastruktur, listan. "
+"Vi stötte kort på den i avsnittet om slumpning när vi slumpmässigt valde "
+"bland en lista med toner att spela:"
 
 #: 08.1-Lists.md:9
 #, no-wrap
 msgid "play choose([50, 55, 62])"
-msgstr ""
+msgstr "play choose([50, 55, 62])"
 
 #: 08.1-Lists.md:13
 msgid ""
@@ -6638,6 +6655,9 @@ msgid ""
 " First let's recap how we might play a chord. Remember that if we don't use `s"
 "leep`, sounds all happen at the same time:"
 msgstr ""
+"Här ska vi se hur listor också kan representera ackord och skalor. Först en "
+"påminnelse om hur vi kan spela ett ackord. Kom ihåg att alla ljud spelas "
+"samtidigt om vi inte använder `sleep`:"
 
 #: 08.1-Lists.md:17
 #, no-wrap
@@ -6646,57 +6666,68 @@ msgid ""
 "play 55\n"
 "play 59"
 msgstr ""
+"play 52\n"
+"play 55\n"
+"play 59"
 
 #: 08.1-Lists.md:23
 msgid "Let's look at other ways to represent this code."
-msgstr ""
+msgstr "Vi tittar på andra sätt att skriva den här koden."
 
 #: 08.1-Lists.md:25
 msgid "Playing a List"
-msgstr ""
+msgstr "Spela en lista"
 
 #: 08.1-Lists.md:27
 msgid ""
 "One option is to place all the notes in a list: `[52, 55, 59]`. Our friendly `"
 "play` function is smart enough to know how to play a list of notes. Try it:"
 msgstr ""
+"Ett alternativ är att lägga alla tonerna i en lista, `[52, 55, 59]`. "
+"Funktionen `play` är tillräckligt smart för att spela en lista med toner. "
+"Prova:"
 
 #: 08.1-Lists.md:31
 #, no-wrap
 msgid "play [52, 55, 59]"
-msgstr ""
+msgstr "play [52, 55, 59]"
 
 #: 08.1-Lists.md:35
 msgid ""
 "Ooh, that's already nicer to read. Playing a list of notes doesn't stop you fr"
 "om using any of the parameters as normal:"
 msgstr ""
+"Det är ju redan trevligare att läsa. Du kan använda alla parametrar som "
+"vanligt även när du spelar en lista med toner:"
 
 #: 08.1-Lists.md:38
 #, no-wrap
 msgid "play [52, 55, 59], amp: 0.3"
-msgstr ""
+msgstr "play [52, 55, 59], amp: 0.3"
 
 #: 08.1-Lists.md:42
 msgid ""
 "Of course, you can also use the traditional note names instead of the MIDI num"
 "bers:"
 msgstr ""
+"Du kan förstås också använda de vanliga tonnamnen i stället för MIDI-numren:"
 
 #: 08.1-Lists.md:45
 #, no-wrap
 msgid "play [:E3, :G3, :B3]"
-msgstr ""
+msgstr "play [:E3, :G3, :B3]"
 
 #: 08.1-Lists.md:49
 msgid ""
 "Now those of you lucky enough to have studied some music theory might recognis"
 "e that chord as *E Minor* played in the 3rd octave."
 msgstr ""
+"Den som har läst lite musikteori kanske känner igen ackordet som *e-moll* i "
+"tredje oktaven."
 
 #: 08.1-Lists.md:52
 msgid "Accessing a List"
-msgstr ""
+msgstr "Komma åt en lista"
 
 #: 08.1-Lists.md:54
 msgid ""
@@ -6706,10 +6737,15 @@ msgid ""
 "t at index 23? The only strange thing is that in programming indexes usually s"
 "tart at 0 not 1."
 msgstr ""
+"En annan mycket användbar egenskap hos listor är att du kan hämta "
+"information ur dem. Det kanske låter märkligt, men det är inte mer "
+"komplicerat än att någon ber dig slå upp sidan 23 i en bok. För en lista "
+"frågar du vad som finns på index 23. Det enda märkliga är att index i "
+"programmering vanligen börjar på 0 i stället för 1."
 
 #: 08.1-Lists.md:60
 msgid "With list indexes we don't count 1, 2, 3... Instead we count 0, 1, 2..."
-msgstr ""
+msgstr "När vi indexerar listor räknar vi alltså inte 1, 2, 3 … utan 0, 1, 2 …"
 
 #: 08.1-Lists.md:62
 msgid "Let's look at this in a little more detail. Take a look at this list:"
