@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 14:46+0000\n"
+"PO-Revision-Date: 2026-12-21 14:48+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -14205,7 +14205,7 @@ msgstr ""
 #: A.11-beat-tracking.md:72
 #, no-wrap
 msgid "puts (ring :a, :b, :c).tick #=> :a"
-msgstr ""
+msgstr "puts (ring :a, :b, :c).tick #=> :a"
 
 #: A.11-beat-tracking.md:76
 msgid ""
@@ -14213,6 +14213,9 @@ msgid ""
 "f the ring `:a`. We can grab each of the values in the ring by calling `.tick`"
 " multiple times:"
 msgstr ""
+"`.tick` är en särskild punktversion av `tick` som returnerar ringens första "
+"värde, `:a`. Vi kan hämta alla värden i ringen genom att anropa `.tick` "
+"flera gånger:"
 
 #: A.11-beat-tracking.md:80
 #, no-wrap
@@ -14223,6 +14226,11 @@ msgid ""
 "puts (ring :a, :b, :c).tick #=> :a\n"
 "puts look                   #=> 3"
 msgstr ""
+"puts (ring :a, :b, :c).tick #=> :a\n"
+"puts (ring :a, :b, :c).tick #=> :b\n"
+"puts (ring :a, :b, :c).tick #=> :c\n"
+"puts (ring :a, :b, :c).tick #=> :a\n"
+"puts look                   #=> 3"
 
 #: A.11-beat-tracking.md:88
 msgid ""
@@ -14230,10 +14238,13 @@ msgid ""
 "tice that `look` returns `3`. Calls to `.tick` act just like they are regular "
 "calls to `tick` - they increment the local beat."
 msgstr ""
+"Titta i loggen så ser du `:a`, `:b`, `:c` och sedan `:a` igen. Lägg märke "
+"till att `look` returnerar `3`. Anrop till `.tick` fungerar precis som "
+"vanliga anrop till `tick` – de ökar det lokala slagnumret."
 
 #: A.11-beat-tracking.md:93
 msgid "A Live Loop Arpeggiator"
-msgstr ""
+msgstr "En arpeggiator med liveloop"
 
 #: A.11-beat-tracking.md:95
 msgid ""
@@ -14241,26 +14252,29 @@ msgid ""
 "bined we have all the tools we need to both build and understand a simple arpe"
 "giator. We need just four things:"
 msgstr ""
+"De verkliga möjligheterna visar sig när vi kombinerar `tick` med ringar och "
+"`live_loop`. Tillsammans ger de oss alla verktyg vi behöver för att bygga "
+"och förstå en enkel arpeggiator. Vi behöver bara fyra saker."
 
 #: A.11-beat-tracking.md:99
 msgid "A ring containing the notes we want to loop over."
-msgstr ""
+msgstr "En ring med tonerna vi vill loopa igenom."
 
 #: A.11-beat-tracking.md:100
 msgid "A means of incrementing and obtaining the beat."
-msgstr ""
+msgstr "Ett sätt att öka och hämta slagnumret."
 
 #: A.11-beat-tracking.md:101
 msgid "The ability to play a note based on the current beat."
-msgstr ""
+msgstr "Möjligheten att spela en ton utifrån det aktuella slagnumret."
 
 #: A.11-beat-tracking.md:102
 msgid "A loop structure to keep the arpegiator repeating."
-msgstr ""
+msgstr "En loop som får arpeggiatorn att upprepa sig."
 
 #: A.11-beat-tracking.md:104
 msgid "These concepts can all be found in the following code:"
-msgstr ""
+msgstr "Alla dessa delar finns i följande kod:"
 
 #: A.11-beat-tracking.md:106
 #, no-wrap
@@ -14272,6 +14286,12 @@ msgid ""
 "  sleep 0.125\n"
 "end"
 msgstr ""
+"notes = (ring 57, 62, 55, 59, 64)\n"
+"live_loop :arp do\n"
+"  use_synth :dpulse\n"
+"  play notes.tick, release: 0.2\n"
+"  sleep 0.125\n"
+"end"
 
 #: A.11-beat-tracking.md:116
 msgid ""
@@ -14282,10 +14302,16 @@ msgid ""
 "rement our beat counter and use the latest beat value as an index into our not"
 "es ring. Finally, we wait for an eighth of a beat before looping round again."
 msgstr ""
+"Vi går igenom raderna. Först definierar vi vår ring med toner som ska spelas "
+"om och om igen. Sedan skapar vi en `live_loop` som heter `:arp` och som "
+"upprepar sig åt oss. Varje varv i `live_loop` ställer vi in synten på "
+"`:dpulse` och spelar nästa ton i ringen med `.tick`. Kom ihåg att detta ökar "
+"räknaren och använder det senaste slagnumret som index i tonringen. Till "
+"sist väntar vi en åttondel av ett slag innan nästa varv."
 
 #: A.11-beat-tracking.md:124
 msgid "Multiple Simultaneous Beats"
-msgstr ""
+msgstr "Flera samtidiga slagföljder"
 
 #: A.11-beat-tracking.md:126
 msgid ""
@@ -14294,6 +14320,10 @@ msgid ""
 "s much more powerful than having a global metronome and beat. Let's take a loo"
 "k at this in action:"
 msgstr ""
+"En viktig sak att känna till är att `tick`-anrop är lokala för sin "
+"`live_loop`. Varje `live_loop` har alltså en egen oberoende slagräknare. Det "
+"ger mycket större möjligheter än en global metronom och slagföljd. Vi ser "
+"hur det fungerar:"
 
 #: A.11-beat-tracking.md:131
 #, no-wrap
@@ -14312,16 +14342,31 @@ msgid ""
 "  sleep 0.75\n"
 "end"
 msgstr ""
+"notes = (ring 57, 62, 55, 59, 64)\n"
+"with_fx :reverb do\n"
+"  live_loop :arp do\n"
+"    use_synth :dpulse\n"
+"    play notes.tick + 12, release: 0.1\n"
+"    sleep 0.125\n"
+"  end\n"
+"end\n"
+"live_loop :arp2 do\n"
+"  use_synth :dsaw\n"
+"  play notes.tick - 12, release: 0.2\n"
+"  sleep 0.75\n"
+"end"
 
 #: A.11-beat-tracking.md:149
 msgid "Clashing Beats"
-msgstr ""
+msgstr "Kolliderande slag"
 
 #: A.11-beat-tracking.md:151
 msgid ""
 "A big cause of confusion with Sonic Pi's tick system is when people want to ti"
 "ck over multiple rings in the same `live_loop`:"
 msgstr ""
+"En vanlig källa till förvirring med Sonic Pis tick-system är när man vill gå "
+"igenom flera ringar i samma `live_loop`:"
 
 #: A.11-beat-tracking.md:154
 #, no-wrap
@@ -14334,6 +14379,13 @@ msgid ""
 "  sleep 1\n"
 "end"
 msgstr ""
+"use_bpm 300\n"
+"use_synth :blade\n"
+"live_loop :foo do\n"
+"  play (ring :e1, :e2, :e3).tick\n"
+"  play (scale :e3, :minor_pentatonic).tick\n"
+"  sleep 1\n"
+"end"
 
 #: A.11-beat-tracking.md:164
 msgid ""
@@ -14348,6 +14400,15 @@ msgid ""
 "you use. That way you can work with as many beats as you need! See the section"
 " on named ticks in 9.4 of the built-in tutorial for more information."
 msgstr ""
+"Även om varje `live_loop` har en egen slagräknare anropar vi `.tick` två "
+"gånger i samma `live_loop`. Slagnumret ökar därför två gånger per varv. Det "
+"kan ge intressanta polyrytmer men är ofta inte vad du vill ha. Det finns två "
+"lösningar. Du kan anropa `tick` manuellt i början av `live_loop` och sedan "
+"använda `.look` för att hämta det aktuella slagnumret i varje `live_loop`. "
+"Du kan också ge varje anrop till `.tick` ett unikt namn, som `.tick(:foo)`. "
+"Sonic Pi skapar och följer då en separat slagräknare för varje namngiven "
+"tick. På så sätt kan du arbeta med så många slagföljder du behöver! Läs "
+"avsnittet om namngivna tick i 9.4 i den inbyggda handledningen."
 
 #: A.11-beat-tracking.md:178
 msgid ""
@@ -14356,6 +14417,9 @@ msgid ""
 "changing things and play around with it and see what you can turn it into. See"
 " you next time..."
 msgstr ""
+"Vi samlar allt vi lärt oss om `tick`, `ring` och `live_loop` i ett sista "
+"roligt exempel. Som vanligt är det här inget färdigt stycke. Börja ändra och "
+"experimentera för att se vad du kan göra av det. Vi ses nästa gång …"
 
 #: A.11-beat-tracking.md:183
 #, no-wrap
@@ -14382,14 +14446,35 @@ msgid ""
 "  sleep 0.5\n"
 "end"
 msgstr ""
+"use_bpm 240\n"
+"notes = (scale :e3, :minor_pentatonic).shuffle\n"
+"live_loop :foo do\n"
+"  use_synth :blade\n"
+"  with_fx :reverb, reps: 8, room: 1 do\n"
+"    tick\n"
+"    co = (line 70, 130, steps: 32).tick(:cutoff)\n"
+"    play (octs :e3, 3).look, cutoff: co, amp: 2\n"
+"    play notes.look, amp: 4\n"
+"    sleep 1\n"
+"  end\n"
+"end\n"
+"live_loop :bar do\n"
+"  tick\n"
+"  sample :bd_ada if (spread 1, 4).look\n"
+"  use_synth :tb303\n"
+"  co = (line 70, 130, steps: 16).look\n"
+"  r = (line 0.1, 0.5, steps: 64).mirror.look\n"
+"  play notes.look, release: r, cutoff: co\n"
+"  sleep 0.5\n"
+"end"
 
 #: A.12-sample-slicing.md:1
 msgid "A.12 Sample Slicing"
-msgstr ""
+msgstr "A.12 Skiva samplingar"
 
 #: A.12-sample-slicing.md:3
 msgid "Sample Slicing"
-msgstr ""
+msgstr "Skiva samplingar"
 
 #: A.12-sample-slicing.md:5
 msgid ""
@@ -14403,7 +14488,7 @@ msgstr ""
 
 #: A.12-sample-slicing.md:13
 msgid "Sound as Data"
-msgstr ""
+msgstr "Ljud som data"
 
 #: A.12-sample-slicing.md:15
 msgid ""
@@ -14413,6 +14498,11 @@ msgid ""
 "unch Sonic Pi from the Programming menu, type the following into a fresh buffe"
 "r and then hit the Run button to hear a pre-recorded drum beat:"
 msgstr ""
+"Innan vi börjar tar vi en kort stund för att förstå hur man arbetar med "
+"samplingar. Förhoppningsvis har du redan lekt med Sonic Pis kraftfulla "
+"samplingsverktyg. Om inte är det dags nu! Starta din Raspberry Pi, öppna "
+"Sonic Pi från programmeringsmenyn, skriv följande i en ny buffert och tryck "
+"på Kör för att höra ett förinspelat trumkomp:"
 
 #: A.12-sample-slicing.md:26
 msgid ""
@@ -14421,6 +14511,10 @@ msgid ""
 "those numbers back in order, we get the original sound. However, what's to sto"
 "p us from playing them back in a different order and creating a new sound?"
 msgstr ""
+"En ljudinspelning representeras som data – massor av tal mellan -1 och 1 som "
+"motsvarar ljudvågens toppar och dalar. Spelar vi upp talen i ordning får vi "
+"originalljudet. Men vad hindrar oss från att spela upp dem i en annan "
+"ordning och skapa ett nytt ljud?"
 
 #: A.12-sample-slicing.md:32
 msgid ""
@@ -14436,6 +14530,16 @@ msgid ""
 "ny electric signal which is then measured many times a second. These measureme"
 "nts are then represented as a series of numbers between -1 and 1."
 msgstr ""
+"Hur spelas samplingar in? Det är ganska enkelt när man förstår grunderna i "
+"ljudets fysik. När du skapar ett ljud, till exempel genom att slå på en "
+"trumma, färdas det genom luften ungefär som ringar på en sjö när du kastar i "
+"en sten. När vågorna når öronen börjar trumhinnan röra sig med dem och "
+"omvandlar rörelserna till ljudet du hör. För att spela in och återge ljudet "
+"behöver vi därför fånga, lagra och återskapa vågorna. En mikrofon fungerar "
+"som en trumhinna och rör sig fram och tillbaka när ljudvågorna träffar den. "
+"Mikrofonen omvandlar sedan sitt läge till en liten elektrisk signal som mäts "
+"många gånger i sekunden. Mätningarna representeras som en serie tal mellan -"
+"1 och 1."
 
 #: A.12-sample-slicing.md:46
 msgid ""
@@ -14444,10 +14548,13 @@ msgid ""
 "n -1 and 1 on the y axis. You can see an example of such a graph at the top of"
 " the diagram."
 msgstr ""
+"Om vi ritade upp ljudet skulle det bli ett enkelt diagram med tiden på x-"
+"axeln och mikrofonens eller högtalarens läge som ett värde mellan -1 och 1 "
+"på y-axeln. Du ser ett exempel på ett sådant diagram överst i figuren."
 
 #: A.12-sample-slicing.md:51
 msgid "Playing Part of a Sample"
-msgstr ""
+msgstr "Spela upp en del av en sampling"
 
 #: A.12-sample-slicing.md:53
 msgid ""
