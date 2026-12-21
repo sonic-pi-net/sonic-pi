@@ -31,6 +31,7 @@ Copyright (c) 2012 - 2026 Samuel Aaron and contributors (sam@sonic-pi.net)
 - Everything else in [app/](https://github.com/sonic-pi-net/sonic-pi/tree/dev/app) is under the [MIT License](#t-mit) below.
 - Code ported from the MIT code into app/web/ or app/plugin/, and the data generated from it in
   `app/web/runtime/data/` and `app/web/web/data/`, stays under the MIT License.
+- The app's translations, in [app/web/lang/](https://github.com/sonic-pi-net/sonic-pi/tree/dev/app/web/lang), are under the MIT License.
 
 
 ## Sounds, docs and artwork
