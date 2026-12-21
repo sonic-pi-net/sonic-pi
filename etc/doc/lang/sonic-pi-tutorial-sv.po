@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Sonic Pi\n"
-"PO-Revision-Date: 2026-12-21 13:55+0000\n"
+"PO-Revision-Date: 2026-12-21 13:56+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/sonic-pi/"
@@ -6974,10 +6974,12 @@ msgid ""
 "play_pattern_timed scale(:c3, :major_pentatonic, num_octaves: 3), 0.125, relea"
 "se: 0.1"
 msgstr ""
+"play_pattern_timed scale(:c3, :major_pentatonic, num_octaves: 3), 0.125, "
+"release: 0.1"
 
 #: 08.3-Scales.md:24
 msgid "Random notes"
-msgstr ""
+msgstr "Slumpmässiga toner"
 
 #: 08.3-Scales.md:26
 msgid ""
@@ -6985,6 +6987,9 @@ msgid ""
 "meaningful. Have a play with this example which picks random notes from the ch"
 "ord E3 minor:"
 msgstr ""
+"Med ackord och skalor kan du begränsa slumpmässiga val till något som låter "
+"bra tillsammans. Prova det här exemplet som väljer slumpmässiga toner ur "
+"ackordet e-moll:"
 
 #: 08.3-Scales.md:30
 #, no-wrap
@@ -6995,14 +7000,19 @@ msgid ""
 "  sleep 0.25\n"
 "end"
 msgstr ""
+"use_synth :tb303\n"
+"loop do\n"
+"  play choose(chord(:E3, :minor)), release: 0.3, cutoff: rrand(60, 120)\n"
+"  sleep 0.25\n"
+"end"
 
 #: 08.3-Scales.md:38
 msgid "Try switching in different chord names and cutoff ranges."
-msgstr ""
+msgstr "Prova att byta ackordnamn och intervall för gränsfrekvensen."
 
 #: 08.3-Scales.md:40
 msgid "Discovering Chords and Scales"
-msgstr ""
+msgstr "Upptäck ackord och skalor"
 
 #: 08.3-Scales.md:42
 msgid ""
@@ -7012,18 +7022,22 @@ msgid ""
 " you see a long list of chords or scales (depending on which you're looking at"
 ")."
 msgstr ""
+"Klicka på Lang längst till vänster i handledningen och välj sedan chord "
+"eller scale i API-listan för att se vilka ackord och skalor Sonic Pi stöder. "
+"Rulla ner i informationspanelen tills du ser den långa listan med ackord "
+"eller skalor, beroende på vad du valt."
 
 #: 08.3-Scales.md:48
 msgid "Have fun and remember: there are no mistakes, only opportunities."
-msgstr ""
+msgstr "Ha så kul och kom ihåg att varje misstag är en möjlighet."
 
 #: 08.4-Rings.md:1
 msgid "8.4 Rings"
-msgstr ""
+msgstr "8.4 Ringar"
 
 #: 08.4-Rings.md:3 A.11-beat-tracking.md:62
 msgid "Rings"
-msgstr ""
+msgstr "Ringar"
 
 #: 08.4-Rings.md:5
 msgid ""
@@ -7031,12 +7045,17 @@ msgid ""
 " you might have come across ring buffers or ring arrays. Here, we'll just go f"
 "or ring - it's short and simple."
 msgstr ""
+"Ringar är en intressant variant av vanliga listor. Om du kan en del "
+"programmering kanske du har stött på ringbuffertar eller ringarrayer. Här "
+"säger vi bara ring, enkelt och kort."
 
 #: 08.4-Rings.md:9
 msgid ""
 "In the previous section on lists we saw how we could fetch elements out of the"
 "m by using the indexing mechanism:"
 msgstr ""
+"I förra avsnittet om listor såg vi hur vi kunde hämta element ur dem med "
+"hjälp av indexering:"
 
 #: 08.4-Rings.md:16
 msgid ""
@@ -7044,12 +7063,17 @@ msgid ""
 " index 100 as the list has only three elements in it. So Sonic Pi will return "
 "you `nil` which means nothing."
 msgstr ""
+"Men vad händer om du vill ha index `100`? Det finns uppenbarligen inget "
+"element på index 100 eftersom listan bara har tre element. Sonic Pi "
+"returnerar då `nil`, som betyder ingenting."
 
 #: 08.4-Rings.md:20
 msgid ""
 "However, consider you have a counter such as the current beat which continuall"
 "y increases. Let's create our counter and our list:"
 msgstr ""
+"Tänk dig däremot en räknare, som det aktuella taktslaget, som hela tiden "
+"ökar. Vi skapar vår räknare och vår lista:"
 
 #: 08.4-Rings.md:23
 #, no-wrap
@@ -7057,19 +7081,21 @@ msgid ""
 "counter = 0\n"
 "notes = [52, 55, 59]"
 msgstr ""
+"counter = 0\n"
+"notes = [52, 55, 59]"
 
 #: 08.4-Rings.md:28
 msgid "We can now use our counter to access a note in our list:"
-msgstr ""
+msgstr "Nu kan vi använda räknaren för att hämta en ton ur listan:"
 
 #: 08.4-Rings.md:30
 #, no-wrap
 msgid "puts notes[counter]"
-msgstr ""
+msgstr "puts notes[counter]"
 
 #: 08.4-Rings.md:34
 msgid "Great, we got `52`. Now, let's increment our counter and get another note:"
-msgstr ""
+msgstr "Bra, vi fick `52`. Nu ökar vi räknaren och hämtar en ton till:"
 
 #: 08.4-Rings.md:37
 #, no-wrap
@@ -7077,6 +7103,8 @@ msgid ""
 "counter = (inc counter)\n"
 "puts notes[counter]"
 msgstr ""
+"counter = (inc counter)\n"
+"puts notes[counter]"
 
 #: 08.4-Rings.md:42
 msgid ""
@@ -7085,36 +7113,43 @@ msgid ""
 "to just loop back round and start at the beginning of the list again? This is "
 "what rings are for."
 msgstr ""
+"Utmärkt, nu får vi `55` och nästa gång får vi `59`. Men om vi gör det en "
+"gång till tar talen i listan slut och vi får `nil`. Tänk om vi i stället "
+"vill gå runt till början av listan igen? Det är just vad ringar är till för."
 
 #: 08.4-Rings.md:47
 msgid "Creating Rings"
-msgstr ""
+msgstr "Skapa ringar"
 
 #: 08.4-Rings.md:49
 msgid ""
 "We can create rings one of two ways. Either we use the `ring` function with th"
 "e elements of the ring as parameters:"
 msgstr ""
+"Vi kan skapa ringar på två sätt. Antingen använder vi funktionen `ring` med "
+"ringens element som parametrar:"
 
 #: 08.4-Rings.md:52
 #, no-wrap
 msgid "(ring 52, 55, 59)"
-msgstr ""
+msgstr "(ring 52, 55, 59)"
 
 #: 08.4-Rings.md:56
 msgid ""
 "Or we can take a normal list and convert it to a ring by sending it the `.ring"
 "` message:"
 msgstr ""
+"Eller så tar vi en vanlig lista och omvandlar den till en ring genom att "
+"skicka meddelandet `.ring` till den:"
 
 #: 08.4-Rings.md:59
 #, no-wrap
 msgid "[52, 55, 59].ring"
-msgstr ""
+msgstr "[52, 55, 59].ring"
 
 #: 08.4-Rings.md:63
 msgid "Indexing Rings"
-msgstr ""
+msgstr "Indexera ringar"
 
 #: 08.4-Rings.md:65
 msgid ""
@@ -7123,6 +7158,9 @@ msgid ""
 "ger than the size of the ring and they'll wrap round to always point at one of"
 " the ring's elements:"
 msgstr ""
+"När vi har en ring kan vi använda den precis som en vanlig lista, med den "
+"skillnaden att vi kan använda negativa index eller index som är större än "
+"ringens längd. De går runt så att de alltid pekar på ett av ringens element:"
 
 #: 08.4-Rings.md:70
 #, no-wrap
@@ -7133,10 +7171,15 @@ msgid ""
 "(ring 52, 55, 59)[3] #=> 52\n"
 "(ring 52, 55, 59)[-1] #=> 59"
 msgstr ""
+"(ring 52, 55, 59)[0] #=> 52\n"
+"(ring 52, 55, 59)[1] #=> 55\n"
+"(ring 52, 55, 59)[2] #=> 59\n"
+"(ring 52, 55, 59)[3] #=> 52\n"
+"(ring 52, 55, 59)[-1] #=> 59"
 
 #: 08.4-Rings.md:78
 msgid "Using Rings"
-msgstr ""
+msgstr "Använda ringar"
 
 #: 08.4-Rings.md:80
 msgid ""
@@ -7145,20 +7188,26 @@ msgid ""
 " anything useful we've stored in our ring regardless of the beat number we're "
 "currently on."
 msgstr ""
+"Anta att vi använder en variabel för att representera det aktuella "
+"taktslagets nummer. Vi kan använda den som index i vår ring för att hämta "
+"toner att spela, utklingningstider eller annat användbart som vi har lagrat "
+"i ringen, oavsett vilket taktslag vi är på."
 
 #: 08.4-Rings.md:85
 msgid "Scales and Chords are Rings"
-msgstr ""
+msgstr "Skalor och ackord är ringar"
 
 #: 08.4-Rings.md:87
 msgid ""
 "A useful thing to know is that the lists returned by `scale` and `chord` are a"
 "lso rings and allow you to access them with arbitrary indexes."
 msgstr ""
+"Bra att veta är att listorna som `scale` och `chord` returnerar också är "
+"ringar och att du kan komma åt dem med valfria index."
 
 #: 08.4-Rings.md:90
 msgid "Ring Constructors"
-msgstr ""
+msgstr "Ringkonstruktorer"
 
 #: 08.4-Rings.md:92
 msgid ""
