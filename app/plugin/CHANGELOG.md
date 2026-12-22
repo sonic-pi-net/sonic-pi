@@ -1,5 +1,6 @@
 # Sonic Pi Plugin History
 
+- [v6.2.1](#v6.2.1), 22nd Dec, 2026
 - [v6.2.0](#v6.2.0), 21st Dec, 2026
 - [v6.1.2](#v6.1.2), 18th Dec, 2026
 - [v6.1.1](#v6.1.1), 17th Dec, 2026
@@ -7,6 +8,16 @@
 - [v6.0.0](#v6.0.0), 14th Dec, 2026
 
 The full detail is in the git history.
+
+<a name="v6.2.1"></a>
+
+## Version 6.2.1
+
+22nd Dec, 2026
+
+### Bugfixes
+
+- Re-running live audio now honours opt changes.
 
 <a name="v6.2.0"></a>
 
