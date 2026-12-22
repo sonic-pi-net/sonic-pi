@@ -1721,18 +1721,17 @@ const headlineChecks = async (browser) => {
     }
     check(`at ${width}px the headline is in one place, and one size, on Learn, Tutorial and Support, and there is one on Home and Plugin`,
       Object.values(at).every(Boolean) && [at.tutorial, at.support].every((one) => one.every((v, i) => Math.abs(v - at.learn[i]) < 1)), JSON.stringify(at));
-    // The bar's words change with the page: a line for the section, and over it a smaller one for its group when it
-    // has one, which makes the bar 8px taller. A timer measured the bar every half second, and now and then did so
-    // between a page's two paints of the bar, the first without the upper line: nothing measured again until the
-    // timer's next turn, and Learn's headline sat 8px high until then (WebKit, 21 Dec 2026). The timer is gone.
-    check(`at ${width}px the room kept for the bar above the page is the bar's height, on Home, Learn, Tutorial, Support and Plugin`,
-      Object.values(room).every(([kept, bar]) => Math.abs(kept - bar) < 0.5), JSON.stringify(room));
+    // The bar is one line on every page, so one height. It had a second line on some, 8px taller, and a timer that
+    // measured it now and then did so before that line was in: Learn's headline sat 8px high until the timer's next
+    // turn (WebKit, 21 Dec 2026). The timer is gone.
+    check(`at ${width}px the room kept for the bar above the page is the bar's height, one height on Home, Learn, Tutorial, Support and Plugin`,
+      Object.values(room).every(([kept, bar]) => bar > 0 && Math.abs(kept - bar) < 0.5 && Math.abs(bar - room.home[1]) < 0.5), JSON.stringify(room));
     if (width === 390) {
-      // and the room follows the bar as its upper line goes and comes back: nothing but the bar's ResizeObserver
+      // and the room follows the bar as it grows (a reader's bigger text) and shrinks back: nothing but the bar's ResizeObserver
       // measures it now (main.js), so each is looked at two frames after the change
-      const upper = async (shown) => { await pg.evaluate((shown) => { document.querySelector("#site-strip .pb-eyebrow").hidden = !shown; }, shown); await twoFrames(pg); return barRoom(); };
-      const one = await upper(false), two = await upper(true), back = await upper(false);
-      check("at 390px the room kept for the bar follows it as its upper line comes and goes",
+      const taller = async (px) => { await pg.evaluate((px) => { document.querySelector("#site-strip .pb-row").style.paddingBottom = `${px}px`; }, px); await twoFrames(pg); return barRoom(); };
+      const one = await taller(0), two = await taller(8), back = await taller(0);
+      check("at 390px the room kept for the bar follows it as it grows and shrinks back",
         two[1] > one[1] + 4 && back[1] === one[1] && [one, two, back].every(([kept, bar]) => Math.abs(kept - bar) < 0.5), JSON.stringify({ one, two, back }));
     }
     await pg.close();

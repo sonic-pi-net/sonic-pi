@@ -2,7 +2,8 @@
    ‹ and › bare chevrons that show their disc only under the finger, the words small and centred, the line a hair. */
 .pb { display: flex; flex-direction: column; gap: 5px; padding: 6px 8px 7px; }
 .pb-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px; align-items: center; }
-.pb-nav { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0; padding: 0; border: none; border-radius: 50%; background: none; color: var(--mutedForeground); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color 0.15s, color 0.15s, opacity 0.2s; }
+.pb-nav { display: inline-flex; align-items: center; justify-content: center; position: relative; width: 36px; height: 30px; margin: 0; padding: 0; border: none; border-radius: 50%; background: none; color: var(--mutedForeground); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color 0.15s, color 0.15s, opacity 0.2s; }
+.pb-nav::after { content: ""; position: absolute; inset: -4px 0; }   /* a finger has the bar's whole height */
 .pb-nav svg { width: 20px; height: 20px; stroke-width: 2; }
 .pb-nav:active { background: var(--surface3); color: var(--Foreground); }
 @media (hover: hover) { .pb-nav:not(:disabled):hover { color: var(--Foreground); } }
@@ -20,7 +21,7 @@
 .pb-extra:empty { display: none; }
 /* the line: a tick an entry, the ticks of a group close, the groups a little further apart; filled as far as you
    have come, the group you are in brighter */
-.pb-line { display: flex; gap: 5px; height: 10px; margin: 0 6px; align-items: center; }
+.pb-line { display: flex; gap: 5px; height: 10px; margin: 0 6px; align-items: center; clip-path: inset(0 0 3px); }   /* pressed on the line or above it: what is close under it is the arrows and the list */
 .pb-line[hidden] { display: none; }
 .pb-grp { display: flex; gap: 1.5px; flex: 1 1 0; min-width: 0; height: 100%; }
 .pb-tick { position: relative; flex: 1 1 0; min-width: 0; height: 100%; margin: 0; padding: 0; border: none; background: none; cursor: pointer; }
@@ -41,5 +42,11 @@
 :where(html.list-folded) .pb-now.open .pb-shut { display: block; color: var(--HighlightedBackground); }
 @media (hover: hover) { :where(html.list-folded) .pb-now:not(.open):hover { --line: color-mix(in srgb, var(--Foreground) 60%, transparent); } }
 /* the Examples page's own bar: its segments sit along its top edge too, where the tabs end (style.css #site-strip) */
-.pb.flip-bar { position: relative; padding: 7px 8px; }
+.pb.flip-bar { position: relative; padding: 4px 8px; }
 .pb.flip-bar .pb-line { position: absolute; top: -4px; left: 0; right: 0; margin: 0; }
+/* The words are one line, so the bar is no taller than the tabs over it: the section alone, as the tab lit over it says
+   which page it is in, and its group is in the list. The examples' bar says a level and a count: both, side by side */
+#site-strip .pb-eyebrow { display: none; }
+.pb.flip-bar .pb-words { flex-direction: row; align-items: baseline; justify-content: center; gap: 0.7em; }
+.pb.flip-bar .pb-eyebrow { flex: 0 1 auto; min-width: 0; }
+.pb.flip-bar .pb-main { flex: none; }
