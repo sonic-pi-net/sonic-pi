@@ -24,6 +24,7 @@ def double_tempo(src, rel)
   body = lines.drop(head.size)
   return nil if head.any? { |l| l.start_with?("# expected: by hand") }
   body = body.map do |l|
+    next "#{l}use_bpm 120\n" if l.start_with?("# run again at ")   # the next run is a program of its own
     next l if l.lstrip.start_with?("#")
     l.gsub(/\b(use_bpm|with_bpm)(\s*\(?\s*)(\d+(?:\.\d+)?)/) do
       n = $3.include?(".") ? ($3.to_f * 2).to_s : ($3.to_i * 2).to_s

@@ -8,7 +8,8 @@
 #   ADAPTER="..." scripts/check.rb specs/play # a runtime under test
 #   STRICT_LOG=1 scripts/check.rb             # also require the runtime log to match
 #
-# events, errors and output must match exactly; the runtime log (synth echoes,
+# events, errors and output must match exactly, and live (the node tree) from an adapter that has an engine's to
+# give, as the oracle does and runtime/bin/live-check.mjs checks for the runtime; the runtime log (synth echoes,
 # warnings) is reported but only fails the spec with STRICT_LOG=1.
 require "json"
 require "open3"
@@ -57,7 +58,8 @@ Array.new(jobs) do
         next
       end
       expected = JSON.parse(File.read(exp_path))
-      hard = diff(expected.slice(*STRICT), actual.slice(*STRICT))
+      strict = ENV["ADAPTER"] ? STRICT : STRICT + ["live"]
+      hard = diff(expected.slice(*strict), actual.slice(*strict))
       soft = STRICT.include?("log") ? [] : diff(expected.slice("log"), actual.slice("log"))
       state = hard.empty? ? (soft.empty? ? :pass : :pass_log_differs) : :fail
       mu.synchronize { results[name] = [state, hard + soft] }

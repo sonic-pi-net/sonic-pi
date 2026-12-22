@@ -1,0 +1,97 @@
+{
+  "events": [
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-live_audio_mono",
+      "args": {
+        "amp": 0.5,
+        "pan": -1.0
+      },
+      "now": false
+    },
+    {
+      "kind": "control",
+      "t": 0.5,
+      "beat": 0.5,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-live_audio_mono",
+      "of": {
+        "t": 0.0,
+        "thread": "0.0"
+      },
+      "args": {
+        "amp": 0.2
+      }
+    },
+    {
+      "kind": "control",
+      "t": 1.0,
+      "beat": 1.0,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-live_audio_mono",
+      "of": {
+        "t": 0.0,
+        "thread": "0.0"
+      },
+      "args": {
+        "pan": 1.0
+      }
+    }
+  ],
+  "errors": [],
+  "output": [],
+  "log": [
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "live_audio :foo, {amp: 0.5, pan: -1}"
+    },
+    {
+      "t": 0.5,
+      "thread": "0.0",
+      "name": "",
+      "text": "live_audio :foo, {amp: 0.2, pan: -1}"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "control node 1, {pan: 1}"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "live_audio :foo, {amp: 0.2, pan: -1}"
+    },
+    {
+      "t": 1.5,
+      "thread": "0.0",
+      "name": "",
+      "text": "live_audio :foo, {}"
+    }
+  ],
+  "live": [
+    {
+      "synth": "sonic-pi-live_audio_mono",
+      "of": {
+        "t": 0.0,
+        "thread": "0.0"
+      },
+      "args": {
+        "amp": 0.2,
+        "pan": 1.0
+      },
+      "in": {
+        "run": 0
+      }
+    }
+  ]
+}

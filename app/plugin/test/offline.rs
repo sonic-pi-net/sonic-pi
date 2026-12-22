@@ -1000,6 +1000,28 @@ fn the_hosts_input_is_heard_through_live_audio_and_only_while_it_is_asked_for() 
     assert!(peak(&after) < 1e-3, "stopped, the input is not heard, peak {}", peak(&after));
 }
 
+#[test]
+fn live_audio_run_again_with_a_new_amp_plays_on_at_the_new_level() {
+    let instance = offline();
+    render_until_loaded(&instance);
+    let mut listen = |code: &str| {
+        instance.run(code);
+        let change = render_stereo(&instance, seconds(1.0), Some(330.0), None).0;
+        (change, peak(&render_stereo(&instance, seconds(1.0), Some(330.0), None).0))
+    };
+    let (_, full) = listen("live_audio :in, amp: 1\n");
+    assert!(full > 0.05, "live_audio plays the host's input, peak {full}");
+    let (change, low) = listen("live_audio :in, amp: 0.25\n");
+    assert!((low / full - 0.25).abs() < 0.02, "a quarter of the level, {full} then {low}");
+    // it is one synth throughout: no stretch of the change is silent
+    assert!(change.chunks(BLOCK).all(|block| peak(block) > low * 0.5), "the input is heard all through the change");
+    let (_, inside) = listen("with_fx :level do\n  live_audio :in, amp: 0.5\nend\n");
+    assert!((inside / full - 0.5).abs() < 0.02, "moved into an fx at half the level, {full} then {inside}");
+    listen("live_loop :l do\n  live_audio :in, amp: 1\n  sleep 0.25\nend\n");
+    let (_, edited) = listen("live_loop :l do\n  live_audio :in, amp: 0.25\n  sleep 0.25\nend\n");
+    assert!((edited / full - 0.25).abs() < 0.02, "a live_loop's amp edited to a quarter, {full} then {edited}");
+}
+
 /// As many outputs as the plugin offers a host: the main pair and 15 more pairs.
 const OUTPUTS: usize = 32;
 

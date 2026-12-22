@@ -1,0 +1,132 @@
+{
+  "events": [
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-live_audio_mono",
+      "args": {
+      },
+      "now": false
+    },
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-live_audio_mono",
+      "args": {
+      },
+      "now": false
+    },
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-live_audio_mono",
+      "args": {
+      },
+      "now": false
+    },
+    {
+      "kind": "kill",
+      "t": 0.25,
+      "beat": 0.5,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-live_audio_mono",
+      "of": {
+        "t": 0.0,
+        "thread": "0.0"
+      }
+    },
+    {
+      "kind": "kill",
+      "t": 0.25,
+      "beat": 0.5,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-live_audio_mono",
+      "of": {
+        "t": 0.0,
+        "thread": "0.0"
+      }
+    },
+    {
+      "kind": "synth",
+      "t": 0.75,
+      "beat": 1.5,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-live_audio_mono",
+      "args": {
+        "amp": 0.5
+      },
+      "now": false
+    }
+  ],
+  "errors": [
+
+  ],
+  "output": [
+
+  ],
+  "log": [
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "live_audio :a, {}"
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "live_audio :b, {}"
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "live_audio :c, {}"
+    },
+    {
+      "t": 0.75,
+      "thread": "0.0",
+      "name": "",
+      "text": "live_audio :a, {amp: 0.5}"
+    }
+  ],
+  "live": [
+    {
+      "synth": "sonic-pi-live_audio_mono",
+      "of": {
+        "t": 0.75,
+        "thread": "0.0"
+      },
+      "args": {
+        "amp": 0.5
+      },
+      "in": {
+        "run": 0
+      }
+    },
+    {
+      "synth": "sonic-pi-live_audio_mono",
+      "of": {
+        "t": 0.0,
+        "thread": "0.0"
+      },
+      "args": {
+      },
+      "in": {
+        "run": 0
+      }
+    }
+  ]
+}

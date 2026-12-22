@@ -28,6 +28,7 @@ require_relative "../../runtime/lib/sonic_pi/defaults"
 require File.join(SP_RUBY, "lib/sonicpi/thread_id")
 require File.join(SP_RUBY, "lib/sonicpi/buffer")
 require File.join(SP_RUBY, "lib/sonicpi/samplebuffer")
+require File.join(SP_RUBY, "lib/sonicpi/server")   # its trigger_live_synth is what live_audio does (LiveServer)
 
 # Sonic Pi finds aubio_onset in its own build output; ours is built by
 # scripts/build-oracle.sh into oracle/bin, and the submodule stays untouched.
@@ -158,6 +159,7 @@ module Oracle
     attr_accessor :fx
     def initialize(id, name) = (@id, @name = id, name)
     def sp_thread_safe? = true
+    def to_i = @id
     def comms = (@comms ||= Comms.new)
     def destroyed? = false
     def on_destroyed(*, &b) = nil
@@ -169,6 +171,85 @@ module Oracle
   class Server
     def track_all_notes_off(*); end
     def sched_ahead_time = SonicPi::DEFAULT_SCHED_AHEAD
+  end
+
+  # live_audio's side of the server: Sonic Pi's own Server#trigger_live_synth, #kill_node and #node_ctl, with its own
+  # nodes, so what a live_audio run again does here is what Sonic Pi does. Only the engine is a stand-in: the messages
+  # go to it instead of to scsynth. It keeps what scsynth keeps of a node (whether it is there, and which group it is
+  # in), refuses what scsynth refuses, and answers with the /n_go, /n_move and /n_end the nodes listen for.
+  class LiveServer < SonicPi::Server
+    EngineNode = Struct.new(:name, :ref, :ends, :fresh, :opts, :group)
+
+    def initialize(studio)
+      @studio = studio
+      @live_synths = {}
+      @live_synths_mut = Mutex.new
+      @position_codes = { head: 0, tail: 1 }
+      @control_delta = 0   # the server's 5 ms between a node's messages, which is not for a trace to pin
+      @CURRENT_NODE_ID = SonicPi::Counter.new(100_000)   # clear of the studio's own
+      @osc_path_s_new, @osc_path_n_set, @osc_path_n_order = "/s_new", "/n_set", "/n_order"
+      @osc_path_n_free, @osc_path_n_run = "/n_free", "/n_run"
+      @handlers = Hash.new { |h, k| h[k] = {} }
+      @nodes = {}
+    end
+
+    # The live synths the engine still has, as its node tree holds them: each one's opts, all it was ever sent, and the
+    # group it is in, as the fx or the run that group belongs to.
+    def playing
+      @nodes.values.select { |n| n.ends.nil? }.map do |n|
+        { synth: n.name, of: n.ref, args: @studio.program_args(n.opts), in: @studio.place_of(n.group) }
+      end
+    end
+
+    def sched_time = @studio.sched_time
+    def async_add_event_handlers(list) = list.each { |event, key, handler| @handlers[event][key] = handler }
+    def osc(*args) = engine(@studio.sched_time, *args)
+    def osc_bundle(at, *args) = engine(at, *args)
+
+    private
+
+    def engine(at, path, *args)
+      case path
+      when "/s_new"
+        name, id, _pos, group, *opts = args
+        return if there?(id, at)   # scsynth refuses a second node of one id: "duplicate node ID"
+        rec = @studio.record_live(:synth, opts, synth: name)
+        @nodes[id] = EngineNode.new(name, { t: rec[:t], thread: rec[:thread] }, nil, true, opts.each_slice(2).to_h, group)
+        tell(at, "/n_go/", id, group)
+      when "/n_set"
+        id, *opts = args
+        return unless there?(id, at)
+        node = @nodes[id]
+        node.opts.merge!(opts.each_slice(2).to_h)
+        # the server sends a new synth its opts twice, as it is made and again here: the second changes nothing
+        return node.fresh = false if node.fresh
+        moving = opts.each_slice(2).any? { |k, _| k == "out_bus" }
+        @studio.record_live(moving ? :live_move : :control, opts, synth: node.name, of: node.ref)
+      when "/n_order"
+        _pos, group, id = args
+        return unless there?(id, at)
+        @nodes[id].group = group
+        tell(at, "/n_move/", id, group)
+      when "/n_free"
+        id, = args
+        return unless there?(id, at)
+        node = @nodes[id]
+        node.ends = at
+        @studio.record(:kill, synth: node.name, of: node.ref)
+        tell(at, "/n_end/", id, nil)
+      end
+    end
+
+    def there?(id, at) = (n = @nodes[id]) && (n.ends.nil? || n.ends > at)
+
+    # The engine's word on a node, as it reaches the server: when the message that caused it is due.
+    def tell(at, event, id, group)
+      Thread.new do
+        wait = at.to_r - Time.now.to_r
+        sleep wait if wait.positive?
+        @handlers[[event, id]].values.each { |h| h.call([id, group]) }
+      end
+    end
   end
 
   # Records what the language asks of the studio, with when it asked.
@@ -199,7 +280,7 @@ module Oracle
     # grid: its logical time, plus its thread's schedule-ahead less the default (a thread on the default is at its own
     # logical time). The runtime records in the same frame (Scheduler#trace_t), so a trace is the same whatever the
     # default. What isn't heard (a cue, a load) stays on the thread's clock.
-    HEARD = [:synth, :control, :kill, :midi].freeze
+    HEARD = [:synth, :control, :kill, :midi, :live_move].freeze
     def record(kind, h)
       # Logical time relative to the job's start; never the wall clock.
       t = @lang.__get_spider_time - @lang.__system_thread_locals.get(:sonic_pi_spider_start_time)
@@ -320,7 +401,7 @@ module Oracle
     def volume = 1.0
     def mixer_group = (@mixer_group ||= Group.new(0, "mixer"))
     def mixer_bus = (@mixer_bus ||= Bus.new(10))
-    def new_synth_group(id = -1) = Group.new(next_id, "Run-#{id}-Synths")
+    def new_synth_group(id = -1) = keep_group(Group.new(next_id, "Run-#{id}-Synths"), { run: id })
     def new_fx_group(id = -1) = Group.new(next_id, "Run-#{id}-FX")
     def new_fx_bus = Bus.new(next_id)
     def start; end
@@ -330,7 +411,13 @@ module Oracle
     def new_group(pos, parent, name)
       g = Group.new(next_id, name)
       g.studio = self
-      g
+      keep_group(g, parent)
+    end
+    # What a group is for: a run's synths ({ run: }), or, by the group round it, an fx's.
+    def keep_group(g, place) = @mu.synchronize { (@groups ||= {})[g.id] = place; g }
+    def place_of(id)
+      place = @mu.synchronize { @groups[id] }
+      place.is_a?(Group) ? place.fx[:ref] : place
     end
     # A synth's out_bus says where its sound goes: into an fx (recorded as
     # `fx`, naming that fx's trigger) or, left out, the job's own mix.
@@ -358,7 +445,21 @@ module Oracle
       end
       node
     end
-    def kill_live_synth(*); end
+    # live_audio: the server's own code (LiveServer), given what the real studio gives it
+    def live_server = (@live_server ||= LiveServer.new(self))
+    def kill_live_synth(name_id) = live_server.kill_live_synth(name_id)
+    def trigger_live_synth(name_id, synth_name, group, args, info, now = false, t_minus_delta = false, pos = :tail, pre_trig, on_move)
+      live_server.trigger_live_synth(name_id, pos, group, synth_name, args, info, now, t_minus_delta, pre_trig, on_move)
+    end
+    # What reached a live synth's node, as the messages had it: its opts without the busses, and the fx its out_bus is
+    def record_live(kind, opts, h)
+      opts = opts.each_slice(2).to_h
+      into = @mu.synchronize { @bus_fx[opts["out_bus"].to_i] }
+      h = h.merge(args: program_args(opts))
+      h[:now] = false if kind == :synth
+      h[:fx] = into if into
+      record(kind, h)
+    end
     def sample_loaded?(path) = @load_mu.synchronize { @buffers.key?(File.expand_path(path)) }
     # Like the real studio, one load at a time: a second thread asking for a
     # sample that is being loaded waits and gets the cached buffer.
@@ -650,6 +751,11 @@ module Oracle
     end
   end
 
+  # A spec's runs: [seconds after the first, its program], the first at 0. `# run again at N` on a line begins the next.
+  def self.runs(code)
+    code.lines.slice_before(/^# run again at /).with_index.map { |ls, i| i.zero? ? [0, ls.join] : [Rational(ls[0][/[\d.]+/]), ls.join] }
+  end
+
   def self.run(code, timeout: 60)
     studio = RecordingStudio.new
     lang = Lang.new(studio)
@@ -659,19 +765,27 @@ module Oracle
       horizon = l[10..].to_f if l.start_with?("# horizon:")
     end
     lang.horizon = horizon
-    lang.__spider_eval(code, { workspace: "oracle" })
+    # a spec may press Run more than once (specs/README.md "Run again"): each run its own program, on one clock
+    first, *later = Oracle.runs(code)
+    began = Time.now
+    lang.__spider_eval(first[1], { workspace: "oracle" })
+    last = later.empty? ? 0 : later.last[0]
     # The runtime announces :all_jobs_completed once the job's main thread and
     # every subthread it spawned have ended and the last synth has been heard.
     # With a horizon, a thread left waiting on a sync that will never come
     # would keep that from happening, so past the horizon (plus the time the
     # runtime takes to post its last messages) the run is stopped instead.
-    deadline = Time.now + timeout
-    horizon_deadline = horizon && Time.now + horizon + 3
+    deadline = Time.now + timeout + last
+    horizon_deadline = horizon && Time.now + last + horizon + 3
     messages = []
     loop do
+      if !later.empty? && Time.now >= began + later[0][0]
+        lang.__spider_eval(later.shift[1], { workspace: "oracle" })
+      end
       begin
         m = lang.msg_queue.pop(true)
         messages << m
+        next unless later.empty?   # a run over before the next has begun is not the end
         break if m[:type] == :all_jobs_completed
         # a run that never started (its program refused before it ran: the preparser) is only ever "completed":
         # native posts that after all_jobs_completed otherwise, so this is the aborted run's end
@@ -686,7 +800,8 @@ module Oracle
           break
         end
         raise "oracle: timed out after #{timeout}s" if Time.now > deadline
-        sleep 0.01
+        until_next = later.empty? ? 0.01 : began + later[0][0] - Time.now
+        sleep [[until_next, 0].max, 0.01].min
       end
     end
     # An fx is freed in the background after its run completes: its block,
@@ -726,7 +841,9 @@ module Oracle
         (style == 1 ? output : log) << entry
       end
     end
-    { events: events, errors: errors + syntax, output: ordered(output), log: ordered(log) }
+    trace = { events: events, errors: errors + syntax, output: ordered(output), log: ordered(log) }
+    live = studio.live_server.playing
+    live.empty? ? trace : trace.merge(live: live)
   end
 end
 

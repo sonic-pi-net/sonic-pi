@@ -1,0 +1,107 @@
+{
+  "events": [
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-live_audio_mono",
+      "args": {
+      },
+      "now": false
+    },
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-live_audio_mono",
+      "args": {
+        "input": 3.0,
+        "amp": 0.5
+      },
+      "now": false
+    },
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-live_audio_stereo",
+      "args": {
+        "pan": -0.5
+      },
+      "now": false
+    }
+  ],
+  "errors": [
+
+  ],
+  "output": [
+
+  ],
+  "log": [
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "live_audio :a, {}"
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "live_audio :b, {input: 3, amp: 0.5}"
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "live_audio :c, {pan: -0.5}"
+    }
+  ],
+  "live": [
+    {
+      "synth": "sonic-pi-live_audio_mono",
+      "of": {
+        "t": 0.0,
+        "thread": "0.0"
+      },
+      "args": {
+      },
+      "in": {
+        "run": 0
+      }
+    },
+    {
+      "synth": "sonic-pi-live_audio_mono",
+      "of": {
+        "t": 0.0,
+        "thread": "0.0"
+      },
+      "args": {
+        "input": 3.0,
+        "amp": 0.5
+      },
+      "in": {
+        "run": 0
+      }
+    },
+    {
+      "synth": "sonic-pi-live_audio_stereo",
+      "of": {
+        "t": 0.0,
+        "thread": "0.0"
+      },
+      "args": {
+        "pan": -0.5
+      },
+      "in": {
+        "run": 0
+      }
+    }
+  ]
+}

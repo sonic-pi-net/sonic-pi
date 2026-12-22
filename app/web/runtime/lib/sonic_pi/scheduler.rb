@@ -385,14 +385,21 @@ module SonicPi
     # NRT: runs one job to its end (or the horizon). The run itself is
     # thread [0]; the program is its first child, spawned with seed 0, the
     # way Sonic Pi's spider does it.
-    def run(lang, tables, file = "run", &program)
+    # runs: the program, and any the spec runs again after it, each [when, its text].
+    def run(lang, tables, file, runs, &program)
       @lang = lang
       @tables = tables
       @cut_short = nil
-      start_job_process(0, 0.0, file, &program)
-      until @queue.empty? || @cut_short
-        @queue.sort! { |a, b| a[0] == b[0] ? a[1] <=> b[1] : a[0] <=> b[0] }
-        break if @max_time && @queue[0][0] > @max_time
+      runs = runs.each_with_index.to_a
+      until (@queue.empty? && runs.empty?) || @cut_short
+        @queue.sort! { |a, b| (ta = a[2].start + a[0]) == (tb = b[2].start + b[0]) ? a[1] <=> b[1] : ta <=> tb }
+        due = @queue.empty? ? nil : @queue[0][2].start + @queue[0][0]
+        if !runs.empty? && (due.nil? || runs[0][0][0] <= due)
+          (at, text), id = runs.shift
+          start_job_process(id, at, file) { program.call(text) }
+          next
+        end
+        break if @max_time && due > @max_time
         _, _, p = @queue.shift
         resume(lang, p, nil)
       end
@@ -720,7 +727,7 @@ module SonicPi
     # The runtime ends a sound itself at `at`: a stop, a kill, a live_audio that moved. A sound over sooner is left.
     def end_sound(n, at)
       if @follow_node_reports then n.gone_at = at if n.gone_at.nil? || at < n.gone_at
-      elsif n.ends_at && at < n.ends_at then n.ends_at = at
+      elsif !n.frame && (n.ends_at.nil? || at < n.ends_at) then n.ends_at = at
       end
     end
 
@@ -980,7 +987,7 @@ module SonicPi
         p = s[1]
         keep[p.uid] = true if @procs[p.uid]
         live_groups[p.group] = true if e.nil? || e > now
-        next if e.nil? || e >= Language::LIVE_AUDIO_FOREVER   # no end known: the table changes when the engine's report is passed in. Live audio: no end to wait for
+        next if e.nil?   # no end known: the table changes when the engine's report is passed in, or the sound is stopped
         at = e if e > now && (at.nil? || e < at)
         t = e + SOUND_LINGER + TABLE_LEFT   # gone once it is over SOUND_LINGER past
         at = t if t > now && (at.nil? || t < at)
@@ -1687,7 +1694,7 @@ module SonicPi
     # A sound the thread made: its thread, and the with_fx block the thread
     # is in of its own, wait for it to end.
     def track(p, node)
-      node.job = p.path[0] if @live
+      node.job = p.path[0]
       engine_node_made(node)
       @sounds << [(@uid += 1), p, p.fx, node, line_of(p), live_time(p), node.name.end_with?("_player") ? KIND_SAMPLE : KIND_SYNTH, hang_from(p.fx, p)] if @live && !node.frame
       prune_nodes(p.nodes, p.wall) if p.nodes.size > 64
@@ -1980,7 +1987,7 @@ module SonicPi
       unless j
         # an engine made again under a run still going (engine_lost with no Stop): that run is kept to the next Stop
         j = @jobs[id] = Job.new(id)
-        j.hold_until = Language::LIVE_AUDIO_FOREVER
+        j.hold_until = Float::INFINITY
       end
       return j if j.group
       ensure_studio(now)
@@ -2080,7 +2087,7 @@ module SonicPi
       f = p.fx
       while f
         return nil if root && !started_by?(f.owner, root)
-        return f if f.bus
+        return f if f.bus || !@live   # a trace has no busses
         f = f.parent
       end
       nil
@@ -2296,26 +2303,35 @@ module SonicPi
     end
 
     # live_audio (lang_more.rb): a synth that lasts until stopped, one a name, kept across runs. Its place is the fx
-    # it sounds into (none: the run's bus); called again from another, it moves there rather than starting over, as
-    # native's trigger_live_synth does: its out_bus set to the new fx's, and the node put at the tail of that fx's synths.
+    # it sounds into (none: the run's bus).
     def live_place(p) = sink_of(p)
 
-    def live_move(p, node, place)
-      return unless @live
+    # Called again from another place, it moves there rather than starting over, as native's trigger_live_synth does:
+    # its out_bus set to the new place's with the opts of the call, and the node put among that place's synths. The fx
+    # it leaves may end once it has gone.
+    def live_move(p, node, place, args)
+      end_sound(node, p.start + p.time + p.sched_ahead)
+      into = place && place.ref
+      unless @live
+        ev = { kind: "live_move", t: trace_t(p), beat: p.beat.round(6), thread: p.id, name: p.name.to_s, synth: node.name, of: trace_ref(node.ref), args: args }
+        ev[:fx] = trace_ref(into) if into
+        @events << ev
+        return
+      end
+      Native.gui(:live_move, p.uid, live_time(p), p.code_job, line_of(p), p.time.round(6), p.beat.round(6), node.name, node.ref[:t], node.ref[:thread], node.id, args,
+                 into && into[:t], into && into[:thread], into && into[:synth], p.sched_ahead.zero?)
       at = audio_time(p)
       job = job_place(p, p.start + p.time)   # outside any fx: into the caller's run, which has it from now on
       hold_job(node.job, at + GROUP_FREE_GRACE) if node.job && node.job != job.id   # the run it leaves keeps it until it has gone
-      Native.n_set(at, -1, NODE_BASE + node.id, { "out_bus" => (place ? place.bus : job_bus(job, p.out, p.start + p.time)).to_f })
+      bus = place ? place.bus : job_bus(job, p.out, p.start + p.time)
+      Native.n_set(at, -1, NODE_BASE + node.id, args.merge("out_bus" => bus.to_f))
       Native.n_order(at, place ? 1 : 0, NODE_BASE + (place ? place.synths : job.synths), NODE_BASE + node.id)
     end
 
     # The page opens the sound card's input (getUserMedia) for live_audio: this many channels, from input 1
+    # A trace has no event for it, as the oracle's has none.
     def record_audio_in(p, channels)
-      if @live
-        Native.host("/sonic-pi/audio-in", channels, "")
-      else
-        @events << { kind: "audio_in", t: p.time.round(6), beat: p.beat.round(6), thread: p.id, name: p.name.to_s, channels: channels }
-      end
+      Native.host("/sonic-pi/audio-in", channels, "") if @live
     end
 
     # A synthdef from a URL (load_synthdef): the page fetches it and hands it to the engine (sonic_pi.js)

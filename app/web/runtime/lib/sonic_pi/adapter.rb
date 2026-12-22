@@ -16,6 +16,18 @@ module SonicPi
       items.each_with_index.sort_by { |e, i| [e[:t], e[:thread].to_s, e[:kind] == "fx_free" ? 1 : 0, i] }.map { |e, _| e }
     end
 
+    # A spec's runs, as [seconds after the first, its program]: a line `# run again at N` begins the next
+    # (specs/README.md "Run again").
+    AGAIN = "# run again at "
+    def self.runs(code)
+      runs = [[0.0, ""]]
+      code.each_line do |l|
+        runs << [l[AGAIN.size..].to_f, ""] if l.start_with?(AGAIN)
+        runs.last[1] << l
+      end
+      runs
+    end
+
     # max_time: how far into logical time a program that never ends is
     # traced; max_events: the cap on a thread that never sleeps.
     def self.trace(code, file, max_time = 30.0, max_events = 20000)
@@ -26,6 +38,7 @@ module SonicPi
       SonicPi.link_playing = SonicPi.link_playing_since = nil
       SonicPi.link_ahead = nil
       SonicPi.sched_ahead = nil
+      SonicPi.live_audio_nodes&.clear
       sched = SonicPi::Scheduler.new
       sched.max_time = max_time
       sched.max_events = max_events
@@ -39,13 +52,11 @@ module SonicPi
       SonicPi.current_lang = lang
       # the preparser refuses a program before any of it runs, as native's does: the run's own error, no thread's
       begin
-        code = SonicPi::PreParser.preparse(code)
+        runs = runs(code).map { |at, text| [at, SonicPi::PreParser.preparse(text)] }
       rescue SonicPi::PreParser::PreParseError => e
         return trace_refused(e)
       end
-      sched.run(lang, SonicPi::Rand.tables, file) do
-        lang.instance_eval(code, file, 1)
-      end
+      sched.run(lang, SonicPi::Rand.tables, file, runs) { |text| lang.instance_eval(text, file, 1) }
       SonicPi.current_lang = was
       errors = sched.errors.sort_by { |e| [e[:line].to_i, e[:thread], e[:class]] }
       JSON.generate({ events: ordered(sched.events), errors: errors, output: ordered(sched.output), log: ordered(sched.log) })
@@ -75,6 +86,7 @@ module SonicPi
         SonicPi.link_playing = SonicPi.link_playing_since = nil
         SonicPi.link_ahead = nil
         SonicPi.sched_ahead = nil
+        SonicPi.live_audio_nodes&.clear     # an engine just made has none of them
         @sched = SonicPi::Scheduler.new
         @sched.live = true
         @lang = SonicPi::Language.new(@sched)

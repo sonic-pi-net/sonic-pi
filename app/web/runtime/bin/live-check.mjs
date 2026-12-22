@@ -43,6 +43,8 @@ const reader = createRecordReader();
 // sample buffer announced before it. The numbering outlives a session, as
 // the page's does.
 let audio = [];
+const runOf = (r) => Number(r.thread.split(".")[0]);   // the run a record's thread began in; its job is the run its code came from
+const jobOf = new Map();   // a run's group → the run: its group is made as its first sound is recorded
 let drainAt = null;   // the clock at this drain: when an immediate message reaches the engine (engineTree)
 const drain = () => {
   const len = m._sp_out_len();
@@ -50,7 +52,12 @@ const drain = () => {
   const heap = m.HEAPU8;
   forEachFrame(heap, m._sp_out_ptr(), len, (kind, start, size) => {
     if (kind === FRAME_GUI) records.push(reader.read(decode(heap.subarray(start, start + size))));
-    else audio.push({ kind, msg: decode(heap.slice(start, start + size)), at: drainAt });
+    else {
+      const msg = decode(heap.slice(start, start + size));
+      audio.push({ kind, msg, at: drainAt });
+      const sent = kind === FRAME_HOST ? null : decode(msg[3]).packets[0];
+      if (sent?.[1] === "sonic-pi-basic_mixer") jobOf.set(sent[4], runOf(records.at(-1)));
+    }
   });
 };
 const NODE_BASE = 10000;
@@ -76,10 +83,11 @@ function audioDiff(records, frames) {
   // studio, nor a run's place in the engine (its group and its basic_mixer)
   const groups = new Set(sounds.filter((s) => s.packet[0] === "/g_new").map((s) => s.packet[1]));
   const isMixer = (s) => s.packet[0] === "/s_new" && (s.packet[1] === "sonic-pi-mixer" || s.packet[1] === "sonic-pi-basic_mixer");
+  const moved = new Set(records.filter((r) => r.kind === "live_move").map((r) => NODE_BASE + r.node));   // a live_audio's out_bus is its record's
   const studio = (s) => {
     const [address, id, ...rest] = s.packet;
     return address === "/g_new" || address === "/n_order" || address === "/g_freeAll" || (address === "/n_free" && groups.has(id))
-      || (address === "/n_set" && rest.length === 2 && rest[0] === "out_bus")
+      || (address === "/n_set" && rest.length === 2 && rest[0] === "out_bus" && !moved.has(id))
       || isMixer(s);
   };
   // the studio is made before the engine's first sound, once: its groups and sonic-pi-mixer; and each run that
@@ -104,7 +112,7 @@ function audioDiff(records, frames) {
   // with (rand_buf): either goes as the number of the buffer the sound waits on (Scheduler#audio_buffer)
   const BUFS = new Set(["buf", "rand_buf"]);
   const opts = (args) => Object.entries(args || {}).filter(([k, v]) => (BUFS.has(k) ? typeof v === "string" : typeof v === "number"));
-  const want = records.filter((r) => ["synth", "control", "kill"].includes(r.kind) && (r.kind !== "control" || opts(r.args).length));
+  const want = records.filter((r) => ["synth", "control", "kill", "live_move"].includes(r.kind) && (r.kind !== "control" || opts(r.args).length));
   const problems = [...studioProblems];
   soundsHeard += sounds.length;
   if (want.length !== sounds.length) problems.push(`${want.length} sounds recorded, ${sounds.length} in the audio stream`);
@@ -122,6 +130,8 @@ function audioDiff(records, frames) {
       if (s.def !== r.synth) say(`needs synthdef ${s.def}`);
     } else if (r.kind === "control") {
       if (address !== "/n_set" || args[0] !== id || s.def !== null) say(`message ${JSON.stringify(s.packet)}`);
+    } else if (r.kind === "live_move") {
+      if (address !== "/n_set" || args[0] !== id || !args.includes("out_bus")) say(`message ${JSON.stringify(s.packet)}`);
     } else if (address !== "/n_free" || args[0] !== id || args.length !== 1 || s.def !== null || s.buf !== -1) {
       say(`message ${JSON.stringify(s.packet)}`);
     }
@@ -139,6 +149,55 @@ function audioDiff(records, frames) {
   return problems;
 }
 
+// The engine's node tree as the OSC builds it, each message at its time (an immediate one, or a late one, as it arrives): what a
+// message names must be there, as scsynth would refuse it otherwise. `at` is the clock at each drain.
+const engineTree = (msgs) => {
+  const parent = new Map([[0, null]]), kids = new Map([[0, []]]), problems = [];
+  const gone = (id) => { for (const k of kids.get(id) ?? []) gone(k); kids.delete(id); const p = parent.get(id); parent.delete(id); if (p != null) kids.set(p, kids.get(p).filter((x) => x !== id)); };
+  const place = (id, action, target) => {
+    const into = action <= 1 ? target : parent.get(target);
+    const list = kids.get(into), i = list.indexOf(target);
+    if (action === 0) list.unshift(id); else if (action === 1) list.push(id); else list.splice(action === 2 ? i : i + 1, 0, id);
+    parent.set(id, into);
+    if (!kids.has(id)) kids.set(id, []);
+  };
+  const order = msgs.map((x, i) => ({ ...x, when: Math.max(x.t, x.at ?? 0), i })).sort((a, b) => a.when - b.when || a.i - b.i);
+  for (const { msg: [address, ...args], when } of order) {
+    const need = (...ids) => ids.every((id) => parent.has(id) || (problems.push(`${address} ${args.slice(0, 4).join(" ")} at ${when.toFixed(3)}: no node ${id}`), false));
+    if (address === "/g_new") { if (parent.has(args[0])) problems.push(`/g_new ${args[0]}: already there`); else if (need(args[2])) place(args[0], args[1], args[2]); }
+    else if (address === "/s_new") { if (parent.has(args[1])) problems.push(`/s_new ${args[0]} ${args[1]}: already there`); else if (need(args[3])) place(args[1], args[2], args[3]); }
+    else if (address === "/n_free") { if (need(args[0])) gone(args[0]); }
+    else if (address === "/g_freeAll") { if (need(args[0])) for (const k of [...kids.get(args[0])]) gone(k); }
+    else if (address === "/n_order") { if (need(args[1], args[2])) { const p = parent.get(args[2]); kids.set(p, kids.get(p).filter((x) => x !== args[2])); parent.delete(args[2]); place(args[2], args[0], args[1]); } }
+    else if (address === "/n_set" || address === "/n_run") need(args[0]);
+  }
+  return { problems, parent, kids, order };
+};
+const timed = () => audio.filter((a) => a.kind !== FRAME_HOST).map(({ msg, at }) => { const b = decode(msg[3]); return { t: b.timeTag, at, msg: b.packets[0] }; });
+
+// The live_audio synths the engine has as the program ends, read from its node tree: each one's opts (all it was ever
+// sent, the busses left out) and where it is, the fx or the run whose group holds it, which its out_bus must feed.
+function liveSynths(ref) {
+  const msgs = timed(), { problems, parent, kids, order } = engineTree(msgs);
+  const synths = new Map(), started = new Map(records.filter((r) => r.kind === "synth").map((r) => [NODE_BASE + r.node, r]));
+  for (const { msg: [address, ...a] } of order) {
+    const [id, pairs, name] = address === "/s_new" ? [a[1], a.slice(4), a[0]] : address === "/n_set" ? [a[0], a.slice(1)] : [];
+    if (id == null || (!name && !synths.has(id))) continue;
+    if (name) synths.set(id, { name, opts: new Map() });
+    for (let i = 0; i + 1 < pairs.length; i += 2) synths.get(id).opts.set(pairs[i], pairs[i + 1]);
+  }
+  const live = [...synths].filter(([id, s]) => s.name.startsWith("sonic-pi-live_audio_") && parent.has(id)).map(([id, { name, opts }]) => {
+    const r = started.get(id);
+    // its group's neighbour in the group round both: the fx's own synth, or the run's basic_mixer
+    const round = parent.get(parent.get(id)), out = (kids.get(round) ?? []).find((n) => synths.has(n));
+    if (synths.get(out)?.opts.get("in_bus") !== opts.get("out_bus")) problems.push(`${name} ${id} sounds into bus ${opts.get("out_bus")}, not that of the group it is in`);
+    const args = Object.fromEntries([...opts].filter(([k]) => !k.endsWith("_bus")).map(([k, v]) => [k, round6(v)]));
+    const fx = started.get(out);
+    return { synth: name, of: ref(r), args, in: fx ? { ...ref(fx), synth: fx.synth } : { run: jobOf.get(round) } };
+  });
+  return { problems, live };
+}
+
 const targets = process.argv.length > 2 ? process.argv.slice(2) : [path.join(ROOT, "specs")];
 const specs = targets.flatMap((t) => fs.statSync(t).isDirectory()
   ? fs.readdirSync(t, { recursive: true }).filter((f) => f.endsWith(".rb")).map((f) => path.join(t, f)) : [t]).sort();
@@ -150,22 +209,22 @@ const round6 = (x) => Math.round(x * 1e6) / 1e6;
 // it sounds, less the job's start and the default schedule-ahead, as the oracle records it (scheduler.rb trace_t). A
 // thread with a schedule-ahead of its own is where the two differ. What a record names (a control's synth, a sound's
 // fx) moves with the record it names: by node, or an fx by its trigger's time, thread and synth.
-function inTraceFrame(records, start) {
-  const heard = new Set(["synth", "control", "kill", "midi"]);
+function inTraceFrame(records, starts) {
+  const heard = new Set(["synth", "control", "kill", "midi", "live_move"]);
   const byNode = new Map(), byTrigger = new Map();
   const key = (t, thread, synth) => `${t}|${thread}|${synth}`;
   for (const r of records) {
     if (r.kind !== "synth" || r.time == null) continue;
-    const t = round6(r.time - start - DEFAULT_SCHED_AHEAD);
+    const t = round6(r.time - starts[runOf(r)] - DEFAULT_SCHED_AHEAD);
     if (r.node != null) byNode.set(r.node, t);
     byTrigger.set(key(r.t, r.thread, r.synth), t);
   }
   const ref = (o) => (o ? { ...o, t: byTrigger.get(key(o.t, o.thread, o.synth)) ?? o.t } : o);
   return records.map((r) => {
     if (!heard.has(r.kind) || r.time == null) return r;
-    const out = { ...r, t: round6(r.time - start - DEFAULT_SCHED_AHEAD) };
+    const out = { ...r, t: round6(r.time - starts[runOf(r)] - DEFAULT_SCHED_AHEAD) };
     if (r.fx) out.fx = ref(r.fx);
-    if (r.of && (r.kind === "control" || r.kind === "kill")) out.of = { ...r.of, t: byNode.get(r.node) ?? r.of.t };
+    if (r.of && (r.kind === "control" || r.kind === "kill" || r.kind === "live_move")) out.of = { ...r.of, t: byNode.get(r.node) ?? r.of.t };
     return out;
   });
 }
@@ -195,15 +254,22 @@ for (const spec of specs) {
   }
   m._sp_live_stop_after(horizon);
   const START = 100.0;
+  // a spec that presses Run again (`# run again at N`) is as many runs, each started at its own time
+  const runs = src.split(/^(?=# run again at )/m).map((text, i) => ({ text, at: START + (i ? parseFloat(text.slice(15)) : 0) }));
+  const starts = runs.map((r) => r.at), waiting = [...runs];
   let now = START;
-  m.ccall("sp_run", "number", ["string", "number"], [src, now]);
-  drain();
+  jobOf.clear();
   for (let i = 0; i < 100000; i++) {
-    const next = m._sp_tick(now);
+    drainAt = now;
+    if (waiting.length && now >= waiting[0].at) { m.ccall("sp_run", "number", ["string", "number"], [waiting.shift().text, now]); drain(); }
+    let next = m._sp_tick(now);
     drain();
+    if (waiting.length) next = next < 0 ? waiting[0].at : Math.min(next, waiting[0].at);
     if (next < 0 || now - START > 60) break;
     now = Math.max(now, next);
   }
+  const traced = inTraceFrame(records, starts);
+  const tree = liveSynths((r) => { const { t, thread } = traced[records.indexOf(r)]; return { t, thread }; });
   m._sp_stop_all();
   drain();
   // a live record also says its node and the line it came from; an error's line is part of the trace. An opt that
@@ -211,7 +277,7 @@ for (const spec of specs) {
   // trace's, and a run without a card is no different for it.
   const strip = (r) => { const { kind, time, job, node, fault, ...rest } = r; if (kind !== "error") delete rest.line; return rest; };
   const actual = {
-    events: ordered(inTraceFrame(records, START).filter((r) => ["synth", "sample_load", "control", "kill", "midi", "fx_free", "loop_move"].includes(r.kind)).map((r) => { const { time, job, node, line, loopUid, parentUid, immediate, ...rest } = r; return rest; })),
+    events: ordered(traced.filter((r) => ["synth", "sample_load", "control", "kill", "midi", "fx_free", "loop_move", "live_move"].includes(r.kind)).map((r) => { const { time, job, node, line, loopUid, parentUid, immediate, ...rest } = r; return rest; })),
     // a program the preparser refuses: live, its error names the refused line for the error card to point at
     // (scheduler.rb record_error); the trace, as native, names no line and no thread but the run's
     errors: records.filter((r) => r.kind === "error").map(strip).map((e) => (e.class === "SonicPi::PreParser::PreParseError" ? { ...e, line: -1, thread: "0" } : e)).sort((a, b) => a.line - b.line || String(a.thread).localeCompare(b.thread) || a.class.localeCompare(b.class)),
@@ -219,7 +285,10 @@ for (const spec of specs) {
     log: ordered(records.filter((r) => r.kind === "log").map(strip)),
   };
   const hard = STRICT.filter((k) => (k === "events" ? !sameList(expected[k], actual[k]) : !same(expected[k], actual[k])));
-  const heard = audioDiff(records, audio);
+  const heard = [...audioDiff(records, audio), ...tree.problems];
+  const byKeys = (l) => l.map((x) => ({ ...x, args: Object.fromEntries(Object.entries(x.args).sort(([a], [b]) => (a < b ? -1 : 1))) }));
+  const wanted = byKeys(expected.live ?? []), playing = byKeys(tree.live);
+  if (!sameList(wanted, playing)) heard.push(`live synths in the node tree: ${JSON.stringify(playing)}, expected ${JSON.stringify(wanted)}`);
   const name = path.relative(ROOT, spec);
   if (hard.length || heard.length) {
     fail++;
@@ -1211,31 +1280,6 @@ for (const spec of specs) {
   });
 
   // ── Stop, as native's: the runs fade and go, the studio stays ───────────────────────────────────────────────
-  // The engine's node tree as the OSC builds it, each message at its time (an immediate one as it arrives): what a
-  // message names must be there, as scsynth would refuse it otherwise. `at` is the clock at each drain.
-  const engineTree = (msgs) => {
-    const parent = new Map([[0, null]]), kids = new Map([[0, []]]), problems = [];
-    const gone = (id) => { for (const k of kids.get(id) ?? []) gone(k); kids.delete(id); const p = parent.get(id); parent.delete(id); if (p != null) kids.set(p, kids.get(p).filter((x) => x !== id)); };
-    const place = (id, action, target) => {
-      const into = action <= 1 ? target : parent.get(target);
-      const list = kids.get(into), i = list.indexOf(target);
-      if (action === 0) list.unshift(id); else if (action === 1) list.push(id); else list.splice(action === 2 ? i : i + 1, 0, id);
-      parent.set(id, into);
-      if (!kids.has(id)) kids.set(id, []);
-    };
-    const order = msgs.map((x, i) => ({ ...x, when: x.t < 1 ? x.at : x.t, i })).sort((a, b) => a.when - b.when || a.i - b.i);
-    for (const { msg: [address, ...args], when } of order) {
-      const need = (...ids) => ids.every((id) => parent.has(id) || (problems.push(`${address} ${args.slice(0, 4).join(" ")} at ${when.toFixed(3)}: no node ${id}`), false));
-      if (address === "/g_new") { if (parent.has(args[0])) problems.push(`/g_new ${args[0]}: already there`); else if (need(args[2])) place(args[0], args[1], args[2]); }
-      else if (address === "/s_new") { if (parent.has(args[1])) problems.push(`/s_new ${args[0]} ${args[1]}: already there`); else if (need(args[3])) place(args[1], args[2], args[3]); }
-      else if (address === "/n_free") { if (need(args[0])) gone(args[0]); }
-      else if (address === "/g_freeAll") { if (need(args[0])) for (const k of [...kids.get(args[0])]) gone(k); }
-      else if (address === "/n_order") { if (need(args[1], args[2])) { const p = parent.get(args[2]); kids.set(p, kids.get(p).filter((x) => x !== args[2])); parent.delete(args[2]); place(args[2], args[0], args[1]); } }
-      else if (address === "/n_set" || address === "/n_run") need(args[0]);
-    }
-    return { problems, parent, kids };
-  };
-  const timed = () => audio.filter((a) => a.kind !== FRAME_HOST).map(({ msg, at }) => { const b = decode(msg[3]); return { t: b.timeTag, at, msg: b.packets[0] }; });
   const silence = (t, fade = 1) => { drainAt = t.now; m._sp_silence(fade, t.now, t.now); drain(); };
   const PLAYING = CARD("live_loop :a do\n  with_fx :reverb do\n    play 60, release: 0.2\n  end\n  sleep 0.25\nend\nlive_loop :b do\n  sample :bd_haus\n  sleep 0.5\nend");
 

@@ -70,6 +70,14 @@ export function createRecordReader() {
         if (line != null) r.line = line;
         return r;
       }
+      case "live_move": {
+        // a live_audio called again from elsewhere: the synth moved there (fx absent: out of any), with that call's opts
+        const r = { kind, t: f[0], beat: f[1], thread, name, synth: f[2], of: { t: f[3], thread: f[4] }, args: object(f[6]), time, job, node: f[5] };
+        if (f[7] != null) r.fx = { t: f[7], thread: f[8], synth: f[9] };
+        if (f[10]) r.immediate = true;   // a real-time thread's: sent immediately (scheduler.rb audio_time)
+        if (line != null) r.line = line;
+        return r;
+      }
       case "kill": {
         const r = { kind, t: f[0], beat: f[1], thread, name, synth: f[2], of: { t: f[3], thread: f[4] }, time, job, node: f[5] };
         if (f[6]) r.immediate = true;   // a real-time thread's: sent immediately (scheduler.rb audio_time)

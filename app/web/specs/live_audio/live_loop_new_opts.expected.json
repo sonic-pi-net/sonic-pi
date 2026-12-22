@@ -1,0 +1,94 @@
+{
+  "events": [
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0.0",
+      "name": "live_loop_l",
+      "synth": "sonic-pi-fx_scope_out",
+      "args": {
+        "scope_num": 10,
+        "reps": 1
+      },
+      "now": false
+    },
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0.0",
+      "name": "live_loop_l",
+      "synth": "sonic-pi-live_audio_mono",
+      "args": {
+        "amp": 0.5
+      },
+      "now": false,
+      "fx": {
+        "t": 0.0,
+        "thread": "0.0.0",
+        "synth": "sonic-pi-fx_scope_out"
+      }
+    },
+    {
+      "kind": "control",
+      "t": 1.0,
+      "beat": 1.0,
+      "thread": "0.0.0",
+      "name": "live_loop_l",
+      "synth": "sonic-pi-live_audio_mono",
+      "of": {
+        "t": 0.0,
+        "thread": "0.0.0"
+      },
+      "args": {
+        "amp": 0.2
+      }
+    }
+  ],
+  "errors": [],
+  "output": [],
+  "log": [
+    {
+      "t": 0.0,
+      "thread": "0.0.0",
+      "name": "live_loop_l",
+      "text": "live_audio :foo, {amp: 0.5}"
+    },
+    {
+      "t": 0.5,
+      "thread": "0.0.0",
+      "name": "live_loop_l",
+      "text": "live_audio :foo, {amp: 0.5}"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.0",
+      "name": "live_loop_l",
+      "text": "live_audio :foo, {amp: 0.2}"
+    },
+    {
+      "t": 1.5,
+      "thread": "0.0.0",
+      "name": "live_loop_l",
+      "text": "live_audio :foo, {amp: 0.2}"
+    }
+  ],
+  "live": [
+    {
+      "synth": "sonic-pi-live_audio_mono",
+      "of": {
+        "t": 0.0,
+        "thread": "0.0.0"
+      },
+      "args": {
+        "amp": 0.2
+      },
+      "in": {
+        "t": 0.0,
+        "thread": "0.0.0",
+        "synth": "sonic-pi-fx_scope_out"
+      }
+    }
+  ]
+}

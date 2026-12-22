@@ -1,0 +1,91 @@
+{
+  "events": [
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-live_audio_mono",
+      "args": {
+        "amp": 0.5
+      },
+      "now": false
+    },
+    {
+      "kind": "synth",
+      "t": 1.0,
+      "beat": 1.0,
+      "thread": "0.0.0",
+      "name": "",
+      "synth": "sonic-pi-fx_level",
+      "args": {
+        "reps": 1
+      },
+      "now": false
+    },
+    {
+      "kind": "live_move",
+      "t": 1.0,
+      "beat": 1.0,
+      "thread": "0.0.0",
+      "name": "",
+      "synth": "sonic-pi-live_audio_mono",
+      "of": {
+        "t": 0.0,
+        "thread": "0.0"
+      },
+      "args": {
+        "amp": 0.7
+      },
+      "fx": {
+        "t": 1.0,
+        "thread": "0.0.0",
+        "synth": "sonic-pi-fx_level"
+      }
+    }
+  ],
+  "errors": [
+
+  ],
+  "output": [
+
+  ],
+  "log": [
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "live_audio :foo, {amp: 0.5}"
+    },
+    {
+      "t": 0.5,
+      "thread": "0.0.0",
+      "name": "",
+      "text": "live_audio :foo, {amp: 0.5}"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.0",
+      "name": "",
+      "text": "live_audio :foo, {amp: 0.7}"
+    }
+  ],
+  "live": [
+    {
+      "synth": "sonic-pi-live_audio_mono",
+      "of": {
+        "t": 0.0,
+        "thread": "0.0"
+      },
+      "args": {
+        "amp": 0.7
+      },
+      "in": {
+        "t": 1.0,
+        "thread": "0.0.0",
+        "synth": "sonic-pi-fx_level"
+      }
+    }
+  ]
+}

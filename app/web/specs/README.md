@@ -62,6 +62,17 @@ the oracle again, which proves the specs are deterministic.
   a sleep wakes 0.2s early and one under 0.2s from now does not sleep; the
   oracle runs it on its own clock (`oracle/harness/clock.rb`), so the time is
   exact. A spec should keep those moments clear of a horizon.
+* `live_move` is a `live_audio` called again from another place, another
+  `with_fx` or a new run: the synth that is playing (`of`) moves there, with
+  the opts of that call (`args`), and `fx` is the block it moves into (absent:
+  none). The oracle runs Sonic Pi's own server code for this
+  (`Server#trigger_live_synth`) and records what it sends.
+* `live`, beside `events`, is there when a `live_audio` synth is still playing
+  as the program ends: each one as the engine's node tree has it, with `args`
+  every opt it was ever sent, and `in` the fx or the run (`{"run": 1}`) whose
+  group holds it. `runtime/bin/live-check.mjs` reads the same from the node
+  tree the runtime's own OSC builds; a trace from the runtime has none, so
+  `check.rb` leaves it to that.
 * `loop_move` is the runtime's own, never the oracle's: a running `live_loop`
   run again from inside another `with_fx` (or from outside any) moves there,
   as in Tau, where Sonic Pi leaves it where it is. `loop` is the loop's
@@ -85,11 +96,21 @@ sample first with `load_sample`, or sleep between the first trigger and the
 next. `sample/first_trigger_thread.rb` pins the helper-thread behaviour on
 its own.
 
+## Run again
+
+A line `# run again at 1` ends the program and begins another, run one second
+after the first as though Run were pressed again while it plays. A spec may
+have several, each time counted from the first run. The threads of the second
+run begin with `1`, those of the third with `2`; `t` is counted from the
+thread's own run, and an error's line from the line that begins its run. A
+`# horizon:` holds for each run. Keep a run clear of the moment another run's
+thread wakes: which goes first is not defined.
+
 ## At twice the tempo
 
 `specs/bpm/` is every spec again at twice its tempo, written by
 `scripts/gen-bpm-specs.rb`: each copy sets `use_bpm 120` after its leading
-comments and doubles every literal `use_bpm N` and `with_bpm N`. What Sonic
+comments (and in each run after the first) and doubles every literal `use_bpm N` and `with_bpm N`. What Sonic
 Pi measures in beats (sleeps, envelopes and slides, fx phases and decays,
 `duration:`, `beat_stretch:`, `at`, `time_warp`, `sample_duration`, `rt` and
 `bt`) must follow the tempo, and what it measures in seconds (horizons,
@@ -100,7 +121,7 @@ fails when a copy has drifted from its spec.
 
 A spec whose leading comments include `# expected: by hand` pins behaviour
 the runtime means to have and Sonic Pi does not (`specs/tau/`: live loops
-moving between `with_fx` blocks). Its expected trace is written by hand and
+moving between `with_fx` blocks; some of `specs/live_audio/`). Its expected trace is written by hand and
 checked by reading it; `gen-expected.rb` never overwrites it, and `check.rb`
 skips it when the adapter is the oracle.
 

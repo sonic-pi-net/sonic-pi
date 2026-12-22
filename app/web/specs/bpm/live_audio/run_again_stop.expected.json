@@ -1,0 +1,41 @@
+{
+  "events": [
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-live_audio_mono",
+      "args": {
+      },
+      "now": false
+    },
+    {
+      "kind": "kill",
+      "t": 0.0,
+      "beat": 1.0,
+      "thread": "1.0",
+      "name": "",
+      "synth": "sonic-pi-live_audio_mono",
+      "of": {
+        "t": 0.0,
+        "thread": "0.0"
+      }
+    }
+  ],
+  "errors": [
+
+  ],
+  "output": [
+
+  ],
+  "log": [
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "live_audio :foo, {}"
+    }
+  ]
+}

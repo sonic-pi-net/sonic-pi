@@ -27,10 +27,11 @@ module SonicPi
 
   class SynthNode
     attr_reader :name, :args, :info, :id, :ref
-    # when the synth ends (logical time), or for an fx, its with_fx frame
+    # when the synth ends (logical time; nil: not known, as a live_audio's is until it is stopped or moves), or for an
+    # fx, its with_fx frame
     attr_accessor :ends_at, :frame
     attr_accessor :frame_place   # live_audio's: the fx it sounds into (Scheduler#live_place)
-    attr_accessor :job           # live: the run whose place in the engine it is in (Scheduler#track)
+    attr_accessor :job           # the run whose place in the engine it is in (Scheduler#track)
     # live: the engine's reports about the node, which a host passes in (Scheduler#node_event). The state is
     # :pending until the engine reports that the node started, then :running, :paused while it is switched off,
     # and :destroyed once it has ended. It is :refused when scsynth failed to make the node. engine_started_at is

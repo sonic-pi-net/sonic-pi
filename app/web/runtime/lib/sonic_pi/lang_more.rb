@@ -224,8 +224,11 @@ module SonicPi
 
     # ── Live audio ────────────────────────────────────────────────────────
     # native's live_audio: the sound card's input as a named synth, one a name, playing until stopped and kept across
-    # runs; called again inside another with_fx it moves into it (Scheduler#live_move), and `live_audio :name, :stop`
-    # stops it. On the web the input is the browser's: the page asks for the microphone (or line in) the first time.
+    # runs. Called again from another place (another with_fx, or a new run) the synth moves there and takes the opts of
+    # that call, those left out staying as they were. Called again where it is, it takes the opts that changed since the
+    # last call, where native ignores them: so a live_loop's live_audio follows an edit, and one with nothing changed
+    # sends nothing and leaves what control did. `live_audio :name, :stop` stops it. specs/live_audio has each case. On the web the input is the browser's: the
+    # page asks for the microphone (or line in) the first time.
     def live_audio(*params)
       args, opts = split_params_and_merge_opts_array(params)
       raise "live_audio requires a name" if args.empty?
@@ -243,35 +246,38 @@ module SonicPi
       raise "live_audio's input: must be 1 or more, got #{opts[:input].inspect}" if input < 1
       synth = stereo ? "sonic-pi-live_audio_stereo" : "sonic-pi-live_audio_mono"
       __log("live_audio #{id.inspect}, #{arg_h_pp(opts)}") unless __local(:synth_silent)
-      @sched.record_audio_in(p, input + (stereo ? 1 : 0))
-      place = @sched.live_place(p)
-      node = lives[id]
-      if node && __live_audio_on?(node, p) && node.name == synth
-        return node if node.frame_place.equal?(place)   # where it is already: as it is (native's)
-        @sched.live_move(p, node, place)
-        @sched.end_sound(node, p.start + p.time)   # the fx it leaves may end now; the synth goes on in its new place
-        moved = SynthNode.new(synth, node.args, nil, node.id, node.ref)
-        moved.ends_at = LIVE_AUDIO_FOREVER
-        moved.frame_place = place
-        @sched.track(p, moved)
-        return lives[id] = moved
-      end
-      @sched.record_kill(p, node) if node && __live_audio_on?(node, p)   # mono to stereo, or back: a new synth
       args_h = {}
       opts.each { |k, v| args_h[k] = v.is_a?(Numeric) ? v.to_f : v }
-      id_n = @sched.next_node_id
-      recorded = {}
-      args_h.each { |k, v| recorded[k.to_s] = v }
-      @sched.record_event(p, { synth: synth, args: recorded, now: false }, id_n)
-      node = SynthNode.new(synth, args_h, nil, id_n, { t: p.time.round(6), thread: p.id, sa: p.sched_ahead })
-      node.ends_at = LIVE_AUDIO_FOREVER
+      return BlankNode.new(args_h) unless __should_trigger?(args_h)
+      @sched.record_audio_in(p, input + (stereo ? 1 : 0))
+      sent = {}
+      args_h.each { |k, v| sent[k.to_s] = v }
+      place = @sched.live_place(p)
+      was = lives[id]
+      was = nil unless was && __live_audio_on?(was, p)
+      if was && was.name == synth
+        if was.job == p.path[0] && was.frame_place.equal?(place)
+          changed = args_h.reject { |k, v| was.args[k] == v }
+          unless changed.empty?
+            was.args.merge!(changed)
+            @sched.record_control(p, was, changed.transform_keys(&:to_s))
+          end
+          return __set_local(:last_node, was)
+        end
+        @sched.live_move(p, was, place, sent)
+        node = SynthNode.new(synth, was.args.merge(args_h), nil, was.id, was.ref)
+      else
+        @sched.record_kill(p, was) if was   # mono to stereo, or back: a new synth, where native keeps the old one
+        id_n = @sched.next_node_id
+        @sched.record_event(p, { synth: synth, args: sent, now: false }, id_n)
+        node = SynthNode.new(synth, args_h, nil, id_n, { t: p.time.round(6), thread: p.id, sa: p.sched_ahead })
+      end
       node.frame_place = place
       @sched.track(p, node)
       __set_local(:last_node, node)
       lives[id] = node
     end
-    LIVE_AUDIO_FOREVER = 1.0e12
-    def __live_audio_on?(node, p) = node.ends_at && @sched.sounding?(node, p.start + p.time)
+    def __live_audio_on?(node, p) = @sched.sounding?(node, p.start + p.time)
 
     # ── External synthdefs ────────────────────────────────────────────────
     # Native loads a .scsyndef from a path; the web has no files, so a synthdef comes from a URL, which the page
@@ -325,7 +331,7 @@ module SonicPi
     def __node?(x) = x.is_a?(SynthNode) || x.is_a?(ChordGroup) || x.is_a?(BlankNode)
     # a node's pause (false) or run again (true), as native's node.pause and node.run; and whether it has ended
     def __node_run(node, on) = @sched.record_run(__p, node, on)
-    def __node_ended?(node) = !!(node.ends_at && __p && (e = @sched.sound_end(node)) && __p.start + __p.time >= e)
+    def __node_ended?(node) = !!(!node.frame && __p && (e = @sched.sound_end(node)) && __p.start + __p.time >= e)
 
     def control(*args) = __control(args, true)
 
