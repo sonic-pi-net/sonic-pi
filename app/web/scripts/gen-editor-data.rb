@@ -554,6 +554,27 @@ lang_opt_docs.each do |ak, d|
   entries[key][:doc] = "<p>#{opt_doc_html.call(d)}</p>" unless d.empty?
 end
 
+# An fn's own doc for an opt, where the entry above (one per opt name) has another's: live_loop's delay: is not
+# :flanger's. The fns that take a synth's, an FX's or a sample's opts keep the lookup they have (as qt-doc.rb).
+synth_opt_fns = %w[play synth sample with_fx control]
+# sample_duration hands its opts on to the sample player, so an opt's default and constraints are that player's.
+# (play_chord's and play_pattern_timed's are the current synth's, which the editor looks up: ownerForOpt.)
+opt_players = { "sample_duration" => :stereo_player }
+fn_info.each do |fn, info|
+  opts = info[:opts]
+  next unless opts.is_a?(Hash)
+  next if opts.key?(:your_key) || synth_opt_fns.include?(fn)
+  player_info = opt_players[fn] ? SonicPi::Synths::SynthInfo.get_all[opt_players[fn]].arg_info : {}
+  opts.each do |ak, d|
+    text = d.to_s.strip
+    next if text.empty?
+    shared = opt_summaries.key?(ak) || sample_doc_opts.key?(ak)
+    next if !shared && lang_opt_docs[ak].to_s.strip == text
+    own = (player_info[ak] || {}).merge(doc: text)
+    owner_docs << { "owner" => fn, "opt" => "#{ak}:", "doc" => opt_doc_body.call(own) }
+  end
+end
+
 SonicPi::Synths::SynthInfo.grouped_samples.each do |_, v|
   desc = v[:desc].to_s
   v[:samples].each do |s|

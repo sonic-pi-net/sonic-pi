@@ -326,6 +326,14 @@ void ScintillaAPI::setOptRange(const QString& name, double lo, double hi, double
   optRanges.insert(name, makeRange(lo, hi, def, loExcl, hiExcl));
 }
 
+namespace {
+// Functions that hand their opts to the current synth, as play does, but
+// document some of their own.
+bool playsCurrentSynth(const QString& fn) {
+  return fn == "play_chord" || fn == "play_pattern_timed";
+}
+} // namespace
+
 QString ScintillaAPI::ownerForContext(const QStringList& context) const {
   if (context.isEmpty())
     return QString();
@@ -340,9 +348,27 @@ QString ScintillaAPI::ownerForContext(const QStringList& context) const {
     if (!synth.isEmpty())
       return synth.startsWith(':') ? synth : (":" + synth);
   }
+  // These play the current synth too, :beep until another is chosen.
+  if (playsCurrentSynth(first)) {
+    const QString synth = synthResolver ? synthResolver() : QString();
+    if (synth.isEmpty())
+      return QStringLiteral(":beep");
+    return synth.startsWith(':') ? synth : (":" + synth);
+  }
   // Otherwise the function itself is the owner (e.g. live_loop's delay:).
   // Functions without their own entry fall back to the global doc.
   return first;
+}
+
+QString ScintillaAPI::ownerForOpt(const QStringList& context, const QString& owner,
+                                  const QString& opt) const {
+  if (context.isEmpty() || !playsCurrentSynth(context.first()))
+    return owner;
+  const QString first = context.first();
+  // Each note's time sets its sustain:, not the synth's default.
+  if (first == "play_pattern_timed" && opt == "sustain:")
+    return first;
+  return synthArgs.value(owner).contains(opt) ? owner : first;
 }
 
 void ScintillaAPI::setOptOptions(const QString& name, const QStringList& opts) {
@@ -450,7 +476,8 @@ QList<CompletionItem> ScintillaAPI::completionsFor(const QStringList& context,
   // whenever the context names the owner, its own version wins (see
   // completion_optowners.h).
   static const SonicPi::OptOwnerTable s_optOwners = SonicPi::generatedOptOwners();
-  const QString owner = ownerForContext(context);
+  const QString contextOwner = ownerForContext(context);
+  const QString owner = ownerForOpt(context, contextOwner, optBefore);
   const QString track = trackForContext(context);
   if (!track.isEmpty() && trackOpts[track].contains(optBefore)) {
     // A plugin parameter's value: a slider over the plugin's own range,
@@ -534,7 +561,7 @@ QList<CompletionItem> ScintillaAPI::completionsFor(const QStringList& context,
     item.usage = usages.value(n);
     // Completing an opt NAME inside a synth/FX: show that owner's doc for it,
     // not whichever owner happened to register the name globally.
-    item.doc = s_optOwners.doc(owner, n, docs.value(n));
+    item.doc = s_optOwners.doc(ownerForOpt(context, contextOwner, n), n, docs.value(n));
     if (!track.isEmpty()) {
       // A plugin parameter offered as an opt: what the plugin calls it, and
       // its range, in place of whatever a synth opt of the same key says.

@@ -691,16 +691,21 @@ end
 # Functions that take synth/FX/sample opts keep the existing lookup.
 
 synth_opt_fns = %w[play synth sample with_fx control]
+# sample_duration hands its opts on to the sample player, so an opt's default and constraints are that player's.
+# (play_chord's and play_pattern_timed's are the current synth's, which the editor looks up: ownerForOpt.)
+opt_players = { "sample_duration" => :stereo_player }
 fn_info.each do |fn, info|
   opts = info[:opts]
   next unless opts.is_a?(Hash)
   next if opts.key?(:your_key) || synth_opt_fns.include?(fn)
+  player_info = opt_players[fn] ? SonicPi::Synths::SynthInfo.get_all[opt_players[fn]].arg_info : {}
   opts.each do |ak, d|
     text = d.to_s.strip
     next if text.empty?
     shared = opt_summaries.key?(ak) || sample_doc_opts.key?(ak)
     next if !shared && lang_opt_docs[ak].to_s.strip == text
-    optowner_docs << [fn, ak, "<p>#{opt_doc_html.call(text)}</p>"]
+    own = (player_info[ak] || {}).merge(doc: text)
+    optowner_docs << [fn, ak, opt_doc_body.call(own)]
   end
 end
 

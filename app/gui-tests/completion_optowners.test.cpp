@@ -186,3 +186,47 @@ TEST_CASE("completing an opt name shows that synth's docs, not another owner's",
     REQUIRE(flangerDepth != nullptr);
     CHECK(flangerDepth->doc.contains("Flange depth"));
 }
+
+TEST_CASE("generated owner table carries a function's own opt docs", "[completion][optowner][gen]")
+{
+    const OptOwnerTable t = SonicPi::generatedOptOwners();
+
+    CHECK(t.doc("live_loop", "delay:", QString()).contains("before the live_loop starts"));
+    CHECK(t.doc("in_thread", "delay:", QString()).contains("before the thread starts"));
+    // sample_duration's opts are the sample player's, with its defaults.
+    CHECK(t.doc("sample_duration", "sustain:", QString()).contains("<code>-1</code>"));
+}
+
+TEST_CASE("play_chord and play_pattern_timed show the current synth's opt docs", "[completion][optowner]")
+{
+    Api api;
+    const QStringList envelope{ "amp:", "decay:", "sustain:", "release:" };
+    for (const char* synth : { ":beep", ":rhodey", ":kalimba" })
+        api.api->addSynthArgs(synth, envelope);
+    api.api->setDoc("release:", "Time for reverberation to complete");
+    api.api->setDoc("decay:", "global decay");
+    api.api->setDoc("on:", "global on");
+
+    QString synth;
+    api.api->setSynthResolver([&synth]() { return synth; });
+    const auto docAt = [&](const QStringList& context, const QString& opt) {
+        const QList<CompletionItem> items = api.completionsFor(context);
+        const CompletionItem* it = itemNamed(items, opt);
+        REQUIRE(it != nullptr);
+        return it->doc;
+    };
+
+    // No synth known: the default, :beep, not whichever owner holds the global.
+    CHECK(docAt({ "play_chord", "[60]", "rel" }, "release:").contains("<code>1</code>"));
+
+    synth = "rhodey";
+    CHECK(docAt({ "play_chord", "[60]", "dec" }, "decay:").contains("<code>1</code>"));
+    CHECK(docAt({ "play_pattern_timed", "[60]", "[1]", "dec" }, "decay:").contains("<code>1</code>"));
+    // An opt the synth doesn't have is the function's own.
+    CHECK(docAt({ "play_chord", "[60]", "on" }, "on:").contains("stop the synth from being played"));
+
+    synth = "kalimba";
+    CHECK(docAt({ "play_chord", "[60]", "sus" }, "sustain:").contains("<code>4</code>"));
+    // Each note's time sets play_pattern_timed's sustain:, so no synth default.
+    CHECK_FALSE(docAt({ "play_pattern_timed", "[60]", "[1]", "sus" }, "sustain:").contains("Default:"));
+}

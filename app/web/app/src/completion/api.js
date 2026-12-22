@@ -12,6 +12,8 @@ const SCALES = [":diatonic", ":ionian", ":major", ":dorian", ":phrygian", ":lydi
 const EXAMPLES = [":haunted", ":ambient_experiment", ":chord_inversions", ":filtered_dnb", ":fm_noise", ":jungle", ":ocean", ":reich_phase", ":acid", ":ambient", ":compus_beats", ":echo_drama", ":idm_breakbeat", ":tron_bike", ":wob_rhyth", ":bach", ":driving_pulse", ":monday_blues", ":rerezzed", ":square_skit", ":blimp_zones", ":blip_rhythm", ":shufflit", ":tilburg_2", ":time_machine", ":sonic_dreams", ":blockgame", ":cloud_beat", ":lorezzed"];
 const TUNINGS = [":just", ":pythagorean", ":meantone", ":equal"];
 const MIDI_PARAMS = ["sustain:", "velocity:", "vel:", "velocity_f:", "vel_f:", "port:", "channel:"];
+// the fns that hand their opts to the current synth, as play does, but document some of their own
+const CHORD_FNS = new Set(["play_chord", "play_pattern_timed"]);
 const RANDOM_SOURCES = [":white", ":light_pink", ":pink", ":dark_pink", ":perlin"];
 
 /** An opt's doc (<p>Default: <code>3</code></p><p>Time for reverberation to complete in seconds</p>…) as a line:
@@ -199,11 +201,20 @@ export class CompletionAPI {
     const first = context[0], second = context.length > 1 ? context[1] : "";
     if (first === "with_fx" && this.fxArgs[second]) return second;
     if (first === "synth" && this.synthArgs[second]) return second;
-    if (first === "play" || first === "control") {
-      const synth = this.synthResolver();
-      if (synth) return synth.startsWith(":") ? synth : ":" + synth;
-    }
-    return "";
+    // these play the current synth, :beep until another is chosen (as native's currentSynthForCompletion has it)
+    if (first === "play" || first === "control" || CHORD_FNS.has(first)) return ":" + (this.synthResolver() || "beep").replace(/^:/, "");
+    // else the function itself (live_loop's delay:); one with no entry of its own falls back to the global doc
+    return first;
+  }
+
+  /** Whose `opt` is, given the context's owner. play_chord and play_pattern_timed take opts their synth has not
+   *  (on:, pitch:), which are the function's own; and play_pattern_timed's sustain: is each note's time, not the
+   *  synth's default. */
+  ownerForOpt(context, owner, opt) {
+    const first = context[0];
+    if (!CHORD_FNS.has(first)) return owner;
+    if (first === "play_pattern_timed" && opt === "sustain:") return first;
+    return this.synthArgs[owner]?.includes(opt) ? owner : first;
   }
 
   /** The candidates at a caret: `line` is the caret's line, `col` its column. */
@@ -222,7 +233,8 @@ export class CompletionAPI {
       return noteCompletions();
     }
     const optBefore = lastWordBeforePartial(context);
-    const owner = this.ownerForContext(context);
+    const ctxOwner = this.ownerForContext(context);
+    const owner = this.ownerForOpt(context, ctxOwner, optBefore);
     if (this.optOptions[optBefore]) {
       const optDoc = this.ownerDoc(owner, optBefore, this.entry(optBefore).doc);
       let illo = "";
@@ -257,7 +269,7 @@ export class CompletionAPI {
     }
     return names.map((n) => {
       const e = this.entry(n);
-      const item = { text: n, kind: this.lastKind, summary: e.summary || "", usage: e.usage || "", doc: this.ownerDoc(owner, n, e.doc || "") };
+      const item = { text: n, kind: this.lastKind, summary: e.summary || "", usage: e.usage || "", doc: this.ownerDoc(this.ownerForOpt(context, ctxOwner, n), n, e.doc || "") };
       // an opt's summary is its own name in the data: its doc's first sentence says what it is, and its default
       if (item.kind === "opt" && (!item.summary || item.summary === n)) item.summary = optSummary(item.doc);
       if (isChord || isScale) {

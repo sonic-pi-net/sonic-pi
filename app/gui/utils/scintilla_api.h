@@ -138,8 +138,12 @@ class ScintillaAPI : public QsciAbstractAPIs
   // offer a value the engine's validations reject.
   static OptRange makeRange(double lo, double hi, double def, bool loExcl, bool hiExcl);
   // The synth/FX the completion context is inside (":gverb" for
-  // `with_fx :gverb, ...`, the live use_synth for play/control), or empty.
+  // `with_fx :gverb, ...`, the live use_synth for play/control/play_chord/
+  // play_pattern_timed), else the function itself; empty with no context.
   QString ownerForContext(const QStringList& context) const;
+  // Whose `opt` is, given the context's owner: play_chord and
+  // play_pattern_timed take opts their synth doesn't have (on:, pitch:).
+  QString ownerForOpt(const QStringList& context, const QString& owner, const QString& opt) const;
   QHash<QString, OptRange> optRanges;
   QHash<QString, QString> sampleInfo;   // ":name" -> "0.87s · stereo · 44.1 kHz"
   QHash<QString, QStringList> optOptions;   // enum opt -> valid values
