@@ -363,6 +363,7 @@ function apply() {
   const bg = colour("Background");
   document.documentElement.style.colorScheme = luma601(bg) < 128 ? "dark" : "light";
   document.documentElement.dataset.scheme = state.scheme;
+  document.documentElement.dataset.ground = document.documentElement.style.colorScheme;   // light or dark as it shows: a scheme inverted is the other
   // the colour over the page at the top of a phone's screen, for a browser that reads theme-color: the bar's ground
   // (style.css #site-nav). Safari 26 reads none, and takes it from the bar itself
   const themeColor = painted.get("--WindowBackground");

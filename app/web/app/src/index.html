@@ -36,7 +36,7 @@
   // The theme last applied (theme.js saves it), before the first paint: a chosen theme does not flash the default,
   // and the browser's colour over the page's top (theme-color) is the scheme's from the start.
   // A first visit has none, and paints in the default app.css carries.
-  try { var t = JSON.parse(localStorage.getItem("sp-theme-vars")), r = document.documentElement; if (t && t.vars) { for (var i = 0; i < t.vars.length; i++) r.style.setProperty(t.vars[i][0], t.vars[i][1]); r.style.colorScheme = t.colorScheme; r.dataset.scheme = t.scheme; if (t.themeColor) document.querySelector('meta[name="theme-color"]').setAttribute("content", t.themeColor); } } catch (e) {}
+  try { var t = JSON.parse(localStorage.getItem("sp-theme-vars")), r = document.documentElement; if (t && t.vars) { for (var i = 0; i < t.vars.length; i++) r.style.setProperty(t.vars[i][0], t.vars[i][1]); r.dataset.ground = r.style.colorScheme = t.colorScheme; r.dataset.scheme = t.scheme; if (t.themeColor) document.querySelector('meta[name="theme-color"]').setAttribute("content", t.themeColor); } } catch (e) {}
 </script>
 </head>
 <body>

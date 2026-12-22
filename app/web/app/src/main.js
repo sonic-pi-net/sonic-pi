@@ -5,7 +5,7 @@
 //
 // The web build has no OSC in or out. MIDI comes in through Web MIDI and
 // shows as cues. Time is one global timeline every thread shares.
-import { showcase, VIEWS as SHOWCASE_VIEWS, dressAsPlugin, fillShown, silentEngine } from "./showcase.js";   // first: a showcase's storage and audio context are in place before any other module looks (showcase.js)
+import { showcase, VIEWS as SHOWCASE_VIEWS, dressAsPlugin, fillShown, silentEngine, heardScope } from "./showcase.js";   // first: a showcase's storage and audio context are in place before any other module looks (showcase.js)
 import { tr, trc, trn, languages, languageName, LANGUAGE_KEY, SYSTEM, DEFAULT_LANGUAGE } from "./i18n.js";   // second: the language in use is loaded before any module that asks for a text (i18n.js)
 import { SUPERSONIC_BASE, SUPERSONIC_VERSION, supersonicVersion, PROCESS_FIELDS, engineWasm, workerSettled, inPlugin, STOP_FADE, synthdefUrl, parseSynthdef } from "./runtime.js";
 // the engine's side (sonic_pi.js, and with it SuperSonic): loaded with the runtime (startRuntime), so a page only read
@@ -304,7 +304,8 @@ const loadRuntime = () => (() => {
 const wakeEditor = () => { startRuntime({ again: true }).catch(() => {}); needEditorData().catch(() => {}); };
 
 const scopeBox = $("scope-container");
-const scope = new Scope($("scope-canvas"), { mode: window.matchMedia("(max-width: 760px)").matches ? "wave" : "bars", ...store.get("sp-scope", {}) });   // a phone's band is a wave: bars at that height read as dashes
+const heard = showcase?.heard ? heardScope(showcase.heard) : null;   // what a silent showcase's scope shows
+const scope = new Scope($("scope-canvas"), { mode: !showcase && window.matchMedia("(max-width: 760px)").matches ? "wave" : "bars", ...store.get("sp-scope", {}) });   // a phone's band is a wave: bars at that height read as dashes. A showcase is always bars: a narrow one shows no scope, and it may be widened after it has opened
 
 // what SuperSonic says, from before it boots
 function listenEngine(engine) {
@@ -678,7 +679,9 @@ async function ensureSession() {
     // and Volume and Drive as the strip has them (the runtime starts at 100% and 100%)
     session.setVolume(volume / 100);
     session.setDrive(drive / 100);
-    // a silent showcase has no engine: nothing to read a scope, MIDI, a controller or metrics from
+    // a silent showcase has no engine: nothing to read MIDI, a controller or metrics from, and its scope shows a
+    // recording of the piece, if the framing page has one (showcase.js heardScope)
+    if (heard) scope.attach(heard);
     if (!silentShowcase) {
       engineRef = engine;
       if (debugOn) showDebug(true);   // the Debug pane, open before the engine was: its metrics now
@@ -1580,6 +1583,7 @@ const cardDecks = () => [docs, quickstart, infoApi].filter(Boolean);
 
 function onRecord(r, at, stale = false) {
   if (r.kind === "synth") {
+    heard?.begin(performance.now() + Math.max(0, (r.time - session.clockNow()) * 1000));   // the piece's first sound
     navScope.wake?.();   // the bar's scope, resting in silence, draws the sound
     scope.wake();   // the main scope (scope.js start)
     levelsMeter.wake?.();   // and the strip's Levels meter

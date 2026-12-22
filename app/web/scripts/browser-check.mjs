@@ -1681,9 +1681,9 @@ const historyChecks = async (browser) => {
   }
 };
 
-// Going from page to page by the bar, the headline stays where it is: the same left edge, height and size of letters on
-// each (site.css .wrapper:has(h1)), a window taller than the home page's first screen included. And all three of the
-// home page's cards are on a laptop's first screen.
+// Going from page to page by the bar, the headline stays where it is on Learn, Tutorial and Support: the same left edge,
+// height and size of letters on each (site.css .wrapper:has(h1)), in a tall window too. Home and Plugin open in ways of
+// their own. And all three of the home page's cards are on a laptop's first screen.
 const headlineChecks = async (browser) => {
   for (const [width, height] of [[1920, 1300], [1440, 900], [834, 1112], [390, 844]]) {
     const pg = await browser.newPage({ ...HTTPS, viewport: { width, height } });
@@ -1719,8 +1719,8 @@ const headlineChecks = async (browser) => {
       at[tab] = await headline();
       room[tab] = await barRoom();
     }
-    check(`at ${width}px the headline is in one place, and one size, on Home, Learn, Tutorial, Support and Plugin`,
-      Object.values(at).every((one) => one && one.every((v, i) => Math.abs(v - at.home[i]) < 1)), JSON.stringify(at));
+    check(`at ${width}px the headline is in one place, and one size, on Learn, Tutorial and Support, and there is one on Home and Plugin`,
+      Object.values(at).every(Boolean) && [at.tutorial, at.support].every((one) => one.every((v, i) => Math.abs(v - at.learn[i]) < 1)), JSON.stringify(at));
     // The bar's words change with the page: a line for the section, and over it a smaller one for its group when it
     // has one, which makes the bar 8px taller. A timer measured the bar every half second, and now and then did so
     // between a page's two paints of the bar, the first without the upper line: nothing measured again until the
@@ -5783,6 +5783,30 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         await stale.close();
       }
 
+      // The plugin page's opening picture is its preview (live-wall.js): turned beside the words, or on a phone on a
+      // building over them, and flat in its own place once scrolled to, its sound button in the row under it. With
+      // Reduce animations it is there from the start, with no room left over the words for a building.
+      for (const [what, viewport, reducedMotion] of [["a wide window", { width: 1280, height: 900 }, "no-preference"], ["a phone", { width: 393, height: 659 }, "no-preference"], ["a phone with Reduce animations", { width: 393, height: 659 }, "reduce"]]) {
+        const open = await browser.newPage({ ...HTTPS, viewport, reducedMotion });
+        open.setDefaultTimeout(HANG);
+        await open.goto(BASE + "plugin.html");
+        const still = reducedMotion === "reduce", slim = viewport.width <= 900;
+        await open.waitForFunction((still) => (still ? document.querySelector("#plugin.lw-flat") : document.querySelector("#plugin .showcase.lw-away")), still, { timeout: HANG }).catch(timedOut);
+        if (slim && !still) await open.waitForFunction(() => document.querySelector(".lw-street")?.style.backgroundImage, null, { timeout: HANG }).catch(timedOut);
+        const look = () => open.evaluate(() => {
+          const at = (s) => document.querySelector(s).getBoundingClientRect(), wall = at("#plugin .showcase"), words = at("#plugin header h1"), row = at("#plugin .showcase-row"), sound = at("#plugin .showcase-sound"), street = document.querySelector(".lw-street");
+          return { turned: getComputedStyle(document.querySelector("#plugin .showcase")).transform !== "none", over: wall.bottom <= words.top + 1, beside: wall.left > words.left + 100 && wall.top < words.bottom, words: Math.round(words.top), building: !street.hidden,
+            inRow: sound.top >= row.top - 1 && sound.bottom <= row.bottom + 1 && Math.abs(sound.right - row.right) < 2, under: row.top >= wall.bottom - 1, wide: document.getElementById("info-body").scrollWidth <= innerWidth };
+        });
+        const first = await look();
+        await open.evaluate(() => document.querySelector("#plugin .showcase-row").scrollIntoView({ block: "end", behavior: "instant" }));
+        await open.waitForFunction(() => !document.querySelector("#plugin .showcase.lw-away"), null, { timeout: HANG }).catch(timedOut);
+        const then = await look();
+        check(`the plugin page on ${what} opens on its preview${still ? " in its own place" : slim ? " on a building over the words" : " turned beside the words"}, and scrolled to it is flat with its sound button in the row under it`,
+          (still ? !first.turned && !first.building && first.words < 250 : first.turned && (slim ? first.over && first.building : first.beside && !first.building)) && first.wide && !then.turned && then.inRow && then.under, JSON.stringify({ first, then }));
+        await open.close();
+      }
+
       {
         // The plugin page's opening: the app itself in a frame, playing a piece to be looked at (showcase.js, site.js
         // mountShowcase). Silent, with no press; nothing a person does to it reaches it; nothing of it is kept; the
@@ -5809,6 +5833,9 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         const page0 = await show.evaluate(() => ({ sounding: document.body.classList.contains("sounding"), context: !!window.spAudioContext, kept: Object.keys(localStorage).some((k) => (localStorage.getItem(k) ?? "").includes("Coded by Sam Aaron")) }));
         check("the plugin page opens on the app in a frame, playing Code Trap with no press and no sound", !!opened && opened.running && opened.loops === 3 && opened.code === "#Coded by Sam Aaro" && opened.silent && opened.pane === "insight" && opened.view === "processes", JSON.stringify(opened));
         check("the page around a showcase is untouched by it: not sounding, no audio context of its own, nothing of the piece in the visitor's storage", !page0.sounding && !page0.context && !page0.kept, JSON.stringify(page0));
+        // At the page's top it is turned (live-wall.js): scrolled to, so it is flat, for what is measured and clicked below
+        await show.evaluate(() => document.querySelector("#plugin .showcase-row").scrollIntoView({ block: "end", behavior: "instant" }));
+        await show.waitForFunction(() => !document.querySelector("#plugin .showcase.lw-away"), null, { timeout: HANG }).catch(timedOut);
         // The frame fills its box, its window scaled to the box's width (site.js mountShowcase, --fit): measured there, as
         // Safari 26.6.1 on an iPad worked the scale out wrong in CSS (14 Dec 2026), -5, and showed the box black
         const fits = await show.evaluate(() => {
@@ -5831,7 +5858,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         }
         check("a showcase's view buttons change what its panel shows, each lit while it does, the piece playing on", shown.every(Boolean), shown.join(" "));
         // a person's hands on the frame: a click where its Stop is, a click in its code, typing. (The frame takes no
-        // pointer as the page has it, and its sound button covers it: both are put aside here to reach it at all.)
+        // pointer as the page has it: that is put aside here to reach it at all.)
         // Read after SOUNDS more sounds from the piece once the hands are done: what the hands did, had it reached the
         // app, would have been done by then (a Stop, a stopped run; typing, in the code), and the piece is still playing.
         await show.evaluate(() => { document.querySelector(".showcase iframe").style.pointerEvents = "auto"; document.querySelector(".showcase-sound").style.display = "none"; });
@@ -5865,24 +5892,27 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         // A silent showcase has no engine and no audio context (showcase.js silentEngine): only its runtime runs, on the
         // page's clock. Checked on a page of its own, on Playwright's clock from before it opens (its frame too: the
         // clock is the context's). Every AudioContext and OfflineAudioContext made in any frame is counted from before
-        // the frame's own script runs. Once the piece is running the clock is stepped 2048 ms: the session's clock must
+        // the frame's own script runs. One is allowed: an offline one a single sample long, which renders nothing and is
+        // there to decode the recording its scope shows (showcase.js heardScope). Once the piece is running the clock is stepped 2048 ms: the session's clock must
         // have moved by exactly what the frame's performance.now did, and the piece must have made more sounds.
         {
           const quiet = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
           quiet.setDefaultTimeout(HANG);
           await quiet.addInitScript(() => {
+            if ("spContextsMade" in window) return;   // WebKit runs this in a frame's blank page and again in its own, one window for both: counted once
             window.spContextsMade = 0;
+            window.spDecodersMade = 0;
             for (const name of ["AudioContext", "webkitAudioContext", "OfflineAudioContext"]) {
               const Real = window[name];
               if (typeof Real !== "function") continue;
-              window[name] = function (...args) { window.spContextsMade++; return new Real(...args); };
+              window[name] = function (...args) { if (name === "OfflineAudioContext" && args[1] === 1) window.spDecodersMade++; else window.spContextsMade++; return new Real(...args); };
               window[name].prototype = Real.prototype;
             }
           });
           await onClock(quiet);
           const at = () => quiet.evaluate(() => {
             document.querySelector(".showcase")?.scrollIntoView({ block: "center", behavior: "instant" });
-            try { const w = document.querySelector(".showcase iframe")?.contentWindow, s = w?.sonicPi?.session; return s ? { clock: s.clockNow(), perf: w.performance.now(), sent: s.bridge.sent, made: w.spContextsMade + window.spContextsMade, context: !!w.spAudioContext } : null; } catch { return null; }
+            try { const w = document.querySelector(".showcase iframe")?.contentWindow, s = w?.sonicPi?.session; return s ? { clock: s.clockNow(), perf: w.performance.now(), sent: s.bridge.sent, made: w.spContextsMade + window.spContextsMade, decoders: w.spDecodersMade + window.spDecodersMade, context: !!w.spAudioContext } : null; } catch { return null; }
           }).catch(() => null);
           const begun = await openStepped(quiet, "plugin.html", () => { try { return document.querySelector(".showcase iframe")?.contentWindow?.sonicPi?.session?.bridge.sent > 0; } catch { return false; } });
           const from = begun ? await at() : null;
@@ -5890,15 +5920,16 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           const moved = from && await stepUntil(quiet, `(() => { try { return document.querySelector(".showcase iframe").contentWindow.sonicPi.session.bridge.sent > ${from.sent}; } catch { return false; } })()`);
           const to = moved ? await at() : null;
           const kept = to ? Math.abs((to.clock - from.clock) * 1000 - (to.perf - from.perf)) : null;
-          check("a silent showcase makes no audio context, and its piece plays on at the page's clock", !!to && to.made === 0 && !to.context && to.perf - from.perf >= 2048 && kept < 0.01 && to.sent > from.sent,
-            !begun ? "did not start" : !to ? "no more sounds after 2048 ms of the clock" : JSON.stringify({ contextsMade: to.made, context: to.context, clockMs: to.perf - from.perf, sessionClockOutByMs: kept, sounds: to.sent - from.sent }));
+          check("a silent showcase makes no audio context but the one that decodes its scope's recording, and its piece plays on at the page's clock", !!to && to.made === 0 && to.decoders <= 1 && !to.context && to.perf - from.perf >= 2048 && kept < 0.01 && to.sent > from.sent,
+            !begun ? "did not start" : !to ? "no more sounds after 2048 ms of the clock" : JSON.stringify({ contextsMade: to.made, decoders: to.decoders, context: to.context, clockMs: to.perf - from.perf, sessionClockOutByMs: kept, sounds: to.sent - from.sent }));
           await quiet.close();
         }
 
         // A page with a showcase, loaded again and again in quick succession, goes on starting it: five loads, each as
         // soon as the one before has its showcase running (or has refused to start it), as many as a visitor might.
         // Until 9 Dec 2026 a silent showcase rendered its engine into an offline audio context, and WebKit kept about
-        // 130 MB of that for every load, out of memory at the 42nd. It now makes no audio context at all. The memory
+        // 130 MB of that for every load, out of memory at the 42nd. It now renders nothing: its one offline
+        // context decodes 8 seconds of sound, about 3 MB, which WebKit does not go on adding up. The memory
         // of the browser's web content processes after each load is still in the report. The loads used to come
         // 700 ms apart, mid-boot on a slow machine and after it on a fast one; each is now a whole start.
         const again = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });

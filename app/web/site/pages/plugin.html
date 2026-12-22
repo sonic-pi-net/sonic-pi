@@ -9,14 +9,16 @@
         <!-- the plugin, running: the app itself in a frame, playing a piece with no sound until it is asked for
              (site.js mountShowcase, showcase.js). It is looked at, not used: the buttons here are its controls. -->
         <figure class="showcase-fig">
-          <div class="showcase" data-view="processes" data-plugin="VST" data-title="Sonic Pi running Code Trap by Sam Aaron: its code, scopes, log and the tree of everything playing">
+          <div class="showcase" data-view="processes" data-heard="site/media/plugin/codetrap.m4a" data-plugin="VST" data-title="Sonic Pi running Code Trap by Sam Aaron: its code, scopes, log and the tree of everything playing">
             {{showcase codetrap}}
-            <button type="button" class="showcase-sound" aria-pressed="false"><span data-off="Sound on" data-on="Sound off">Sound on</span></button>
           </div>
-          <div class="showcase-views seg" role="group" aria-label="What the preview shows">
-            <button type="button" class="active" data-view="processes" title="Switch to the node tree of running threads, FX and synths" aria-pressed="true">Processes</button>
-            <button type="button" data-view="timeline" title="Switch to events on a timeline" aria-pressed="false">Timeline</button>
-            <button type="button" data-view="roll" title="Switch to notes on a piano roll" aria-pressed="false">Piano roll</button>
+          <div class="showcase-row">
+            <div class="showcase-views seg" role="group" aria-label="What the preview shows">
+              <button type="button" class="active" data-view="processes" title="Switch to the node tree of running threads, FX and synths" aria-pressed="true">Processes</button>
+              <button type="button" data-view="timeline" title="Switch to events on a timeline" aria-pressed="false">Timeline</button>
+              <button type="button" data-view="roll" title="Switch to notes on a piano roll" aria-pressed="false">Piano roll</button>
+            </div>
+            <button type="button" class="showcase-sound" aria-pressed="false"><span data-off="Sound on" data-on="Sound off">Sound on</span></button>
           </div>
           <figcaption>Sonic Pi running Code Trap by Sam Aaron. Try the different views, and click the preview to toggle the sound.</figcaption>
         </figure>

@@ -81,6 +81,27 @@ export function silentEngine({ now = () => performance.timeOrigin + performance.
   };
 }
 
+/**
+ * What a silent showcase's scope shows: a recording of the piece as the app plays it, one time round, read where the
+ * piece has got to. Nothing sounds: the recording is decoded and looked at. It is read as an engine's scope is
+ * (getDeviceScope), and gives nothing until it has come and the piece has begun (begin, given how long ago it did).
+ */
+export function heardScope(url, { now = () => performance.now() } = {}) {
+  let sound = null, began = null;
+  fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((b) => new OfflineAudioContext(2, 1, 48000).decodeAudioData(b))
+    .then((b) => { sound = [b.getChannelData(0), b.getChannelData(b.numberOfChannels > 1 ? 1 : 0)]; }).catch((e) => console.warn("showcase: no scope", e));
+  return {
+    audioContext: null,
+    begin(at = now()) { began ??= at; },
+    getDeviceScope(_, frames) {
+      if (!sound || began === null || now() < began) return null;
+      const [l, r] = sound, n = l.length, played = Math.floor((now() - began) * 48), end = played % n, interleaved = new Float32Array(frames * 2);
+      for (let i = 0; i < frames; i++) { const k = (end - frames + i + n) % n; interleaved[2 * i] = l[k]; interleaved[2 * i + 1] = r[k]; }
+      return { channels: 2, frames, interleaved, writePosition: played };
+    },
+  };
+}
+
 const HANDS = ["pointerdown", "pointerup", "pointermove", "pointerover", "mousedown", "mouseup", "mousemove", "mouseover", "click", "dblclick", "contextmenu", "wheel", "keydown", "keyup", "keypress", "beforeinput", "paste", "cut", "drop", "dragstart"];
 /** Whatever a person does to `target` is stopped before the app hears it. What a script does (the app pressing its own Run) is not. */
 export function quietInput(target) {
@@ -128,7 +149,7 @@ export function begin(win) {
     win.localStorage.setItem(key, text);
     for (const fn of followers) fn(key, text);
   };
-  return { code: asked.code, view: asked.view in VIEWS ? asked.view : "processes", loud: !!loud, flat, line: Number.isInteger(asked.line) && asked.line > 1 ? asked.line : 1, plugin: FORMATS.includes(asked.plugin) ? asked.plugin : "",
+  return { code: asked.code, view: asked.view in VIEWS ? asked.view : "processes", heard: loud ? "" : String(asked.heard || ""), loud: !!loud, flat, line: Number.isInteger(asked.line) && asked.line > 1 ? asked.line : 1, plugin: FORMATS.includes(asked.plugin) ? asked.plugin : "",
     keep, kept: (fn) => void followers.add(fn) };
 }
 

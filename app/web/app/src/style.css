@@ -1653,6 +1653,7 @@ body.showcased #statusbar { display: none; }   /* the app framed as a picture (s
 /* Nobody scrolls the picture by hand, so nothing in it is a scroller: Safari on a phone keeps each one as a layer of its
  * own, drawn well past what shows, again at every size it is pinched to. The code's was over half the picture's memory.
  * Following the playing line moves it as before. The code and the panel are in shadow roots, which a property reaches. */
+body.showcased :is(#log, #cues, .pane-body, .logs-body, .ic-body, .ic-tabs, .seg) { overflow: hidden !important; }
 body.showcased { --hand-scroll: hidden; height: var(--shown, var(--app-height, 100dvh)); }   /* --shown: where the frame goes on below what shows of it (showcase.js fillShown) */
 /* A showcase on a touch screen is drawn in one layer (showcase.js drawFlat says why): nothing in it asks for one of its
  * own, and what fades does so by --flat-opacity. Nothing sticks either, as nothing scrolls. */
@@ -1661,7 +1662,9 @@ body.showcased { --hand-scroll: hidden; height: var(--shown, var(--app-height, 1
 :host([data-page~="flat"]) *, :host([data-page~="flat"]) *::before, :host([data-page~="flat"]) *::after { will-change: auto !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 :host([data-page~="flat"]) :is(.sp-flash-wash, .sp-flash-ring, .sp-look, .sp-kick-shape) { opacity: var(--flat-opacity) !important; }
 body.flat #site-nav, :host([data-page~="flat"]) :is(.cm-gutters, th) { position: relative !important; }
-@media (max-width: 760px) { body.showcased #editor-foot { display: none; } body.showcased #main { --drawer-size: 220px; } body.showcased { --ptree-right: 56px; } }   /* on a phone, its room is the code's: no row of buffers, and the panel lower; and the process tree ends short of the sound button, over the picture's bottom right corner (site.css .showcase-sound) */
+@media (max-width: 420px) { body.showcased { --editor-font-size: 10px; } }   /* framed as small as it is seen (site.css): the code small with it, so its lines fit */
+@media (max-width: 760px) { body.showcased #editor-foot { display: none; } body.showcased #main { --drawer-size: 220px; } }   /* on a phone, its room is the code's: no row of buffers, and the panel lower */
+@media (max-width: 420px) { body.showcased #main { --drawer-size: 176px; } body.showcased .ptree-labels { display: none; } body.showcased .ptree-head { top: 0; padding: 3px 8px; } }   /* and framed that small, more of it the code's: the panel as low as its counts allow */
 #statusbar {
   flex-shrink: 0;
   display: flex;

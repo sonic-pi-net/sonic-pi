@@ -53,12 +53,14 @@
           <figure class="showcase-fig">
             <div class="showcase" data-view="timeline" data-lazy data-line="15" data-title="Sonic Pi running Blockgame by DJ_Dave: its code, scopes, log and its loops on a timeline">
               {{showcase blockgame}}
-              <button type="button" class="showcase-sound" aria-pressed="false"><span data-off="Sound on" data-on="Sound off">Sound on</span></button>
             </div>
-            <div class="showcase-views seg" role="group" aria-label="What the preview shows">
-              <button type="button" class="active" data-view="timeline" title="Switch to events on a timeline" aria-pressed="true">Timeline</button>
-              <button type="button" data-view="processes" title="Switch to the node tree of running threads, FX and synths" aria-pressed="false">Processes</button>
-              <button type="button" data-view="roll" title="Switch to notes on a piano roll" aria-pressed="false">Piano roll</button>
+            <div class="showcase-row">
+              <div class="showcase-views seg" role="group" aria-label="What the preview shows">
+                <button type="button" class="active" data-view="timeline" title="Switch to events on a timeline" aria-pressed="true">Timeline</button>
+                <button type="button" data-view="processes" title="Switch to the node tree of running threads, FX and synths" aria-pressed="false">Processes</button>
+                <button type="button" data-view="roll" title="Switch to notes on a piano roll" aria-pressed="false">Piano roll</button>
+              </div>
+              <button type="button" class="showcase-sound" aria-pressed="false"><span data-off="Sound on" data-on="Sound off">Sound on</span></button>
             </div>
             <figcaption>Sonic Pi running Blockgame by <a href="https://djdave.xyz" target="_blank" rel="noopener">DJ_Dave</a>. Try the different views, and click the preview to turn its sound on and off.</figcaption>
           </figure>

@@ -15,6 +15,7 @@
 import { tr } from "./i18n.js";
 import { mountExamples, mountSnippets, mountMidiKeys, mountWays, mountSeedDial, mountShowcase } from "./site.js";
 import { mountWayCards, mountCodeLane } from "./way-cards.js";
+import { mountLiveWall } from "./live-wall.js";
 import { mountHoloLogo } from "./holo-bar.js";
 import { mountThanksLicence } from "./thanks.js";
 import { mountAgain } from "./again.js";
@@ -209,6 +210,8 @@ export function createInfo(card, hooks) {
     for (const m of page.querySelectorAll(".midi-keys")) p.mounts.push(mountMidiKeys(m, hooks, host, document));
     // the app itself in a frame, playing a piece to be looked at (the plugin page's opening)
     for (const m of page.querySelectorAll(".showcase")) mountShowcase(m, document);
+    // and the plugin page's is its opening picture, turned beside the words or on a building over them
+    if (page.querySelector("#plugin .showcase")) mountLiveWall(page.querySelector(".wrapper.first"));
     // the home page's three ways in, as cards, ticking in time with their code
     for (const m of page.querySelectorAll(".way-cards")) mountWayCards(m);
     // the DAW diagram's Sonic Pi track: its code running the editor's animation, with no sound

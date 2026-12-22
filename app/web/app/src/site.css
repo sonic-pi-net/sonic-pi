@@ -46,7 +46,7 @@
   .site-body .ic-main :where(h1) { font-size: var(--t-title); }   /* the display size would take a phone's screen */
 }
 @media (max-width: 760px) {
-  .site-body .ic-main :where(.dl-go, .showcase-sound span) { font-size: 0; }   /* the mark alone, its words still there for a screen reader: a download's arrow (the row says the rest), the picture's speaker */
+  .site-body .ic-main :where(.dl-go) { font-size: 0; }   /* the mark alone, its words still there for a screen reader: a download's arrow (the row says the rest) */
 }
 /* the voice of a title, wherever it stands (a page's headline, a section's, a poster's): bold, tight, its lines
    balanced, in the text's own colour (the accent marks where you are and what you can press, and a title is neither);
@@ -632,14 +632,25 @@ body.reduce-motion .way-card > :is(.wc-face, .wc-edge) { transition: none; }
    whatever scale fits its box's width: the box's width over the window's, --fit, which site.js measures and sets.
    (Worked out here as tan(atan2(100cqw, the window's width)), Safari 26.6.1 on an iPad read atan2's angle in degrees
    as radians, 14 December 2026: a scale of -5, the frame flipped and out of its box, and the box black.)
-   The whole of it is one button, for its sound; what it does is said when pointed at */
+   The whole of it is one button, for its sound: its edge lights when it is pointed at, and a small speaker, crossed
+   while it is silent, is always there, in the empty corner of the code so nothing playing is under it */
 .showcase-fig { margin: 1.5em 0; }
 .showcase { position: relative; width: 100%; aspect-ratio: 1280 / 800; border: 2px solid currentColor; border-radius: var(--r-m); overflow: hidden; background: var(--Background); }   /* the code's own ground: an iPhone pinched quickly shows it for a moment where it has not drawn the frame yet */
 .showcase iframe { --window: calc(1280px / 0.9); display: block; width: var(--window); max-width: none; height: calc(800px / 0.9); border: 0; pointer-events: none; transform-origin: 0 0; transform: scale(var(--fit, 0)); }   /* nothing drawn until it is measured */
-.showcase-sound { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0 0 1.2em; border: 0; background: none; font: inherit; cursor: pointer; }
-.showcase-sound span { padding: 0.5em 1.1em; border-radius: var(--r-pill); background: var(--HighlightedBackground, #ff1493); color: var(--accentContrastText, #fff); font-weight: 600; opacity: 0; transition: opacity 0.15s; }
-.showcase-sound:hover span, .showcase-sound:focus-visible span, .showcase.sounding .showcase-sound span { opacity: 1; }
-@media (hover: none) { .showcase-sound span { opacity: 1; } }   /* nothing to point with: the label is there */
+.showcase { cursor: pointer; }
+.showcase-row { display: flex; align-items: center; gap: 14px; margin: 0.9em 0 0.6em; }
+.showcase-row .showcase-views { flex: 1 1 auto; min-width: 0; margin: 0; }
+.showcase-sound { position: relative; z-index: 2; flex: none; width: 60px; height: 42px; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }   /* in the row of what the preview does, not on the picture, where it was taken for one of the app's own */
+.showcase { outline: 3px solid transparent; outline-offset: -2px; transition: outline-color 0.15s; }
+@media (hover: hover) { .showcase:hover { outline-color: var(--HighlightedBackground); } }
+.showcase-fig:has(.showcase-sound:is(:focus-visible, :hover)) .showcase { outline-color: var(--HighlightedBackground); }
+.showcase-sound:focus-visible { outline: 2px solid var(--HighlightedBackground); outline-offset: 3px; }
+.showcase-sound span { position: absolute; inset: 0; box-sizing: border-box; padding: 0; font-size: 0; line-height: 0;
+  border: var(--w) solid var(--e); background-color: var(--PaneBackground); color: var(--HighlightedBackground, #ff1493); }   /* a chip as the formats' are, filled while it sounds, as a chosen tab is; its words still there for a screen reader */
+.showcase-sound span::before { content: ""; position: absolute; inset: 6% 12%; background: currentColor;   /* placed, not laid out: the same middle in every browser */
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linejoin='miter'%3E%3Cmask id='m'%3E%3Cpath d='M0 0h24v24h-24z' fill='white' stroke='none'/%3E%3Cpath d='M1 1l22 22' stroke='black' stroke-width='5.5'/%3E%3C/mask%3E%3Cg mask='url(%23m)'%3E%3Cpath d='M3 9h4l5 -5v16l-5 -5h-4z'/%3E%3Cpath d='M15.5 8.5l2.5 3.5l-2.5 3.5M18.5 5l4 7l-4 7'/%3E%3C/g%3E%3Cpath d='M2.5 2.5l19 19'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linejoin='miter'%3E%3Cmask id='m'%3E%3Cpath d='M0 0h24v24h-24z' fill='white' stroke='none'/%3E%3Cpath d='M1 1l22 22' stroke='black' stroke-width='5.5'/%3E%3C/mask%3E%3Cg mask='url(%23m)'%3E%3Cpath d='M3 9h4l5 -5v16l-5 -5h-4z'/%3E%3Cpath d='M15.5 8.5l2.5 3.5l-2.5 3.5M18.5 5l4 7l-4 7'/%3E%3C/g%3E%3Cpath d='M2.5 2.5l19 19'/%3E%3C/svg%3E") center / contain no-repeat; }
+.showcase-sound[aria-pressed="true"] span { background-color: var(--HighlightedBackground, #ff1493); color: var(--accentContrastText, #fff); }
+.showcase-sound[aria-pressed="true"] span::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linejoin='miter'%3E%3Cg%3E%3Cpath d='M3 9h4l5 -5v16l-5 -5h-4z'/%3E%3Cpath d='M15.5 8.5l2.5 3.5l-2.5 3.5M18.5 5l4 7l-4 7'/%3E%3C/g%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linejoin='miter'%3E%3Cg%3E%3Cpath d='M3 9h4l5 -5v16l-5 -5h-4z'/%3E%3Cpath d='M15.5 8.5l2.5 3.5l-2.5 3.5M18.5 5l4 7l-4 7'/%3E%3C/g%3E%3C/svg%3E"); }
 .showcase-views { display: flex; flex-wrap: wrap; justify-content: var(--align); gap: 0.5em; margin: 0.9em 0 0.6em; }
 .showcase-fig figcaption { opacity: 0.8; text-wrap: balance; }
 /* a phone: the frame is a phone's window, so the app in it is as a phone has it, near its own size: a desktop's was a
@@ -648,16 +659,13 @@ body.reduce-motion .way-card > :is(.wc-face, .wc-edge) { transition: none; }
    The frame goes on below the app (--app: how tall the app in it is, showcase.js fillShown), out of sight. An iPhone's
    Safari draws what is under 1280px a side whole, and pinched, whole again at each size on the way, until the page was
    over its 2 GB and was ended; what is taller is in tiles, which it uses again. 1600: over that at the 0.8 a page
-   pinched small springs back from. The button is its mark alone, for the same reason (site.js takes a tap anywhere) */
+   pinched small springs back from. */
 @media (max-width: 560px) {
   .showcase { aspect-ratio: 430 / 620; cursor: pointer; }
   .showcase iframe { --window: calc(430px / 0.8); --app: calc(623px / 0.8); height: 1600px; }   /* seen at 80% */
-  .showcase .showcase-sound { inset: auto 0 0 auto; }
 }
 /* a phone: a row of chips stays one row. The preview's five fit it, at the small chip's size and sharing its width;
-   a card's choices that do not fit are reached by swiping the row along. The preview's label is a speaker in its
-   corner (crossed while silent), in the colours of a wide screen's label: the accent, its mark in the accent's text
-   colour, solid, as the picture under it is dark in one place and light in another: its words are still its name */
+   a card's choices that do not fit are reached by swiping the row along. */
 @media (max-width: 760px) {
   .sp-ways-row, .showcase-views { flex-wrap: nowrap; }
   .sp-ways-row { justify-content: safe center; overflow-x: auto; scrollbar-width: none; }
@@ -665,10 +673,62 @@ body.reduce-motion .way-card > :is(.wc-face, .wc-edge) { transition: none; }
   .sp-ways-row button { flex: none; padding: 3px 10px; }
   .showcase-views { gap: 4px; }
   .showcase-views button { flex: 1 1 auto; min-width: 0; padding: 3px 4px; }
-  .showcase-sound { justify-content: flex-end; padding: 0 4px 4px; }
-  .showcase-sound span { position: relative; box-sizing: border-box; width: 28px; height: 28px; padding: 0; line-height: 0;
-    background: var(--HighlightedBackground, #ff1493); color: var(--accentContrastText, #fff); box-shadow: 0 1px 4px rgb(0 0 0 / 0.5); }
-  .showcase-sound span::before { content: ""; position: absolute; inset: 4.5px; background: currentColor;   /* placed, not laid out: the same middle in every browser */
-    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='butt' stroke-linejoin='miter' stroke-miterlimit='2'%3E%3Cpath d='M3 9h4l5 -5v16l-5 -5h-4z'/%3E%3Cpath d='M16 10l4 4m0 -4l-4 4'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='butt' stroke-linejoin='miter' stroke-miterlimit='2'%3E%3Cpath d='M3 9h4l5 -5v16l-5 -5h-4z'/%3E%3Cpath d='M16 10l4 4m0 -4l-4 4'/%3E%3C/svg%3E") center / contain no-repeat; }
-  .showcase.sounding .showcase-sound span::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='butt' stroke-linejoin='miter' stroke-miterlimit='2'%3E%3Cpath d='M3 9h4l5 -5v16l-5 -5h-4z'/%3E%3Cpath d='M15 8l3 4l-3 4M18.5 5l4 7l-4 7'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='butt' stroke-linejoin='miter' stroke-miterlimit='2'%3E%3Cpath d='M3 9h4l5 -5v16l-5 -5h-4z'/%3E%3Cpath d='M15 8l3 4l-3 4M18.5 5l4 7l-4 7'/%3E%3C/svg%3E"); }
+}
+
+/* The home page and the plugin page: their first part one ground with the page, big words in it, then room between the
+   sections and no ruled bands; the ways in as dark glass in a dark theme, lit from the foot, an edge only when pointed at */
+.ic-page:is([data-tab="about"], [data-tab="plugin"]) .wrapper.first { position: relative; isolation: isolate; }
+.ic-page:is([data-tab="about"], [data-tab="plugin"]) .ic-main > .wrapper { overflow-x: clip; }   /* what is wider than a narrow window is cut at the page's sides, so the page does not scroll sideways */
+.ic-page:is([data-tab="about"], [data-tab="plugin"]) .ic-main > .wrapper.style1.first { padding-top: 0 !important; background: var(--PaneBackground) !important; }
+.ic-page:is([data-tab="about"], [data-tab="plugin"]) .ic-main > .wrapper:not(.first) { border-top: 0; padding: 92px 0; background: var(--PaneBackground); }
+.ic-page:is([data-tab="about"], [data-tab="plugin"]) .ic-main > .wrapper:not(.first) .sec-title { font-size: clamp(32px, 3.6vw, 52px); line-height: 1.04; }
+.ic-page:is([data-tab="about"], [data-tab="plugin"]) .wrapper.first .container:not(#intro, #plugin) .sec-title { font-size: clamp(32px, 3.6vw, 52px); }
+.ic-page:is([data-tab="about"], [data-tab="plugin"]) .ic-main .qs-card { box-shadow: none !important; }
+.ic-page:is([data-tab="about"], [data-tab="plugin"]) .showcase-fig { position: relative; isolation: isolate; }
+.ic-page:is([data-tab="about"], [data-tab="plugin"]) :is(#intro, #plugin) header { display: flex; flex-direction: column; justify-content: center; }
+.ic-page:is([data-tab="about"], [data-tab="plugin"]) :is(#intro, #plugin) h1 br { display: none; }
+.ic-page:is([data-tab="about"], [data-tab="plugin"]) :is(#intro, #plugin) header p { max-width: 27em; }
+.ic-page:is([data-tab="about"], [data-tab="plugin"]) :is(#intro, #plugin) header p > span { display: inline; }
+.ic-page[data-tab="about"] #intro.container { max-width: min(100% - 2.5em, 1240px); }
+.ic-page[data-tab="about"] .ic-main > .wrapper.first #intro header { max-width: 760px; padding: 28px 0; }
+.ic-page[data-tab="about"] #intro header h1 { font-size: clamp(40px, 3.7vw, 54px); line-height: 1.06; margin: 0 0 10px; }
+.ic-page[data-tab="about"] #intro header p { margin: 0; }
+.ic-page[data-tab="about"] .way-cards { max-width: none; margin-top: 0; }
+html:not([data-ground="light"]) .ic-page[data-tab="about"] .way-card { color: #fff; }
+html:not([data-ground="light"]) .ic-page[data-tab="about"] .way-card .wc-face { background: radial-gradient(120% 90% at 18% 108%, color-mix(in srgb, var(--c) 46%, transparent), transparent 70%), linear-gradient(rgba(22, 22, 22, 0.80), rgba(10, 10, 10, 0.90)); backdrop-filter: blur(14px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14); transition: background-color 0.2s, transform 0.12s ease-out; }
+html:not([data-ground="light"]) .ic-page[data-tab="about"] .way-card .wc-edge { opacity: 0; transition: opacity 0.15s, transform 0.12s ease-out; }
+html:not([data-ground="light"]) .ic-page[data-tab="about"] .way-card:is(:hover, :focus-visible) .wc-edge { opacity: 1; }
+/* the first part's words, white as the cards' are */
+html:not([data-ground="light"]) .ic-page[data-tab="about"] #intro header :is(h1, p), html:not([data-ground="light"]) .ic-page[data-tab="about"] .wrapper.first .container:not(#intro) :is(.sec-title, header p) { color: #fff; }
+html:not([data-ground="light"]) .ic-page[data-tab="about"] .wrapper.first .container :is(h2, h3, p, li, strong, span, dt, dd, figcaption):not(h1 *, .sp-card *, .showcase *, .way-card *, .button *, button *, .title-name, header p strong, .plugin-formats *) { color: rgba(255, 255, 255, 0.88); }
+.ic-page[data-tab="plugin"] .ic-main #plugin.container.small { width: auto; max-width: min(100% - 2.5em, 1240px); }
+.ic-page[data-tab="plugin"] .ic-main #plugin header { max-width: 560px; padding-top: 44px; }
+.ic-page[data-tab="plugin"] #plugin header h1 { font-size: clamp(36px, 4.3vw, 62px); line-height: 1; }
+.ic-page[data-tab="plugin"] #plugin header h1 .title-name { display: block; }
+.ic-page[data-tab="plugin"] #plugin .showcase-fig { max-width: 1080px; margin: 40px auto 1.5em; }
+.ic-page[data-tab="plugin"] #plugin .plugin-roles { max-width: 1000px; margin-inline: auto; }
+/* The plugin page's opening picture is its running preview (live-wall.js): turned, beside the words, and flat in its own
+   place once scrolled to. .lw-flat: there from the start, with Reduce animations; without a script there is no preview */
+html.js #plugin:not(.lw-flat) header { min-height: clamp(560px, 45vw, 900px); }
+.lw-lamps { position: absolute; z-index: 3; left: 0; top: 0; width: 100%; pointer-events: none; }
+:is(.lw-lamps, .lw-street)[hidden] { display: none; }
+#plugin .showcase { transform-origin: 0 0; }
+#plugin .showcase.lw-away { will-change: transform; border-color: color-mix(in srgb, var(--Foreground) 34%, var(--Background)); -webkit-box-reflect: below 0 linear-gradient(transparent 72%, rgba(0, 0, 0, calc(0.22 * var(--away)))); }
+.lw-bloom { position: absolute; inset: 0; pointer-events: none; opacity: calc(0.22 * var(--away, 0)); -webkit-backdrop-filter: blur(10px) brightness(4) saturate(1.4); backdrop-filter: blur(10px) brightness(4) saturate(1.4); }
+html[data-ground="light"] .lw-bloom, .showcase:not(.lw-away) .lw-bloom { display: none; }
+/* a narrow window with the two side by side: the headline in more lines, so the preview has room */
+@media (min-width: 901px) and (max-width: 1050px) { html.js #plugin:not(.lw-flat) header > :not(p) { max-width: 43vw; } }
+/* Where there is no room beside the words it starts over them, the screen on a tower (live-tower.js), and as the page is
+   scrolled goes down behind them and comes out under them, flat, in its own place. In a dark theme the street's light
+   shows through its black, as fog in front of it would */
+.lw-street { position: absolute; z-index: -1; left: 0; width: 100%; aspect-ratio: 35 / 48; background: 0 0 / 100% 100% no-repeat; pointer-events: none; }
+@media (max-width: 900px) {
+  html.js #plugin:not(.lw-flat) { display: flow-root; }   /* holds the room over the words, which would push the whole of it down the page */
+  html.js #plugin:not(.lw-flat) .showcase { position: relative; z-index: 0; width: 100%; max-width: 560px; margin-inline: auto; aspect-ratio: 9 / 16; will-change: auto; -webkit-box-reflect: unset; }
+  html.js #plugin:not(.lw-flat) .showcase iframe { --window: 390px; --app: 693.333px; position: absolute; left: 0; top: 0; height: 693.333px; }   /* as near as can be the size it is seen: tilted, an iPhone's Safari draws it at this size and not at the one shown, again at every step of a pinch, and a window of 900 took 2.8 GB of the 2.1 it allows a page */
+  html.js #plugin:not(.lw-flat) .showcase.lw-lit { mix-blend-mode: screen; border-color: transparent; border-radius: 0; }
+  html.js #plugin:not(.lw-flat) .lw-bloom { display: none; }
+  html.js .ic-main .wrapper.first #plugin.container.small:not(.lw-flat) header { position: relative; z-index: 1; min-height: 0; max-width: 620px; margin-top: calc(83.6vw + 26px); padding: 0 0 26px; }   /* under the foot of the screen (live-tower.js SCREEN), said here and not by the script, whose measuring must not change what it measures */
+  html.js #plugin:not(.lw-flat) header::before { content: ""; position: absolute; z-index: -1; inset: -26px -100vw 0; background: linear-gradient(transparent, var(--PaneBackground) 34px); opacity: var(--cover, 0); }   /* what it goes behind */
+  html.js[data-ground="light"] #plugin:not(.lw-flat) .showcase.lw-lit { filter: brightness(calc(1 - 0.15 * var(--away))) contrast(calc(1 + 0.4286 * var(--away))); background: var(--PaneBackground); mix-blend-mode: multiply; }   /* white stays white, and what is thin and grey on it is darker */
 }

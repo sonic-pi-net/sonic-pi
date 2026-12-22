@@ -239,7 +239,7 @@ export function mountMidiKeys(host, hooks, scroller, root = document) {
 
 /**
  * A showcase: the app in a frame, playing a piece to be looked at (showcase.js has the frame's side). The host holds
- * the piece (<script type="application/json" class="showcase-code">: { code }) and a button, .showcase-sound, over
+ * the piece (<script type="application/json" class="showcase-code">: { code }) and a button, .showcase-sound, under
  * the frame; beside the host, in its figure, buttons with data-view say what the frame's panel shows.
  * Silent as it opens. The button starts the piece again out loud, and again silently: a browser lets sound start
  * only in a press, so the audio context is made here, in the press, and handed to a frame loaded anew. Out loud it
@@ -253,7 +253,7 @@ export function mountShowcase(host, root = document) {
   // the view buttons beside it: not the host, whose own data-view is the view it opens on (counted among them, it was
   // pressed whenever its sound button was, and the view went back to that one)
   const views = [...scope.querySelectorAll("[data-view]")].filter((b) => b !== host);
-  const button = host.querySelector(".showcase-sound"), label = button?.querySelector("span") ?? button;
+  const button = scope.querySelector(".showcase-sound"), label = button?.querySelector("span") ?? button;
   let view = host.dataset.view ?? "processes", audio = null, frame = null;
 
   // out loud, the page is told (main.js): its bar's stop shows, moves with the frame's sound (the frame's engine's
@@ -285,7 +285,7 @@ export function mountShowcase(host, root = document) {
     // the cues); and this page's colours, so the frame opens in them (a change made here afterwards it is told: below)
     const storage = { "sp-log-smaller": "8", "sp-metro-shown": "false" };
     for (const key of [...THEME_KEYS, LANGUAGE_KEY]) { try { const kept = localStorage.getItem(key); if (kept != null) storage[key] = kept; } catch {} }   // and the language chosen: the showcase is in the page's
-    frame.showcase = { code, view, audio, line: Number(host.dataset.line) || 1, plugin: host.dataset.plugin, storage, follows: THEME_KEYS };
+    frame.showcase = { code, view, audio, line: Number(host.dataset.line) || 1, plugin: host.dataset.plugin, heard: host.dataset.heard ? new URL(host.dataset.heard, document.baseURI).href : "", storage, follows: THEME_KEYS };
     frame.src = host.dataset.src ?? "code.html";
     host.prepend(frame);
     fit();
@@ -331,7 +331,8 @@ export function mountShowcase(host, root = document) {
     }
     paint();
   });
-  host.addEventListener("click", () => sound(!audio));   // the button, or anywhere on the picture: on a phone the button is its mark alone (site.css)
+  host.addEventListener("click", () => sound(!audio));   // anywhere on the picture, or its button, in the row under it
+  if (button && !host.contains(button)) button.addEventListener("click", () => sound(!audio));
   // out loud, it gives way: to the page's own sound (its synth, its cards), and when it is no longer on show
   new MutationObserver(() => { if (audio && root.body.classList.contains("sounding")) sound(false); }).observe(root.body, { attributes: true, attributeFilter: ["class"] });
   setInterval(() => { if (audio && !host.offsetParent) sound(false); }, 500);

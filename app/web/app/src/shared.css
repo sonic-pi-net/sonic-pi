@@ -196,7 +196,7 @@ mark.hit.current { background: var(--FindCurrentMatchBackground, var(--Highlight
   border-radius: 0;
   clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
 }
-:is(#info-about :is(.info-panel, .info-dl a:not(.info-main)), .plugin-formats li, .site-body .button:not(:is(.qs-card, .course-card, #tutorial-content) *):is(.quiet, .thanks-copy), .dl-rows, .dl-chiptag, .dl-go, .os-stats > div, .os-ways a, .plugin-roles li, .support-way),
+:is(#info-about :is(.info-panel, .info-dl a:not(.info-main)), .plugin-formats li, .site-body .button:not(:is(.qs-card, .course-card, #tutorial-content) *):is(.quiet, .thanks-copy), .dl-rows, .dl-chiptag, .dl-go, .os-stats > div, .os-ways a, .plugin-roles li, .support-way, .showcase-sound span),
 #learn-content .tut-chapter,
 :is(.plugin-shot, .highlights a, #learn-content .course-card)::after,
 #learn-content .yt-lite:not(.course-card *):focus-visible::after {
@@ -222,7 +222,7 @@ mark.hit.current { background: var(--FindCurrentMatchBackground, var(--Highlight
 .dl-chiptag { --cut: 6px; --e: var(--WindowBorder); --w: 1.5px; }
 :is(.dl-go, .os-ways a) { --cut: 7px; --e: var(--HighlightedBackground); --w: 1.5px; }
 .plugin-shot { --cut: 14px; --e: currentColor; --w: 2px; }
-.showcase-sound span { --cut: 7px; }
+.showcase-sound span { --cut: 10px; --e: var(--HighlightedBackground, #ff1493); --w: 2px; }
 .plugin-supersonic { --cut: 12px; }
 /* the Learn page (its .way-cards are cut as the home page's are, site.css): an edge follows a hover there, by its own rules */
 .tut-chapter { --cut: 10px; --e: var(--WindowBorder); --w: 2px; }

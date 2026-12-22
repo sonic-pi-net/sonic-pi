@@ -1141,10 +1141,9 @@ iframe {
 /* Buy, always in reach on a long page. On a wide window it is the side list's Buy entry, set apart at the foot of
    the list as a small outlined button, filled while its section is the current one. */
 .ic-side:has(.docs-item[data-key="buy"]) .docs-list { display: flex; flex-direction: column; }
-.ic-side .docs-item[data-key="buy"] { order: 1; align-self: flex-start; width: auto; margin: 1.2em 0 0 12px; padding: 0.5em 1.1em; border: 2px solid var(--HighlightedBackground); border-radius: var(--r-s); color: var(--HighlightedBackground); font-weight: 700; }
-.ic-side .docs-item[data-key="buy"]:is(.active, [aria-current]) { border-color: transparent; color: var(--accentContrastText, #fff); }
-@media (max-width: 760px) {
-  .ic-side .docs-item[data-key="buy"] { order: 0; align-self: auto; margin: 0; padding: revert-layer; border: none; color: inherit; font-weight: inherit; }
+@media (min-width: 761px) {
+  .ic-side .docs-item[data-key="buy"] { order: 1; align-self: flex-start; width: auto; margin: 1.2em 0 0 12px; padding: 0.5em 1.1em; border: 2px solid var(--HighlightedBackground); border-radius: var(--r-s); color: var(--HighlightedBackground); font-weight: 700; }
+  .ic-side .docs-item[data-key="buy"]:is(.active, [aria-current]) { border-color: transparent; color: var(--accentContrastText, #fff); }
 }
 /* the latest release, beside the format chips: the site's blue, so it is not read as a third format */
 .plugin-formats li.plugin-release { --e: var(--second); border-color: var(--second); }

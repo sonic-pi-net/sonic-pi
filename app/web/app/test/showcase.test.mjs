@@ -3,7 +3,7 @@
 // frame on the plugin page, is in scripts/browser-check.mjs.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { request, memoryStorage, silentEngine, quietInput, VIEWS, begin, dressAsPlugin } from "../src/showcase.js";
+import { request, memoryStorage, silentEngine, heardScope, quietInput, VIEWS, begin, dressAsPlugin } from "../src/showcase.js";
 
 test("a page not framed for a showcase is not one", () => {
   assert.equal(request({ frameElement: null }), null, "the app opened as itself");
@@ -50,6 +50,31 @@ test("the stand-in engine loads at once, takes whatever is sent, and reports no 
   assert.deepEqual(engine.getMetrics(), {});
   assert.equal(engine.reportsNodes, false);
   assert.equal(engine.audioContext, null);
+});
+
+test("a silent showcase's scope reads the recording where the piece has got to, round and round, once it has begun", async () => {
+  const kept = { fetch: globalThis.fetch, OfflineAudioContext: globalThis.OfflineAudioContext };
+  const left = Float32Array.from({ length: 96 }, (_, i) => i), right = left.map((v) => -v);   // 2 ms of sound
+  let decoded;
+  const ready = new Promise((ok) => { decoded = ok; });
+  globalThis.fetch = async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) });
+  globalThis.OfflineAudioContext = class { async decodeAudioData() { queueMicrotask(() => queueMicrotask(decoded)); return { numberOfChannels: 2, getChannelData: (c) => (c ? right : left) }; } };
+  try {
+    let ms = 1000;
+    const scope = heardScope("piece.m4a", { now: () => ms });
+    await ready;
+    await new Promise((ok) => setImmediate(ok));
+    assert.equal(scope.getDeviceScope(0, 4), null, "not begun");
+    scope.begin(1001);
+    assert.equal(scope.getDeviceScope(0, 4), null, "begins in a moment");
+    ms = 1002;
+    assert.deepEqual([...scope.getDeviceScope(0, 2).interleaved], [46, -46, 47, -47], "1 ms in: the last frames played");
+    scope.begin(5000);
+    ms = 1003.0;
+    assert.deepEqual([...scope.getDeviceScope(0, 2).interleaved], [94, -94, 95, -95], "its first beginning is the one kept");
+    ms = 1004;
+    assert.deepEqual([...scope.getDeviceScope(0, 2).interleaved], [46, -46, 47, -47], "round again");
+  } finally { Object.assign(globalThis, kept); }
 });
 
 test("a silent showcase makes no audio context; a loud one takes the framing page's", () => {
