@@ -340,7 +340,9 @@ QString ScintillaAPI::ownerForContext(const QStringList& context) const {
     if (!synth.isEmpty())
       return synth.startsWith(':') ? synth : (":" + synth);
   }
-  return QString();
+  // Otherwise the function itself is the owner (e.g. live_loop's delay:).
+  // Functions without their own entry fall back to the global doc.
+  return first;
 }
 
 void ScintillaAPI::setOptOptions(const QString& name, const QStringList& opts) {

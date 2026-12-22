@@ -685,6 +685,25 @@ lang_opt_docs.each do |ak, d|
   docs << "  autocomplete->setDoc(\"#{ak}:\", #{qutf8_doc.call("<p>#{opt_doc_html.call(d)}</p>")});\n" unless d.empty?
 end
 
+# The docs above are global per opt name, so a function whose opt shares a name
+# with a synth/FX/sample opt (live_loop's delay: vs :flanger's), or with another
+# function's opt, would show the wrong text. Give those their own entry.
+# Functions that take synth/FX/sample opts keep the existing lookup.
+
+synth_opt_fns = %w[play synth sample with_fx control]
+fn_info.each do |fn, info|
+  opts = info[:opts]
+  next unless opts.is_a?(Hash)
+  next if opts.key?(:your_key) || synth_opt_fns.include?(fn)
+  opts.each do |ak, d|
+    text = d.to_s.strip
+    next if text.empty?
+    shared = opt_summaries.key?(ak) || sample_doc_opts.key?(ak)
+    next if !shared && lang_opt_docs[ak].to_s.strip == text
+    optowner_docs << [fn, ak, "<p>#{opt_doc_html.call(text)}</p>"]
+  end
+end
+
 # Per-sample summary/usage/doc so the completion helper pane lights up for
 # sample rows like it does for synths: group blurb as the pane content, the
 # group name as the row's dimmed summary (the GUI appends duration/format info
