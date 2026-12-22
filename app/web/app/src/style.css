@@ -2932,14 +2932,17 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
 /* The page bar (ui/pagebar.js) under the tabs, while a page shows: over the page's column, from its list's edge (a wide
    screen; main.js --strip-left) or the screen's (a phone), frosted over the page */
 body.info-open #site-strip.on { display: block; position: fixed; top: var(--nav-bottom, var(--nav-h)); left: var(--strip-left, 320px); right: 0; z-index: 95; padding: 0 max(4px, env(safe-area-inset-right)) 0 max(4px, env(safe-area-inset-left)); border-bottom: 1px solid var(--WindowBorder); background: color-mix(in srgb, var(--raisedSurface) 62%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); }
+/* its segments (.pb-line) sit on the border between it and the tabs, edge to edge, and add nothing to its height */
+#site-strip .pb { position: static; padding: 7px 8px; }
+#site-strip .pb-line { position: absolute; z-index: 1; top: -5px; left: 0; right: 0; margin: 0; }
 #info-body, .ic-main { scroll-padding-top: var(--strip-h, 0px); scroll-padding-bottom: 56px; }   /* what the keyboard reaches is scrolled clear of the strip above and the foot below (.ic-foot: WCAG 2.4.11) */
 /* The page bar is in the page from its build (scripts/build-site.mjs), so where it stands and the room under it are
    known before a script has measured them (main.js placeInfo, which then says the same): it sits under the bar at the
-   list's edge (320px), 64px tall with its rule under it. Without a script the bar has
+   list's edge (320px), 50px tall with its rule under it. Without a script the bar has
    nothing to do, and is not shown. */
 html:not(.js) #site-strip { display: none !important; }
 /* the list beside the page (ui/submenu.css) */
-html.js:where(:not(.list-folded)) body.info-open:has(#site-strip.on) { --strip-h: 65px; }
+html.js:where(:not(.list-folded)) body.info-open:has(#site-strip.on) { --strip-h: 51px; }
 :where(html:not(.list-folded)) #site-strip .pb-jump { display: none; }   /* the list is open beside it: the middle shows where in it you are */
 /* the list folded: the one contents list drops from under the bar, floating over the page's top as frosted glass, and
    the page scrolls on under it */

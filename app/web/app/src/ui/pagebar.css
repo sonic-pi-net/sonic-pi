@@ -40,3 +40,6 @@
 :where(html.list-folded) .pb-now.open .pb-jump { display: none; }
 :where(html.list-folded) .pb-now.open .pb-shut { display: block; color: var(--HighlightedBackground); }
 @media (hover: hover) { :where(html.list-folded) .pb-now:not(.open):hover { --line: color-mix(in srgb, var(--Foreground) 60%, transparent); } }
+/* the Examples page's own bar: its segments sit along its top edge too, where the tabs end (style.css #site-strip) */
+.pb.flip-bar { position: relative; padding: 7px 8px; }
+.pb.flip-bar .pb-line { position: absolute; top: -4px; left: 0; right: 0; margin: 0; }
