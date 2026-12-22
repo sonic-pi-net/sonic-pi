@@ -1718,9 +1718,9 @@ body[data-drawer="debug"] #debug-pane { display: flex; flex-direction: column; g
    themes: panels as the app's surfaces, titles as its kickers, numbers in the code face, bars in the accent */
 /* a panel is wide enough for its longest row ("clock -99999 µs | 999 anchors"), and no row wraps: a row that
    wrapped when its number grew made its panel a line taller and moved every panel below it */
-/* the panels are packed: each goes under the shortest column so far, not into rows as tall as their tallest. A row
-   of the grid is 2px, and main.js packMetrics() sets each panel's span from its measured height plus the gap; until
-   it has, a panel spans 90 (180px, more than the tallest), so none overlaps another */
+/* main.js packMetrics() gives each panel its column and its rows (2px each), from its measured height plus the gap;
+   until it has, a panel spans 90 (180px, more than the tallest), so none overlaps another. On a phone it sets the
+   spans alone, and each panel goes under the shorter column so far */
 clockwork-metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); grid-auto-rows: 2px; grid-auto-flow: dense; align-items: start; gap: 0 8px; margin-bottom: -6px; }
 .ssm-panel { grid-row-end: span 90; }
 clockwork-metrics[hidden] { display: none; }

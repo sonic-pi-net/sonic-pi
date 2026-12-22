@@ -69,6 +69,7 @@ import { createResizeGrip } from "./plugin-grip.js";
 import { placeOf, placeKept, keepPlace } from "./place.js";
 import { BUFFERS_GROUP, BUFFER_GROUP, CARDS_GROUP, bufferRuns, cardRuns, scopesDue } from "./run-owners.js";
 import { keptCards, readLabel } from "./ui/deck.js";
+import { layoutOf } from "./metrics-layout.js";
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -1904,19 +1905,42 @@ function markZeros(el) {
   new MutationObserver(paint).observe(el, { subtree: true, childList: true, characterData: true });
   paint();
 }
-// The metrics' panels packed (style.css clockwork-metrics): each panel's grid span set from its height, measured, plus
-// the 6px between one panel and the one under it. A row of the grid is 2px. A panel's height is its rows', which never
-// wrap, so the observer runs as the panels are made and when a font arrives, not as the numbers change. The spans are
-// set in the next frame, not in the observer's callback: set there, the list's new height can show or hide its
-// scrollbar and resize the panels again in the same pass, which WebKit reports as an error ("ResizeObserver loop").
+// The metrics' panels laid out in columns (metrics-layout.js), the last of each made taller so they all end on one
+// line. A row of the grid is 2px, and a panel spans its height, measured, plus the 6px between one panel and the one
+// under it. A panel's height is its rows', which never wrap, so this runs as the panels are made (the element makes
+// them again when it connects to an engine in another process), when the pane's width changes and when a font arrives,
+// not as the numbers change. It is done in the next frame, not in the observer's callback: there, the list's new
+// height can show or hide its scrollbar and resize the panels again in the same pass, which WebKit reports as an error
+// ("ResizeObserver loop"). A phone keeps the grid's own two columns (style.css), the panels only spanned.
+const PANEL_GAP = 6;
 function packMetrics(el) {
+  const rows = (h) => Math.ceil((h + PANEL_GAP) / 2);
   let due = false;
   const pack = () => {
     due = false;
-    for (const p of el.children) { const span = `span ${Math.ceil((p.offsetHeight + 6) / 2)}`; if (p.style.gridRowEnd !== span) p.style.gridRowEnd = span; }
+    if (!el.clientWidth) return;   // the pane is shut
+    const panels = [...el.children];
+    for (const p of panels) { p.style.gridArea = ""; p.style.height = ""; }   // measured as they are by themselves
+    el.style.gridTemplateColumns = "";   // the style sheet's: as many as there is room for
+    const cards = panels.map((p) => ({ p, title: p.querySelector(".ssm-title")?.textContent, height: p.offsetHeight }));
+    if (phoneMedia.matches) { for (const c of cards) c.p.style.gridRowEnd = `span ${rows(c.height)}`; return; }
+    const cols = layoutOf(cards, getComputedStyle(el).gridTemplateColumns.split(" ").length, PANEL_GAP);
+    el.style.gridTemplateColumns = `repeat(${cols.length}, minmax(0, 1fr))`;
+    const end = Math.max(...cols.map((col) => col.reduce((sum, c) => sum + rows(c.height), 0)));
+    cols.forEach((col, x) => {
+      let y = 0;
+      col.forEach((c, i) => {
+        const last = i === col.length - 1, span = last ? end - y : rows(c.height);
+        c.p.style.gridArea = `${y + 1} / ${x + 1} / span ${span} / auto`;
+        if (last) c.p.style.height = `${span * 2 - PANEL_GAP}px`;
+        y += span;
+      });
+    });
   };
   const fit = new ResizeObserver(() => { if (!due) { due = true; requestAnimationFrame(pack); } });
-  for (const p of el.children) fit.observe(p);
+  const watch = () => { fit.disconnect(); fit.observe(el); for (const p of el.children) fit.observe(p); };
+  new MutationObserver(watch).observe(el, { childList: true });
+  watch();
 }
 let debugOn = false, debugLoaded = null;
 function showDebug(on) {
