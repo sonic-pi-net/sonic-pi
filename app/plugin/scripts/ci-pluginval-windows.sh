@@ -6,6 +6,7 @@
 # Windows build is x64 only, so on an Arm64 runner it runs under emulation and checks the x64 plugin; the arm64
 # plugin only gets the offline tests. Run from Git's bash, because PowerShell doesn't wait for a GUI program to exit.
 # It opens the plugin's editor, which needs WebView2 (ci-webview2.ps1).
+# Each test gets 2 minutes, not the default 30 seconds: WebView2's first start on a runner has taken 20 seconds.
 #
 #   scripts/ci-pluginval-windows.sh <bundle>        e.g. "dist/Sonic Pi.vst3"
 set -euo pipefail
@@ -20,4 +21,4 @@ curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/pluginval.zip" \
 echo "$sha256  $RUNNER_TEMP/pluginval.zip" | sha256sum -c -
 rm -rf "$dir"
 unzip -q "$RUNNER_TEMP/pluginval.zip" -d "$dir"
-"$dir/pluginval.exe" --strictness-level 10 --random-seed 1 --verbose --validate "$bundle"
+"$dir/pluginval.exe" --strictness-level 10 --random-seed 1 --timeout-ms 120000 --verbose --validate "$bundle"
