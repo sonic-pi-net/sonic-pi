@@ -130,8 +130,9 @@ test("an opt's value slot still completes calls", () => {
 
 test("real lang functions complete their documented opts", () => {
   const real = (code) => optsAt(code, completion.fnOpts);
-  assert.deepEqual(real("live_audio :hello, "), ["input:", "stereo:"]);
+  assert.deepEqual(real("live_audio :hello, "), ["input:", "stereo:", "amp:", "pan:", "amp_slide:", "pan_slide:"]);
   assert.ok(real("live_loop :foo, ").includes("sync:"));
+  assert.ok(real("live_loop :foo, ").includes("out:"));   // one native's docs leave out (scripts/lang-opts.rb)
   assert.deepEqual(real("sync :foo, "), ["bpm_sync:"]);
   assert.deepEqual(real("use_sample_bpm :loop_amen, "), ["num_beats:"]);
 });
@@ -144,7 +145,7 @@ test("zero-positional-arg functions do not reach their opts", () => {
 
 test("generated fn-opts table matches the lang docs", () => {
   const t = completion.fnOpts;
-  assert.deepEqual(t.live_audio, ["input:", "stereo:"]);
+  assert.deepEqual(t.live_audio, ["input:", "stereo:", "amp:", "pan:", "amp_slide:", "pan_slide:"]);
   assert.ok(t.live_loop.includes("sync:"));
   assert.ok(t.in_thread.includes("name:"));
   assert.ok(!("cue" in t));

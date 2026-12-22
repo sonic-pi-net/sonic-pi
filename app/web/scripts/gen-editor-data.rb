@@ -9,7 +9,7 @@
 #   ruby scripts/gen-editor-data.rb --all-langs  # every translated tutorial
 #
 # Writes:
-#   reference/lang.json      functions: summary, usage, doc, examples
+#   reference/lang.json      functions: summary, usage, doc, opts with default and doc, examples
 #   reference/synths.json    synths: doc, opts with default, doc, range, slidable
 #   reference/fx.json        the same for FX
 #   reference/samples.json   built-in sample groups
@@ -39,6 +39,9 @@ WEB_DOCS.each do |k, v|
   d = SonicPi::Lang::Core.docs[k] = (SonicPi::Lang::Core.docs[k] || {}).merge(v)
   d[:doc] = "#{note}\n\n#{d[:doc]}" if note
 end
+
+require File.join(__dir__, "lang-opts")   # each function's opts and their defaults
+LangOpts.amend(SonicPi::Lang::Core.docs)
 
 all_langs = ARGV.include?("--all-langs")
 FileUtils.mkdir_p OUT
@@ -295,6 +298,7 @@ end
 write.call("reference/samples.json", { "groups" => sample_groups })
 
 lang_pages = []
+mixer_defaults = SonicPi::Synths::SynthInfo.get_info(:main_mixer).arg_defaults
 SonicPi::Lang::Core.docs.each do |k, v|
   next if v[:hide]
   summary = (v[:summary] || v[:name]).to_s.dup
@@ -308,6 +312,7 @@ SonicPi::Lang::Core.docs.each do |k, v|
     "usage" => usage,
     "doc_html" => md_html.call(v[:doc]),
     "introduced" => v[:introduced].to_s,
+    "opts" => LangOpts.for(k, v[:opts], SonicPi::Synths::SynthInfo.get_all, mixer_defaults),
     "examples" => (v[:examples] || []).map { |e| code = e.to_s.strip; { "code" => code, "runnable" => SonicPi::DocBlocks.runnable?(code) } },
   }
 end

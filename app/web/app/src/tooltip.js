@@ -239,6 +239,7 @@ export function installTooltips(root = document.body) {
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches || document.body.classList.contains("reduce-motion");
     target.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
     if (!target.hasAttribute("tabindex")) target.tabIndex = -1;
+    target.classList.toggle("by-key", e.detail === 0);   // as docs.js: a row keeps its light only for the keyboard
     target.focus({ preventScroll: true });
     target.classList.remove("tip-landed"); void target.offsetWidth; target.classList.add("tip-landed"); if (target.classList.contains("opt-card")) target.classList.add("open");   // where it went, lit a moment
   });

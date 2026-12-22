@@ -1131,6 +1131,73 @@ msgid "Filter %1…"
 msgstr ""
 
 #: app/src/docs.js
+msgid "Speed & pitch"
+msgstr ""
+
+#: app/src/docs.js
+msgid "Slicing"
+msgstr ""
+
+#: app/src/docs.js
+msgid "Level"
+msgstr ""
+
+#: app/src/docs.js
+msgid "Envelope"
+msgstr ""
+
+#: app/src/docs.js
+msgid "Low pass filter"
+msgstr ""
+
+#: app/src/docs.js
+msgid "High pass filter"
+msgstr ""
+
+#: app/src/docs.js
+msgid "Compressor"
+msgstr ""
+
+#: app/src/docs.js
+msgid "Other"
+msgstr ""
+
+#: app/src/docs.js
+msgid "depends on the FX"
+msgstr ""
+
+#: app/src/docs.js
+msgid "depends on the synth"
+msgstr ""
+
+#: app/src/docs.js
+#: app/src/shortcuts-ui.js
+msgid "none"
+msgstr ""
+
+#: app/src/docs.js
+msgid "Opt"
+msgstr ""
+
+#: app/src/docs.js
+msgid "Default"
+msgstr ""
+
+#: app/src/docs.js
+#: app/src/sets-view.js
+#: app/src/share-menu.js
+msgid "Description"
+msgstr ""
+
+#: app/src/docs.js
+msgid "Range:"
+msgstr ""
+
+#: app/src/docs.js
+msgid "slidable"
+msgstr ""
+
+#: app/src/docs.js
 msgid "Not in the web runtime yet."
 msgstr ""
 
@@ -1140,6 +1207,14 @@ msgstr ""
 
 #: app/src/docs.js
 msgid "Introduced in v%1"
+msgstr ""
+
+#: app/src/docs.js
+msgid "varies"
+msgstr ""
+
+#: app/src/docs.js
+msgid "Opts"
 msgstr ""
 
 #: app/src/docs.js
@@ -1161,27 +1236,6 @@ msgstr ""
 
 #: app/src/docs.js
 msgid "%1: choose another synth"
-msgstr ""
-
-#: app/src/docs.js
-msgid "Opts in detail"
-msgstr ""
-
-#: app/src/docs.js
-msgid "slidable"
-msgstr ""
-
-#: app/src/docs.js
-msgid "Default:"
-msgstr ""
-
-#: app/src/docs.js
-#: app/src/shortcuts-ui.js
-msgid "none"
-msgstr ""
-
-#: app/src/docs.js
-msgid "Range:"
 msgstr ""
 
 #: app/src/drop.js
@@ -3499,11 +3553,6 @@ msgstr ""
 #: app/src/sets-view.js
 #: app/src/share-menu.js
 msgid "Name"
-msgstr ""
-
-#: app/src/sets-view.js
-#: app/src/share-menu.js
-msgid "Description"
 msgstr ""
 
 #: app/src/sets-view.js

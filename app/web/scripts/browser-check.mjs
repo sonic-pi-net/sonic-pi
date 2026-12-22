@@ -1288,6 +1288,18 @@ const docsChecks = async (browser) => {
   const closed = await longH();
   check("a phone, a synth's docs: each opt is a line (name, default and range) and two lines of its words until tapped, which opens it, and again shuts it; the card's head does not say the synth's name again",
     shut.n > 3 && shut.tallest <= 84 && shut.sameRow && !shut.cardTitle && opened > before + 10 && near(closed, before, 1), JSON.stringify({ shut, before, opened, closed }));
+  // a function's opts: each with its default under the usage line, a link to the opt's row further down
+  await pg.evaluate(() => window.sonicPi.docs().show("lang", "live_loop"));
+  const fnOpts = await pg.evaluate(() => {
+    const said = [...document.querySelectorAll("#docs-pane .opt-index li")].map((li) => li.textContent.trim()), rows = [...document.querySelectorAll("#docs-pane .opt-card")].map((r) => r.id.slice(4) + ":");
+    document.querySelector('#docs-pane .opt-index a[href="#opt-out"]')?.click();
+    const row = document.getElementById("opt-out");
+    return { said, rows, tip: document.querySelector('#docs-pane .opt-index a[href="#opt-delay"]')?.dataset.tip, went: !!row && document.activeElement === row && row.classList.contains("tip-landed") };
+  });
+  check("a function's docs list its opts with their defaults, each a link to what it does, with a sentence of it as its tip", fnOpts.said.includes("auto_cue: true") && fnOpts.said.includes("delay: 0") && fnOpts.said.includes("sync:")
+    && fnOpts.said.map((t) => t.split(" ")[0]).join() === fnOpts.rows.join() && fnOpts.tip === "Initial delay in beats before the live_loop starts." && fnOpts.went, JSON.stringify(fnOpts));
+  await pg.evaluate(() => window.sonicPi.docs().show("synths", "beep"));
+  await settled(pg);
   // the picker's list (on a synth's page the picker is its card's title, docs.js renderInstrument): a solid sheet over the screen, with a way to shut it; a page picked from it shows and shuts it
   const sheetLook = () => pg.evaluate(() => { const side = [...document.querySelectorAll("#docs-pane .ic-side")].find((s) => s.classList.contains("open")), r = side?.getBoundingClientRect(), bg = side && getComputedStyle(side).backgroundColor, x = side?.querySelector(".ic-sheet-close");
     const picker = [...document.querySelectorAll("#docs-pane :is(.ic-fold, .pg-pick)")].find((f) => f.getBoundingClientRect().width > 0);

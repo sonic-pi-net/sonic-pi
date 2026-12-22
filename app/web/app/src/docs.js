@@ -118,12 +118,19 @@ const PITCH_FX = new Set(FX_KINDS.pitch);
 /** A paragraph that is a line of code and nothing else. */
 const isCodeLine = (e) => e.tagName === "P" && e.children.length === 1 && e.firstElementChild.tagName === "CODE" && e.textContent.trim() === e.firstElementChild.textContent.trim();
 
+// An opt's docs in one sentence: the first, or the one the data picks (scripts/lang-opts.rb TIPS). It is for a tip,
+// which is plain text, so the docs' `code` and *stress* marks go
+function optSentence(opt) {
+  const doc = (opt.doc ?? "").trim();
+  const said = (opt.tip ?? doc.match(/^.*?[.!?](?=\s|$)/s)?.[0] ?? doc).replace(/`([^`]+)`/g, "$1").replace(/\*(\w+)\*/g, "$1");
+  return said && !/[.!?]$/.test(said) ? `${said}.` : said;   // a doc that forgets its full stop
+}
+
 /** A control's tooltip: the doc's first sentence and the default, not the whole docstring (that is the detail below). */
 function optTip(opt) {
-  const first = (opt.doc ?? "").trim().match(/^.*?[.!?](?=\s|$)/s)?.[0] ?? (opt.doc ?? "").trim();
   const d = opt.default;
   const def = typeof d === "string" && d.startsWith(":") ? tr("same as %1", d.slice(1)) : String(d ?? "");
-  const said = first && !/[.!?]$/.test(first) ? `${first}.` : first;   // a doc that forgets its full stop
+  const said = optSentence(opt);
   return def ? tr("%1 Default: %2", said, def) : said;
 }
 
@@ -1138,6 +1145,61 @@ export function createDocs(root, ref, hooks) {
     if (fromList || fromPage) announce(title, false, Announcement.Navigation);
   }
 
+  // the groups a long list of opts is said in (scripts/lang-opts.rb)
+  const groupTitle = (g) => ({
+    "Speed & pitch": tr("Speed & pitch"), "Slicing": tr("Slicing"), "Level": tr("Level"), "Envelope": tr("Envelope"),
+    "Low pass filter": tr("Low pass filter"), "High pass filter": tr("High pass filter"), "Compressor": tr("Compressor"), "Other": tr("Other"),
+  })[g] ?? g;
+
+  // An opt's default as the docs say it: the value, the opt it follows (a link to that one), or that it has none.
+  function optDefault(o, has) {
+    if (o.varies) return `<span class="opt-none">${escapeHTML(o.varies === "fx" ? tr("depends on the FX") : tr("depends on the synth"))}</span>`;
+    const d = o.default;
+    if (d == null || d === "") return `<span class="opt-none">${escapeHTML(tr("none"))}</span>`;
+    const other = typeof d === "string" && d.startsWith(":") ? d.slice(1) : null;
+    if (other && has.has(other)) return `<a href="#opt-${other}"><code>${escapeHTML(other)}:</code></a>`;
+    return `<code>${escapeHTML(d)}</code>`;
+  }
+  // `name:` in a page's words, or in a table of its opts, goes to that opt's row
+  const optLink = (name) => `<a href="#opt-${escapeHTML(name)}"><code>${escapeHTML(name)}:</code></a>`;
+
+  // Every opt of a synth, an FX or a function, in a table: its name, its default with its range small under it, and its
+  // words. A phone has no room for the columns: an opt is then a line and the start of its words (style.css), and a tap
+  // opens the rest, and shuts it.
+  function optTable(opts) {
+    const has = new Set(opts.map((o) => o.name));
+    const rangeOf = (o) => (o.options ? o.options.join(", ") : typeof o.min === "number" ? `${o.min} to ${o.max}` : "");
+    const table = el("div", "opt-table");
+    table.setAttribute("role", "table");
+    const line = (cls, html) => { const row = el("div", cls); row.setAttribute("role", "row"); row.innerHTML = html; table.appendChild(row); return row; };
+    const head = (t) => `<span role="columnheader">${escapeHTML(t)}</span>`;
+    line("opt-heads", [tr("Opt"), tr("Default"), tr("Description")].map(head).join(""));
+    let group = null;
+    for (const o of opts) {
+      if (o.group && o.group !== group) line("opt-group", head(groupTitle(group = o.group)));
+      const range = rangeOf(o);
+      const limits = [range && `<span class="sr-only">${escapeHTML(tr("Range:"))} </span>${escapeHTML(range)}`, o.slidable && escapeHTML(tr("slidable"))].filter(Boolean).join(", ");
+      line("opt-card", `<code class="opt-name" role="rowheader">${escapeHTML(o.name)}:</code> <div class="opt-default" role="cell">${optDefault(o, has)}${limits ? ` <span class="opt-range">${limits}</span>` : ""}</div><p role="cell">${optDocHTML(o.doc)}</p>`).id = `opt-${o.name}`;
+    }
+    table.addEventListener("click", (e) => { if (!e.target.closest("a, button") && !String(getSelection()).trim()) e.target.closest(".opt-card")?.classList.toggle("open"); });
+    return table;
+  }
+
+  // The links to an opt's row, wherever on the page they are: the row is scrolled to and lit, as a dial's Docs link
+  // does (tooltip.js). The address is left alone: it is the page's, not the opt's.
+  content.addEventListener("click", (e) => {
+    const a = e.target.closest('a[href^="#opt-"]');
+    const row = a && content.querySelector(`#${CSS.escape(a.getAttribute("href").slice(1))}`);
+    if (!row) return;
+    e.preventDefault();
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches || document.body.classList.contains("reduce-motion");
+    row.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+    row.tabIndex = -1;
+    row.classList.toggle("by-key", e.detail === 0);   // a click from the keyboard counts no presses
+    row.focus({ preventScroll: true });
+    row.classList.remove("tip-landed"); void row.offsetWidth; row.classList.add("tip-landed", "open");
+  });
+
   function renderLang(page, key) {
     const p = ref.lang.pages.find((x) => x.key === key);
     if (!p) return;
@@ -1154,12 +1216,43 @@ export function createDocs(root, ref, hooks) {
     summary.appendChild(el("span", "", p.summary));
     if (p.introduced) summary.appendChild(el("span", "doc-meta", tr("Introduced in v%1", String(p.introduced).replace(/^v/, ""))));   // the data says "v4.0" already
     page.appendChild(summary);
-    if (String(p.usage).trim() !== p.key) {
+    // how it is called, then its opts at a glance: each with its default, when it has one, and a link to the opt's row in
+    // the table below the words
+    const opts = p.opts ?? [], has = new Set(opts.map((o) => o.name)), called = String(p.usage).trim() !== p.key;
+    if (called || opts.length) {
       const usage = el("div", "doc-usage");
-      usage.appendChild(renderCode(p.usage));
-      page.appendChild(usage);
+      if (called) { usage.appendChild(renderCode(p.usage)); page.appendChild(usage); }
+      if (opts.length) {
+        const cell = (o, start = "") => `<li><a class="opt-pair" href="#opt-${escapeHTML(o.name)}" data-tip="${escapeHTML(optSentence(o))}" aria-description="${escapeHTML(optSentence(o))}"><code>${start ? `<span class="opt-start">${escapeHTML(start)}</span>` : ""}${escapeHTML(o.name.slice(start.length))}:</code> ${o.varies ? `<span class="opt-none">${escapeHTML(tr("varies"))}</span>` : o.default == null ? "" : `<code class="opt-value">${escapeHTML(o.default)}</code>`}</a></li>`;
+        let list;
+        if (opts[0].group) {   // a long list: a short one for each group, under its title
+          list = el("div", "opt-groups");
+          for (const [title, own] of Map.groupBy(opts, (o) => o.group)) {
+            const group = el("section");
+            const start = own.length > 2 && own.every((o) => o.name.startsWith(own[0].name)) ? own[0].name : "";   // lpf in lpf_attack: every name's start, dimmed, so what differs is what is read
+            group.append(el("h3", "", groupTitle(title)), Object.assign(el("ul"), { innerHTML: own.map((o) => cell(o, o.name === start ? "" : start && `${start}_`)).join("") }));
+            list.appendChild(group);
+          }
+        } else {
+          list = el("ul", "opt-index");
+          list.setAttribute("aria-label", tr("Opts"));
+          list.innerHTML = opts.map((o) => cell(o)).join("");
+        }
+        list.style.setProperty("--longest", Math.max(...opts.map((o) => o.name.length + 1)));   // the columns are as wide as the longest name needs
+        page.appendChild(list);
+      }
     }
-    page.insertAdjacentHTML("beforeend", p.doc_html);
+    const doc = el("div");
+    doc.innerHTML = p.doc_html;
+    for (const c of doc.querySelectorAll("code")) {
+      const name = /^(\w+):$/.exec(c.textContent)?.[1];
+      if (name && has.has(name) && !c.closest("a, pre")) c.outerHTML = optLink(name);
+    }
+    page.append(...doc.childNodes);
+    if (opts.length) {
+      page.appendChild(el("h2", "", tr("Opts")));
+      page.appendChild(optTable(opts));
+    }
     if (p.examples?.length) {
       page.appendChild(el("h2", "", tr("Examples")));
       for (const ex of p.examples) page.appendChild(snippet(page, ex.code, { runnable: ex.runnable }));
@@ -1254,20 +1347,8 @@ export function createDocs(root, ref, hooks) {
 
     page.append(doc);   // the dials say each opt and its default (their tooltips); the detail is below
 
-    page.appendChild(el("div", "pg-subhead", tr("Opts in detail")));
-    const grid = el("div", "opt-grid");
-    for (const o of p.opts) {
-      const card = el("div", "opt-card");
-      card.id = `opt-${o.name}`;
-      const range = o.options ? o.options.join(", ") : typeof o.min === "number" ? `${o.min} … ${o.max}` : "";
-      card.innerHTML = `<div class="opt-name"><code>${escapeHTML(o.name)}:</code>${o.slidable ? ` <span class="opt-slidable">${escapeHTML(tr("slidable"))}</span>` : ""}</div>`
-        + `<div class="opt-default">${escapeHTML(tr("Default:"))} <code>${escapeHTML(o.default ?? tr("none"))}</code>${range ? ` · ${escapeHTML(tr("Range:"))} <code>${escapeHTML(range)}</code>` : ""}</div>`
-        + `<p>${optDocHTML(o.doc)}</p>`;
-      grid.appendChild(card);
-    }
-    // in a narrow pane an opt is a line and the start of its words (style.css): a tap opens the rest, and shuts it
-    grid.addEventListener("click", (e) => { if (!e.target.closest("a, button") && !String(getSelection()).trim()) e.target.closest(".opt-card")?.classList.toggle("open"); });
-    page.appendChild(grid);
+    page.appendChild(el("h2", "", tr("Opts")));
+    page.appendChild(optTable(p.opts));
   }
 
   /** Opens the docs for a word from the editor: a synth, an FX, a function, a sample. */

@@ -1975,13 +1975,8 @@ svg.sp-flash-wash:is([data-by="fx"], [data-by="thread"]) .sp-flash-body { stroke
 #docs-pane:where(.list-folded) .pg-pick > svg { display: inline-block; width: var(--glyph); height: var(--glyph); margin-left: 6px; vertical-align: -0.1em; transition: transform 0.2s ease; }
 #docs-pane:where(.list-folded) .pg-pick.open > svg { transform: rotate(180deg); }
 #docs-pane:where(.list-folded) .pg-pick:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: var(--r-s); }
-#docs-pane:where(.list-folded) .opt-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
-#docs-pane:where(.list-folded) .opt-card { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: baseline; padding: 7px 0; border: none; border-top: 1px solid var(--WindowBorder); border-radius: 0; cursor: pointer; }
-#docs-pane:where(.list-folded) .opt-card .opt-default { overflow: hidden; font-size: var(--t-label); text-align: right; white-space: nowrap; text-overflow: ellipsis; }
-#docs-pane:where(.list-folded) .opt-card > p { grid-column: 1 / -1; margin: 3px 0 0; color: var(--mutedForeground); font-size: var(--t-small); line-height: 1.4; }
-#docs-pane:where(.list-folded) .opt-card:not(.open) > p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-#docs-pane:where(.list-folded) .opt-card.open > p { color: var(--Foreground); }
-#docs-pane:where(.list-folded) .opt-card.open .opt-default { white-space: normal; }
+#docs-pane .docs-content { container-type: inline-size; }
+@container (285px < width < 420px) { .sp-doc .opt-groups { columns: 2; column-gap: 14px; font-size: min(var(--t-small), 3.7cqi); } .sp-doc .opt-groups h3 { font-size: var(--t-small); } }   /* a phone: always two columns, the letters sized so the longest name and its default fit in one */
 /* .docs-search-wrap and .docs-search: shared.css */
 /* .docs-list, .docs-group and .docs-item: shared.css */
 .doc-unsupported { border-left: 3px solid var(--LogBackground_2); background: var(--subtleFill); padding: 6px 12px; font-size: var(--t-ui); }
@@ -2003,7 +1998,7 @@ svg.sp-flash-wash:is([data-by="fx"], [data-by="thread"]) .sp-flash-body { stroke
 .doc-summary > :first-child { flex: 1 1 auto; min-width: 0; }
 .doc-meta { flex: none; padding: 1px 7px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--WindowForeground) 12%, transparent); color: var(--mutedForeground); font: 600 var(--t-label)/1.5 var(--prose-font); }
 .doc-usage { background: var(--subtleFill); border-radius: var(--r-s); padding: 2px 4px; margin: 8px 0; }
-.doc-usage pre.sp-code { background: transparent; }
+.doc-usage pre.sp-code { background: transparent; white-space: pre-wrap; overflow-wrap: anywhere; }
 .table-wrap { overflow-x: var(--hand-scroll, auto); }
 
 /* Snippets */
@@ -2322,17 +2317,72 @@ body.reduce-motion :is(.dial, .choice).pg-in { animation: none; }
 .pg-size .seg svg { display: block; width: 22px; height: 22px; }
 .pg-octave kbd { color: var(--faintText); font: var(--t-small)/1 var(--code-font); }   /* the key that does it, as the piano's keys are labelled */
 .pg-doc { color: var(--softForeground); }
-.pg-subhead { margin: 28px 0 10px; --kicker-color: var(--faintText); }
-.opt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
-.opt-card { border: 1px solid var(--WindowBorder); border-radius: var(--r-m); padding: 8px 10px; font-size: var(--t-ui); scroll-margin-top: 12px; }
-.opt-card:focus { outline: none; }
-@keyframes tip-landed { from { border-color: var(--HighlightedBackground); box-shadow: 0 0 0 3px color-mix(in srgb, var(--HighlightedBackground) 35%, transparent); } }
+/* Every opt of a synth, an FX or a function (docs.js optTable): a table ruled between its rows, its columns no wider than
+   they need, so the words have the rest. The range is small under the default. */
+.opt-table { display: grid; grid-template-columns: max-content fit-content(9.5em) minmax(0, 1fr); margin-top: 10px; border-bottom: 1px solid var(--WindowBorder); }
+.opt-heads, .opt-card, .opt-group { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: baseline; }
+.opt-heads > *, .opt-card > * { padding-inline: 10px; }
+.opt-heads { padding: 6px 0; border-bottom: 1px solid var(--HighlightedBackground); color: var(--mutedForeground); font: 600 var(--t-small)/1.4 var(--prose-font); }
+.opt-card { padding: 7px 0; border-top: 1px solid var(--WindowBorder); font-size: var(--t-ui); line-height: 1.45; scroll-margin-top: 12px; transition: background-color 0.12s ease; }
+.opt-heads + .opt-card, .opt-group + .opt-card { border-top: 0; }
+.opt-card:focus { outline: none; }   /* .by-key: its link was followed from the keyboard, so it shows where the focus is. After a click it is only lit a moment. (:focus-visible is on after a click too, in Safari) */
+.opt-card:is(:hover, .by-key:focus) { background: color-mix(in srgb, var(--HighlightedBackground) 9%, transparent); }
+@keyframes tip-landed { from { background: color-mix(in srgb, var(--HighlightedBackground) 28%, transparent); } }
 .opt-card.tip-landed { animation: tip-landed 1.6s ease-out; }   /* the opt a dial's Docs link went to */
-body.reduce-motion .opt-card.tip-landed { animation: none; border-color: var(--HighlightedBackground); }
-.opt-card p { margin: 4px 0 0; color: var(--softForeground); }
-.opt-name code { color: var(--SymbolForeground); font-size: var(--t-ui); }
-.opt-slidable { font: var(--t-label) var(--code-font); color: var(--HighlightedBackground); letter-spacing: 0.1em; text-transform: uppercase; }
-.opt-default { color: var(--faintText); font-size: var(--t-small); }
+body.reduce-motion .opt-card { transition: none; }
+body.reduce-motion .opt-card.tip-landed:focus { background: color-mix(in srgb, var(--HighlightedBackground) 18%, transparent); }   /* no fade: lit until the focus moves on */
+.sp-doc .opt-card p { margin: 0; color: var(--softForeground); text-wrap: pretty; }
+.sp-doc .opt-card p code { color: var(--Foreground); }
+.sp-doc .opt-card .opt-name { color: var(--Foreground); font-size: var(--t-small); font-weight: 600; }
+.sp-doc .opt-default code { color: var(--NumberForeground); font-size: var(--t-small); }
+.sp-doc .opt-card:is(:hover, .by-key:focus) .opt-name { color: var(--SymbolForeground); }
+.sp-doc .opt-card:is(:hover, .by-key:focus) .opt-default code { font-weight: 700; }
+.opt-range { display: block; color: var(--mutedForeground); font-size: var(--t-small); line-height: 1.4; }
+.opt-none { color: var(--mutedForeground); font: var(--t-small)/1.4 var(--prose-font); word-spacing: 0; }
+.sp-doc :is(.opt-default a, p a:has(> code)) { color: var(--SymbolForeground); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; }
+.sp-doc .opt-default a { color: var(--mutedForeground); }
+.sp-doc :is(.opt-default a, p a:has(> code)):hover { text-decoration-color: currentColor; }
+.sp-doc :is(.opt-default a, p a) code { color: inherit; }
+/* a phone: name and default on a line, the range at its end, two lines of the words until it is tapped */
+@container (max-width: 520px) {
+  .opt-table { display: block; }
+  .opt-heads { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .opt-card { display: flex; flex-wrap: wrap; column-gap: 1ch; line-height: 1.4; cursor: pointer; }
+  .opt-heads > *, .opt-card > * { padding-inline: 0; }
+  .opt-default { display: flex; flex: 1; align-items: baseline; gap: 1ch; }
+  .opt-range { margin-left: auto; text-align: right; }
+  .opt-card > p { flex: 0 0 100%; }
+  .opt-card:not(.open) > p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+}
+/* In the list at the top an opt's name and default are one thing: set close, and under the pointer one patch of the accent
+   lies behind both, the name takes the accent and the value goes bold. Every letter is the same width in either weight,
+   so nothing moves. */
+.opt-pair { margin: 0 -5px; padding: 2px 5px; border-radius: var(--r-s); font-family: var(--code-font); word-spacing: -0.35ch; transition: background-color 0.12s ease; }
+.sp-doc a.opt-pair:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--HighlightedBackground) 16%, transparent); }
+.sp-doc a.opt-pair.opt-pair:is(:hover, :focus-visible) code:first-child { color: var(--SymbolForeground); }
+.sp-doc a.opt-pair:is(:hover, :focus-visible) .opt-value { font-weight: 700; }
+body.reduce-motion .opt-pair { transition: none; }
+/* A function's opts at a glance (docs.js renderLang). Type and space alone: no boxes, no rules, the accent for the
+   groups' titles, and the values in the colour the editor gives a number. Each opt is as it is written in code, its default after it; no default is left
+   blank. A long list is in groups, each under its title. */
+.sp-doc :is(.opt-index, .opt-groups) a { color: var(--Foreground); text-decoration: none; }
+.sp-doc :is(.opt-index, .opt-groups) a:focus-visible { outline: 2px solid var(--HighlightedBackground); outline-offset: 3px; }
+.sp-doc :is(.opt-index, .opt-groups) code { color: inherit; font-size: 1em; }
+.sp-doc :is(.opt-index, .opt-groups) :is(.opt-value, .opt-none) { color: var(--NumberForeground); font-size: 1em; font-variant-numeric: tabular-nums; }
+.opt-index, .opt-groups { margin: 20px 0 24px; font: var(--t-small)/1.6 var(--code-font); }
+.opt-index { display: flex; flex-wrap: wrap; gap: 2px 3.5ch; }
+.opt-groups { columns: calc(var(--longest) * 1ch + 2.5ch); column-gap: 18px; margin-bottom: 4px; }
+.opt-groups section { break-inside: avoid; padding-bottom: 18px; }
+.sp-doc .opt-groups h3 { margin: 0 0 5px; padding-bottom: 3px; border-bottom: 1px solid color-mix(in srgb, var(--HighlightedBackground) 35%, transparent); color: var(--HighlightedBackground); font: italic 500 var(--t-ui)/1.4 var(--prose-font); }
+.opt-index, .opt-groups ul { padding: 0; list-style: none; }
+.opt-groups ul { margin: 0; }
+.opt-index li, .opt-groups li { margin: 0; white-space: nowrap; }
+.opt-start { color: var(--mutedForeground); }
+/* the same groups in the table */
+.opt-group { padding: 20px 10px 5px; border-bottom: 1px solid color-mix(in srgb, var(--HighlightedBackground) 35%, transparent); color: var(--HighlightedBackground); font: italic 500 var(--t-ui)/1.4 var(--prose-font); }
+.opt-group > * { grid-column: 1 / -1; }
+.opt-heads + .opt-group { padding-top: 12px; }
+@container (max-width: 520px) { .opt-group { display: block; padding-inline: 0; } }
 /* A group's samples: a list to tap through. The whole row plays its sample (docs.js renderSamples); its play glyph
    is a glyph, not a boxed button; the start every name shares is dimmed; Insert is a round plus at the row's end. */
 .sample-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 16px; }
