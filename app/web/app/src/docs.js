@@ -42,7 +42,7 @@ const button = (cls, text, onClick) => {
   return b;
 };
 const escapeHTML = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const optDocHTML = (s) => escapeHTML(s ?? "").replace(/`([^`]+)`/g, "<code>$1</code>");
+const optDocHTML = (s) => escapeHTML(s ?? "").replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*(\w+)\*/g, "<em>$1</em>");
 /** Native lists synths and FX by name: :dark_ambience is Dark Ambience. */
 export const titleCase = (key) => key.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 // A synth's or FX's name as shown, the same everywhere it is named (the list, the card's title, its module): its own
