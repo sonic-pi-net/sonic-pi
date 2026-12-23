@@ -1,6 +1,5 @@
 # Coded by DJ_Dave
 
-use_bpm 130
 
 live_loop :met1 do
   sleep 1
@@ -13,7 +12,7 @@ define :pattern do |pattern|
   return pattern.ring.tick == "x"
 end
 
-live_loop :kick, sync: :met1 do
+live_loop :kick do
   ##| stop
   a = 1.5
   sample :bd_tek, amp: a, cutoff: cmaster1 if pattern "x--x--x---x--x--"
@@ -22,7 +21,7 @@ end
 
 with_fx :echo, mix: 0.2 do
   with_fx :reverb, mix: 0.2, room: 0.5 do
-    live_loop :clap, sync: :met1 do
+    live_loop :clap do
       ##| stop
       a = 0.75
       sleep 1
@@ -36,7 +35,7 @@ end
 
 with_fx :reverb, mix: 0.2 do
   with_fx :panslicer, mix: 0.2 do
-    live_loop :hhc1, sync: :met1 do
+    live_loop :hhc1 do
       ##| stop
       a = 0.75
       p = [-0.3, 0.3].choose
@@ -46,7 +45,7 @@ with_fx :reverb, mix: 0.2 do
   end
 end
 
-live_loop :hhc2, sync: :met1 do
+live_loop :hhc2 do
   ##| stop
   a = 1.25
   sleep 0.5
@@ -55,7 +54,7 @@ live_loop :hhc2, sync: :met1 do
 end
 
 with_fx :reverb, mix: 0.7 do
-  live_loop :crash, sync: :met1 do
+  live_loop :crash do
     ##| stop
     a = 0.1
     c = cmaster2-10
@@ -73,7 +72,7 @@ with_fx :reverb, mix: 0.7 do
 end
 
 with_fx :reverb, mix: 0.7 do
-  live_loop :arp, sync: :met1 do
+  live_loop :arp do
     with_fx :echo, phase: 1, mix: (line 0.1, 1, steps: 128).mirror.tick do
       ##| stop
       a = 0.6
@@ -92,7 +91,7 @@ end
 
 with_fx :panslicer, mix: 0.4 do
   with_fx :reverb, mix: 0.75 do
-    live_loop :synthbass, sync: :met1 do
+    live_loop :synthbass do
       ##| stop
       s = 4
       r = 2

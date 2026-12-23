@@ -3,15 +3,14 @@
 use_debug false
 use_random_seed 667
 load_sample :ambi_lunar_land
-sleep 2
 
 live_loop :foo do
   with_fx :reverb, kill_delay: 0.2, room: 0.3 do
     4.times do
       use_random_seed 4000
       8.times do
-        sleep 0.5
         play chord(:e3, :m7).choose, release: 0.2, pan: rrand(-1, 1, res: 0.9), amp: 1
+        sleep 0.5
       end
     end
   end
@@ -27,11 +26,11 @@ end
 
 live_loop :baz, auto_cue: false do
   tick
-  sleep 0.5
   cue :beat, count: look
   sample :bd_haus, amp: factor?(look, 8) ? 3 : 2
   sleep 0.5
   use_synth :fm
   play :e2, release: 2, amp: 1 if factor?(look, 4)
   synth :noise, release: 0.102, amp: 0.5
+  sleep 0.5
 end

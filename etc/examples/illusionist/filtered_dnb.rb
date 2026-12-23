@@ -1,12 +1,10 @@
 # Coded by Sam Aaron
 
-use_sample_bpm :loop_amen
-
-with_fx :rlpf, cutoff: 10, cutoff_slide: 4 do |c|
+with_fx :rlpf, cutoff: 10, cutoff_slide: 16 do |c|
   live_loop :dnb do
     sample :bass_dnb_f, amp: 5
-    sample :loop_amen, amp: 5
-    sleep 1
-    control c, cutoff: rrand(40, 120), cutoff_slide: rrand(1, 4)
+    sample :loop_amen, beat_stretch: 4, amp: 5
+    sleep 4
+    control c, cutoff: rrand(40, 120), cutoff_slide: rrand(4, 16)
   end
 end

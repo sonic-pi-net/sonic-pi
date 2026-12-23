@@ -1,7 +1,6 @@
 # Coded by Sam Aaron
 
 load_samples [:drum_heavy_kick, :elec_plip, :elec_blip]
-use_bpm 100
 use_random_seed 100
 
 with_fx :reverb, mix: 0.6, room: 0.8 do

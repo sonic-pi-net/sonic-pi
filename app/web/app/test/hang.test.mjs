@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { hangColumn, keepSpans } from "../src/hang.js";
+import { siteExamples } from "../../scripts/lib/examples.mjs";
 
 test("a call's rows start under its first argument", () => {
   assert.equal(hangColumn("sample :loop_amen, onset: 2, rate: 0.5"), 7);
@@ -54,11 +55,11 @@ test("a tab in the indent counts to the next tab stop", () => {
   assert.equal(hangColumn("\tplay 60, amp: 1", 8), 13);
 });
 
-// The site's programs (site/data/example-cards.json and the pages' cards) are written the way a card wraps them: a
+// The site's programs (its examples, scripts/lib/examples.mjs, and the pages' cards) are written the way a card wraps them: a
 // call carried over lines (a line ending in a comma) goes on under its first argument.
 test("every program on the site carries a call over lines under its first argument", () => {
   const WEB = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
-  const cards = JSON.parse(fs.readFileSync(path.join(WEB, "site/data/example-cards.json"), "utf8"));
+  const cards = siteExamples(WEB);
   const programs = [...(cards.own ?? []), ...(cards.sets ?? []).flatMap((s) => s.examples)].map((c) => [c.title, c.code]);
   const decode = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
   for (const page of fs.readdirSync(path.join(WEB, "site/pages"))) {

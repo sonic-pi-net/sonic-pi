@@ -32,6 +32,7 @@ import { highlightHTML } from "../app/src/highlight.js";
 import { cardHTML } from "../app/src/ui/card-html.js";
 import { versionLine } from "../app/src/versions.js";
 import { pageVersions } from "./lib/versions.mjs";
+import { siteExamples } from "./lib/examples.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback; };
@@ -214,18 +215,18 @@ function stats() {
 }
 
 // The examples: the site's (data/example-cards.json), in their sets: patterns, one-shots, starters, and tracks,
-// which are Sonic Pi's examples (etc/examples) reworked to take the tempo they are played at and to start on the
-// bar, as a DAW needs (a test holds them to it: app/test/daw-examples.test.mjs). Each is its code in a <pre>, which
+// which are Sonic Pi's own pieces, read from etc/examples (lib/examples.mjs), written to take the tempo they are played
+// at and to start on the bar, as a DAW needs (a test holds them to it: app/test/daw-examples.test.mjs). Each is its code in a <pre>, which
 // the page's script makes a card to play and edit (site.js); without a script it is the code to read.
 const norm = (s) => s.toLowerCase().replace(/[^a-z]/g, "");
 let heroExample = null;
 const exampleLevels = (() => {
-  const site = JSON.parse(read(SITE, "data/example-cards.json"));   // { own: [{ title, blurb, code }], sets: [{ title, examples: [{ key, title, blurb, code }] }], wide: [key] }
+  const site = siteExamples(ROOT);   // { own: [{ title, blurb, code }], sets: [{ title, examples: [{ key, title, blurb, code }] }], wide: [key] }
   const wide = new Set(site.wide);
   heroExample = { ...site.own[0], key: norm(site.own[0].title), wide: true };   // the home page's card: the first of the data's `own` cards, on no list
   return site.sets.map((g) => ({
     title: g.title,
-    // a track keeps its original's key (its file's name in etc/examples): the pages and links that name it still find it
+    // a track's key is its file's name in etc/examples, which the pages and links name it by
     examples: g.examples.map((c) => { const key = c.key ?? norm(c.title); return { key, title: c.title, code: c.code, blurb: c.blurb ?? "", wide: wide.has(key) }; }),
   }));
 })();
