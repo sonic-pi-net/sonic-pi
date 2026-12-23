@@ -375,7 +375,7 @@ const runLit = (pg, act) => pg.evaluate(({ hang }) => {
 const skip = (name, why) => { results.push({ engine, name, ok: true, skipped: true }); say("skip", name, why); };
 // On a wide page the editor's foot (the caret readout, the buffers) floats over the code's last lines rather than taking a row of its
 // own (style.css #editor-foot): the code is padded by the foot's measured height (main.js --editor-foot-h), so its last
-// line, and the caret on it, scroll clear of the foot, and a tap in the foot's gaps reaches the code. Asked of a long
+// line, and the caret on it, scroll clear of the foot. A press in the foot's gaps is the foot's, which drags the help panel's divider. Asked of a long
 // program with the caret at its end; the buffer is put back as it was.
 const footFloats = async (pg, where) => {
   const r = await pg.evaluate(async () => {
@@ -405,7 +405,7 @@ const footFloats = async (pg, where) => {
     `--editor-foot-h ${r.footH}, foot ${r.measured}, padding ${r.pad}`);
   check(`${where}: the last line, and the caret on it, scroll clear of the foot`, r.caretBottom !== null && r.caretBottom <= r.footTop + 0.5,
     `caret ends at ${r.caretBottom}, the foot starts at ${r.footTop}`);
-  check(`${where}: a tap in the foot's gaps reaches the code`, r.hit === "editor-mount", `under the pointer: ${r.hit}`);
+  check(`${where}: a press in the foot's gaps is the foot's, which drags, and not the code's under it`, r.hit === "editor-foot", `under the pointer: ${r.hit}`);
 };
 // the dev server speaks https with a certificate it signed itself (scripts/serve.mjs): the browser is told to go on
 const HTTPS = { ignoreHTTPSErrors: BASE.startsWith("https:") };

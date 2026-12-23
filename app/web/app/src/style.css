@@ -528,7 +528,7 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
 .buffer-tab-sep::before { content: ""; position: absolute; top: 0; left: -0.5px; width: 1px; height: 100%; background: var(--WindowBorder); }
 .buffer-tab.active + .buffer-tab-sep::before, .buffer-tab-sep:has(+ .buffer-tab.active, + .buffer-arm + .buffer-tab.active)::before { visibility: hidden; }
 @media (hover: hover) { .buffer-tab:hover + .buffer-tab-sep::before, .buffer-tab-sep:has(+ .buffer-tab:hover, + .buffer-arm + .buffer-tab:hover)::before { visibility: hidden; } }
-.buffer-tab { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; flex: 1 1 auto; width: 34px; min-width: 0; min-height: var(--ctl-h); padding: 0; border: none; background: none; color: var(--faintText); font: var(--ctl-font); font-variant-numeric: tabular-nums; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color 0.18s, font-size 0.25s ease 0.1s, padding 0.25s ease 0.1s; }
+.buffer-tab { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; flex: 1 1 auto; width: 34px; min-width: 0; min-height: var(--ctl-h); padding: 0; border: none; background: none; color: var(--faintText); font: var(--ctl-font); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color 0.18s, font-size 0.25s ease 0.1s, padding 0.25s ease 0.1s; }
 .buffer-tab.has-code { color: var(--softForeground); }
 .buffer-tab::before { content: ""; position: absolute; z-index: -1; top: 50%; left: 50%; --cut: var(--ctl-cut); width: 100%; height: var(--ctl-h); clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); --edge: transparent; background-color: var(--PaneBackground); background-image: linear-gradient(225deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0), linear-gradient(45deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0); background-position: top right, bottom left; background-size: calc(var(--cut) + 3px) calc(var(--cut) + 3px); background-repeat: no-repeat; background-origin: border-box; transform: translate(-50%, -50%); will-change: transform; box-sizing: border-box; border: 1px solid var(--edge); transition: width 0.25s ease, height 0.25s ease 0.25s, background 0.18s, border-color 0.18s, transform 0.05s ease-out; }   /* its edge, carried across each cut corner as a stripe, is always there as SET's and JAM's is, unseen until a hover colours it: laid out only on hover, the stripes slid in from the box's top left. A layer of its own (will-change) puts it on whole pixels: at the fractions of a pixel the row's flex puts it at, Chrome drew its edge on whole pixels but cut its corners at the exact place, and the cut shaved the edge and its corner stripes by up to half a pixel */
 .buffer-tab:active::before { transform: translate(-50%, -50%) scale(0.9); }
@@ -559,7 +559,7 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
 [data-scheme="high_contrast"] #buffer-tabs:not(.jam-on) .buffer-tabs-list { position: relative; }
 [data-scheme="high_contrast"] #buffer-tabs:not(.jam-on) .buffer-tabs-list::after {
   content: ""; position: absolute; inset: 0; pointer-events: none; --edge: var(--mutedForeground); border: 1px solid var(--edge);
-  background: linear-gradient(225deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0) top right, linear-gradient(45deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0) bottom left; background-size: calc(var(--cut) + 3px) calc(var(--cut) + 3px); background-repeat: no-repeat; background-origin: border-box;
+  background: linear-gradient(225deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0) top right / calc(var(--cut) + 3px) calc(var(--cut) + 3px) no-repeat border-box, linear-gradient(45deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0) bottom left / calc(var(--cut) + 3px) calc(var(--cut) + 3px) no-repeat border-box;
 }
 :is(.set-chip, .jam-toggle, .metro-toggle, .jam-modes)::before { content: ""; position: absolute; inset: -1px; z-index: -1; box-sizing: border-box; border: 1px solid var(--edge); clip-path: polygon(-1px -1px, calc(100% - var(--cut) - 1px) -1px, calc(100% + 1px) calc(var(--cut) + 1px), calc(100% + 1px) calc(100% + 1px), calc(var(--cut) + 1px) calc(100% + 1px), -1px calc(100% - var(--cut) - 1px)); background-color: var(--fill); background-image: linear-gradient(225deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0), linear-gradient(45deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0); background-position: top right, bottom left; background-size: calc(var(--cut) + 3px) calc(var(--cut) + 3px); background-repeat: no-repeat; background-origin: border-box; pointer-events: none; will-change: transform; transition: background 0.18s, border-color 0.18s; }   /* inset -1px: over the button's clear border too; cut a pixel past each straight side, as a dialog's (.sc-dialog::after) */
 .jam-toggle { margin-left: 10px; }
@@ -1449,7 +1449,7 @@ body.host-tempo #lk-bpm { cursor: default; border-color: color-mix(in srgb, var(
 .lk-field.lk-cue { background: var(--accentTintStrong); }
 .lk-btn { background: none; border: 2px solid var(--WindowForeground); border-radius: var(--r-s); color: var(--WindowForeground); padding: 4px 18px; font: var(--ctl-font); letter-spacing: var(--ctl-track); text-transform: uppercase; }
 .lk-btn.lk-square { flex: none; padding: 4px 6px; min-width: 34px; }   /* its word whole: the slider is what gives way */
-.lk-field { flex: none; width: 6.2em; background: none; border: 2px solid var(--HighlightedBackground); border-radius: var(--r-s); color: var(--HighlightedBackground); padding: 4px 8px; font: var(--ctl-font); letter-spacing: var(--ctl-track); text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.lk-field { flex: none; width: 6.2em; background: none; border: 2px solid var(--HighlightedBackground); border-radius: var(--r-s); color: var(--HighlightedBackground); padding: 4px 8px; font: var(--ctl-font); letter-spacing: var(--ctl-track); text-transform: uppercase; }
 .lk-field.lk-ms { width: 5em; }
 /* the time warp slider, and the preferences' too, as native's (app.qss QSlider#timeWarpSlider): a thin groove in the
    theme's slider groove colour, no fill, a handle in the accent that takes the hover colour under the pointer or with
@@ -1509,14 +1509,16 @@ body.host-tempo .link-bar #lk-bpm { --edge: color-mix(in srgb, var(--Highlighted
 .lk-dial { --tall: 32px; --step: 13px; --tube: calc(var(--step) - 3px); --run: calc(5 * var(--step) - 3px); box-sizing: border-box; position: relative; flex: none; width: calc(var(--run) + 38px); height: var(--tall); margin-left: auto; color: var(--WindowForeground); cursor: ns-resize; touch-action: none; outline: none; -webkit-user-select: none; user-select: none; }
 .lk-dial::before {
   content: ""; position: absolute; left: 0; top: 0; width: var(--run); height: 100%; transform: skewX(45deg); transform-origin: 0 0;
-  -webkit-mask: repeating-linear-gradient(to right, #000 0 var(--tube), transparent 0 var(--step)); mask: repeating-linear-gradient(to right, #000 0 var(--tube), transparent 0 var(--step));
+  -webkit-mask-image: repeating-linear-gradient(to right, #000 0 var(--tube), transparent 0 var(--step)); mask-image: repeating-linear-gradient(to right, #000 0 var(--tube), transparent 0 var(--step));
   background:
     linear-gradient(var(--edge) 0 0) 0 0 / calc(var(--full, 2) * var(--step)) 100% no-repeat,
     linear-gradient(var(--edge) 0 0) left calc(var(--full, 2) * var(--step)) bottom 0 / var(--tube) calc(var(--part, 0) * 100%) no-repeat,
     linear-gradient(var(--KeywordForeground) 0 0) right 0 bottom 0 / var(--tube) calc(var(--hot, 0) * 100%) no-repeat,
     linear-gradient(to right, color-mix(in srgb, var(--WindowForeground) 18%, transparent) calc(4 * var(--step) - 1px), color-mix(in srgb, var(--WindowForeground) 34%, transparent) 0);
 }
-.lk-dial-text { position: absolute; right: 0; top: 0; font: var(--ctl-font); line-height: 11px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.lk-dial-text { position: absolute; right: 0; top: 0; font: var(--ctl-font); pointer-events: none; }
+.lk-dial-text { line-height: 11px; }
+:is(.buffer-tab, .lk-field, .lk-dial-text) { font-variant-numeric: tabular-nums; }   /* rules of their own: after a font with a var() in the same rule they are lost when it is read back (shadow.js) */
 .lk-dial.lk-typing .lk-dial-text { display: none; }
 .lk-dial-edit { position: absolute; inset: 0; margin: auto; width: 36px; height: 20px; padding: 0; border: none; border-radius: 0; background: var(--PaneBackground); color: var(--HighlightedBackground); font: var(--ctl-font); letter-spacing: var(--ctl-track); text-align: center; }
 .link-bar .lk-dial:focus-visible:not(.lk-by-pointer) { --edge: var(--HoverButton); }   /* the keyboard's focus alone: under the pointer it keeps its colours, which say how hard it is driven */
