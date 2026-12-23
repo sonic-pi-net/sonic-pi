@@ -2805,6 +2805,44 @@ const hostTempoChecks = async (browser) => {
   check("…and a click, a double click, a drag or a scroll on it leaves the tempo as it was, with no caret in the field", after.every((a) => a.value === said && !a.caret), JSON.stringify({ said, after }));
   await ctx.close();
 };
+// The buffers' bar and the metronome's are one bar: 40px on the web, 48 in a plugin, where each buffer has a sync light
+// over its number, the numbers in line with SET, JAM and the tempo in both. A light is clicked from the top of the bar
+// to its number. The code runs up under the site's bar, folded or not.
+const bufferBarChecks = async (browser) => {
+  const at = async (plugin, viewport) => {
+    const ctx = await browser.newContext({ ...HTTPS, viewport });
+    ctx.setDefaultTimeout(HANG);
+    if (plugin) await asPlugin(ctx, "");
+    const pg = await ctx.newPage();
+    const open = async () => { await pg.goto(BASE + "code.html"); await pg.waitForSelector(".buffer-tab", { state: "visible" }); await settled(pg); };
+    const look = () => pg.evaluate(() => {
+      const box = (s) => { const e = document.querySelector(s); return e?.getClientRects().length ? e.getBoundingClientRect() : null; }, round = (n) => Math.round(n * 10) / 10;
+      const middle = (s) => { const b = box(s); return b && round(b.top + b.height / 2); };
+      const foot = document.getElementById("editor-foot"), under = parseFloat(getComputedStyle(foot).paddingBottom);   // the 2px past the editor's end, and the status line's height when the bar's surface goes on under it
+      const top = foot.getBoundingClientRect().top, light = document.querySelector(".buffer-arm"), l = box(".buffer-arm");
+      const hit = (y) => document.elementFromPoint(l.left + l.width / 2, y), metronome = box("#link-section > .link-bar");
+      return { bar: round(foot.getBoundingClientRect().height - under), site: round(box("#site-nav").height), metronome: metronome && [round(metronome.top - top), round(metronome.height)], under: round(box("#editor-mount").top),
+        middles: { number: middle(".buffer-tab"), set: middle(".set-chip"), jam: middle(".jam-toggle"), tap: middle("#lk-tap"), tempo: middle("#lk-bpm"), volume: middle(".lk-level-col") },
+        lights: l ? document.querySelectorAll(".buffer-arm").length : 0, clicks: l && { top: hit(top + 1.5) === light, middle: hit(l.top + l.height / 2) === light, number: hit(l.bottom + 13)?.classList.contains("buffer-tab") } };
+    });
+    await open();
+    const got = { open: await look() };
+    if (viewport.width > 760) {
+      await pg.click("#site-nav .sn-close");
+      await settled(pg);
+      got.folded = await look();
+    }
+    await ctx.close();
+    return got;
+  };
+  const inLine = (m) => { const all = Object.values(m).filter((v) => v != null); return Math.max(...all) - Math.min(...all) <= 0.5; };
+  const clicked = (g) => g.lights > 0 && Object.values(g.clicks).every(Boolean);
+  const [web, plugin, narrow, narrowPlugin] = await Promise.all([at(false, { width: 1440, height: 900 }), at(true, { width: 1440, height: 900 }), at(false, { width: 700, height: 800 }), at(true, { width: 700, height: 800 })]);
+  check("the buffers' bar and the metronome's are one height, 40px on the web and 48 in a plugin with its sync lights, everything in them in line, and a light is clicked up to the top of the bar",
+    [[web, 40], [plugin, 48]].every(([g, h]) => g.open.bar === h && g.open.metronome[0] === 0 && g.open.metronome[1] === h && inLine(g.open.middles) && g.open.middles.jam != null) && web.open.lights === 0 && clicked(plugin.open), JSON.stringify({ web: web.open, plugin: plugin.open }));
+  check("on a narrow page the bar is as tall in a plugin as on the web, and a light is clicked up to its top", narrow.open.bar === 40 && narrowPlugin.open.bar === 40 && clicked(narrowPlugin.open), JSON.stringify({ narrow, narrowPlugin }));
+  check("the code goes up under the site's bar as well as the toolbar on a wide page", web.open.under === 0 && web.folded.under === 0, JSON.stringify([web.open.under, web.folded.under]));
+};
 // A first visit's pointer to Help (main.js showHelpHint): shown with the editor, the Δ swelling out of itself, gone for
 // good once Help is opened.
 const helpHintChecks = async (browser) => {
@@ -3089,6 +3127,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (ONLY === "opening") { await openingChecks(browser); continue; }   // the plugin page's preview, beside its words and below them
     if (ONLY === "corner") { await cornerChecks(browser); continue; }
     if (ONLY === "tempo") { await hostTempoChecks(browser); continue; }
+    if (ONLY === "bar") { await bufferBarChecks(browser); continue; }   // the buffers' and the metronome's bar, on the web and in a plugin
     if (ONLY === "share") { await pluginShareChecks(browser); continue; }
     if (ONLY === "hint") { await helpHintChecks(browser); continue; }
     if (ONLY === "brand") { await brandChecks(browser); continue; }
@@ -4749,7 +4788,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         return { on: hit((e) => e?.tagName === "path"), off: hit((e) => e === b) };
       }).catch(() => null);
       const tipCase = { spots: !!(spots?.on && spots?.off), drifting: null, afterClick: null, menuOpened: null };
-      // From here this page runs on Playwright's fake clock. The tooltip's timers (tooltip.js: 500 ms hover delay,
+      // From here this page runs on Playwright's fake clock. The tooltip's timers (tooltip.js: 1500 ms hover delay,
       // 300 ms warm window, setTimeout and performance.now) only advance when the test calls tp.clock.runFor(ms), so
       // each step below is an exact number of milliseconds on any machine. Do not use waitForFunction on this page
       // after this point: it polls on requestAnimationFrame, which is also on the fake clock.
@@ -4759,15 +4798,15 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       if (tipCase.spots) {
         await tp.mouse.move(5, 5); await tp.clock.runFor(400);   // past the warm window, with no tip pending
         tipCase.drifting = false;
-        // 12 moves 90 ms apart inside the button: 1080 ms in all, so the 500 ms delay must run out on the way
-        for (let i = 0; i < 12 && !tipCase.drifting; i++) { const [x, y] = i % 2 ? spots.on : spots.off; await tp.mouse.move(x, y); await tp.clock.runFor(90); tipCase.drifting = await tipUp(); }
+        // 20 moves 90 ms apart inside the button: 1800 ms in all, so the 1500 ms delay must run out on the way
+        for (let i = 0; i < 20 && !tipCase.drifting; i++) { const [x, y] = i % 2 ? spots.on : spots.off; await tp.mouse.move(x, y); await tp.clock.runFor(90); tipCase.drifting = await tipUp(); }
         await tp.mouse.down(); await tp.mouse.up();   // Edit: the card's editor
         const hiddenByClick = !(await tipUp());
-        await tp.clock.runFor(600);                    // the pointer still rests there: the tip is back after the delay
+        await tp.clock.runFor(1600);                   // the pointer still rests there: the tip is back after the delay
         tipCase.afterClick = hiddenByClick && await tipUp();
         await tp.mouse.down(); await tp.mouse.up();   // and back to its code
       }
-      // Moving off a button before its tooltip shows and back onto it starts the 500 ms wait again. tooltip.js used to
+      // Moving off a button before its tooltip shows and back onto it starts the 1500 ms wait again. tooltip.js used to
       // leave `pending` set when pointerout cleared the timer, so arm() skipped the button and the tooltip never showed
       let cameBack = null;
       if (tipCase.spots) {
@@ -4781,11 +4820,11 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         });
         if (away) {
           await tp.mouse.move(...away); await tp.clock.runFor(400);
-          await tp.mouse.move(...spots.off); await tp.clock.runFor(200);   // on the button for 200 ms: under the 500 ms delay
+          await tp.mouse.move(...spots.off); await tp.clock.runFor(1200);   // on the button for 1200 ms: under the 1500 ms delay
           const early = await tipUp();
           await tp.mouse.move(...away); await tp.clock.runFor(150);
           await tp.mouse.move(...spots.off);
-          await tp.clock.runFor(499);
+          await tp.clock.runFor(1499);
           const before = await tipUp();                                    // 1 ms short of the delay: still no tip
           await tp.clock.runFor(20);
           cameBack = !early && !before && await tipUp();
@@ -4797,7 +4836,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         const pb = await palette.boundingBox();
         await tp.mouse.move(pb.x + pb.width / 2, pb.y + pb.height / 2);
         await tp.mouse.down(); await tp.mouse.up();   // its menu opens
-        await tp.clock.runFor(1000);
+        await tp.clock.runFor(2000);
         tipCase.menuOpened = await tp.evaluate(() => ({ open: document.querySelector("#site-nav .sn-theme").getAttribute("aria-expanded"), tip: [...document.querySelectorAll(".sp-tip")].some((t) => !t.hidden) }));
       }
       await tips.close();
@@ -6994,6 +7033,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await reopenChecks(browser);
     await cornerChecks(browser);
     await hostTempoChecks(browser);
+    await bufferBarChecks(browser);
     await pluginShareChecks(browser);
     await brandChecks(browser);
     await pageHeightChecks(browser);

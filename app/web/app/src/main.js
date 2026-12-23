@@ -3031,6 +3031,8 @@ window.addEventListener("resize", () => { if (infoOpen()) placeInfo(); });
 // A narrow page's scope is a strip under the toolbar while the top bar is unfolded (style.css .sn-scope): it is placed
 // from the bar's foot by the toolbar's height, said here as that height changes.
 {
+  // The site's bar's height too, which the code runs up under with the toolbar's (style.css --editor-top-h).
+  new ResizeObserver(() => document.documentElement.style.setProperty("--site-nav-h", `${siteNav.offsetHeight}px`)).observe(siteNav);
   const toolbar = $("toolbar");
   let said = -1;
   new ResizeObserver(() => { const h = toolbar.offsetHeight; if (h !== said) { said = h; document.documentElement.style.setProperty("--toolbar-h", `${h}px`); } }).observe(toolbar);

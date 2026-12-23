@@ -473,7 +473,7 @@ function document(page, { code = false } = {}) {
   // the plugin's bar is its own, not the website's: its name, and the editor behind it
   if (TARGET === "plugin") {
     html = swap(html, '<a class="sn-brand" href="#about">sonic-pi.net</a>', `<a class="sn-brand" href="${CODE.file}">Sonic Pi</a>`);
-    html = swap(html, '<nav id="site-nav" aria-label="sonic-pi.net">', '<nav id="site-nav" aria-label="Sonic Pi">');
+    html = swap(html, '<nav id="site-nav" class="bar-frost" aria-label="sonic-pi.net">', '<nav id="site-nav" class="bar-frost" aria-label="Sonic Pi">');
   }
   html = swap(html, '<div class="ic-tabs" lang="en"></div>', `<div class="ic-tabs" lang="en">${tabs(code ? "code" : page.tab ?? page.key)}</div>`);
   if (code) html = swap(html, '<a class="sn-code"', '<a class="sn-code active" aria-current="page"');   // the bar's code icon, lit in the editor

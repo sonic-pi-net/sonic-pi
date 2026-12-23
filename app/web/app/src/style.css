@@ -180,8 +180,19 @@ body.info-open .sn-close { display: none; }
 .ic-foot { display: flex; align-items: center; gap: 2px; }
 /* the version at the left, where the editor has it, in its type: the status bar's on a wide page, a phone's strip's on a narrow one */
 @media (max-width: 760px) { .ic-foot { padding-left: max(14px, env(safe-area-inset-left)); font: 600 var(--t-label) var(--prose-font); } }
+/* over the code, one sheet of frost under this bar and the toolbar: the toolbar's (ui/second-bar.css), carried up behind
+   this one. Two sheets, each blurring its own part of the code, showed where they met. This bar has its own only when the
+   toolbar is hidden (focus mode). Over a page of the site, which starts under it, the same surface, plain */
+@media (min-width: 761px) {
+  #site-nav { background: none; border-bottom-color: transparent; }
+  body.info-open #site-nav { background: var(--bar-solid); border-bottom-color: var(--WindowBorder); }
+  body:not(.info-open) #toolbar::before { top: calc(-1 * var(--site-nav-h, var(--nav-h))); }
+  body:not(.focus-mode) #site-nav::before { display: none; }
+  body.info-open #site-nav::before { display: none; }
+}
+@media (max-width: 760px) { #site-nav::before { display: none; } }
 /* the bar folded: a slim strip with the wordmark at the top left, where the site and the bar have it, and the fold turned down at the right */
-#site-nav.folded { height: calc(24px + env(safe-area-inset-top)); }
+#site-nav.folded { height: calc(var(--bar-thin-h) + env(safe-area-inset-top)); }
 #site-nav.folded .sn-brand { margin: 0; font-size: var(--t-small); translate: 0 0.08em; }   /* the font centres its line, not its letters, which ride high in it: down by the font's own share, at any size */
 /* the quiet stop beside the wordmark: there while anything sounds, its room kept while nothing does, so the bar never shifts */
 .sn-stop { position: relative; display: block; flex: none; width: 20px; height: 20px; margin: 0 10px 0 2px; padding: 0; border: none; border-radius: 50%; background: none; color: var(--mutedForeground); cursor: pointer; visibility: hidden; }
@@ -376,8 +387,11 @@ body.zen #sidebar, body.zen #panel-divider { display: none; }
   body.side-shut:not(.prefs-open) #sidebar { display: none; }
 }
 
+/* a length, so that it reads as one number of pixels where the editor's own code asks for it (editor.js, completion/cm.js) */
+@property --editor-top-h { syntax: "<length>"; inherits: true; initial-value: 0px; }
 /* The code runs up under the toolbar (ui/second-bar.css) as it runs down under the foot: its column alone goes up,
-   by the toolbar's height (--toolbar-h, main.js), and the code is padded by it (--editor-top-h) */
+   by the toolbar's height (--toolbar-h, main.js), and on a wide page the site's bar's (--site-nav-h) as well, and the
+   code is padded by it (--editor-top-h) */
 #editor-column { grid-area: editor; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--Background); position: relative; margin-top: calc(-1 * var(--editor-top-h)); --editor-top-h: var(--toolbar-h, 40px); --editor-foot-h: 48px; }   /* the foot floats over the code's last lines (below); its height is measured into --editor-foot-h (main.js) */
 .shadow-pane { display: contents; }   /* a part's insides, in its shadow root, laid out as its host's own children (shadow.js) */
 #editor-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }   /* the editor with its foot: the foot is placed against this, not the column, so it stays on the code when the error pane opens under it */
@@ -397,13 +411,18 @@ body.zen #sidebar, body.zen #panel-divider { display: none; }
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 12px;
-  min-height: calc(var(--bar-h) + 2px + var(--under-h, 0px)); padding-bottom: calc(2px + var(--under-h, 0px));   /* the bar's height, the 2 past the editor's end, and the status line's when it is over it (below) */
+  min-height: calc(var(--foot-h) + 2px + var(--under-h, 0px)); padding-bottom: calc(2px + var(--under-h, 0px));   /* the bar's height, the 2 past the editor's end, and the status line's when it is over it (below) */
   border-top: 1px solid var(--WindowBorder); border-bottom: none;   /* its rule on the code's side */
   flex-shrink: 0;
   position: absolute; left: 0; right: 0; bottom: -2px; z-index: 2;   /* 2px past the editor's end, which falls between two pixels: a blur is cut to whole ones, and left a line of code clear under it */
   /* the help panel's divider too, all along it (main.js): dragged up or down it sizes the panel */
   cursor: row-resize; touch-action: pan-x; user-select: none; -webkit-user-select: none;
 }
+@media (min-width: 761px) { #editor-column { --editor-top-h: calc(var(--toolbar-h, 40px) + var(--site-nav-h, var(--nav-h))); } }
+/* The bar at the foot of the window, the buffers' and the metronome's, is one height (--foot-h): a bar's, and taller in
+   a plugin, whose buffers have a sync light over each number */
+#main { --foot-h: var(--bar-h); }
+@media (min-width: 761px) { body.in-plugin #main { --foot-h: var(--bar-tall-h); } }
 /* With nothing between them, the code goes on down under the status line too, and the foot's frost with it: one sheet,
    the status line's words on it (main.js says when, and by how much: --under-h). Beside it, the rest of the line has
    the same surface, plain */
@@ -546,19 +565,27 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
 .metro-toggle .metro-meter { display: block; flex: none; width: 23px; height: 13px; }
 .metro-toggle[aria-pressed="true"] { --edge: var(--HighlightedBackground); --fill: var(--HighlightedBackground); color: var(--accentContrastText); }
 /* A plugin's: a buffer armed for its host's transport (buffer-tabs.js). Over each tab an arm light, as a DAW's track
-   has: the capsule a grid of two rows, the lights over the numbers, a column for each tab and each bar between. */
-#buffer-tabs.armable:not(.jam-on) .buffer-tabs-list { display: grid; grid-auto-flow: column; grid-template-rows: 14px auto; grid-auto-columns: minmax(0, 1fr) auto; padding-top: 3px; border-radius: var(--r-m); }
+   has: the capsule a grid of two rows, the lights over the numbers, a column for each tab and each bar between. The two
+   are the height of the toolbar's buttons (--ctl-main-h), so they fit a bar as it is on a narrow page. The cut
+   starts 2px over the capsule, for the top of what can be clicked of a light (.buffer-arm::after) */
+#buffer-tabs.armable:not(.jam-on) .buffer-tabs-list { display: grid; grid-auto-flow: column; grid-template-rows: calc(var(--ctl-main-h) - var(--ctl-h)) auto; grid-auto-columns: minmax(0, 1fr) auto; --cut: var(--ctl-cut); clip-path: polygon(0 -2px, calc(100% - var(--cut)) -2px, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
 #buffer-tabs.armable:not(.jam-on) .buffer-tab { grid-row: 2; max-width: 100%; }   /* no wider than its column */
 #buffer-tabs.armable:not(.jam-on) .buffer-tab-sep { grid-row: 2; align-self: center; }
-.buffer-arm { grid-row: 1; justify-self: center; display: flex; align-items: center; justify-content: center; width: 24px; height: 14px; padding: 0; border: none; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.buffer-arm { grid-row: 1; justify-self: center; position: relative; z-index: 2; display: flex; align-items: center; justify-content: center; width: 24px; height: calc(var(--ctl-main-h) - var(--ctl-h)); padding: 0; border: none; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .buffer-arm::before { content: ""; box-sizing: border-box; width: 8px; height: 8px; border: 1.5px solid var(--faintText); border-radius: 50%; transition: background 0.12s, border-color 0.12s, box-shadow 0.12s; }
+.buffer-arm::after { content: ""; position: absolute; inset: -2px 0 0; }   /* clicked up to the top of the bar */
 .buffer-arm[aria-pressed="true"]::before { border-color: var(--HighlightedBackground); background: var(--HighlightedBackground); }
 .buffer-arm:focus-visible { outline: none; }
-.buffer-arm:focus-visible::before { outline: 2px solid var(--HighlightedBackground); outline-offset: 2px; }
+.buffer-arm:focus-visible::before { outline: 2px solid var(--HighlightedBackground); outline-offset: 1px; }
 @media (hover: hover) { .buffer-arm:not([aria-pressed="true"]):hover::before { border-color: var(--Foreground); } }
 #buffer-tabs.host-playing .buffer-arm[aria-pressed="true"]::before { box-shadow: 0 0 8px var(--HighlightedBackground); animation: arm-pulse 1s ease-in-out infinite; }
 body.reduce-motion #buffer-tabs.host-playing .buffer-arm[aria-pressed="true"]::before { animation: none; }
 @keyframes arm-pulse { 50% { transform: scale(1.35); } }
+/* on a wide page the bar is taller (--bar-tall-h), with as much room under a number as its light takes over it: the
+   numbers are in line with SET, JAM and the tempo */
+@media (min-width: 761px) {
+  #buffer-tabs.armable:not(.jam-on) .buffer-tabs-list { margin-bottom: calc(var(--ctl-main-h) - var(--ctl-h)); }
+}
 /* jam's pads have no light: an armed pad carries a dot in its corner, and is armed with jam off */
 #buffer-tabs.jam-on .buffer-arm { display: none; }
 #buffer-tabs.jam-on .buffer-tab.armed::after { content: ""; position: absolute; top: calc(50% - 20px); right: calc(50% - 20px); width: 7px; height: 7px; border-radius: 50%; background: var(--HighlightedBackground); }
@@ -1330,7 +1357,7 @@ body.scope-line.prefs-open #scope-canvas { display: none; }
 @media (min-width: 761px) {
   #link-section { display: flex; flex-direction: column; border-top: none; }
   #link-section > .pane-head { display: none; }
-  #link-section > .link-bar { order: 1; position: relative; z-index: 0; border-top: 1px solid var(--WindowBorder); border-bottom: none; padding: 0 12px; cursor: row-resize; touch-action: pan-x; }   /* the divider too, between its controls, as the buffers' bar is */
+  #link-section > .link-bar { order: 1; min-height: var(--foot-h); position: relative; z-index: 0; border-top: 1px solid var(--WindowBorder); border-bottom: none; padding: 0 12px; cursor: row-resize; touch-action: pan-x; }   /* the divider too, between its controls, as the buffers' bar is */
   #link-section .link-bar :is(.lk-btn, .lk-field, .lk-level-col) { height: auto; min-height: var(--ctl-h); }
   #link-section .link-bar .lk-dial { --tall: var(--ctl-h); }
   #link-section > .link-bar .lk-field { flex: 0 1 6.2em; min-width: 78px; padding-inline: 6px; }   /* a narrow column: the tempo, then the volume, give up width, and every control is there */
@@ -3092,7 +3119,7 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   #site-nav .sn-close { flex: none; width: 30px; margin-left: 0; }   /* its basis is the stop's room (22px and its margins), so the two sides of the chip stay equal */
   #site-nav .ic-tabs { order: 10; flex: 1 0 100%; flex-wrap: nowrap; justify-content: space-between; overflow: visible; gap: 0 6px; }   /* one row: six words spaced across it */
   #site-nav .sn-theme { margin: 0 0 4px; }
-  #site-nav.folded { height: calc(24px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); }
+  #site-nav.folded { height: calc(var(--bar-thin-h) + env(safe-area-inset-top)); padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); }
   /* One row: the site's tabs, the code icon after them, and the stop at the end while anything sounds.
      The wordmark and the fold go. */
   #site-nav { flex-wrap: nowrap; row-gap: 0; padding-right: max(14px, env(safe-area-inset-right)); }

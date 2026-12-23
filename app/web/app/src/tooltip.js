@@ -23,7 +23,7 @@ import { tr } from "./i18n.js";
 import { settings } from "./theme.js";
 
 // CARET: the caret's width and height, to one side of its point; CUT: the box's cut corners (style.css .sp-tip --caret, --tip-cut)
-const HOVER_DELAY = 500, FOCUS_DELAY = 650, WARM_WINDOW = 300, GAP = 4, MARGIN = 6, CARET = 10, CUT = 10;
+const HOVER_DELAY = 1500, FOCUS_DELAY = 650, WARM_WINDOW = 300, GAP = 4, MARGIN = 6, CARET = 10, CUT = 10;
 const CHORD = /^(?:[⌃⌥⇧⌘↩⌫⌦⎋⇥↑↓←→⇞⇟↖↘]+\S*|(?:Ctrl|Alt|Shift|Meta|Cmd|Win)(?:\+\S+)+|F\d{1,2}|Esc|Enter|Space|Tab)$/;
 
 // The text a control shows, used as its tooltip's heading. It skips parts that are hidden, only for a screen reader,

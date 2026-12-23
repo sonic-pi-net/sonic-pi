@@ -3,4 +3,5 @@
    and what is in it, are its own places' to say (style.css #site-strip, #toolbar, #editor-foot). What is under it scrolls beneath it.
    The frost is on a layer of its own: on the bar it would hold any fixed thing inside it to the bar (the toast). */
 .second-bar { box-sizing: border-box; min-height: var(--bar-h); padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); border-bottom: 1px solid var(--WindowBorder); }
-.second-bar::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--bar-surface); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); pointer-events: none; }
+/* and the site's bar over it (#site-nav), on the same sheet */
+:is(.second-bar, .bar-frost)::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--bar-surface); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); pointer-events: none; }

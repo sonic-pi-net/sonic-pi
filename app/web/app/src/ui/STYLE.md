@@ -9,6 +9,8 @@ nothing here fits, change the guide first, then the code.
 | Name | Size | For |
 | --- | --- | --- |
 | `--bar-h` | 40px | a bar across a page or a column: the toolbar, a page's bar, the buffers, the metronome |
+| `--bar-thin-h` | 24px | the site's bar at the top, folded away |
+| `--bar-tall-h` | 48px | the buffers' and the metronome's bar in the plugin, with the sync lights |
 | `--pane-head-h` | 28px | the heading over a pane: Scope, Log, Cues |
 | `--ctl-h` | 26px | a control: a buffer, SET, JAM, Tap, the tempo, the drive, the volume, an edit button |
 | `--ctl-main-h` | 36px | a main action's button: the toolbar's |
@@ -33,6 +35,8 @@ A panel's words are smaller than its bar's: what is inside a thing is quieter th
 - **A lit or hovered control covers what is behind it** to its edge: nothing of the row's own colour shows past it.
 - **What lights up is a control's size**, `--ctl-h` with its cuts, wherever it is: the help panel's lit icon as much as
   a lit buffer. The room around it that can be hit may be bigger.
+- **What stands in a bar is at most `--ctl-main-h` tall**: a toolbar button, or in the plugin a buffer with its sync
+  light over it. The controls in a bar are in line with each other.
 - **A cut corner is 45 degrees**, `--ctl-cut` (7px) on a control, and so is every other slanted line.
 - **A height is a minimum** (`min-height`), so a control grows round bigger text and never cuts it off.
 - **The words and numbers on a bar's controls** are one font, `--ctl-font`: 13px, semibold, in capitals
