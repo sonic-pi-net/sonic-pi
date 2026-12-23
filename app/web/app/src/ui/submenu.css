@@ -47,7 +47,7 @@
 .ic-fold-bar { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .ic-fold-bar > .ic-side { flex: 1 1 auto; min-height: 0; }
 .ic-fold-bar > .ic-fold { display: none; }
-.ic-side { display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: 10px 8px 8px 16px; border-right: 1px solid var(--WindowBorder); background: var(--raisedSurface); }
+.ic-side { display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: 10px 8px 8px 16px; border-right: 1px solid var(--WindowBorder); }
 .ic-side .docs-list { flex: none; }
 
 /* The list folds when it and the page do not both fit: the list's column (320px, site.css .ic-split) beside the width
@@ -62,7 +62,7 @@
    list stayed beside a page with no room for it.
    Folded, the strip stays at the top as the page scrolls, and the list drops open beneath its chip, over the page
    (fold.js; or from a chip the host keeps elsewhere, the site bar's) */
-:where(html.list-folded .site-body, #docs-pane.list-folded) .ic-fold-bar { display: block; position: sticky; top: 0; z-index: 5; padding: 10px 12px; background: var(--raisedSurface); border-bottom: 1px solid var(--WindowBorder); }
+:where(html.list-folded .site-body, #docs-pane.list-folded) .ic-fold-bar { display: block; position: sticky; top: 0; z-index: 5; padding: 10px 12px; border-bottom: var(--bar-line); }
 /* the chip here is a field, the strip's width, its chevron at its end: a list to pick a page from, where the tabs
    above it (a switch, shared.css) choose a view */
 :where(html.list-folded .site-body, #docs-pane.list-folded) .ic-fold-bar > .ic-fold { display: flex; width: 100%; justify-content: space-between; padding: 5px 10px; border-width: 1px; border-radius: var(--r-s); background: var(--Background); color: var(--HighlightedBackground); font: 700 var(--t-small)/1.4 var(--code-font); }

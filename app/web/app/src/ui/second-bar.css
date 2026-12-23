@@ -19,15 +19,18 @@
    only a plain colour there, no frost, so it is the bars' with nothing under them. For other browsers theme.js puts
    the same in theme-color */
 body { background: var(--bar-solid); }
-/* the frost: a bar's, and a page's list dropped open from one (ui/submenu.css) */
+/* a bar nothing scrolls under: the preferences' title and tabs; and a page's list beside it, their neighbour */
+.pref-head, .ic-side { background: var(--bar-solid); }
+/* the frost: a bar's, the strip a pane's list folds into, and a list dropped open from one (ui/submenu.css) */
 :is(.second-bar, .bar-frost)::before,
+:where(html.list-folded .site-body, #docs-pane.list-folded) .ic-fold-bar::before,
 :where(html.list-folded .site-body, #docs-pane.list-folded) .ic-fold-bar > .ic-side:is(.open, .shutting) { background: var(--bar-surface); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); }
 
 /* The bar under the site's, one on every page: over a page it holds the page bar (ui/pagebar.js), over the code the
    toolbar's buttons, and at the code's foot the buffers (#editor-foot). What is under it scrolls beneath it.
    The frost is on a layer of its own: on the bar it would hold any fixed thing inside it to the bar (the toast). */
 .second-bar { box-sizing: border-box; min-height: var(--bar-h); padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); border-bottom: var(--bar-line); }
-:is(.second-bar, .bar-frost)::before { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; }
+:is(.second-bar, .bar-frost, :where(html.list-folded .site-body, #docs-pane.list-folded) .ic-fold-bar)::before { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; }
 
 /* The site's bar and the one under it are one sheet of frost: the lower one's, carried up behind the upper. Two sheets,
    each blurring its own part of the code, showed where they met. The site's bar has a sheet of its own only when the

@@ -1599,8 +1599,7 @@ body.prefs-open #prefs-pane { display: flex; flex-direction: column; }
    .seg: its filled blocks are the settings' own choices, under these */
 #prefs-pane { container-type: inline-size; --foot: 24px; }   /* --foot: the settings' padding below, which .pref-more reaches down over */
 @media (min-width: 761px) and (min-height: 561px) { #prefs-pane { --foot: 12px; } }
-.pref-head { flex: none; --side: max(16px, calc((100% + 32px - var(--bar, 0px) - 520px) / 2)); margin: 0 -16px; padding: 10px calc(var(--side) + var(--bar, 0px)) 0 var(--side); border-bottom: 1px solid var(--WindowBorder);
-  background: var(--raisedSurface); }   /* the title, the X and the tabs on a band of their own (theme.js surface2: a strip beside the page), over what scrolls; --bar (main.js) is the scrollbar's room there, for the X to end where the settings do */
+.pref-head { flex: none; --side: max(16px, calc((100% + 32px - var(--bar, 0px) - 520px) / 2)); margin: 0 -16px; padding: 10px calc(var(--side) + var(--bar, 0px)) 0 var(--side); border-bottom: var(--bar-line); }   /* the title, the X and the tabs on a bar of their own (its look: ui/second-bar.css), over what scrolls; --bar (main.js) is the scrollbar's room there, for the X to end where the settings do */
 .pref-head .panel-top { margin-bottom: 2px; }
 .pref-head { overflow-x: clip; }   /* the spread grid below is wider than the band: its empty margins give the pane nothing to scroll sideways to */
 /* One row where the seven names fit (274px of text, a fifth more in some Safaris, and the gaps): each as wide as its
@@ -2036,6 +2035,11 @@ svg.sp-flash-wash:is([data-by="fx"], [data-by="thread"]) .sp-flash-body { stroke
 .docs-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(170px, 300px) 1fr; }
 /* the docs' list column: ui/submenu.css (.ic-side) */
 :where(#docs-pane.list-folded) .docs-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }   /* the list folded (ui/submenu.css) */
+/* the page runs up under the strip, whose frost shows it passing (ui/second-bar.css), and starts clear of it; a synth's page has no strip */
+:where(#docs-pane.list-folded) .docs-body > :is(.ic-fold-bar, .docs-content) { grid-area: 1 / 1; }
+:where(#docs-pane.list-folded) .docs-body > .docs-content { grid-row-end: -1; }
+:where(#docs-pane.list-folded) .docs-body:not(:has(.pg-pick)) { --fold-h: calc(var(--t-small) * 1.4 + 33px); }   /* the strip: its chip's line, and the room and the lines round it */
+:where(#docs-pane.list-folded) .docs-body:not(:has(.pg-pick)) > .ic-fold-bar { box-sizing: border-box; height: var(--fold-h); }
 .pg-pick { display: none; }   /* the picker button shows only in a narrow pane (below); a wide pane has the list beside the page */
 /* In a narrow pane each thing is said once, in the room there is:
    - the picker over the page (ui/submenu.css) is its title: the page's own heading, and an instrument's name in its
@@ -2057,7 +2061,8 @@ svg.sp-flash-wash:is([data-by="fx"], [data-by="thread"]) .sp-flash-body { stroke
 /* .docs-search-wrap and .docs-search: shared.css */
 /* .docs-list, .docs-group and .docs-item: shared.css */
 .doc-unsupported { border-left: 3px solid var(--LogBackground_2); background: var(--subtleFill); padding: 6px 12px; font-size: var(--t-ui); }
-.docs-content { overflow: auto; padding: 4px 28px 40px; min-width: 0; }
+.docs-content { overflow: auto; padding: calc(4px + var(--fold-h, 0px)) 28px 40px; scroll-padding-top: var(--fold-h, 0px); min-width: 0; }
+.docs-content::-webkit-scrollbar-track:vertical { margin-top: var(--fold-h, 0px); }
 .docs-content .sp-doc { max-width: 1100px; font-family: var(--prose-font); font-size: var(--t-ui); line-height: 1.55; }
 /* .sp-doc h1, h2: shared.css's, the one heading rule */
 .sp-doc img.doc-image { max-width: 100%; border-radius: var(--r-s); border: 1px solid var(--WindowBorder); }
@@ -3011,7 +3016,7 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
 
   /* the drawer */
   .docs, .docs-head, .docs-body, .docs-content, .qs { min-width: 0; }
-  .docs-content { padding: 0 14px 30px; }
+  .docs-content { padding: var(--fold-h, 0px) 14px 30px; }
   .tabs-head { padding: 6px 10px 4px; }
   /* a drawer's tabs on one row that scrolls, so its content keeps the room */
   .seg { overflow-x: auto; scrollbar-width: none; }

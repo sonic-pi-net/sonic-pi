@@ -3021,6 +3021,14 @@ const brandChecks = async (browser) => {
   const fills = (p) => p.full && p.open && p.room - p.tall < 24 && Math.abs(p.foot) < 2;
   check("on a phone the preferences open full size, go beside the code and back, by the divider's chevrons and by dragging it to the top, open again at the size they were left, and are put away from the foot",
     fills(first) && half.open && !half.full && fills(whole) && !again.full && again.open && Math.abs(again.tall - half.tall) < 2 && fills(dragged) && fills(kept) && !pulled.full && pulled.open && pulled.tall < dragged.tall - 100 && !gone.open, JSON.stringify({ first, half, whole, again, dragged, kept, pulled, gone }));
+  // the docs' list folded into its strip: the page starts clear of it and goes up under its frost, as the code does the toolbar's
+  if (await pg.evaluate(() => document.body.dataset.drawer) !== "docs") { await pg.tap("#btn-help"); await pg.locator('#drawer-rail [data-drawer="docs"]').tap(); }
+  await pg.locator("#docs-pane button").filter({ hasText: /^samples$/i }).first().tap(); await settled(pg);
+  const strip = await pg.evaluate(() => {
+    const bar = document.querySelector("#docs-pane .ic-fold-bar"), page = document.querySelector("#docs-pane .docs-content"), r = (e) => e.getBoundingClientRect(), frost = getComputedStyle(bar, "::before");
+    return { bar: r(bar).height, over: Math.abs(r(page).top - r(bar).top), clear: r(page.firstElementChild).top - r(bar).bottom, frost: frost.backdropFilter || frost.webkitBackdropFilter };
+  });
+  check("on a phone the docs start clear of the strip their list folds into, and pass under its frost", strip.bar > 40 && strip.over < 1 && strip.clear >= -1 && strip.clear < 30 && /blur/.test(strip.frost), JSON.stringify(strip));
   await ctx.close();
 };
 // The main scope draws only while it can be seen and has something to show (scope.js start). It drew every frame,
