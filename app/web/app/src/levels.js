@@ -81,7 +81,7 @@ export function stepLevels(st, out, pre, ms, ceilingDb = 0) {
  * The meter on a canvas, sized by its CSS box: two rows of cells, as native's, with Volume's fader on it. The fader
  * stands where the output can reach at most (the limiter's ceiling, less what Volume takes off), so the level's cells
  * end at it; the cells just short of it light in the hot colour by how hard the limiter is cutting, the last of them
- * whenever it cuts at all. A cell not lit is a faint neutral, in every theme. The fader is taller than the rows, top
+ * whenever it cuts at all. A cell not lit is a faint neutral, in every theme. The fader is as tall as the rows, top
  * to bottom of the box.
  * @param colours { level, hot, off, fader } as CSS colours
  * @param fader where the fader is along its travel, 0 to 1 (faderAt)
@@ -91,8 +91,8 @@ export function stepLevels(st, out, pre, ms, ceilingDb = 0) {
 export function drawLevels(canvas, st, { level, hot, off, fader: faderColour }, fader = 1, { cellW = 3, cellGap = 1.5, offAlpha = 0.18, faderBar = true } = {}) {
   const dpr = globalThis.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
-  // the rows short of the box's top and bottom, for the fader to stand taller; without it, the whole height
-  const edge = faderBar ? Math.round(h * 0.16) : 0, rows = h - 2 * edge, gap = Math.max(1, Math.round(rows * 0.2)), barH = (rows - gap) / 2;
+  // the rows fill the box, level with the controls beside them
+  const gap = Math.max(1, Math.round(h * 0.2)), barH = (h - gap) / 2;
   const cells = Math.max(1, Math.floor((w + cellGap) / (cellW + cellGap)));
   // The fader's travel is the whole run, and Volume full is its far end. The output never passes the fader, so the
   // overdrive is shown under it: the cells up to the fader turn hot, further back the harder the limiter works (as
@@ -118,7 +118,7 @@ export function drawLevels(canvas, st, { level, hot, off, fader: faderColour }, 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
   for (let ch = 0; ch < 2; ch++) {
-    const top = edge + ch * (barH + gap);
+    const top = ch * (barH + gap);
     for (let i = 0; i < cells; i++) {
       const look = looks[ch * cells + i];
       ctx.fillStyle = look === "h" ? hot : look === "l" ? level : off;

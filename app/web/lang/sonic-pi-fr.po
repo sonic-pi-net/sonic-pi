@@ -374,18 +374,6 @@ msgstr ""
 
 #: app/src/index.html
 msgid ""
-"Drag up or down, or scroll, to change how hard the mix is driven into the main limiter. At 100% the mix is left untouched.\n"
-"\n"
-"Values above 100% make things louder and denser, at the cost of more limiting. Values below 100% create headroom for layering many sounds together."
-msgstr ""
-
-#: app/src/index.html
-#, fuzzy
-msgid "Drive"
-msgstr "Drive"
-
-#: app/src/index.html
-msgid ""
 "Slide to change Sonic Pi's output volume. This is applied after the main limiter, so it changes how loud the output is without altering the mix.\n"
 "\n"
 "The meter shows the output level of the left and right channels. It reaches into the accent colour when the main limiter is reducing the level."
@@ -397,13 +385,9 @@ msgid "Volume"
 msgstr "Volume"
 
 #: app/src/index.html
+#: app/src/main.js
 #, fuzzy
 msgid "Global Time Warp"
-msgstr "Décalage temporel global"
-
-#: app/src/index.html
-#, fuzzy
-msgid "Global time warp"
 msgstr "Décalage temporel global"
 
 #: app/src/index.html
@@ -413,12 +397,30 @@ msgstr "Faites glisser pour décaler la phase de tous les synthés / effets déc
 
 #: app/src/index.html
 #, fuzzy
+msgid "Global time warp"
+msgstr "Décalage temporel global"
+
+#: app/src/index.html
+#, fuzzy
 msgid "Adjust to shift the phase of all triggered synths / FX and sent MIDI/OSC events. Negative values trigger everything earlier, positive values trigger things later. Edit, drag or scroll to modify. Double click to reset to 0. The unit is milliseconds."
 msgstr "Ajustez pour décaler la phase de tous les synthés / effets déclenchés et des événements MIDI/OSC envoyés. Les valeurs négatives déclenchent tout plus tôt, les valeurs positives plus tard. Éditez, glissez ou faites défiler pour modifier. Double-cliquez pour revenir à 0. L'unité est la milliseconde."
 
 #: app/src/index.html
 msgid "Global time warp in ms"
 msgstr ""
+
+#: app/src/index.html
+msgid ""
+"Drag up or down, or scroll, to change how hard the mix is driven into the main limiter. At 100% the mix is left untouched.\n"
+"\n"
+"Values above 100% make things louder and denser, at the cost of more limiting. Values below 100% create headroom for layering many sounds together."
+msgstr ""
+
+#: app/src/index.html
+#: app/src/main.js
+#, fuzzy
+msgid "Drive"
+msgstr "Drive"
 
 #: app/src/index.html
 msgid "Make the help panel full size"

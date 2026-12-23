@@ -367,17 +367,6 @@ msgstr ""
 
 #: app/src/index.html
 msgid ""
-"Drag up or down, or scroll, to change how hard the mix is driven into the main limiter. At 100% the mix is left untouched.\n"
-"\n"
-"Values above 100% make things louder and denser, at the cost of more limiting. Values below 100% create headroom for layering many sounds together."
-msgstr ""
-
-#: app/src/index.html
-msgid "Drive"
-msgstr ""
-
-#: app/src/index.html
-msgid ""
 "Slide to change Sonic Pi's output volume. This is applied after the main limiter, so it changes how loud the output is without altering the mix.\n"
 "\n"
 "The meter shows the output level of the left and right channels. It reaches into the accent colour when the main limiter is reducing the level."
@@ -388,12 +377,8 @@ msgid "Volume"
 msgstr ""
 
 #: app/src/index.html
+#: app/src/main.js
 msgid "Global Time Warp"
-msgstr "Global tidsförskjutning"
-
-#: app/src/index.html
-#, fuzzy
-msgid "Global time warp"
 msgstr "Global tidsförskjutning"
 
 #: app/src/index.html
@@ -401,11 +386,28 @@ msgid "Slide to shift the phase of all triggered synths / FX and sent MIDI/OSC e
 msgstr "Dra för att förskjuta tidpunkten då syntar och effekter startar och MIDI- och OSC-händelser skickas. Negativa värden tidigarelägger allt och positiva värden senarelägger det. Värdena anges i millisekunder."
 
 #: app/src/index.html
+#, fuzzy
+msgid "Global time warp"
+msgstr "Global tidsförskjutning"
+
+#: app/src/index.html
 msgid "Adjust to shift the phase of all triggered synths / FX and sent MIDI/OSC events. Negative values trigger everything earlier, positive values trigger things later. Edit, drag or scroll to modify. Double click to reset to 0. The unit is milliseconds."
 msgstr "Förskjut tidpunkten då syntar och effekter startar och MIDI- och OSC-händelser skickas. Negativa värden tidigarelägger allt och positiva värden senarelägger det. Skriv, dra eller rulla för att ändra värdet i millisekunder. Dubbelklicka för att återställa det till 0."
 
 #: app/src/index.html
 msgid "Global time warp in ms"
+msgstr ""
+
+#: app/src/index.html
+msgid ""
+"Drag up or down, or scroll, to change how hard the mix is driven into the main limiter. At 100% the mix is left untouched.\n"
+"\n"
+"Values above 100% make things louder and denser, at the cost of more limiting. Values below 100% create headroom for layering many sounds together."
+msgstr ""
+
+#: app/src/index.html
+#: app/src/main.js
+msgid "Drive"
 msgstr ""
 
 #: app/src/index.html

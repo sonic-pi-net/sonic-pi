@@ -2468,7 +2468,7 @@ warpSlider.addEventListener("input", () => setTimeWarp(Number(warpSlider.value))
 const VOLUME = { least: 0, most: 100, rest: 100, key: "sp-output-volume" };
 const DRIVE = { least: 25, most: 400, rest: 192, key: "sp-drive-pct" };
 const keptPct = (range) => { const v = Number(store.get(range.key, range.rest)); return Number.isFinite(v) ? Math.round(Math.min(range.most, Math.max(range.least, v))) : range.rest; };
-const driveBlock = $("lk-drive"), driveTexts = driveBlock.querySelectorAll(".lk-dial-text"), volumeSlider = $("lk-volume");
+const driveBlock = $("lk-drive"), driveText = driveBlock.querySelector(".lk-dial-text"), volumeSlider = $("lk-volume");
 let volume = keptPct(VOLUME), drive = keptPct(DRIVE);
 // Volume's fader is on the meter, on the meter's scale (levels.js faderAt): the slider's value is its place along its
 // travel, in thousandths. A drag leaves the slider where the hand has it (fromSlider); the meter draws the fader.
@@ -2478,9 +2478,10 @@ function paintVolume(fromSlider = false) {
   volumeSlider.setAttribute("aria-valuetext", `${volume}%`);
 }
 function paintDrive() {
-  // how full the block is: by ratio, so 100% (the mix untouched) is half full, 25% empty and 400% full
-  driveBlock.style.setProperty("--pct", `${(Math.log(drive / DRIVE.least) / Math.log(DRIVE.most / DRIVE.least)) * 100}%`);
-  for (const t of driveTexts) t.textContent = String(drive);   // the number alone, as native's dial; twice (style.css)
+  // how far up its five slants are filled (style.css .lk-dial): by ratio, so 100% (the mix untouched) is half way, 25% none and 400% all
+  const up = (Math.log(drive / DRIVE.least) / Math.log(DRIVE.most / DRIVE.least)) * 5, full = Math.min(4, Math.floor(up));
+  for (const [name, value] of [["--full", full], ["--part", full < 4 ? up - full : 0], ["--hot", Math.max(0, up - 4)]]) driveBlock.style.setProperty(name, value.toFixed(3));
+  driveText.textContent = String(drive);   // the number alone, as native's dial
   driveBlock.setAttribute("aria-valuenow", String(drive));
   driveBlock.setAttribute("aria-valuetext", `${drive}%`);
 }
@@ -2502,9 +2503,9 @@ function setDrive(pct, fromProgram = false) {
   if (!fromProgram) session?.setDrive(drive / 100);
 }
 volumeSlider.addEventListener("input", () => setVolume(gainAt(Number(volumeSlider.value) / 1000) * 100, false, true));
-// Drive's block: dragged up (or to the right) it rises, down (or left) it falls, from where it was: its whole range in
-// 200px; Shift a tenth of that. The wheel and the arrow keys step it; a double-click types one.
-const DRIVE_PER_PX = (DRIVE.most - DRIVE.least) / 200;
+// Drive's slants: dragged up (or to the right) it rises, down (or left) it falls, from where it was: its whole range
+// in 160px, by ratio as it is drawn, so it fills evenly under the hand; Shift a tenth of that. The wheel and the arrow keys step it; a double-click types one.
+const DRIVE_PER_PX = Math.log(DRIVE.most / DRIVE.least) / 160;
 let turning = null;
 driveBlock.addEventListener("pointerdown", (e) => {
   if (e.target.closest(".lk-dial-edit")) return;
@@ -2518,7 +2519,7 @@ driveBlock.addEventListener("pointermove", (e) => {
   if (!turning) return;
   const moved = (e.clientX - turning.x) - (e.clientY - turning.y);
   turning.x = e.clientX; turning.y = e.clientY;
-  turning.carried = Math.min(DRIVE.most, Math.max(DRIVE.least, turning.carried + moved * DRIVE_PER_PX * (e.shiftKey ? 0.1 : 1)));
+  turning.carried = Math.min(DRIVE.most, Math.max(DRIVE.least, turning.carried * Math.exp(moved * DRIVE_PER_PX * (e.shiftKey ? 0.1 : 1))));
   setDrive(turning.carried);
 });
 const letGo = () => { turning = null; };
@@ -2591,6 +2592,8 @@ levelsResized.observe(levelsMeter.canvas);
 levelsResized.observe(metroMeter);
 // the global time warp's row, shown and folded away again by the arrow at the strip's end
 const warpMore = $("lk-more"), warpRow = $("lk-warp-row");
+warpMore.title = `${tr("Drive")} · ${tr("Global Time Warp")}`;   // what the row holds, in their own names
+warpMore.setAttribute("aria-label", warpMore.title);
 warpMore.addEventListener("click", () => {
   const open = warpMore.getAttribute("aria-expanded") !== "true";
   warpMore.setAttribute("aria-expanded", String(open));

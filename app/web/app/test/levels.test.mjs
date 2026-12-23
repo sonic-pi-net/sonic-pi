@@ -85,18 +85,18 @@ const canvasOf = (w, h) => {
 };
 const COLOURS = { level: "level", hot: "hot", off: "off", fader: "fader" };
 
-test("the strip's meter: two rows short of its box, the fader its height, unlit cells faint and fainter past the fader", () => {
+test("the strip's meter: two rows filling its box, the fader its height, unlit cells faint and fainter past the fader", () => {
   const { canvas, drawn } = canvasOf(150, 24), st = newLevels();
   st.peak = [-6, FLOOR_DB];
   drawLevels(canvas, st, COLOURS, 0.5);
   const cells = drawn.slice(0, -1), fader = drawn.at(-1);
   assert.deepEqual(fader, [71, 0, 4, 24, "fader", 1], "the fader, its right edge on the level it sets");
-  assert.deepEqual([...new Set(cells.map((c) => c[1]))], [4, 13.5], "rows 4px in from the top and bottom");
-  const left = cells.filter((c) => c[1] === 4);
+  assert.deepEqual([...new Set(cells.map((c) => c[1]))], [0, 14.5], "rows from the top of the box to its foot");
+  const left = cells.filter((c) => c[1] === 0);
   assert.equal(left.length, 33);
   assert.ok(left.slice(0, 16).every((c) => c[4] === "level" && c[5] === 1), "lit up to the fader");
   assert.ok(left.slice(17).every((c) => c[4] === "off" && Math.abs(c[5] - 0.08) < 1e-9), "past it, fainter");
-  assert.ok(cells.filter((c) => c[1] === 13.5).slice(0, 16).every((c) => c[4] === "off" && c[5] === 0.18), "a silent row, faint");
+  assert.ok(cells.filter((c) => c[1] === 14.5).slice(0, 16).every((c) => c[4] === "off" && c[5] === 0.18), "a silent row, faint");
 });
 
 test("the toggle's meter in small: 2px cells the box's height, no fader, its unlit cells stronger", () => {
@@ -136,7 +136,7 @@ test("a light cut by the limiter lights the last cell short of the fader, in the
   st.over = 0.5;   // under a cell's worth of either run
   drawLevels(strip.canvas, st, COLOURS, 0.5);
   drawLevels(small.canvas, st, COLOURS, 1, { cellW: 2, cellGap: 1, offAlpha: 0.4, faderBar: false });
-  assert.deepEqual(strip.drawn.filter((c) => c[1] === 4).slice(14, 18).map((c) => c[4]), ["level", "level", "hot", "off"], "the strip's: the cell at the fader");
+  assert.deepEqual(strip.drawn.filter((c) => c[1] === 0).slice(14, 18).map((c) => c[4]), ["level", "level", "hot", "off"], "the strip's: the cell at the fader");
   assert.deepEqual(small.drawn.filter((c) => c[1] === 0).map((c) => c[4]), ["level", "level", "level", "level", "level", "level", "level", "hot"], "the toggle's: its end");
   st.over = 0;
   const calm = canvasOf(23, 13);

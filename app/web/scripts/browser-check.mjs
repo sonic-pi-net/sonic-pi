@@ -2690,6 +2690,36 @@ const cornerChecks = async (browser) => {
     check(`the bar along the foot of the code drags the help panel's divider ${where}, from a gap, a buffer and beside the metronome, and not from the volume`, went(drags.gap, -60) && went(drags.buffer, 40) && went(drags.metronome, 30) && went(drags.volume, 0) && !!drags.gap.was.buffer, JSON.stringify(drags));
     const away = await dragBar("#editor-foot", 600, 24), again = await dragBar("#editor-foot", -300, 24);
     check(`dragged to the foot of the window the bar puts the help panel away, and up again brings it back ${where}`, away.is.pane === "" && !!again.is.pane, JSON.stringify({ away, again }));
+    // at the side column's narrowest, and at a middling width, every control on the metronome's bar is whole and inside it, the tempo's words too
+    for (const width of [780, 1100]) {
+      await pg.setViewportSize({ width, height: 760 });
+      const strip = await pg.evaluate(() => {
+        const bar = document.querySelector(".link-bar.second-bar").getBoundingClientRect(), bpm = document.getElementById("lk-bpm");
+        const at = ["#lk-tap", "#lk-bpm", ".lk-level-col", "#lk-more"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.right]; });
+        return { bar: [bar.left, bar.right], at, cut: bpm.scrollWidth - bpm.clientWidth, heights: [...new Set(["#lk-tap", "#lk-bpm", ".lk-level-col", ".set-chip", ".buffer-tab.active", ".jam-toggle"].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().height)))] };
+      });
+      check(`the metronome's bar in a ${width}px window has every control whole, in a row, and as tall as the buffers ${where}`, strip.at.every(([l, r], i) => r > l + 20 && l >= (i ? strip.at[i - 1][1] : strip.bar[0]) - 0.5) && strip.at.at(-1)[1] <= strip.bar[1] + 0.5 && strip.cut <= 0 && strip.heights.length === 1, JSON.stringify(strip));
+    }
+    // Drive is with the global time warp, in the row the arrow opens, whole at the column's narrowest too, and in line with it
+    await pg.click("#lk-more");
+    const beside = [];
+    for (const width of [780, 1100]) {
+      await pg.setViewportSize({ width, height: 760 });
+      beside.push(await pg.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), row = r("#lk-warp-row"), volume = r(".lk-level-col"), all = ["#lk-warp-slider", "#lk-warp", "#lk-drive"].map(r); return { ends: all[2].right - volume.right, row: [row.left, row.right, row.height], at: all.map((a) => [a.left, a.right]), middles: all.map((a) => a.top + a.height / 2) }; }));
+    }
+    check(`Drive is beside the global time warp, whole and in line with it, and ends where the volume does ${where}`, beside.every((s) => Math.abs(s.ends) <= 0.5 && s.row[2] >= 40 && s.at.every(([l, r], i) => r > l + 20 && l >= (i ? s.at[i - 1][1] : s.row[0]) - 0.5) && s.at[2][1] <= s.row[1] + 0.5 && Math.max(...s.middles) - Math.min(...s.middles) <= 1), JSON.stringify(beside));
+    // Drive fills its five slants by ratio, evenly under a drag: 40px of it is a quarter of the whole range
+    const drive = await pg.locator("#lk-drive").boundingBox(), fills = [];
+    await pg.focus("#lk-drive");
+    await pg.keyboard.press("Home");
+    const filled = () => pg.evaluate(() => { const d = document.getElementById("lk-drive"), v = (n) => Number(d.style.getPropertyValue(n)); return [Number(d.getAttribute("aria-valuenow")), v("--full") + v("--part") + v("--hot")]; });
+    fills.push(await filled());
+    await pg.mouse.move(drive.x + 30, drive.y + 13);
+    await pg.mouse.down();
+    for (let i = 1; i <= 4; i++) { await pg.mouse.move(drive.x + 30, drive.y + 13 - 40 * i); fills.push(await filled()); }
+    await pg.mouse.up();
+    check(`Drive fills its slants evenly as it is dragged ${where}`, [25, 50, 100, 200, 400].every((v, i) => Math.abs(fills[i][0] - v) <= 1 && Math.abs(fills[i][1] - i * 1.25) < 0.03), JSON.stringify(fills));
+    await pg.click("#lk-more");   // the row away again
     // its tip is the toolbar's Δ's, word for word: the same button twice
     const tip = async (id) => { await pg.mouse.move(400, 300); await pg.waitForFunction(() => !document.querySelector(".sp-tip.in"), null, { timeout: HANG }).catch(timedOut); await pg.hover(id); await pg.waitForFunction(() => !!document.querySelector(".sp-tip.in")?.textContent, null, { timeout: HANG }).catch(timedOut); return pg.evaluate(() => document.querySelector(".sp-tip.in")?.textContent ?? null); };
     const tips = [await tip("#btn-help"), await tip("#status-help")];
