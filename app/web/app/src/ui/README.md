@@ -15,6 +15,7 @@ Also theirs: `../fold.js` (the fold a submenu makes on a phone) and `../icons.js
 
 ## The contract
 
+- **Sizes, type, corners and colours** come from the style guide, `STYLE.md`.
 - **Colours are the theme's tokens** (`theme.js`: the scheme's colours and the roles derived from them — the
   surface ladder `--surface1/2/3`, `--softForeground`, `--accentTint` …). A component never names a colour.
 - **Sizes a host may set are custom properties** with defaults in the stylesheet: the card's `--qs-code-size`

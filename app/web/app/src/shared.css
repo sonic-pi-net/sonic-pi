@@ -99,6 +99,12 @@ button, a, [role="button"], .hg-button, label, summary { touch-action: manipulat
      other thing with a corner (buttons, chips, tabs, rows, cards, panels, popups, dialogs), pill for round ends
      (a toggle, a switch, the find bar, a bar or an underline); a circle is 50% */
   --r-s: 4px; --r-m: 8px; --r-pill: 999px;
+  /* sizes, the few there are (ui/STYLE.md says which is for what; test/sizes.test.mjs keeps to them). Heights are the
+     least a thing is, so it grows round bigger text */
+  --bar-h: 40px; --pane-head-h: 28px; --ctl-h: 26px; --ctl-main-h: 36px; --icon-main: 26px; --icon-small: 16px;
+  /* a bar's surface, seen through: frosted over what scrolls under it (ui/second-bar.css), plain where nothing does */
+  --bar-surface: color-mix(in srgb, var(--raisedSurface) 62%, transparent);
+  --bar-solid: color-mix(in srgb, var(--raisedSurface) 62%, var(--Background));   /* the same with nothing under it: the dividers, the help panel's tabs */
   /* icon size for pane controls: the drawer tabs and the card action buttons */
   --glyph: 18px;
   --pop-bg: var(--Background); --pop-border: 2px solid var(--Button); --pop-shadow: none; }   /* a popup as native's and as every chip: the editor's own ground inside the controls' outline, no shadow to float it */

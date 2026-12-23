@@ -99,8 +99,8 @@ button.tb-icon {
   cursor: pointer;
   transition: transform 0.12s cubic-bezier(0, 0.8, 0.2, 1.4), background 0.1s, color 0.1s;
 }
-#toolbar > button.tb-icon { width: 36px; height: 36px; }
-#toolbar > button.tb-icon .tb-glyph { width: 26px; height: 26px; }
+#toolbar > button.tb-icon { width: var(--ctl-main-h); height: var(--ctl-main-h); }
+#toolbar > button.tb-icon .tb-glyph { width: var(--icon-main); height: var(--icon-main); }
 button.tb-icon svg { width: 24px; height: 24px; fill: currentColor; }
 button.tb-icon.stroke svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 2; }
 button.tb-icon:hover:not(:disabled) { color: var(--HoverButton); }
@@ -383,32 +383,38 @@ body.zen #sidebar, body.zen #panel-divider { display: none; }
 #editor-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }   /* the editor with its foot: the foot is placed against this, not the column, so it stays on the code when the error pane opens under it */
 #editor-mount { flex: 1; min-height: 0; overflow: visible; position: relative; }   /* not hidden: the editor inside fills it and scrolls itself, and Safari's completion popup is positioned absolutely within it (CodeMirror's Safari fallback), so a clip here would cut the popup at the editor's foot */
 :host(#editor-mount) .cm-scroller { overflow: var(--hand-scroll, auto); }   /* hidden in a showcase (above #statusbar) */
+.cm-editor .cm-scroller::-webkit-scrollbar-track:vertical { margin-top: var(--editor-top-h, 0px); margin-bottom: var(--editor-foot-h, 0px); }   /* the bar ends where the toolbar and the foot begin: under their frost it was a grey smudge */
 :host(#editor-mount) .cm-scroller, .qs-card-body { overscroll-behavior: none; }   /* code stops at its edges: no rubber band past them (iOS) — long lines still scroll, never wrap */
 /* the editor's insides are in a shadow root on its mount (shadow.js): its rules name the mount as their :host */
 :host(#editor-mount) .cm-editor { height: 100%; }
 :host(#editor-mount) .cm-editor.cm-focused { outline: none; }
 
 /* Over the foot of the editor: where the caret is, and the ten buffers. It floats on the code's last lines,
-   frosted over its whole width, rather than taking a row of its own, and the code is padded by its height (--editor-foot-h) so the
+   frosted over its whole width (ui/second-bar.css), rather than taking a row of its own, and the code is padded by its height (--editor-foot-h) so the
    last line can always scroll clear of it. */
 #editor-foot {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 12px;
-  padding: 6px 14px 10px;
+  min-height: calc(var(--bar-h) + 2px + var(--under-h, 0px)); padding-bottom: calc(2px + var(--under-h, 0px));   /* the bar's height, the 2 past the editor's end, and the status line's when it is over it (below) */
+  border-top: 1px solid var(--WindowBorder); border-bottom: none;   /* its rule on the code's side */
   flex-shrink: 0;
   position: absolute; left: 0; right: 0; bottom: -2px; z-index: 2;   /* 2px past the editor's end, which falls between two pixels: a blur is cut to whole ones, and left a line of code clear under it */
-  background: color-mix(in srgb, var(--Background) 62%, transparent);
-  -webkit-backdrop-filter: blur(9px) saturate(1.2); backdrop-filter: blur(9px) saturate(1.2);
-  pointer-events: none;      /* the gaps between the chips are the code's: a click there reaches it */
+  /* the help panel's divider too, all along it (main.js): dragged up or down it sizes the panel */
+  cursor: row-resize; touch-action: pan-x; user-select: none; -webkit-user-select: none;
 }
-#editor-foot > * { pointer-events: auto; }
+/* With nothing between them, the code goes on down under the status line too, and the foot's frost with it: one sheet,
+   the status line's words on it (main.js says when, and by how much: --under-h). Beside it, the rest of the line has
+   the same surface, plain */
+body.under-status #editor-column { margin-bottom: calc(-1 * var(--under-h)); }
+body.under-status #main::after { content: ""; grid-area: 1 / 2 / 2 / -1; align-self: end; height: var(--under-h); margin-bottom: calc(-1 * var(--under-h)); background: var(--bar-surface); }
+body.under-status #statusbar { background: none; }
 :host(#editor-mount) .cm-content { --sp-line-pad: calc(15em / 18); }   /* 15px on the editor's default 18px, and scaled with its code size, as the lit shapes are (flash-fade.js LINE_REF); a card's code has the same room (ui/card.css .qs-card-body) */
 :host(#editor-mount) .cm-line { padding-left: var(--sp-line-pad); }   /* room at the left for a lit shape's edge, which stands 11px off its code (flash-fade.js PAD_X): at CodeMirror's own 6px a line at the margin had its shape's left edge cut off */
 :host(#editor-mount) .cm-content { padding-top: calc(var(--editor-top-h, 0px) + 8px); padding-bottom: var(--editor-foot-h, 48px); }   /* the room under the code for the foot */
 #error-strip:not([hidden]) { margin-bottom: var(--editor-foot-h, 48px); }   /* the strip, when shown, sits above the foot, not under it */
-#caret-pos { font: var(--t-small) var(--code-font); color: var(--WindowForeground); white-space: pre; overflow: hidden; text-overflow: ellipsis; min-width: 0; justify-self: start; padding: 2px 8px; }   /* small, and in the full text colour: the code's blur is behind it */
+#caret-pos { font: var(--t-small) var(--code-font); color: var(--WindowForeground); white-space: pre; overflow: hidden; text-overflow: ellipsis; min-width: 0; justify-self: start; padding: 2px 8px 2px 0; }   /* small, and in the full text colour: the code's blur is behind it */
 body.no-caret-pos #caret-pos { visibility: hidden; }   /* hidden until the preference shows it (main.js); its room is kept, so the buffer pads stay centred */
 body.no-metro #link-section { display: none; }   /* hidden until the preference shows it (main.js) */
 /* The buffer tabs, in the theme's colours. Pads 0-9 between thin bars, each a small pill behind its digit, the
@@ -491,9 +497,9 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
 .sv-delete.armed { border-color: var(--danger); background: var(--danger); color: var(--accentContrastText); }
 #sets-menu :is(button, .sv-input):focus-visible { outline: 2px solid var(--set-colour); outline-offset: 1px; }
 .buffer-tab-sep { padding: 0 2px; color: var(--WindowBorder); font: 300 var(--t-small) var(--code-font); pointer-events: none; user-select: none; }
-.buffer-tab { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; flex: 1 1 34px; min-width: 0; padding: 7px 4px; border: none; background: none; color: var(--faintText); font: 700 var(--t-ui)/1 var(--code-font); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color 0.18s, font-size 0.25s ease 0.1s, padding 0.25s ease 0.1s; }
+.buffer-tab { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; flex: 1 1 34px; min-width: 0; min-height: var(--ctl-h); padding: 0 4px; border: none; background: none; color: var(--faintText); font: 700 var(--t-ui)/1 var(--code-font); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color 0.18s, font-size 0.25s ease 0.1s, padding 0.25s ease 0.1s; }
 .buffer-tab.has-code { color: var(--softForeground); }
-.buffer-tab::before { content: ""; position: absolute; z-index: -1; top: 50%; left: 50%; --cut: 7px; width: 30px; height: 26px; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); --edge: transparent; background-color: var(--PaneBackground); background-image: linear-gradient(225deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0), linear-gradient(45deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0); background-position: top right, bottom left; background-size: calc(var(--cut) + 3px) calc(var(--cut) + 3px); background-repeat: no-repeat; background-origin: border-box; transform: translate(-50%, -50%); will-change: transform; box-sizing: border-box; border: 1px solid var(--edge); transition: width 0.25s ease, height 0.25s ease 0.25s, background 0.18s, border-color 0.18s, transform 0.05s ease-out; }   /* its edge, carried across each cut corner as a stripe, is always there as SET's and JAM's is, unseen until a hover colours it: laid out only on hover, the stripes slid in from the box's top left. A layer of its own (will-change) puts it on whole pixels: at the fractions of a pixel the row's flex puts it at, Chrome drew its edge on whole pixels but cut its corners at the exact place, and the cut shaved the edge and its corner stripes by up to half a pixel */
+.buffer-tab::before { content: ""; position: absolute; z-index: -1; top: 50%; left: 50%; --cut: 7px; width: 30px; height: var(--ctl-h); clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); --edge: transparent; background-color: var(--PaneBackground); background-image: linear-gradient(225deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0), linear-gradient(45deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0); background-position: top right, bottom left; background-size: calc(var(--cut) + 3px) calc(var(--cut) + 3px); background-repeat: no-repeat; background-origin: border-box; transform: translate(-50%, -50%); will-change: transform; box-sizing: border-box; border: 1px solid var(--edge); transition: width 0.25s ease, height 0.25s ease 0.25s, background 0.18s, border-color 0.18s, transform 0.05s ease-out; }   /* its edge, carried across each cut corner as a stripe, is always there as SET's and JAM's is, unseen until a hover colours it: laid out only on hover, the stripes slid in from the box's top left. A layer of its own (will-change) puts it on whole pixels: at the fractions of a pixel the row's flex puts it at, Chrome drew its edge on whole pixels but cut its corners at the exact place, and the cut shaved the edge and its corner stripes by up to half a pixel */
 .buffer-tab:active::before { transform: translate(-50%, -50%) scale(0.9); }
 .buffer-tab:focus-visible { outline: none; }
 .buffer-tab:focus-visible { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }   /* its box is cut to shape, which would cut a ring round it away */
@@ -515,7 +521,7 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
    border so that its words sit where they did. The keyboard's focus underlines its word, as it does a buffer number's
    beside it (.buffer-tab) and a switch's (shared.css .seg): a ring round its box would show square. The meter, with no
    word, has a bar under it, the same weight and gap. SET's edge also takes the sets' colour when it has the focus */
-:is(.set-chip, .jam-toggle, .metro-toggle) { position: relative; isolation: isolate; flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 64px; height: 26px; margin-block: -3px; padding: 0 8px; --edge: var(--WindowBorder); --fill: color-mix(in srgb, var(--Background) 90%, transparent); --cut: 7px; border: 1px solid transparent; border-radius: 0; outline: none; background: none; color: var(--mutedForeground); font: 600 var(--t-label)/1 var(--prose-font); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color 0.18s; }
+:is(.set-chip, .jam-toggle, .metro-toggle) { position: relative; isolation: isolate; flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 64px; min-height: var(--ctl-h); padding: 0 8px; --edge: var(--WindowBorder); --fill: color-mix(in srgb, var(--Background) 90%, transparent); --cut: 7px; border: 1px solid transparent; border-radius: 0; outline: none; background: none; color: var(--mutedForeground); font: 600 var(--t-label)/1 var(--prose-font); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color 0.18s; }
 :is(.set-chip, .jam-toggle, .metro-toggle, .jam-modes)::before { content: ""; position: absolute; inset: -1px; z-index: -1; box-sizing: border-box; border: 1px solid var(--edge); clip-path: polygon(-1px -1px, calc(100% - var(--cut) - 1px) -1px, calc(100% + 1px) calc(var(--cut) + 1px), calc(100% + 1px) calc(100% + 1px), calc(var(--cut) + 1px) calc(100% + 1px), -1px calc(100% - var(--cut) - 1px)); background-color: var(--fill); background-image: linear-gradient(225deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0), linear-gradient(45deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0); background-position: top right, bottom left; background-size: calc(var(--cut) + 3px) calc(var(--cut) + 3px); background-repeat: no-repeat; background-origin: border-box; pointer-events: none; will-change: transform; transition: background 0.18s, border-color 0.18s; }   /* inset -1px: over the button's clear border too; cut a pixel past each straight side, as a dialog's (.sc-dialog::after) */
 .jam-toggle { margin-left: 10px; }
 :is(.set-chip, .jam-toggle):focus-visible { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
@@ -582,7 +588,7 @@ body.reduce-motion #buffer-tabs.host-playing .buffer-arm[aria-pressed="true"]::b
   #buffer-tabs.jam-on:not(.jam-grid) .jam-toggle { grid-row: 2; grid-column: -2; }
 }
 #buffer-tabs.jam-grid .buffer-tabs-row { grid-template-columns: repeat(var(--pad-cols), 72px); column-gap: var(--line-gap); margin: 0 auto; }
-#buffer-tabs.jam-grid :is(.set-chip, .jam-modes, .jam-toggle) { grid-row: 1; grid-column: 1 / -1; box-sizing: border-box; height: 26px; margin: 0; }
+#buffer-tabs.jam-grid :is(.set-chip, .jam-modes, .jam-toggle) { grid-row: 1; grid-column: 1 / -1; box-sizing: border-box; min-height: var(--ctl-h); margin: 0; }
 #buffer-tabs.jam-grid .set-chip { justify-self: start; }
 #buffer-tabs.jam-grid .jam-modes { justify-self: center; }
 #buffer-tabs.jam-grid .jam-toggle { justify-self: end; }
@@ -600,7 +606,7 @@ body.reduce-motion #buffer-tabs.host-playing .buffer-arm[aria-pressed="true"]::b
   #buffer-tabs.jam-on:not(.jam-grid) .buffer-tab { width: 34px; padding: 5px 0; font-size: var(--t-lead); }   /* jam's row: the button its square's height (28px); the grid's pads keep their size */
 }
 
-#panel-divider, #drawer-divider { background: var(--WindowBorder); touch-action: none; user-select: none; }
+#panel-divider, #drawer-divider { background: var(--bar-solid); touch-action: none; user-select: none; }
 #panel-divider { position: relative; z-index: 3; grid-area: divider; cursor: col-resize; }   /* positioned: its grip (#side-grip) is placed on it */
 #drawer-divider { grid-area: hdiv; cursor: row-resize; }
 .dragging { background: var(--HighlightedBackground) !important; }
@@ -624,7 +630,7 @@ body.resizing #main > :not(#drawer-divider):not(#panel-divider), body.resizing #
   width: 36px;
   height: 16px;
   border-radius: var(--r-m);
-  background: var(--WindowBorder);
+  background: var(--bar-solid);
   color: var(--mutedForeground);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -639,6 +645,13 @@ body.side-shut:not(.prefs-open) #side-grip svg { rotate: 180deg; }
 @media (hover: hover) { #drawer-divider:hover .divider-grip, .divider-grip:hover { background: var(--HighlightedBackground); color: var(--accentContrastText); } }
 /* the chevron points the way it acts: down to put the panel away, up to bring it back (main.js: one state) */
 body:not(.panel-open) #divider-grip svg { transform: rotate(180deg); }
+/* on a wide screen the status line's Δ (#status-help) opens and shuts the panel: the divider has the way to full
+   size alone, and at full size the way back. At the left, clear of the panel's own tabs */
+@media (min-width: 761px) {
+  :is(#divider-grip, .divider-full) { right: auto; left: 46px; }
+  body:not(.panel-full) #divider-grip { display: none; }
+  body:is(:not([data-drawer]), [data-drawer=""]) #drawer-divider::after { bottom: 0; }   /* the panel shut: none of its room to grab is over the status line, where it took the presses meant for the Δ */
+}
 /* up, beside it: the help panel full size — only while a help pane shows, and not once it is full */
 .divider-full { right: 68px; }
 body:is([data-drawer=""], .prefs-open, .panel-full) .divider-full, body:not([data-drawer]) .divider-full { display: none; }
@@ -1245,14 +1258,14 @@ canvas[data-sound="off"] { opacity: 0; transition: opacity 3s ease-out; }
   align-items: center;
   justify-content: center;
   width: 28px;
-  height: 26px;
+  min-height: var(--ctl-h);
   padding: 0;
   border: none;
   background: none;
   color: var(--WindowForeground);
   cursor: pointer;
 }
-.sp-edit-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 2; }
+.sp-edit-btn svg { width: var(--icon-small); height: var(--icon-small); fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 2; }
 /* as native's (editortoolbar.cpp): no button filled at rest; the one pointed at lit its whole height */
 .sp-edit-btn:hover, .sp-edit-btn:focus-visible { background: var(--HoverButton); color: var(--ButtonText); outline: none; }
 /* on hover, show the icon's solid drawing (icons.js SOLID) instead of the line one */
@@ -1298,7 +1311,18 @@ body.scope-line.prefs-open #scope-canvas { display: none; }
 #log-section, #cue-section { min-height: 30px; overflow: hidden; }
 #scope-section { flex-shrink: 1; overflow: hidden; }
 #link-section { flex: 0 0 auto; }
-.pane-head { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px 3px; --kicker-color: var(--faintText); }   /* a kicker (shared.css), muted */
+/* beside the code: its controls are one bar (ui/second-bar.css) level with the buffers' (#editor-foot), its rule along
+   its top, no heading over it (each control has its tip); the global time warp opens over it, so it stays level */
+@media (min-width: 761px) {
+  #link-section { display: flex; flex-direction: column; border-top: none; }
+  #link-section > .pane-head { display: none; }
+  #link-section > .link-bar { order: 1; position: relative; z-index: 0; border-top: 1px solid var(--WindowBorder); border-bottom: none; padding: 0 12px; cursor: row-resize; touch-action: pan-x; }   /* the divider too, between its controls, as the buffers' bar is */
+  #link-section > .link-bar :is(.lk-btn, .lk-field, .lk-dial, .lk-level-col) { height: auto; min-height: var(--ctl-h); }
+  #link-section > .link-bar .lk-field { flex: 0 1 6.2em; min-width: 5.1em; padding-inline: 6px; }   /* a narrow column: the tempo, then the volume, give up width, and every control is there */
+  #link-section > .link-bar .lk-level-col { min-width: 28px; }
+  #lk-warp-row { border-top: 1px solid var(--WindowBorder); }
+}
+.pane-head { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; min-height: var(--pane-head-h); padding: 7px 10px 3px; --kicker-color: var(--faintText); }   /* a kicker (shared.css), muted */
 .icon-btn { background: none; border: none; color: var(--faintText); cursor: pointer; font-size: var(--t-label); padding: 0 2px; text-transform: lowercase; letter-spacing: 0; }
 .icon-btn:hover { color: var(--HoverButton); }
 .pane-body { flex: 1; overflow: auto; padding: 4px 10px 10px; font: var(--t-small)/1.35 var(--code-font); }
@@ -1448,10 +1472,11 @@ body.host-tempo .link-bar #lk-bpm { --edge: color-mix(in srgb, var(--Highlighted
 .link-bar .lk-level-col .lk-volume:is(:hover, :focus-visible)::-webkit-slider-thumb { background: none; }
 .link-bar .lk-level-col .lk-volume:is(:hover, :focus-visible)::-moz-range-thumb { background: none; }
 /* the arrow that shows the global time warp's row, turned up while it shows */
-.lk-more { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: none; border-radius: var(--r-s); background: none; color: var(--mutedForeground); cursor: pointer; }
+.lk-more { flex: none; display: grid; place-items: center; width: 24px; min-height: var(--ctl-h); padding: 0; border: none; border-radius: var(--r-s); background: none; color: var(--mutedForeground); cursor: pointer; }
 .lk-more:hover, .lk-more:focus-visible { color: var(--HoverButton); outline: none; }
-.lk-more .tb-icon { width: 16px; height: 16px; transition: transform 0.2s ease; }
+.lk-more .tb-icon { width: var(--icon-small); height: var(--icon-small); transition: transform 0.2s ease; }
 .lk-more[aria-expanded="true"] .tb-icon { transform: rotate(180deg); }
+@media (min-width: 761px) { .lk-more .tb-icon { transform: rotate(180deg); } .lk-more[aria-expanded="true"] .tb-icon { transform: none; } }   /* it opens upwards there */
 #lk-warp-row[hidden] { display: none; }
 
 /* The error card (main.js showError, friendly.js), under the editor as native's: one bordered card in the error's
@@ -1669,18 +1694,30 @@ body.flat #site-nav, :host([data-page~="flat"]) :is(.cm-gutters, th) { position:
 @media (max-width: 760px) { body.showcased #editor-foot { display: none; } body.showcased #main { --drawer-size: 220px; } }   /* on a phone, its room is the code's: no row of buffers, and the panel lower */
 @media (max-width: 420px) { body.showcased #main { --drawer-size: 176px; } body.showcased .ptree-labels { display: none; } body.showcased .ptree-head { top: 0; padding: 3px 8px; } }   /* and framed that small, more of it the code's: the panel as low as its counts allow */
 #statusbar {
+  position: relative; z-index: 2;   /* over the 2px the buffers' bar goes past the editor's end (#editor-foot), under the panel's chevron */
   flex-shrink: 0;
   display: flex;
   gap: 16px;
-  padding: 3px 68px 3px 12px;   /* its last words clear of the help panel's chevron (.divider-grip, 24px in and 36px wide), which sits half over the bar while the panel is shut */
-  background: var(--StatusBar);
+  align-items: center;
+  padding: 3px 12px;
+  background: var(--bar-solid);   /* the bars' own (ui/second-bar.css); over the code it has the foot's frost instead (body.under-status, above) */
   color: var(--StatusBarText);
   font-size: var(--t-small);
   white-space: nowrap;
   overflow: hidden;
 }
 #statusbar .spacer { flex: 1; }
-.status-version { flex: none; color: var(--mutedForeground); }   /* the version, first at the bar's left, as on a phone's strip (#drawer-divider::before); what is going on is said after it */
+/* the help panel's switch: the toolbar's Δ, small, and in its box and the accent while the panel is open, as there.
+   The line's own height, with more than that to press */
+#status-help { position: relative; flex: none; display: grid; place-items: center; width: var(--icon-small); height: var(--icon-small); padding: 0; border: none; background: none; cursor: pointer; }
+#status-help::after { content: ""; position: absolute; inset: -4px -8px -4px -12px; }
+#status-help .tb-glyph { position: absolute; inset: -2px; width: 20px; height: 20px; background: var(--mutedForeground); }   /* its picture has room round it: this draws the box 16px */
+#status-help[aria-pressed="true"] .tb-glyph { background: var(--HighlightedBackground); -webkit-mask-image: var(--icon-on); mask-image: var(--icon-on); }
+@media (hover: hover) { #status-help:hover .tb-glyph { background: var(--HoverButton); } }
+#status-help:focus-visible { outline: 2px solid var(--HighlightedBackground); outline-offset: 2px; }
+body.in-plugin #statusbar { padding-right: 24px; }   /* clear of the window's resize grip (#plugin-grip) */
+body:is([data-leaving], [data-drawer]:not([data-drawer=""])) #statusbar { border-top: 1px solid var(--WindowBorder); }   /* under the help panel it is a bar by itself */
+.status-version { flex: none; color: var(--mutedForeground); }   /* the version, at the bar's right; what is going on is said at its left */
 /* the Plugin page sells the plugin: no "Sonic Pi 6 · Web" at the foot of the site's card (info.js lightTab sets data-tab) */
 body[data-tab="plugin"] #info-versions { visibility: hidden; }
 #status-engine { min-width: 0; overflow: hidden; text-overflow: ellipsis; }   /* a long message keeps the version in view */
@@ -1688,17 +1725,18 @@ body[data-tab="plugin"] #info-versions { visibility: hidden; }
 
 /* ── Drawer: the help pane — its rail, its title, docs, cards, threads ── */
 #drawer { grid-area: drawer; min-height: 0; display: none; background: var(--PaneBackground); }
-body[data-drawer="docs"] #drawer, body[data-drawer="quickstart"] #drawer, body[data-drawer="logs"] #drawer, body[data-drawer="insight"] #drawer, body[data-drawer="debug"] #drawer, body[data-drawer="output"] #drawer { display: flex; }
+body[data-drawer="docs"] #drawer, body[data-drawer="quickstart"] #drawer, body[data-drawer="logs"] #drawer, body[data-drawer="insight"] #drawer, body[data-drawer="debug"] #drawer, body[data-drawer="output"] #drawer, body[data-leaving] #drawer { display: flex; }
 #drawer-rail [data-drawer="output"] { display: none; }   /* a phone's (main.js placeSidebar): a wide screen has the sidebar beside the editor */
 #strip-head { display: none; }   /* a phone's (below): the log and the cues share the strip's room, one at a time */
 /* native's south tabs (IconTabBar): square tabs the chrome unit (34dp) a side, stacked from the top on
    the pane's background, each tab on the theme's Tab colour; the glyph 65% of the side, a tabler 2px round stroke in TabText; the selected
    tab filled with TabSelected, its glyph in the contrasting text */
+body.panel-sliding #main { overflow: clip; }   /* the panel on its way up or down (main.js panelSlide), at its full height: the part past the foot is not over the status line */
 #drawer-rail { display: flex; flex-direction: column; justify-content: flex-start; flex-shrink: 0; width: 34px; background: var(--PaneBackground); }
 /* the tabs hang from the divider over them: its colour in every theme, their glyphs in the text's, and under the last a
    tail with its bottom left corner cut off, as the app's chosen things are */
-#drawer-rail button { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: none; background: var(--WindowBorder); color: color-mix(in srgb, var(--Foreground) 80%, var(--WindowBorder)); cursor: pointer; }
-#drawer-rail::after { content: ""; flex: none; height: 12px; background: var(--WindowBorder); clip-path: polygon(0 0, 100% 0, 100% 100%, 12px 100%); }
+#drawer-rail button { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: none; background: var(--bar-solid); color: color-mix(in srgb, var(--Foreground) 80%, var(--WindowBorder)); cursor: pointer; }
+#drawer-rail::after { content: ""; flex: none; height: 12px; background: var(--bar-solid); clip-path: polygon(0 0, 100% 0, 100% 100%, 12px 100%); }
 #drawer-rail svg { width: var(--glyph); height: var(--glyph); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 2; }   /* the glyph a little over half the tab's side */
 #drawer-rail button.on { background: var(--TabSelected); color: var(--tabSelectedText); }
 /* the help panel full size (main.js setPanelFull): the code's room is the panel's; up has nowhere further to go */
@@ -1712,11 +1750,11 @@ body.panel-full #editor-column, body.panel-full #panel-divider, body.panel-full 
 .round-btn:hover { border-color: var(--HoverButton); color: var(--HoverButton); }
 #drawer-panes { flex: 1; min-height: 0; display: flex; }
 #docs-pane, #quickstart-pane, #logs-pane, #insight-pane, #debug-pane { flex: 1; min-width: 0; min-height: 0; display: none; }
-body[data-drawer="docs"] #docs-pane { display: flex; }
-body[data-drawer="quickstart"] #quickstart-pane { display: flex; }
-body[data-drawer="insight"] #insight-pane { display: flex; }
+body:is([data-drawer="docs"], [data-leaving="docs"]) #docs-pane { display: flex; }
+body:is([data-drawer="quickstart"], [data-leaving="quickstart"]) #quickstart-pane { display: flex; }
+body:is([data-drawer="insight"], [data-leaving="insight"]) #insight-pane { display: flex; }
 /* the metrics at the top, all of them in view at the pane's first height on a 1440px window (they scroll if the pane is shorter); the OSC logs under them take the rest */
-body[data-drawer="debug"] #debug-pane { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; }
+body:is([data-drawer="debug"], [data-leaving="debug"]) #debug-pane { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; }
 #debug-pane > clockwork-metrics { flex: 0 1 auto; min-height: 0; overflow: auto; }
 #debug-pane .debug-head { display: none; }   /* a narrow page's (below): the metrics and the messages one at a time */
 #debug-pane .debug-logs { display: flex; flex: 1 1 0; min-height: 120px; margin: 0 -12px -10px; border-top: 1px solid var(--WindowBorder); background: var(--LogBackground); }
@@ -1749,7 +1787,7 @@ clockwork-metrics[hidden] { display: none; }
 .ssm-bar-track { position: relative; flex: 1; height: 4px; overflow: hidden; border-radius: 0; background: var(--surface3); }
 .ssm-bar-fill { width: 0; height: 100%; background: var(--HighlightedBackground); transition: width 0.3s; }
 .ssm-bar-peak { position: absolute; top: 0; left: 0; width: 2px; height: 100%; background: var(--WindowForeground); }
-body[data-drawer="logs"] #logs-pane { display: flex; }
+body:is([data-drawer="logs"], [data-leaving="logs"]) #logs-pane { display: flex; }
 
 /* ── Logs: native's LogPanel. One source a pane, side by side on the log background: a small muted title
    over a monospace tail, the time of each line halfway between text and background, the dividers
@@ -2866,22 +2904,21 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   #link-section { display: none; }
   body.metro-open:not(.no-metro, .kbd-open, .focus-mode) #link-section { display: flex; flex: none; border-top: 1px solid var(--WindowBorder); background: var(--PaneBackground); }
   #link-section .pane-head { display: none; }
-  .link-bar { padding: 5px 12px 6px; }
+  .link-bar, #link-section > .link-bar { min-height: 0; padding: 5px 12px 6px; border: none; }
+  #link-section > .link-bar { position: relative; z-index: 0; }   /* its surface (ui/second-bar.css) is behind it, not behind the row */
   body:not(.no-metro) .metro-toggle { display: inline-flex; }
 
   /* the editor: touch brings its own undo, copy and paste */
   .sp-edit-toolbar { display: none; }
-  /* the buffers: the pads in a row of their own under the code, across the width (the caret's line and position are
-     a desktop's). A row, where a wide page's foot floats over the code: with a panel open the code is a few lines
-     tall, and a foot floating there covered most of them. Gone while the code keyboard is up, where a row of digits
-     over its keys would read as more keys */
-  #editor-foot { position: static; display: flex; justify-content: center; padding: 4px 8px 6px; border-top: 1px solid var(--WindowBorder); background: var(--Background); -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: auto; }
-  :host(#editor-mount) .cm-content { padding-bottom: 6px; }   /* no foot over the code to scroll clear of (main.js says --editor-foot-h is 0 here) */
+  /* the buffers: the same bar over the foot of the code as a wide page's, the pads across its width (the caret's line
+     and position are a desktop's). Gone while the code keyboard is up, where a row of digits over its keys would read
+     as more keys */
+  #editor-foot { display: flex; justify-content: center; cursor: auto; touch-action: auto; }   /* the bar itself is the wide page's, frost and all; its drag is not (main.js) */
   #caret-pos { display: none; }
   body.kbd-open #editor-foot { display: none; }
   #buffer-tabs, .buffer-tabs-row { width: 100%; }
   .buffer-tab { flex: 1 1 20px; padding: 10px 0; font-size: var(--t-ui); }   /* a width to start from: the ten on the line under the break, not one squeezed beside it */
-  .buffer-tab::before { --cut: 5px; width: min(26px, 100%); height: 24px; }
+  .buffer-tab::before { --cut: 5px; width: min(26px, 100%); }
   .buffer-tab-sep { flex: none; padding: 0; }
   .jam-toggle { margin-left: 6px; }
   /* the set and JAM either side of the buffers, all on one line: a line saved under the code (jam's layouts, below,
@@ -2890,6 +2927,7 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   /* a narrow phone (an SE's 320): the pads would be too thin to tap beside them, so the set and JAM take a line of
      their own over them, the set left, JAM right, the pads the whole width under */
   @media (max-width: 359px) {
+    #editor-foot { padding-top: 6px; padding-bottom: 8px; }
     .buffer-tabs-row { flex-wrap: wrap; row-gap: 6px; }
     .buffer-tabs-row .set-chip { order: -3; margin-right: auto; }
     .buffer-tabs-row .jam-toggle { order: -2; margin-left: auto; }
@@ -2902,11 +2940,11 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   /* jam's row: the pads the width of the screen, one row, squares; its grid, two rows of them (below), wider */
   #buffer-tabs.jam-on .buffer-tabs-row { width: 100%; grid-template-columns: repeat(var(--pads), minmax(0, 1fr)); column-gap: 4px; row-gap: var(--line-gap); --line-gap: 6px; }
   #buffer-tabs.jam-grid .buffer-tabs-row { grid-template-columns: repeat(var(--pad-cols), minmax(0, 1fr)); column-gap: 6px; }
-  #buffer-tabs.jam-on :is(.set-chip, .jam-modes, .jam-toggle) { grid-row: 1; grid-column: 1 / -1; box-sizing: border-box; height: 26px; margin: 0; }
+  #buffer-tabs.jam-on :is(.set-chip, .jam-modes, .jam-toggle) { grid-row: 1; grid-column: 1 / -1; box-sizing: border-box; min-height: var(--ctl-h); margin: 0; }
   #buffer-tabs.jam-on .set-chip { justify-self: start; }
   #buffer-tabs.jam-on .jam-modes { justify-self: center; }
   #buffer-tabs.jam-on .jam-toggle { justify-self: end; }
-  #buffer-tabs.jam-on .metro-toggle { grid-row: 1; grid-column: 1 / -1; justify-self: end; height: 26px; margin: 0 70px 0 0; }   /* beside JAM, which is 64px wide at the line's end */
+  #buffer-tabs.jam-on .metro-toggle { grid-row: 1; grid-column: 1 / -1; justify-self: end; margin: 0 70px 0 0; }   /* beside JAM, which is 64px wide at the line's end */
   #buffer-tabs.jam-on .jam-mode { height: 100%; }
   #buffer-tabs.jam-on .buffer-tab, #buffer-tabs.jam-on:not(.jam-grid) .buffer-tab { width: auto; padding: 0; aspect-ratio: 1; font-size: var(--t-lead); }
   #buffer-tabs.jam-grid .buffer-tab { font-size: var(--t-title); }
@@ -2927,9 +2965,11 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   /* less chrome: Help opens and closes the help pane, its rail picks cards, docs or
      threads, and the chevron hides it; so no pane titles or −/+/×, no pane labels, no status bar */
   #statusbar, #drawer-head { display: none; }
-  /* the name the status bar says on a wide screen, quiet at the divider's left (decoration: not read out, and not the
+  /* the name the status bar says on a wide screen, quiet at the divider's right, as there, with the chevrons at its left (decoration: not read out, and not the
      divider's tooltip, as words in it would be) */
-  #drawer-divider::before { content: attr(data-version); content: attr(data-version) / ""; position: absolute; left: max(14px, env(safe-area-inset-left)); top: 50%; translate: 0 -50%; color: var(--mutedForeground); font: 600 var(--t-label)/1 var(--prose-font); pointer-events: none; }
+  #drawer-divider::before { content: attr(data-version); content: attr(data-version) / ""; position: absolute; right: max(12px, env(safe-area-inset-right)); top: 50%; translate: 0 -50%; color: var(--mutedForeground); font: 600 var(--t-label)/1 var(--prose-font); pointer-events: none; }
+  #divider-grip { right: auto; left: max(6px, env(safe-area-inset-left)); }
+  .divider-full { right: auto; left: calc(max(6px, env(safe-area-inset-left)) + 44px); }
   /* the strip's panes keep their labels: empty, scope, log and cues still read as what they are */
   #sidebar .pane-head { padding: 5px 10px 2px; }
   /* the rail a touch smaller */
@@ -2992,6 +3032,7 @@ body.info-open #site-strip.on { display: block; position: fixed; top: var(--nav-
 /* its segments (.pb-line) sit on the border between it and the tabs, edge to edge, and add nothing to its height */
 #site-strip .pb { position: static; min-height: 39px; justify-content: center; padding: 4px 0; }
 #site-strip .pb-line { position: absolute; z-index: 1; top: -5px; left: 0; right: 0; margin: 0; }
+#info-body::-webkit-scrollbar-track:vertical, .ic-main::-webkit-scrollbar-track:vertical { margin-top: var(--strip-h, 0px); }   /* the bar starts below the page bar, not under its frost */
 #info-body, .ic-main { scroll-padding-top: var(--strip-h, 0px); scroll-padding-bottom: 56px; }   /* what the keyboard reaches is scrolled clear of the strip above and the foot below (.ic-foot: WCAG 2.4.11) */
 /* The page bar is in the page from its build (scripts/build-site.mjs), so where it stands and the room under it are
    known before a script has measured them (main.js placeInfo, which then says the same): it sits under the bar at the
@@ -3198,7 +3239,7 @@ html.qs-max-open .sn-stop { visibility: hidden; }   /* the nav's stop shows itse
 .pg-region-in .pg-fx-on.on { color: var(--Foreground); }
 @media (max-width: 760px) { .pg-region-in { padding: 16px 6px 5px; } .pg-region-in .pg-inputs button { padding: 1px 6px; } .pg-region-in .pg-fx-on { right: 6px; gap: 3px; } }
 /* the small controls 24px to the touch (WCAG 2.5.8): the room above and below given back, so nothing moves */
-.icon-btn { min-height: 24px; margin-block: -3px; }
+.icon-btn { min-height: var(--ctl-h); margin-block: -4px; }
 
 /* ── The plugin's licence screen (licence.js): over the whole page while the plugin is unlicensed. In the manner of
    the support card: black, Sonic Pi's mark glowing in the accent (the heart, once a licence is taken), a large light
@@ -3235,7 +3276,7 @@ html.qs-max-open .sn-stop { visibility: hidden; }   /* the nav's stop shows itse
 @media (prefers-reduced-motion: reduce) { .licence-gate.licensed .licence-heart { animation: none; } }
 
 /* ── The plugin's resize grip (plugin-grip.js): the bottom right corner, three strokes across it as a window's has.
-   The status bar's last words are clear of it, as they are of the help panel's chevron (#statusbar) ── */
+   The status bar's last words, the version, are clear of it (#statusbar) ── */
 #plugin-grip { position: fixed; right: 0; bottom: 0; z-index: 900; width: 18px; height: 18px; cursor: nwse-resize; touch-action: none; opacity: 0.55;
   background: linear-gradient(135deg, transparent 0 46%, currentColor 46% 54%, transparent 54% 64%, currentColor 64% 72%, transparent 72% 82%, currentColor 82% 90%, transparent 90%); color: var(--Foreground, #fff); }
 #plugin-grip:hover, #plugin-grip.dragging { opacity: 1; }

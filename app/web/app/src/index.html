@@ -100,7 +100,7 @@
     <div id="editor-mount"></div>
     <!-- the error, where the error pane cannot be seen (a phone with the keyboard up or a drawer open): main.js showError -->
     <div id="error-strip" hidden><button type="button" class="es-go"><span class="es-title"></span><span class="es-msg"></span></button><button type="button" class="es-fix" hidden></button></div>
-    <div id="editor-foot">
+    <div id="editor-foot" class="second-bar">
       <span id="caret-pos" role="region" aria-label="Run context" data-i18n>Line: 1,  Position: 1</span>
       <div id="buffer-tabs"></div>
     </div>
@@ -156,7 +156,7 @@
       <!-- native's SonicPiMetro. Joining a Link network and start/stop sync are native-only (SuperSonic
            ignores Link on the web), so those two buttons are not here; the tempo, tapping it and the
            time warp work, on the runtime's and SuperSonic's shared timeline. -->
-      <div class="link-bar">
+      <div class="link-bar second-bar">
         <button type="button" id="lk-tap" class="lk-btn lk-square" data-tip-title="Tap tempo" title="Click repeatedly to the beat to set the BPM manually. Accuracy increases with every additional click." data-i18n>Tap</button>
         <input id="lk-bpm" class="lk-field lk-scrub" value="120 bpm" aria-label="Metronome tempo" data-tip-title="Tempo (BPM)" title="Current tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 120." data-i18n>
         <!-- Drive and Volume, native's Output (Settings), either side of the main limiter, in the order the sound passes them:
@@ -216,12 +216,14 @@
 <!-- the code keyboard (keyboard.js), docked at the bottom while it is up -->
 <div id="input-dock" hidden><div id="code-keyboard"></div></div>
 <footer id="statusbar" aria-label="Status" data-i18n>
-  <!-- build-site.mjs fills this in for the web; main.js sets it again at startup, for the web or the VST -->
-  <span id="status-version" class="status-version"></span>
+  <!-- the help panel's switch again, the toolbar's Δ, lit while the panel is open (main.js) -->
+  <button id="status-help" type="button" aria-pressed="false" data-tip-title="Show Help" title="Toggle the visibility of the help pane" aria-label="Help" data-i18n></button>
   <span id="status-engine" data-i18n>loading</span>
   <span id="status-jobs"></span>
   <span class="spacer"></span>
   <!-- the flight recorder's count of trouble: shown only when it has some (main.js); its buttons are in Preferences too -->
+  <!-- build-site.mjs fills this in for the web; main.js sets it again at startup, for the web or the VST -->
+  <span id="status-version" class="status-version"></span>
 </footer>
 <!-- Info, native's λ, with sonic-pi.net as its pages (info.js): the pages in a shadow root under the bar, the build's versions -->
 <div id="info-card" hidden>

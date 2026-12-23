@@ -438,7 +438,7 @@ const appPage = async (browser, opts) => {
   return { ctx, pg, errors };
 };
 // A narrow page (a phone, or a laptop window zoomed in until it is as narrow) is one column, and loses nothing a wide
-// one has: the toolbar keeps every button, the buffers have a row of their own under the code, the metronome opens
+// one has: the toolbar keeps every button, the buffers are in the bar over the foot of the code, the metronome opens
 // from the tempo in that row, and there is a scope for the scope button to switch.
 const NARROW = [
   ["a zoomed-in laptop window", { viewport: { width: 600, height: 700 } }],
@@ -786,7 +786,8 @@ const layoutChecks = async (browser) => {
     check(`${where}: the toolbar has every button a wide page has, each whole inside the row and one size, with a gap between save and code size`,
       bar.buttons.length >= TOOLBAR.length - 1 && hidden.length === 0 && outside.length === 0 && !bar.scrolls && sizes.length === 1 && sizes[0] >= 20 && sizes[0] <= 38 && by["size-down"].left - by.share.right >= 5,
       JSON.stringify({ hidden, outside, scrolls: bar.scrolls, sizes, gap: Math.round(by["size-down"].left - by.share.right) }));
-    // the buffers: a row of their own under the code, never over it, with a panel open (the editor short) as without
+    // the buffers: the bar over the foot of the code, as on a wide page (it had a row of its own here until 23 December
+    // 2026), the code padded by its height, so its last line scrolls clear, with a panel open (the editor short) as without
     for (const panel of [false, true]) {
       if (panel !== await pg.evaluate(() => !!document.body.dataset.drawer)) { await tap(pg, "#btn-help"); await settled(pg); }
       const foot = await pg.evaluate(async () => {
@@ -795,12 +796,12 @@ const layoutChecks = async (browser) => {
         view.dispatch({ selection: { anchor: view.state.doc.length }, scrollIntoView: true });
         await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
         const f = document.getElementById("editor-foot").getBoundingClientRect(), m = document.getElementById("editor-mount").getBoundingClientRect(), caret = view.coordsAtPos(view.state.doc.length);
-        const out = { position: getComputedStyle(document.getElementById("editor-foot")).position, footTop: f.top, footH: f.height, codeBottom: m.bottom, caretBottom: caret?.bottom ?? null, pad: parseFloat(getComputedStyle(view.contentDOM).paddingBottom) };
+        const out = { position: getComputedStyle(document.getElementById("editor-foot")).position, footTop: f.top, footBottom: f.bottom, footH: f.height, frost: getComputedStyle(document.getElementById("editor-foot"), "::before").display !== "none", codeBottom: m.bottom, caretBottom: caret?.bottom ?? null, pad: parseFloat(getComputedStyle(view.contentDOM).paddingBottom) };
         ed.setCode(before);
         return out;
       });
-      check(`${where}${panel ? ", a panel open" : ""}: the buffers have a row of their own under the code, and the code's last line is whole above it`,
-        foot.position === "static" && foot.footH > 20 && foot.footTop >= foot.codeBottom - 0.5 && foot.caretBottom !== null && foot.caretBottom <= foot.codeBottom + 0.5 && foot.pad <= 12, JSON.stringify(foot));
+      check(`${where}${panel ? ", a panel open" : ""}: the buffers are in the frosted bar over the foot of the code, and the code's last line scrolls clear of it`,
+        foot.position === "absolute" && foot.frost && foot.footH >= 40 && Math.abs(foot.footBottom - foot.codeBottom) <= 2.5 && foot.caretBottom !== null && foot.caretBottom <= foot.footTop + 0.5 && Math.abs(foot.pad - foot.footH) <= 1, JSON.stringify(foot));
     }
     if (await pg.evaluate(() => !!document.body.dataset.drawer)) { await tap(pg, "#btn-help"); await settled(pg); }
     // the toggle in the buffers' row, named for the strip it shows, the metronome, drive and volume, with no words of
@@ -828,7 +829,7 @@ const layoutChecks = async (browser) => {
     const again = await metro();
     check(`${where}: a toggle in the buffers' row, named for the metronome, drive and volume, its face a level meter, shows them under the code and hides them again`,
       !!shut.chip && !shut.says && shut.cells === 8 && !!shut.name && shut.name === shut.heading && shut.pressed === "false" && !shut.strip && shut.chip.right <= shut.vw + 0.5
-        && !!open.strip && !!open.bpm && open.pressed === "true" && open.strip.top >= open.foot.bottom - 1 && open.strip.bottom <= open.column.bottom + 0.5 && open.strip.right <= open.vw + 0.5
+        && !!open.strip && !!open.bpm && open.pressed === "true" && open.strip.top >= open.foot.bottom - 2.5 && open.strip.bottom <= open.column.bottom + 0.5 && open.strip.right <= open.vw + 0.5
         && set.field === "90 bpm" && !again.strip && again.pressed === "false",
       JSON.stringify({ shut: { chip: !!shut.chip, cells: shut.cells, says: shut.says, name: shut.name, heading: shut.heading, strip: !!shut.strip }, open: { strip: open.strip, foot: open.foot?.bottom, pressed: open.pressed }, set: set.field, again: { strip: !!again.strip, pressed: again.pressed } }));
     // a scope for the scope button: in the top bar's spare room when the bar is folded, a strip under the toolbar when
@@ -2606,9 +2607,10 @@ const flashLeftChecks = async (browser) => {
     gone.goneShapes >= 2 * ROUNDS + 1 && gone.goneBlocks >= 1 && gone.drawnNow === 0 && gone.left === 0, JSON.stringify(gone));
   await ctx.close();
 };
-// The status bar's version, with the help panel shut: the chevron that brings the panel back sits on the bar's top
-// edge, half over it, and the version's words are clear of it (in a plugin, of its resize grip too), with the side
-// column there and hidden. They overlapped in the plugin (11 December 2026).
+// The status bar's words, with the help panel shut: the Δ that opens and shuts the panel is in the bar, and what is
+// going on and the version are clear of it (in a plugin, the version of its resize grip too), with the side column there and hidden. They
+// overlapped in the plugin (11 December 2026). And the Δ brings back a help pane, whatever was open last: after
+// the preferences, which open in the side column, its chevron opened them again (23 December 2026).
 const cornerChecks = async (browser) => {
   for (const plugin of [false, true]) {
     const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1100, height: 760 } });
@@ -2625,12 +2627,78 @@ const cornerChecks = async (browser) => {
         const box = (r) => r && { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
         const words = document.createRange();
         words.selectNodeContents(document.getElementById("status-version"));
-        return { words: box(words.getBoundingClientRect()), chevron: box(document.getElementById("divider-grip").getBoundingClientRect()), resize: box(document.getElementById("plugin-grip")?.getBoundingClientRect()), bar: box(document.getElementById("statusbar").getBoundingClientRect()) };
+        const state = document.createRange();
+        state.selectNodeContents(document.getElementById("status-engine"));
+        return { words: box(words.getBoundingClientRect()), state: box(state.getBoundingClientRect()), chevron: box(document.getElementById("status-help").getBoundingClientRect()), resize: box(document.getElementById("plugin-grip")?.getBoundingClientRect()), bar: box(document.getElementById("statusbar").getBoundingClientRect()) };
       });
       const clear = (a, b) => !b || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
       const looked = at.words.right > at.words.left && at.chevron.right > at.chevron.left && at.chevron.bottom > at.bar.top && (!plugin || !!at.resize);
-      check(`the status bar's version is clear of the help panel's chevron ${where}, with the side column ${side}`, looked && clear(at.words, at.chevron) && clear(at.words, at.resize), JSON.stringify(at));
+      check(`the status bar's words are clear of the help panel's Δ ${where}, with the side column ${side}`, looked && at.state.right > at.state.left && clear(at.words, at.chevron) && clear(at.state, at.chevron) && clear(at.state, at.words) && clear(at.words, at.resize), JSON.stringify(at));
     }
+    await pg.click("#side-grip");   // the side column back
+    await pg.click("#btn-prefs");
+    await pg.waitForFunction(() => document.body.classList.contains("prefs-open"), null, { timeout: HANG }).catch(timedOut);
+    await pg.click("#btn-prefs");
+    await pg.waitForFunction(() => !document.body.classList.contains("prefs-open"), null, { timeout: HANG }).catch(timedOut);
+    await pg.click("#status-help");
+    const back = await pg.evaluate(() => ({ pane: document.body.dataset.drawer, prefs: document.body.classList.contains("prefs-open") }));
+    const lit = () => pg.evaluate(() => { const b = document.getElementById("status-help"), r = b.getBoundingClientRect(); return { pane: document.body.dataset.drawer, pressed: b.getAttribute("aria-pressed"), left: r.left, top: r.top }; });
+    const opened = await lit();
+    await pg.click("#status-help");
+    const shut = await lit();
+    await pg.click("#status-help");   // open again, for what follows
+    check(`the status bar's Δ opens the help panel and shuts it, lit while it is open, and stays where it is, ${where}`, !!opened.pane && opened.pressed === "true" && !shut.pane && shut.pressed === "false" && Math.abs(opened.left - shut.left) < 1 && Math.abs(opened.top - shut.top) < 2, JSON.stringify({ opened, shut }));
+    // the panel slides: held part way, it is part way up with its pane at full height; put away part way, its pane is
+    // drawn until it is down, then nothing is left of the slide. Under Reduce animations it does not move at all
+    const slide = await pg.evaluate(async () => {
+      const $ = (id) => document.getElementById(id), top = () => $("drawer-divider").getBoundingClientRect().top;
+      const move = () => document.getAnimations().find((a) => a.effect?.target?.id === "main");
+      const over = async () => { const m = move(); if (m) { m.finish(); await m.finished; await new Promise(requestAnimationFrame); } };
+      await over();
+      const up = top(), tall = $("drawer").offsetHeight;
+      $("status-help").click();
+      const m = move();
+      if (!m) return { up, tall, moved: false };
+      m.pause(); m.currentTime = 60;
+      const part = top(), held = $("drawer").offsetHeight, pane = document.body.dataset.drawer;
+      await over();
+      const down = top(), left = $("drawer").offsetHeight, rest = document.body.dataset.leaving ?? null;
+      const still = document.body.classList.contains("panel-sliding");
+      $("status-help").click();
+      await over();
+      return { up, tall, moved: true, part, held, pane, down, left, rest, still, back: top() };
+    });
+    check(`the help panel slides away and back ${where}, its pane drawn until it is down`, slide.moved && slide.up < slide.part && slide.part < slide.down && slide.held === slide.tall && slide.pane === "" && slide.left === 0 && slide.rest === null && !slide.still && Math.abs(slide.back - slide.up) < 1, JSON.stringify(slide));
+    await pg.emulateMedia({ reducedMotion: "reduce" });
+    await pg.waitForFunction(() => document.body.classList.contains("reduce-motion"), null, { timeout: HANG }).catch(timedOut);
+    const still = await pg.evaluate(() => { const b = document.getElementById("status-help"), any = () => document.getAnimations().some((a) => a.effect?.target?.id === "main"); b.click(); const one = any(); b.click(); return one || any(); });
+    check(`and under Reduce animations it does not slide ${where}`, still === false);
+    await pg.emulateMedia({ reducedMotion: "no-preference" });
+    await pg.waitForFunction(() => !document.body.classList.contains("reduce-motion"), null, { timeout: HANG }).catch(timedOut);
+    // the bars along the foot of the code drag as the divider does, from a gap or from a buffer, which a drag does not
+    // choose and a press does; the volume's own drag leaves the panel alone
+    const dragBar = async (sel, dy, at = null) => {
+      const b = await pg.locator(sel).boundingBox(), x = b.x + (at ?? b.width / 2), y = b.y + Math.min(b.height / 2, 20);
+      const now = () => pg.evaluate(() => ({ top: document.getElementById("drawer-divider").getBoundingClientRect().top, pane: document.body.dataset.drawer, buffer: document.querySelector('#buffer-tabs .buffer-tab[aria-selected="true"], #buffer-tabs .buffer-tab.active')?.textContent ?? null }));
+      const was = await now();
+      await pg.mouse.move(x, y); await pg.mouse.down(); await pg.mouse.move(x, y + dy / 2); await pg.mouse.move(x, y + dy); await pg.mouse.up();
+      await settled(pg);
+      return { was, is: await now() };
+    };
+    const went = (d, dy) => Math.abs(d.is.top - d.was.top - dy) < 3 && d.is.pane === d.was.pane && d.is.buffer === d.was.buffer;
+    const drags = { gap: await dragBar("#editor-foot", -60, 24), buffer: await dragBar("#buffer-tabs .buffer-tab >> nth=3", 40), metronome: await dragBar(".link-bar.second-bar", 30, 5), volume: await dragBar("#lk-volume", 30) };
+    check(`the bar along the foot of the code drags the help panel's divider ${where}, from a gap, a buffer and beside the metronome, and not from the volume`, went(drags.gap, -60) && went(drags.buffer, 40) && went(drags.metronome, 30) && went(drags.volume, 0) && !!drags.gap.was.buffer, JSON.stringify(drags));
+    const away = await dragBar("#editor-foot", 600, 24), again = await dragBar("#editor-foot", -300, 24);
+    check(`dragged to the foot of the window the bar puts the help panel away, and up again brings it back ${where}`, away.is.pane === "" && !!again.is.pane, JSON.stringify({ away, again }));
+    // its tip is the toolbar's Δ's, word for word: the same button twice
+    const tip = async (id) => { await pg.mouse.move(400, 300); await pg.waitForFunction(() => !document.querySelector(".sp-tip.in"), null, { timeout: HANG }).catch(timedOut); await pg.hover(id); await pg.waitForFunction(() => !!document.querySelector(".sp-tip.in")?.textContent, null, { timeout: HANG }).catch(timedOut); return pg.evaluate(() => document.querySelector(".sp-tip.in")?.textContent ?? null); };
+    const tips = [await tip("#btn-help"), await tip("#status-help")];
+    check(`the status bar's Δ has the same tip as the toolbar's ${where}`, !!tips[0] && tips[0] === tips[1], JSON.stringify(tips));
+    check(`the help panel's Δ opens a help pane ${where} after the preferences were open`, !!back.pane && !back.prefs, JSON.stringify(back));
+    // two quick clicks on a divider, clear of its buttons, put away what it divides off; one does nothing
+    const bar = async (id, clickCount) => { const b = await pg.locator(id).boundingBox(); await pg.mouse.click(b.x + b.width / 2, b.width > b.height ? b.y + b.height / 2 : b.y + 60, { clickCount }); return pg.evaluate(() => ({ pane: document.body.dataset.drawer, side: !document.body.classList.contains("side-shut") })); };
+    const [one, two, side] = [await bar("#drawer-divider", 1), await bar("#drawer-divider", 2), await bar("#panel-divider", 2)];
+    check(`two quick clicks on a divider close the help panel, and the side column, ${where}, and one closes neither`, !!one.pane && one.side && !two.pane && two.side && !side.side, JSON.stringify({ one, two, side }));
     await ctx.close();
   }
 };
@@ -2719,8 +2787,8 @@ const brandChecks = async (browser) => {
   });
   check("a phone's Home is Sonic Pi's icon, its π and arcs centred on the tile", !!mark && Math.abs(mark.off.x) < 1 && Math.abs(mark.off.y) < 1, JSON.stringify(mark?.off ?? null));
   check("…and drawn at 3:1 or more on it in every colour scheme", !!mark && mark.schemes > 0 && mark.low.length === 0, JSON.stringify(mark));
-  const name = await pg.evaluate(() => { const d = document.getElementById("drawer-divider"), s = getComputedStyle(d, "::before"), r = d.getBoundingClientRect(); return { content: s.content, version: d.dataset.version, left: parseFloat(s.left), shown: r.height > 0 && !["none", "normal"].includes(s.content) && s.display !== "none" }; });
-  check("…and the strip under the code says Sonic Pi and its version at its left", name.shown && /^Sonic Pi \d/.test(name.version) && name.left < 40, JSON.stringify(name));
+  const name = await pg.evaluate(() => { const d = document.getElementById("drawer-divider"), s = getComputedStyle(d, "::before"), r = d.getBoundingClientRect(); return { content: s.content, version: d.dataset.version, right: parseFloat(s.right), chevron: document.getElementById("divider-grip").getBoundingClientRect().right, middle: r.left + r.width / 2, shown: r.height > 0 && !["none", "normal"].includes(s.content) && s.display !== "none" }; });
+  check("…and the strip under the code says Sonic Pi and its version at its right, its chevron at its left, as a wide page's status bar has them", name.shown && /^Sonic Pi \d/.test(name.version) && name.right < 40 && name.chevron > 0 && name.chevron < name.middle, JSON.stringify(name));
   await ctx.close();
 };
 // The main scope draws only while it can be seen and has something to show (scope.js start). It drew every frame,
@@ -4556,13 +4624,13 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         }
       }
       await wide.ctx.close();
-      const narrow = await tutAt(1152, 720);
+      const narrow = await tutAt(860, 720);   // under site.css's 880px
       await narrow.ctx.close();
       check("the tutorial in a wide reading area is bigger and its column half as wide again as in a narrower one; its Play and Stop smaller than a quickstart card's; a click in a zoomed card's code lands where it is made",
         Math.abs((wide.got?.zoom ?? 0) - 19 / 15) < 0.01 && narrow.got?.zoom === 1 && wide.got.column >= 1.5 * narrow.got.column && wide.got.column < wide.got.area && wide.got.ring === 52 && typed === "play X70",
         JSON.stringify({ wide: wide.got, narrow: narrow.got, typed }));
       // A short side column (a laptop with the Debug panel open): the scope gives up its height first,
-      // to its least (40px), so that the log and the cues have a head and five lines each where the room allows, and
+      // to its least (40px) and no more than is needed, so that the log and the cues have a head and five lines each where the room allows, and
       // share what is left where it does not; in a column too short even for their heads at that, the scope gives up the
       // rest, and nothing is cut off at the foot. With the room, the scope is the height it always was.
       const side = async (width, height, debug) => {
@@ -4585,7 +4653,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       const roomy = await side(1440, 900, false), laptop = await side(1440, 900, true), tiny = await side(817, 566, true);
       check("a short side column gives the log its five lines before the scope its height, a tiny one cuts nothing off, and a tall one is as it was",
         roomy.scope === 198 && roomy.log > roomy.floor && roomy.cues > roomy.floor
-          && laptop.scope === 40 && laptop.log >= laptop.floor && laptop.cues > 30 && laptop.cut <= 0
+          && laptop.scope >= 40 && laptop.scope < roomy.scope && (laptop.scope === 40 || Math.abs(laptop.log + laptop.cues - 2 * laptop.floor) <= 3) && laptop.log >= laptop.floor && laptop.cues > 30 && laptop.cut <= 0
           && tiny.scope <= 40 && tiny.log >= 30 && tiny.cues >= 30 && tiny.cut <= 0,
         JSON.stringify({ roomy, laptop, tiny }));
       // A tip waits for the pointer to come to rest on its control (tooltip.js). Crossing the control's own parts on the

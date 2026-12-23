@@ -1844,7 +1844,7 @@ let lastPane = keptPane("sp-last-pane");          // what the help button opens
 function setPanel(next) {
   if (next === "output" && !phoneMedia.matches) next = "";   // a wide screen has the sidebar in view already
   if (next === "docs" && !docs) docs = null;
-  const now = panelNow();
+  const now = panelNow(), slide = panelSlide(now, next);
   if (next) { lastPanel = next; store.set("sp-panel-last", next); }
   if (isPane(next)) { lastPane = next; store.set("sp-last-pane", next); }
   if (isPane(next)) helpHint?.done();   // help found: the note that pointed at it goes, for good
@@ -1870,6 +1870,40 @@ function setPanel(next) {
   if (next === "logs") requestAnimationFrame(() => { if (panelNow() === "logs") logs.shown(); });
   else if (now === "logs") logs.hidden();
   showDebug(next === "debug");
+  slide?.();
+}
+// A help pane comes up from the foot of the window and goes back down there (a wide screen; under Reduce animations it
+// is there or gone at once). Only the grid's rows move, as when the divider is dragged: the panel is held at its full
+// height and uncovered, so what is in it is laid out once and not at every frame. What is open is what was asked for
+// from the start; a pane on its way out only stays drawn until it is down (body[data-leaving], style.css). Called
+// before the change, it answers with what to do after it, or null. Asked again on the way, it turns round from there.
+const PANEL_SLIDE_MS = 220;
+let sliding = null, panelsReady = false;   // not as the page opens: a panel that was left open is there already
+function panelSlide(now, next) {
+  if (isPane(now) === isPane(next)) return null;
+  const main = $("main"), drawer = $("drawer");
+  const showing = () => Math.max(0, main.getBoundingClientRect().bottom - drawer.getBoundingClientRect().top);
+  const from = sliding || isPane(now) ? showing() : 0, tall = drawer.offsetHeight;
+  sliding?.();
+  if (!panelsReady || phoneMedia.matches || motionPrefs.reduce || document.body.classList.contains("resizing")) return null;
+  if (!isPane(next)) document.body.dataset.leaving = now;
+  return () => {
+    const opens = isPane(next), to = opens ? drawer.offsetHeight : 0;
+    drawer.style.height = `${opens ? to : tall}px`;
+    document.body.classList.add("panel-sliding");
+    const rows = (h) => `minmax(0, 1fr) 6px ${h}px`;
+    const move = main.animate({ gridTemplateRows: [rows(from), rows(to)] }, { duration: PANEL_SLIDE_MS, easing: "cubic-bezier(0.2, 0, 0, 1)" });
+    const done = () => {
+      if (sliding !== done) return;
+      sliding = null;
+      move.cancel();
+      drawer.style.height = "";
+      delete document.body.dataset.leaving;
+      document.body.classList.remove("panel-sliding");   // last: the editor's foot is placed again as it goes (fit, below)
+    };
+    sliding = done;
+    move.finished.then(done, () => {});
+  };
 }
 // Debug, as native's: the engine's live metrics, SuperSonic's own <clockwork-metrics> reading its shared memory, a
 // few times a second and only while the pane shows. The element comes with the engine (engine/), and wants the
@@ -1964,6 +1998,10 @@ function showDebug(on) {
 }
 /** What the panel shows now: "" (nothing), a pane's name, or "prefs". */
 function panelNow() { return document.body.classList.contains("prefs-open") ? "prefs" : document.body.dataset.drawer || ""; }
+/** What shows below the divider, and what its chevron brings back there: on a wide screen only ever a pane (the
+    preferences open in the side column), on a phone the preferences too. */
+function paneBelow() { const now = panelNow(); return phoneMedia.matches || isPane(now) ? now : ""; }
+function lastBelow() { return (phoneMedia.matches && lastPanel) || lastPane; }
 /** The panel shows this pane (or nothing, for ""); the help pane's own API. */
 const openDrawer = (which) => setPanel(which);
 /** The docs pane at a section (synths, fx, …) and a page of it. */
@@ -2016,11 +2054,15 @@ function showHelpHint() {
 $("btn-prefs").addEventListener("click", () => setPanel(panelNow() === "prefs" ? "" : "prefs"));
 for (const b of $("drawer-rail").querySelectorAll("[data-drawer]")) b.addEventListener("click", () => toggleDrawer(b.dataset.drawer));
 // the hide grip says what it does from the panel's state, with the Help key after it, as native's does (updateHelpGripLabels)
+// and so does the status line's Δ, the Help button's own, which is there on a wide screen whether the panel is open or not
+$("status-help").append($("btn-help").querySelector(".tb-glyph").cloneNode());
+$("status-help").addEventListener("click", () => $("btn-help").click());
 function paintGripTitles() {
-  const say = panelFull ? tr("Back to the code, with the help panel beside it") : panelNow() ? tr("Hide the documentation and information panel") : tr("Show the documentation and information panel");
+  const say = panelFull ? tr("Back to the code, with the help panel beside it") : paneBelow() ? tr("Hide the documentation and information panel") : tr("Show the documentation and information panel");
   const grip = $("divider-grip");
   grip.title = keys.title(say, "Help");
   grip.setAttribute("aria-label", say);
+  $("status-help").setAttribute("aria-pressed", String(!!paneBelow()));
 }
 // The panel full size: the help pane over the whole of the code's room (the editor and the scope, log and cues
 // beside it), for reading the docs or the cards at length. Up makes it so; down steps back, to beside the code, and
@@ -2037,17 +2079,25 @@ function setPanelFull(on) {
 }
 // the divider's chevrons: down puts the panel away (from full size, back beside the code first) and brings it back;
 // up makes it full size
-const toggleBottom = () => (panelFull ? setPanelFull(false) : setPanel(panelNow() ? "" : lastPanel || lastPane));
+const toggleBottom = () => (panelFull ? setPanelFull(false) : setPanel(paneBelow() ? "" : lastBelow()));
 const growBottom = () => setPanelFull(true);
 for (const [id, act] of [["divider-grip", toggleBottom], ["divider-full", growBottom]]) $(id).addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } });
 setPanel(store.get("sp-drawer", ""));   // a pane, not the preferences (those are for the session they are opened in); a first visit none, the editor the room
+panelsReady = true;
 
 // ── Dividers: drag to resize ──────────────────────────────────────────────
 
+// twice(act): an onTap's answer to the second of two quick taps on the bar itself. Counted here, as Safari on a touch
+// screen sends no dblclick where a drag has taken the touch
+function twice(act) {
+  let last = -Infinity;
+  return () => { const now = performance.now(), second = now - last < 400; last = second ? -Infinity : now; if (second) act(); };
+}
 // onTap(target): the pointer went down and up without moving (a finger wobbles a few px)
 function dragDivider(handle, onMove, onDone, onTap) {
   handle.addEventListener("pointerdown", (e) => {
     if (e.button > 0) return;
+    sliding?.();   // a panel on its way is there
     e.preventDefault();   // a resize, never the page's own drag: no text selected, no link or card picked up
     handle.setPointerCapture(e.pointerId);
     handle.classList.add("dragging");
@@ -2089,7 +2139,8 @@ dragDivider($("panel-divider"), (m) => {
   const box = mainGrid.getBoundingClientRect();
   sizes.editorShare = share((m.clientX - box.left) / Math.max(1, box.width));
   showEditorShare();
-}, () => store.set("sp-sizes", sizes), (target) => { if ($("side-grip").contains(target)) toggleSide(); });
+}, () => store.set("sp-sizes", sizes), (target) => { if ($("side-grip").contains(target)) toggleSide(); else sideTwice(); });
+const sideTwice = twice(() => toggleSide());   // two taps on the bar do as its grip does
 // The side column (the scope, the log, the cues and the metronome) hides and comes back from the grip on its divider,
 // as the bottom panel does from its own, and stays as it was left. The preferences open in the column's place
 // whether it is hidden or not (style.css body.side-shut).
@@ -2103,19 +2154,62 @@ const showSide = (on) => {
 const toggleSide = () => { const on = document.body.classList.contains("side-shut"); showSide(on); store.set("sp-side-shown", on); };
 showSide(store.get("sp-side-shown", true));
 $("side-grip").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleSide(); } });
-// dragged down to within 70px of the bottom, the panel hides; dragged back up, it shows
-let belowDivider = Infinity;
-dragDivider($("drawer-divider"), (m) => {
-  const box = mainGrid.getBoundingClientRect();
-  belowDivider = box.bottom - m.clientY;
-  if (belowDivider > 70 && !panelNow()) setPanel(lastPanel || lastPane);   // dragged back up: what it had returns
-  sizes.drawerShare = share(Math.max(120, Math.min(box.height - 90, belowDivider)) / Math.max(1, box.height));
-  showDrawerShare();
-}, () => {
-  if (belowDivider <= 70) setPanel("");   // dragged to the foot: away, as the chevron puts it
-  store.set("sp-sizes", sizes);
-  quickstart?.render();
-}, (target) => { if ($("divider-grip").contains(target)) toggleBottom(); else if ($("divider-full").contains(target)) growBottom(); });
+// dragged down to within 70px of the bottom, the panel hides; dragged back up, it shows. The divider keeps its place
+// under the pointer from where it was taken hold of
+let belowDivider = Infinity, heldAt = 0;
+const bottomDrag = {
+  start: (e) => { belowDivider = Infinity; heldAt = $("drawer-divider").getBoundingClientRect().bottom - e.clientY; },
+  move: (m) => {
+    const box = mainGrid.getBoundingClientRect();
+    belowDivider = box.bottom - (m.clientY + heldAt);
+    if (belowDivider > 70 && !paneBelow()) setPanel(lastBelow());   // dragged back up: what it had returns
+    sizes.drawerShare = share(Math.max(120, Math.min(box.height - 90, belowDivider)) / Math.max(1, box.height));
+    showDrawerShare();
+  },
+  done: () => {
+    if (belowDivider <= 70 && paneBelow()) setPanel("");   // dragged to the foot: away, as the chevron puts it
+    store.set("sp-sizes", sizes);
+    quickstart?.render();
+  },
+};
+const bottomTwice = twice(() => setPanel(paneBelow() ? "" : lastBelow()));   // two taps on the bar put the panel away, or bring it back
+$("drawer-divider").addEventListener("pointerdown", bottomDrag.start);
+dragDivider($("drawer-divider"), bottomDrag.move, bottomDrag.done, (target) => { if ($("divider-grip").contains(target)) toggleBottom(); else if ($("divider-full").contains(target)) growBottom(); else bottomTwice(); });
+// On a wide screen the bar along the foot of the code is the divider too: the buffers' (a press on a buffer chooses it,
+// a drag from one moves the bar) and the metronome's, but not its controls, which have drags of their own. It is a drag
+// once the pointer has moved, and until then the press is whatever is under it's
+for (const bar of [$("editor-foot"), document.querySelector("#link-section > .link-bar")]) {
+  const control = (target) => target.closest("button, input, [role=slider], .lk-level-col");
+  bar.addEventListener("mousedown", (e) => { if (!phoneMedia.matches && !control(e.target)) e.preventDefault(); });   // the code keeps the focus
+  bar.addEventListener("pointerdown", (e) => {
+    const divider = $("drawer-divider"), onControl = control(e.target);
+    if (e.button > 0 || !e.isPrimary || phoneMedia.matches || (onControl && bar !== $("editor-foot")) || getComputedStyle(divider).display === "none") return;
+    let moved = false;
+    const move = (m) => {
+      if (!moved) {
+        if (Math.abs(m.clientY - e.clientY) < (e.pointerType === "touch" ? 10 : 4)) return;   // a finger's tap wobbles
+        moved = true;
+        sliding?.();
+        bottomDrag.start(e);
+        bar.setPointerCapture(e.pointerId);
+        divider.classList.add("dragging");
+        document.body.classList.add("resizing");
+      }
+      bottomDrag.move(m);
+    };
+    const up = (u) => {
+      for (const [type, act] of [["pointermove", move], ["pointerup", up], ["pointercancel", up]]) window.removeEventListener(type, act);
+      if (!moved) { if (!onControl && u.type === "pointerup") bottomTwice(); return; }
+      divider.classList.remove("dragging");
+      document.body.classList.remove("resizing");
+      const swallow = (c) => { c.stopPropagation(); c.preventDefault(); };   // the click a drag from a buffer ends in: not a choice of it
+      window.addEventListener("click", swallow, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener("click", swallow, { capture: true }));
+      bottomDrag.done();
+    };
+    for (const [type, act] of [["pointermove", move], ["pointerup", up], ["pointercancel", up]]) window.addEventListener(type, act);
+  });
+}
 // The sidebar's splitters, as native's: the scope's height, and the log's share of the room the log and the cues have,
 // remembered. Dragged, or from the keyboard, its arrows a step at a time (each a separator a screen reader can move).
 const sidebar = $("sidebar"), scopeDivider = $("scope-divider"), logDivider = $("log-divider");
@@ -2911,13 +3005,22 @@ let lastStripH = 0;
 let listFrom = null;   // where the page's own bar ends, when it has one in place of the strip (the examples' cards): its list drops from there
 window.addEventListener("resize", () => { if (infoOpen()) placeInfo(); });
 { const ro = new ResizeObserver(() => { if (infoOpen()) placeInfo(); }); ro.observe(siteNav); ro.observe($("site-strip")); }   // the bar grows a row on a phone once its tabs are in
-// The editor's foot floats over the code on a wide page (style.css #editor-foot): the code is padded by the foot's
-// height, as it stands (focus mode's none), so its last line can always scroll clear of the buffers. On a narrow page
-// the foot has a row of its own under the code, and the code is padded by nothing.
+// The editor's foot floats over the code (style.css #editor-foot): the code is padded by the foot's
+// height, as it stands (focus mode's none), so its last line can always scroll clear of the buffers.
+// With no help pane and no error under
+// the code, it and the foot go on down under the status line, to the window's end (style.css body.under-status).
 {
-  const foot = $("editor-foot"), column = $("editor-column");
-  const fit = () => column.style.setProperty("--editor-foot-h", `${getComputedStyle(foot).position === "absolute" ? foot.offsetHeight : 0}px`);
-  new ResizeObserver(fit).observe(foot);
+  const foot = $("editor-foot"), column = $("editor-column"), line = $("statusbar");
+  const fit = () => {
+    const floats = getComputedStyle(foot).position === "absolute", under = floats && !paneBelow() && !document.body.dataset.leaving && $("error-pane").hidden ? line.getBoundingClientRect().height : 0;
+    document.body.classList.toggle("under-status", under > 0);
+    $("main").style.setProperty("--under-h", `${under}px`);
+    column.style.setProperty("--editor-foot-h", `${floats ? foot.offsetHeight : 0}px`);
+  };
+  const sizes = new ResizeObserver(fit);
+  sizes.observe(foot);
+  sizes.observe(line);
+  new MutationObserver(fit).observe($("error-pane"), { attributes: true, attributeFilter: ["hidden"] });
   new MutationObserver(fit).observe(document.body, { attributes: true, attributeFilter: ["class"] });   // focus mode and the keyboard hide it
   phoneMedia.addEventListener("change", fit);
   fit();
@@ -4105,7 +4208,7 @@ function paintKeyTitles() {
     ["btn-load", tr("Load code or a set from a file"), "Load"],
     ["btn-size-down", tr("Decrease Text Size"), "TextZoomOut"], ["btn-size-up", tr("Increase Text Size"), "TextZoomIn"],
     ["btn-scope", tr("Toggle visibility of audio oscilloscope"), "Scope"], ["btn-info", tr("Sonic Pi's version, the people behind it and its license"), "Info"],
-    ["btn-help", tr("Toggle the visibility of the help pane"), "Help"], ["btn-prefs", tr("Toggle the visibility of the preferences pane"), "Prefs"], ["btn-zen", tr("Toggle fullscreen mode"), "FullScreen"],
+    ["btn-help", tr("Toggle the visibility of the help pane"), "Help"], ["status-help", tr("Toggle the visibility of the help pane"), "Help"], ["btn-prefs", tr("Toggle the visibility of the preferences pane"), "Prefs"], ["btn-zen", tr("Toggle fullscreen mode"), "FullScreen"],
     ["lk-tap", tr("Click repeatedly to the beat to set the BPM manually. Accuracy increases with every additional click."), "TapTempo"],
   ]) $(id).title = keys.title(text, command);
   if (!recording && !recordingUnavailable()) paintRecordTitle();
