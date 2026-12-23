@@ -2727,6 +2727,18 @@ const cornerChecks = async (browser) => {
       });
       check(`the metronome's bar in a ${width}px window has every control whole, in a row, and as tall as the buffers ${where}`, strip.at.every(([l, r], i) => r > l + 20 && l >= (i ? strip.at[i - 1][1] : strip.bar[0]) - 0.5) && strip.at.at(-1)[1] <= strip.bar[1] + 0.5 && strip.cut <= 0 && strip.heights.length === 1, JSON.stringify(strip));
     }
+    // the buffers' boxes touch and never overlap (with a narrower font the numbers came closer than the box was wide), and
+    // the first and last fill the row's ends, so none of its own colour shows past them (23 December 2026)
+    const boxes = [];
+    for (const width of [393, 780, 1100]) {
+      await pg.setViewportSize({ width, height: 760 });
+      boxes.push(await pg.evaluate(() => {
+        const at = [...document.querySelectorAll(".buffer-tab")].map((t) => { const r = t.getBoundingClientRect(), half = parseFloat(getComputedStyle(t, "::before").width) / 2, mid = r.left + r.width / 2; return [mid - half, mid + half]; });
+        const row = document.querySelector(".buffer-tabs-list").getBoundingClientRect();
+        return { gaps: at.slice(1).map(([l], i) => l - at[i][1]), ends: [at[0][0] - row.left, row.right - at.at(-1)[1]] };
+      }));
+    }
+    check(`the buffers' boxes touch, never overlap, and fill their row from end to end ${where}`, boxes.every((b) => [...b.gaps, ...b.ends].every((e) => Math.abs(e) <= 0.1)), JSON.stringify(boxes));
     // Drive is with the global time warp, in the row the arrow opens, whole at the column's narrowest too, and in line with it
     await pg.click("#lk-more");
     const beside = [];

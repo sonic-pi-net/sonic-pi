@@ -17,6 +17,8 @@ nothing here fits, change the guide first, then the code.
 
 - **A border is part of the size**, never added to it (`box-sizing: border-box`), and what is seen is what counts:
   a border too faint to see makes a control look smaller than its neighbours, so it has a clear one or none.
+  In High Contrast every control has a clear one.
+- **A lit or hovered control covers what is behind it** to its edge: nothing of the row's own colour shows past it.
 - **What lights up is a control's size**, `--ctl-h` with its cuts, wherever it is: the help panel's lit icon as much as
   a lit buffer. The room around it that can be hit may be bigger.
 - **A cut corner is 45 degrees**, `--ctl-cut` (7px) on a control, and so is every other slanted line.
