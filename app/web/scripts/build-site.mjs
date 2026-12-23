@@ -476,7 +476,7 @@ function document(page, { code = false } = {}) {
   }
   html = swap(html, '<div class="ic-tabs" lang="en"></div>', `<div class="ic-tabs" lang="en">${tabs(code ? "code" : page.tab ?? page.key)}</div>`);
   if (code) html = swap(html, '<a class="sn-code"', '<a class="sn-code active" aria-current="page"');   // the bar's code icon, lit in the editor
-  if (!code && bars.has(page.key)) html = swap(html, '<div id="site-strip" lang="en">\n</div>', `<div id="site-strip" class="on" lang="en">${bars.get(page.key)}</div>`);
+  if (!code && bars.has(page.key)) html = swap(html, '<div id="site-strip" class="second-bar" lang="en">\n</div>', `<div id="site-strip" class="second-bar on" lang="en">${bars.get(page.key)}</div>`);
   html = swap(html, '<a class="skip-link" href="#app" data-i18n>', `<a class="skip-link" href="#${code ? "main" : `${page.key}-content`}" data-i18n>`);
   if (!code) {
     html = swap(html, "<body>", '<body class="info-open">');

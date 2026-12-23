@@ -61,7 +61,8 @@ function tooltipSpace(view) {
   const doc = view.dom.ownerDocument.documentElement;
   if (!small(view)) return { top: 0, left: 0, bottom: doc.clientHeight, right: doc.clientWidth };
   const r = view.scrollDOM.getBoundingClientRect();
-  return { top: r.top, left: 0, bottom: r.bottom, right: doc.clientWidth };
+  const bar = parseFloat(getComputedStyle(view.dom).getPropertyValue("--editor-top-h")) || 0;   // the toolbar over the code's top (style.css #editor-column)
+  return { top: r.top + bar, left: 0, bottom: r.bottom, right: doc.clientWidth };
 }
 
 function positionInfo(view, list, option, info, space, tooltip) {

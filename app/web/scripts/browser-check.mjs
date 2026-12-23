@@ -510,7 +510,8 @@ const acLook = (pg) => pg.evaluate(() => {
     titleBox: rect(title), sw: rect(tip.querySelector(".sp-ac-switch")), views: [...tip.querySelectorAll(".sp-ac-switch button")].map((b) => `${b.textContent}${b.getAttribute("aria-pressed") === "true" ? "*" : ""}`), title: line(title),
     info: rect(info), paneText: info?.textContent.slice(0, 160) ?? null, paneTitle: line(paneTitle), usage: rect(usage) ? { size: getComputedStyle(usage).fontSize, h: usage.getBoundingClientRect().height } : null, words: rect(info?.querySelector(".sp-cinfo-doc")) ? info.querySelector(".sp-cinfo-doc").textContent.trim().length : 0,
     buttons: [...(info?.querySelectorAll("button") ?? [])].filter((b) => rect(b)).map((b) => b.textContent),
-    mount: rect(document.getElementById("editor-mount")), dock: rect(document.getElementById("input-dock")), vw: innerWidth, vh: innerHeight, focused: view.hasFocus,
+    mount: ((r, bar) => r && { ...r, top: r.top + bar, h: r.h - bar })(rect(document.getElementById("editor-mount")), parseFloat(getComputedStyle(document.getElementById("editor-column")).getPropertyValue("--editor-top-h")) || 0),   // the code on show: under the toolbar over its top
+    dock: rect(document.getElementById("input-dock")), vw: innerWidth, vh: innerHeight, focused: view.hasFocus,
   };
 });
 const near = (a, b, by = 1) => Math.abs(a - b) <= by;
@@ -709,7 +710,7 @@ const completionChecks = async (browser) => {
           }
           return steps;
         };
-        const low = await keyByKey(14), high = await keyByKey(12);
+        const low = await keyByKey(15), high = await keyByKey(12);
         await acOpen(pg, "f", { before: `use_synth :supersaw\n${"\n".repeat(19)}play 60, cutof` });
         const bottom = await placed();
         const short = [...low, ...high, bottom].filter((p) => p?.rows <= 2);
@@ -836,12 +837,12 @@ const layoutChecks = async (browser) => {
       if (folded !== await pg.evaluate(() => document.getElementById("site-nav").classList.contains("folded"))) { await tap(pg, "#site-nav .sn-close"); await settled(pg); }
       const scope = () => pg.evaluate(() => {
         const c = document.querySelector(".sn-scope"), r = c.getBoundingClientRect(), shown = getComputedStyle(c).display !== "none" && r.width > 0 && r.height > 0;
-        const nav = document.getElementById("site-nav").getBoundingClientRect(), mount = document.getElementById("editor-mount").getBoundingClientRect();
+        const nav = document.getElementById("site-nav").getBoundingClientRect(), bar = document.getElementById("toolbar").getBoundingClientRect();
         const buttons = Math.max(...[...document.querySelectorAll("#toolbar > button.tb-icon")].map((b) => b.getBoundingClientRect().bottom));
         // what else of the bar it lies over
         const over = [...document.querySelectorAll("#site-nav > :not(.sn-scope)")].filter((e) => { const o = e.getBoundingClientRect(); return o.width > 0 && o.height > 0 && o.left < r.right - 0.5 && r.left < o.right - 0.5 && o.top < r.bottom - 0.5 && r.top < o.bottom - 0.5; }).map((e) => e.className);
         for (const a of c.getAnimations()) a.finish();
-        return { shown, w: r.width, h: r.height, inBar: r.top >= nav.top - 0.5 && r.bottom <= nav.bottom + 0.5, underToolbar: r.top >= buttons - 0.5 && r.bottom <= mount.top + 0.5, over: shown ? over : [],
+        return { shown, w: r.width, h: r.height, inBar: r.top >= nav.top - 0.5 && r.bottom <= nav.bottom + 0.5, underToolbar: r.top >= buttons - 0.5 && r.bottom <= bar.bottom + 0.5, over: shown ? over : [],
           opacity: getComputedStyle(c).opacity, fade: getComputedStyle(c).transitionDuration, on: document.getElementById("btn-scope").classList.contains("on"), vw: innerWidth };
       });
       const quiet = await scope();

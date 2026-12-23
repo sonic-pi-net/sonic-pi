@@ -80,9 +80,8 @@ code { font-family: var(--code-font); }
 #toolbar {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 10px max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left));   /* the site bar above has the status bar's inset */
-  background: var(--WindowBackground);
+  gap: 6px;
+  position: relative; z-index: 10;   /* over the code, which scrolls under it (#editor-column) */
   flex-shrink: 0;
   flex-wrap: wrap;
 }
@@ -100,6 +99,8 @@ button.tb-icon {
   cursor: pointer;
   transition: transform 0.12s cubic-bezier(0, 0.8, 0.2, 1.4), background 0.1s, color 0.1s;
 }
+#toolbar > button.tb-icon { width: 36px; height: 36px; }
+#toolbar > button.tb-icon .tb-glyph { width: 26px; height: 26px; }
 button.tb-icon svg { width: 24px; height: 24px; fill: currentColor; }
 button.tb-icon.stroke svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 2; }
 button.tb-icon:hover:not(:disabled) { color: var(--HoverButton); }
@@ -145,7 +146,7 @@ body.reduce-motion #btn-help.hinting::before { animation: none; transform: scale
    its own): Safari 26 colours the top of a phone's screen, behind its status bar, from a fixed or sticky element
    across the page's top edge, taking its ground (WebKit LocalFrameView fixedContainerEdges); with none it chose a
    colour of its own. Other browsers read theme-color, the same ground (theme.js). */
-#site-nav { position: sticky; top: 0; display: flex; align-items: center; gap: 4px; height: calc(38px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); background: var(--WindowBackground); color: var(--WindowForeground); border-bottom: 1px solid var(--WindowBorder); font-family: var(--prose-font); flex-shrink: 0; }
+#site-nav { position: sticky; top: 0; z-index: 11; display: flex; align-items: center; gap: 4px; height: calc(38px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); background: var(--WindowBackground); color: var(--WindowForeground); border-bottom: 1px solid var(--WindowBorder); font-family: var(--prose-font); flex-shrink: 0; }   /* over the toolbar (#toolbar): a phone's scope hangs from this bar across the toolbar's foot (.sn-scope) */
 .sn-brand { margin-right: 0; color: var(--HighlightedBackground); font: 700 var(--t-ui) var(--title-font); text-decoration: none; white-space: nowrap; }
 .sn-scope { flex: 1 1 0; min-width: 0; height: 18px; margin: 0 12px 0 16px; display: none; }   /* the app's, after the tabs: the pages have Try it! there */
 /* the bar's thin scope: the Line kind of scope (below), and a phone's only scope (further below); never while the scopes are off */
@@ -375,7 +376,9 @@ body.zen #sidebar, body.zen #panel-divider { display: none; }
   body.side-shut:not(.prefs-open) #sidebar { display: none; }
 }
 
-#editor-column { grid-area: editor; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--Background); position: relative; --editor-foot-h: 48px; }   /* the foot floats over the code's last lines (below); its height is measured into --editor-foot-h (main.js) */
+/* The code runs up under the toolbar (ui/second-bar.css) as it runs down under the foot: its column alone goes up,
+   by the toolbar's height (--toolbar-h, main.js), and the code is padded by it (--editor-top-h) */
+#editor-column { grid-area: editor; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--Background); position: relative; margin-top: calc(-1 * var(--editor-top-h)); --editor-top-h: var(--toolbar-h, 40px); --editor-foot-h: 48px; }   /* the foot floats over the code's last lines (below); its height is measured into --editor-foot-h (main.js) */
 .shadow-pane { display: contents; }   /* a part's insides, in its shadow root, laid out as its host's own children (shadow.js) */
 #editor-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }   /* the editor with its foot: the foot is placed against this, not the column, so it stays on the code when the error pane opens under it */
 #editor-mount { flex: 1; min-height: 0; overflow: visible; position: relative; }   /* not hidden: the editor inside fills it and scrolls itself, and Safari's completion popup is positioned absolutely within it (CodeMirror's Safari fallback), so a clip here would cut the popup at the editor's foot */
@@ -403,7 +406,7 @@ body.zen #sidebar, body.zen #panel-divider { display: none; }
 #editor-foot > * { pointer-events: auto; }
 :host(#editor-mount) .cm-content { --sp-line-pad: calc(15em / 18); }   /* 15px on the editor's default 18px, and scaled with its code size, as the lit shapes are (flash-fade.js LINE_REF); a card's code has the same room (ui/card.css .qs-card-body) */
 :host(#editor-mount) .cm-line { padding-left: var(--sp-line-pad); }   /* room at the left for a lit shape's edge, which stands 11px off its code (flash-fade.js PAD_X): at CodeMirror's own 6px a line at the margin had its shape's left edge cut off */
-:host(#editor-mount) .cm-content { padding-bottom: var(--editor-foot-h, 48px); }   /* the room under the code for the foot */
+:host(#editor-mount) .cm-content { padding-top: calc(var(--editor-top-h, 0px) + 8px); padding-bottom: var(--editor-foot-h, 48px); }   /* the room under the code for the foot */
 #error-strip:not([hidden]) { margin-bottom: var(--editor-foot-h, 48px); }   /* the strip, when shown, sits above the foot, not under it */
 #caret-pos { font: var(--t-small) var(--code-font); color: var(--WindowForeground); white-space: pre; overflow: hidden; text-overflow: ellipsis; min-width: 0; justify-self: start; padding: 2px 8px; }   /* small, and in the full text colour: the code's blur is behind it */
 body.no-caret-pos #caret-pos { visibility: hidden; }   /* hidden until the preference shows it (main.js); its room is kept, so the buffer pads stay centred */
@@ -1104,7 +1107,7 @@ canvas[data-sound="off"] { opacity: 0; transition: opacity 3s ease-out; }
 /* Find: native's FindPopup — an editor-coloured pill with a full-contrast ring,
  * anchored to the editor's top right, under the edit toolbar (editor.js findPanel) */
 /* CodeMirror pins .cm-panels left: 0 and right: 0, so the container must let go of the left edge to sit at the right */
-.cm-panels.cm-panels-top { position: absolute; top: 52px; left: auto; right: 22px; width: auto; z-index: 300; border: none !important; background: none !important; }
+.cm-panels.cm-panels-top { position: absolute; top: calc(var(--editor-top-h, 0px) + 52px); left: auto; right: 22px; width: auto; z-index: 300; border: none !important; background: none !important; }
 .sp-find {
   display: flex;
   align-items: center;
@@ -1221,7 +1224,7 @@ canvas[data-sound="off"] { opacity: 0; transition: opacity 3s ease-out; }
 /* The editor's own toolbar, floating top right as native's does */
 .sp-edit-toolbar {
   position: absolute;
-  top: 10px;
+  top: calc(var(--editor-top-h, 0px) + 10px);
   right: 22px;
   z-index: 5;
   display: flex;
@@ -2824,6 +2827,7 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   body.zen #main { grid-template-rows: minmax(0, 1fr) 0 0 0; }
   body[data-drawer]:not([data-drawer=""]) #main { grid-template-rows: minmax(0, 1fr) 18px 0 min(var(--drawer-size), calc(100% - 130px)); }
   body.panel-full[data-drawer]:not([data-drawer=""]) #main { grid-template-rows: 0 18px 0 minmax(0, 1fr); }
+  body.panel-full[data-drawer]:not([data-drawer=""]) #editor-column { --editor-top-h: 0px; }   /* no code on show, so none under the toolbar */
 
   /* the scope, log and cues as the drawer's pane: the same strip, in the drawer's column beside the rail */
   #drawer-rail [data-drawer="output"] { display: flex; }
@@ -2983,19 +2987,19 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
 }
 
 /* The page bar (ui/pagebar.js) under the tabs, while a page shows: over the page's column, from its list's edge (a wide
-   screen; main.js --strip-left) or the screen's (a phone), frosted over the page */
-body.info-open #site-strip.on { display: block; position: fixed; top: var(--nav-bottom, var(--nav-h)); left: var(--strip-left, 320px); right: 0; z-index: 95; padding: 0 max(4px, env(safe-area-inset-right)) 0 max(4px, env(safe-area-inset-left)); border-bottom: 1px solid var(--WindowBorder); background: color-mix(in srgb, var(--raisedSurface) 62%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); }
+   screen; main.js --strip-left) or the screen's (a phone) */
+body.info-open #site-strip.on { display: block; position: fixed; top: var(--nav-bottom, var(--nav-h)); left: var(--strip-left, 320px); right: 0; z-index: 95; }
 /* its segments (.pb-line) sit on the border between it and the tabs, edge to edge, and add nothing to its height */
-#site-strip .pb { position: static; padding: 4px 8px; }
+#site-strip .pb { position: static; min-height: 39px; justify-content: center; padding: 4px 0; }
 #site-strip .pb-line { position: absolute; z-index: 1; top: -5px; left: 0; right: 0; margin: 0; }
 #info-body, .ic-main { scroll-padding-top: var(--strip-h, 0px); scroll-padding-bottom: 56px; }   /* what the keyboard reaches is scrolled clear of the strip above and the foot below (.ic-foot: WCAG 2.4.11) */
 /* The page bar is in the page from its build (scripts/build-site.mjs), so where it stands and the room under it are
    known before a script has measured them (main.js placeInfo, which then says the same): it sits under the bar at the
-   list's edge (320px), 38px tall with its rule under it. Without a script the bar has
+   list's edge (320px), 40px tall with its rule under it. Without a script the bar has
    nothing to do, and is not shown. */
 html:not(.js) #site-strip { display: none !important; }
 /* the list beside the page (ui/submenu.css) */
-html.js:where(:not(.list-folded)) body.info-open:has(#site-strip.on) { --strip-h: 39px; }
+html.js:where(:not(.list-folded)) body.info-open:has(#site-strip.on) { --strip-h: 40px; }
 :where(html:not(.list-folded)) #site-strip .pb-jump { display: none; }   /* the list is open beside it: the middle shows where in it you are */
 /* the list folded: the one contents list drops from under the bar, floating over the page's top as frosted glass, and
    the page scrolls on under it */
@@ -3046,11 +3050,10 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   body.sounding #site-nav .sn-stop::before { border-color: color-mix(in srgb, var(--HighlightedBackground) 45%, transparent); }   /* lit, the mix's rings moving over it */
 }
 
-/* The site's pages as one surface with the nav: the list beside them, the page bar over them and the foot under them
+/* The site's pages as one surface with the nav: the list beside them and the foot under them
    in the page's own colour, told apart by hairlines, not a frame of grey round a black page (a boxed-in look), and the
    list continuing down from the nav as one column with it (site.css). A folded
    list, which opens over the page, keeps its frost, and the bar it drops from with it. */
-:where(html:not(.list-folded)) body.info-open #site-strip.on { background: color-mix(in srgb, var(--Background) 82%, transparent); }
 @media (min-width: 761px) { #info-card .ic-foot { background: var(--Background); } }
 
 /* what a cue last carried, in the completion pane: the value as the cue log shows it */

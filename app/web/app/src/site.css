@@ -579,7 +579,7 @@ body.reduce-motion .way-card > :is(.wc-face, .wc-edge) { transition: none; }
 /* a wide reading area fills with the tutorial rather than leaving a strip down its middle: the whole of it bigger (its
    prose at the lead size, 19 of 15, the cards with it), and wider too where there is the room. Asked of the page's
    container (#info-body): the reading area is that less the chapter list's 320px */
-@container (min-width: 1280px) {
+@container (min-width: 880px) {   /* where the bigger column, 817px, first fits between its edges */
   .tut-page .tut-part, .tut-page .tut-next { zoom: calc(19 / 15); }
   .tut-page .tut-part > :is(header, h2, h3, h4, h5, .tut-lead) { zoom: calc(15 / 19); }   /* its titles and opening lines are the other pages' sizes already */
 }

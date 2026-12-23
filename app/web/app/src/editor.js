@@ -886,8 +886,9 @@ export function createEditor(mount, { api, hooks, workspace }) {
   const extensions = [
     sizeTheme.of(sizeThemes[0]),
     // The foot floats over the code's last lines (style.css #editor-foot, its height in --editor-foot-h on the
-    // column): the caret is kept above it when the editor scrolls it into view
-    EditorView.scrollMargins.of(() => ({ bottom: parseFloat(getComputedStyle(mount).getPropertyValue("--editor-foot-h")) || 0 })),
+    // column): the caret is kept above it, and below the toolbar the code runs up under
+    // (--editor-top-h), when the editor scrolls it into view
+    EditorView.scrollMargins.of(() => { const h = (v) => parseFloat(getComputedStyle(mount).getPropertyValue(v)) || 0; return { top: h("--editor-top-h") + 6, bottom: h("--editor-foot-h") }; }),
     // Native's shortcuts, in whichever keymap the player picked, are main.js's
     // (shortcuts.js), and run the editor's commands through command() below.
     // These are the keys every keymap leaves to the editor.

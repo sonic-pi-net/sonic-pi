@@ -1,0 +1,6 @@
+/* The bar under the site's bar, one on every page: over a page it holds the page bar (ui/pagebar.js), over the code the
+   toolbar's buttons. This is all of the bar itself: its height, its margins, its rule and its frost. Where it stands,
+   and what is in it, are its own places' to say (style.css #site-strip, #toolbar). What is under it scrolls beneath it.
+   The frost is on a layer of its own: on the bar it would hold any fixed thing inside it to the bar (the toast). */
+.second-bar { box-sizing: border-box; min-height: 40px; padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); border-bottom: 1px solid var(--WindowBorder); }
+.second-bar::before { content: ""; position: absolute; z-index: -1; inset: 0; background: color-mix(in srgb, var(--raisedSurface) 62%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); pointer-events: none; }
