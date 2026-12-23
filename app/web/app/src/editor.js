@@ -856,6 +856,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
   let glow = false;   // Flash glow on code (main.js flashPrefs.rings)
   const fades = flashFade({ lit: (state) => state.field(flashField).lines, still, fadeMs: () => fadeMs, litLines, glow: () => glow });
   let runFlash = { border: true, glow: false, plain: false };   // Flash border on run, Flash glow on run, Bright flash on run (off: plain)
+  const selection = selectionShapes();
   const kicks = runKick({ active: (state) => state.field(kickField), look: () => runFlash, outlines: (view) => fades.outlines(view), changed: (u) => fades.shapesChanged(u) });   // Run's flash on the code (run-kick.js)
   const lookLit = new Map();   // a light (a list's) -> the place it is on (lookAt)
   const flash = (lines, joined) => {
@@ -926,9 +927,10 @@ export function createEditor(mount, { api, hooks, workspace }) {
     dropPreview(hooks),
     kicks.extension,   // Run's flash on the code (run-kick.js), under the line flashes' washes
     caretLead,   // over the lit shapes: its edge covers a lit line's (CodeMirror's layers stack as they are listed)
-    fades.washes,   // listed before the selection, so laid over it
+    selection.edge,   // the selection's edge, over the lit shapes'
+    fades.washes,   // listed before the selection's fill, so laid over it
     blockGuideLayer,   // after the lit shapes' layer, so under it: a lit block's line covers its guide
-    selectionShapes({ outlines: (view, o) => fades.outlines(view, o), changed: (u) => fades.shapesChanged(u) }),   // the selection as shapes (selection-shapes.js), under the lit shapes
+    selection.fill,   // the selection as shapes (selection-shapes.js), under the lit shapes
     drawSelection(),   // the caret, and the browser's own selection kept hidden: its rectangles are not shown (style.css)
     loopScopeField,
     loopScopePlugin(hooks),

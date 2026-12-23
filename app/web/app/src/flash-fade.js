@@ -29,7 +29,8 @@ import { shapeOutlines } from "./kick-shape.js";
 // and do not crowd their code (Sam, 12 Dec 2026).
 export const LINE_REF = 36;
 export const PAD_X = 11;   // px, on a line of LINE_REF (selection-shapes.js draws in from it)
-const GAP = 6, CUT = 7;
+const GAP = 6;
+export const CUT = 7;
 
 // A held line (hold, below: what it started is still going) fades to REST and stays there, not out.
 const REST = 0.5;
@@ -350,7 +351,7 @@ function blockBar(rows, endBoxes, k) {
   const [o1] = dos, [o2] = shapeOutlines(endBoxes, { r, padX, padY: 0 }), side = rows[0].left - padX;
   let j = 0;
   while (j + 1 < rows.length && rows[j + 1].left - padX <= side + r) j++;
-  const top = j + 1 < rows.length ? (rows[j].top + rows[j].height + rows[j + 1].top) / 2 : o1.bottom;   // the rows' edge, as kick-shape.js meets them
+  const top = j + 1 < rows.length ? rows[j].top + rows[j].height : o1.bottom;   // the row's foot, where kick-shape.js steps in
   return { x: side + Math.min(r, (top - o1.top) / 2), top, bottom: o2.top, o1, o2 };   // x: where the cut meets the bottom edge (kick-shape.js r)
 }
 
@@ -412,7 +413,7 @@ export function litShapes({ lines, byOf, rowsOf, endOf, lastOf = (n) => n, k = 1
 
 const RUN = "run";   // what a line not lit is lit by, to runOutlines: all the same, so a run of them is one shape
 
-/** Run's flash and the selection (run-kick.js, selection-shapes.js), in the shapes the code is lit in now: each lit
+/** Run's flash (run-kick.js), in the shapes the code is lit in now: each lit
  *  line in the shape litShapes gives it, the same outline, so their edges are the lit shapes' edges and nothing of
  *  theirs shows a few px off under them (Sam, 12 Dec 2026: "geometrically equivalent"); each run of lines not lit,
  *  one shape round them, as all the code is when nothing is lit. litShapes's arguments, with `lines` all the lines
@@ -541,14 +542,13 @@ export function flashFade({ lit, still, fadeMs, litLines, glow = () => false }) 
 
   return {
     washes, hit: core.hit, regroup, keep: (lines, doc) => core.keep(lines, doc), runEdge: (ink) => core.runEdge(ink),
-    /** Outlines over the editor's lines, the lit ones in their lit shapes (runOutlines): Run's flash's (run-kick.js),
-     *  over the lines in view, and the selection's (selection-shapes.js). `lines`, those lit up; `rowsOf`, how each is
-     *  measured (as the lit shapes are: litRows); `whole`, those that may take their lit shape, if not all of them. */
-    outlines(view, { lines = null, rowsOf = null, whole = null } = {}) {
-      const doc = view.state.doc, now = lit(view.state), all = lines ?? [], k = view.defaultLineHeight / LINE_REF;
-      if (!lines) for (let n = doc.lineAt(view.viewport.from).number, last = doc.lineAt(view.viewport.to).number; n <= last; n++) all.push(n);
+    /** Run's flash's outlines (run-kick.js), over the editor's lines in view, the lit ones in their lit shapes
+     *  (runOutlines). */
+    outlines(view) {
+      const doc = view.state.doc, now = lit(view.state), all = [], k = view.defaultLineHeight / LINE_REF;
+      for (let n = doc.lineAt(view.viewport.from).number, last = doc.lineAt(view.viewport.to).number; n <= last; n++) all.push(n);
       return runOutlines({
-        lines: all, lit: litList(doc, now).filter((n) => !whole || whole.has(n)), byOf, rowsOf: rowsOf ?? litRows(view, now, k), endOf: (n) => blockEnd(doc, n, now), lastOf: (n) => statementEnd(doc, n),
+        lines: all, lit: litList(doc, now), byOf, rowsOf: litRows(view, now, k), endOf: (n) => blockEnd(doc, n, now), lastOf: (n) => statementEnd(doc, n),
         k, apart: core.apart,
       });
     },

@@ -15,10 +15,10 @@ test("one line: a box round its code, padded, its top right and bottom left corn
   assert.equal(s.d, "M6 -1L108 -1L114 5L114 21L12 21L6 15L6 -1Z");
 });
 
-test("lines one under another: one shape, stepping where their ends differ, the step half way between them", () => {
+test("lines one under another: one shape, stepping where their ends differ, the step on the edge of the one that reaches further", () => {
   const shapes = shapeOutlines([box(10, 0, 100), box(30, 24, 40)], { r: 6, padX: 0, padY: 0 });
   assert.equal(shapes.length, 1);
-  assert.deepEqual(corners(shapes[0]), [[110, 0], [110, 22], [70, 22], [70, 44], [30, 44], [30, 22], [10, 22], [10, 0]]);
+  assert.deepEqual(corners(shapes[0]), [[110, 0], [110, 20], [70, 20], [70, 44], [30, 44], [30, 20], [10, 20], [10, 0]]);
 });
 
 test("lines that end alike: no step, so no corner in the middle of an edge", () => {

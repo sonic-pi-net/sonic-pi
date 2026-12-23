@@ -7,7 +7,9 @@
 // and not a notch. The other corners are square.
 
 // boxes: each line's code, in order, {left, top, width, height} (null for a line with no code, which ends a shape; a
-// line clear of the one above it starts another). Two lines meet half way across the gap between their boxes. `r`
+// line clear of the one above it starts another). Where two lines' ends differ they meet on the edge of the one that
+// reaches further, so every edge of a shape is an edge of a line's own, and two shapes round the same lines (a lit
+// statement's and the selection's) have the same edges. `r`
 // is how much of each edge a corner's cut takes, and `padX`, `padY` stand the shape off the code; a box's `inL` and
 // `inR`, if it has them, draw its left and right sides in by so much from padX, while which lines are one shape is
 // still said by the boxes themselves (selection-shapes.js: a side that stops inside a line's code). Returns each
@@ -24,12 +26,13 @@ export function shapeOutlines(boxes, { r = 7, padX = PAD_X, padY = PAD_Y } = {})
   if (g.length) groups.push(g);
   return groups.map((rows) => {
     const x0 = rows.map((b) => b.left - padX + (b.inL ?? 0)), x1 = rows.map((b) => b.left + b.width + padX - (b.inR ?? 0));
-    const edge = rows.slice(0, -1).map((b, i) => (b.top + b.height + rows[i + 1].top) / 2);
+    // where line i meets the next, on a side that steps out there (the next reaches further) or in
+    const meet = (i, out) => (out ? rows[i + 1].top : rows[i].top + rows[i].height);
     const top = rows[0].top - padY, bottom = rows[rows.length - 1].top + rows[rows.length - 1].height + padY;
     const pts = [[x0[0], top], [x1[0], top]];
-    for (let i = 0; i < edge.length; i++) pts.push([x1[i], edge[i]], [x1[i + 1], edge[i]]);
+    for (let i = 0; i < rows.length - 1; i++) { const y = meet(i, x1[i + 1] > x1[i]); pts.push([x1[i], y], [x1[i + 1], y]); }
     pts.push([x1[x1.length - 1], bottom], [x0[x0.length - 1], bottom]);
-    for (let i = edge.length - 1; i >= 0; i--) pts.push([x0[i + 1], edge[i]], [x0[i], edge[i]]);
+    for (let i = rows.length - 2; i >= 0; i--) { const y = meet(i, x0[i + 1] < x0[i]); pts.push([x0[i + 1], y], [x0[i], y]); }
     // no point twice, and none in the middle of a straight edge
     const clean = pts.filter((p, i) => { const q = pts[(i + pts.length - 1) % pts.length]; return Math.abs(p[0] - q[0]) > 0.5 || Math.abs(p[1] - q[1]) > 0.5; });
     const corners = clean.filter((p, i) => {

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A line of no code inside the selection (src/flash-fade.js bridgeRow, which selection-shapes.js draws with): blank, or only spaces, it joins the
-// lines either side of it, so the selection stays one shape.
+// The selection is one shape (src/selection-shapes.js), its edges the lit shapes' own. A line of no code inside it
+// (flash-fade.js bridgeRow), blank or only spaces, joins the lines either side of it.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bridgeRow, runOutlines } from "../src/flash-fade.js";
+import { bridgeRow, litShapes } from "../src/flash-fade.js";
+import { selectionOutlines } from "../src/selection-shapes.js";
 
 // a line of code as one box, 20px a line
 const row = (n, left, width, inset) => ({ boxes: [{ left, top: (n - 1) * 20, width, height: 20 }], top: (n - 1) * 20, bottom: n * 20, ...(inset ? { inset } : {}) });
@@ -26,8 +27,17 @@ test("lines that do not overlap have no bridge", () => {
 });
 
 test("the lines and their bridge are one shape", () => {
-  const rows = new Map([[1, row(1, 40, 100)], [3, row(3, 60, 200)]]);
-  assert.equal(runOutlines({ lines: [1, 2, 3], lit: [], byOf: () => "", rowsOf: (n) => rows.get(n) ?? null, endOf: () => 0 }).length, 2, "without it, two");
+  const rows = new Map([[1, row(1, 40, 100)], [3, row(3, 60, 200)]]), shapes = () => selectionOutlines([1, 2, 3], (n) => rows.get(n) ?? null, 1).length;
+  assert.equal(shapes(), 2, "without it, two");
   rows.set(2, bridgeRow(rows.get(1), rows.get(3), 20, 40, 1));
-  assert.equal(runOutlines({ lines: [1, 2, 3], lit: [], byOf: () => "", rowsOf: (n) => rows.get(n) ?? null, endOf: () => 0 }).length, 1);
+  assert.equal(shapes(), 1);
+});
+
+test("a line lit inside the selection leaves it one shape, whose edges are the lit line's own where it reaches past its neighbours", () => {
+  // the middle line further out on both sides than the lines above and below it, lit
+  const rows = new Map([[1, row(1, 60, 100)], [2, row(2, 40, 200)], [3, row(3, 60, 100)]]), rowsOf = (n) => rows.get(n);
+  const [sel, ...more] = selectionOutlines([1, 2, 3], rowsOf, 1);
+  assert.equal(more.length, 0);
+  const [{ o: lit }] = litShapes({ lines: [2], byOf: () => "", rowsOf, endOf: () => 0 });
+  for (const [x, y] of lit.corners) assert.ok(sel.corners.some((c) => c[0] === x && c[1] === y), `the lit line's corner at ${x}, ${y} is the selection's: ${JSON.stringify(sel.corners)}`);
 });

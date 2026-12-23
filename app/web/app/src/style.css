@@ -2148,8 +2148,10 @@ body.reduce-motion .cm-editor.sp-run-flash .cm-lineNumbers .cm-gutterElement, :h
    edged in its colour; CodeMirror's own rectangles, which across lines filled the editor's width, not shown */
 :host(#editor-mount) .cm-selectionLayer { display: none; }
 .cm-editor.sp-selecting .cm-activeLine { background-color: transparent; }   /* the caret's line's band, drawn over the selection's shapes, steps aside (selection-shapes.js) */
-.sp-selection-shape { position: absolute; overflow: visible; pointer-events: none; }
-.sp-selection-shape path { fill: var(--selectionWash); stroke: var(--SelectionBackground); stroke-width: calc(2px * var(--k, 1)); stroke-linejoin: miter; }
+/* its fill, and its edge over the lit shapes: thicker than theirs, in the accent */
+:is(.sp-selection-shape, .sp-selection-edge) { position: absolute; overflow: visible; pointer-events: none; }
+.sp-selection-shape path { fill: var(--selectionWash); }
+.sp-selection-edge path { fill: none; stroke: var(--HighlightedBackground); stroke-width: calc(3px * var(--k, 1)); stroke-linejoin: miter; }
 .sp-kick-lights { position: absolute; left: 0; top: 0; pointer-events: none; }
 .sp-kick-shape { position: absolute; pointer-events: none; opacity: 0; overflow: visible; }
 .sp-kick-shape path { fill: var(--kickWash); stroke: none; }
