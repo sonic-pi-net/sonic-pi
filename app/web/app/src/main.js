@@ -2161,29 +2161,33 @@ dragDivider($("drawer-divider"), bottomDrag.move, bottomDrag.done, (target) => {
 // On a wide screen the bar along the foot of the code is the divider too: the buffers' (a press on a buffer chooses it,
 // a drag from one moves the bar) and the metronome's, but not its controls, which have drags of their own. It is a drag
 // once the pointer has moved, and until then the press is whatever is under it's
-// The status line, at every width, draws the panel up from the foot of the window while it is shut
+// The status line, at every width, draws the panel up from the foot of the window while it is shut. Two taps on it put
+// the panel away as well as bring it back: it stays where it is, so the pointer need not move between them
 for (const bar of [$("editor-foot"), document.querySelector("#link-section > .link-bar"), $("statusbar")]) {
   const control = (target) => target.closest("button, input, [role=slider], .lk-level-col");
   bar.addEventListener("mousedown", (e) => { if (!phoneMedia.matches && !control(e.target)) e.preventDefault(); });   // the code keeps the focus
   bar.addEventListener("pointerdown", (e) => {
     const divider = $("drawer-divider"), onControl = control(e.target);
-    if (e.button > 0 || !e.isPrimary || (bar === $("statusbar") ? !!paneBelow() : phoneMedia.matches) || (onControl && bar !== $("editor-foot")) || getComputedStyle(divider).display === "none") return;
+    if (e.button > 0 || !e.isPrimary || (bar !== $("statusbar") && phoneMedia.matches) || (onControl && bar !== $("editor-foot")) || getComputedStyle(divider).display === "none") return;
+    const tapsOnly = bar === $("statusbar") && !!paneBelow();   // the open panel is sized from its own divider
     let moved = false;
     const move = (m) => {
       if (!moved) {
         if (Math.abs(m.clientY - e.clientY) < (e.pointerType === "touch" ? 10 : 4)) return;   // a finger's tap wobbles
         moved = true;
+        if (tapsOnly) return;
         sliding?.();
         bottomDrag.start(e);
         bar.setPointerCapture(e.pointerId);
         divider.classList.add("dragging");
         document.body.classList.add("resizing");
       }
-      bottomDrag.move(m);
+      if (!tapsOnly) bottomDrag.move(m);
     };
     const up = (u) => {
       for (const [type, act] of [["pointermove", move], ["pointerup", up], ["pointercancel", up]]) window.removeEventListener(type, act);
       if (!moved) { if (!onControl && u.type === "pointerup") bottomTwice(); return; }
+      if (tapsOnly) return;
       divider.classList.remove("dragging");
       document.body.classList.remove("resizing");
       const swallow = (c) => { c.stopPropagation(); c.preventDefault(); };   // the click a drag from a buffer ends in: not a choice of it

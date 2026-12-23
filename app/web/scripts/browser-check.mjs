@@ -803,6 +803,16 @@ const layoutChecks = async (browser) => {
       check(`${where}${panel ? ", a panel open" : ""}: the buffers are in the frosted bar over the foot of the code, and the code's last line scrolls clear of it`,
         foot.position === "absolute" && foot.frost && foot.footH >= 40 && Math.abs(foot.footBottom - foot.codeBottom) <= 2.5 && foot.caretBottom !== null && foot.caretBottom <= foot.footTop + 0.5 && Math.abs(foot.pad - foot.footH) <= 1, JSON.stringify(foot));
     }
+    // two taps on the status line put the panel away and bring it back, the pointer in one place throughout: once it was
+    // open the line took no taps (Sam, 23 Dec 2026)
+    {
+      if (!await pg.evaluate(() => !!document.body.dataset.drawer)) { await tap(pg, "#btn-help"); await settled(pg); }
+      const at = await pg.evaluate(() => { const r = document.querySelector("#statusbar .spacer").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, y2: document.getElementById("statusbar").getBoundingClientRect().top + document.getElementById("statusbar").offsetHeight / 2 }; });
+      const open = () => pg.evaluate(() => !!document.body.dataset.drawer), seen = [await open()];
+      await pg.mouse.move(at.x, at.y2);
+      for (let i = 0; i < 4; i++) { await pg.mouse.dblclick(at.x, at.y2); await settled(pg); seen.push(await open()); }
+      check(`${where}: two taps on the status line put the panel away and bring it back, over and over, the pointer never moved`, seen.join() === "true,false,true,false,true", seen.join());
+    }
     if (await pg.evaluate(() => !!document.body.dataset.drawer)) { await tap(pg, "#btn-help"); await settled(pg); }
     // the toggle in the buffers' row, named for the strip it shows, the metronome, drive and volume, with no words of
     // its own, its face the strip's Level meter in small (eight cells across, read along its top row); a tap shows the
