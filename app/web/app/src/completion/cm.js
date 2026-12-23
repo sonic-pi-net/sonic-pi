@@ -838,7 +838,7 @@ export function completionExtensions(api, hooks = {}) {
     for (let i = context.length - 2; i >= 0; --i) if (context[i]) { opt = context[i]; break; }
     if (!opt.endsWith(":")) return null;
     resolveSynthAt(state, sel.head);
-    const owner = api.ownerForContext(context);
+    const owner = api.ownerForOpt(context, api.ownerForContext(context), opt);
     const range = api.ownerRange(owner, opt) || api.optRanges[opt];
     if (!range) return null;
     const end = empty ? col : tokenEndAtCaret(line.text, col), start = end - partial.length;

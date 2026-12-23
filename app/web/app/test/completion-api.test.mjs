@@ -203,6 +203,44 @@ test("completing an opt name shows that synth's docs, not another owner's", () =
   assert.ok(named(api.completionsFor(["with_fx", ":flanger", "dep"]), "depth:").doc.includes("Flange depth"));
 });
 
+test("a function's own opt docs win over a synth's or FX's opt of the same name", () => {
+  const doc = (line, opt) => named(api.completionsAt(line, line.length).items, opt).doc;
+  assert.match(doc("live_loop :foo, del", "delay:"), /before the live_loop starts/);
+  assert.match(doc("in_thread name: :foo, del", "delay:"), /before the thread starts/);
+  assert.match(doc("with_fx :flanger, del", "delay:"), /flanged/);
+  assert.equal(doc("live_loop :foo, ini", "init:"), completion.entries["init:"].doc);   // no entry of its own: the global one
+});
+
+test("play_chord and play_pattern_timed show the current synth's opt docs, and their own for what it has not", () => {
+  const at = (synth, line, opt) => {
+    api.setSynthResolver(() => synth);
+    try { return named(api.completionsAt(line, line.length).items, opt).doc; } finally { api.setSynthResolver(() => ""); }
+  };
+  assert.match(at("", "play_chord [60], dec", "decay:"), /Default: <code>0<\/code>/);   // no use_synth: :beep
+  assert.match(at("rhodey", "play_chord [60], dec", "decay:"), /Default: <code>1<\/code>/);
+  assert.match(at("rhodey", "play_pattern_timed [60], [1], dec", "decay:"), /Default: <code>1<\/code>/);
+  assert.match(at("", "play_chord [60], rel", "release:"), /Default: <code>1<\/code>/);
+  assert.doesNotMatch(at("", "play_chord [60], rel", "release:"), /reverberation/);
+  assert.match(at("rhodey", "play_chord [60], on", "on:"), /stop the synth from being played/);
+  assert.doesNotMatch(at("kalimba", "play_pattern_timed [60], [1], sus", "sustain:"), /Default:/);   // the note's time
+  assert.match(at("kalimba", "play_chord [60], sus", "sustain:"), /Default: <code>4<\/code>/);
+});
+
+test("play with no use_synth shows :beep's opt docs, not whichever owner holds the global", () => {
+  const release = (line) => named(api.completionsAt(line, line.length).items, "release:").doc;
+  for (const line of ["play 60, rel", "control s, rel"]) {
+    assert.match(release(line), /Default: <code>1<\/code>/);
+    assert.doesNotMatch(release(line), /reverberation/);
+  }
+  api.setSynthResolver(() => "organ_tonewheel");
+  try { assert.match(release("play 60, rel"), /Default: <code>0.01<\/code>/); } finally { api.setSynthResolver(() => ""); }
+});
+
+test("sample_duration's opts show the sample player's defaults and limits", () => {
+  const line = "sample_duration :loop_amen, sus";
+  assert.match(named(api.completionsAt(line, line.length).items, "sustain:").doc, /Default: <code>-1<\/code>/);
+});
+
 test("a loaded synth's opt docs show as their text, with `code` as code, never as markup", () => {
   const own = new CompletionAPI(completion, { lang: [], synths: [], fx: [], samples: [] });
   own.addSynth(pageFromMeta({ name: "mine", opts: { cutoff: { doc: "Try `70`. <img src=x onerror=alert(1)> & up" } } }, "mine.json"));
