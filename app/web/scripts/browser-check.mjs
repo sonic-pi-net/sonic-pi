@@ -385,7 +385,7 @@ const footFloats = async (pg, where) => {
     view.focus();
     view.dispatch({ selection: { anchor: view.state.doc.length }, scrollIntoView: true });
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-    const foot = document.getElementById("editor-foot"), column = document.getElementById("editor-column");
+    const foot = document.getElementById("editor-foot"), column = document.getElementById("editor-stage");   // the code's own box, which goes on down behind what is under it (style.css --under-h)
     const f = foot.getBoundingClientRect();
     const caret = view.coordsAtPos(view.state.doc.length);
     // the foot's padding strip above its chips: the foot itself, not a chip, is under the pointer there
@@ -5248,10 +5248,11 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await page.waitForSelector("#theme-menu:not([hidden]) .scheme-btn", { timeout: HANG });
     // the theme follows the OS until a scheme is picked (theme.js), and headless is a light OS: the scheme to click is
     // any one painted in a Background that is not the one already on the page
-    const before = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const ground = () => page.evaluate(() => getComputedStyle(document.body, "::before").backgroundColor);   // the page's; the body's own is the bars' grey, for Safari (ui/second-bar.css)
+    const before = await ground();
     const other = await page.evaluate((bg) => [...document.querySelectorAll(".scheme-btn")].findIndex((b) => getComputedStyle(b).backgroundColor !== bg), before);
     if (other >= 0) await page.locator(".scheme-btn").nth(other).click();
-    const after = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const after = await ground();
     check("choosing a native scheme in the bar's palette repaints the page", other >= 0 && before !== after, `${before} → ${after}`);
     // a keyboard's keys stand out in every scheme: the instrument pages' and the completion popup's. Each key a tile
     // (style.css .sp-key: a black key drawn by its ::before, a white key's fill by its ::after over its edge), its black
@@ -6471,13 +6472,15 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         const rowsOf = (line) => {
           const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT), starts = new Map(), texts = new Map();   // a row's top -> its first character's left, and its text
           const kept = new Map();   // an option -> its rows' tops
-          let first = null, code = null, indent = 0, node;
+          let first = null, code = null, indent = 0, node, row = null, along = 0, char = 0;   // char: a character's width, over the whole of the first row (WebKit places each on a whole pixel, half a character out over four spaces)
           while ((node = walker.nextNode())) {
             for (let i = 0; i < node.data.length; i++) {
               const range = document.createRange(); range.setStart(node, i); range.setEnd(node, i + 1);
               const box = range.getClientRects()[0];
               if (!box) continue;
               first ??= box.left;
+              row ??= box.top;
+              if (Math.abs(box.top - row) < 2) { if (along) char = (box.left - first) / along; along++; }
               if (code == null && node.data[i] === " ") { indent++; continue; }
               code ??= box.left;
               const top = Math.round(box.top);
@@ -6488,10 +6491,10 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
               if (option) kept.set(option, (kept.get(option) ?? new Set()).add(top));
             }
           }
-          const lefts = [...starts.entries()].sort((a, b) => a[0] - b[0]).map(([, left]) => left), char = (code - first) / indent;
+          const lefts = [...starts.entries()].sort((a, b) => a[0] - b[0]).map(([, left]) => left);
           const cut = [...texts.values()].filter((row) => /[A-Za-z_]\w*:$/.test(row.trim())).length;
           const split = [...kept.values()].filter((tops) => tops.size > 1).length, nth = [...line.parentElement.children].indexOf(line);
-          return { rows: lefts.length, indent, left: +code.toFixed(2), char: +char.toFixed(2), hang: lefts.slice(1).map((left) => +((left - code) / char).toFixed(2)), cut, split, nth };
+          return { rows: lefts.length, indent, left: +code.toFixed(2), char: +char.toFixed(2), hang: lefts.slice(1).map((left) => +((left - first) / char - indent).toFixed(2)), cut, split, nth };
         };
         // whether line nth's lit shape follows its rows, once it is lit: { rows, follows }. On each row of its code (its
         // characters but spaces, read one at a time), at the row's middle, the shape is filled just outside the row's
