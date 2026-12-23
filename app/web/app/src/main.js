@@ -806,8 +806,9 @@ const isLoopScope = (r) => r.kind === "synth" && r.synth === "sonic-pi-fx_scope_
 // A plugin's page opened on loops already playing: its instance says each one's scope record again (instance.cpp
 // Keep::Scope), ahead of the table. They wait here until a status says their run is going (run-owners.js scopesDue).
 let scopesWaiting = [];
+const loopScopesNow = () => ({ ...loopScopePrefs, show: loopScopePrefs.show && !motionPrefs.reduce });   // none under Reduce animations
 function paintLoopScopes() {
-  editor.setLoopScopes(loopScopePrefs.show
+  editor.setLoopScopes(loopScopesNow().show
     ? [...loopScopes.values()].filter((s) => (s.buffer ?? jobBuffer.get(s.code ?? s.job)) === editor.active).map(({ name, slot }) => ({ name, slot }))
     : []);
 }
@@ -988,12 +989,14 @@ const reduceMotionMedia = window.matchMedia("(prefers-reduced-motion: reduce)");
 const motionPrefs = { reduce: store.get("sp-reduce-motion", null) ?? reduceMotionMedia.matches };
 // Run's flash on a card's code (ui/card.js kick), as on the editor's: its look (run-kick.js), none under Reduce animations
 const cardRunFlash = () => (motionPrefs.reduce || !flashPrefs.run ? null : { border: flashPrefs.border, glow: flashPrefs.glow, plain: !flashPrefs.bright });   // Flash code on run, off: none
-// stills the scope (native's reduce_motion leaves it paused) and the run and line flashes; style.css stops the rest
+// stills the scope (native's reduce_motion leaves it paused) and the run and line flashes, and puts away the live
+// loops' scopes and the bar's; style.css stops the rest
 function setReduceMotion(on, chosen = false) {
   motionPrefs.reduce = on;
   if (chosen) store.set("sp-reduce-motion", on);
   document.body.classList.toggle("reduce-motion", on);
   scope.paused = on;
+  paintLoopScopes();
 }
 setReduceMotion(motionPrefs.reduce);
 reduceMotionMedia.addEventListener("change", (e) => { if (store.get("sp-reduce-motion", null) == null) setReduceMotion(e.matches); });
@@ -1743,7 +1746,7 @@ const paneHooks = {
   synthDefaults: (synth) => synthOpts.get(synth.replace(/^sonic-pi-/, "")) ?? null,
   // a synth's definition, which the engine fetches the first time it plays: loaded yet, and load it (the engine
   // started for it, if it has not been)
-  loopScopes: () => loopScopePrefs,   // a card's loop scopes (ui/card.js): the preferences' Show and Scroll
+  loopScopes: loopScopesNow,   // a card's loop scopes (ui/card.js): the preferences' Show and Scroll
   flashFade: () => (motionPrefs.reduce ? 0 : flashPrefs.fade),   // a card's line flash: as the editor's (ui/card.js flash)
   lookTrail: () => flashPrefs.lookTrail, lookInvert: () => flashPrefs.lookInvert,   // and its lists' lights (ui/card.js look)
   flashStyle: () => flashPrefs.style, flashRings: () => flashPrefs.rings,
@@ -2937,7 +2940,7 @@ function ensureInfo() {
     kept: cardsKept,
     waiting: (job) => !!readProcesses()?.some((r) => r.job === job && r.state === 2),   // a thread of this run waits on a sync: a cue sent now is heard
     scopeFrame,
-    loopScopes: () => loopScopePrefs,   // the site's cards' loop scopes, as the preferences say
+    loopScopes: loopScopesNow,   // the site's cards' loop scopes, as the preferences say
     flashFade: () => (motionPrefs.reduce ? 0 : flashPrefs.fade),   // and their line flashes, as the editor's
     lookTrail: () => flashPrefs.lookTrail, lookInvert: () => flashPrefs.lookInvert,   // and their lists' lights
     flashStyle: () => flashPrefs.style, flashRings: () => flashPrefs.rings,
@@ -3147,6 +3150,7 @@ function attachNavScope(engine) {
   let quiet = 0;
   navScope.loop = animateWhileShown(navScope.canvas, () => {
     const c = navScope.canvas;
+    if (motionPrefs.reduce) return navScope.loop.rest();   // not shown (style.css)
     const frame = navScope.engine.getDeviceScope(0, NAV_FRAMES);   // the state mixes its channels, and holds still while it does not move
     const buf = frame?.interleaved ?? [];
     if (navScope.state.feed(frame, false) || !c.dataset.painted) {

@@ -1040,6 +1040,16 @@ const layoutChecks = async (browser) => {
       await pg.evaluate(() => { document.getElementById("cues").style.letterSpacing = ""; });
       check("a cue's address keeps to one line where the browser lays its characters out wider than its ch (Safari on an iPad: 15% wider), its column counted in characters as the pane measures them",
         spaced.rows > 0 && spaced.lines.every((n) => n === 1), JSON.stringify(spaced));
+      // Reduce animations puts away the live loops' scopes and the bar's, which moved on under it (Sam, 23 Dec 2026)
+      const reduce = async () => {
+        await tap(pg, "#btn-prefs"); await pg.locator("#pref-tab-animate").click();
+        await pg.locator("#prefs-pane button.switch").filter({ hasText: "Reduce animations" }).click();
+        await tap(pg, "#btn-prefs");
+        return pg.evaluate(() => ({ on: document.body.classList.contains("reduce-motion"), loops: window.sonicPi.editor.view.root.querySelectorAll(".sp-loop-scope").length, bar: getComputedStyle(document.querySelector(".sn-scope")).visibility, paused: window.sonicPi.scope.paused }));
+      };
+      const reduced = [await reduce(), await reduce()];
+      check("Reduce animations stills the main scope and puts away the live loops' scopes and the bar's, and they are back without it",
+        JSON.stringify(reduced) === JSON.stringify([{ on: true, loops: 0, bar: "hidden", paused: true }, { on: false, loops: 1, bar: "visible", paused: false }]), JSON.stringify(reduced));
       // the scopes say "on" in the first frame they have sound to show (loopscope.js sayHeard)
       await run("live_loop :quiet do\n  play 60, release: 3\n  sleep 1\nend");
       await pg.waitForFunction(() => document.getElementById("scope-canvas")?.dataset.sound === "on" && window.sonicPi.editor.view.root.querySelector(".sp-loop-scope")?.dataset.sound === "on", null, { timeout: HANG }).catch(timedOut);

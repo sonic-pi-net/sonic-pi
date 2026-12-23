@@ -152,6 +152,7 @@ body.reduce-motion #btn-help.hinting::before { animation: none; transform: scale
 /* the bar's thin scope: the Line kind of scope (below), and a phone's only scope (further below); never while the scopes are off */
 body.scope-line:not(.info-open, .no-scope) .sn-scope { display: block; }   /* the Line kind of scope (main.js SCOPE_MODES), and only while the scopes are on */
 #site-nav.folded .sn-scope { height: 14px; margin: 0 10px; }
+body.reduce-motion :is(.sn-scope, #scope-line-canvas) { visibility: hidden; }   /* its room kept */
 .sn-close { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-left: 6px; padding: 0; border: none; border-radius: var(--r-m); background: none; color: var(--faintText); cursor: pointer; }
 .sn-close svg { width: 18px; height: 18px; }
 body.info-open .sn-close { display: none; }
