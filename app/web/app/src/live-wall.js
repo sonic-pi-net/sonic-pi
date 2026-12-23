@@ -6,8 +6,11 @@
 // press on it turns its sound on, wherever it stands. On it: its own light spread a little (a backdrop blur, .lw-bloom),
 // its reflection in the ground (-webkit-box-reflect, where there is one), and the lamps, drawn by a shader over it, since
 // no browser hands a page's pixels to WebGL. The shader draws only when the wall moves.
+// A mouse's wheel scrolls in jumps, a third of the way home at a notch, and the preview jumped with it, on the screen as
+// well as in its turning: after a notch it glides, on the screen, to where the scroll has it. A trackpad's scroll and a finger's are smooth, and it goes with them as they are.
 // The Buy button goes down with it: the wall came across the button and covered it. It keeps over the wall and on show,
 // and comes to rest in the row under the preview, beside the sound button.
+import { glide, jumped, notched } from "./glide.js";
 import { SCREEN, tower } from "./live-tower.js";
 
 const still = () => document.body.classList.contains("reduce-motion") || matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -146,21 +149,36 @@ export function mountLiveWall(hero) {
     wall.classList.remove("lw-away", "lw-lit");
     street.hidden = canvas.hidden = true;
   }
+  // the scroll it is shown at, on its way home, and how fast that changes; when a wheel last turned, and turned by a
+  // notch; the frame before, the scroll it had and how far that had come
+  let shown = { at: 0, speed: 0 }, turned = -Infinity, notch = -Infinity, before = 0, topWas = 0, stepWas = 0;
+  const wheel = (e) => { turned = performance.now(); if (notched(e)) notch = turned; };
   function place() {
     queued = 0;
     if (!rest || !hero.clientWidth) return;
-    const p = Math.min(1, Math.max(0, page.scrollTop / Math.max(1, rest.from))), e = p * p * (3 - 2 * p);   // every corner alike, so it turns as one flat thing and never skews
+    const home = Math.max(1, rest.from), to = Math.min(home, Math.max(0, page.scrollTop)), now = performance.now();
+    const step = page.scrollTop - topWas;
+    if (now - turned < 500 && jumped(step, now - before > 100 ? 0 : stepWas)) notch = now;
+    const gliding = shown.speed !== 0 || (shown.at !== to && now - notch < 500);
+    // the first frame of a glide has none before it to be timed from; and one long late is no reason to jump
+    if (gliding) shown = glide(shown, to, shown.speed === 0 ? 1 / 60 : Math.min(0.05, (now - before) / 1000));
+    if (!gliding || (Math.abs(shown.at - to) < 0.25 && Math.abs(shown.speed) < 4)) shown = { at: to, speed: 0 };
+    else soon();
+    before = now; topWas = page.scrollTop; stepWas = step;
+    // what the page has gone and the preview has yet to: held back by it, it does not go up the screen with the page's jump
+    const late = to - shown.at;
+    const p = Math.min(1, Math.max(0, shown.at / home)), e = p * p * (3 - 2 * p);   // every corner alike, so it turns as one flat thing and never skews
     const { x, y, w, h } = rest, own = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
-    const at = away.map((c, i) => [c[0] + (own[i][0] - c[0]) * e, c[1] + (own[i][1] - c[1]) * e]);
+    const at = away.map((c, i) => [c[0] + (own[i][0] - c[0]) * e, c[1] + (own[i][1] - c[1]) * e + late]);
     const m = square(at.map(([a, b]) => [a - x, b - y])), n = (v) => +v.toFixed(8);
-    wall.style.transform = e >= 1 ? "none" : `matrix3d(${[m[0] / w, m[3] / w, 0, m[6] / w, m[1] / h, m[4] / h, 0, m[7] / h, 0, 0, 1, 0, m[2], m[5], 0, 1].map(n)})`;
+    wall.style.transform = e >= 1 && !late ? "none" : `matrix3d(${[m[0] / w, m[3] / w, 0, m[6] / w, m[1] / h, m[4] / h, 0, m[7] / h, 0, 0, 1, 0, m[2], m[5], 0, 1].map(n)})`;
     // its sound button keeps under its bottom right corner, and so comes to rest in the row under it. Beside the foot of
     // the building, at the page's edge, where the words are close under it
-    if (sound) sound.style.transform = e >= 1 ? "none" : `translate(${slim.matches ? 0 : n(at[2][0] - x - w)}px, ${n(at[2][1] - y - h - (slim.matches ? (1 - e) * 64 : 0))}px)`;
+    if (sound) sound.style.transform = e >= 1 && !late ? "none" : `translate(${slim.matches ? 0 : n(at[2][0] - x - w)}px, ${n(at[2][1] - y - h - (slim.matches ? (1 - e) * 64 : 0))}px)`;
     if (trip) {
-      const foot = page.scrollTop + page.clientHeight - trip.top - trip.h - 20;   // no lower than the window shows, until its slot comes up to it
+      const foot = page.scrollTop - late + page.clientHeight - trip.top - trip.h - 20;   // no lower than the window shows, until its slot comes up to it
       const down = Math.min(trip.dy * e, Math.max(0, foot - trip.y));
-      ride.style.transform = down || e ? `translate(${n(trip.dx * e)}px, ${n(down)}px) scale(${n(1 + (trip.k - 1) * e)})` : "none";
+      ride.style.transform = down || e || late ? `translate(${n(trip.dx * e)}px, ${n(down + late)}px) scale(${n(1 + (trip.k - 1) * e)})` : "none";
     }
     wall.style.setProperty("--away", String(+(1 - e).toFixed(3)));
     wall.classList.toggle("lw-away", e < 1);
@@ -175,6 +193,7 @@ export function mountLiveWall(hero) {
   const soon = () => { queued ||= requestAnimationFrame(place); };
   measure();
   for (const el of new Set([column, whole])) el?.addEventListener("scroll", soon, { passive: true });
+  whole?.addEventListener("wheel", wheel, { passive: true });   // the column is in it
   const sizes = new ResizeObserver(measure);
   sizes.observe(hero);
   for (const el of new Set([column, whole])) if (el) sizes.observe(el);   // the height on show says when it is home

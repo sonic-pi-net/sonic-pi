@@ -2677,6 +2677,39 @@ const openingChecks = async (browser) => {
   check("a section picked from the list on a phone is gone to in one scroll, however busy the page is, and lands clear of the bars",
     jump.busy > 0 && jump.calls.length === 1 && jump.calls[0] === "smooth" && jump.top >= jump.bars && jump.top < jump.bars + 60, JSON.stringify(jump));
   await phone.close();
+  // a mouse's wheel scrolls in jumps: the preview glides to where each has it, and with a scroll of no wheel's (a
+  // trackpad's, a finger's) it is there at the next frame. Its wheel is told here, on a clock of the check's own: how
+  // big a notch is, and how it is smoothed, is each browser's and each system's
+  const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+  ctx.setDefaultTimeout(HANG);
+  const pg = await ctx.newPage();
+  await pg.goto(BASE + "plugin.html");
+  await pg.waitForFunction(() => document.querySelector("#plugin .showcase.lw-away"), null, { timeout: HANG }).catch(timedOut);
+  await clockOn(pg);
+  const scrolled = async (top, wheel) => {
+    await pg.evaluate(([top, wheel]) => {
+      const page = [document.querySelector("#plugin").closest(".ic-main"), document.getElementById("info-body")].find((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1);
+      if (wheel) page.dispatchEvent(new WheelEvent("wheel", { ...wheel, bubbles: true, composed: true }));
+      page.scrollTo({ top, behavior: "instant" });
+      page.dispatchEvent(new Event("scroll"));   // the browser's own comes on its own time, not the clock's
+    }, [top, wheel]);
+    const at = [];
+    for (let i = 0; i < 90; i++) { await pg.clock.runFor(16); at.push(await look()); }
+    return at;
+  };
+  // where its middle is on the screen: its turning alone glided at first, and it still went up with the page's jump (23 December 2026)
+  const look = () => pg.evaluate(() => { const b = document.querySelector("#plugin .showcase").getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; });
+  const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), went = {};
+  // one says it is a notch (Firefox's), the other nothing of the kind (a mouse on a Mac), and it is the jump that tells
+  for (const [what, wheel] of [["a notch", { deltaMode: 1, deltaY: 3 }], ["a jump", { deltaMode: 0, deltaY: 40 }]]) {
+    await scrolled(0, null);
+    const start = await look(), at = await scrolled(200, wheel), steps = at.map((v, i) => far(v, i ? at[i - 1] : start));
+    went[what] = { all: far(start, at.at(-1)), most: Math.max(...steps), moving: steps.filter((d) => d > 0.05).length, left: far(at[80], at.at(-1)) };
+  }
+  const smooth = await scrolled(100, null);
+  check("the plugin page's preview glides on the screen after a notch of a mouse's wheel, whatever the mouse says of itself, and goes with any other scroll as it is",
+    Object.values(went).every((w) => w.all > 20 && w.most < 12 && w.moving > 20 && w.left < 0.05) && far(smooth[1], smooth.at(-1)) < 0.05, JSON.stringify({ went, smooth: [smooth[0], smooth[1], smooth.at(-1)] }));
+  await ctx.close();
 };
 // The status bar's words, with the help panel shut: the chevron that opens and shuts the panel is in the bar, and what is
 // going on and the version are clear of it (in a plugin, the version of its resize grip too), with the side column there and hidden. They
