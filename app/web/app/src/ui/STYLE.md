@@ -42,8 +42,10 @@ A panel's words are smaller than its bar's: what is inside a thing is quieter th
 - **The words and numbers on a bar's controls** are one font, `--ctl-font`: 13px, semibold, in capitals
   (`--ctl-track` between the letters). SET, the buffers, JAM, Tap, the tempo and the drive all take it.
 - **A bar is `.second-bar`** (`second-bar.css`): its height, frost and line. A new bar takes the class.
+  The site's bar and the bar under it are one sheet on a wide page, over the code and the site alike: what is under them scrolls up behind both.
   The status line under the buffers is on the same sheet of frost; over anything but the code it is the same surface,
   plain (`--bar-solid`).
+  Less shows through it in a dark theme (`--bar-show`), so that dark and light are seen to change by the same amount.
 - **A divider, its buttons and the help panel's tabs** are that same plain surface: one grey for everything that
   frames the code. `--WindowBorder` is for 1px lines.
 - **On a phone** things look the same, with more room round them to press. The toolbar's buttons share the width.

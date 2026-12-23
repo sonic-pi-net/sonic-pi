@@ -28,14 +28,14 @@ const codeOf = (block) => (block.matches("pre") ? (block.querySelector("code") ?
 // a block's heading level: the build's card's (a level under the heading it sits under), a <pre>'s the card's own
 const levelOf = (block) => Number(block.querySelector(".qs-card-title")?.tagName.slice(1)) || 2;
 
-// How tall a card may be: the part of the page on show (its scroller's height, less a little air), which card.css
+// How tall a card may be: the part of the page on show (its scroller's height, less the bars over its top and a little air), which card.css
 // reads as --card-most. Kept as the window changes size.
 const fitted = new WeakSet();
 function fitCardsTo(scroller) {
   const box = scroller instanceof Element ? scroller : document.scrollingElement;
   if (!box || fitted.has(box)) return;
   fitted.add(box);
-  const fit = () => { if (box.clientHeight) document.documentElement.style.setProperty("--card-most", `${Math.max(240, box.clientHeight - 24)}px`); };
+  const fit = () => { if (box.clientHeight) document.documentElement.style.setProperty("--card-most", `${Math.max(240, box.clientHeight - (parseFloat(getComputedStyle(box).paddingTop) || 0) - 24)}px`); };
   fit();
   new ResizeObserver(fit).observe(box);
 }

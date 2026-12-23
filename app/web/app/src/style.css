@@ -182,13 +182,20 @@ body.info-open .sn-close { display: none; }
 @media (max-width: 760px) { .ic-foot { padding-left: max(14px, env(safe-area-inset-left)); font: 600 var(--t-label) var(--prose-font); } }
 /* over the code, one sheet of frost under this bar and the toolbar: the toolbar's (ui/second-bar.css), carried up behind
    this one. Two sheets, each blurring its own part of the code, showed where they met. This bar has its own only when the
-   toolbar is hidden (focus mode). Over a page of the site, which starts under it, the same surface, plain */
+   toolbar is hidden (focus mode). A page of the site runs up under this bar as the code does (--under-nav, the room it
+   keeps for it), and the sheet is the page bar's (#site-strip), carried up. Beside that, over the page's list, and on a
+   page with no page bar, it is this bar's own */
 @media (min-width: 761px) {
   #site-nav { background: none; border-bottom-color: transparent; }
-  body.info-open #site-nav { background: var(--bar-solid); border-bottom-color: var(--WindowBorder); }
+  body.info-open { --under-nav: var(--nav-bottom, var(--nav-h)); }
+  body.info-open #info-card { top: 0; }
+  body.info-open #site-nav { z-index: 96; }   /* over the page and the page bar's sheet */
+  body.info-open #site-strip::before { top: calc(-1 * var(--under-nav)); }
   body:not(.info-open) #toolbar::before { top: calc(-1 * var(--site-nav-h, var(--nav-h))); }
   body:not(.focus-mode) #site-nav::before { display: none; }
-  body.info-open #site-nav::before { display: none; }
+  body.info-open #site-nav::before { display: block; bottom: -1px; border-bottom: 1px solid var(--WindowBorder); }
+  body.info-open:has(#site-strip.on) #site-nav::before { right: calc(100% - var(--strip-left, 320px)); }
+  body.info-open:has(#site-strip.on):where(.list-folded *) #site-nav::before { display: none; }
 }
 @media (max-width: 760px) { #site-nav::before { display: none; } }
 /* the bar folded: a slim strip with the wordmark at the top left, where the site and the bar have it, and the fold turned down at the right */
@@ -3091,8 +3098,8 @@ body.info-open #site-strip.on { display: block; position: fixed; top: var(--nav-
 /* its segments (.pb-line) sit on the border between it and the tabs, edge to edge, and add nothing to its height */
 #site-strip .pb { position: static; min-height: 39px; justify-content: center; padding: 4px 0; }
 #site-strip .pb-line { position: absolute; z-index: 1; top: -5px; left: 0; right: 0; margin: 0; }
-#info-body::-webkit-scrollbar-track:vertical, .ic-main::-webkit-scrollbar-track:vertical { margin-top: var(--strip-h, 0px); }   /* the bar starts below the page bar, not under its frost */
-#info-body, .ic-main { scroll-padding-top: var(--strip-h, 0px); scroll-padding-bottom: 56px; }   /* what the keyboard reaches is scrolled clear of the strip above and the foot below (.ic-foot: WCAG 2.4.11) */
+#info-body::-webkit-scrollbar-track:vertical, .ic-main::-webkit-scrollbar-track:vertical { margin-top: calc(var(--under-nav, 0px) + var(--strip-h, 0px)); }   /* the bar starts below the page bar, not under its frost */
+#info-body, .ic-main { scroll-padding-top: calc(var(--under-nav, 0px) + var(--strip-h, 0px)); scroll-padding-bottom: 56px; }   /* what the keyboard reaches is scrolled clear of the strip above and the foot below (.ic-foot: WCAG 2.4.11) */
 /* The page bar is in the page from its build (scripts/build-site.mjs), so where it stands and the room under it are
    known before a script has measured them (main.js placeInfo, which then says the same): it sits under the bar at the
    list's edge (320px), 40px tall with its rule under it. Without a script the bar has
@@ -3103,7 +3110,7 @@ html.js:where(:not(.list-folded)) body.info-open:has(#site-strip.on) { --strip-h
 :where(html:not(.list-folded)) #site-strip .pb-jump { display: none; }   /* the list is open beside it: the middle shows where in it you are */
 /* the list folded: the one contents list drops from under the bar, floating over the page's top as frosted glass, and
    the page scrolls on under it */
-:where(.list-folded) body.info-open #info-body { padding-top: var(--strip-h, 0px); scroll-padding-top: var(--strip-h, 0px); }
+:where(.list-folded) body.info-open #info-body { padding-top: calc(var(--under-nav, 0px) + var(--strip-h, 0px)); scroll-padding-top: calc(var(--under-nav, 0px) + var(--strip-h, 0px)); }
 :where(.list-folded) body.contents-open #info-body { overflow: hidden; padding-right: var(--bar-room, 0px); }   /* the list open: the page holds still under it, the width its scrollbar had kept (main.js) */
 
 /* Reduce animations (Preferences, Accessibility; on when the system asks): nothing moves on its own */

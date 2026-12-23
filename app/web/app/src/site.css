@@ -344,7 +344,11 @@ body.reduce-motion .way-card > :is(.wc-face, .wc-edge) { transition: none; }
 #examples .flip .qs-card { width: 100%; max-width: 820px; margin-inline: auto; }   /* a wide column: the card a readable width, centred */
 
 /* a wide screen: the page bar (main.js) stands over the page's column; the column starts under it (main.js measures the bar) */
-:where(html:not(.list-folded)) .ic-main { padding-top: var(--strip-h, 0px); scroll-padding-top: var(--strip-h, 0px); }
+:where(html:not(.list-folded)) .ic-main { padding-top: calc(var(--under-nav, 0px) + var(--strip-h, 0px)); scroll-padding-top: calc(var(--under-nav, 0px) + var(--strip-h, 0px)); }
+/* and its list under the site's bar, which it and the page scroll up behind (style.css --under-nav) */
+:where(html:not(.list-folded)) .site-body .ic-fold-bar > .ic-side { padding-top: calc(var(--under-nav, 0px) + 10px); scroll-padding-top: calc(var(--under-nav, 0px) + 10px); }
+:where(html:not(.list-folded)) .ic-side::-webkit-scrollbar-track:vertical { margin-top: var(--under-nav, 0px); }
+:where(html:not(.list-folded)) .wrapper:has(> #examples .flip) { height: calc(100cqh - var(--under-nav, 0px)); }
 /* the list beside the pages in their own colour, a hairline its edge: one surface with the page and the nav above
    it (style.css: the page bar and the foot likewise). Folded, opening over the page, it keeps its frost. */
 :where(html:not(.list-folded)) .site-body .ic-fold-bar > .ic-side { background: var(--Background); }

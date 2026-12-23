@@ -83,6 +83,11 @@ button, a, [role="button"], .hg-button, label, summary { touch-action: manipulat
 
 /* the list, its filter and its fold: ui/submenu.css */
 
+/* How much of what is under a bar shows through its frost. Less in a dark theme: white blurred over black is seen to
+   lighten it nearly twice as far as black darkens white, for the same share of it.
+   --bar-raised is 62% over what does not show through, so over the bare page a bar is --bar-solid's grey in both */
+:root { --bar-show: 23%; --bar-raised: 80.5%; }
+:root[data-ground="light"] { --bar-show: 38%; --bar-raised: 100%; }
 /* The type scale, the app's and the site's: seven sizes, each with a job, and no others anywhere (the editor's own
    size is the player's). The site's pages give each its job in one place (site.css, the site's type).
      display 56  a page's headline                  lead   19  what a page says; a dialog's subheading
@@ -106,8 +111,8 @@ button, a, [role="button"], .hg-button, label, summary { touch-action: manipulat
   --ctl-font: 600 var(--t-small)/1 var(--prose-font); --ctl-track: 0.06em;   /* the words and numbers on a bar's controls, in capitals */
   --tab-font: 700 var(--t-label)/1.4 var(--prose-font);   /* the words on a panel's tabs, in capitals (--ctl-track) */
   /* a bar's surface, seen through: frosted over what scrolls under it (ui/second-bar.css), plain where nothing does */
-  --bar-surface: color-mix(in srgb, var(--raisedSurface) 62%, transparent);
   --bar-solid: color-mix(in srgb, var(--raisedSurface) 62%, var(--Background));   /* the same with nothing under it: the dividers, the help panel's tabs */
+  --bar-surface: color-mix(in srgb, color-mix(in srgb, var(--raisedSurface) var(--bar-raised), var(--Background)), transparent var(--bar-show));
   /* icon size for pane controls: the drawer tabs and the card action buttons */
   --glyph: 18px;
   --pop-bg: var(--Background); --pop-border: 2px solid var(--Button); --pop-shadow: none; }   /* a popup as native's and as every chip: the editor's own ground inside the controls' outline, no shadow to float it */
