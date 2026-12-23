@@ -638,13 +638,13 @@ iframe {
   .site-heart { animation: none; }
 }
 /* a page to be read at a glance by someone who has just paid: the lead's size throughout, on a reading measure */
-.thanks h3 {
+.thanks :is(h3, .thanks-part) {
   max-width: var(--measure);
   margin-block: 1.8em 0.4em;
   margin-inline: var(--align-inset);
   text-align: left;
 }
-.thanks h3 {
+.thanks :is(h3, .thanks-part) {
   display: flex;
   align-items: center;
   gap: 0.5em;
@@ -924,7 +924,7 @@ iframe {
   text-align: left;
 }
 /* one rhythm: a heading close to what it heads, a part's paragraphs close, the parts apart (the h3s' own margin) */
-.thanks-licence h3 + * {
+.thanks-licence :is(h3, .thanks-part) + * {
   margin-top: 0.7em;
 }
 .thanks-licence .thanks-sent {

@@ -13,6 +13,8 @@ web/plugin-thanks.html
 web/plugin-licence.html
 web/plugin-news.html
 web/code.html
+web/sitemap.xml
+web/robots.txt
 web/app.js
 web/app.js.map
 web/chunks/

@@ -2023,8 +2023,10 @@ function showHelpHint() {
   const el = document.createElement("div");
   el.id = "help-hint";
   el.className = "sp-tip in interactive";
-  el.setAttribute("role", "note");
+  el.setAttribute("role", "region");   // a part of the page by name, so a screen reader going from part to part comes to it
+  el.setAttribute("aria-labelledby", "help-hint-title");
   el.innerHTML = `<div class="sp-tip-title"></div><div class="sp-tip-body"></div><button type="button" class="sp-mini-btn primary"></button>`;
+  el.children[0].id = "help-hint-title";
   el.children[0].textContent = tr("Welcome to Sonic Pi!");
   el.children[1].textContent = tr("Toggle the documentation by clicking this glyph.");
   el.children[2].textContent = tr("Got it");
@@ -2249,10 +2251,14 @@ function setLogShare(f) {
   sizes.logShare = Math.round(Math.max(0.05, Math.min(0.95, f)) * 100) / 100;
   sidebar.style.setProperty("--log-share", String(sizes.logShare));
   sidebar.style.setProperty("--cue-share", String(1 - sizes.logShare));
+  sayLogShare(sizes.logShare);
+}
+// where the divider is, for a screen reader
+function sayLogShare(f) {
   logDivider.setAttribute("aria-valuemin", "0");
   logDivider.setAttribute("aria-valuemax", "100");
-  logDivider.setAttribute("aria-valuenow", String(Math.round(sizes.logShare * 100)));
-  logDivider.setAttribute("aria-valuetext", tr("Log %1%, cues %2%", Math.round(sizes.logShare * 100), Math.round((1 - sizes.logShare) * 100)));
+  logDivider.setAttribute("aria-valuenow", String(Math.round(f * 100)));
+  logDivider.setAttribute("aria-valuetext", tr("Log %1%, cues %2%", Math.round(f * 100), Math.round((1 - f) * 100)));
 }
 // The height the scope would have: the tap's half, its share of the side column once dragged, else a fifth of the
 // window's or so (60 to 230px, as style.css draws it before this has run)
@@ -2264,7 +2270,7 @@ function layOutSide() { if (sidebar.clientHeight > 0) showScopeHeight(scopeWante
 const sideSizes = new ResizeObserver(layOutSide);
 sideSizes.observe(sidebar);
 sideSizes.observe($("prefs-pane"));   // open, it takes some of the column's room
-if (sizes.logShare) setLogShare(sizes.logShare);
+if (sizes.logShare) setLogShare(sizes.logShare); else sayLogShare(1.6 / 2.6);   // never moved: as style.css has them (--log-share, --cue-share)
 const logShareAt = (y) => { const a = $("log-section").getBoundingClientRect(), b = $("cue-section").getBoundingClientRect(); return (y - a.top) / Math.max(1, b.bottom - a.top); };
 dragDivider(scopeDivider, (m) => setScopeHeight(m.clientY - scopeBox.getBoundingClientRect().top), () => store.set("sp-sizes", sizes));
 dragDivider(logDivider, (m) => setLogShare(logShareAt(m.clientY)), () => store.set("sp-sizes", sizes));

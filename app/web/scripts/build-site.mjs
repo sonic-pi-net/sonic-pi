@@ -433,7 +433,8 @@ function tabs(current) {
 }
 
 // a page's document, or the editor's (code.html): the same shell, the editor's with Home in its card, put away, so λ
-// opens on it at once and the editor is in reach
+// opens on it at once and the editor is in reach. Put away in a <template>, so the file as served has the
+// editor's words and heading alone; the app takes Home out of it, still hidden, as it starts (info.js)
 function document(page, { code = false } = {}) {
   const swap = (html, from, to) => { if (!html.includes(from)) throw new Error(`app/src/index.html has no ${from}`); return html.replace(from, () => to); };
   let html = shell;
@@ -457,6 +458,8 @@ function document(page, { code = false } = {}) {
       meta("og:site_name", "Sonic Pi"), meta("og:type", "website"), meta("og:url", url), meta("og:title", title), meta("og:description", words),
       meta("og:image", image), meta("og:image:width", "2400"), meta("og:image:height", "1260"), meta("og:image:alt", card.alt),
       meta("twitter:card", "summary_large_image", "name"), meta("twitter:image", image, "name"), meta("twitter:image:alt", card.alt, "name"),
+      // the one address the page is known by (index.html is also /). The plugin's pages are on no address
+      ...(TARGET === "site" ? [`<link rel="canonical" href="${url}">`] : []),
       "</head>"].join("\n"));
   }
   // the page's own stylesheet ahead of the app's: the app's win a tie
@@ -491,7 +494,7 @@ function document(page, { code = false } = {}) {
   // a tutorial chapter marked as one: the site's stylesheet (landing.css) is the other pages', the tutorial has its own
   // (site.css .tut-page)
   // its words are English, whatever language the app round it is in (app/src/i18n.js)
-  html = swap(html, '<div id="info-body" class="ic-body"></div>', `<div id="info-body" class="ic-body"><div class="site-body${page.chapter ? " site-tutorial" : ""}" lang="en">${bodies.get(page.key)}</div></div>`);
+  html = swap(html, '<div id="info-body" class="ic-body"></div>', `<div id="info-body" class="ic-body">${code ? "<template>" : ""}<div class="site-body${page.chapter ? " site-tutorial" : ""}" lang="en">${bodies.get(page.key)}</div>${code ? "</template>" : ""}</div>`);
   if (!code) { const h1s = html.match(/<h1\b/g)?.length ?? 0; if (h1s !== 1) throw new Error(`${page.file}: ${h1s} <h1>s, where a page has one, its first section's title`); }
   return html;
 }
@@ -501,6 +504,12 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 for (const p of pages) fs.writeFileSync(path.join(PAGES_OUT, p.file), document(p));
 fs.writeFileSync(path.join(PAGES_OUT, CODE.file), document(pages.find((p) => p.key === "about") ?? pages[0], { code: true }));
+// For search engines: every page there is a way to on the site. Those with no tab (a buyer's own pages) are not listed
+if (TARGET === "site") {
+  const files = [...PAGES.filter((p) => !p.untabbed), ...TUTORIAL, CODE].map((p) => (p.file === "index.html" ? "" : p.file));
+  fs.writeFileSync(path.join(PAGES_OUT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${files.map((f) => `<url><loc>${SITE_ORIGIN}${f}</loc></url>`).join("\n")}\n</urlset>\n`);
+  fs.writeFileSync(path.join(PAGES_OUT, "robots.txt"), `User-agent: *\nDisallow: /tmp/\nSitemap: ${SITE_ORIGIN}sitemap.xml\n`);
+}
 
 fs.cpSync(path.join(SITE, "css"), path.join(OUT, "css"), { recursive: true });
 fs.cpSync(path.join(SITE, "media"), path.join(OUT, "media"), { recursive: true });

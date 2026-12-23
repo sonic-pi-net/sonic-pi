@@ -33,6 +33,8 @@ import { themedIcon } from "./themed-icon.js";
  */
 export function createInfo(card, hooks) {
   const host = card.querySelector("#info-body"), tabsEl = hooks.tabs;
+  const waiting = host.querySelector(":scope > template");   // the editor's document has Home put away in it, taken out here (scripts/build-site.mjs)
+  waiting?.replaceWith(waiting.content);
   // A page is settled once it is at the section it was opened at and has stopped moving there (show). While it is,
   // #info-body has data-settled, which the browser checks wait on before they press anything in a page they opened
   // at a section: a press made while the page is still on its way lands on whatever has moved under it.
