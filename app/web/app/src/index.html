@@ -165,6 +165,8 @@
           <canvas id="lk-levels" class="lk-levels" aria-hidden="true"></canvas>
           <input id="lk-volume" class="lk-slider lk-volume" type="range" min="0" max="1000" step="1" value="1000" aria-label="Volume" aria-valuetext="100%" data-tip-title="Volume" title="Slide to change Sonic Pi's output volume. This is applied after the main limiter, so it changes how loud the output is without altering the mix.&#10;&#10;The meter shows the output level of the left and right channels. It reaches into the accent colour when the main limiter is reducing the level." data-i18n>
         </div>
+        <!-- beside the code, the chevron that brings the time warp's row, and puts it away; a phone's meter button shows both rows (main.js) -->
+        <button type="button" id="lk-more" aria-expanded="false" aria-controls="lk-warp-row"><svg viewBox="0 0 16 16" aria-hidden="true"><polyline points="3,10 8,5 13,10"/></svg></button>
       </div>
       <!-- the global time warp and Drive, on the same three columns. Drive is five slants that fill, with its number -->
       <div id="lk-warp-row">

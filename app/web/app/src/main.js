@@ -2357,6 +2357,18 @@ const placeMetro = () => {
 };
 phoneMedia.addEventListener("change", placeMetro);
 placeMetro();
+// The time warp and Drive, set and then left, are in a row over the tempo's, brought and put away by the chevron at the
+// bar's right end and left as it was. A phone's meter button shows both rows at once, and has no chevron.
+const warpMore = $("lk-more");
+function showWarpRow(on, chosen = false) {
+  document.body.classList.toggle("warp-shut", !on);
+  warpMore.setAttribute("aria-expanded", String(on));
+  if (chosen) store.set("sp-warp-row", on);
+}
+showWarpRow(store.get("sp-warp-row", false));
+warpMore.title = `${$("lk-warp").dataset.tipTitle} · ${$("lk-drive").dataset.tipTitle}`;   // what the row holds, in their own names
+warpMore.setAttribute("aria-label", warpMore.title);
+warpMore.addEventListener("click", () => showWarpRow(document.body.classList.contains("warp-shut"), true));
 const cue = (field) => { field.classList.add("lk-cue"); setTimeout(() => field.classList.remove("lk-cue"), 250); };
 // a field shows its value unless something typed there is not yet set: a tap,
 // the wheel or a program changes it while it only has the focus
@@ -4110,7 +4122,7 @@ const COMMANDS = {
   FocusHelpLogs: () => focusDrawer("logs", ".logs-body"),
   FocusHelpDebug: () => focusDrawer("debug"),   // native's Debug pane: the engine's metrics
   FocusBPMScrubber: () => focusPane($("lk-bpm")),
-  FocusTimeWarpScrubber: () => focusPane($("lk-warp")),
+  FocusTimeWarpScrubber: () => { showWarpRow(true, true); focusPane($("lk-warp")); },
   ShowButtons: () => toggleShown("buttons"),
   ShowCueLog: () => toggleShown("cues"),
   ShowLog: () => toggleShown("log"),

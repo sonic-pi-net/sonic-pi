@@ -650,7 +650,7 @@ body.resizing #main > :not(#drawer-divider):not(#panel-divider), body.resizing #
   -webkit-tap-highlight-color: transparent;
   transition: background 0.15s, color 0.15s;
 }
-:is(.divider-grip, #status-help) svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 2; transition: transform 0.2s; }
+:is(.divider-grip, #status-help, #lk-more) svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 2; transition: transform 0.2s; }
 /* the side column's, on its upright divider: the same grip turned on its side, its chevron pointing the way the column goes */
 #side-grip { right: auto; left: 50%; transform: translate(-50%, -50%); width: 16px; height: 36px; }
 body.side-shut:not(.prefs-open) #side-grip { left: auto; right: 0; transform: translateY(-50%); }
@@ -1321,15 +1321,15 @@ body.scope-line.prefs-open #scope-canvas { display: none; }
 #link-section { flex: 0 0 auto; }
 /* Two rows on the same three columns: a tap, the tempo and the volume; the time warp, its number and Drive. No heading
    over them (each control has its tip). Under a phone's buffers, or, beside the code, the first level with the
-   buffers' bar (#editor-foot) and the second over it */
+   buffers' bar (#editor-foot) and the second over it, behind a chevron (#lk-more) */
 #link-section > .pane-head { display: none; }
 #link-section > .link-bar { position: relative; z-index: 0; }   /* its surface (ui/second-bar.css) is behind it, not behind the row */
 @media (min-width: 761px) {
   #link-section { display: flex; flex-direction: column; border-top: none; }
-  #link-section > .link-bar { order: 1; min-height: var(--foot-h); border-top: var(--bar-line); border-bottom: none; padding: 0 12px; cursor: row-resize; touch-action: pan-x; }   /* the divider too, between its controls, as the buffers' bar is */
+  #link-section > .link-bar { order: 1; min-height: var(--foot-h); border-top: var(--bar-line); border-bottom: none; padding: 0 6px 0 12px; cursor: row-resize; touch-action: pan-x; }   /* the divider too, between its controls, as the buffers' bar is */
   #link-section .link-bar { --tall: var(--ctl-h); }
   #lk-warp-row { border-top: var(--bar-line); }
-  #lk-warp-row .link-bar { min-height: calc(var(--bar-h) - 1px); padding: 0 12px; }   /* a bar as the one it is over, its rule counted */
+  #lk-warp-row .link-bar { min-height: calc(var(--bar-h) - 1px); padding: 0 6px 0 12px; }   /* a bar as the one it is over, its rule counted */
 }
 .pane-head { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; min-height: var(--pane-head-h); padding: 7px 10px 3px; --kicker-color: var(--faintText); }   /* a kicker (shared.css), muted */
 .icon-btn { background: none; border: none; color: var(--faintText); cursor: pointer; font-size: var(--t-label); padding: 0 2px; text-transform: lowercase; letter-spacing: 0; }
@@ -1399,11 +1399,12 @@ body.scope-line.prefs-open #scope-canvas { display: none; }
 /* Link metronome and time warp, drawn as native draws it */
 /* the columns as wide as there is room for, and no wider than the controls want: past that the set is
    at the right, over the version at the window's foot */
-.link-bar { --tall: 32px; display: grid; --field: 88px; grid-template-columns: minmax(0, var(--field)) var(--field) clamp(88px, calc(100cqw - 216px), 160px); justify-content: end; align-items: center; gap: 8px; min-width: 0; }
+.link-bar { --tall: 32px; display: grid; --field: 88px; --level: clamp(88px, calc(100cqw - 216px), 160px); grid-template-columns: [tap] minmax(0, var(--field)) [num] var(--field) [level] var(--level); justify-content: end; align-items: center; gap: 8px; min-width: 0; }
 .link-bar > * { width: auto; min-width: 0; max-width: none; margin: 0; }
-.link-bar > :is(#lk-bpm, #lk-warp) { grid-column: 2; }
-.link-bar > :is(.lk-level-col, .lk-dial) { grid-column: 3; }
-body.host-tempo .link-bar > #lk-bpm { grid-column: 1 / 3; }   /* no Tap beside the host's tempo */
+.link-bar > :is(.lk-btn, #lk-warp-slider) { grid-column: tap; }
+.link-bar > :is(#lk-bpm, #lk-warp) { grid-column: num; }
+.link-bar > :is(.lk-level-col, .lk-dial) { grid-column: level; }
+body.host-tempo .link-bar > #lk-bpm { grid-column: tap / level; }   /* no Tap beside the host's tempo */
 .lk-btn { cursor: pointer; }
 .lk-btn:hover { border-color: var(--HoverButton); color: var(--HoverButton); }
 .lk-btn.lk-flash { background: var(--HighlightedBackground); border-color: var(--HighlightedBackground); color: var(--accentContrastText); }
@@ -1470,7 +1471,7 @@ body.host-tempo .link-bar #lk-bpm { --edge: color-mix(in srgb, var(--Highlighted
    top right. The accent fills them, and the last, the redline, the keywords' colour; empty they are grey, the redline's a
    step stronger. main.js says how many of the first four are full (--full), how full the next is (--part) and the last
    (--hot). Drawn upright and skewed */
-.lk-dial { --step: clamp(10.6px, calc((100cqw - 251px) / 5), 25px); --tube: calc(var(--step) - 3px); --run: calc(5 * var(--step) - 3px); box-sizing: border-box; position: relative; flex: none; width: calc(var(--run) + 38px); height: var(--tall); justify-self: end; color: var(--WindowForeground); cursor: ns-resize; touch-action: none; outline: none; -webkit-user-select: none; user-select: none; }
+.lk-dial { --step: calc((var(--level) - 35px) / 5); --tube: calc(var(--step) - 3px); --run: calc(5 * var(--step) - 3px); box-sizing: border-box; position: relative; flex: none; width: calc(var(--run) + 38px); height: var(--tall); justify-self: end; color: var(--WindowForeground); cursor: ns-resize; touch-action: none; outline: none; -webkit-user-select: none; user-select: none; }
 .lk-dial::before {
   content: ""; position: absolute; left: 0; top: 0; width: var(--run); height: 100%; transform: skewX(45deg); transform-origin: 0 0;
   -webkit-mask-image: repeating-linear-gradient(to right, #000 0 var(--tube), transparent 0 var(--step)); mask-image: repeating-linear-gradient(to right, #000 0 var(--tube), transparent 0 var(--step));
@@ -1498,6 +1499,18 @@ body.host-tempo .link-bar #lk-bpm { --edge: color-mix(in srgb, var(--Highlighted
 .link-bar .lk-level-col .lk-volume:is(:hover, :focus-visible)::-webkit-slider-thumb { background: none; }
 .link-bar .lk-level-col .lk-volume:is(:hover, :focus-visible)::-moz-range-thumb { background: none; }
 #lk-warp-row { background: var(--bar-solid); }   /* the bars' own surface */
+/* the chevron that brings that row and puts it away (main.js showWarpRow), at the bar's right end in a column of its own,
+   the other row's left empty. A phone has both rows or neither */
+#lk-more { display: none; }
+@media (min-width: 761px) {
+  body.warp-shut #lk-warp-row { display: none; }
+  .link-bar { --level: clamp(86px, calc(100cqw - 228px), 160px); grid-template-columns: [tap] minmax(46px, var(--field)) [num] minmax(82px, var(--field)) [level] var(--level) [more] var(--icon-small); gap: 6px; }
+  #lk-more { grid-column: more; position: relative; display: grid; place-items: center; width: 100%; height: var(--ctl-h); padding: 0; border: none; background: none; color: var(--mutedForeground); cursor: pointer; }
+  #lk-more::after { content: ""; position: absolute; inset: -4px -6px -4px -3px; }   /* more than it to press */
+  #lk-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+  #lk-more:focus-visible { outline: 2px solid var(--HighlightedBackground); outline-offset: 1px; }
+}
+@media (min-width: 761px) and (hover: hover) { #lk-more:hover { color: var(--HoverButton); } }
 #link-section { container-type: inline-size; }
 
 /* The error card (main.js showError, friendly.js), under the editor as native's: one bordered card in the error's

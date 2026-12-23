@@ -833,6 +833,7 @@ const layoutChecks = async (browser) => {
     });
     const shut = await metro();
     if (shut.chip) await tap(pg, "#buffer-tabs .metro-toggle");
+    if (await pg.locator("#lk-more").isVisible()) await pg.click("#lk-more");   // beside the code, the second row is behind its arrow
     const open = await metro();
     // every control at once, in two rows on the same columns (a second button for the second row was one too many: Sam, 23 December 2026)
     const [tops, unders] = open.rows, level = (a, b) => Math.abs(a - b) <= 0.5;
@@ -1993,6 +1994,33 @@ const prefsChecks = async (browser) => {
     await ctx.close();
   }
 };
+// The time warp and Drive are in a row of their own. Beside the code a chevron brings it and puts it away, kept over a
+// reload; a phone's meter button shows both rows and there is no chevron.
+// The metronome's preference hides them all (Sam, 23 Dec 2026)
+const warpRowChecks = async (browser) => {
+  for (const [where, options] of [["beside the code", { viewport: { width: 1280, height: 900 } }], ["on a phone", { viewport: { width: 393, height: 760 }, isMobile: true, hasTouch: true }]]) {
+    const ctx = await browser.newContext({ ...HTTPS, ...options }), pg = await ctx.newPage();
+    ctx.setDefaultTimeout(HANG);
+    await ctx.addInitScript(() => { try { localStorage.setItem("sp-help-seen", "true"); } catch {} });
+    const open = async () => { await pg.goto(BASE + "code.html"); await pg.waitForFunction(() => window.sonicPi?.editor, null, { timeout: HANG }).catch(timedOut); if (options.isMobile) await pg.tap(".metro-toggle"); };
+    const seen = () => pg.evaluate(() => ["#lk-more", "#lk-tap", "#lk-bpm", "#lk-volume", "#lk-warp", "#lk-drive"].map((q) => (document.querySelector(q).getClientRects().length ? 1 : 0)).join(""));
+    const flip = async () => { await pg.click("#btn-prefs"); await pg.locator("#prefs-pane .pref-row").filter({ hasText: "Metronome controls" }).first().click(); await pg.click("#btn-prefs"); };
+    await open();
+    const at = { first: await seen() };
+    if (!options.isMobile) {
+      await pg.click("#lk-more"); at.shown = await seen();
+      await open(); at.reloaded = await seen();
+    }
+    await flip(); at.none = await seen();
+    await flip(); at.back = await seen();
+    if (!options.isMobile) { await pg.click("#lk-more"); at.away = await seen(); }
+    check(options.isMobile ? "the meter's button on a phone shows the time warp and Drive with the tempo, with no arrow, and the metronome's preference hides them all"
+      : "beside the code an arrow brings the time warp and Drive and puts them away, as it was left after a reload; the metronome's preference hides them all",
+      JSON.stringify(at) === JSON.stringify(options.isMobile ? { first: "011111", none: "000000", back: "011111" }
+        : { first: "111100", shown: "111111", reloaded: "111111", none: "000000", back: "111111", away: "111100" }), JSON.stringify(at));
+    await ctx.close();
+  }
+};
 // The Learn page (site/pages/learn.html): the tutorial card is first and largest, shows a screenshot and opens
 // tutorial.html; the other four cards link to their sections; each chapter tile shows a line of code from its chapter.
 // Checked at laptop, upright tablet and phone widths for cut-off names or code and for horizontal overflow.
@@ -2884,6 +2912,7 @@ const cornerChecks = async (browser) => {
         seen.map((s) => s.picked).join() === "1,2,2,1,1,0" && seen.map((s) => s.on).join() === "false,false,true,true,true,true" && seen.every((s) => s.flashing === 0), JSON.stringify(seen));
     }
     // Drive is with the global time warp, in the row over the tempo's, whole at the column's narrowest too, and in line with it
+    await pg.click("#lk-more");   // its row brought by the arrow
     const beside = [];
     for (const width of [780, 1100]) {
       await pg.setViewportSize({ width, height: 760 });
@@ -2893,7 +2922,7 @@ const cornerChecks = async (browser) => {
     // a side column dragged very wide: the controls keep their size, at its right (Tap went right across it, 23 December 2026)
     await pg.setViewportSize({ width: 2200, height: 760 });
     const wide = await pg.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), bar = r("#link-section > .link-bar"), tap = r("#lk-tap"), volume = r(".lk-level-col"); return { bar: bar.width, tap: tap.width, volume: volume.width, left: tap.left - bar.left, right: bar.right - volume.right }; });
-    check(`in a wide side column the metronome's controls stay their size, at the right ${where}`, wide.bar > 500 && wide.tap <= 89 && wide.volume <= 161 && wide.right >= 0 && wide.right <= 13, JSON.stringify(wide));
+    check(`in a wide side column the metronome's controls stay their size, at the right, the chevron after them ${where}`, wide.bar > 500 && wide.tap <= 89 && wide.volume <= 161 && wide.right >= 0 && wide.right <= 29, JSON.stringify(wide));
     await pg.setViewportSize({ width: 1100, height: 760 });
     // Drive fills its five slants by ratio, evenly under a drag: 40px of it is a quarter of the whole range
     const drive = await pg.locator("#lk-drive").boundingBox(), fills = [];
@@ -3297,7 +3326,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (ONLY === "record") { await recordChecks(browser); continue; }   // Record runs the code when nothing is playing
     if (ONLY === "history") { await historyChecks(browser); continue; }   // the plugin's changelog in About
     if (ONLY === "home") { await homeChecks(browser); await headlineChecks(browser); await homeDemoChecks(browser); await windowChecks(browser); continue; }   // the home page's three cards, and its demo on a phone
-    if (ONLY === "prefs") { await prefsChecks(browser); continue; }   // the preferences' tabs
+    if (ONLY === "prefs") { await prefsChecks(browser); await warpRowChecks(browser); continue; }   // the preferences' tabs
     if (ONLY === "language") { await languageChecks(browser); continue; }   // the page in a person's language
     if (ONLY === "learn") { await learnChecks(browser); continue; }   // the Learn page's ways in
     if (ONLY === "flashes") { await flashLeftChecks(browser); continue; }   // a lit shape no longer drawn has nothing left animating
@@ -5820,7 +5849,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await headlineChecks(browser);
       await homeDemoChecks(browser);
       await learnChecks(browser);
-      await prefsChecks(browser);
+      await prefsChecks(browser); await warpRowChecks(browser);
       await languageChecks(browser);
       await windowChecks(browser);
 
