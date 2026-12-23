@@ -12,8 +12,20 @@ nothing here fits, change the guide first, then the code.
 | `--pane-head-h` | 28px | the heading over a pane: Scope, Log, Cues |
 | `--ctl-h` | 26px | a control: a buffer, SET, JAM, Tap, the tempo, the drive, the volume, an edit button |
 | `--ctl-main-h` | 36px | a main action's button: the toolbar's |
+| `--icon-press` | 32px | the room to press round an icon that stands alone |
 | `--icon-main` | 26px | a main action's icon |
 | `--icon-small` | 16px | every other icon |
+
+**Where a thing stands decides its size.** Find the place, and the size and words come with it:
+
+| Where | Size | Words |
+| --- | --- | --- |
+| the toolbar | `--ctl-main-h` | none |
+| a bar across a page | `--ctl-h` | `--ctl-font` |
+| a panel's tabs (`.seg`) | their words' and the tray round them | `--tab-font` |
+| an icon alone, with no shape round it until it is pointed at | `--icon-press`, on a phone's card `--ctl-main-h` | none |
+
+A panel's words are smaller than its bar's: what is inside a thing is quieter than what is over it.
 
 - **A border is part of the size**, never added to it (`box-sizing: border-box`), and what is seen is what counts:
   a border too faint to see makes a control look smaller than its neighbours, so it has a clear one or none.
@@ -37,12 +49,15 @@ nothing here fits, change the guide first, then the code.
 
 - **Type:** `--t-display`, `--t-title`, `--t-heading`, `--t-lead`, `--t-ui`, `--t-small`, `--t-label`.
 - **Corners:** `--r-s` small and dense things, `--r-m` everything else, `--r-pill` round ends.
+  Those are for a card that is played (its code, or a synth's dials), the boxes in it, and plain fields and rows.
+  Everything else is cut: controls, tabs, the chosen thing in a list, popups, tooltips, boxes of figures.
 - **Colours:** the theme's, by role. A component never names a colour.
 
 ## What follows it
 
-The Code page's bars, pane headings and controls, but for the metronome's on a phone, which are 32px to press. Still to move over: the Help panel (its icons are `--glyph`),
-Preferences, then the site's pages.
+The Code page's bars, pane headings and controls, but for the metronome's on a phone, which are 32px to press. The rest keeps the
+sizes it has. A difference that has a reason is written down here; a part is changed when it looks wrong, not to match
+a number.
 
 `test/sizes.test.mjs` fails when one of the parts it lists is given a height in pixels. Moving a part over means
 adding it to that list.

@@ -464,7 +464,7 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
 .sv-pick { display: flex; flex: 1 1 auto; align-items: flex-start; gap: 12px; min-width: 0; padding: 9px 4px 9px 12px; border: none; border-radius: var(--r-m); background: none; text-align: left; cursor: pointer; }
 .sv-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .sv-when { flex: none; margin-left: auto; color: var(--mutedForeground); font: var(--t-small) var(--prose-font); }
-.sv-more { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; margin-right: 4px; padding: 0; border: none; border-radius: var(--r-m); background: none; color: var(--mutedForeground); cursor: pointer; }
+.sv-more { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--icon-press); height: var(--icon-press); margin-right: 4px; padding: 0; border: none; border-radius: var(--r-m); background: none; color: var(--mutedForeground); cursor: pointer; }
 .sv-more .tb-icon { width: 18px; height: 18px; }
 @media (hover: hover) { .sv-more:hover { color: var(--set-colour); } }
 /* a new set, at the foot */
@@ -474,7 +474,7 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
 @media (hover: hover) { .sv-new:hover { background: var(--subtleFill); } }
 /* a set's details */
 .sv-head { display: flex; align-items: center; gap: 4px; padding: 0 0 6px; margin-bottom: 8px; border-bottom: 1px solid var(--WindowBorder); }
-.sv-back { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: none; border-radius: var(--r-m); background: none; color: var(--softForeground); cursor: pointer; }
+.sv-back { display: inline-flex; align-items: center; justify-content: center; width: var(--icon-press); height: var(--icon-press); padding: 0; border: none; border-radius: var(--r-m); background: none; color: var(--softForeground); cursor: pointer; }
 .sv-back .tb-icon { width: 20px; height: 20px; }
 @media (hover: hover) { .sv-back:hover { color: var(--set-colour); } }
 .sv-title { margin: 0; font: 600 var(--t-ui) var(--prose-font); color: var(--WindowForeground); }

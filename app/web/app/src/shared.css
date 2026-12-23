@@ -24,7 +24,7 @@ button, a, [role="button"], .hg-button, label, summary { touch-action: manipulat
 .seg { display: inline-flex; flex-wrap: nowrap; gap: 0; max-width: 100%; padding: 2px; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px)); background: color-mix(in srgb, var(--WindowForeground) 12%, transparent); }
 .seg button {
   min-width: 44px; padding: 3px 11px; border: none; clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px)); background: none; color: var(--mutedForeground);
-  font: 700 var(--t-label)/1.4 var(--prose-font); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; cursor: pointer;
+  font: var(--tab-font); letter-spacing: var(--ctl-track); text-transform: uppercase; white-space: nowrap; cursor: pointer;
   transition: background-color 0.2s, color 0.2s;
 }
 @media (hover: hover) { .seg button:not(.active):hover { color: var(--WindowForeground); } }
@@ -101,9 +101,10 @@ button, a, [role="button"], .hg-button, label, summary { touch-action: manipulat
   --r-s: 4px; --r-m: 8px; --r-pill: 999px;
   /* sizes, the few there are (ui/STYLE.md says which is for what; test/sizes.test.mjs keeps to them). Heights are the
      least a thing is, so it grows round bigger text */
-  --bar-h: 40px; --pane-head-h: 28px; --ctl-h: 26px; --ctl-main-h: 36px; --icon-main: 26px; --icon-small: 16px;
+  --bar-h: 40px; --pane-head-h: 28px; --ctl-h: 26px; --ctl-main-h: 36px; --icon-press: 32px; --icon-main: 26px; --icon-small: 16px;
   --ctl-cut: 7px;   /* the cut across a control's top right and bottom left corners, at 45 degrees */
   --ctl-font: 600 var(--t-small)/1 var(--prose-font); --ctl-track: 0.06em;   /* the words and numbers on a bar's controls, in capitals */
+  --tab-font: 700 var(--t-label)/1.4 var(--prose-font);   /* the words on a panel's tabs, in capitals (--ctl-track) */
   /* a bar's surface, seen through: frosted over what scrolls under it (ui/second-bar.css), plain where nothing does */
   --bar-surface: color-mix(in srgb, var(--raisedSurface) 62%, transparent);
   --bar-solid: color-mix(in srgb, var(--raisedSurface) 62%, var(--Background));   /* the same with nothing under it: the dividers, the help panel's tabs */
