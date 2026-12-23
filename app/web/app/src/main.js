@@ -1132,37 +1132,16 @@ function logLine(text, cls) {
   append(logBox, line);
 }
 
-// The log line for a phone (style.css shows one or the other): the time, the thread in brackets,
-// then the call on one line — a sample by its name, options without their braces, numbers in the accent
-// (a block's first row says how many times the block has been said, when more than once: putBlock)
-function logRow(r, out = false) {
-  let text = sampleByName(String(r.text).replace(/\s+/g, " ").trim());
-  text = text.replace(/^(synth :\S+|sample :\S+|control \S+|kill \S+), \{(.*)\}$/, "$1, $2");
-  const who = r.name ? `[${loopName(r.name) ?? r.name}]` : "";
-  const entry = { t: r.t, count: 1, make: () => {
-    const row = el("div", `log-row${out ? " log-row-out" : ""}`);
-    row.appendChild(el("span", "log-t", fmtTime(entry.t ?? 0)));
-    row.appendChild(el("span", "log-th", who));
-    if (entry.count > 1) row.appendChild(el("span", "log-count", `×${entry.count}`));
-    const msg = el("span", "log-msg");
-    for (const part of text.split(/(-?\b\d+(?:\.\d+)?\b)/)) msg.appendChild(/^-?\d/.test(part) ? el("span", "log-num", part) : document.createTextNode(part));
-    row.appendChild(msg);
-    return row;
-  } };
-  append(logBox, entry);
-  return entry;
-}
-
-// A thread's lines at one time are a block: its header, the lines under it, and a phone's rows for them. The runtime's
+// A thread's lines at one time are a block: its header and the lines under it. The runtime's
 // records come a batch to a task (web/sonic_pi.js deliver), so a block is gathered as they come and put in the log
 // once the task is done (a microtask), before anything is drawn.
 // A block that says just what one of its thread's last few blocks said, while that one is still near the log's end,
 // is not put in again: that one counts it (×2, ×3 ...) and shows the latest time. A live loop that plays the same
 // each time round has one block, counting; one that goes round a ring of four has four. The log moves on when
 // something changes.
-const REPEAT_NEAR = 60;    // entries from the log's end (its lines, a phone's rows, the headers): one still on show
+const REPEAT_NEAR = 40;    // entries from the log's end (its lines and the headers): one still on show
 const REPEAT_KEEP = 8;     // a thread's blocks looked back at: a loop that comes back to the same within 8 times round
-const repeats = new Map(); // "job thread" → its last blocks in the log, oldest first: { says, head, rows }
+const repeats = new Map(); // "job thread" → its last blocks in the log, oldest first: { says, head }
 let block = null;          // being gathered: { r, head, items: [{ r, out }] }
 let lastBlock = null;      // the block last put in, which a later task's lines at its time go on under
 
@@ -1189,7 +1168,7 @@ function putBlock() {
   const kept = repeats.get(key) ?? [];
   const same = b.head !== lastHead && kept.find((k) => k.says === says && nearEnd(k.head));
   if (same) {
-    // counted on the block said before, and shown on it where it is drawn: its header's text and count, its rows' times
+    // counted on the block said before, and shown on it where it is drawn: its header's text and count
     const t = b.r.t, n = ++same.head.count;
     same.head.t = t;
     const h = same.head.node;
@@ -1199,26 +1178,16 @@ function putBlock() {
       if (!c) h.appendChild((c = el("span", "log-count")));
       c.textContent = ` ×${n}`;
     }
-    same.rows.forEach((e, i) => {
-      e.t = t;
-      if (i === 0) e.count = n;
-      if (!e.node) return;
-      e.node.querySelector(".log-t").textContent = fmtTime(t);
-      if (i > 0) return;
-      let c = e.node.querySelector(".log-count");
-      if (!c) e.node.querySelector(".log-th").after((c = el("span", "log-count")));
-      c.textContent = `×${n}`;
-    });
     return;
   }
   const head = logHead(b.r);
-  const rows = b.items.map(({ r, out }) => { logLine(r.text, out ? "log-line log-out" : "log-line"); return logRow(r, out); });
+  for (const { r, out } of b.items) logLine(r.text, out ? "log-line log-out" : "log-line");
   if (!head) {
     // more lines of the last block, from a later task: they are part of what it says
-    if (lastBlock?.key === key) { lastBlock.says += `\0${says}`; lastBlock.rows.push(...rows); }
+    if (lastBlock?.key === key) lastBlock.says += `\0${says}`;
     return;
   }
-  lastBlock = { key, says, head, rows };
+  lastBlock = { key, says, head };
   kept.push(lastBlock);
   if (kept.length > REPEAT_KEEP) kept.shift();
   repeats.set(key, kept);
@@ -1291,7 +1260,6 @@ function addCue(path, data, t = null) {
     // --pad and --chars are the widths, in characters, of .cue-path and .cue-data (style.css); the log font is fixed-width
     row.style.setProperty("--pad", padded);
     row.style.setProperty("--chars", asked);
-    row.appendChild(el("span", "cue-t", t == null ? "" : fmtTime(t)));   // a phone's column (style.css)
     // Allow a line break before each "/" except the first (a <wbr>, which adds nothing to copied text). Each "/" and
     // the character after it go in a nowrap span (.cue-join): browsers otherwise break after a slash, which left the
     // first "/" alone on a line.

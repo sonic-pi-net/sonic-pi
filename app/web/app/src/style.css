@@ -1390,7 +1390,6 @@ body.scope-line.prefs-open #scope-canvas { display: none; }
 #cues { display: block; }
 .cue-row { display: flex; column-gap: 8px; --ask: min(calc(var(--chars, 2) * var(--cue-ch, 1ch) + 10px), 30%); }
 .cue-join { white-space: nowrap; }
-.cue-t, .log-row { display: none; }   /* a phone's compact rows (below) */
 .cue-path { flex: none; width: min(calc(var(--pad, 999) * var(--cue-ch, 1ch) + 18px), calc(100% - 8px - var(--ask))); background: var(--CuePathBackground); color: var(--CuePathForeground); padding: 0 8px 0 calc(8px + 2 * var(--cue-ch, 1ch)); text-indent: calc(-2 * var(--cue-ch, 1ch)); overflow-wrap: anywhere; }   /* overflow-wrap: anywhere only applies to a single part that is wider than the column */
 .cue-data { color: var(--CueDataBackground); border-left: 2px solid var(--CueDataBackground); border-right: 2px solid var(--CueDataBackground); padding: 0 3px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .cue-measure { position: absolute; top: 0; left: 0; height: 0; overflow: hidden; visibility: hidden; white-space: pre; pointer-events: none; }   /* main.js measures a character with it: ten of them */
@@ -2921,20 +2920,6 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   #log-section, #cue-section { flex: 1; min-height: 0; }
   body.strip-cues #log-section, body:not(.strip-cues) #cue-section { display: none; }
   .side-divider { display: none; }   /* one pane at a time, the scope in the bar: nothing to share */
-  /* The log: one line an event, the time and the thread in their columns, the call after, unwrapped */
-  #log, #cues { padding: 4px 12px 12px; overflow: auto; }
-  .log-head, .log-line, .log-info { display: none; }
-  .log-row { display: flex; gap: 10px; align-items: baseline; white-space: nowrap; line-height: 1.75; }
-  .log-t { flex: 0 0 5.5ch; text-align: right; color: var(--faintText); }
-  .log-th { flex: 0 0 auto; color: var(--mutedForeground); font-style: italic; }
-  .log-msg { color: var(--LogForeground); }
-  .log-num { color: var(--HighlightedBackground); }
-  .log-row-out .log-msg { color: var(--WindowForeground); font-weight: 600; }
-  #cues { display: block; }
-  .cue-row { display: flex; gap: 10px; align-items: center; margin: 4px 0; white-space: nowrap; }
-  .cue-t { display: inline; flex: 0 0 5.5ch; text-align: right; color: var(--faintText); }
-  .cue-path { border-radius: var(--r-s); padding: 1px 8px; text-indent: 0; flex: 0 1 auto; width: auto; }   /* phone rows are one line: no indent and no fixed width */
-  .cue-data { display: none; }
   /* the metronome, drive and volume: a strip under the buffers' row, shown and hidden by the toggle in that row
      (main.js placeMetro puts it under the code here; metroToggle), the row's last button, there unless the metronome
      is turned off. */

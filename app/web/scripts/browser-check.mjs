@@ -2408,6 +2408,34 @@ const growthChecks = async (browser) => {
   check("log growth check: no uncaught errors on the page", errors.length === 0, errors.slice(0, 3).join(" | "));
   await ctx.close();
 };
+// The log and the cues have one form, on a phone as beside the code: one program run on each, and every line of the two
+// panes read as it is shown (a phone had a short form of its own, without the cues' values)
+const logFormChecks = async (browser) => {
+  const read = async (options) => {
+    const ctx = await browser.newContext({ ...HTTPS, ...options });
+    ctx.setDefaultTimeout(HANG);
+    await ctx.addInitScript(() => { try { localStorage.setItem("sp-help-seen", "true"); } catch {} });
+    const pg = await ctx.newPage();
+    await pg.goto(BASE + "code.html");
+    await pg.waitForFunction(() => window.sonicPi?.editor, null, { timeout: HANG }).catch(timedOut);
+    await pg.evaluate(() => window.sonicPi.editor.setCode(`puts "one"\nputs "two"\ncue :tick, n: 3`));
+    await pg.click("#btn-run");
+    await pg.waitForFunction(() => document.getElementById("cues").shadowRoot.querySelector(".cue-row") && document.getElementById("log").shadowRoot.querySelector(".log-info")
+      && document.getElementById("log").shadowRoot.querySelectorAll(".log-line").length >= 2, null, { timeout: HANG }).catch(timedOut);
+    if (options.isMobile) { await pg.tap("#btn-help"); await pg.locator('#drawer-rail [data-drawer="output"]').tap(); }
+    const shown = (id) => pg.evaluate((id) => [...document.getElementById(id).shadowRoot.querySelectorAll(".log-info, .log-head, .log-line, .cue-path, .cue-data")].filter((e) => e.getClientRects().length)
+      .map((e) => `${getComputedStyle(e, "::before").content.replace(/^(none|normal)$/, "")}${e.textContent}`), id);
+    const log = await shown("log");
+    if (options.isMobile) await pg.locator('#strip-head [data-strip="cues"]').tap();
+    const cues = await shown("cues");
+    await ctx.close();
+    return { log, cues };
+  };
+  const [wide, phone] = await Promise.all([read({ viewport: { width: 1280, height: 900 } }), read({ viewport: { width: 393, height: 760 }, isMobile: true, hasTouch: true })]);
+  check("the log and the cues have one form, on a phone as beside the code: each block's header and branches, each cue with its value",
+    phone.log.some((l) => l.includes("├─")) && phone.log.some((l) => l.includes("└─")) && phone.cues.includes("{n: 3}") && JSON.stringify(phone) === JSON.stringify(wide), JSON.stringify({ phone, wide }));
+};
+
 // ── A log scrolled back and scrolled back to its end ──
 // The Debug pane's To SuperSonic log (logs.js, line-window.js). Nothing plays: oscLogs.add() adds the lines, and the
 // page runs on Playwright's clock, so the second after a wheel that user-scroll.js counts as the player scrolling is
@@ -3269,7 +3297,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (ONLY === "panes") { await paneChecks(browser); continue; }
     if (ONLY === "refused") { await sampleRefusedChecks(browser); continue; }   // a full sample memory: the load refused, and said
     if (ONLY === "growth") { await growthChecks(browser); continue; }   // DOM element count after filling the logs
-    if (ONLY === "logs") { await logScrollChecks(browser); continue; }   // the logs and the cues scrolled back, then to their end
+    if (ONLY === "logs") { await logScrollChecks(browser); await logFormChecks(browser); continue; }   // the logs and the cues scrolled back, then to their end
     if (ONLY === "docs") { await docsChecks(browser); await insertDragChecks(browser); continue; }
     if (ONLY === "cards") { await cardChecks(browser); continue; }
     if (ONLY === "server") { await lostServerChecks(browser); await partLoadedChecks(browser); continue; }
@@ -7174,7 +7202,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await paneChecks(browser);
     await sampleRefusedChecks(browser);
     await growthChecks(browser);
-    await logScrollChecks(browser);
+    await logScrollChecks(browser); await logFormChecks(browser);
     await docsChecks(browser);
     await insertDragChecks(browser);
     await cardChecks(browser);
