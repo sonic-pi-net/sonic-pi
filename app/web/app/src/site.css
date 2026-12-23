@@ -714,6 +714,10 @@ html:not([data-ground="light"]) .ic-page[data-tab="about"] .wrapper.first .conta
 /* The plugin page's opening picture is its running preview (live-wall.js): turned, beside the words, and flat in its own
    place once scrolled to. .lw-flat: there from the start, with Reduce animations; without a script there is no preview */
 html.js #plugin:not(.lw-flat) header { min-height: clamp(560px, 45vw, 900px); }
+#plugin:not(.lw-flat) header .hero-launch { position: relative; z-index: 4; pointer-events: none; }   /* the Buy button goes over the preview, down to the row under it */
+#plugin header .hero-launch .button { pointer-events: auto; }
+.lw-buy-slot { flex: none; }
+.lw-buy-slot[hidden] { display: none; }
 .lw-lamps { position: absolute; z-index: 3; left: 0; top: 0; width: 100%; pointer-events: none; }
 :is(.lw-lamps, .lw-street)[hidden] { display: none; }
 #plugin .showcase { transform-origin: 0 0; }

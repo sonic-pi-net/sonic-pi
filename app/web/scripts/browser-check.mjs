@@ -2620,16 +2620,32 @@ const openingChecks = async (browser) => {
     await open.waitForFunction((still) => (still ? document.querySelector("#plugin.lw-flat") : document.querySelector("#plugin .showcase.lw-away")), still, { timeout: HANG }).catch(timedOut);
     if (slim && !still) await open.waitForFunction(() => document.querySelector(".lw-street")?.style.backgroundImage, null, { timeout: HANG }).catch(timedOut);
     const look = () => open.evaluate(() => {
-      const at = (s) => document.querySelector(s).getBoundingClientRect(), wall = at("#plugin .showcase"), words = at("#plugin header h1"), row = at("#plugin .showcase-row"), sound = at("#plugin .showcase-sound"), street = document.querySelector(".lw-street");
+      const at = (s) => document.querySelector(s).getBoundingClientRect(), wall = at("#plugin .showcase"), words = at("#plugin header h1"), row = at("#plugin .showcase-row"), sound = at("#plugin .showcase-sound"), buy = at("#plugin .plugin-buy"), street = document.querySelector(".lw-street");
       return { turned: getComputedStyle(document.querySelector("#plugin .showcase")).transform !== "none", over: wall.bottom <= words.top + 1, beside: wall.left > words.left + 100 && wall.top < words.bottom, words: Math.round(words.top), building: !street.hidden,
-        inRow: sound.top >= row.top - 1 && sound.bottom <= row.bottom + 1 && Math.abs(sound.right - row.right) < 2, under: row.top >= wall.bottom - 1, wide: document.getElementById("info-body").scrollWidth <= innerWidth };
+        inRow: sound.top >= row.top - 1 && sound.bottom <= row.bottom + 1 && Math.abs(sound.right - row.right) < 2, buyInRow: buy.top >= row.top - 1 && buy.bottom <= row.bottom + 1 && buy.right < sound.left && buy.left > row.left, under: row.top >= wall.bottom - 1, wide: document.getElementById("info-body").scrollWidth <= innerWidth };
     });
     const first = await look();
+    // the Buy button on the way down: the preview came across it and covered it (23 December 2026). Beside the words it
+    // goes down over the preview, on show all the way, to the row under it; on a phone it stays in the words, over what goes behind them
+    const buy = { covered: [], steps: 0 };
+    for (let to = 0; to <= 900 && !still; to += 100) {
+      const at = await open.evaluate(async (to) => {
+        const page = [document.querySelector("#plugin").closest(".ic-main"), document.getElementById("info-body")].find((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1);
+        page.scrollTo({ top: to, behavior: "instant" });
+        for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+        const b = document.querySelector("#plugin .plugin-buy"), r = b.getBoundingClientRect(), seen = r.top > 100 && r.bottom < innerHeight;
+        return { seen, over: seen && [0.1, 0.5, 0.9].every((x) => b.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height / 2))) };
+      }, to);
+      if (at.seen) buy.steps++;
+      if (at.seen ? !at.over : !slim && to < 600) buy.covered.push(to);
+    }
     await open.evaluate(() => { const row = document.querySelector("#plugin .showcase-row"); row.scrollIntoView({ block: "end", behavior: "instant" }); if (innerHeight > 1200) row.closest(".ic-main").scrollTop = 320; });
     await open.waitForFunction(() => !document.querySelector("#plugin .showcase.lw-away"), null, { timeout: HANG }).catch(timedOut);
     const then = await look();
     check(`the plugin page on ${what} opens on its preview${still ? " in its own place" : slim ? " on a building over the words" : " turned beside the words"}, and scrolled to it is flat with its sound button in the row under it`,
       (still ? !first.turned && !first.building && first.words < 250 : first.turned && (slim ? first.over && first.building : first.beside && !first.building)) && first.wide && !then.turned && then.inRow && then.under, JSON.stringify({ first, then }));
+    check(`the plugin page on ${what}: ${still || slim ? "the Buy button stays in the words" : "the Buy button goes down with the preview, to the row under it"}, with nothing over it on the way`,
+      buy.covered.length === 0 && (still || buy.steps > 2) && then.buyInRow === !(still || slim), JSON.stringify({ buy, inRow: then.buyInRow }));
     await open.close();
   }
 

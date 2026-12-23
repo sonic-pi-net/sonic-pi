@@ -6,6 +6,8 @@
 // press on it turns its sound on, wherever it stands. On it: its own light spread a little (a backdrop blur, .lw-bloom),
 // its reflection in the ground (-webkit-box-reflect, where there is one), and the lamps, drawn by a shader over it, since
 // no browser hands a page's pixels to WebGL. The shader draws only when the wall moves.
+// The Buy button goes down with it: the wall came across the button and covered it. It keeps over the wall and on show,
+// and comes to rest in the row under the preview, beside the sound button.
 import { SCREEN, tower } from "./live-tower.js";
 
 const still = () => document.body.classList.contains("reduce-motion") || matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -85,12 +87,20 @@ export function mountLiveWall(hero) {
   hero.prepend(street);
   hero.append(canvas);
   wall.append(bloom);
+  // the Buy button, and the room kept for it in the row
+  const buy = words.querySelector(".plugin-buy"), ride = buy?.closest(".hero-launch"), slot = document.createElement("span");
+  slot.className = "lw-buy-slot";
+  if (ride) sound?.before(slot);
+  let trip = null;   // from where it stands in the words to its slot, from the hero's corner; null while it stays in the words
   let rest = null, away = null, queued = 0, lit, flat = null;   // lit: the lamps, made the first time they show: a phone has none
   // where it stands at first, and where it comes to rest, both from the hero's corner
   const measure = () => {
     if (!hero.clientWidth) return;   // another page is on show: measured when this one is
     page = column && /auto|scroll/.test(getComputedStyle(column).overflowY) ? column : whole;
     wall.style.transform = "none";
+    if (ride) ride.style.transform = "none";
+    slot.hidden = true;
+    trip = null;
     flat = still();
     opening.classList.toggle("lw-flat", flat);   // with Reduce animations the preview is in its own place from the start (site.css)
     if (flat) return rested();
@@ -100,6 +110,15 @@ export function mountLiveWall(hero) {
     // on show: it stood there empty. Never in less than 320px of scrolling, so it is seen to go
     const top = page.scrollTop + b.top - page.getBoundingClientRect().top, seen = top + b.height + 40 - page.clientHeight;
     rest = { x, y, w: b.width, h: b.height, from: Math.min(top - page.clientHeight * 0.14, slim.matches ? Infinity : Math.max(320, seen)) };
+    if (ride && slot.isConnected && !slim.matches) {   // a phone's row has no room for it
+      const at = buy.getBoundingClientRect(), box = ride.getBoundingClientRect(), k = sound.offsetHeight / at.height;
+      slot.hidden = false;
+      slot.style.width = `${at.width * k}px`;
+      slot.style.height = `${sound.offsetHeight}px`;
+      const to = slot.getBoundingClientRect();
+      ride.style.transformOrigin = `${at.left - box.left}px ${at.top - box.top}px`;
+      trip = { x: at.left - h.left, y: at.top - h.top, dx: to.left - at.left, dy: to.top - at.top, k, h: to.height, top: h.top - page.getBoundingClientRect().top + page.scrollTop };
+    }
     const left = Math.max(inked(words) - h.left + 24, w * 0.4);
     const right = w - Math.max(20, w * 0.022);   // the whole of it on show, with room round it
     const dpr = Math.min(devicePixelRatio || 1, 2), tall = Math.round(foot * 1.5);
@@ -138,6 +157,11 @@ export function mountLiveWall(hero) {
     // its sound button keeps under its bottom right corner, and so comes to rest in the row under it. Beside the foot of
     // the building, at the page's edge, where the words are close under it
     if (sound) sound.style.transform = e >= 1 ? "none" : `translate(${slim.matches ? 0 : n(at[2][0] - x - w)}px, ${n(at[2][1] - y - h - (slim.matches ? (1 - e) * 64 : 0))}px)`;
+    if (trip) {
+      const foot = page.scrollTop + page.clientHeight - trip.top - trip.h - 20;   // no lower than the window shows, until its slot comes up to it
+      const down = Math.min(trip.dy * e, Math.max(0, foot - trip.y));
+      ride.style.transform = down || e ? `translate(${n(trip.dx * e)}px, ${n(down)}px) scale(${n(1 + (trip.k - 1) * e)})` : "none";
+    }
     wall.style.setProperty("--away", String(+(1 - e).toFixed(3)));
     wall.classList.toggle("lw-away", e < 1);
     const dark = document.documentElement.dataset.ground !== "light", ink = slim.matches ? 0 : (dark ? 0.24 : 0.05) * Math.max(0, 1 - e * 1.6);
