@@ -810,7 +810,6 @@ body.kbd-open #info-card { bottom: var(--kbd-h, 250px); }   /* a site page's car
   .ic-foot { padding-top: 2px; padding-bottom: 2px; }
 }
 #docs-pane { container-type: size; }   /* its list, opened, is sized by the pane's height (ui/submenu.css) */
-#docs-pane, #quickstart-pane { --qs-code-size: var(--t-ui); }   /* the cards' code, the same in each tab */
 .docs-content .qs-card { margin: 10px 0 18px; }
 
 /* Installing on an iPad */
@@ -2048,7 +2047,7 @@ svg.sp-flash-wash:is([data-by="fx"], [data-by="thread"]) .sp-flash-body { stroke
    hidden; it still holds the list, which opens from the title */
 #docs-pane:where(.list-folded) .docs-body:has(.pg-pick) > .ic-fold-bar { padding: 0; border: none; }
 #docs-pane:where(.list-folded) .docs-body:has(.pg-pick) > .ic-fold-bar > .ic-fold { display: none; }
-#docs-pane:where(.list-folded) .pg-pick { display: block; min-width: 0; margin: 0 auto 0 0; overflow-wrap: anywhere; text-wrap: balance; padding: 0.55em 4px 0.55em 0; border: none; background: none; color: inherit; font: 700 var(--qs-title-size, var(--t-ui))/1.3 var(--prose-font); text-align: left; cursor: pointer; }   /* the same size as every card title (ui/card.css) */
+#docs-pane:where(.list-folded) .pg-pick { display: block; min-width: 0; margin: 0 auto 0 0; overflow-wrap: anywhere; text-wrap: balance; padding: 0.55em 4px 0.55em 0; border: none; background: none; color: inherit; font: 700 var(--t-ui)/1.3 var(--prose-font); text-align: left; cursor: pointer; }   /* the same size as every card title (ui/card.css) */
 /* a long name wraps onto two lines like a card title (ui/card.css), with the chevron after the last word */
 #docs-pane:where(.list-folded) .pg-pick > svg { display: inline-block; width: var(--glyph); height: var(--glyph); margin-left: 6px; vertical-align: -0.1em; transition: transform 0.2s ease; }
 #docs-pane:where(.list-folded) .pg-pick.open > svg { transform: rotate(180deg); }
@@ -3021,7 +3020,6 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   .qs-desc { display: none; }
   .qs-track { align-content: start; align-items: start; }   /* a card is as tall as its code, never the pane's height */
   .qs-card { min-height: 180px; }
-  #quickstart-pane { --qs-code-size: 15px; }
   .qs-carousel { padding: 8px 10px 4px; }
 
   /* the Threads pane: Pause by its icon (its name is still said: insight.js), and the Processes view's tabs and Pause
@@ -3180,7 +3178,7 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 /* the synth card's bar: its name in the bar's contrast whatever heading it is (the docs page's h1 has a style of its
    own), and the Basic switch at the bar's centre, still as Reset comes and goes at its right */
 .qs-card.pg-card > .qs-card-head { position: relative; }
-.qs-card.pg-card .qs-card-title { max-width: calc(50% - 64px); margin: 0; padding: 0.55em 0; border: none; background: none; color: inherit; font: 700 var(--qs-title-size, var(--t-ui))/1.3 var(--title-font); }   /* the same size as every card title (ui/card.css) */
+.qs-card.pg-card .qs-card-title { max-width: calc(50% - 64px); margin: 0; padding: 0.55em 0; border: none; background: none; color: inherit; font: 700 var(--t-ui)/1.3 var(--title-font); }   /* the same size as every card title (ui/card.css) */
 .qs-card.pg-card .qs-card-title { margin-right: auto; }   /* the actions at the bar's right end, whatever the name's length */
 /* the phone's full set: the keys give up height before the rack does, and the rack scrolls in its own box, a bar down
    its side saying so (its dials take a drag to turn: the gaps and the bar scroll it) */

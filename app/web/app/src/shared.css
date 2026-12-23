@@ -109,7 +109,7 @@ button, a, [role="button"], .hg-button, label, summary { touch-action: manipulat
   /* icon size for pane controls: the drawer tabs and the card action buttons */
   --glyph: 18px;
   --pop-bg: var(--Background); --pop-border: 2px solid var(--Button); --pop-shadow: none; }   /* a popup as native's and as every chip: the editor's own ground inside the controls' outline, no shadow to float it */
-@media (max-width: 760px) { :root, .site-body { --t-code: var(--t-label); } }   /* the site's code cards on a phone: a step smaller, so more of a line shows */
+@media (max-width: 760px) { :root, .site-body { --t-code: var(--t-label); } }   /* a card's code on a phone, wherever the card is: a step smaller, so more of a line shows */
 @media (max-width: 760px) { :root, .site-body { --glyph: 16px; } }   /* smaller on phones */
 /* a thing floating over the page (a menu, a tooltip, a dropdown list): --pop-* above, one surface */
 /* A kicker: the small uppercase label over a title, a group's name in a list, a table's column heads, a pane's

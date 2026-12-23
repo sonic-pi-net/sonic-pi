@@ -18,8 +18,8 @@ Also theirs: `../fold.js` (the fold a submenu makes on a phone) and `../icons.js
 - **Sizes, type, corners and colours** come from the style guide, `STYLE.md`.
 - **Colours are the theme's tokens** (`theme.js`: the scheme's colours and the roles derived from them — the
   surface ladder `--surface1/2/3`, `--softForeground`, `--accentTint` …). A component never names a colour.
-- **Sizes a host may set are custom properties** with defaults in the stylesheet: the card's `--qs-code-size`
-  and `--qs-title-size`. A pane sets them on itself (`style.css`, `site.css`), never by restyling the parts.
+- **A code card looks the same everywhere.** How it looks is in `card.css` alone, its code at `--t-code`; a page or a
+  pane says only where a card goes (`test/cards.test.mjs` holds to it, with the few exceptions and why).
 - **Form factors are the component's business.** The card shrinks its scope and grows its buttons under 760px;
   the submenu is a column beside the content on a wide screen and, under an 820px container, a strip at the top
   with the list folding open over the page. The host places the component; the component lays itself out.

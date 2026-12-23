@@ -14,8 +14,8 @@
 // an edit outlives a reload until Reset. Play runs the code as a job of the card's; pressed again it runs it
 // again, so a live loop takes the new code; Stop ends every job the card started and nothing else (./deck.js).
 // The line a sound came from flashes, as the editor's do. An error in the program shows in the footer, as the
-// app's error strip. Every colour is the theme's; the sizes take the --qs-code-size and --qs-title-size tokens,
-// so a pane sets its own (style.css, site.css).
+// app's error strip. Every colour is the theme's; how a card looks is in card.css
+// alone, the same wherever it stands.
 import { tr } from "../i18n.js";
 import { EditorView, keymap, Decoration } from "@codemirror/view";
 import { EditorState, Prec } from "@codemirror/state";

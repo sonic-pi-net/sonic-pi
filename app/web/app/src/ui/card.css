@@ -1,8 +1,7 @@
 /* The code card (ui/card.js): every rule the card needs, wherever it stands — the app's panes, a site page's
-   shadow root, the web tutorial's. Colours are the theme's tokens; two sizes are the host's to set:
-     --qs-code-size    the code's size (default 15px)
-     --qs-title-size   the title's font size (default --t-ui; leave it unset so all cards match)
-   and a grid of cards is the host's (.qs-grid here is the common one). */
+   shadow root, the web tutorial's — and how it looks is said here alone, the same on every page and at every width
+   (test/cards.test.mjs). The code is --t-code, a size smaller on a phone (shared.css). Colours are the theme's tokens;
+   a grid of cards is the host's (.qs-grid here is the common one). */
 
 .qs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 2em; text-align: left; text-shadow: none; }
 .qs-wide { grid-column: 1 / -1; }
@@ -16,9 +15,9 @@
 /* the bar: the title, then the actions as bare glyphs */
 /* Keep the action buttons at the top right, centred on the title's first line however many lines the title wraps to.
    --qs-head-line is the height of a one-line title, padding included. */
-.qs-card-head { display: flex; align-items: flex-start; gap: 4px; margin: 0; padding: 0 8px 0 14px; background: var(--HighlightedBackground); color: var(--accentContrastText); --qs-head-line: calc(var(--qs-title-size, var(--t-ui)) * 2.4); }
+.qs-card-head { display: flex; align-items: flex-start; gap: 4px; margin: 0; padding: 0 8px 0 14px; background: var(--HighlightedBackground); color: var(--accentContrastText); --qs-head-line: calc(var(--t-ui) * 2.4); }
 /* the title whole: one too long for the bar goes onto a second line (it was cut short with dots) */
-.qs-card-title { flex: 1; min-width: 0; margin: 0; padding: 0.55em 0; overflow-wrap: anywhere; text-wrap: balance; font: 700 var(--qs-title-size, var(--t-ui))/1.3 var(--title-font); color: inherit; text-align: left; text-shadow: none; }
+.qs-card-title { flex: 1; min-width: 0; margin: 0; padding: 0.55em 0; overflow-wrap: anywhere; text-wrap: balance; font: 700 var(--t-ui)/1.3 var(--title-font); letter-spacing: -0.015em; color: inherit; text-align: left; text-shadow: none; }
 .qs-card-action { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; --qs-action: var(--icon-press); width: var(--qs-action); height: var(--qs-action); margin-top: max(0px, (var(--qs-head-line) - var(--qs-action)) / 2); padding: 0; border: none; border-radius: var(--r-s); background: none; color: inherit; cursor: pointer; }
 .qs-card-action svg { width: var(--glyph); height: var(--glyph); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 2; }
 .qs-card-action:hover, .qs-card-action.done, .qs-card-action:focus-visible { background: color-mix(in srgb, var(--accentContrastText) 18%, transparent); outline: none; }
@@ -34,7 +33,7 @@
 /* the body: the still block, or the editor that takes its place — one tree of elements either way (highlight.js
    renderLines draws the block as CodeMirror draws the editor), laid out by these rules alone. CodeMirror's own
    theme lands after this with two-class selectors, so these carry three or four and say everything that sizes. */
-.qs-card-body { position: relative; isolation: isolate; flex: 1 1 auto; min-height: 0; padding: 6px 8px 6px calc(15em / 18); overflow: auto; font-size: var(--qs-code-size, var(--t-ui)); }   /* the code's one scroll container, both ways: a thin bar along the bottom for a long line, down the side only when the card cannot grow */
+.qs-card-body { position: relative; isolation: isolate; flex: 1 1 auto; min-height: 0; padding: 6px 8px 6px calc(15em / 18); overflow: auto; font-size: var(--t-code); }   /* the code's one scroll container, both ways: a thin bar along the bottom for a long line, down the side only when the card cannot grow */
 .qs-card .qs-card-body .cm-editor { position: relative; z-index: 1; display: flex; flex-direction: column; box-sizing: border-box; margin: 0; padding: 0; border: none; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; font-family: var(--code-font); font-size: inherit; line-height: 2; color: var(--Foreground); }
 .qs-card .qs-card-body .cm-editor.cm-focused, .qs-card .qs-card-body .cm-content:focus, .qs-card .qs-card-body .cm-content:focus-visible { outline: none; }
 .qs-card .qs-card-body .cm-editor .cm-scroller { display: flex; align-items: flex-start; position: relative; height: auto; margin: 0; padding: 0; font-family: var(--code-font); font-size: inherit; line-height: 2; overflow: visible; }   /* line-height: the editor's, room for a lit line's shape to stand off its code clear of the next line's (editor.js). No scroll container of its own: the body scrolls the code both ways, so no bar can ever stand inside the code and size the block and the editor apart (as a browser with bars that take room would) */

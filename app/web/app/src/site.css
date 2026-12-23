@@ -29,7 +29,7 @@
    heading is the size of what it heads, in bold: a thing is named here only to be something else. Each line is
    .site-body .ic-main and its list in :where(), so every line weighs the same, and of two that take one thing the
    later wins: hence the order. */
-.site-body { font-family: var(--prose-font); font-size: var(--t-ui); line-height: 1.55; --qs-code-size: var(--t-code); }
+.site-body { font-family: var(--prose-font); font-size: var(--t-ui); line-height: 1.55; }
 .site-body .button { font-family: var(--prose-font); }   /* a <button> does not inherit its face */
 .site-body em, .site-body h1, .site-body h2, .site-body h3 { font-style: normal; }   /* the app does not italicise */
 :where(.site-body) :where(h1, h2, h3, h4, h5, h6) { font-size: inherit; font-weight: 700; }   /* the size of what it heads, not the browser's steps */
@@ -543,8 +543,6 @@ body.reduce-motion .way-card > :is(.wc-face, .wc-edge) { transition: none; }
    for the docs pane's hundreds), standing in at a guess, and a page's few dozen cards would grow as a scroll passed them —
    an anchor scrolled to from the top would land short of it (Learn's course cards: 260px guessed, 700 real) */
 .site-body .qs-card { content-visibility: visible; }
-/* a card's title set as the site sets its headings, whatever level it is (a level under the heading it sits under) */
-.site-body .qs-card-title { letter-spacing: -0.015em; }
 /* ── the tutorial's pages (scripts/build-site.mjs tutorialBody): a book's to read, not a landing page's — left-aligned
    at a reading width, the prose face at body size, each part's parts stepping down from its title, every program a
    card, and the chapter before and after at the foot ── */
