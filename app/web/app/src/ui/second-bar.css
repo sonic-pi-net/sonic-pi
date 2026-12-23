@@ -1,7 +1,54 @@
-/* The bar under the site's bar, one on every page: over a page it holds the page bar (ui/pagebar.js), over the code the
-   toolbar's buttons, and at the code's foot the buffers (#editor-foot). This is all of the bar itself: its height, its margins, its rule and its frost. Where it stands,
-   and what is in it, are its own places' to say (style.css #site-strip, #toolbar, #editor-foot). What is under it scrolls beneath it.
+/* How every bar looks: the site's (#site-nav), the one under it (a page's bar, the toolbar), the buffers' at the
+   code's foot, the metronome's and the status line. Its colour, frost and rule are all here, for every width, and
+   nowhere else: change them here and they change everywhere. Where a bar stands, how much room is in it and what it
+   holds are its own place's to say (style.css), and all that a phone's rules may say of it. test/bars.test.mjs fails
+   on a bar given a look of its own. */
+
+/* --bar-show is how much of what is under a bar shows through its frost. Less in a dark theme: white blurred over
+   black is seen to lighten it nearly twice as far as black darkens white, for the same share of it. --bar-raised is
+   62% over what does not show through, so over the bare page a bar is --bar-solid's grey in both */
+:root { --bar-show: 23%; --bar-raised: 80.5%; }
+:root[data-ground="light"] { --bar-show: 38%; --bar-raised: 100%; }
+:root, .site-body {
+  --bar-line: 1px solid var(--WindowBorder);   /* the rule along its edge */
+  --bar-surface: color-mix(in srgb, color-mix(in srgb, var(--raisedSurface) var(--bar-raised), var(--Background)), transparent var(--bar-show));   /* over what scrolls under it */
+  --bar-solid: color-mix(in srgb, var(--raisedSurface) 62%, var(--Background));   /* the same with nothing under it: the status line, the dividers, the help panel's tabs */
+}
+/* The page's own ground, under the app's (style.css body::before) and never seen in it: Safari on a phone colours the
+   screen round the page with it, behind the clock above the bars and behind its own buttons below them. A page can have
+   only a plain colour there, no frost, so it is the bars' with nothing under them. For other browsers theme.js puts
+   the same in theme-color */
+body { background: var(--bar-solid); }
+/* the frost: a bar's, and a page's list dropped open from one (ui/submenu.css) */
+:is(.second-bar, .bar-frost)::before,
+:where(html.list-folded .site-body, #docs-pane.list-folded) .ic-fold-bar > .ic-side:is(.open, .shutting) { background: var(--bar-surface); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); }
+
+/* The bar under the site's, one on every page: over a page it holds the page bar (ui/pagebar.js), over the code the
+   toolbar's buttons, and at the code's foot the buffers (#editor-foot). What is under it scrolls beneath it.
    The frost is on a layer of its own: on the bar it would hold any fixed thing inside it to the bar (the toast). */
-.second-bar { box-sizing: border-box; min-height: var(--bar-h); padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); border-bottom: 1px solid var(--WindowBorder); }
-/* and the site's bar over it (#site-nav), on the same sheet */
-:is(.second-bar, .bar-frost)::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--bar-surface); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); pointer-events: none; }
+.second-bar { box-sizing: border-box; min-height: var(--bar-h); padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); border-bottom: var(--bar-line); }
+:is(.second-bar, .bar-frost)::before { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; }
+
+/* The site's bar and the one under it are one sheet of frost: the lower one's, carried up behind the upper. Two sheets,
+   each blurring its own part of the code, showed where they met. The site's bar has a sheet of its own only when the
+   toolbar is hidden (focus mode). A page of the site runs up under the bar as the code does (--under-nav, the room it
+   keeps for it), and the sheet is the page bar's (#site-strip), carried up. Beside that, over the page's list, and on a
+   page with no page bar, it is the site bar's own */
+#site-nav { border-bottom: 1px solid transparent; }
+/* A ground that Safari reads and nobody sees: it is drawn only behind the bar's own letters. Safari takes the colour
+   round the page from the bar at its top edge, and follows it as the theme changes; from a bar with none it kept the
+   colour the page loaded with */
+#site-nav { background-color: var(--bar-solid); -webkit-background-clip: text; background-clip: text; }
+body.info-open { --under-nav: var(--nav-bottom, var(--nav-h)); }
+body.info-open #info-card { top: 0; }
+body.info-open #site-nav { z-index: 96; }   /* over the page and the page bar's sheet */
+body.info-open #site-strip::before { top: calc(-1 * var(--under-nav)); }
+body:not(.info-open) #toolbar::before { top: calc(-1 * var(--site-nav-h, var(--nav-h))); }
+/* solid at its very top, as the screen above it is on a phone (body's ground, above), and clearing all the way down the
+   site's bar, so the bar under it is frosted as the buffers' is. With nothing beneath, it is one flat grey throughout */
+:is(#site-nav, #site-strip, #toolbar)::before { background: linear-gradient(var(--bar-solid), var(--bar-surface) var(--upper)); --upper: var(--site-nav-h, var(--nav-h)); }
+body.info-open :is(#site-nav, #site-strip)::before { --upper: var(--under-nav); }
+body:not(.focus-mode) #site-nav::before { display: none; }
+body.info-open #site-nav::before { display: block; bottom: -1px; border-bottom: var(--bar-line); }
+body.info-open:has(#site-strip.on) #site-nav::before { right: calc(100% - var(--strip-left, 320px)); }
+body.info-open:has(#site-strip.on):where(.list-folded *) #site-nav::before { display: none; }

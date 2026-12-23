@@ -378,17 +378,16 @@ msgid "Volume"
 msgstr "Airde"
 
 #: app/src/index.html
-#: app/src/main.js
-msgid "Global Time Warp"
-msgstr "Dlúth Ama Dhomhanda"
-
-#: app/src/index.html
 msgid "Slide to shift the phase of all triggered synths / FX and sent MIDI/OSC events. Negative values trigger everything earlier, positive values trigger things later. The unit is milliseconds."
 msgstr "Sleamhnaigh chun céim na sintéiseoirí/éifeachtaí spreagtha go léir agus imeachtaí MIDI/OSC seolta a athrú. Spreagann luachanna diúltacha gach rud níos luaithe, spreagann luachanna dearfacha rudaí níos déanaí. Is é an t-aonad milleasoicindí."
 
 #: app/src/index.html
 #, fuzzy
 msgid "Global time warp"
+msgstr "Dlúth Ama Dhomhanda"
+
+#: app/src/index.html
+msgid "Global Time Warp"
 msgstr "Dlúth Ama Dhomhanda"
 
 #: app/src/index.html
@@ -407,12 +406,12 @@ msgid ""
 msgstr ""
 
 #: app/src/index.html
-#: app/src/main.js
 #, fuzzy
 msgid "Drive"
 msgstr "Tiomáint"
 
 #: app/src/index.html
+#: app/src/main.js
 msgid "Make the help panel full size"
 msgstr ""
 
@@ -2341,6 +2340,14 @@ msgstr ""
 
 #: app/src/main.js
 msgid "Toggle the documentation by clicking this glyph."
+msgstr ""
+
+#: app/src/main.js
+msgid "Make the preferences full size"
+msgstr ""
+
+#: app/src/main.js
+msgid "Back to the code, with the preferences beside it"
 msgstr ""
 
 #: app/src/main.js

@@ -208,9 +208,6 @@ const BUILD_NAME = buildName(OWN_VERSION, PLUGIN_FORMAT);
 const VERSION_LINE = versionLine(OWN_VERSION, PLUGIN_FORMAT);
 const TARGET_VERSION = targetVersion(PLUGIN_FORMAT, __SONIC_PI_VERSIONS__.build);
 $("status-version").textContent = VERSION_LINE;   // build-site.mjs already wrote the web line into the HTML; this also covers the VST
-// and at the left of a phone's bottom strip, which has no status bar (style.css). A showcase of the plugin has the web's own
-// number, the major alone, with the plugin's format
-$("drawer-divider").dataset.version = showcase?.plugin ? `${SONIC_PI} · ${showcase.plugin}` : VERSION_LINE;
 // In a plugin: a corner to drag for its size, for a host that gives its window no handles (plugin-grip.js)
 if (inPlugin && window.__sonicPiPlugin) { document.body.classList.add("in-plugin"); createResizeGrip({ plugin: window.__sonicPiPlugin, document }); }
 // In a plugin: its licence. Unlicensed, a screen over the page asks for one (licence.js; the plugin itself runs no code
@@ -1861,7 +1858,7 @@ function setPanel(next) {
   for (const b of $("drawer-rail").querySelectorAll("[data-drawer]")) b.classList.toggle("on", b.dataset.drawer === next);
   $("drawer-title").textContent = DRAWER_TITLES[next] ?? "";
   paintGripTitles();
-  if (!isPane(next)) setPanelFull(false);   // full size is a help pane's: gone with it
+  if (now !== next || !next) setPanelFull(comesBackFull(next));   // each at the size it was left
   if (now !== next) status(!next ? tr("Hiding the panel...") : DRAWER_TITLES[next] ? tr("Showing %1...", DRAWER_TITLES[next]) : tr("Showing the panel..."));
   if (next === "prefs") buildPrefs();
   if (next === "docs") withDocs();
@@ -2056,11 +2053,14 @@ function showHelpHint() {
 $("btn-prefs").addEventListener("click", () => setPanel(panelNow() === "prefs" ? "" : "prefs"));
 for (const b of $("drawer-rail").querySelectorAll("[data-drawer]")) b.addEventListener("click", () => toggleDrawer(b.dataset.drawer));
 // the hide grip says what it does from the panel's state, with the Help key after it, as native's does (updateHelpGripLabels)
-// and so does the status line's Δ, the Help button's own, which is there on a wide screen whether the panel is open or not
-$("status-help").append($("btn-help").querySelector(".tb-glyph").cloneNode());
-$("status-help").addEventListener("click", () => $("btn-help").click());
+// and so does the status line's chevron, which is there whether the panel is open or not
+$("status-help").addEventListener("click", () => (paneBelow() ? setPanel("") : $("btn-help").click()));   // on a phone the preferences are below the code too
 function paintGripTitles() {
-  const say = panelFull ? tr("Back to the code, with the help panel beside it") : paneBelow() ? tr("Hide the documentation and information panel") : tr("Show the documentation and information panel");
+  const prefs = paneBelow() === "prefs";
+  const full = prefs ? tr("Make the preferences full size") : tr("Make the help panel full size");
+  $("divider-full").title = full;
+  $("divider-full").setAttribute("aria-label", full);
+  const say = panelFull ? (prefs ? tr("Back to the code, with the preferences beside it") : tr("Back to the code, with the help panel beside it")) : paneBelow() ? tr("Hide the documentation and information panel") : tr("Show the documentation and information panel");
   const grip = $("divider-grip");
   grip.title = keys.title(say, "Help");
   grip.setAttribute("aria-label", say);
@@ -2068,21 +2068,31 @@ function paintGripTitles() {
 }
 // The panel full size: the help pane over the whole of the code's room (the editor and the scope, log and cues
 // beside it), for reading the docs or the cards at length. Up makes it so; down steps back, to beside the code, and
-// from there (as before) away. Not remembered: a reload comes back to the code.
+// from there (as before) away. On a phone what is opened again is the size it was left: the help panes until a reload,
+// which comes back to the code, and the preferences for good. On a wide screen it opens beside the code
 let panelFull = false;
+const leftFull = { pane: false, prefs: store.get("sp-prefs-full", false) };
+const comesBackFull = (what) => (what === "prefs" ? leftFull.prefs : isPane(what) && (phoneMedia.matches ? leftFull.pane : panelFull));
+/** The player's own choice of size (the divider's chevrons, a drag), which is kept; setPanelFull alone is not. */
+function choosePanelFull(on) {
+  setPanelFull(on);
+  if (panelNow() !== "prefs") { leftFull.pane = panelFull; return; }
+  leftFull.prefs = panelFull;
+  store.set("sp-prefs-full", panelFull);
+}
 function setPanelFull(on) {
-  on = on && isPane(panelNow());
+  on = on && !!paneBelow();
   if (on === panelFull) return;
   panelFull = on;
   document.body.classList.toggle("panel-full", on);
   paintGripTitles();
-  status(on ? tr("Help panel full size...") : tr("Help panel beside the code..."));
+  if (isPane(panelNow())) status(on ? tr("Help panel full size...") : tr("Help panel beside the code..."));
   requestAnimationFrame(() => { quickstart?.render(); window.dispatchEvent(new Event("resize")); });   // the cards and the threads' canvases size themselves to the room
 }
 // the divider's chevrons: down puts the panel away (from full size, back beside the code first) and brings it back;
 // up makes it full size
-const toggleBottom = () => (panelFull ? setPanelFull(false) : setPanel(paneBelow() ? "" : lastBelow()));
-const growBottom = () => setPanelFull(true);
+const toggleBottom = () => (panelFull ? choosePanelFull(false) : setPanel(paneBelow() ? "" : lastBelow()));
+const growBottom = () => choosePanelFull(true);
 for (const [id, act] of [["divider-grip", toggleBottom], ["divider-full", growBottom]]) $(id).addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } });
 setPanel(store.get("sp-drawer", ""));   // a pane, not the preferences (those are for the session they are opened in); a first visit none, the editor the room
 panelsReady = true;
@@ -2164,11 +2174,14 @@ const bottomDrag = {
   move: (m) => {
     const box = mainGrid.getBoundingClientRect();
     belowDivider = box.bottom - (m.clientY + heldAt);
+    if (panelFull) choosePanelFull(false);   // dragged from full size, it goes with the finger
     if (belowDivider > 70 && !paneBelow()) setPanel(lastBelow());   // dragged back up: what it had returns
     sizes.drawerShare = share(Math.max(120, Math.min(box.height - 90, belowDivider)) / Math.max(1, box.height));
     showDrawerShare();
   },
   done: () => {
+    // dragged to the top of a phone, where there is no room for both: full size, as the up chevron makes it
+    if (phoneMedia.matches && belowDivider < Infinity && belowDivider > mainGrid.getBoundingClientRect().height - 130) choosePanelFull(true);
     if (belowDivider <= 70 && paneBelow()) setPanel("");   // dragged to the foot: away, as the chevron puts it
     store.set("sp-sizes", sizes);
     quickstart?.render();
@@ -2180,12 +2193,13 @@ dragDivider($("drawer-divider"), bottomDrag.move, bottomDrag.done, (target) => {
 // On a wide screen the bar along the foot of the code is the divider too: the buffers' (a press on a buffer chooses it,
 // a drag from one moves the bar) and the metronome's, but not its controls, which have drags of their own. It is a drag
 // once the pointer has moved, and until then the press is whatever is under it's
-for (const bar of [$("editor-foot"), document.querySelector("#link-section > .link-bar")]) {
+// The status line, at every width, draws the panel up from the foot of the window while it is shut
+for (const bar of [$("editor-foot"), document.querySelector("#link-section > .link-bar"), $("statusbar")]) {
   const control = (target) => target.closest("button, input, [role=slider], .lk-level-col");
   bar.addEventListener("mousedown", (e) => { if (!phoneMedia.matches && !control(e.target)) e.preventDefault(); });   // the code keeps the focus
   bar.addEventListener("pointerdown", (e) => {
     const divider = $("drawer-divider"), onControl = control(e.target);
-    if (e.button > 0 || !e.isPrimary || phoneMedia.matches || (onControl && bar !== $("editor-foot")) || getComputedStyle(divider).display === "none") return;
+    if (e.button > 0 || !e.isPrimary || (bar === $("statusbar") ? !!paneBelow() : phoneMedia.matches) || (onControl && bar !== $("editor-foot")) || getComputedStyle(divider).display === "none") return;
     let moved = false;
     const move = (m) => {
       if (!moved) {
@@ -2596,15 +2610,6 @@ theme.onChange(reinkMetro);
 const levelsResized = new ResizeObserver(paintLevels);
 levelsResized.observe(levelsMeter.canvas);
 levelsResized.observe(metroMeter);
-// the global time warp's row, shown and folded away again by the arrow at the strip's end
-const warpMore = $("lk-more"), warpRow = $("lk-warp-row");
-warpMore.title = `${tr("Drive")} · ${tr("Global Time Warp")}`;   // what the row holds, in their own names
-warpMore.setAttribute("aria-label", warpMore.title);
-warpMore.addEventListener("click", () => {
-  const open = warpMore.getAttribute("aria-expanded") !== "true";
-  warpMore.setAttribute("aria-expanded", String(open));
-  warpRow.hidden = !open;
-});
 
 // Tap tempo, as native's SonicPiMetro::tapTempo: once three taps are evenly
 // spaced (within 30 ms, then 50 ms) the tempo is their average; a tap out of
@@ -2748,8 +2753,8 @@ let toastTimer = null;
 function toast(text, assertive = false, ms = 2000) {
   if (assertive !== null) status(text, assertive);
   ms = Math.max(ms, 1200 + String(text).length * 55);   // time to read it: about 18 characters a second
-  // in the status bar, as native's, for two seconds or its reading time; where there is none (a phone, focus mode) it floats
-  if ($("statusbar").offsetParent !== null) {
+  // in the status bar, as native's, for two seconds or its reading time; on a phone, whose line is too short for one, and where there is none (focus mode), it floats
+  if ($("statusbar").offsetParent !== null && !phoneMedia.matches) {
     $("status-engine").textContent = text;
     $("status-engine").classList.remove("err");
     clearTimeout(messageTimer);
@@ -3021,7 +3026,7 @@ window.addEventListener("resize", () => { if (infoOpen()) placeInfo(); });
 {
   const foot = $("editor-foot"), column = $("editor-column"), line = $("statusbar");
   const fit = () => {
-    const floats = getComputedStyle(foot).position === "absolute", under = floats && !paneBelow() && !document.body.dataset.leaving && $("error-pane").hidden ? line.getBoundingClientRect().height : 0;
+    const floats = getComputedStyle(foot).position === "absolute", under = floats && !(column.contains($("link-section")) && $("link-section").offsetHeight) && !paneBelow() && !document.body.dataset.leaving && $("error-pane").hidden ? line.getBoundingClientRect().height : 0;
     document.body.classList.toggle("under-status", under > 0);
     $("main").style.setProperty("--under-h", `${under}px`);
     column.style.setProperty("--editor-foot-h", `${floats ? foot.offsetHeight : 0}px`);
@@ -3166,7 +3171,7 @@ function attachNavScope(engine) {
   });
   navScope.wake = () => { quiet = 0; navScope.loop.wake(); };   // a sound: half a second more before it rests again
 }
-phoneMedia.addEventListener("change", () => { if (!phoneMedia.matches && document.body.dataset.drawer === "output") openDrawer(""); });
+phoneMedia.addEventListener("change", () => { if (!phoneMedia.matches && document.body.dataset.drawer === "output") openDrawer(""); if (!paneBelow()) setPanelFull(false); });
 // Info, as native's λ: a dialog about this Sonic Pi. The site is the bar's (sonic-pi.net, or the dialog's link).
 let aboutFrom = null;   // what had focus when the dialog opened: it gets it back on closing
 // A dialog up or down (about, install): <body> says whether one is (dialog-open), and so the editor's popups, in its
@@ -3710,7 +3715,7 @@ function showPrefTab(id) {
   if (id === prefTab) return;
   prefTab = id; store.set("sp-pref-tab", id);
   buildPrefs();
-  $("prefs-pane").scrollTop = 0;
+  prefsScroll.scrollTop = 0;
 }
 // what a control in the preferences is, the same in a pane built again: its group, and what it is and is called
 const prefName = (e) => [e.closest(".pref-group")?.getAttribute("aria-labelledby"), e.tagName, e.type, e.getAttribute("aria-label") ?? e.textContent.trim()].join("|");
@@ -3735,15 +3740,20 @@ function languagePrefs(box) {
 
 // The foot of the preferences while there is more below: the settings fade out under a chevron, which scrolls on to them
 // (style.css .pref-more). For the eye and the pointer alone: the keyboard and a screen reader reach every setting as it is
-const showPrefsMore = () => { const p = $("prefs-pane"); p.classList.toggle("more", p.scrollHeight - p.clientHeight - p.scrollTop > 8); };
-const prefsSized = new ResizeObserver(showPrefsMore);
-$("prefs-pane").addEventListener("scroll", showPrefsMore, { passive: true });
-function prefsMore(pane, head) {
+const showPrefsMore = () => $("prefs-pane").classList.toggle("more", prefsScroll.scrollHeight - prefsScroll.clientHeight - prefsScroll.scrollTop > 8);
+// The settings alone scroll, and bounce at their ends on a phone: the title and the tabs over them stay where they are
+const prefsScroll = el("div", "pref-scroll");
+prefsScroll.addEventListener("scroll", showPrefsMore, { passive: true });
+const prefsSized = new ResizeObserver(() => {
+  $("prefs-pane").style.setProperty("--bar", `${prefsScroll.offsetWidth - prefsScroll.clientWidth}px`);   // what the scrollbar takes, which the title and the tabs leave too (.pref-head)
+  showPrefsMore();
+});
+function prefsMore() {
   const more = el("div", "pref-more"), down = el("button");
   more.setAttribute("aria-hidden", "true");
   down.type = "button"; down.tabIndex = -1;
   down.innerHTML = icon("chevron-down");
-  down.addEventListener("click", () => pane.scrollBy({ top: pane.clientHeight - head.offsetHeight - more.offsetHeight, behavior: motionPrefs.reduce ? "auto" : "smooth" }));
+  down.addEventListener("click", () => prefsScroll.scrollBy({ top: prefsScroll.clientHeight - more.offsetHeight, behavior: motionPrefs.reduce ? "auto" : "smooth" }));
   more.append(down);
   return more;
 }
@@ -3755,8 +3765,7 @@ function buildPrefs() {
   // the new one by what it is and says, so a keyboard or screen reader user stays put, as native's preferences, which
   // change in place, keep them
   const had = pane.contains(document.activeElement) ? prefName(document.activeElement) : null;
-  const scroll = pane.scrollTop;
-  pane.textContent = "";
+  const scroll = prefsScroll.scrollTop;
   showCodeSize = () => {};
 
   const head = el("div", "pref-head"), tabs = el("div", "pref-tabs"), body = el("div", "pref-body");
@@ -3786,8 +3795,9 @@ function buildPrefs() {
   body.setAttribute("role", "tabpanel");
   body.setAttribute("aria-labelledby", `pref-tab-${prefTab}`);
   head.append(panelTop(tr("Preferences"), () => showPrefs(false), $("btn-prefs")), tabs);
-  pane.append(head, body, prefsMore(pane, head));
-  prefsSized.disconnect(); prefsSized.observe(pane); prefsSized.observe(body);   // a group shown or hidden, the window resized
+  prefsScroll.replaceChildren(body, prefsMore());
+  pane.replaceChildren(head, prefsScroll);
+  prefsSized.disconnect(); prefsSized.observe(prefsScroll); prefsSized.observe(body);   // a group shown or hidden, the window resized
 
   // A group: its heading, and its settings in `box`. With no name it is the tab's own, under no heading. Given `on`, the heading is the group's own switch, and its
   // settings show only while it is on
@@ -3972,7 +3982,7 @@ function buildPrefs() {
   };
   TABS[prefTab]();
 
-  pane.scrollTop = scroll;
+  prefsScroll.scrollTop = scroll;
   if (had) [...pane.querySelectorAll("button, input")].find((e) => prefName(e) === had)?.focus({ preventScroll: true });
 }
 
@@ -4008,6 +4018,7 @@ const setPrefsOpen = (on) => { if (document.body.classList.contains("prefs-open"
 
 function focusPane(node) {
   if (!node || node.hidden || !node.offsetParent) return false;
+  if (node === $("prefs-pane")) node = prefsScroll;   // what the arrow keys scroll
   if (!node.matches("input, button, select, textarea, [tabindex]")) node.tabIndex = -1;
   node.focus();
   return true;

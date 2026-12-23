@@ -69,8 +69,7 @@
 :where(html.list-folded .site-body, #docs-pane.list-folded) .ic-fold-bar > .ic-side { display: none; position: absolute; top: 100%; left: 0; right: 0; max-height: min(60vh, 100cqh - 110px); overflow: auto; border-right: none; border-bottom: 1px solid var(--WindowBorder); padding: 0 12px 10px; box-shadow: 0 12px 24px -12px rgba(0, 0, 0, 0.5); }
 :where(html.list-folded .site-body, #docs-pane.list-folded) .ic-fold-bar > .ic-side:is(.open, .shutting) { display: block; }
 :where(html.list-folded .site-body, #docs-pane.list-folded) .ic-fold-bar > .ic-side.shutting { pointer-events: none; }   /* on its way up (fold.js wipe) */
-/* open over the page, the list is frosted glass: the page shows through it, blurred, as it does behind the app's frosted strips */
-:where(html.list-folded .site-body, #docs-pane.list-folded) .ic-fold-bar > .ic-side:is(.open, .shutting) { background: var(--bar-surface); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); }
+/* open over the page, the list is frosted glass, as the bar it drops from (ui/second-bar.css) */
 /* a sheet (fold.js): the list over the screen, solid, fitted to what shows of it (--sheet-top, --sheet-h), the rest
    of the page dimmed behind it; its button to shut it stays in its corner as the list scrolls */
 :where(html.list-folded .site-body, #docs-pane.list-folded) .ic-fold-bar > .ic-side.ic-sheet.open { position: fixed; inset: auto; top: var(--sheet-top, 8px); left: 8px; right: 8px; width: auto; height: var(--sheet-h, 80vh); max-height: none; margin: 0; padding: 0 10px 10px; overflow: auto; overscroll-behavior: contain; border: var(--pop-border); border-radius: var(--r-m); background: var(--Background); color: inherit; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.5); }

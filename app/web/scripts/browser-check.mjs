@@ -9,7 +9,7 @@
 // files loaded and dropped, links and QR codes, and the spec browser's verdicts.
 //
 //   node scripts/serve.mjs &
-//   node scripts/browser-check.mjs [http://127.0.0.1:8460/web/]
+//   node  [http://127.0.0.1:8460/web/]
 //
 // Needs Playwright (npm install); PLAYWRIGHT=/path/to/playwright/index.mjs
 // points at another copy.
@@ -818,11 +818,17 @@ const layoutChecks = async (browser) => {
         return n;
       })();
       return { chip: rect(chip), cells, says: chip?.textContent.trim() ?? null, name: chip?.getAttribute("aria-label") ?? null, heading: document.querySelector("#link-section .pane-head span")?.textContent ?? null, pressed: chip?.getAttribute("aria-pressed") ?? null, field: document.getElementById("lk-bpm").value, strip: rect(document.getElementById("link-section")), bpm: rect(document.getElementById("lk-bpm")),
+        rows: [["lk-tap", "lk-bpm", "lk-levels"], ["lk-warp-slider", "lk-warp", "lk-drive"]].map((row) => row.map((id) => rect(document.getElementById(id)))),
         foot: rect(document.getElementById("editor-foot")), column: rect(document.getElementById("editor-column")), vw: innerWidth };
     });
     const shut = await metro();
     if (shut.chip) await tap(pg, "#buffer-tabs .metro-toggle");
     const open = await metro();
+    // every control at once, in two rows on the same columns (a second button for the second row was one too many: Sam, 23 December 2026)
+    const [tops, unders] = open.rows, level = (a, b) => Math.abs(a - b) <= 0.5;
+    check(`${where}: the meter's button shows the tempo, volume, time warp and Drive together, in two rows whose edges line up`,
+      [...tops, ...unders].every((r) => r && r.right - r.left > 30 && r.right <= open.vw) && [0, 1].every((i) => level(tops[i].left, unders[i].left) && level(tops[i].right, unders[i].right) && tops[i].right < tops[i + 1].left && unders[i].right < unders[i + 1].left) && level(tops[2].right, unders[2].right) && tops[0].bottom < unders[0].top,
+      JSON.stringify({ rows: open.rows.map((row) => row.map((r) => r && [r.left, r.right, r.top, r.bottom])) }));
     if (open.bpm) { await pg.fill("#lk-bpm", "90"); await pg.keyboard.press("Enter"); }
     const set = await until(async () => { const m = await metro(); return m.field === "90 bpm" && m; }, pg) || await metro();
     if (set.chip) await tap(pg, "#buffer-tabs .metro-toggle");
@@ -832,18 +838,18 @@ const layoutChecks = async (browser) => {
         && !!open.strip && !!open.bpm && open.pressed === "true" && open.strip.top >= open.foot.bottom - 2.5 && open.strip.bottom <= open.column.bottom + 0.5 && open.strip.right <= open.vw + 0.5
         && set.field === "90 bpm" && !again.strip && again.pressed === "false",
       JSON.stringify({ shut: { chip: !!shut.chip, cells: shut.cells, says: shut.says, name: shut.name, heading: shut.heading, strip: !!shut.strip }, open: { strip: open.strip, foot: open.foot?.bottom, pressed: open.pressed }, set: set.field, again: { strip: !!again.strip, pressed: again.pressed } }));
-    // a scope for the scope button: in the top bar's spare room when the bar is folded, a strip under the toolbar when
-    // it is not; the button turns it off and on; it is there only while it has sound to show, its room kept
+    // a scope for the scope button: in the top bar's spare room when the bar is folded, a strip over the code's top edge,
+    // under the toolbar, when it is not (the toolbar keeps no room for it: its buttons are in its middle); the button turns it off and on; it is there only while it has sound to show, its room kept
     for (const folded of [true, false]) {
       if (folded !== await pg.evaluate(() => document.getElementById("site-nav").classList.contains("folded"))) { await tap(pg, "#site-nav .sn-close"); await settled(pg); }
       const scope = () => pg.evaluate(() => {
         const c = document.querySelector(".sn-scope"), r = c.getBoundingClientRect(), shown = getComputedStyle(c).display !== "none" && r.width > 0 && r.height > 0;
         const nav = document.getElementById("site-nav").getBoundingClientRect(), bar = document.getElementById("toolbar").getBoundingClientRect();
-        const buttons = Math.max(...[...document.querySelectorAll("#toolbar > button.tb-icon")].map((b) => b.getBoundingClientRect().bottom));
+        const buttons = document.querySelector("#toolbar > button.tb-icon").getBoundingClientRect();
         // what else of the bar it lies over
         const over = [...document.querySelectorAll("#site-nav > :not(.sn-scope)")].filter((e) => { const o = e.getBoundingClientRect(); return o.width > 0 && o.height > 0 && o.left < r.right - 0.5 && r.left < o.right - 0.5 && o.top < r.bottom - 0.5 && r.top < o.bottom - 0.5; }).map((e) => e.className);
         for (const a of c.getAnimations()) a.finish();
-        return { shown, w: r.width, h: r.height, inBar: r.top >= nav.top - 0.5 && r.bottom <= nav.bottom + 0.5, underToolbar: r.top >= buttons - 0.5 && r.bottom <= bar.bottom + 0.5, over: shown ? over : [],
+        return { shown, w: r.width, h: r.height, inBar: r.top >= nav.top - 0.5 && r.bottom <= nav.bottom + 0.5, underToolbar: r.top >= bar.bottom - 0.5 && r.bottom <= bar.bottom + 20, centred: Math.abs(buttons.top + buttons.bottom - bar.top - bar.bottom) <= 2, over: shown ? over : [],
           opacity: getComputedStyle(c).opacity, fade: getComputedStyle(c).transitionDuration, on: document.getElementById("btn-scope").classList.contains("on"), vw: innerWidth };
       });
       const quiet = await scope();
@@ -854,7 +860,7 @@ const layoutChecks = async (browser) => {
       const off = await scope();
       await tap(pg, "#btn-scope");
       const back = await scope();
-      const placed = folded ? quiet.inBar && quiet.w >= 40 && quiet.over.length === 0 : quiet.underToolbar && quiet.w >= 0.8 * quiet.vw;
+      const placed = folded ? quiet.inBar && quiet.w >= 40 && quiet.over.length === 0 : quiet.underToolbar && quiet.centred && quiet.w >= 0.8 * quiet.vw;
       check(`${where}, the top bar ${folded ? "folded" : "unfolded"}: the scope is ${folded ? "in the bar's spare room" : "a strip under the toolbar"}, the scope button turns it off and on, and it fades away when nothing sounds, its room kept`,
         quiet.shown && placed && quiet.on && !off.shown && !off.on && back.shown && back.on
           && quiet.opacity === "0" && quiet.fade === "3s" && loud.opacity === "1" && loud.fade === "0.25s" && loud.h === quiet.h && loud.w === quiet.w,
@@ -1045,9 +1051,9 @@ const layoutChecks = async (browser) => {
   // The colour over the page at the top of a phone's screen, behind its status bar. Safari 26 takes it from the page:
   // from the element at the middle of the page's top edge it walks out to the first fixed or sticky element as wide as
   // the page (90% or more) and takes the first background on the way that is as wide and over 10px tall (WebKit,
-  // LocalFrameView fixedContainerEdges); with none it chooses its own (the Dark scheme's pink over Mild Dark, 13 Dec
-  // 2026). Other browsers read <meta name="theme-color">. Both are to be the bar's ground, the scheme's
-  // WindowBackground, in every scheme, on a site page and in the app; and theme-color is the scheme's before the
+  // LocalFrameView fixedContainerEdges). The bar's is drawn only behind its letters, its frost being a layer of its own
+  // (ui/second-bar.css); with none Safari kept the colour the page loaded with (iOS 27, 23 Dec 2026). Other browsers read <meta name="theme-color">. Both are to be the bars' own colour with nothing
+  // under them (--bar-solid), in every scheme, on a site page and in the app; and theme-color is the scheme's before the
   // page's script runs (index.html's head, from the colours theme.js saved).
   {
     const ctx = await browser.newContext({ ...HTTPS, ...devices["iPhone 15"] });
@@ -1056,18 +1062,20 @@ const layoutChecks = async (browser) => {
     pg.setDefaultTimeout(HANG);
     // the colours as the page computes them, so a meta's "#1e1e1e" and a style's "rgb(30, 30, 30)" compare
     const readTop = () => pg.evaluate(() => {
-      const norm = (c) => { const p = document.createElement("i"); p.style.color = c; document.body.append(p); const v = getComputedStyle(p).color; p.remove(); return v; };
+      // as whole numbers: a mix computes as color(srgb …), a meta's "#1e1e1e" as rgb(…)
+      const norm = (c) => { const p = document.createElement("canvas").getContext("2d", { willReadFrequently: true }); p.fillStyle = c; p.fillRect(0, 0, 1, 1); return [...p.getImageData(0, 0, 1, 1).data].join(); };
       const w = innerWidth, clear = (c) => c === "rgba(0, 0, 0, 0)" || c === "transparent";
       let colour = null, edge = null;
       for (let e = document.elementFromPoint(w / 2, 2); e; e = e.parentElement) {
         const cs = getComputedStyle(e), r = e.getBoundingClientRect(), wide = r.width >= 0.9 * w && r.height > 10;
         if (wide && !colour && !clear(cs.backgroundColor)) colour = cs.backgroundColor;
-        if (wide && (cs.position === "fixed" || cs.position === "sticky")) { edge = e.id || e.tagName.toLowerCase(); break; }
+        if (wide && !edge && (cs.position === "fixed" || cs.position === "sticky")) edge = e.id || e.tagName.toLowerCase();
+        if (edge && colour) break;
       }
       return {
-        edge, safari: edge ? colour : null,
+        edge, safari: edge && colour ? norm(colour) : null,
         meta: norm(document.querySelector('meta[name="theme-color"]').content),
-        want: norm(getComputedStyle(document.documentElement).getPropertyValue("--WindowBackground").trim()),
+        want: (() => { const p = document.createElement("i"); p.style.color = "var(--bar-solid)"; document.body.append(p); const v = norm(getComputedStyle(p).color); p.remove(); return v; })(),
       };
     });
     const wrong = [];
@@ -1080,16 +1088,16 @@ const layoutChecks = async (browser) => {
         if (top.safari !== top.want || top.meta !== top.want) wrong.push(`${where} ${id}: ${JSON.stringify(top)}`);
       }
     }
-    check("a phone, every scheme, a site page and the app: the colour over the page's top (Safari's, from the bar fixed or sticky at the top edge; theme-color, other browsers') is the bar's own ground",
+    check("a phone, every scheme, a site page and the app: the colour over the page's top (Safari's, from under the bar at the top edge; theme-color, other browsers') is the bars'",
       wrong.length === 0, wrong.slice(0, 3).join(" | "));
     // the next page, before its script: Light chosen, the page's own script kept from it (its head alone puts back what
     // theme.js saved)
-    await pg.evaluate(() => window.sonicPi.theme.set({ scheme: "light" }));
+    const want = await pg.evaluate(() => { window.sonicPi.theme.set({ scheme: "light" }); return document.querySelector('meta[name="theme-color"]').content; });
     await pg.route("**/app.js*", (route) => route.abort());
     await pg.goto(BASE + "examples.html");
-    const early = await pg.evaluate(() => ({ script: !!window.sonicPi, meta: document.querySelector('meta[name="theme-color"]').content, want: document.documentElement.style.getPropertyValue("--WindowBackground") }));
+    const early = await pg.evaluate(() => ({ script: !!window.sonicPi, meta: document.querySelector('meta[name="theme-color"]').content }));
     check("a page's head, before its script runs, puts back the scheme's theme-color with its colours (Light: no black bar over a white page)",
-      !early.script && !!early.want && early.meta === early.want, JSON.stringify(early));
+      !early.script && !!want && early.meta === want, JSON.stringify({ ...early, want }));
     await ctx.close();
   }
 };
@@ -1860,7 +1868,8 @@ const prefsChecks = async (browser) => {
         const pane = document.getElementById("prefs-pane"), shown = (e) => e.getClientRects().length > 0, out = [];
         const words = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
         if (document.activeElement?.id !== `pref-tab-${id}` || document.activeElement.getAttribute("aria-selected") !== "true") out.push(`${id}: its tab not chosen and focused`);
-        if (pane.scrollWidth > pane.clientWidth) out.push(`${id}: goes off the side`);
+        const inner = pane.querySelector(".pref-scroll");
+        if (inner.scrollWidth > inner.clientWidth || pane.scrollWidth > pane.clientWidth) out.push(`${id}: goes off the side`);
         for (const b of pane.querySelectorAll(".pref-tabs button")) { const w = words(b), r = b.getBoundingClientRect(); if (w.left < r.left || w.right > r.right) out.push(`${id}: the tab ${b.textContent} cut off`); }
         const edge = pane.querySelector(".pref-body").getBoundingClientRect().right;
         for (const row of [...pane.querySelectorAll(".pref-row")].filter(shown)) {
@@ -1869,10 +1878,11 @@ const prefsChecks = async (browser) => {
         }
         if (![...pane.querySelectorAll(".pref-group")].filter(shown).length) out.push(`${id}: nothing in it`);
         // the X, at the top right, however far down the tab is scrolled
-        pane.scrollTop = pane.scrollHeight;
+        inner.scrollTop = inner.scrollHeight;
+        if (inner.getBoundingClientRect().top < pane.querySelector(".pref-head").getBoundingClientRect().bottom - 1) out.push(`${id}: the settings scroll under the tabs`);   // they bounce on a phone, and the tabs would with them
         const x = pane.querySelector('button[aria-label="Close"]')?.getBoundingClientRect(), top = pane.getBoundingClientRect().top;
         if (!x || !document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2)?.closest('button[aria-label="Close"]') || x.top - top > 20 || Math.abs(x.right - edge) > 1) out.push(`${id}: no X at its top right`);
-        pane.scrollTop = 0;
+        inner.scrollTop = 0;
         return out;
       }, id));
     }
@@ -1910,11 +1920,11 @@ const prefsChecks = async (browser) => {
     await pg.locator("#pref-tab-animate").press("ArrowRight").catch(timedOut);
     // more below: the last settings fade out at the pane's very foot, under a chevron that scrolls on, until the end
     await prefTab(pg, "animate"); await settled(pg);
-    const foot = () => pg.evaluate(() => { const p = document.getElementById("prefs-pane"), m = p.querySelector(".pref-more"); return { shown: getComputedStyle(m).visibility === "visible", left: Math.round(p.scrollHeight - p.clientHeight - p.scrollTop), gap: Math.round(p.getBoundingClientRect().top + p.clientTop + p.clientHeight - m.getBoundingClientRect().bottom) }; });
+    const foot = () => pg.evaluate(() => { const p = document.querySelector("#prefs-pane .pref-scroll"), m = p.querySelector(".pref-more"); return { shown: getComputedStyle(m).visibility === "visible", left: Math.round(p.scrollHeight - p.clientHeight - p.scrollTop), gap: Math.round(p.getBoundingClientRect().top + p.clientTop + p.clientHeight - m.getBoundingClientRect().bottom) }; });
     const first = await foot();
     await pg.click(".pref-more button").catch(timedOut); await settled(pg);
     const next = await foot();
-    await pg.evaluate(() => { const p = document.getElementById("prefs-pane"); p.scrollTop = p.scrollHeight; }); await settled(pg);
+    await pg.evaluate(() => { const p = document.querySelector("#prefs-pane .pref-scroll"); p.scrollTop = p.scrollHeight; }); await settled(pg);
     const last = await foot();
     check(`Preferences at ${width}px: with more below, the settings fade out at the pane's foot, the chevron there scrolls on, and both go at the end`,
       first.shown && first.left > 8 && first.gap === 0 && next.left < first.left && !last.shown && last.left <= 1, JSON.stringify({ first, next, last }));
@@ -1925,7 +1935,7 @@ const prefsChecks = async (browser) => {
     for (const id of ["scope", "log", "code", "run", "animate", "controllers", "keys"]) {
       await prefTab(pg, id); await settled(pg);
       tabsAt[id] = await pg.evaluate(() => [...[...document.querySelectorAll(".pref-tabs button")].map((b) => b.getBoundingClientRect().left), document.querySelector(".pref-body").getBoundingClientRect().right].map((x) => Math.round(x * 10) / 10).join());
-      scrolls[id] = await pg.evaluate(() => { const p = document.getElementById("prefs-pane"); return p.scrollHeight > p.clientHeight; });
+      scrolls[id] = await pg.evaluate(() => { const p = document.querySelector("#prefs-pane .pref-scroll"); return p.scrollHeight > p.clientHeight; });
       under[id] = await pg.evaluate(() => ["scope-section", "log-section", "cue-section"].map((id) => {
         const r = document.getElementById(id).getBoundingClientRect(), hit = r.height > 0 && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
         return hit && document.getElementById(id).contains(hit) ? [Math.round(r.top), Math.round(r.height)] : null;
@@ -2650,9 +2660,9 @@ const openingChecks = async (browser) => {
   }
 
 };
-// The status bar's words, with the help panel shut: the Δ that opens and shuts the panel is in the bar, and what is
+// The status bar's words, with the help panel shut: the chevron that opens and shuts the panel is in the bar, and what is
 // going on and the version are clear of it (in a plugin, the version of its resize grip too), with the side column there and hidden. They
-// overlapped in the plugin (11 December 2026). And the Δ brings back a help pane, whatever was open last: after
+// overlapped in the plugin (11 December 2026). And the chevron brings back a help pane, whatever was open last: after
 // the preferences, which open in the side column, its chevron opened them again (23 December 2026).
 const cornerChecks = async (browser) => {
   for (const plugin of [false, true]) {
@@ -2676,7 +2686,7 @@ const cornerChecks = async (browser) => {
       });
       const clear = (a, b) => !b || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
       const looked = at.words.right > at.words.left && at.chevron.right > at.chevron.left && at.chevron.bottom > at.bar.top && (!plugin || !!at.resize);
-      check(`the status bar's words are clear of the help panel's Δ ${where}, with the side column ${side}`, looked && at.state.right > at.state.left && clear(at.words, at.chevron) && clear(at.state, at.chevron) && clear(at.state, at.words) && clear(at.words, at.resize), JSON.stringify(at));
+      check(`the status bar's words are clear of the help panel's chevron ${where}, with the side column ${side}`, looked && at.state.right > at.state.left && clear(at.words, at.chevron) && clear(at.state, at.chevron) && clear(at.state, at.words) && clear(at.words, at.resize), JSON.stringify(at));
     }
     await pg.click("#side-grip");   // the side column back
     await pg.click("#btn-prefs");
@@ -2690,7 +2700,7 @@ const cornerChecks = async (browser) => {
     await pg.click("#status-help");
     const shut = await lit();
     await pg.click("#status-help");   // open again, for what follows
-    check(`the status bar's Δ opens the help panel and shuts it, lit while it is open, and stays where it is, ${where}`, !!opened.pane && opened.pressed === "true" && !shut.pane && shut.pressed === "false" && Math.abs(opened.left - shut.left) < 1 && Math.abs(opened.top - shut.top) < 2, JSON.stringify({ opened, shut }));
+    check(`the status bar's chevron opens the help panel and shuts it, down while it is open, and stays where it is, ${where}`, !!opened.pane && opened.pressed === "true" && !shut.pane && shut.pressed === "false" && Math.abs(opened.left - shut.left) < 1 && Math.abs(opened.top - shut.top) < 2, JSON.stringify({ opened, shut }));
     // the panel slides: held part way, it is part way up with its pane at full height; put away part way, its pane is
     // drawn until it is down, then nothing is left of the slide. Under Reduce animations it does not move at all
     const slide = await pg.evaluate(async () => {
@@ -2738,31 +2748,47 @@ const cornerChecks = async (browser) => {
       await pg.setViewportSize({ width, height: 760 });
       const strip = await pg.evaluate(() => {
         const bar = document.querySelector(".link-bar.second-bar").getBoundingClientRect(), bpm = document.getElementById("lk-bpm");
-        const at = ["#lk-tap", "#lk-bpm", ".lk-level-col", "#lk-more"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.right]; });
+        const at = ["#lk-tap", "#lk-bpm", ".lk-level-col"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.right]; });
         return { bar: [bar.left, bar.right], at, cut: bpm.scrollWidth - bpm.clientWidth, heights: [...new Set(["#lk-tap", "#lk-bpm", ".lk-level-col", ".set-chip", ".buffer-tab.active", ".jam-toggle"].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().height)))] };
       });
       check(`the metronome's bar in a ${width}px window has every control whole, in a row, and as tall as the buffers ${where}`, strip.at.every(([l, r], i) => r > l + 20 && l >= (i ? strip.at[i - 1][1] : strip.bar[0]) - 0.5) && strip.at.at(-1)[1] <= strip.bar[1] + 0.5 && strip.cut <= 0 && strip.heights.length === 1, JSON.stringify(strip));
     }
-    // the buffers' boxes touch and never overlap (with a narrower font the numbers came closer than the box was wide), and
-    // the first and last fill the row's ends, so none of its own colour shows past them (23 December 2026)
+    // the buffers' boxes are 2px apart, each cut at its corners with the bar showing between (one long box was behind them
+    // all: 23 December 2026), and the first and last fill the row's ends
     const boxes = [];
     for (const width of [393, 780, 1100]) {
       await pg.setViewportSize({ width, height: 760 });
       boxes.push(await pg.evaluate(() => {
         const at = [...document.querySelectorAll(".buffer-tab")].map((t) => { const r = t.getBoundingClientRect(), half = parseFloat(getComputedStyle(t, "::before").width) / 2, mid = r.left + r.width / 2; return [mid - half, mid + half]; });
         const row = document.querySelector(".buffer-tabs-list").getBoundingClientRect();
-        return { gaps: at.slice(1).map(([l], i) => l - at[i][1]), ends: [at[0][0] - row.left, row.right - at.at(-1)[1]] };
+        return { behind: getComputedStyle(document.querySelector(".buffer-tabs-list")).backgroundColor, gaps: at.slice(1).map(([l], i) => l - at[i][1]), ends: [at[0][0] - row.left, row.right - at.at(-1)[1]] };
       }));
     }
-    check(`the buffers' boxes touch, never overlap, and fill their row from end to end ${where}`, boxes.every((b) => [...b.gaps, ...b.ends].every((e) => Math.abs(e) <= 0.1)), JSON.stringify(boxes));
-    // Drive is with the global time warp, in the row the arrow opens, whole at the column's narrowest too, and in line with it
-    await pg.click("#lk-more");
+    check(`the buffers' boxes are 2px apart, with nothing behind them, and fill their row from end to end ${where}`, boxes.every((b) => b.behind === "rgba(0, 0, 0, 0)" && b.gaps.every((g) => Math.abs(g - 2) <= 0.1) && b.ends.every((e) => Math.abs(e) <= 0.1)), JSON.stringify(boxes));
+    // jam's row and its grid, on a phone's width and a wide one: RUN, SHOW and EXEC fill their box from top to foot (RUN
+    // stopped 3px short of it, 23 December 2026), and nothing is against the bar's edge or the status line
+    const jams = [];
+    for (const width of [393, 1100]) {
+      await pg.setViewportSize({ width, height: 760 });
+      for (let kind = 0; kind < 2; kind++) {
+        await pg.click(".jam-toggle");
+        jams.push(await pg.evaluate(() => { const r = (e) => e.getBoundingClientRect(), box = r(document.querySelector(".jam-modes")), foot = r(document.getElementById("editor-foot")), all = [...document.querySelectorAll("#buffer-tabs :is(.set-chip, .jam-modes, .jam-toggle, .buffer-tab)")].map(r); return { short: [...document.querySelectorAll(".jam-mode")].map((m) => [r(m).top - box.top, box.bottom - r(m).bottom]), over: Math.min(...all.map((b) => b.top)) - foot.top, under: r(document.getElementById("statusbar")).top - Math.max(...all.map((b) => b.bottom)) }; }));
+      }
+      await pg.click(".jam-toggle");   // jam off again
+    }
+    check(`jam's RUN, SHOW and EXEC fill their box, with room over and under the pads ${where}`, jams.every((j) => j.short.length === 3 && j.short.flat().every((d) => d >= 0 && d <= 1.1) && j.over >= 6 && j.under >= 4), JSON.stringify(jams));
+    // Drive is with the global time warp, in the row over the tempo's, whole at the column's narrowest too, and in line with it
     const beside = [];
     for (const width of [780, 1100]) {
       await pg.setViewportSize({ width, height: 760 });
       beside.push(await pg.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), row = r("#lk-warp-row"), volume = r(".lk-level-col"), all = ["#lk-warp-slider", "#lk-warp", "#lk-drive"].map(r); return { ends: all[2].right - volume.right, row: [row.left, row.right, row.height], at: all.map((a) => [a.left, a.right]), middles: all.map((a) => a.top + a.height / 2) }; }));
     }
     check(`Drive is beside the global time warp, whole and in line with it, and ends where the volume does ${where}`, beside.every((s) => Math.abs(s.ends) <= 0.5 && s.row[2] >= 40 && s.at.every(([l, r], i) => r > l + 20 && l >= (i ? s.at[i - 1][1] : s.row[0]) - 0.5) && s.at[2][1] <= s.row[1] + 0.5 && Math.max(...s.middles) - Math.min(...s.middles) <= 1), JSON.stringify(beside));
+    // a side column dragged very wide: the controls keep their size, at its right (Tap went right across it, 23 December 2026)
+    await pg.setViewportSize({ width: 2200, height: 760 });
+    const wide = await pg.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), bar = r("#link-section > .link-bar"), tap = r("#lk-tap"), volume = r(".lk-level-col"); return { bar: bar.width, tap: tap.width, volume: volume.width, left: tap.left - bar.left, right: bar.right - volume.right }; });
+    check(`in a wide side column the metronome's controls stay their size, at the right ${where}`, wide.bar > 500 && wide.tap <= 89 && wide.volume <= 161 && wide.right >= 0 && wide.right <= 13, JSON.stringify(wide));
+    await pg.setViewportSize({ width: 1100, height: 760 });
     // Drive fills its five slants by ratio, evenly under a drag: 40px of it is a quarter of the whole range
     const drive = await pg.locator("#lk-drive").boundingBox(), fills = [];
     await pg.focus("#lk-drive");
@@ -2774,12 +2800,11 @@ const cornerChecks = async (browser) => {
     for (let i = 1; i <= 4; i++) { await pg.mouse.move(drive.x + 30, drive.y + 13 - 40 * i); fills.push(await filled()); }
     await pg.mouse.up();
     check(`Drive fills its slants evenly as it is dragged ${where}`, [25, 50, 100, 200, 400].every((v, i) => Math.abs(fills[i][0] - v) <= 1 && Math.abs(fills[i][1] - i * 1.25) < 0.03), JSON.stringify(fills));
-    await pg.click("#lk-more");   // the row away again
-    // its tip is the toolbar's Δ's, word for word: the same button twice
+    // its tip is the toolbar's Δ's, word for word: they do the same
     const tip = async (id) => { await pg.mouse.move(400, 300); await pg.waitForFunction(() => !document.querySelector(".sp-tip.in"), null, { timeout: HANG }).catch(timedOut); await pg.hover(id); await pg.waitForFunction(() => !!document.querySelector(".sp-tip.in")?.textContent, null, { timeout: HANG }).catch(timedOut); return pg.evaluate(() => document.querySelector(".sp-tip.in")?.textContent ?? null); };
     const tips = [await tip("#btn-help"), await tip("#status-help")];
-    check(`the status bar's Δ has the same tip as the toolbar's ${where}`, !!tips[0] && tips[0] === tips[1], JSON.stringify(tips));
-    check(`the help panel's Δ opens a help pane ${where} after the preferences were open`, !!back.pane && !back.prefs, JSON.stringify(back));
+    check(`the status bar's chevron has the same tip as the toolbar's ${where}`, !!tips[0] && tips[0] === tips[1], JSON.stringify(tips));
+    check(`the help panel's chevron opens a help pane ${where} after the preferences were open`, !!back.pane && !back.prefs, JSON.stringify(back));
     // two quick clicks on a divider, clear of its buttons, put away what it divides off; one does nothing
     const bar = async (id, clickCount) => { const b = await pg.locator(id).boundingBox(); await pg.mouse.click(b.x + b.width / 2, b.width > b.height ? b.y + b.height / 2 : b.y + 60, { clickCount }); return pg.evaluate(() => ({ pane: document.body.dataset.drawer, side: !document.body.classList.contains("side-shut") })); };
     const [one, two, side] = [await bar("#drawer-divider", 1), await bar("#drawer-divider", 2), await bar("#panel-divider", 2)];
@@ -2837,7 +2862,14 @@ const bufferBarChecks = async (browser) => {
       const foot = document.getElementById("editor-foot"), under = parseFloat(getComputedStyle(foot).paddingBottom);   // the 2px past the editor's end, and the status line's height when the bar's surface goes on under it
       const top = foot.getBoundingClientRect().top, light = document.querySelector(".buffer-arm"), l = box(".buffer-arm");
       const hit = (y) => document.elementFromPoint(l.left + l.width / 2, y), metronome = box("#link-section > .link-bar");
-      return { bar: round(foot.getBoundingClientRect().height - under), site: round(box("#site-nav").height), metronome: metronome && [round(metronome.top - top), round(metronome.height)], under: round(box("#editor-mount").top),
+      // how each bar looks: the same at every width (ui/second-bar.css)
+      const looks = Object.fromEntries(["#site-nav", "#toolbar", "#editor-foot"].map((s) => { const e = document.querySelector(s), c = getComputedStyle(e), f = getComputedStyle(e, "::before"); return [s, [c.backgroundColor, c.borderTop, c.borderBottom, c.boxShadow, f.display, f.backgroundColor, f.backgroundImage.replace(/[\d.]+px/g, "its height"), f.backdropFilter || f.webkitBackdropFilter].join(" ")]; }));
+      // and what is in them, and at the window's foot: the same thing in the same colours and type, whatever the width
+      const frame = Object.fromEntries(["#site-nav .sn-stop", "#site-nav .ic-tab-home .logo-icon", "#site-nav .sn-brand", "#statusbar", "#status-help", "#status-engine", "#status-version", "#lk-tap", "#lk-bpm", "#lk-drive"].map((s) => { const e = document.querySelector(s); if (!e) return [s, null]; const c = getComputedStyle(e); return [s, [s.startsWith("#lk") || !!e.getClientRects().length, c.color, c.backgroundColor, c.fontFamily, c.fontSize, c.fontWeight, c.borderTopColor, c.clipPath].join(" ")]; }));
+      const sheet = document.getElementById("toolbar").getBoundingClientRect().top + parseFloat(getComputedStyle(document.getElementById("toolbar"), "::before").top);   // where the frost under both top bars begins
+      // the code really goes up there: nothing round it cuts it off below the bars (a phone's did, and its frost had nothing under it)
+      const cut = (() => { const names = []; for (let e = document.getElementById("editor-mount"); e && e !== document.body; e = e.parentElement) if (e.getBoundingClientRect().top > 0.5 && getComputedStyle(e).overflowY !== "visible") names.push(e.id); return names; })();
+      return { looks, frame, cut, sheet: round(sheet), bar: round(foot.getBoundingClientRect().height - under), site: round(box("#site-nav").height), metronome: metronome && [round(metronome.top - top), round(metronome.height)], under: round(box("#editor-mount").top),
         middles: { number: middle(".buffer-tab"), set: middle(".set-chip"), jam: middle(".jam-toggle"), tap: middle("#lk-tap"), tempo: middle("#lk-bpm"), volume: middle(".lk-level-col") },
         lights: l ? document.querySelectorAll(".buffer-arm").length : 0, clicks: l && { top: hit(top + 1.5) === light, middle: hit(l.top + l.height / 2) === light, number: hit(l.bottom + 13)?.classList.contains("buffer-tab") } };
     });
@@ -2857,7 +2889,9 @@ const bufferBarChecks = async (browser) => {
   check("the buffers' bar and the metronome's are one height, 40px on the web and 48 in a plugin with its sync lights, everything in them in line, and a light is clicked up to the top of the bar",
     [[web, 40], [plugin, 48]].every(([g, h]) => g.open.bar === h && g.open.metronome[0] === 0 && g.open.metronome[1] === h && inLine(g.open.middles) && g.open.middles.jam != null) && web.open.lights === 0 && clicked(plugin.open), JSON.stringify({ web: web.open, plugin: plugin.open }));
   check("on a narrow page the bar is as tall in a plugin as on the web, and a light is clicked up to its top", narrow.open.bar === 40 && narrowPlugin.open.bar === 40 && clicked(narrowPlugin.open), JSON.stringify({ narrow, narrowPlugin }));
-  check("the code goes up under the site's bar as well as the toolbar on a wide page", web.open.under === 0 && web.folded.under === 0, JSON.stringify([web.open.under, web.folded.under]));
+  check("the code goes up under the site's bar as well as the toolbar, whatever the width, and one sheet of frost is over it", [web.open, web.folded, narrow.open].every((g) => g.under === 0 && g.sheet === 0 && !g.cut.length), JSON.stringify([web.open, web.folded, narrow.open].map((g) => [g.under, g.sheet, g.cut])));
+  check("the bars look the same on a narrow page as on a wide one: their colour, frost and lines", JSON.stringify(narrow.open.looks) === JSON.stringify(web.open.looks), JSON.stringify({ wide: web.open.looks, narrow: narrow.open.looks }));
+  check("the stop, Home, the line at the window's foot and the tempo's controls look the same on a narrow page as on a wide one", JSON.stringify(narrow.open.frame) === JSON.stringify(web.open.frame), JSON.stringify({ wide: web.open.frame, narrow: narrow.open.frame }));
 };
 // A first visit's pointer to Help (main.js showHelpHint): shown with the editor, the Δ swelling out of itself, gone for
 // good once Help is opened.
@@ -2885,7 +2919,7 @@ const helpHintChecks = async (browser) => {
 };
 // Sonic Pi on a phone's screen, as a video of it shows it (Sam, 14 December 2026): the bar's Home is the app's icon, its
 // π and arcs centred on the tile (they sat 19 of its 310 units low at first) and in the colour the theme writes on the
-// accent (white was 1.36:1 on Phosphor's green), and the name is quiet at the left of the strip under the code.
+// accent (white was 1.36:1 on Phosphor's green), and the name is quiet at the right of the line at the window's foot.
 const brandChecks = async (browser) => {
   const ctx = await browser.newContext({ ...HTTPS, ...devices["iPhone 15"] });
   ctx.setDefaultTimeout(HANG);
@@ -2910,8 +2944,30 @@ const brandChecks = async (browser) => {
   });
   check("a phone's Home is Sonic Pi's icon, its π and arcs centred on the tile", !!mark && Math.abs(mark.off.x) < 1 && Math.abs(mark.off.y) < 1, JSON.stringify(mark?.off ?? null));
   check("…and drawn at 3:1 or more on it in every colour scheme", !!mark && mark.schemes > 0 && mark.low.length === 0, JSON.stringify(mark));
-  const name = await pg.evaluate(() => { const d = document.getElementById("drawer-divider"), s = getComputedStyle(d, "::before"), r = d.getBoundingClientRect(); return { content: s.content, version: d.dataset.version, right: parseFloat(s.right), chevron: document.getElementById("divider-grip").getBoundingClientRect().right, middle: r.left + r.width / 2, shown: r.height > 0 && !["none", "normal"].includes(s.content) && s.display !== "none" }; });
-  check("…and the strip under the code says Sonic Pi and its version at its right, its chevron at its left, as a wide page's status bar has them", name.shown && /^Sonic Pi \d/.test(name.version) && name.right < 40 && name.chevron > 0 && name.chevron < name.middle, JSON.stringify(name));
+  const name = await pg.evaluate(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(), bar = r("statusbar"), v = r("status-version"), c = r("status-help"); return { says: document.getElementById("status-version").textContent, right: innerWidth - v.right, foot: innerHeight - bar.bottom, chevron: [c.left, c.right], tall: bar.height }; });
+  check("…and the line at the foot of the window says Sonic Pi and its version at its right, its chevron at its left, as a wide page's does", /^Sonic Pi \d/.test(name.says) && name.right >= 0 && name.right < 40 && name.tall > 0 && Math.abs(name.foot) < 1 && name.chevron[0] >= 0 && name.chevron[0] < 40 && name.chevron[1] > name.chevron[0], JSON.stringify(name));
+  // the preferences below the code are full size by the divider's up chevron, or dragged to the top, and down again: at
+  // the most that could be dragged they had half the screen (Sam, 23 December 2026)
+  const prefs = () => pg.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), box = r("#prefs-pane"); return { tall: box.height, room: r("#statusbar").top - r("#toolbar").bottom, foot: r("#statusbar").top - box.bottom, full: document.body.classList.contains("panel-full"), open: document.body.classList.contains("prefs-open") }; });
+  const grab = async (y) => { const d = await pg.locator("#drawer-divider").boundingBox(); await pg.mouse.move(200, d.y + d.height / 2); await pg.mouse.down(); await pg.mouse.move(200, (d.y + y) / 2, { steps: 3 }); await pg.mouse.move(200, y, { steps: 3 }); await pg.mouse.up(); await settled(pg); };
+  await pg.tap("#btn-prefs"); await settled(pg);
+  const half = await prefs();
+  await pg.tap("#divider-full"); await settled(pg);
+  const whole = await prefs();
+  await pg.tap("#divider-grip"); await settled(pg);
+  const again = await prefs();
+  await grab(110);
+  const dragged = await prefs();
+  await pg.tap("#status-help"); await settled(pg);
+  await pg.tap("#btn-prefs"); await settled(pg);
+  const kept = await prefs();   // put away and opened again, as it was left
+  await grab(400);
+  const pulled = await prefs();
+  await pg.tap("#status-help"); await settled(pg);
+  const gone = await prefs();
+  const fills = (p) => p.full && p.open && p.room - p.tall < 24 && Math.abs(p.foot) < 2;
+  check("on a phone the preferences go full size and back, by the divider's chevrons and by dragging it to the top, open again at the size they were left, and are put away from the foot",
+    half.open && !half.full && fills(whole) && !again.full && again.open && Math.abs(again.tall - half.tall) < 2 && fills(dragged) && fills(kept) && !pulled.full && pulled.open && pulled.tall < dragged.tall - 100 && !gone.open, JSON.stringify({ half, whole, again, dragged, kept, pulled, gone }));
   await ctx.close();
 };
 // The main scope draws only while it can be seen and has something to show (scope.js start). It drew every frame,
@@ -6481,7 +6537,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await site.click('#site-nav .ic-tab[data-tab="support"]');
       await site.waitForFunction(() => location.pathname.endsWith("support.html"), null, { timeout: HANG }).catch(timedOut);
       const sup = await site.evaluate(() => ({ at: location.pathname.split("/").pop(), lit: document.querySelector('#site-nav [aria-current="page"]')?.dataset.tab, order: [...document.querySelectorAll("#site-nav .sn-brand, #site-nav .ic-tab, #site-nav .sn-code, #site-nav .sn-theme")].filter((e) => e.offsetParent).map((e) => (e.classList.contains("sn-code") ? "code-icon" : e.dataset.tab ?? (e.classList.contains("sn-brand") ? "brand" : "palette"))).join(" ") }));
-      check("the bar reads the wordmark (Home), Examples, Learn, Tutorial, Support, Plugin, Code, then the code icon and the palette; Support lit on its page", sup.at === "support.html" && sup.lit === "support" && sup.order === "brand examples learn tutorial support plugin code code-icon palette", JSON.stringify(sup));
+      check("the bar reads Sonic Pi's icon (Home), Examples, Learn, Tutorial, Support, Plugin, Code, then the code icon and the palette; Support lit on its page", sup.at === "support.html" && sup.lit === "support" && sup.order === "about examples learn tutorial support plugin code code-icon palette", JSON.stringify(sup));
       // the code icon: the editor too, the way in at every width
       await site.click("#site-nav .sn-code");
       await site.waitForFunction(() => location.pathname.endsWith("code.html"), null, { timeout: HANG }).catch(timedOut);
@@ -6956,10 +7012,10 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         if (!(await ph.evaluate(() => !!document.body.dataset.drawer))) await ph.click("#btn-help");
         await ph.waitForFunction(() => !!document.body.dataset.drawer, null, { timeout: HANG }).catch(timedOut);
         await settled(ph);
-        const shown = await ph.evaluate(() => document.getElementById("divider-grip").getBoundingClientRect().height > 0);
+        const shown = await ph.evaluate(() => document.getElementById("divider-full").getBoundingClientRect().height > 0);
         if (!shown) skip(name, "no divider shows on a phone");
         else {
-          await ph.tap("#divider-grip");
+          await ph.tap("#divider-full");
           await settled(ph);
           const lit = await ph.evaluate(() => {
             const probe = document.createElement("div");

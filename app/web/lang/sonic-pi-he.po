@@ -388,12 +388,6 @@ msgid "Volume"
 msgstr "עצמת שמע"
 
 #: app/src/index.html
-#: app/src/main.js
-#, fuzzy
-msgid "Global Time Warp"
-msgstr "משרעת זמן כללית"
-
-#: app/src/index.html
 #, fuzzy
 msgid "Slide to shift the phase of all triggered synths / FX and sent MIDI/OSC events. Negative values trigger everything earlier, positive values trigger things later. The unit is milliseconds."
 msgstr "יש להחליק כדי להסיט את המופע של כל הצלילים/האפקטים המופעלים ואירועי ה־MIDI/OSC הנשלחים. ערכים שליליים מפעילים הכול מוקדם יותר, ערכים חיוביים מאוחר יותר. היחידה היא אלפיות שנייה."
@@ -401,6 +395,11 @@ msgstr "יש להחליק כדי להסיט את המופע של כל הצליל
 #: app/src/index.html
 #, fuzzy
 msgid "Global time warp"
+msgstr "משרעת זמן כללית"
+
+#: app/src/index.html
+#, fuzzy
+msgid "Global Time Warp"
 msgstr "משרעת זמן כללית"
 
 #: app/src/index.html
@@ -420,12 +419,12 @@ msgid ""
 msgstr ""
 
 #: app/src/index.html
-#: app/src/main.js
 #, fuzzy
 msgid "Drive"
 msgstr "דחיפה"
 
 #: app/src/index.html
+#: app/src/main.js
 msgid "Make the help panel full size"
 msgstr ""
 
@@ -2379,6 +2378,14 @@ msgstr ""
 
 #: app/src/main.js
 msgid "Toggle the documentation by clicking this glyph."
+msgstr ""
+
+#: app/src/main.js
+msgid "Make the preferences full size"
+msgstr ""
+
+#: app/src/main.js
+msgid "Back to the code, with the preferences beside it"
 msgstr ""
 
 #: app/src/main.js

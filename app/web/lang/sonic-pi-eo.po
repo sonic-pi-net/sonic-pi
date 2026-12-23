@@ -404,16 +404,15 @@ msgid "Volume"
 msgstr ""
 
 #: app/src/index.html
-#: app/src/main.js
-msgid "Global Time Warp"
-msgstr ""
-
-#: app/src/index.html
 msgid "Slide to shift the phase of all triggered synths / FX and sent MIDI/OSC events. Negative values trigger everything earlier, positive values trigger things later. The unit is milliseconds."
 msgstr ""
 
 #: app/src/index.html
 msgid "Global time warp"
+msgstr ""
+
+#: app/src/index.html
+msgid "Global Time Warp"
 msgstr ""
 
 #: app/src/index.html
@@ -432,11 +431,11 @@ msgid ""
 msgstr ""
 
 #: app/src/index.html
-#: app/src/main.js
 msgid "Drive"
 msgstr ""
 
 #: app/src/index.html
+#: app/src/main.js
 msgid "Make the help panel full size"
 msgstr ""
 
@@ -2367,6 +2366,14 @@ msgstr ""
 
 #: app/src/main.js
 msgid "Toggle the documentation by clicking this glyph."
+msgstr ""
+
+#: app/src/main.js
+msgid "Make the preferences full size"
+msgstr ""
+
+#: app/src/main.js
+msgid "Back to the code, with the preferences beside it"
 msgstr ""
 
 #: app/src/main.js

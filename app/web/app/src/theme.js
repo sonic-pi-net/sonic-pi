@@ -364,9 +364,9 @@ function apply() {
   document.documentElement.style.colorScheme = luma601(bg) < 128 ? "dark" : "light";
   document.documentElement.dataset.scheme = state.scheme;
   document.documentElement.dataset.ground = document.documentElement.style.colorScheme;   // light or dark as it shows: a scheme inverted is the other
-  // the colour over the page at the top of a phone's screen, for a browser that reads theme-color: the bar's ground
-  // (style.css #site-nav). Safari 26 reads none, and takes it from the bar itself
-  const themeColor = painted.get("--WindowBackground");
+  // the colour over the page at the top of a phone's screen, for a browser that reads theme-color: the bars', as the page's
+  // own ground has it (ui/second-bar.css). Safari 26 reads none, and takes it from there
+  const themeColor = (typeof getComputedStyle === "function" ? plainColour(getComputedStyle(document.body).backgroundColor) : null) ?? painted.get("--WindowBackground");
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themeColor);
   updateDocCss(scheme.doc);
   // what was just applied, for the next page's head to put back before it paints (app/src/index.html)
@@ -415,4 +415,11 @@ function scopeCss(text, scope) {
     const scoped = sel.split(",").map((s) => (s.trim() === "body" || s.trim() === "html" ? scope : `${scope} ${s.trim()}`)).join(", ");
     return `${scoped} ${rule.slice(i)}}`;
   }).join("\n");
+}
+
+/** A colour as a style computes it, "color(srgb 0.97 0.97 0.97)" or "rgb(248, 248, 248)", as "#f8f8f8"; null for any other. */
+export function plainColour(css) {
+  const mixed = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)\)$/.exec(css), plain = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(css);
+  const parts = mixed ? mixed.slice(1).map((n) => Math.round(n * 255)) : plain?.slice(1).map(Number);
+  return parts ? `#${parts.map((n) => n.toString(16).padStart(2, "0")).join("")}` : null;
 }

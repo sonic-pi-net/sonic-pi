@@ -385,12 +385,6 @@ msgid "Volume"
 msgstr "ஒலியளவு"
 
 #: app/src/index.html
-#: app/src/main.js
-#, fuzzy
-msgid "Global Time Warp"
-msgstr "உலகளாவிய டைம் வார்ப்"
-
-#: app/src/index.html
 #, fuzzy
 msgid "Slide to shift the phase of all triggered synths / FX and sent MIDI/OSC events. Negative values trigger everything earlier, positive values trigger things later. The unit is milliseconds."
 msgstr "தூண்டப்படும் அனைத்து சின்த்ச் / எஃப்எக்ச் மற்றும் அனுப்பப்படும் மிடி/OSC நிகழ்வுகளின் கட்டத்தை நகர்த்த வழுக்கவும். எதிர்மறை மதிப்புகள் எல்லாவற்றையும் முன்னதாகவும், நேர்மறை மதிப்புகள் பின்னதாகவும் தூண்டும். அலகு மில்லி வினாடிகள்."
@@ -398,6 +392,11 @@ msgstr "தூண்டப்படும் அனைத்து சின்�
 #: app/src/index.html
 #, fuzzy
 msgid "Global time warp"
+msgstr "உலகளாவிய டைம் வார்ப்"
+
+#: app/src/index.html
+#, fuzzy
+msgid "Global Time Warp"
 msgstr "உலகளாவிய டைம் வார்ப்"
 
 #: app/src/index.html
@@ -417,12 +416,12 @@ msgid ""
 msgstr ""
 
 #: app/src/index.html
-#: app/src/main.js
 #, fuzzy
 msgid "Drive"
 msgstr "டிரைவ்"
 
 #: app/src/index.html
+#: app/src/main.js
 msgid "Make the help panel full size"
 msgstr ""
 
@@ -2374,6 +2373,14 @@ msgstr ""
 
 #: app/src/main.js
 msgid "Toggle the documentation by clicking this glyph."
+msgstr ""
+
+#: app/src/main.js
+msgid "Make the preferences full size"
+msgstr ""
+
+#: app/src/main.js
+msgid "Back to the code, with the preferences beside it"
 msgstr ""
 
 #: app/src/main.js

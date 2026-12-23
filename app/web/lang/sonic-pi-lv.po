@@ -387,12 +387,6 @@ msgid "Volume"
 msgstr "Skaļums"
 
 #: app/src/index.html
-#: app/src/main.js
-#, fuzzy
-msgid "Global Time Warp"
-msgstr "Globālā laika deformācija"
-
-#: app/src/index.html
 #, fuzzy
 msgid "Slide to shift the phase of all triggered synths / FX and sent MIDI/OSC events. Negative values trigger everything earlier, positive values trigger things later. The unit is milliseconds."
 msgstr "Bīdiet, lai nobīdītu visu iedarbināto sintezatoru / FX un nosūtīto MIDI/OSC notikumu fāzi. Negatīvas vērtības visu iedarbina agrāk, pozitīvas — vēlāk. Mērvienība ir milisekundes."
@@ -400,6 +394,11 @@ msgstr "Bīdiet, lai nobīdītu visu iedarbināto sintezatoru / FX un nosūtīto
 #: app/src/index.html
 #, fuzzy
 msgid "Global time warp"
+msgstr "Globālā laika deformācija"
+
+#: app/src/index.html
+#, fuzzy
+msgid "Global Time Warp"
 msgstr "Globālā laika deformācija"
 
 #: app/src/index.html
@@ -419,12 +418,12 @@ msgid ""
 msgstr ""
 
 #: app/src/index.html
-#: app/src/main.js
 #, fuzzy
 msgid "Drive"
 msgstr "Drive"
 
 #: app/src/index.html
+#: app/src/main.js
 msgid "Make the help panel full size"
 msgstr ""
 
@@ -2378,6 +2377,14 @@ msgstr ""
 
 #: app/src/main.js
 msgid "Toggle the documentation by clicking this glyph."
+msgstr ""
+
+#: app/src/main.js
+msgid "Make the preferences full size"
+msgstr ""
+
+#: app/src/main.js
+msgid "Back to the code, with the preferences beside it"
 msgstr ""
 
 #: app/src/main.js

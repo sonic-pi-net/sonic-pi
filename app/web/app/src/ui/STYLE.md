@@ -31,7 +31,8 @@ A panel's words are smaller than its bar's: what is inside a thing is quieter th
 
 - **A border is part of the size**, never added to it (`box-sizing: border-box`), and what is seen is what counts:
   a border too faint to see makes a control look smaller than its neighbours, so it has a clear one or none.
-  In High Contrast every control has a clear one.
+  In High Contrast every control has a clear one, but for the meter beside JAM, which is a picture and stands alone as
+  an icon does.
 - **A lit or hovered control covers what is behind it** to its edge: nothing of the row's own colour shows past it.
 - **What lights up is a control's size**, `--ctl-h` with its cuts, wherever it is: the help panel's lit icon as much as
   a lit buffer. The room around it that can be hit may be bigger.
@@ -41,14 +42,22 @@ A panel's words are smaller than its bar's: what is inside a thing is quieter th
 - **A height is a minimum** (`min-height`), so a control grows round bigger text and never cuts it off.
 - **The words and numbers on a bar's controls** are one font, `--ctl-font`: 13px, semibold, in capitals
   (`--ctl-track` between the letters). SET, the buffers, JAM, Tap, the tempo and the drive all take it.
-- **A bar is `.second-bar`** (`second-bar.css`): its height, frost and line. A new bar takes the class.
-  The site's bar and the bar under it are one sheet on a wide page, over the code and the site alike: what is under them scrolls up behind both.
+- **A bar is `.second-bar`**: its height, frost and line. A new bar takes the class.
+- **How a bar looks is said once**, in `second-bar.css`, for every width: its colour, frost and line, and how one joins
+  the next. Change it there and every bar changes. A phone's rules may move a bar or give it more room, never a look
+  of its own (`test/bars.test.mjs`).
+  The site's bar is solid at the top of the screen, where a phone's clock is over the same grey, and clears to the
+  frost of the bar under it. The two are one sheet, over the code and the site alike: what is under them scrolls up behind both.
   The status line under the buffers is on the same sheet of frost; over anything but the code it is the same surface,
   plain (`--bar-solid`).
   Less shows through it in a dark theme (`--bar-show`), so that dark and light are seen to change by the same amount.
 - **A divider, its buttons and the help panel's tabs** are that same plain surface: one grey for everything that
   frames the code. `--WindowBorder` is for 1px lines.
-- **On a phone** things look the same, with more room round them to press. The toolbar's buttons share the width.
+- **On a phone** things look the same, with more room round them to press. A phone may move a thing, size it or leave
+  it out, and never draw it another way. What does the same job is the same thing in the same place: Home is the icon,
+  the line at the foot of the window has the help panel's chevron at its left and the version at its right, and the
+  tempo, volume, time warp and Drive are two rows on three columns. The toolbar's buttons share the width. A
+  rule for a width (`@media`) is for size and place, not for colour, frost or lines.
 - **Browser zoom** scales all of it together. Under 760px wide, zoomed or not, the phone layout is used.
 
 ## Type, corners, colours

@@ -42,7 +42,7 @@ test("a height in pixels is found on a part, and a named size, nought and a heig
 
 const PARTS = [
   ".second-bar", "#toolbar", "#editor-foot", ".link-bar", ".pane-head",
-  ".buffer-tab", ".set-chip", ".jam-toggle", ".metro-toggle", ".sp-edit-btn", ".icon-btn", ".lk-more",
+  ".buffer-tab", ".set-chip", ".jam-toggle", ".metro-toggle", ".sp-edit-btn", ".icon-btn",
 ];
 
 test("the parts moved over to the style guide's sizes have no heights of their own", () => {

@@ -160,16 +160,14 @@
         <button type="button" id="lk-tap" class="lk-btn lk-square" data-tip-title="Tap tempo" title="Click repeatedly to the beat to set the BPM manually. Accuracy increases with every additional click." data-i18n>Tap</button>
         <input id="lk-bpm" class="lk-field lk-scrub" value="120 bpm" aria-label="Metronome tempo" data-tip-title="Tempo (BPM)" title="Current tempo in beats per minute. Edit, drag or scroll to modify. Double click to reset to 120." data-i18n>
         <!-- Volume, native's Output (Settings), the level after the main limiter, set on native's Level meter itself
-             (levels.js; a range input over it), at the strip's right end; Drive, the gain into the limiter, is in the row the arrow opens -->
+             (levels.js; a range input over it), at the strip's right end; Drive, the gain into the limiter, is in the row with the time warp -->
         <div class="lk-level-col">
           <canvas id="lk-levels" class="lk-levels" aria-hidden="true"></canvas>
           <input id="lk-volume" class="lk-slider lk-volume" type="range" min="0" max="1000" step="1" value="1000" aria-label="Volume" aria-valuetext="100%" data-tip-title="Volume" title="Slide to change Sonic Pi's output volume. This is applied after the main limiter, so it changes how loud the output is without altering the mix.&#10;&#10;The meter shows the output level of the left and right channels. It reaches into the accent colour when the main limiter is reducing the level." data-i18n>
         </div>
-        <button type="button" id="lk-more" class="lk-more" aria-expanded="false" aria-controls="lk-warp-row" aria-label="Global Time Warp" title="Global Time Warp" data-i18n><svg class="tb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg></button>
       </div>
-      <!-- the global time warp and Drive, set and then left, folded away until asked for (the arrow above), as native's
-           metronome folds its Link Audio streams. Drive is five slants that fill, with its number -->
-      <div id="lk-warp-row" hidden>
+      <!-- the global time warp and Drive, on the same three columns. Drive is five slants that fill, with its number -->
+      <div id="lk-warp-row">
         <div class="link-bar lk-warp-row">
           <input id="lk-warp-slider" class="lk-slider" type="range" min="-250" max="999" step="1" value="0" aria-label="Global time warp" data-tip-title="Global Time Warp" title="Slide to shift the phase of all triggered synths / FX and sent MIDI/OSC events. Negative values trigger everything earlier, positive values trigger things later. The unit is milliseconds." data-i18n>
           <input id="lk-warp" class="lk-field lk-ms lk-scrub" value="0 ms" aria-label="Global time warp in ms" data-tip-title="Global Time Warp" title="Adjust to shift the phase of all triggered synths / FX and sent MIDI/OSC events. Negative values trigger everything earlier, positive values trigger things later. Edit, drag or scroll to modify. Double click to reset to 0. The unit is milliseconds." data-i18n>
@@ -179,7 +177,7 @@
     </section>
     <section id="prefs-pane" aria-label="Preferences" data-i18n></section>
   </aside>
-  <div id="drawer-divider" data-version="Sonic Pi" title="Drag to resize" data-i18n>
+  <div id="drawer-divider" title="Drag to resize" data-i18n>
     <!-- the chevron: tap to hide what is below the divider, tap again to bring it back -->
     <!-- and beside it, up: the help panel full size, over the code's room; its down chevron then steps back -->
     <div id="divider-full" class="divider-grip divider-full" role="button" tabindex="0" title="Make the help panel full size" aria-label="Make the help panel full size" data-i18n><svg viewBox="0 0 16 16"><polyline points="3,10 8,5 13,10"/></svg></div>
@@ -214,8 +212,8 @@
 <!-- the code keyboard (keyboard.js), docked at the bottom while it is up -->
 <div id="input-dock" hidden><div id="code-keyboard"></div></div>
 <footer id="statusbar" aria-label="Status" data-i18n>
-  <!-- the help panel's switch again, the toolbar's Δ, lit while the panel is open (main.js) -->
-  <button id="status-help" type="button" aria-pressed="false" data-tip-title="Show Help" title="Toggle the visibility of the help pane" aria-label="Help" data-i18n></button>
+  <!-- the help panel's switch again, the chevron a phone has in the same corner: up to open it, down to put it away -->
+  <button id="status-help" type="button" aria-pressed="false" data-tip-title="Show Help" title="Toggle the visibility of the help pane" aria-label="Help" data-i18n><svg viewBox="0 0 16 16" aria-hidden="true"><polyline points="3,10 8,5 13,10"/></svg></button>
   <span id="status-engine" data-i18n>loading</span>
   <span id="status-jobs"></span>
   <span class="spacer"></span>

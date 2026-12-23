@@ -415,8 +415,8 @@ const map = { pages: pages.map((p) => ({ key: p.key, file: p.file, ...(p.tab ? {
 
 // the bar: the site's pages, then Code (the editor, code.html) — one row of tabs, lit alike (info.js lightTab)
 // each tab says where it goes on hover (tooltip.js; a screen reader hears it as the link's description)
-// Home is Sonic Pi's mark, as the app's icon draws it, at the row's start on a phone (the editor's code and the palette
-// at its end are icons too); a wide screen has the wordmark for it
+// Home is Sonic Pi's mark, as the app's icon draws it, at the row's start (the editor's code and the palette at its
+// end are icons too)
 const tab = (key, file, title, tip, current) => key === "about"
   ? `<a class="ic-tab ic-tab-home${key === current ? " active" : ""}" href="${file}" data-tab="${key}" title="${esc(`${title}: ${tip}`)}" aria-label="${esc(title)}"${key === current ? ' aria-current="page"' : ""}>${mark.icon}</a>`
   : `<a class="ic-tab${key === current ? " active" : ""}" href="${file}" data-tab="${key}" title="${esc(tip)}"${key === current ? ' aria-current="page"' : ""}>${title}</a>`;
