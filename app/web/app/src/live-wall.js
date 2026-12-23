@@ -70,7 +70,11 @@ function inked(words) {
 /** @param hero  the page's first part, with the words and the preview in it. It may not be on show yet. */
 export function mountLiveWall(hero) {
   const wall = hero.querySelector("#plugin .showcase"), sound = hero.querySelector("#plugin .showcase-sound"), words = hero.querySelector("#plugin header");
-  const opening = hero.querySelector("#plugin"), page = hero.closest("#info-body") ?? document.scrollingElement, slim = matchMedia("(max-width: 900px)");
+  const opening = hero.querySelector("#plugin"), slim = matchMedia("(max-width: 900px)");
+  // what scrolls: the page's column with its list beside it, in a wide window, and the whole page with the list folded
+  // (site.css .list-folded). It changes with the window, so it is asked for at every measure
+  const column = hero.closest(".ic-main"), whole = hero.closest("#info-body") ?? document.scrollingElement;
+  let page = whole;
   const canvas = document.createElement("canvas"), bloom = document.createElement("div");
   canvas.className = "lw-lamps";
   bloom.className = "lw-bloom";
@@ -85,13 +89,17 @@ export function mountLiveWall(hero) {
   // where it stands at first, and where it comes to rest, both from the hero's corner
   const measure = () => {
     if (!hero.clientWidth) return;   // another page is on show: measured when this one is
+    page = column && /auto|scroll/.test(getComputedStyle(column).overflowY) ? column : whole;
     wall.style.transform = "none";
     flat = still();
     opening.classList.toggle("lw-flat", flat);   // with Reduce animations the preview is in its own place from the start (site.css)
     if (flat) return rested();
     const h = hero.getBoundingClientRect(), b = wall.getBoundingClientRect(), t = words.getBoundingClientRect(), w = h.width;
     const x = b.left - h.left, y = b.top - h.top, foot = t.bottom - h.top;
-    rest = { x, y, w: b.width, h: b.height, from: page.scrollTop + b.top - page.getBoundingClientRect().top - page.clientHeight * 0.14 };
+    // home when its own place is near the top of the window, or sooner, in a tall window, when the whole of that place is
+    // on show: it stood there empty. Never in less than 320px of scrolling, so it is seen to go
+    const top = page.scrollTop + b.top - page.getBoundingClientRect().top, seen = top + b.height + 40 - page.clientHeight;
+    rest = { x, y, w: b.width, h: b.height, from: Math.min(top - page.clientHeight * 0.14, slim.matches ? Infinity : Math.max(320, seen)) };
     const left = Math.max(inked(words) - h.left + 24, w * 0.4);
     const right = w - Math.max(20, w * 0.022);   // the whole of it on show, with room round it
     const dpr = Math.min(devicePixelRatio || 1, 2), tall = Math.round(foot * 1.5);
@@ -142,8 +150,10 @@ export function mountLiveWall(hero) {
   }
   const soon = () => { queued ||= requestAnimationFrame(place); };
   measure();
-  page.addEventListener("scroll", soon, { passive: true });
-  new ResizeObserver(measure).observe(hero);
+  for (const el of new Set([column, whole])) el?.addEventListener("scroll", soon, { passive: true });
+  const sizes = new ResizeObserver(measure);
+  sizes.observe(hero);
+  for (const el of new Set([column, whole])) if (el) sizes.observe(el);   // the height on show says when it is home
   new MutationObserver(soon).observe(document.documentElement, { attributes: true, attributeFilter: ["data-ground", "style"] });
   new MutationObserver(() => { if (flat !== null && flat !== still()) measure(); }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 }

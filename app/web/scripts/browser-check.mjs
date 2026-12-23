@@ -416,7 +416,7 @@ const ENGINES = (process.env.CHECK_ENGINES ?? "chromium,webkit").split(",");
 const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
 // CHECK_ONLY=panes runs the panes' controls checks alone, CHECK_ONLY=docs the docs pane's (Insert dragged too),
 // CHECK_ONLY=cards the instrument cards', CHECK_ONLY=server the lost server's, CHECK_ONLY=reopen a plugin's window's
-// that reopens on a page of the site, CHECK_ONLY=corner the status bar's version, CHECK_ONLY=tempo a plugin's tempo
+// that reopens on a page of the site, CHECK_ONLY=corner the status bar's version, CHECK_ONLY=opening the plugin page's preview, CHECK_ONLY=tempo a plugin's tempo
 // field when its host says the tempo, CHECK_ONLY=share a plugin's Save and Share links, CHECK_ONLY=hint a first
 // visit's pointer to Help, CHECK_ONLY=brand Sonic Pi's icon and name on a phone, CHECK_ONLY=scope the main scope's
 // resting out of sight and in silence, CHECK_ONLY=record Record's run of the code, CHECK_ONLY=history the plugin's History page in About,
@@ -2607,6 +2607,33 @@ const flashLeftChecks = async (browser) => {
     gone.goneShapes >= 2 * ROUNDS + 1 && gone.goneBlocks >= 1 && gone.drawnNow === 0 && gone.left === 0, JSON.stringify(gone));
   await ctx.close();
 };
+const openingChecks = async (browser) => {
+  // The plugin page's opening picture is its preview (live-wall.js): turned beside the words, or on a phone on a
+  // building over them, and flat in its own place once scrolled to, its sound button in the row under it. With
+  // Reduce animations it is there from the start, with no room left over the words for a building. In a big window it is
+  // the page's column that scrolls, not the page: listening to the page alone, it never left the words (23 December 2026)
+  for (const [what, viewport, reducedMotion] of [["a wide window", { width: 1280, height: 900 }, "no-preference"], ["a big window", { width: 2320, height: 1580 }, "no-preference"], ["a phone", { width: 393, height: 659 }, "no-preference"], ["a phone with Reduce animations", { width: 393, height: 659 }, "reduce"]]) {
+    const open = await browser.newPage({ ...HTTPS, viewport, reducedMotion });
+    open.setDefaultTimeout(HANG);
+    await open.goto(BASE + "plugin.html");
+    const still = reducedMotion === "reduce", slim = viewport.width <= 900;
+    await open.waitForFunction((still) => (still ? document.querySelector("#plugin.lw-flat") : document.querySelector("#plugin .showcase.lw-away")), still, { timeout: HANG }).catch(timedOut);
+    if (slim && !still) await open.waitForFunction(() => document.querySelector(".lw-street")?.style.backgroundImage, null, { timeout: HANG }).catch(timedOut);
+    const look = () => open.evaluate(() => {
+      const at = (s) => document.querySelector(s).getBoundingClientRect(), wall = at("#plugin .showcase"), words = at("#plugin header h1"), row = at("#plugin .showcase-row"), sound = at("#plugin .showcase-sound"), street = document.querySelector(".lw-street");
+      return { turned: getComputedStyle(document.querySelector("#plugin .showcase")).transform !== "none", over: wall.bottom <= words.top + 1, beside: wall.left > words.left + 100 && wall.top < words.bottom, words: Math.round(words.top), building: !street.hidden,
+        inRow: sound.top >= row.top - 1 && sound.bottom <= row.bottom + 1 && Math.abs(sound.right - row.right) < 2, under: row.top >= wall.bottom - 1, wide: document.getElementById("info-body").scrollWidth <= innerWidth };
+    });
+    const first = await look();
+    await open.evaluate(() => { const row = document.querySelector("#plugin .showcase-row"); row.scrollIntoView({ block: "end", behavior: "instant" }); if (innerHeight > 1200) row.closest(".ic-main").scrollTop = 320; });
+    await open.waitForFunction(() => !document.querySelector("#plugin .showcase.lw-away"), null, { timeout: HANG }).catch(timedOut);
+    const then = await look();
+    check(`the plugin page on ${what} opens on its preview${still ? " in its own place" : slim ? " on a building over the words" : " turned beside the words"}, and scrolled to it is flat with its sound button in the row under it`,
+      (still ? !first.turned && !first.building && first.words < 250 : first.turned && (slim ? first.over && first.building : first.beside && !first.building)) && first.wide && !then.turned && then.inRow && then.under, JSON.stringify({ first, then }));
+    await open.close();
+  }
+
+};
 // The status bar's words, with the help panel shut: the Δ that opens and shuts the panel is in the bar, and what is
 // going on and the version are clear of it (in a plugin, the version of its resize grip too), with the side column there and hidden. They
 // overlapped in the plugin (11 December 2026). And the Δ brings back a help pane, whatever was open last: after
@@ -3047,6 +3074,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (ONLY === "cards") { await cardChecks(browser); continue; }
     if (ONLY === "server") { await lostServerChecks(browser); await partLoadedChecks(browser); continue; }
     if (ONLY === "reopen") { await reopenChecks(browser); continue; }
+    if (ONLY === "opening") { await openingChecks(browser); continue; }   // the plugin page's preview, beside its words and below them
     if (ONLY === "corner") { await cornerChecks(browser); continue; }
     if (ONLY === "tempo") { await hostTempoChecks(browser); continue; }
     if (ONLY === "share") { await pluginShareChecks(browser); continue; }
@@ -5881,29 +5909,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         await stale.close();
       }
 
-      // The plugin page's opening picture is its preview (live-wall.js): turned beside the words, or on a phone on a
-      // building over them, and flat in its own place once scrolled to, its sound button in the row under it. With
-      // Reduce animations it is there from the start, with no room left over the words for a building.
-      for (const [what, viewport, reducedMotion] of [["a wide window", { width: 1280, height: 900 }, "no-preference"], ["a phone", { width: 393, height: 659 }, "no-preference"], ["a phone with Reduce animations", { width: 393, height: 659 }, "reduce"]]) {
-        const open = await browser.newPage({ ...HTTPS, viewport, reducedMotion });
-        open.setDefaultTimeout(HANG);
-        await open.goto(BASE + "plugin.html");
-        const still = reducedMotion === "reduce", slim = viewport.width <= 900;
-        await open.waitForFunction((still) => (still ? document.querySelector("#plugin.lw-flat") : document.querySelector("#plugin .showcase.lw-away")), still, { timeout: HANG }).catch(timedOut);
-        if (slim && !still) await open.waitForFunction(() => document.querySelector(".lw-street")?.style.backgroundImage, null, { timeout: HANG }).catch(timedOut);
-        const look = () => open.evaluate(() => {
-          const at = (s) => document.querySelector(s).getBoundingClientRect(), wall = at("#plugin .showcase"), words = at("#plugin header h1"), row = at("#plugin .showcase-row"), sound = at("#plugin .showcase-sound"), street = document.querySelector(".lw-street");
-          return { turned: getComputedStyle(document.querySelector("#plugin .showcase")).transform !== "none", over: wall.bottom <= words.top + 1, beside: wall.left > words.left + 100 && wall.top < words.bottom, words: Math.round(words.top), building: !street.hidden,
-            inRow: sound.top >= row.top - 1 && sound.bottom <= row.bottom + 1 && Math.abs(sound.right - row.right) < 2, under: row.top >= wall.bottom - 1, wide: document.getElementById("info-body").scrollWidth <= innerWidth };
-        });
-        const first = await look();
-        await open.evaluate(() => document.querySelector("#plugin .showcase-row").scrollIntoView({ block: "end", behavior: "instant" }));
-        await open.waitForFunction(() => !document.querySelector("#plugin .showcase.lw-away"), null, { timeout: HANG }).catch(timedOut);
-        const then = await look();
-        check(`the plugin page on ${what} opens on its preview${still ? " in its own place" : slim ? " on a building over the words" : " turned beside the words"}, and scrolled to it is flat with its sound button in the row under it`,
-          (still ? !first.turned && !first.building && first.words < 250 : first.turned && (slim ? first.over && first.building : first.beside && !first.building)) && first.wide && !then.turned && then.inRow && then.under, JSON.stringify({ first, then }));
-        await open.close();
-      }
+      await openingChecks(browser);
 
       {
         // The plugin page's opening: the app itself in a frame, playing a piece to be looked at (showcase.js, site.js
