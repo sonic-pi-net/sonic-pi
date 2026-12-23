@@ -586,7 +586,7 @@ body.reduce-motion #buffer-tabs.host-playing .buffer-arm[aria-pressed="true"]::b
 .jam-mode:last-child { clip-path: polygon(0 0, calc(100% - var(--cut) + 2px) 0, 100% calc(var(--cut) - 2px), 100% 100%, 0 100%); }
 .jam-mode:focus-visible { outline: none; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .jam-mode.on { background: var(--HighlightedBackground); color: var(--accentContrastText); }
-/* jam on: drum pads — big, bordered, the active one filled, a flash on every hit */
+/* jam on: drum pads — big, bordered, the active one filled */
 #buffer-tabs.jam-on .buffer-tab { flex: none; width: 58px; padding: 26px 0; color: var(--HighlightedBackground); font: 700 var(--t-heading)/1 var(--code-font); }   /* square pads */
 #buffer-tabs.jam-on .buffer-tab.active { color: var(--accentContrastText); }
 /* a pad: two corners cut off, its 2px edge drawn across each cut as a background (the chips' way) */
@@ -614,11 +614,6 @@ body.reduce-motion #buffer-tabs.host-playing .buffer-arm[aria-pressed="true"]::b
 #buffer-tabs.jam-grid .buffer-tab { width: 72px; padding: 0; aspect-ratio: 1; font-size: var(--t-title); }
 #buffer-tabs.jam-grid .buffer-tab::before { width: 100%; }
 .jam-toggle .jam-grid-glyph { width: 12px; height: 12px; margin-left: 3px; vertical-align: -1px; fill: none; stroke: currentColor; stroke-width: 2.4; }
-@keyframes pad-flash { 0%, 100% { background-color: var(--HighlightedBackground); } 40% { background-color: var(--Foreground); } }
-@keyframes pad-flash-outline { 0%, 100% { background-color: transparent; } 40% { background-color: var(--HighlightedBackground); } }
-#buffer-tabs.jam-on .buffer-tab.active.tab-tapped::before { animation: pad-flash 0.28s ease-out; }
-#buffer-tabs.jam-on .buffer-tab.tab-tapped:not(.active)::before { animation: pad-flash-outline 0.2s ease-out; }
-@media (prefers-reduced-motion: reduce) { #buffer-tabs.jam-on .buffer-tab.tab-tapped::before { animation: none; } }
 @media (pointer: coarse) {
   .buffer-tab { flex-basis: 40px; }
   #buffer-tabs:not(.jam-on) .buffer-tab { min-height: calc(var(--ctl-h) + 14px); margin-block: -7px; }   /* a finger's worth to press, past the box, which stays as tall as SET and JAM */

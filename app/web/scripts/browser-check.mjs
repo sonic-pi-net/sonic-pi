@@ -2828,6 +2828,23 @@ const cornerChecks = async (browser) => {
       await pg.click(".jam-toggle");   // jam off again
     }
     check(`jam's RUN, SHOW and EXEC fill their box, with room over and under the pads ${where}`, jams.every((j) => j.short.length === 3 && j.short.flat().every((d) => d >= 0 && d <= 1.1) && j.over >= 6 && j.under >= 4), JSON.stringify(jams));
+    // A pad has no flash of its own: it shrinks as it is pressed and fills as it is picked. The flash it had went from the
+    // accent to white and back, and turning jam on set it off on every buffer picked before (Sam, 23 Dec 2026). An
+    // animation is there from the first style after the change, so what is running is read in the same task.
+    {
+      const running = (sel) => pg.evaluate((sel) => {
+        const b = document.querySelector(sel);
+        if (b.matches(".jam-toggle")) b.click(); else for (const type of ["pointerdown", "pointerup"]) b.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, isPrimary: true }));
+        const pads = [...document.querySelectorAll(".buffer-tab")];
+        return { on: document.querySelector("#buffer-tabs").classList.contains("jam-on"), picked: pads.findIndex((p) => p.classList.contains("active")), flashing: document.getAnimations().filter((a) => a.animationName && pads.includes(a.effect.target)).length };
+      }, sel);
+      const mode = await pg.evaluate(() => { const on = document.querySelector(".jam-mode.on").dataset.mode; document.querySelector('.jam-mode[data-mode="show"]').click(); return on; });   // a tap plays nothing
+      const seen = [];
+      for (const sel of ['.buffer-tab[data-idx="1"]', '.buffer-tab[data-idx="2"]', ".jam-toggle", '.buffer-tab[data-idx="1"]', '.buffer-tab[data-idx="1"]', '.buffer-tab[data-idx="0"]']) seen.push(await running(sel));
+      await pg.evaluate((mode) => { document.querySelector(`.jam-mode[data-mode="${mode}"]`).click(); for (let i = 0; i < 2; i++) document.querySelector(".jam-toggle").click(); }, mode);
+      check(`a buffer's pad fills as it is picked and never flashes, as jam is turned on or a pad is tapped ${where}`,
+        seen.map((s) => s.picked).join() === "1,2,2,1,1,0" && seen.map((s) => s.on).join() === "false,false,true,true,true,true" && seen.every((s) => s.flashing === 0), JSON.stringify(seen));
+    }
     // Drive is with the global time warp, in the row over the tempo's, whole at the column's narrowest too, and in line with it
     const beside = [];
     for (const width of [780, 1100]) {

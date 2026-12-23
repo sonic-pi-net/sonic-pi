@@ -71,10 +71,7 @@ export function createBufferTabs({ root, workspace, title, onPick, store, transp
       b.dataset.tipTitle = "";   // its number is no heading for "Code buffer N": the tip is the one line, as native's tab's
       // a pad: with jam on it fires as the finger lands (a drum pad's feel); otherwise on the lift, unless it was a drag
       let x0 = 0, y0 = 0, dragged = false, firedOnDown = false;
-      const fire = () => {
-        onPick(i);
-        b.classList.remove("tab-tapped"); void b.offsetWidth; b.classList.add("tab-tapped");   // the flash, restarted each time
-      };
+      const fire = () => onPick(i);
       b.addEventListener("pointerdown", (e) => { x0 = e.clientX; y0 = e.clientY; dragged = false; firedOnDown = jam.on; if (jam.on) { e.preventDefault(); fire(); } });
       b.addEventListener("pointermove", (e) => { if (Math.abs(e.clientX - x0) > 8 || Math.abs(e.clientY - y0) > 8) dragged = true; });
       b.addEventListener("pointerup", (e) => { if (firedOnDown) { firedOnDown = false; return; } if (dragged) return; e.preventDefault(); fire(); });
