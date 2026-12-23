@@ -2658,7 +2658,24 @@ const openingChecks = async (browser) => {
       buy.covered.length === 0 && (still || buy.steps > 2) && then.buyInRow === !(still || slim), JSON.stringify({ buy, inRow: then.buyInRow }));
     await open.close();
   }
-
+  // to a section from the list, on a phone too busy to say it is scrolling: one scroll takes it there. The section was
+  // put in its place while the scroll to it still ran, and the page jerked between the two (23 December 2026)
+  const phone = await browser.newContext({ ...HTTPS, viewport: { width: 393, height: 760 }, isMobile: true, hasTouch: true }), pl = await phone.newPage();
+  await pl.goto(BASE + "plugin.html"); await pl.waitForSelector("#plugin .showcase.lw-away", { timeout: HANG }).catch(timedOut); await settled(pl);
+  const jump = await pl.evaluate(async () => {
+    const to = document.getElementById("randomisation"), page = document.getElementById("info-body"), calls = [], own = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (o) { if (this === to) calls.push(o.behavior); return own.call(this, o); };
+    let busy = 0;
+    page.addEventListener("scroll", () => { if (busy++ < 3) { const end = performance.now() + 260; while (performance.now() < end); } });
+    document.querySelector('.ic-side a[href="#randomisation"]').click();
+    const aiming = () => page.dataset.aiming !== undefined, frame = () => new Promise(requestAnimationFrame);
+    while (aiming()) await frame();
+    Element.prototype.scrollIntoView = own;
+    return { calls, busy, top: to.getBoundingClientRect().top, bars: parseFloat(getComputedStyle(page).scrollPaddingTop) };
+  });
+  check("a section picked from the list on a phone is gone to in one scroll, however busy the page is, and lands clear of the bars",
+    jump.busy > 0 && jump.calls.length === 1 && jump.calls[0] === "smooth" && jump.top >= jump.bars && jump.top < jump.bars + 60, JSON.stringify(jump));
+  await phone.close();
 };
 // The status bar's words, with the help panel shut: the chevron that opens and shuts the panel is in the bar, and what is
 // going on and the version are clear of it (in a plugin, the version of its resize grip too), with the side column there and hidden. They

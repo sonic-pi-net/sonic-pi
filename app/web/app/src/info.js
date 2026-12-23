@@ -397,12 +397,10 @@ export function createInfo(card, hooks) {
     const aim = ++aiming;
     scroller.dataset.aiming = aim;
     return new Promise((done) => {
-      let tries = 0, quiet = 0, over = false;
+      let tries = 0, over = false, at = NaN, same = 0;
       const end = () => {
         if (over) return;
         over = true;
-        clearTimeout(quiet);
-        scroller.removeEventListener("scroll", settle);
         for (const type of INPUT) scroller.removeEventListener(type, end);
         document.removeEventListener("keydown", end);
         if (scroller.dataset.aiming === String(aim)) delete scroller.dataset.aiming;
@@ -411,15 +409,21 @@ export function createInfo(card, hooks) {
       const check = () => {
         if (over) return;
         if (aim !== aiming) return end();
-        const pad = parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0;
+        const pad = (parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0) + (parseFloat(getComputedStyle(to).scrollMarginTop) || 0);
         const off = to.getBoundingClientRect().top - scroller.getBoundingClientRect().top - pad;
         const bottom = scroller.scrollTop >= scroller.scrollHeight - scroller.clientHeight - 1;
         if (Math.abs(off) <= 3 || (off > 0 && bottom) || ++tries > 4) return end();
         to.scrollIntoView({ behavior: "instant", block: "start" });
         requestAnimationFrame(() => requestAnimationFrame(check));   // and again, once what just came into view has its height
       };
-      const settle = () => { clearTimeout(quiet); quiet = setTimeout(() => { scroller.removeEventListener("scroll", settle); check(); }, instant ? 30 : 160); };
-      scroller.addEventListener("scroll", settle, { passive: true });
+      // still: in the same place frame after frame. Not so long without a scroll event: a busy phone has none for longer
+      // than that in the middle of a scroll, and the section put in its place then fought the scroll still going to it
+      const settle = () => {
+        if (over) return;
+        same = scroller.scrollTop === at ? same + 1 : 0;
+        at = scroller.scrollTop;
+        if (same < (instant ? 2 : 10)) requestAnimationFrame(settle); else check();
+      };
       for (const type of INPUT) scroller.addEventListener(type, end, { passive: true });
       document.addEventListener("keydown", end);
       settle();
