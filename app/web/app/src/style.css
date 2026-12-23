@@ -410,12 +410,15 @@ body.zen #sidebar, body.zen #panel-divider { display: none; }
    a plugin, whose buffers have a sync light over each number */
 #main { --foot-h: var(--bar-h); }
 @media (min-width: 761px) { body.in-plugin #main { --foot-h: var(--bar-tall-h); } }
-/* With nothing between them, the code goes on down under the status line too, and the foot's frost with it: one sheet,
-   the status line's words on it (main.js says when, and by how much: --under-h). Beside it, the rest of the line has
-   the same surface, plain */
-body.under-status #editor-column { margin-bottom: calc(-1 * var(--under-h)); }
-body.under-status #main::after { content: ""; grid-area: 1 / 2 / 2 / -1; align-self: end; height: var(--under-h); margin-bottom: calc(-1 * var(--under-h)); background: var(--bar-surface); }
-body.under-status #statusbar { background: none; }
+/* The code goes on down behind what is under it, and the foot's frost with it: one sheet, with the status line on it, or
+   the divider over an open pane, and on a narrow page the metronome's strip (main.js says when, and by how much:
+   --under-h). Beside it, the rest of that line has the same surface, plain */
+:is(.under-status, .under-divider) #editor-stage { margin-bottom: calc(-1 * var(--under-h)); }
+:is(.under-status, .under-divider) #main::after { content: ""; grid-area: 1 / 2 / 2 / -1; align-self: end; height: var(--under-h); margin-bottom: calc(-1 * var(--under-h)); background: var(--bar-surface); }
+.under-status #statusbar, .under-divider #drawer-divider, :is(.under-status, .under-divider) #editor-column > #link-section { background: none; }
+:is(.under-status, .under-divider) #editor-column > #link-section { position: relative; z-index: 3; }   /* over the foot's sheet */
+:is(.under-status, .under-divider) #editor-column > #link-section #lk-warp-row { background: none; }
+:is(.under-status, .under-divider) #editor-column > #link-section .link-bar::before { display: none; }
 :host(#editor-mount) .cm-content { --sp-line-pad: calc(15em / 18); }   /* 15px on the editor's default 18px, and scaled with its code size, as the lit shapes are (flash-fade.js LINE_REF); a card's code has the same room (ui/card.css .qs-card-body) */
 :host(#editor-mount) .cm-line { padding-left: var(--sp-line-pad); }   /* room at the left for a lit shape's edge, which stands 11px off its code (flash-fade.js PAD_X): at CodeMirror's own 6px a line at the margin had its shape's left edge cut off */
 :host(#editor-mount) .cm-content { padding-top: calc(var(--editor-top-h, 0px) + 8px); padding-bottom: var(--editor-foot-h, 48px); }   /* the room under the code for the foot */
@@ -1736,7 +1739,7 @@ body.flat #site-nav, :host([data-page~="flat"]) :is(.cm-gutters, th) { position:
   align-items: center;
   padding: 3px 12px;
   touch-action: none; user-select: none; -webkit-user-select: none;   /* dragged up, it brings the help panel with it (main.js) */
-  background: var(--bar-solid);   /* the bars' own (ui/second-bar.css); over the code it has the foot's frost instead (body.under-status, above) */
+  background: var(--bar-solid);   /* the bars' own (ui/second-bar.css); over the code it has the foot's frost instead (.under-status, above) */
   color: var(--StatusBarText);
   font-size: var(--t-small);
   white-space: nowrap;
@@ -2960,7 +2963,7 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   /* a narrow phone (an SE's 320): the pads would be too thin to tap beside them, so the set and JAM take a line of
      their own over them, the set left, JAM right, the pads the whole width under */
   @media (max-width: 359px) {
-    #editor-foot { padding-top: 6px; padding-bottom: 8px; }
+    #editor-foot { padding-top: 6px; padding-bottom: calc(8px + var(--under-h, 0px)); }
     .buffer-tabs-row { flex-wrap: wrap; row-gap: 6px; }
     .buffer-tabs-row .set-chip { order: -3; margin-right: auto; }
     .buffer-tabs-row .jam-toggle { order: -2; margin-left: auto; }
@@ -2998,7 +3001,8 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
      threads, and the chevron hides it; so no pane titles or −/+/×, no pane labels. The status line is the wide page's, away while
      anything is typed */
   #drawer-head, body:is(.kbd-open, .keyboard-open) #statusbar { display: none; }
-  body.under-status #main::after { display: none; }   /* no side column here, for its surface to be under */
+  .under-divider .divider-grip:not(:focus-visible) { background: none; }   /* on the sheet, with no patch of its own */
+  :is(.under-status, .under-divider) #main::after { display: none; }   /* no side column here, for its surface to be under */
   /* the strip's panes keep their labels: empty, scope, log and cues still read as what they are */
   #sidebar .pane-head { padding: 5px 10px 2px; }
   /* the rail a touch smaller */

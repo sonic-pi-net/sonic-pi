@@ -3005,21 +3005,26 @@ window.addEventListener("resize", () => { if (infoOpen()) placeInfo(); });
 { const ro = new ResizeObserver(() => { if (infoOpen()) placeInfo(); }); ro.observe(siteNav); ro.observe($("site-strip")); }   // the bar grows a row on a phone once its tabs are in
 // The editor's foot floats over the code (style.css #editor-foot): the code is padded by the foot's
 // height, as it stands (focus mode's none), so its last line can always scroll clear of the buffers.
-// With no help pane and no error under
-// the code, it and the foot go on down under the status line, to the window's end (style.css body.under-status).
+// With no error under the code, the code and the foot go on down behind what is under them (style.css --under-h): the
+// status line, or the divider over an open pane; and on a narrow page the metronome's strip before either.
 {
   const foot = $("editor-foot"), column = $("editor-column"), line = $("statusbar");
   const fit = () => {
-    const floats = getComputedStyle(foot).position === "absolute", under = floats && !(column.contains($("link-section")) && $("link-section").offsetHeight) && !paneBelow() && !document.body.dataset.leaving && $("error-pane").hidden ? line.getBoundingClientRect().height : 0;
-    document.body.classList.toggle("under-status", under > 0);
+    const floats = getComputedStyle(foot).position === "absolute";
+    const pane = !!paneBelow(), next = pane ? $("drawer-divider") : line, metro = $("link-section");
+    const sheet = floats && !document.body.dataset.leaving && $("error-pane").hidden && !(pane && document.body.classList.contains("panel-full"));
+    const under = sheet ? next.getBoundingClientRect().height - (pane ? 2 : 0) + (column.contains(metro) ? metro.offsetHeight : 0) : 0;   // less the 2px the foot stands past the code's end, which would be over the pane
+    document.body.classList.toggle("under-status", under > 0 && !pane);
+    document.body.classList.toggle("under-divider", under > 0 && pane);
     $("main").style.setProperty("--under-h", `${under}px`);
     column.style.setProperty("--editor-foot-h", `${floats ? foot.offsetHeight : 0}px`);
   };
   const sizes = new ResizeObserver(fit);
   sizes.observe(foot);
   sizes.observe(line);
+  sizes.observe($("link-section"));
   new MutationObserver(fit).observe($("error-pane"), { attributes: true, attributeFilter: ["hidden"] });
-  new MutationObserver(fit).observe(document.body, { attributes: true, attributeFilter: ["class"] });   // focus mode and the keyboard hide it
+  new MutationObserver(fit).observe(document.body, { attributes: true, attributeFilter: ["class", "data-drawer", "data-leaving"] });   // focus mode and the keyboard hide it
   phoneMedia.addEventListener("change", fit);
   fit();
 }

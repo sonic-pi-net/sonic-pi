@@ -803,6 +803,18 @@ const layoutChecks = async (browser) => {
       check(`${where}${panel ? ", a panel open" : ""}: the buffers are in the frosted bar over the foot of the code, and the code's last line scrolls clear of it`,
         foot.position === "absolute" && foot.frost && foot.footH >= 40 && Math.abs(foot.footBottom - foot.codeBottom) <= 2.5 && foot.caretBottom !== null && foot.caretBottom <= foot.footTop + 0.5 && Math.abs(foot.pad - foot.footH) <= 1, JSON.stringify(foot));
     }
+    // under the buffers, the divider over an open pane is in their sheet of frost, and a narrow page's metronome strip
+    // with it: each a plain grey of its own, the code's colours in the frost stopped dead at it (Sam, 23 Dec 2026)
+    if (!await pg.evaluate(() => !!document.body.dataset.drawer)) { await tap(pg, "#btn-help"); await settled(pg); }
+    {
+      const sheet = () => pg.evaluate(() => {
+        const r = (id) => document.getElementById(id).getBoundingClientRect(), clear = (el) => getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)", metro = document.querySelector("#editor-column > #link-section"), shown = !!metro?.offsetHeight;
+        return { past: Math.round((r("editor-foot").bottom - r("drawer-divider").bottom) * 10) / 10, buffers: r("buffer-tabs").bottom <= (shown ? metro : document.getElementById("drawer-divider")).getBoundingClientRect().top + 2, clear: clear(document.getElementById("drawer-divider")) && (!shown || clear(metro)) };
+      });
+      const sheets = [await sheet()];
+      if (await pg.locator("#buffer-tabs .metro-toggle").isVisible()) { await tap(pg, "#buffer-tabs .metro-toggle"); await twoFrames(pg); sheets.push(await sheet()); await tap(pg, "#buffer-tabs .metro-toggle"); }
+      check(`${where}, a panel open: the buffers' frost goes on down behind the divider over it, and the metronome's strip where that is under the code`, sheets.every((s) => Math.abs(s.past) <= 0.5 && s.buffers && s.clear), JSON.stringify(sheets));
+    }
     // two taps on the status line put the panel away and bring it back, the pointer in one place throughout: once it was
     // open the line took no taps (Sam, 23 Dec 2026)
     {
@@ -829,7 +841,7 @@ const layoutChecks = async (browser) => {
       })();
       return { chip: rect(chip), cells, says: chip?.textContent.trim() ?? null, name: chip?.getAttribute("aria-label") ?? null, heading: document.querySelector("#link-section .pane-head span")?.textContent ?? null, pressed: chip?.getAttribute("aria-pressed") ?? null, field: document.getElementById("lk-bpm").value, strip: rect(document.getElementById("link-section")), bpm: rect(document.getElementById("lk-bpm")),
         rows: [["lk-tap", "lk-bpm", "lk-levels"], ["lk-warp-slider", "lk-warp", "lk-drive"]].map((row) => row.map((id) => rect(document.getElementById(id)))),
-        foot: rect(document.getElementById("editor-foot")), column: rect(document.getElementById("editor-column")), vw: innerWidth };
+        buffers: rect(document.getElementById("buffer-tabs")), column: rect(document.getElementById("editor-column")), vw: innerWidth };
     });
     const shut = await metro();
     if (shut.chip) await tap(pg, "#buffer-tabs .metro-toggle");
@@ -846,9 +858,9 @@ const layoutChecks = async (browser) => {
     const again = await metro();
     check(`${where}: a toggle in the buffers' row, named for the metronome, drive and volume, its face a level meter, shows them under the code and hides them again`,
       !!shut.chip && !shut.says && shut.cells === 8 && !!shut.name && shut.name === shut.heading && shut.pressed === "false" && !shut.strip && shut.chip.right <= shut.vw + 0.5
-        && !!open.strip && !!open.bpm && open.pressed === "true" && open.strip.top >= open.foot.bottom - 2.5 && open.strip.bottom <= open.column.bottom + 0.5 && open.strip.right <= open.vw + 0.5
+        && !!open.strip && !!open.bpm && open.pressed === "true" && open.strip.top >= open.buffers.bottom - 2.5 && open.strip.bottom <= open.column.bottom + 0.5 && open.strip.right <= open.vw + 0.5
         && set.field === "90 bpm" && !again.strip && again.pressed === "false",
-      JSON.stringify({ shut: { chip: !!shut.chip, cells: shut.cells, says: shut.says, name: shut.name, heading: shut.heading, strip: !!shut.strip }, open: { strip: open.strip, foot: open.foot?.bottom, pressed: open.pressed }, set: set.field, again: { strip: !!again.strip, pressed: again.pressed } }));
+      JSON.stringify({ shut: { chip: !!shut.chip, cells: shut.cells, says: shut.says, name: shut.name, heading: shut.heading, strip: !!shut.strip }, open: { strip: open.strip, buffers: open.buffers?.bottom, pressed: open.pressed }, set: set.field, again: { strip: !!again.strip, pressed: again.pressed } }));
     // a scope for the scope button: in the top bar's spare room when the bar is folded, a strip over the code's top edge,
     // under the toolbar, when it is not (the toolbar keeps no room for it: its buttons are in its middle); the button turns it off and on; it is there only while it has sound to show, its room kept
     for (const folded of [true, false]) {
