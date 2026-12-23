@@ -30,6 +30,7 @@
    .site-body .ic-main and its list in :where(), so every line weighs the same, and of two that take one thing the
    later wins: hence the order. */
 .site-body { font-family: var(--prose-font); font-size: var(--t-ui); line-height: 1.55; }
+.site-body .whole { white-space: nowrap; }   /* a word with a hyphen in it, kept on one line */
 .site-body .button { font-family: var(--prose-font); }   /* a <button> does not inherit its face */
 .site-body em, .site-body h1, .site-body h2, .site-body h3 { font-style: normal; }   /* the app does not italicise */
 :where(.site-body) :where(h1, h2, h3, h4, h5, h6) { font-size: inherit; font-weight: 700; }   /* the size of what it heads, not the browser's steps */
