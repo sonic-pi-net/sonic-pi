@@ -2069,9 +2069,9 @@ function paintGripTitles() {
 // The panel full size: the help pane over the whole of the code's room (the editor and the scope, log and cues
 // beside it), for reading the docs or the cards at length. Up makes it so; down steps back, to beside the code, and
 // from there (as before) away. On a phone what is opened again is the size it was left: the help panes until a reload,
-// which comes back to the code, and the preferences for good. On a wide screen it opens beside the code
+// which comes back to the code, and the preferences for good, full size until made smaller. On a wide screen it opens beside the code
 let panelFull = false;
-const leftFull = { pane: false, prefs: store.get("sp-prefs-full", false) };
+const leftFull = { pane: false, prefs: store.get("sp-prefs-full", true) };
 const comesBackFull = (what) => (what === "prefs" ? leftFull.prefs : isPane(what) && (phoneMedia.matches ? leftFull.pane : panelFull));
 /** The player's own choice of size (the divider's chevrons, a drag), which is kept; setPanelFull alone is not. */
 function choosePanelFull(on) {

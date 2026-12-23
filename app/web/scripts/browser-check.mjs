@@ -1859,6 +1859,7 @@ const prefsChecks = async (browser) => {
   for (const width of [1440, 1100, 390]) {
     const ctx = await browser.newContext({ ...HTTPS, viewport: { width, height: 900 }, reducedMotion: "reduce" }), pg = await ctx.newPage(), errors = [];
     ctx.setDefaultTimeout(HANG);
+    await ctx.addInitScript(() => localStorage.setItem("sp-prefs-full", "false"));   // on a phone beside the code, to see it change; full size, as they open there, is in brandChecks
     pg.on("pageerror", (e) => errors.push(e.message));
     const open = async () => { await pg.goto(BASE + "code.html"); await pg.waitForFunction(() => window.sonicPi?.keys, null, { timeout: HANG }).catch(timedOut); await pg.addStyleTag({ content: "#help-hint { display: none !important }" }); return openPrefs(pg); };   // the hint: a first visit's, over the pane (hintChecks)
     const shut = await open(), bad = [];
@@ -2968,6 +2969,8 @@ const brandChecks = async (browser) => {
   const prefs = () => pg.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), box = r("#prefs-pane"); return { tall: box.height, room: r("#statusbar").top - r("#toolbar").bottom, foot: r("#statusbar").top - box.bottom, full: document.body.classList.contains("panel-full"), open: document.body.classList.contains("prefs-open") }; });
   const grab = async (y) => { const d = await pg.locator("#drawer-divider").boundingBox(); await pg.mouse.move(200, d.y + d.height / 2); await pg.mouse.down(); await pg.mouse.move(200, (d.y + y) / 2, { steps: 3 }); await pg.mouse.move(200, y, { steps: 3 }); await pg.mouse.up(); await settled(pg); };
   await pg.tap("#btn-prefs"); await settled(pg);
+  const first = await prefs();   // full size, until made smaller
+  await pg.tap("#divider-grip"); await settled(pg);
   const half = await prefs();
   await pg.tap("#divider-full"); await settled(pg);
   const whole = await prefs();
@@ -2983,8 +2986,8 @@ const brandChecks = async (browser) => {
   await pg.tap("#status-help"); await settled(pg);
   const gone = await prefs();
   const fills = (p) => p.full && p.open && p.room - p.tall < 24 && Math.abs(p.foot) < 2;
-  check("on a phone the preferences go full size and back, by the divider's chevrons and by dragging it to the top, open again at the size they were left, and are put away from the foot",
-    half.open && !half.full && fills(whole) && !again.full && again.open && Math.abs(again.tall - half.tall) < 2 && fills(dragged) && fills(kept) && !pulled.full && pulled.open && pulled.tall < dragged.tall - 100 && !gone.open, JSON.stringify({ half, whole, again, dragged, kept, pulled, gone }));
+  check("on a phone the preferences open full size, go beside the code and back, by the divider's chevrons and by dragging it to the top, open again at the size they were left, and are put away from the foot",
+    fills(first) && half.open && !half.full && fills(whole) && !again.full && again.open && Math.abs(again.tall - half.tall) < 2 && fills(dragged) && fills(kept) && !pulled.full && pulled.open && pulled.tall < dragged.tall - 100 && !gone.open, JSON.stringify({ first, half, whole, again, dragged, kept, pulled, gone }));
   await ctx.close();
 };
 // The main scope draws only while it can be seen and has something to show (scope.js start). It drew every frame,
