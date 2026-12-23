@@ -1,5 +1,6 @@
 # Sonic Pi Plugin History
 
+- [v6.2.2](#v6.2.2), 23rd Dec, 2026
 - [v6.2.1](#v6.2.1), 22nd Dec, 2026
 - [v6.2.0](#v6.2.0), 21st Dec, 2026
 - [v6.1.2](#v6.1.2), 18th Dec, 2026
@@ -8,6 +9,17 @@
 - [v6.0.0](#v6.0.0), 14th Dec, 2026
 
 The full detail is in the git history.
+
+<a name="v6.2.2"></a>
+
+## Version 6.2.2
+
+23rd Dec, 2026
+
+### Improvements
+
+- Improved formatting of documentation.
+- Improved metrics layout.
 
 <a name="v6.2.1"></a>
 
