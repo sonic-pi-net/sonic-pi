@@ -871,12 +871,12 @@ const hooks = {
   draggedPaths: () => window.__sonicPiPlugin?.dragging ?? null,
   givesPaths: () => typeof window.__sonicPiPlugin?.droppedPaths === "function",
   playNote: (n, { synth, fx } = {}) => {
-    if (fx) return play(`${realTime}with_fx :${fx} do\n  synth :prophet, note: ${n}, release: 0.6, cutoff: 90\nend`);   // an FX's keys: a note through it
+    if (fx) return play(`${realTime}with_fx :${fx} do\n  synth :prophet, note: ${n}, release: 1.2, cutoff: 90\nend`);   // an FX's keys: a note through it
     const s = synth ?? caretSynth();
-    return play(`${realTime}${s ? `use_synth :${s}\n` : ""}play ${n}, release: 0.4`);
+    return play(`${realTime}${s ? `use_synth :${s}\n` : ""}play ${n}, release: 0.8`);
   },
-  playChord: (notes) => play(`${realTime}play [${notes.join(", ")}], release: 1`),
-  playScale: (notes) => play(`${realTime}[${notes.join(", ")}].each do |n|\n  play n, release: 0.2\n  sleep 0.15\nend`),
+  playChord: (notes) => play(`${realTime}play [${notes.join(", ")}], release: 2`),
+  playScale: (notes) => play(`${realTime}[${notes.join(", ")}].each do |n|\n  play n, release: 0.4\n  sleep 0.3\nend`),
   // resolved once the sample is in, for the button that plays it to stop saying it is loading (docs.js renderSamples)
   playSample: async (name) => { const job = await play(`${realTime}sample :${name}`); if (job != null) await session?.bridge?.sampleReady?.(name); return job; },
 };
