@@ -330,8 +330,8 @@ export function createCodeKeyboard({ editor, dock, mount, store }) {
     for (const c of new Set([content, editor.view.contentDOM])) { if (on) c.setAttribute("inputmode", "none"); else c.removeAttribute("inputmode"); }
     if (!on) {
       setOpen(false);
-      // the system keyboard comes up for an editor that is focused again
-      if (refocus && deepActive() === content) setTimeout(() => { content.blur(); content.focus(); }, 100);
+      // the system keyboard comes up for an editor that is focused again; not if something else has the focus by then (the docs' filter lost it to the code)
+      if (refocus && deepActive() === content) setTimeout(() => { if (virtual || deepActive() !== content) return; content.blur(); content.focus(); }, 100);
     }
   }
   applyMode(virtual, false);

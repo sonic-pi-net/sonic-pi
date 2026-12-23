@@ -2186,6 +2186,7 @@ const pageHeightChecks = async (browser) => {
   check("…and has the whole screen again once the code is typed with the app's own keyboard", back.short === 0 && back.strip && !back.typing, JSON.stringify(back));
   // what opens over the whole of a phone's screen goes by the same height: the docs' contents, and a card made full size
   await openPane(pg, "docs");
+  await pg.waitForFunction(() => !!document.querySelector("#docs-pane .ic-fold"), null, { timeout: HANG }).catch(timedOut);   // drawn once the docs are fetched
   await pg.evaluate(() => document.querySelector("#docs-pane .ic-fold").click());
   await pg.waitForFunction(() => !!document.querySelector("#docs-pane .ic-side.ic-sheet"), null, { timeout: HANG }).catch(timedOut);
   const list = await look();
