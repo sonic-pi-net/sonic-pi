@@ -2121,9 +2121,9 @@ const pageHeightChecks = async (browser) => {
   // the page told of its height again, as the browser tells it, and how far short of the screen's foot it then stops
   const look = () => pg.evaluate(() => {
     visualViewport.dispatchEvent(new Event("resize"));
-    const strip = document.getElementById("drawer-divider").getBoundingClientRect(), sheet = document.querySelector("#docs-pane .ic-side.ic-sheet"), max = document.querySelector(".qs-max-screen");
+    const strip = document.getElementById("statusbar").getBoundingClientRect(), sheet = document.querySelector("#docs-pane .ic-side.ic-sheet"), max = document.querySelector(".qs-max-screen");
     const short = (el) => (el ? Math.round(innerHeight - el.getBoundingClientRect().bottom) : null);
-    return { short: innerHeight - document.body.offsetHeight, strip: strip.height > 0, typing: document.body.classList.contains("keyboard-open"), sheet: short(sheet), card: short(max) };
+    return { short: innerHeight - document.body.offsetHeight, strip: strip.height > 0, typing: document.body.classList.contains("keyboard-open"), sheet: short(sheet), card: short(max), top: max && Math.round(max.getBoundingClientRect().top) };
   });
   const gone = await look();
   check("a phone's page, opened with a keyboard that has gone still counted: it fills the screen, the strip at its foot there", gone.short === 0 && gone.strip && !gone.typing, JSON.stringify(gone));
@@ -2147,7 +2147,7 @@ const pageHeightChecks = async (browser) => {
   await pg.evaluate(() => document.querySelector("#docs-pane .qs-card-maximize").click());
   await pg.waitForFunction(() => !!document.querySelector(".qs-max-screen"), null, { timeout: HANG }).catch(timedOut);
   const card = await look();
-  check("a phone's card made full size fills the screen with a gone keyboard still counted", card.card !== null && card.card >= 0 && card.card < 20, JSON.stringify(card));
+  check("a phone's card made full size fills the screen, from its top to its foot (a synth's stopped short of it, the toolbar dimmed above), with a gone keyboard still counted", card.top === 0 && card.card !== null && card.card >= 0 && card.card < 20, JSON.stringify(card));
   check("no uncaught errors from a phone's page told of a keyboard", errors.length === 0, errors.slice(0, 3).join(" | "));
   await ctx.close();
 };

@@ -3171,14 +3171,16 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
    its side saying so (its dials take a drag to turn: the gaps and the bar scroll it) */
 .pg-face.fullscreen > .pg-pad { scrollbar-width: thin; scrollbar-gutter: stable; }
 .pg-face.fullscreen > .pg-pad::-webkit-scrollbar { width: 6px; }
-/* a phone's: a sheet at the screen's foot, as tall as the synth needs and no taller than what shows (ui/card.css) — set
-   from the visual viewport (ui/card.js fillScreen), not the layout viewport's inset, which runs under Safari's floating
-   toolbar */
+/* a phone's: the whole of what shows, as every card made full size there is (ui/card.css), its bar at the screen's top.
+   (It was a sheet as tall as the synth, which left the toolbar and a slice of the code dimmed over it: Sam, 23 Dec 2026.)
+   What room is over goes to the keys, up to twice their height, and then to the code */
 @media (max-width: 760px) {
-  .qs-card.pg-card.qs-max.qs-max-screen { top: auto; bottom: var(--max-foot, 0px); height: auto; border: none; border-radius: var(--r-m) var(--r-m) 0 0; background: var(--PaneBackground); }
-  .qs-card.pg-card.qs-max.qs-max-screen > .qs-card-head { padding-top: 0; }
-  .qs-card.pg-card.qs-max.qs-max-screen::backdrop { background: rgb(0 0 0 / 0.55); }   /* the page behind the sheet, dimmed */
-  .pg-card.qs-max.qs-max-screen > .pg-face { flex: 0 1 auto; margin: 0; padding-block: 8px 6px; }   /* as tall as its content; the rack scrolls if that's taller than the screen. No margins, to leave the height for the dials */
+  .qs-card.pg-card.qs-max.qs-max-screen { border: none; background: var(--PaneBackground); }
+  .pg-card.qs-max.qs-max-screen > .pg-face { flex: 1 1 auto; margin: 0; padding-block: 8px 6px; }   /* the rack scrolls if it is taller than the screen. No margins, to leave the height for the dials */
+  .pg-card.qs-max.qs-max-screen > .pg-face:not(:has(> .pg-keys:not([hidden]))) { flex-grow: 0; }
+  .qs-card.pg-card.qs-max.qs-max-screen > .qs-card-body { flex: 1 0 auto; }
+  .pg-card.qs-max.qs-max-screen > .pg-face > .pg-keys:not([hidden]) { display: flex; flex: 1 0 78px; align-items: stretch; max-height: 160px; }
+  .pg-card.qs-max.qs-max-screen > .pg-face > .pg-keys .sp-piano { --key-h: 100% !important; }
 }
 html.qs-max-open .sn-stop { visibility: hidden; }   /* the nav's stop shows itself while anything sounds: not over the card */
 /* the quickstart pane's cards painted whatever the browser guesses of their place: content-visibility (card.css) skips

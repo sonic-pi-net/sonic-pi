@@ -847,7 +847,7 @@ export function createCard(o) {
   // bars have layers of their own that no z-index of the card's would be over. Escape, or the button again, puts it back.
   const small = matchMedia("(max-width: 760px)");
   const scaleOf = (e) => (e.offsetWidth ? e.getBoundingClientRect().width / e.offsetWidth : 1) || 1;   // a pane's or a page's zoom
-  const MAX_VARS = ["--max-x", "--max-y", "--max-w", "--max-h", "--max-foot"];
+  const MAX_VARS = ["--max-x", "--max-y", "--max-w", "--max-h"];
   let max = null;   // while maximised: { fit(), undo(), lifted }
   const paneOf = () => {
     for (let n = art.parentNode; n; n = n.parentNode ?? n.host) {
@@ -902,7 +902,6 @@ export function createCard(o) {
       const z = scaleOf(art), { top: y, height: h } = visiblePage();
       art.style.setProperty("--max-y", `${y / z}px`);
       art.style.setProperty("--max-h", `${h / z}px`);
-      art.style.setProperty("--max-foot", `${Math.max(0, window.innerHeight - y - h) / z}px`);
     };
     vv?.addEventListener("resize", fit);
     vv?.addEventListener("scroll", fit);
