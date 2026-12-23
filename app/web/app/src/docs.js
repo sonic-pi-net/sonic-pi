@@ -96,14 +96,15 @@ function ranged(o, opts) {
 // plays, so a knob turned is heard, and the FX switch takes the FX out of the way to hear the sound as it was.
 // `play` is the same sound at a note of the player's own: a key on the FX's piano plays what the card is already
 // putting through it, rather than some other synth. A sample has no note to play, so those fall back to a synth.
+// Beats at the 120 bpm code starts at: the break at four is two seconds, near its own speed.
 const FX_INPUTS = [
-  { key: "drums", label: tr("Drums"), code: "sample :loop_amen, beat_stretch: 2", sleep: 2 },
-  { key: "pluck", label: tr("Pluck"), code: "synth :pluck, note: :e4", sleep: 1, play: (n) => `synth :pluck, note: ${n}` },
-  { key: "pad", label: tr("Pad"), code: "synth :dsaw, note: :e2, sustain: 4", sleep: 4, play: (n) => `synth :dsaw, note: ${n}, sustain: 2` },
+  { key: "drums", label: tr("Drums"), code: "sample :loop_amen, beat_stretch: 4", sleep: 4 },
+  { key: "pluck", label: tr("Pluck"), code: "synth :pluck, note: :e4", sleep: 2, play: (n) => `synth :pluck, note: ${n}` },
+  { key: "pad", label: tr("Pad"), code: "synth :dsaw, note: :e2, sustain: 8", sleep: 8, play: (n) => `synth :dsaw, note: ${n}, sustain: 4` },
   // the FX that work on pitch want what native's autotuner asks for: one clean voice, and one a little out of tune —
   // four tenths of a semitone sharp, sour on its own, pulled into tune by the FX (its switch off and on is the two)
-  { key: "tone", label: tr("Sour tone"), code: "synth :saw, note: 60.4, sustain: 4", sleep: 4, kinds: ["pitch"], play: (n) => `synth :saw, note: ${n}, sustain: 2` },
-  { key: "voice", label: tr("Voice"), code: "sample :ambi_choir", sleep: 4 },
+  { key: "tone", label: tr("Sour tone"), code: "synth :saw, note: 60.4, sustain: 8", sleep: 8, kinds: ["pitch"], play: (n) => `synth :saw, note: ${n}, sustain: 4` },
+  { key: "voice", label: tr("Voice"), code: "sample :ambi_choir", sleep: 8 },
 ];
 const FX_KINDS = {
   space: ["reverb", "gverb", "echo", "ping_pong"],
@@ -677,7 +678,7 @@ export function createInstrument(p, isFx, hooks, deck, { fit = false, place = "d
       const opts = optsText(false), head = `with_fx :${p.key}${opts ? `, ${opts}` : ""} do`;
       if (note != null) {   // a key: that note through the FX, played by whatever the card is putting through it
         const src = FX_INPUTS.find((i) => i.key === input) ?? FX_INPUTS[0];
-        return `${head}\n  ${src.play?.(note) ?? `synth :prophet, note: ${note}, release: 2, cutoff: 80`}\nend`;
+        return `${head}\n  ${src.play?.(note) ?? `synth :prophet, note: ${note}, release: 4, cutoff: 80`}\nend`;
       }
       // the demo: the chosen sound looping, through the FX or (the switch off) on its own, so the two can be heard
       // against each other; run live, the FX's node is kept (Time State) so a dial turned while it plays steers it
