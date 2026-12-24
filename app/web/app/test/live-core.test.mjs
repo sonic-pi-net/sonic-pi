@@ -68,7 +68,7 @@ function unbundle(b) {
   return { time, msgs };
 }
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const turn = () => new Promise((r) => setImmediate(r));   // one turn of the event loop: everything already waiting on a promise has run
 
 const cores = [];
 test.afterEach(() => { for (const c of cores.splice(0)) c.stop(); });   // a failed test's loops stop too, or node waits on them
@@ -125,7 +125,7 @@ test("a run whose sounds wait on loads starts, all of it together, once they are
   const start = now();
   let started = false;
   const run = core.run(REREZZED).then(() => (started = true));
-  await sleep(20);
+  await turn();
   // every loop's first sounds asked for what they need, and nothing has gone
   for (const want of ["sonic-pi-fx_bitcrusher", "sonic-pi-dsaw"]) assert.ok(loader.asked.has(want), want);
   assert.ok([...loader.asked].filter((k) => k.startsWith("b")).length >= 2, "both samples asked for");
@@ -158,14 +158,14 @@ test("a run stopped while its first sounds wait on loads leaves nothing the engi
   // run makes the studio and everything under it, and all of it is in `sent`
   core.engineLost();
   core.run("use_synth :zawa\nplay 60\n");
-  await sleep(20);
+  await turn();
   assert.ok(loader.asked.has("sonic-pi-zawa"), "the run is waiting on its synthdef");
   assert.equal(sent.length, 0, "nothing has gone while it waits");
   core.stop();
   core.silence(0.25, now());
   loader.come();
   await core.run("use_synth :zawa\nplay 62\n");
-  await new Promise((r) => setImmediate(r));   // one turn of the event loop: the queue sends what the loads released
+  await turn();   // the queue sends what the loads released
   const made = new Set([0]);   // the root group is the engine's own
   const unknown = [];
   for (const s of sent) for (const m of s.msgs) {
@@ -200,7 +200,7 @@ test("nothing overtakes a sound held back for a load: a control goes after its s
   const beforeLoad = sent.flatMap((s) => s.msgs).filter((m) => m[0] === "/n_set" || (m[0] === "/s_new" && m[1] === "sonic-pi-dsaw"));
   assert.deepEqual(beforeLoad, [], "the controls wait behind the synth they control");
   loader.come();
-  await sleep(10);
+  await turn();
   const order = sent.flatMap((s) => s.msgs).filter((m) => m[0] === "/n_set" || (m[0] === "/s_new" && m[1] === "sonic-pi-dsaw")).map((m) => m[0]);
   assert.deepEqual(order.slice(0, 3), ["/s_new", "/n_set", "/n_set"]);
   core.stop();
@@ -219,7 +219,7 @@ test("a synth whose synthdef failed to load is still sent, before the control qu
   const about = () => sent.flatMap((s) => s.msgs).filter((m) => m[0] === "/n_set" || (m[0] === "/s_new" && m[1] === "sonic-pi-dsaw")).map((m) => m[0]);
   assert.deepEqual(about(), [], "both wait for the load to finish");
   loader.come(false);
-  await sleep(10);
+  await turn();
   assert.deepEqual(about(), ["/s_new", "/n_set"]);
   core.stop();
 });
@@ -228,7 +228,7 @@ test("a run whose first synth's synthdef failed to load starts, and sends that s
   const loader = slowLoader(new Set(["sonic-pi-beep", "sonic-pi-mixer", "sonic-pi-basic_mixer", "sonic-pi-fx_scope_out"]));
   const { core, sent, advance } = await session(loader);
   const run = core.run("synth :dsaw, note: 50, release: 0.1\nplay 60");
-  await sleep(20);
+  await turn();
   assert.equal(synths(sent).length, 0, "nothing is sent before the load has finished");
   advance(1);
   loader.come(false);

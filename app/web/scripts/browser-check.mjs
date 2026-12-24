@@ -48,12 +48,14 @@ const checkBefore = (at) => results.filter((r) => r.engine === engine && r.at <=
 // duration is what it looks at (Playwright's page.clock). The one timer kept is HANG, on a wait for something that must
 // happen: it only stops a run that is stuck, a wait that reaches it fails, and no verdict rests on it.
 const HANG = 60000;
+// A Flash fade so long that a line lit by hand is still lit when it is read, however slow the machine. An edit puts it out.
+const LONG_FADE = 600000;
 // What a page-wide watcher hears in ms: an ad blocker's (AdBlock's element hiding: a MutationObserver on the document,
 // then every hiding rule tried against the whole page a second after any change), which a page changing as a program
 // plays keeps scanning back to back, the page frozen through each. Each change by the nearest element with an id, and
 // its kind, counted: nothing, where the page is still (app/src/shadow.js says what may change, and where).
 // Call before stillness(). Two unrelated things mutate the DOM and would be counted: the tooltip of the button the
-// test just clicked (shown 500 ms after hover) and a status bar message being cleared by its timer. This moves the
+// test just clicked (shown 1500 ms after hover) and a status bar message being cleared by its timer. This moves the
 // mouse to an empty corner and waits until no tooltip is visible and no status message is pending.
 const calm = async (pg) => {
   await pg.mouse.move(5, 5);
@@ -62,7 +64,9 @@ const calm = async (pg) => {
 // The watch lasts until the playing program has sent SOUNDS more sounds to the engine (session.bridge.sent), not for
 // an amount of time: the same amount of playing is watched on a fast machine and a slow one. A page with no session
 // yet (a site page before its card plays) is watched from when it has one. A watch that reaches HANG says so among
-// what it heard, so it never passes as still.
+// what it heard, so it never passes as still. A scope's data-sound is not counted: it goes "off" by a timer, after two
+// seconds with no sound, which a slow machine can bring in the middle of a program. app/test/loopscope.test.mjs checks when
+// it changes, on a fake clock.
 const SOUNDS = 8;
 const stillness = async (pg) => {
   await calm(pg);
@@ -70,7 +74,7 @@ const stillness = async (pg) => {
 };
 const watchForChanges = (pg, sounds) => pg.evaluate(({ sounds, hang }) => new Promise((resolve) => {
   const by = {};
-  const mo = new MutationObserver((list) => { for (const m of list) { let e = m.target.nodeType === 1 ? m.target : m.target.parentElement; while (e && !e.id) e = e.parentElement; const t = m.target.nodeType === 1 ? m.target : m.target.parentElement; const what = t ? `<${t.localName}${t.className && typeof t.className === "string" ? "." + t.className.trim().split(/\s+/).join(".") : ""}>` : ""; const k = `${e ? "#" + e.id : "the page"} ${what} ${m.type}${m.attributeName ? ":" + m.attributeName : ""}`; by[k] = (by[k] ?? 0) + 1; } });
+  const mo = new MutationObserver((list) => { for (const m of list) { if (m.attributeName === "data-sound") continue; let e = m.target.nodeType === 1 ? m.target : m.target.parentElement; while (e && !e.id) e = e.parentElement; const t = m.target.nodeType === 1 ? m.target : m.target.parentElement; const what = t ? `<${t.localName}${t.className && typeof t.className === "string" ? "." + t.className.trim().split(/\s+/).join(".") : ""}>` : ""; const k = `${e ? "#" + e.id : "the page"} ${what} ${m.type}${m.attributeName ? ":" + m.attributeName : ""}`; by[k] = (by[k] ?? 0) + 1; } });
   mo.observe(document, { childList: true, attributes: true, subtree: true, characterData: true });
   const sent = () => window.sonicPi?.session?.bridge?.sent;
   let from = null, hung = false;
@@ -247,7 +251,8 @@ const flashQuiet = (pg) => pg.waitForFunction(() => {
 // the program has sent that many more sounds, for a watch that expects nothing to light (which has no moments to
 // count), and says whether any flash was queued meanwhile. Start it after flashQuiet(), so no other run's flashes are
 // still to come. A watch that reaches HANG says so in `hung`.
-const flashWatch = (pg, where, { moments = 3, sounds = 0 } = {}) => pg.evaluate(({ where, moments, sounds, hang }) => new Promise((resolve) => {
+// A moment read late, on a machine that stalled, may have faded by then: it is left out and the next one is read instead.
+const flashWatch = (pg, where, { moments = 3, sounds = 0 } = {}) => pg.evaluate(({ where, moments, sounds, hang, late }) => new Promise((resolve) => {
   const editor = where === "editor";
   const scope = () => editor ? document.querySelector("#editor-mount").shadowRoot
     : [...document.querySelectorAll("#quickstart-pane .qs-card:not(.qs-intro)")].find((c) => c.textContent.includes("live_loop"));
@@ -269,7 +274,7 @@ const flashWatch = (pg, where, { moments = 3, sounds = 0 } = {}) => pg.evaluate(
     return set === 3 ? r.getBoundingClientRect() : null;
   };
   const lit = [], washed = new Set(), holds = new Set();
-  let hugs = true, inked = true, count = 0, queued = false, done = false;
+  let hugs = true, inked = true, queued = false, done = false;
   const litText = () => [...(CSS.highlights?.get("sp-lit") ?? [])];
   // what is lit now: each shape's lines (the lines it is round, and a block's end, where its bottom is), each shape
   // checked against its lines' code
@@ -310,8 +315,8 @@ const flashWatch = (pg, where, { moments = 3, sounds = 0 } = {}) => pg.evaluate(
   const drawn = (then) => requestAnimationFrame(() => requestAnimationFrame(then));
   const moment = () => {
     if (done) return;
-    const k = ++count;
-    drawn(() => { if (done) return; lit.push(look()); if (!sounds && k >= moments) finish(false); });
+    const at = performance.now();
+    drawn(() => { if (done || (!sounds && performance.now() - at > late)) return; lit.push(look()); if (!sounds && lit.length >= moments) finish(false); });
   };
   let unhook;
   if (editor) {
@@ -341,7 +346,7 @@ const flashWatch = (pg, where, { moments = 3, sounds = 0 } = {}) => pg.evaluate(
     };
     requestAnimationFrame(step);
   }
-}), { where, moments, sounds, hang: HANG });
+}), { where, moments, sounds, hang: HANG, late: FLASH_FADE.ms / 4 });
 // lit as native's code flash: in every moment a loop's header, its sound and its end at once (lines 1, 2 and `end`)
 // and no other line, each round just its code and its code in its lit colours (so a symbol in the accent does not
 // vanish into the accent's wash); on a card each fade over `fade` ms, by its animation's own length. How long the editor's stay lit is the fake-clock check's (below, "how a flash lights and fades").
@@ -1007,10 +1012,11 @@ const layoutChecks = async (browser) => {
     // The scopes fade out a moment after there is no sound to show, and are back as soon as there is: the main scope
     // and each live loop's. A loop that runs and makes no sound is no sound.
     {
-      const scopes = () => pg.evaluate(() => {
+      const lookAtScopes = () => {
         const look = (c) => { if (!c) return null; for (const a of c.getAnimations()) a.finish(); return { sound: c.dataset.sound ?? null, opacity: +getComputedStyle(c).opacity }; };
         return { main: look(document.getElementById("scope-canvas")), loop: look(window.sonicPi.editor.view.root.querySelector(".sp-loop-scope")) };
-      });
+      };
+      const scopes = () => pg.evaluate(lookAtScopes);
       const run = async (code) => { await pg.evaluate((code) => window.sonicPi.editor.setCode(code), code); await tap(pg, "#btn-run"); };
       const hasLoopScope = () => pg.waitForFunction(() => !!window.sonicPi.editor.view.root.querySelector(".sp-loop-scope"), null, { timeout: HANG }).catch(timedOut);
       await run("live_loop :quiet do\n  sleep 1\nend");
@@ -1050,10 +1056,11 @@ const layoutChecks = async (browser) => {
       const reduced = [await reduce(), await reduce()];
       check("Reduce animations stills the main scope and puts away the live loops' scopes and the bar's, and they are back without it",
         JSON.stringify(reduced) === JSON.stringify([{ on: true, loops: 0, bar: "hidden", paused: true }, { on: false, loops: 1, bar: "visible", paused: false }]), JSON.stringify(reduced));
-      // the scopes say "on" in the first frame they have sound to show (loopscope.js sayHeard)
+      // the scopes say "on" in the first frame they have sound to show (loopscope.js sayHeard), and are read in that same
+      // look: read after it, a machine that stalled for SILENT_HOLD_MS could have them "off" again
       await run("live_loop :quiet do\n  play 60, release: 3\n  sleep 1\nend");
-      await pg.waitForFunction(() => document.getElementById("scope-canvas")?.dataset.sound === "on" && window.sonicPi.editor.view.root.querySelector(".sp-loop-scope")?.dataset.sound === "on", null, { timeout: HANG }).catch(timedOut);
-      const playing = await scopes();
+      const playing = await pg.waitForFunction(`(() => { const s = (${lookAtScopes})(); return s.main?.sound === "on" && s.loop?.sound === "on" && s; })()`, null, { timeout: HANG })
+        .then((h) => h.jsonValue(), (e) => { timedOut(e); return scopes(); });
       // A live loop that plays the same each time round keeps one block in the log, which counts the times round
       // (main.js putBlock): its header says ×3 by the third, and no other block of the loop's says the same
       const quietHeads = () => [...document.getElementById("log").shadowRoot.querySelectorAll(".log-head")].filter((h) => h.textContent.includes("thread: :live_loop_quiet")).map((h) => h.textContent);
@@ -4070,7 +4077,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // piece flashing 60 lines a second was at 5 fps after two minutes, its buttons answering late). So the page's
     // highlights hold as many Ranges after the 4000 flashes as before. What 300 changes to the page cost before and
     // after is measured too, and only said: a time is not the same on every machine, and decides nothing here.
-    const flashCost = await page.evaluate(() => new Promise((resolve) => {
+    const flashCost = await page.evaluate(({ long, usual }) => new Promise((resolve) => {
       const ed = window.sonicPi.editor, scratch = document.body.appendChild(document.createElement("div"));
       scratch.hidden = true;
       const mutate = () => {   // 300 changes elsewhere in the page: a line in, the oldest out, as the log's pane does
@@ -4082,6 +4089,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       const ranges = () => [...(globalThis.CSS?.highlights?.values() ?? [])].reduce((n, h) => n + [...h].filter((r) => r instanceof Range).length, 0);
       const before = mutate(), rangesBefore = ranges();
       const lines = ed.getCode().split("\n").length;
+      ed.setFlashFade(long);
       for (let i = 0; i < 4000; i++) ed.flashLine(1 + (i % lines));
       // read once the washes are drawn: CodeMirror lays its layers on the frame after an update
       requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -4089,9 +4097,12 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         const lit = new Set(washes.map((w) => w.dataset.line)).size, fades = washes.map((w) => w.getAnimations().length);
         const after = mutate();
         scratch.remove();
-        resolve({ washes: washes.length, lit, fades: [...new Set(fades)], ranges: [rangesBefore, ranges()], ms: [Math.round(before * 10) / 10, Math.round(after * 10) / 10] });
+        const cost = { washes: washes.length, lit, fades: [...new Set(fades)], ranges: [rangesBefore, ranges()], ms: [Math.round(before * 10) / 10, Math.round(after * 10) / 10] };
+        ed.setFlashFade(usual);
+        ed.setCode(ed.getCode());   // an edit puts the lines out
+        resolve(cost);
       }));
-    }));
+    }), { long: LONG_FADE, usual: FLASH_FADE.ms });
     await flashQuiet(page);   // the lines out again before the next check
     check("flashed 4000 times, the editor keeps one wash a lit line, each with one fade, and holds no more Ranges than before",
       flashCost.washes > 0 && flashCost.washes === flashCost.lit && String(flashCost.fades) === "1" && flashCost.ranges[1] === flashCost.ranges[0],
@@ -4175,7 +4186,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // the line's own text, at 4.5:1 or better against the ground its shape draws there: the shape's fill (Clockwork's
     // faint, Flash's the wash itself) over the editor's background, read from the shape. The caret is on a line not
     // lit, so no line's band lies over the shapes. The lines are lit by hand, as a sound lights them (editor.flashLines,
-    // drawn on the next frame: read two frames on, well inside Flash fade), and as Run does (editor.flash), so nothing
+    // drawn on the next frame: read two frames on, with a Flash fade that outlasts the read), and as Run does (editor.flash), so nothing
     // sounds; Run's letters are read with their animation held at its start (style.css sp-ink), where they are on Run's
     // shape. Run's are read in a pass of their own, after the sounds' and blocks': its letters' rule stays on the editor
     // for as long as its flash (editor.js flash), and a line drawn again meanwhile starts its animation again, so a lit
@@ -4183,8 +4194,9 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     let litReads = null;
     const styleButton = (label) => onSound.locator(".pref-row", { hasText: "Style" }).locator("button", { hasText: label });
     // each scheme's reads: a sound's and a block's lit lines ("lit"), or Run's ("run")
-    const readLit = (what) => page.evaluate(async (what) => {
+    const readLit = (what) => page.evaluate(async ({ what, long, usual }) => {
       const { editor, theme } = window.sonicPi, was = theme.settings(), view = editor.view;
+      editor.setFlashFade(long);
       const root = document.querySelector("#editor-mount").shadowRoot, cm = root.querySelector(".cm-editor");
       const rgb = (c) => { const [r, g, b, a = 1] = c.match(/[\d.]+/g).map(Number); return { r, g, b, a }; };
       const over = (top, under) => ({ r: top.r * top.a + under.r * (1 - top.a), g: top.g * top.a + under.g * (1 - top.a), b: top.b * top.a + under.b * (1 - top.a) });
@@ -4230,9 +4242,10 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         }
         editor.setCode(editor.getCode());   // an edit puts the lines out, for the next scheme's to be its own
       }
+      editor.setFlashFade(usual);
       theme.set(was);
       return out;
-    }, what);
+    }, { what, long: LONG_FADE, usual: FLASH_FADE.ms });
     if (hasFlashPrefs && (await styleButton("Flash").count()) === 1) {
       const styleWas = (await styleButton("Flash").getAttribute("aria-pressed")) === "true" ? "Flash" : "Cogs";
       await setCode("live_loop :drive do\n  sample :bd_haus, amp: 3, cutoff: 100\n  sleep 0.5\nend");
@@ -4266,15 +4279,15 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await setCode("live_loop :fade do\n  play 60\n  sleep 1\nend");
       const setFade = (v) => fadeSlider.evaluate((i, v) => { i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); }, v);
       await setFade(500);   // not the default, so the fade's length is the slider's doing
-      fade = await page.evaluate(() => new Promise((resolve) => {
-        const ed = window.sonicPi.editor, dom = ed.view.dom;
-        ed.flashLine(2);
-        // read once the editor has drawn the flash: its update comes in a task of its own (lit-lines.js), and asks
-        // CodeMirror for the frame that lays the wash
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          const el = dom.querySelector('.sp-flash-washes > .sp-flash-wash[data-line="2"]');
-          if (!el) return resolve({ drawn: false });
-          const as = el.getAnimations();
+      fade = await page.evaluate((hang) => new Promise((resolve) => {
+        const ed = window.sonicPi.editor, dom = ed.view.dom, guard = setTimeout(() => resolve({ drawn: false }), hang);
+        // read on the first frame the wash is there with its fade: the editor's update comes in a task of its own
+        // (lit-lines.js), and asks CodeMirror for the frame that lays the wash. Flashed again each frame until then, so a
+        // stall longer than the fade means another go and not a wash already gone
+        const read = () => {
+          const el = dom.querySelector('.sp-flash-washes > .sp-flash-wash[data-line="2"]'), as = el?.getAnimations() ?? [];
+          if (!as.length) { ed.flashLine(2); return requestAnimationFrame(read); }
+          clearTimeout(guard);
           const fades = as.map((a) => ({ of: [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((p) => !["offset", "computedOffset", "easing", "composite"].includes(p)).join(), ms: a.effect.getTiming().duration }));
           if (as.length !== 1) return resolve({ fades });
           // in hundredths of full: at its start, where it is brightest (its keyframe at full), and at points from there
@@ -4285,13 +4298,15 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           const steps = peak == null ? null : [0, peak, (2 * peak + 1) / 3, (peak + 2) / 3, 0.99].map(at);
           a.finish();
           resolve({ fades, peak, steps });
-        }));
-      }));
+        };
+        read();
+      }), HANG);
       // each lit shape's edge in the colour of what lit its line (style.css svg.sp-flash-wash[data-by]), against the
       // theme's colour: four lines lit at once by four kinds of thing, a shape each (litShapes joins only lines lit by
       // the same kind, and the do's end here is lit by another)
-      edges = await page.evaluate(() => new Promise((resolve) => {
+      edges = await page.evaluate((long) => new Promise((resolve) => {
         const ed = window.sonicPi.editor, view = ed.view;
+        ed.setFlashFade(long);
         ed.flashLines(new Map([[1, "block"], [2, "sound"], [3, "midi"], [4, "control"]]));
         requestAnimationFrame(() => requestAnimationFrame(() => {
           const drawn = [1, 2, 3, 4].map((n) => { const e = view.dom.querySelector(`.sp-flash-washes > .sp-flash-wash[data-line="${n}"] .sp-flash-body`); return e && getComputedStyle(e).stroke; });
@@ -4299,9 +4314,10 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
           const theme = (name) => { probe.style.backgroundColor = `var(${name})`; return getComputedStyle(probe).backgroundColor; };
           const want = ["--KeywordForeground", "--HighlightedBackground", "--NumberForeground", "--HighlightedBackground"].map(theme);
           probe.remove();
+          ed.setCode(ed.getCode());   // an edit puts the lines out
           resolve({ drawn, want });
         }));
-      }));
+      }), LONG_FADE);
       await setFade(FLASH_FADE.ms);   // back to the default
       // A line's flash follows its line through the edits made since the run (editor.js ranCode, flashLines): a line
       // put in above the loop moves its header, sound and end down one, and with its sound's line taken out, that
