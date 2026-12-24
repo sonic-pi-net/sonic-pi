@@ -5,14 +5,16 @@
    on a bar given a look of its own. */
 
 /* --bar-show is how much of what is under a bar shows through its frost. Less in a dark theme: white blurred over
-   black is seen to lighten it nearly twice as far as black darkens white, for the same share of it. --bar-raised is
-   62% over what does not show through, so over the bare page a bar is --bar-solid's grey in both */
-:root { --bar-show: 23%; --bar-raised: 80.5%; }
-:root[data-ground="light"] { --bar-show: 38%; --bar-raised: 100%; }
+   black is seen to lighten it nearly twice as far as black darkens white, for the same share of it. --bar-grey is
+   how far a bar is from the page's ground to --raisedSurface, less in a dark theme too, where the bars' grey stands out
+   more against the code; --bar-raised is it over what does not show through, so over the bare page a bar is
+   --bar-solid's grey in both */
+:root { --bar-show: 23%; --bar-grey: 41%; --bar-raised: 53%; }
+:root[data-ground="light"] { --bar-show: 38%; --bar-grey: 62%; --bar-raised: 100%; }
 :root, .site-body {
   --bar-line: 1px solid var(--WindowBorder);   /* the rule along its edge */
   --bar-surface: color-mix(in srgb, color-mix(in srgb, var(--raisedSurface) var(--bar-raised), var(--Background)), transparent var(--bar-show));   /* over what scrolls under it */
-  --bar-solid: color-mix(in srgb, var(--raisedSurface) 62%, var(--Background));   /* the same with nothing under it: the status line, the dividers, the help panel's tabs */
+  --bar-solid: color-mix(in srgb, var(--raisedSurface) var(--bar-grey), var(--Background));   /* the same with nothing under it: the status line, the dividers, the help panel's tabs */
 }
 /* The page's own ground, under the app's (style.css body::before) and never seen in it: Safari on a phone colours the
    screen round the page with it, behind the clock above the bars and behind its own buttons below them. A page can have
