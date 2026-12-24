@@ -175,6 +175,11 @@ static bool isOptKey(const QString& w)
 
 QStringList resolveFnOpts(const QStringList& context, const FnOptsTable& table)
 {
+    return table.value(resolveOptsFn(context, table));
+}
+
+QString resolveOptsFn(const QStringList& context, const FnOptsTable& table)
+{
     if (context.isEmpty()) return {};
     QStringList words;
     for (int i = 0; i < context.length() - 1; ++i)
@@ -186,7 +191,7 @@ QStringList resolveFnOpts(const QStringList& context, const FnOptsTable& table)
         if (it != table.constEnd())
             // Found at the last position = the caret is on the function's first
             // argument (its name slot), not in opt territory yet.
-            return i < words.length() - 1 ? it.value() : QStringList();
+            return i < words.length() - 1 ? words[i] : QString();
     }
     return {};
 }

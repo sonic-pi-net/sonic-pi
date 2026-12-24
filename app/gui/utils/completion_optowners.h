@@ -30,7 +30,8 @@ namespace SonicPi {
 // This is the second tier: the facts belonging to a specific (owner, opt) pair
 // rather than to the name. qt-doc.rb emits an entry for every owner that differs
 // from the global one (completion_optowners.gen.h) and the popup prefers it
-// whenever the completion context names the owner.
+// whenever the completion context names the owner. A function's documented opts
+// have owners too, for their docs: live_loop's delay: is not :flanger's.
 
 struct OptOwnerRange
 {
@@ -83,8 +84,8 @@ public:
     }
 
 private:
-    // Owners are always ":name" and opts always "name:", so the two can't run
-    // together ambiguously.
+    // Owners are ":name" (a synth or FX) or a function's name, and opts always
+    // "name:", so the two can't run together ambiguously.
     static QString key(const QString& owner, const QString& opt)
     {
         return owner + QLatin1Char(' ') + opt;

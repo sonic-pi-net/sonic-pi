@@ -203,6 +203,16 @@ test("completing an opt name shows that synth's docs, not another owner's", () =
   assert.ok(named(api.completionsFor(["with_fx", ":flanger", "dep"]), "depth:").doc.includes("Flange depth"));
 });
 
+test("completing a function's opt shows that function's docs, not a synth's or another function's (#3627)", () => {
+  const doc = (code, opt) => named(api.completionsFor(lineToContext(code, code.length)), opt).doc;
+  assert.ok(doc("live_loop :foo, del", "delay:").includes("before the live_loop starts"));
+  assert.ok(!doc("live_loop :foo, del", "delay:").includes("flanged"));
+  assert.ok(doc("in_thread name: :foo, del", "delay:").includes("before the thread starts"));   // the same opt, another function's words
+  assert.ok(doc("live_loop :foo, sync: :bar, se", "seed:").includes("before starting loop"));   // past another opt
+  assert.ok(doc("midi :e3, sus", "sustain:").includes("Duration of note event"));   // and midi's, which come from a list of their own
+  assert.ok(doc("with_fx :flanger, del", "delay:").includes("flanged version"));                 // the FX still has its own
+});
+
 test("a loaded synth's opt docs show as their text, with `code` as code, never as markup", () => {
   const own = new CompletionAPI(completion, { lang: [], synths: [], fx: [], samples: [] });
   own.addSynth(pageFromMeta({ name: "mine", opts: { cutoff: { doc: "Try `70`. <img src=x onerror=alert(1)> & up" } } }, "mine.json"));

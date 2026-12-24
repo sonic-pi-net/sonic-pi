@@ -684,6 +684,19 @@ lang_opt_docs.each do |ak, d|
   docs << "  autocomplete->setSummary(\"#{ak}:\", QString::fromUtf8(\"#{ak}:\"));\n"
   docs << "  autocomplete->setDoc(\"#{ak}:\", #{qutf8_doc.call("<p>#{opt_doc_html.call(d)}</p>")});\n" unless d.empty?
 end
+# And a function's own doc (owner-scoped, as a synth's is) for each opt whose
+# doc above is a synth's, an fx's, sample's or another function's.
+fn_info.each do |fn, info|
+  opts = info[:opts]
+  next unless opts.is_a?(Hash)
+  next if opts.key?(:your_key)
+  opts.each do |ak, d|
+    d = d.to_s.strip
+    next if d.empty?
+    shared = opt_summaries.key?(ak) ? nil : (sample_doc_opts[ak] || lang_opt_docs[ak]).to_s.strip
+    optowner_docs << [fn, ak, "<p>#{opt_doc_html.call(d)}</p>"] unless d == shared
+  end
+end
 
 # Per-sample summary/usage/doc so the completion helper pane lights up for
 # sample rows like it does for synths: group blurb as the pane content, the

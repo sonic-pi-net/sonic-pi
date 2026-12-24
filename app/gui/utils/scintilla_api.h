@@ -148,4 +148,5 @@ class ScintillaAPI : public QsciAbstractAPIs
   std::function<QString()> synthResolver;
   std::function<QString()> trackResolver;
   QString lastKind; // kind resolved by the most recent updateAutoCompletionList
+  QString lastFn;   // and the function whose documented opts it offered, if it did
 };

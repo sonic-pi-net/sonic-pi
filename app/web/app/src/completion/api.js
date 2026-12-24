@@ -3,7 +3,7 @@
 // app/gui/utils/scintilla_api.cpp (v5 GUI), minus what the web build does not
 // have (tracks, plugins, Link audio peers). Fed by web/data/completion.json
 // and the reference pages, generated from the language oracle.
-import { lineToContext, resolveArgKind, resolveFnOpts, atOptKeySlot } from "./context.js";
+import { lineToContext, resolveArgKind, resolveOptsFn, atOptKeySlot } from "./context.js";
 import { docHTML } from "../synth-meta.js";
 
 // Native keeps these lists by hand; so does this.
@@ -257,7 +257,7 @@ export class CompletionAPI {
     }
     return names.map((n) => {
       const e = this.entry(n);
-      const item = { text: n, kind: this.lastKind, summary: e.summary || "", usage: e.usage || "", doc: this.ownerDoc(owner, n, e.doc || "") };
+      const item = { text: n, kind: this.lastKind, summary: e.summary || "", usage: e.usage || "", doc: this.ownerDoc(this.lastFn || owner, n, e.doc || "") };
       // an opt's summary is its own name in the data: its doc's first sentence says what it is, and its default
       if (item.kind === "opt" && (!item.summary || item.summary === n)) item.summary = optSummary(item.doc);
       if (isChord || isScale) {
@@ -270,6 +270,7 @@ export class CompletionAPI {
 
   updateAutoCompletionList(context) {
     this.lastKind = "";
+    this.lastFn = "";   // the function whose documented opts are offered, when they are
     if (!context.length) return [];
     let ctx = "Func";
     const partial = context[context.length - 1];
@@ -277,7 +278,7 @@ export class CompletionAPI {
     const last = words.length ? words[words.length - 1] : "";
     const first = words.length ? words[0] : "";
     const second = words.length < 2 ? "" : words[1];
-    const docOpts = resolveFnOpts(context, this.fnOpts);
+    const optsFn = resolveOptsFn(context, this.fnOpts);
     switch (resolveArgKind(context, this.argKinds)) {
       case "Sample": ctx = "Sample"; break;
       case "CuePath": ctx = "CuePath"; break;
@@ -323,9 +324,11 @@ export class CompletionAPI {
     } else if (words.length >= 2 && first === "midi") {
       if (last.endsWith(":")) return [];
       ctx = "MidiParam";
-    } else if (docOpts.length) {
+      this.lastFn = first;
+    } else if (optsFn) {
       this.lastKind = "opt";
-      return docOpts;
+      this.lastFn = optsFn;
+      return this.fnOpts[optsFn];
     } else if (context.length > 1) {
       if (atOptKeySlot(context)) return [];
       if (partial.length <= 2) return [];

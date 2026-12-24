@@ -74,6 +74,9 @@ using FnOptsTable = QHash<QString, QStringList>;
 // function isn't in the table.
 QStringList resolveFnOpts(const QStringList& context, const FnOptsTable& table);
 
+// The function those opts belong to, or empty when there are none to offer.
+QString resolveOptsFn(const QStringList& context, const FnOptsTable& table);
+
 // True when the caret sits where another opt KEY goes: the argument list already
 // contains an opt key (`foo:`) and the caret isn't in an opt's value slot. There,
 // offering function names is noise — but a value slot can legitimately hold a

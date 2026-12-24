@@ -553,6 +553,18 @@ lang_opt_docs.each do |ak, d|
   d = d.to_s.strip
   entries[key][:doc] = "<p>#{opt_doc_html.call(d)}</p>" unless d.empty?
 end
+# and a function's own doc for each opt whose entry above is a synth's, an fx's or another function's
+fn_info.each do |fn, info|
+  opts = info[:opts]
+  next unless opts.is_a?(Hash)
+  next if opts.key?(:your_key)
+  opts.each do |ak, d|
+    d = d.to_s.strip
+    next if d.empty?
+    own = "<p>#{opt_doc_html.call(d)}</p>"
+    owner_docs << { "owner" => fn.to_s, "opt" => "#{ak}:", "doc" => own } unless own == entries["#{ak}:"][:doc]
+  end
+end
 
 SonicPi::Synths::SynthInfo.grouped_samples.each do |_, v|
   desc = v[:desc].to_s

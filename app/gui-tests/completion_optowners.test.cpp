@@ -186,3 +186,21 @@ TEST_CASE("completing an opt name shows that synth's docs, not another owner's",
     REQUIRE(flangerDepth != nullptr);
     CHECK(flangerDepth->doc.contains("Flange depth"));
 }
+
+TEST_CASE("completing a function's opt shows that function's docs, not a synth's (#3627)", "[completion][optowner]")
+{
+    Api api;
+    api.api->setDoc("delay:", QString::fromUtf8("<p>Amount of delay time between original and flanged version of audio.</p>"));
+
+    const QList<CompletionItem> loopOpts = api.completionsFor({ "live_loop", ":foo", "del" });
+    const CompletionItem* loopDelay = itemNamed(loopOpts, "delay:");
+    REQUIRE(loopDelay != nullptr);
+    CHECK(loopDelay->doc.contains("before the live_loop starts"));
+    CHECK_FALSE(loopDelay->doc.contains("flanged"));
+
+    // The same opt, in another function's words, past an opt already given.
+    const QList<CompletionItem> threadOpts = api.completionsFor({ "in_thread", "name:", ":foo", "del" });
+    const CompletionItem* threadDelay = itemNamed(threadOpts, "delay:");
+    REQUIRE(threadDelay != nullptr);
+    CHECK(threadDelay->doc.contains("before the thread starts"));
+}

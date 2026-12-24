@@ -530,9 +530,9 @@ QList<CompletionItem> ScintillaAPI::completionsFor(const QStringList& context,
     item.kind = lastKind;
     item.summary = summaries.value(n);
     item.usage = usages.value(n);
-    // Completing an opt NAME inside a synth/FX: show that owner's doc for it,
-    // not whichever owner happened to register the name globally.
-    item.doc = s_optOwners.doc(owner, n, docs.value(n));
+    // Completing an opt NAME inside a synth, FX or function: show that owner's
+    // doc for it, not whichever owner happened to register the name globally.
+    item.doc = s_optOwners.doc(lastFn.isEmpty() ? owner : lastFn, n, docs.value(n));
     if (!track.isEmpty()) {
       // A plugin parameter offered as an opt: what the plugin calls it, and
       // its range, in place of whatever a synth opt of the same key says.
@@ -568,6 +568,7 @@ void ScintillaAPI::updateAutoCompletionList(const QStringList &context,
   if (context.isEmpty()) return;
 
   lastKind.clear();
+  lastFn.clear();
 
   // default
   int ctx = Func;
@@ -602,7 +603,7 @@ void ScintillaAPI::updateAutoCompletionList(const QStringList &context,
   // tuning. Note slots resolve to Func here and fall through to the note handling.
   static const SonicPi::ArgKindTable s_argKinds = SonicPi::generatedArgKinds();
   static const SonicPi::FnOptsTable s_fnOpts = SonicPi::generatedFnOpts();
-  const QStringList docOpts = SonicPi::resolveFnOpts(context, s_fnOpts);
+  const QString optsFn = SonicPi::resolveOptsFn(context, s_fnOpts);
   switch (SonicPi::resolveArgKind(context, s_argKinds)) {
     case SonicPi::ArgKind::Sample:           ctx = Sample; break;
     case SonicPi::ArgKind::CuePath:          ctx = CuePath; break;
@@ -658,7 +659,8 @@ void ScintillaAPI::updateAutoCompletionList(const QStringList &context,
     lastKind = "opt";
     // The generic rule keeps a function's first slot for its name; these two
     // have no positional, so their opts are on from the first slot.
-    list = docOpts;
+    lastFn = optsFn;
+    list = s_fnOpts.value(optsFn);
     if (list.isEmpty() && words.length() == 1 &&
         (first == "track_control" || first == "track_midi_all_notes_off"))
       list = s_fnOpts.value(first);
@@ -703,12 +705,14 @@ void ScintillaAPI::updateAutoCompletionList(const QStringList &context,
   } else if (words.length() >= 2 && first == "midi") {
     if (last.endsWith(':')) return; // don't try to complete parameters
     ctx = MidiParam;
+    lastFn = first;
 
   // Documented opts of any other lang fn (live_audio's input:/stereo:, live_loop's
   // sync:, …), from the generated fn-opts table.
-  } else if (!docOpts.isEmpty()) {
+  } else if (!optsFn.isEmpty()) {
     lastKind = "opt";
-    list = docOpts;
+    lastFn = optsFn;
+    list = s_fnOpts.value(optsFn);
     return;
   } else if (context.length() > 1) {
     // Where another opt key goes, function names are noise.

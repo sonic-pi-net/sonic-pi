@@ -144,18 +144,20 @@ export function resolveArgKind(context, table) {
 
 const isOptKey = (w) => w.length > 1 && w.endsWith(":") && !w.startsWith(":");
 
-/** The documented opts of the function the caret is in, once past its first argument. */
-export function resolveFnOpts(context, table) {
-  if (!context.length) return [];
+/** The function whose opts can go at the caret, once past its first argument: its name, or "" for none. */
+export function resolveOptsFn(context, table) {
+  if (!context.length) return "";
   const words = wordsBeforePartial(context);
-  if (!words.length) return [];
-  if (isOptKey(words[words.length - 1])) return [];
+  if (!words.length) return "";
+  if (isOptKey(words[words.length - 1])) return "";
   for (let i = words.length - 1; i >= 0; --i) {
-    const opts = table[words[i]];
-    if (opts) return i < words.length - 1 ? opts : [];
+    if (table[words[i]]) return i < words.length - 1 ? words[i] : "";
   }
-  return [];
+  return "";
 }
+
+/** The documented opts of the function the caret is in, once past its first argument. */
+export const resolveFnOpts = (context, table) => table[resolveOptsFn(context, table)] ?? [];
 
 /** True where another opt key goes: an opt has been given and its value too. */
 export function atOptKeySlot(context) {
