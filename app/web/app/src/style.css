@@ -2981,7 +2981,8 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   #buffer-tabs.jam-on .set-chip { justify-self: start; }
   #buffer-tabs.jam-on .jam-modes { justify-self: center; }
   #buffer-tabs.jam-on .jam-toggle { justify-self: end; }
-  #buffer-tabs.jam-on .metro-toggle { grid-row: 1; grid-column: 1 / -1; justify-self: end; margin: 0 70px 0 0; }   /* beside JAM, which is 64px wide at the line's end */
+  @media (min-width: 390px) { body:not(.no-metro) #buffer-tabs.jam-on .jam-toggle { margin-right: 34px; } }   /* room for the meter's button after it, 30px wide and 4px off: JAM stays where it is with jam off */
+  #buffer-tabs.jam-on .metro-toggle { grid-row: 1; grid-column: 1 / -1; justify-self: end; margin: 0; }   /* after JAM at the line's end, as with jam off */
   #buffer-tabs.jam-on .buffer-tab, #buffer-tabs.jam-on:not(.jam-grid) .buffer-tab { width: auto; padding: 0; aspect-ratio: 1; font-size: var(--t-lead); }
   #buffer-tabs.jam-grid .buffer-tab { font-size: var(--t-title); }
   #buffer-tabs.jam-on .buffer-tab::before { width: 100%; }

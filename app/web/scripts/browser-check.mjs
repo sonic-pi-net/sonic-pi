@@ -1239,7 +1239,14 @@ const paneChecks = async (browser) => {
     } else {
       check(`${where}: the Debug pane shows its metrics and its messages together, with no switch between them`, !numbers.tabs && !!numbers.metrics && !!numbers.messages, JSON.stringify(numbers));   // the metrics, not the note shown before they come
     }
-    if (!narrow) {
+    if (narrow) {
+      // the meter's button stays after JAM, and neither moves, as JAM is pressed through its row and its grid (#3632)
+      const place = () => pg.evaluate(() => [".jam-toggle", ".metro-toggle"].map((s) => { const r = document.querySelector(`#buffer-tabs ${s}`).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }));
+      const off = await place(), on = [];
+      for (let i = 0; i < 2; i++) { await tap(pg, "#buffer-tabs .jam-toggle"); await settled(pg); on.push(await place()); }
+      await tap(pg, "#buffer-tabs .jam-toggle"); await settled(pg);   // jam off again
+      check(`${where}: JAM and the meter's button after it keep their places when jam is on`, off[0][1] <= off[1][0] && on.every((at) => at.flat().every((x, i) => Math.abs(x - off.flat()[i]) <= 1)), JSON.stringify({ off, on }));
+    } else {
       // Help's shortcut does what the divider's chevron says it does: full size goes back beside the code, then away (#3633)
       if (!await pg.evaluate(() => !!document.body.dataset.drawer)) { await tap(pg, "#btn-help"); await settled(pg); }
       const state = () => pg.evaluate(() => (document.body.classList.contains("panel-full") ? "full" : document.body.dataset.drawer ? "beside" : "away"));
