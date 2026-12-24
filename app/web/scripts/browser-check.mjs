@@ -1239,6 +1239,15 @@ const paneChecks = async (browser) => {
     } else {
       check(`${where}: the Debug pane shows its metrics and its messages together, with no switch between them`, !numbers.tabs && !!numbers.metrics && !!numbers.messages, JSON.stringify(numbers));   // the metrics, not the note shown before they come
     }
+    if (!narrow) {
+      // Help's shortcut does what the divider's chevron says it does: full size goes back beside the code, then away (#3633)
+      if (!await pg.evaluate(() => !!document.body.dataset.drawer)) { await tap(pg, "#btn-help"); await settled(pg); }
+      const state = () => pg.evaluate(() => (document.body.classList.contains("panel-full") ? "full" : document.body.dataset.drawer ? "beside" : "away"));
+      await tap(pg, "#divider-full"); await settled(pg);
+      const seen = [await state()], tip = await pg.getAttribute("#divider-grip", "title");
+      for (let i = 0; i < 3; i++) { await pg.keyboard.press("F1"); await settled(pg); seen.push(await state()); }
+      check(`${where}: Help's shortcut takes a full size panel back beside the code, as the divider's chevron says, then away, then beside the code`, seen.join() === "full,beside,away,beside", JSON.stringify({ seen, tip }));
+    }
     check(`${where}, the panes' controls: no uncaught errors on the page`, errors.length === 0, errors.slice(0, 3).join(" | "));
     await ctx.close();
   }

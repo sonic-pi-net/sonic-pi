@@ -3881,13 +3881,16 @@ void MainWindow::applyHelpPanel()
     else if (!m.panelVisible() && SonicPi::dockShown(docWidget))
     {
         // For the way back — but not a height the panel was dragged away
-        // at: it comes back usable, as the web's does.
-        if (docWidget->height() > helpSnapHeight())
+        // at: it comes back usable, as the web's does. Nor full size, whose
+        // height beside the code was kept on the way in (below).
+        if (!m_helpFullApplied && docWidget->height() > helpSnapHeight())
             m_savedDockH = docWidget->height();
         docWidget->hide();
     }
 
     const bool full = !m.editorVisible();
+    if (full && !m_helpFullApplied)
+        m_savedDockH = docWidget->height();   // beside the code, for the way back
     if (QWidget* editorArea = centralWidget())
         editorArea->setVisible(!full);
     if (full && !m_helpFullApplied)
@@ -3907,6 +3910,10 @@ void MainWindow::applyHelpPanel()
         for (QDockWidget* dock : m_hiddenForHelpFull)
             dock->show();
         m_hiddenForHelpFull.clear();
+        // The editor shown again is given no more than its least height: the
+        // panel would keep nearly all of the room it had full size.
+        if (m.panelVisible() && m_savedDockH > 0)
+            resizeDocks({ docWidget }, { m_savedDockH }, Qt::Vertical);
     }
     m_helpFullApplied = full;
    // Full size has no Qt separator above the pane, so the divider overlay

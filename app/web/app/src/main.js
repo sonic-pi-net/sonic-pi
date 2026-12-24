@@ -1978,8 +1978,10 @@ function showDocs(section, key = null) { openDrawer("docs"); withDocs((d) => d.s
 const toggleDrawer = (which) => setPanel(panelNow() === which ? "" : which);
 /** The preferences, as a panel like the panes. */
 function showPrefs(on) { if (on !== (panelNow() === "prefs")) setPanel(on ? "prefs" : ""); }
-// Help, as native's: the help pane open or closed, on the pane it last showed; its rail picks the pane
-$("btn-help").addEventListener("click", () => setPanel(isPane(panelNow()) ? "" : lastPane));
+// Help, as native's: the help pane open or closed, on the pane it last showed; its rail picks the pane. From full size
+// it steps back beside the code first, as the divider's chevron does, whose tooltip gives Help's shortcut; on a phone,
+// where that would be a second tap to get back to the code, it goes straight away
+$("btn-help").addEventListener("click", () => (panelFull && isPane(panelNow()) && !phoneMedia.matches ? choosePanelFull(false) : setPanel(isPane(panelNow()) ? "" : lastPane)));
 // A first visit's help pane starts closed (the editor has the room), so its button says where help is: the Δ itself
 // swelling out from it, again and again, and a note pointing at it, while the editor shows, until the pane has been
 // opened once or the note put away, and never again after. The echo is the button's own (style.css, its --echo the
