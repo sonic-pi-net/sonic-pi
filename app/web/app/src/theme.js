@@ -76,13 +76,18 @@ function legible(c, toward, grounds, ratio) {
 const WHITE = { r: 255, g: 255, b: 255, a: 1 }, BLACK = { r: 0, g: 0, b: 0, a: 1 };
 export const contrastingText = (bg) => (luma601(bg) >= 140 ? BLACK : WHITE);
 // whichever of white and black stands out more on a ground: one of the two always reaches 4.5:1
-const whiteOrBlack = (ground) => (contrastRatio(WHITE, ground) >= contrastRatio(BLACK, ground) ? WHITE : BLACK);
+export const whiteOrBlack = (ground) => (contrastRatio(WHITE, ground) >= contrastRatio(BLACK, ground) ? WHITE : BLACK);
 // the words on a button filled with one of the code's colours (site.css .wc-go): the page's ground, or white or black where
 // the ground reads on it at less than 3:1 (Light's orange)
 const wordsOnFill = (fill, ground) => (contrastRatio(ground, fill) >= 3 ? ground : whiteOrBlack(fill));
 // one of the code's colours as large words or icons on a card tinted with it (site.css .wc-face: 8% of it on the page's
 // ground, 15% under the pointer): stepped darker or lighter only where it reads there at less than 3:1 (Light's orange)
 const onItsTint = (c, ground) => legible(c, whiteOrBlack(ground), [blend(ground, c, 0.08), blend(ground, c, 0.15)], 3);
+/** A scrollbar's thumb: the scheme's grey moved towards the text until it reads at 3:1 on every ground it is drawn
+ *  over (3.05, so a colour rounded to whole channels stays over 3.0), unchanged where it already does. */
+export function scrollBarRole(thumb, fg, grounds) {
+  return legible(thumb, fg, grounds, 3.05);
+}
 /** A filled button hovered (shared.css): the colour it fills with, the hover colour a step towards the text's, and the
  *  text on it, white or black as on any fill, but never one that reads there at less than 3:1. */
 export function filledRoles({ hover, fg }) {
@@ -307,6 +312,10 @@ function apply() {
   // popup's), stepped towards the text where the scheme's own falls short. Native colours Signal's and Phosphor's
   // buttons as their ground, and taken as they were the outlines vanished there (28 November 2026).
   roles.Button = legible(colour("Button"), fg, [pane, colour("Background"), roles.surface1, roles.surface2], 3);
+  // The scrollbar's thumb: the schemes' own grey vanishes on the page and on the dialogs' surface (Light's #d3d3d3
+  // on #eaeaea is 1.3:1), so it is stepped towards the text until it reads at 3:1 wherever a bar is drawn
+  const dialogSurface = blend(pane, colour("Foreground"), 0.11);   // style.css --dialog-surface
+  roles.ScrollBar = scrollBarRole(colour("ScrollBar"), whiteOrBlack(pane), [pane, colour("Background"), roles.surface1, roles.surface2, roles.surface3, dialogSurface]);
   // Text in the derived greys (faintText: faint as text, not as what is drawn — the piano roll's keys, the process
   // tree), and the line numbers. The schemes keep their own; High Contrast is the one whose every word reads at
   // WCAG's enhanced ratio (7:1) on every ground it has, stepped so faint < muted < soft stays true: the page's
