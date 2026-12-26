@@ -749,11 +749,13 @@ msgid "What tapping a pad will do"
 msgstr ""
 
 #: app/src/buffer-tabs.js
+#: app/src/sets-view.js
 msgid "Buffers"
 msgstr ""
 
 #: app/src/buffer-tabs.js
 #: app/src/editor.js
+#: app/src/sets-view.js
 #, fuzzy
 msgid "Buffer %1"
 msgstr "Buffer %1"
@@ -787,11 +789,18 @@ msgid "Jam mode on, big pads"
 msgstr ""
 
 #: app/src/buffer-tabs.js
-msgid "Sync buffer %1's start and stop to the DAW"
+#: app/src/sets-view.js
+msgid "Sync buffer %1 to the DAW"
 msgstr ""
 
 #: app/src/buffer-tabs.js
-msgid "Start and stop this buffer with the DAW"
+#: app/src/sets-view.js
+msgid "Unsync from the DAW"
+msgstr ""
+
+#: app/src/buffer-tabs.js
+#: app/src/sets-view.js
+msgid "Sync to the DAW"
 msgstr ""
 
 #: app/src/completion/cm.js
@@ -2229,6 +2238,10 @@ msgid "Line: %1,  Position: %2"
 msgstr "Linha: %1, Posição: %2"
 
 #: app/src/main.js
+msgid "Code buffer %1, synced to the DAW"
+msgstr ""
+
+#: app/src/main.js
 #, fuzzy
 msgid "Code buffer %1"
 msgstr "Buffer de código %1"
@@ -3398,6 +3411,7 @@ msgid "Waiting on a sync"
 msgstr ""
 
 #: app/src/process-tree.js
+#: app/src/sets-view.js
 msgid "Sync"
 msgstr ""
 
@@ -3604,19 +3618,21 @@ msgid "Showing"
 msgstr ""
 
 #: app/src/sets-view.js
-msgid "%2 of %1 buffer"
-msgid_plural "%2 of %1 buffers"
-msgstr[0] ""
-msgstr[1] ""
-
-#: app/src/sets-view.js
-#: app/src/ui/card-html.js
-#: app/src/ui/card.js
-msgid "Edit"
+msgid "Click to describe this set"
 msgstr ""
 
 #: app/src/sets-view.js
-msgid "Edit \"%1\": its name and description"
+#: app/src/share-menu.js
+msgid "Describe this set..."
+msgstr ""
+
+#: app/src/sets-view.js
+#: app/src/share-menu.js
+msgid "Name"
+msgstr ""
+
+#: app/src/sets-view.js
+msgid "Click to rename this set"
 msgstr ""
 
 #: app/src/sets-view.js
@@ -3640,6 +3656,30 @@ msgid "New set"
 msgstr ""
 
 #: app/src/sets-view.js
+msgid "Sync all"
+msgstr ""
+
+#: app/src/sets-view.js
+msgid "Show this buffer"
+msgstr ""
+
+#: app/src/sets-view.js
+msgid "Name of buffer %1"
+msgstr ""
+
+#: app/src/sets-view.js
+msgid "Click to rename"
+msgstr ""
+
+#: app/src/sets-view.js
+msgid "Unsync every buffer from the DAW"
+msgstr ""
+
+#: app/src/sets-view.js
+msgid "Sync every buffer to the DAW"
+msgstr ""
+
+#: app/src/sets-view.js
 msgid "Edit \"%1\""
 msgstr ""
 
@@ -3654,16 +3694,6 @@ msgstr ""
 #: app/src/sets-view.js
 #: app/src/workspace.js
 msgid "New Set"
-msgstr ""
-
-#: app/src/sets-view.js
-#: app/src/share-menu.js
-msgid "Describe this set..."
-msgstr ""
-
-#: app/src/sets-view.js
-#: app/src/share-menu.js
-msgid "Name"
 msgstr ""
 
 #: app/src/sets-view.js
@@ -4585,6 +4615,11 @@ msgstr ""
 
 #: app/src/ui/card-html.js
 msgid "Minimise"
+msgstr ""
+
+#: app/src/ui/card-html.js
+#: app/src/ui/card.js
+msgid "Edit"
 msgstr ""
 
 #: app/src/ui/card-html.js

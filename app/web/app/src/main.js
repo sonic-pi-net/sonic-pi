@@ -920,10 +920,17 @@ const hostRuns = {
   has(i) { return this.marked().includes(i); },
   get playing() { return hostPlaying === true; },
   toggle(i) {
-    const all = this.all(), id = workspace.set().id, now = new Set(all[id] ?? []);
+    const now = new Set(this.all()[workspace.set().id] ?? []);
     if (!now.delete(i)) now.add(i);
-    store.set("sp-host-runs", { ...all, [id]: [...now].sort((a, b) => a - b) });
+    this.keep([...now]);
+  },
+  /** Every buffer of the set armed, or none. */
+  setAll(on) { this.keep(on ? Array.from({ length: workspace.size }, (_, i) => i) : []); },
+  keep(list) {
+    store.set("sp-host-runs", { ...this.all(), [workspace.set().id]: list.sort((a, b) => a - b) });
     saveArmed();
+    tabs.paint();
+    setsView.paint();
   },
 };
 let armedSaved = "";      // what the instance last had, as it was written
@@ -959,7 +966,7 @@ function hostRan(job, buffer) {
   if (programs.size > 20) programs.delete(programs.keys().next().value);
   refreshJobs();
 }
-const tabs = createBufferTabs({ root: $("buffer-tabs"), workspace, title: (i) => keys.title(tr("Code buffer %1", i), `Tab${i}`), onPick: pickBuffer, store, transport: inPlugin ? hostRuns : null });
+const tabs = createBufferTabs({ root: $("buffer-tabs"), workspace, title: (i, synced) => keys.title(synced ? tr("Code buffer %1, synced to the DAW", i) : tr("Code buffer %1", i), `Tab${i}`), onPick: pickBuffer, store, transport: inPlugin ? hostRuns : null });
 workspace.subscribe(saveArmedSoon);   // an edit, another buffer shown, another set
 saveArmedSoon();                      // and as the page opens: its settings may be newer than what was saved
 
@@ -2742,9 +2749,11 @@ let toastTimer = null;
 function toast(text, assertive = false, ms = 2000) {
   if (assertive !== null) status(text, assertive);
   ms = Math.max(ms, 1200 + String(text).length * 55);   // time to read it: about 18 characters a second
-  // in the status bar, as native's, for two seconds or its reading time; on a phone, whose line is too short for one, and where there is none (focus mode), it floats
-  if ($("statusbar").offsetParent !== null && !phoneMedia.matches) {
-    $("status-engine").textContent = text;
+  // in the status bar, as native's, for two seconds or its reading time; when it is too long for the bar, on a phone, whose line is too short for one, and where there is none (focus mode), it floats
+  const line = $("status-engine"), inLine = $("statusbar").offsetParent !== null && !phoneMedia.matches;
+  if (inLine) line.textContent = text;
+  if (inLine && line.scrollWidth > line.clientWidth) paintEngine();   // longer than its room beside a plugin's sync lights: it floats
+  else if (inLine) {
     $("status-engine").classList.remove("err");
     clearTimeout(messageTimer);
     messageTimer = setTimeout(() => { messageTimer = null; paintEngine(); }, ms);
@@ -2815,7 +2824,7 @@ const shareMenu = createShareMenu({
 workspace.subscribe((e) => { if (e.kind === "buffer" || e.kind === "set") shareMenu.close(); });
 
 // the sets' chip, in the tabs' slot, and the list it opens (sets-view.js)
-createSetsView({ slot: tabs.slot, menu: $("sets-menu"), workspace, toast });
+const setsView = createSetsView({ slot: tabs.slot, menu: $("sets-menu"), workspace, toast, transport: inPlugin ? hostRuns : null });
 
 // ── Info: sonic-pi.net as the app's λ card (info.js) ─────────────────────
 // Every page of the site is this document with its page in the card
@@ -3013,7 +3022,7 @@ window.addEventListener("resize", () => { if (infoOpen()) placeInfo(); });
 // With no error under the code, the code and the foot go on down behind what is under them (style.css --under-h): the
 // status line, or the divider over an open pane; and on a narrow page the metronome's strip before either.
 {
-  const foot = $("editor-foot"), column = $("editor-column"), line = $("statusbar");
+  const foot = $("editor-foot"), column = $("editor-column"), line = $("statusbar"), pads = foot.querySelector(".buffer-tabs-list");
   const fit = () => {
     const floats = getComputedStyle(foot).position === "absolute";
     const pane = !!paneBelow(), next = pane ? $("drawer-divider") : line, metro = $("link-section");
@@ -3023,11 +3032,18 @@ window.addEventListener("resize", () => { if (infoOpen()) placeInfo(); });
     document.body.classList.toggle("under-divider", under > 0 && pane);
     $("main").style.setProperty("--under-h", `${under}px`);
     column.style.setProperty("--editor-foot-h", `${floats ? foot.offsetHeight : 0}px`);
+    // a plugin's sync lights are over the status line: where they begin and end along it, which its words keep clear of
+    if (inPlugin) {
+      const lights = pads.getBoundingClientRect(), at = line.getBoundingClientRect();
+      line.style.setProperty("--lights-from", lights.width ? `${Math.round(lights.left - at.left)}px` : "100%");   // none with jam on
+      line.style.setProperty("--lights-to", lights.width ? `${Math.round(lights.right - at.left)}px` : "100%");
+    }
   };
   const sizes = new ResizeObserver(fit);
   sizes.observe(foot);
   sizes.observe(line);
   sizes.observe($("link-section"));
+  sizes.observe(pads);
   new MutationObserver(fit).observe($("error-pane"), { attributes: true, attributeFilter: ["hidden"] });
   new MutationObserver(fit).observe(document.body, { attributes: true, attributeFilter: ["class", "data-drawer", "data-leaving"] });   // focus mode and the keyboard hide it
   phoneMedia.addEventListener("change", fit);

@@ -102,6 +102,7 @@ button, a, [role="button"], .hg-button, label, summary { touch-action: manipulat
   /* sizes, the few there are (ui/STYLE.md says which is for what; test/sizes.test.mjs keeps to them). Heights are the
      least a thing is, so it grows round bigger text */
   --bar-h: 40px; --bar-thin-h: 24px; --bar-tall-h: 48px; --pane-head-h: 28px; --ctl-h: 26px; --ctl-main-h: 36px; --icon-press: 32px; --icon-main: 26px; --icon-small: 16px;
+  --ctl-word-w: 64px; --ctl-value-w: 104px;   /* a control's width in a bar: a button with a word, a box with a value */
   --ctl-cut: 7px;   /* the cut across a control's top right and bottom left corners, at 45 degrees */
   --ctl-font: 600 var(--t-small)/1 var(--prose-font); --ctl-track: 0.06em;   /* the words and numbers on a bar's controls, in capitals */
   --tab-font: 700 var(--t-label)/1.4 var(--prose-font);   /* the words on a panel's tabs, in capitals (--ctl-track) */

@@ -6,10 +6,10 @@
 
 /* --bar-show is how much of what is under a bar shows through its frost. Less in a dark theme: white blurred over
    black is seen to lighten it nearly twice as far as black darkens white, for the same share of it. --bar-grey is
-   how far a bar is from the page's ground to --raisedSurface, less in a dark theme too, where the bars' grey stands out
-   more against the code; --bar-raised is it over what does not show through, so over the bare page a bar is
+   how far a bar is from the page's ground to --raisedSurface, none in a dark theme, whose bars are the ground's own colour
+   and are told from the code by their rule; --bar-raised is it over what does not show through, so over the bare page a bar is
    --bar-solid's grey in both */
-:root { --bar-show: 23%; --bar-grey: 41%; --bar-raised: 53%; }
+:root { --bar-show: 23%; --bar-grey: 0%; --bar-raised: 0%; }
 :root[data-ground="light"] { --bar-show: 38%; --bar-grey: 62%; --bar-raised: 100%; }
 :root, .site-body {
   --bar-line: 1px solid var(--WindowBorder);   /* the rule along its edge */

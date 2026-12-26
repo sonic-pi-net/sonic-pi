@@ -12,12 +12,12 @@ export const JAM_LAYOUTS = ["off", "row", "grid"];
 const JAM_MODES = [["run", trc("what tapping a pad does", "run"), tr("Tapping a pad will play its buffer on top of whatever is already playing")], ["show", trc("what tapping a pad does", "show"), tr("Tapping a pad will just switch to its buffer")], ["exec", trc("what tapping a pad does", "exec"), tr("Tapping a pad will stop the other buffers and play just this one")]];
 
 /**
- * root: the element the tabs are drawn in; workspace; title(i): a pad's title (its shortcut with it); onPick(i): a pad
+ * root: the element the tabs are drawn in; workspace; title(i, synced): a pad's title (its shortcut with it); onPick(i): a pad
  * tapped or its shortcut pressed; store: { get(key, fallback), set(key, value) } for the jam's layout and mode.
  * transport (a plugin's page): { has(i), toggle(i), playing }, the buffers armed for its host's transport, which the
- * host's Play runs. With it every tab has an arm light over its number, as a DAW's track has its arm button: lit when
- * armed, pulsing while the host plays. With jam on the pads are too big for a light over each: an armed pad carries
- * a dot, and the arming is done with jam off.
+ * host's Play runs. With it every tab has an arm light under its number, as a DAW's track has its arm button: lit when
+ * armed, pulsing while the host plays. With jam on an armed pad carries a dot instead, and the arming is done with jam
+ * off, or in the set's popover (sets-view.js).
  */
 export function createBufferTabs({ root, workspace, title, onPick, store, transport = null }) {
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -48,27 +48,20 @@ export function createBufferTabs({ root, workspace, title, onPick, store, transp
   root.setAttribute("aria-label", tr("Buffers"));
 
   let made = 0;
+  // a tip said again only when its words change: a title set while its tip is up would bring the browser's own beside it
+  const titles = new Map();
+  const say = (e, heading, text) => { const said = `${heading}\n${text}`; if (titles.get(e) === said) return; titles.set(e, said); e.dataset.tipTitle = heading; e.title = text; e.removeAttribute("aria-description"); };
   function makePads(n) {
     list.textContent = "";
     root.style.setProperty("--pads", String(n));
     root.style.setProperty("--pad-cols", String(Math.ceil(n / 2)));   // the grid: two rows
     for (let i = 0; i < n; i++) {
       if (i) { const sep = el("span", "buffer-tab-sep", "|"); sep.setAttribute("aria-hidden", "true"); list.append(sep); }
-      if (transport) {
-        const light = el("button", "buffer-arm");
-        light.type = "button";
-        light.dataset.idx = i;
-        light.dataset.tipTitle = "";
-        light.addEventListener("click", () => { transport.toggle(i); paint(); });
-        list.append(light);
-      }
       const b = el("button", "buffer-tab", String(i));
       b.type = "button";
       b.dataset.idx = i;
-      b.title = title(i);
       b.setAttribute("role", "tab");
       b.setAttribute("aria-label", tr("Buffer %1", i));
-      b.dataset.tipTitle = "";   // its number is no heading for "Code buffer N": the tip is the one line, as native's tab's
       // a pad: with jam on it fires as the finger lands (a drum pad's feel); otherwise on the lift, unless it was a drag
       let x0 = 0, y0 = 0, dragged = false, firedOnDown = false;
       const fire = () => onPick(i);
@@ -77,7 +70,15 @@ export function createBufferTabs({ root, workspace, title, onPick, store, transp
       b.addEventListener("pointerup", (e) => { if (firedOnDown) { firedOnDown = false; return; } if (dragged) return; e.preventDefault(); fire(); });
       b.addEventListener("click", (e) => { if (e.detail === 0) fire(); });   // the keyboard's Enter or Space
       list.append(b);
+      if (transport) {
+        const light = el("button", "buffer-arm");
+        light.type = "button";
+        light.dataset.idx = i;
+        light.addEventListener("click", () => transport.toggle(i));
+        list.append(light);
+      }
     }
+    titles.clear();
     made = n;
   }
 
@@ -99,14 +100,15 @@ export function createBufferTabs({ root, workspace, title, onPick, store, transp
       b.setAttribute("aria-selected", String(on));
       b.classList.toggle("has-code", !!workspace.text(i).trim());
       b.classList.toggle("armed", !!transport?.has(i));
+      say(b, workspace.givenName(i), title(i, !!transport?.has(i)));   // the heading is its name, if it was given one: its number is none for "Code buffer N"
     }
     root.classList.toggle("armable", !!transport);
     root.classList.toggle("host-playing", !!transport?.playing);
     for (const light of list.querySelectorAll(".buffer-arm")) {
       const i = Number(light.dataset.idx), on = transport.has(i);
       light.setAttribute("aria-pressed", String(on));
-      light.setAttribute("aria-label", tr("Sync buffer %1's start and stop to the DAW", i));   // on or off is the button's pressed state
-      light.title = tr("Start and stop this buffer with the DAW");
+      light.setAttribute("aria-label", tr("Sync buffer %1 to the DAW", i));   // on or off is the button's pressed state
+      say(light, workspace.givenName(i), on ? tr("Unsync from the DAW") : tr("Sync to the DAW"));
     }
   }
   workspace.subscribe(paint);
@@ -118,6 +120,6 @@ export function createBufferTabs({ root, workspace, title, onPick, store, transp
     slot,
     paint,
     /** the pads' titles again, as the keys change */
-    retitle() { for (const b of list.querySelectorAll(".buffer-tab")) b.title = title(Number(b.dataset.idx)); },
+    retitle: paint,
   };
 }

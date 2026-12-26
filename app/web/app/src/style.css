@@ -228,10 +228,11 @@ body.scope-line:not(.info-open, .no-scope) #site-nav .ic-tabs { flex: 0 1 auto; 
 #site-nav.folded .sn-theme .tb-icon { width: 15px; height: 15px; }
 /* its menu: the picker's surface, hung from the button's right edge */
 #theme-menu { position: fixed; z-index: 400; top: var(--picker-top, 60px); right: var(--menu-right, 12px); width: min(360px, calc(100vw - 24px)); max-height: calc(100dvh - var(--picker-top, 60px) - 24px); overflow: auto; padding: 12px 14px; box-sizing: border-box; background: var(--pop-bg); border: var(--pop-border); border-radius: var(--r-m); box-shadow: var(--pop-shadow); color: var(--WindowForeground); font: var(--t-ui) var(--prose-font); }
-/* the menu and what is in it, two corners cut off as the app's chosen things are: each cut to shape, its edge drawn on
+/* the menu and what is in it, two corners cut off as the app's chosen things are, and the sets' popover the same: each cut to shape, its edge drawn on
    across the cuts (the menu's by its own background; a tile's and a button's by an ::after over it, for a tile's
    ground is its theme's and a button's changes as it is hovered) */
-#theme-menu { --cut: 12px; --e: var(--Button); --w: 2px; border-radius: 0; background-color: var(--pop-bg); background-image: linear-gradient(225deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0), linear-gradient(45deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0); background-origin: border-box; background-attachment: scroll; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
+:is(#theme-menu, #sets-menu, .sv-current, .sv-save) { border-radius: 0; background-color: var(--ground); background-image: linear-gradient(225deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0), linear-gradient(45deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0); background-origin: border-box; background-attachment: scroll; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
+:is(#theme-menu, #sets-menu) { --cut: 12px; --e: var(--Button); --w: 2px; --ground: var(--pop-bg); }
 :is(#theme-menu :is(.scheme-btn, .tm-reset), .round-btn.dialog-close) { position: relative; border-radius: 0; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
 #theme-menu :is(.scheme-btn, .tm-reset)::after { content: ""; position: absolute; inset: calc(-1 * var(--b, 1px)); pointer-events: none; border: 0 solid var(--e); background-image: linear-gradient(225deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0), linear-gradient(45deg, var(--e) calc(var(--cut) * 0.7071 + var(--w)), transparent 0); background-origin: border-box; }
 #theme-menu .scheme-btn { --cut: 10px; --w: 1px; --e: color-mix(in srgb, var(--card-border, var(--WindowBorder)) 60%, transparent); }
@@ -250,7 +251,8 @@ body.sounding #site-nav .sn-stop::before { border-color: color-mix(in srgb, var(
 #site-nav .sn-brand { order: -1; margin-right: 26px; padding: 4px 0 8px; }   /* the tabs' own padding (their underline's room), so the wordmark's words sit on the tabs' line */
 
 /* the Share button's menu (share-menu.js), the picker's surface under the button */
-#link-menu, #sets-menu { position: fixed; z-index: 400; top: var(--picker-top, 60px); left: var(--menu-left, 12px); width: min(340px, calc(100vw - 24px)); max-height: calc(100dvh - var(--picker-top, 60px) - 24px); overflow: auto; padding: 6px; background: var(--pop-bg); border: var(--pop-border); border-radius: var(--r-m); box-shadow: var(--pop-shadow); }
+#link-menu, #sets-menu { position: fixed; z-index: 400; top: var(--picker-top, 60px); left: var(--menu-left, 12px); width: min(340px, calc(100vw - 24px)); max-height: calc(100dvh - var(--picker-top, 60px) - 24px); overflow: auto; padding: 6px; border: var(--pop-border); box-shadow: var(--pop-shadow); }
+#link-menu { background: var(--pop-bg); border-radius: var(--r-m); }
 /* Share (share-menu.js): a quickstart card (ui/card.css) with tabs. The chosen tab is the card's bar, in the accent
    with its contrast, joined to the card; the other a tint. The body, the card's tint, holds what it is and what it's
    called; the foot, the stronger tint, the four ways to share it. One colour, the accent, throughout. */
@@ -400,7 +402,7 @@ body.zen #sidebar, body.zen #panel-divider { display: none; }
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 12px;
-  min-height: calc(var(--foot-h) + 2px + var(--under-h, 0px)); padding-bottom: calc(2px + var(--under-h, 0px));   /* the bar's height, the 2 past the editor's end, and the status line's when it is over it (below) */
+  min-height: calc(var(--foot-h) + 2px + var(--under-h, 0px)); padding-bottom: calc(2px + var(--under-h, 0px) + var(--light-room)); padding-top: var(--row-drop, 0px);   /* the bar's height, the 2 past the editor's end, the status line's when it is over it, and a plugin's lights' (below) */
   border-top: var(--bar-line); border-bottom: none;   /* its rule on the code's side */
   flex-shrink: 0;
   position: absolute; left: 0; right: 0; bottom: -2px; z-index: 2;   /* 2px past the editor's end, which falls between two pixels: a blur is cut to whole ones, and left a line of code clear under it */
@@ -408,9 +410,11 @@ body.zen #sidebar, body.zen #panel-divider { display: none; }
   cursor: row-resize; touch-action: pan-x; user-select: none; -webkit-user-select: none;
 }
 /* The bar at the foot of the window, the buffers' and the metronome's, is one height (--foot-h): a bar's, and taller in
-   a plugin, whose buffers have a sync light over each number */
-#main { --foot-h: var(--bar-h); }
-@media (min-width: 761px) { body.in-plugin #main { --foot-h: var(--bar-tall-h); } }
+   a plugin, whose buffers have a sync light under each number. With the status line under it, on a wide page, the lights
+   are over that line, and the bar is the web's height. --light-room: what the lights take of the bar's foot */
+#main { --foot-h: var(--bar-h); --light-room: 0px; }
+body.in-plugin #main { --foot-h: var(--bar-tall-h); --light-room: 11px; }
+@media (min-width: 761px) { body.in-plugin.under-status #main { --foot-h: var(--bar-h); --light-room: 0px; --row-drop: 6px; } }   /* the row 3px down, spread over the bar and the line */
 /* The code goes on down behind what is under it, and the foot's frost with it: one sheet, with the status line on it, or
    the divider over an open pane, and on a narrow page the metronome's strip (main.js says when, and by how much:
    --under-h). Beside it, the rest of that line has the same surface, plain */
@@ -461,47 +465,64 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
 .sv-name { overflow: hidden; font: 600 var(--t-ui) / 1.3 var(--prose-font); color: var(--WindowForeground); text-overflow: ellipsis; white-space: nowrap; }
 .sv-about { display: -webkit-box; overflow: hidden; color: var(--softForeground); font: var(--t-small) / 1.4 var(--prose-font); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }   /* two lines at most */
 .sv-empty { font-style: italic; color: var(--mutedForeground); }
-.sv-meta { color: var(--mutedForeground); font: var(--t-small) / 1.4 var(--prose-font); }
 .sv-first { overflow: hidden; color: var(--mutedForeground); font: var(--t-small) / 1.5 var(--code-font); text-overflow: ellipsis; white-space: nowrap; }
 /* the set showing */
-.sv-current { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border: 1px solid color-mix(in srgb, var(--set-colour) 40%, transparent); border-radius: var(--r-m); background: color-mix(in srgb, var(--set-colour) 10%, transparent); }
+.sv-current { --cut: 10px; --w: 1px; --e: color-mix(in srgb, var(--set-colour) 40%, var(--pop-bg)); --ground: color-mix(in srgb, var(--set-colour) 10%, var(--pop-bg)); display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: 1px solid var(--e); }
 .sv-current .sv-mark { padding-top: 1px; }
-.sv-edit { flex: none; padding: 4px 12px; border: 1px solid color-mix(in srgb, var(--set-colour) 50%, transparent); border-radius: var(--r-m); background: none; color: var(--WindowForeground); font: 600 var(--t-small) var(--prose-font); cursor: pointer; }
-@media (hover: hover) { .sv-edit:hover { border-color: var(--set-colour); color: var(--set-colour); } }
+/* a name or a description on show, typed over where it is: a line under it as it is pointed at or typed in */
+.sv-typed { display: block; box-sizing: border-box; flex: 1 1 auto; width: 100%; min-width: 0; margin: 0; padding: 2px 4px; border: none; border-bottom: 1px solid transparent; border-radius: 0; background: none; color: var(--WindowForeground); font: 600 var(--t-ui) / 1.4 var(--prose-font); text-overflow: ellipsis; }
+.sv-typed::placeholder { color: var(--mutedForeground); opacity: 1; }
+#sets-menu .sv-typed:focus-visible { border-color: var(--set-colour); outline: none; }
+@media (hover: hover) { .sv-typed:not(:focus):hover { border-color: color-mix(in srgb, var(--set-colour) 45%, transparent); } }
+.sv-typed-about { max-height: 60px; overflow: hidden auto; resize: none; color: var(--softForeground); font: var(--t-small) / 1.4 var(--prose-font); scrollbar-width: thin; }
+.sv-typed-about::placeholder { font-style: italic; }
+/* its buffers: number, name, and in a plugin SYNC, a button as SET and JAM are */
+.sv-buffers-head { display: flex; align-items: center; justify-content: space-between; min-height: var(--ctl-h); padding: 4px 4px 4px 8px; }
+.sv-buffers { display: grid; gap: 2px; padding: 0 4px; }
+.sv-buffer { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sv-number { flex: none; width: 34px; min-height: var(--ctl-h); padding: 0; border: none; clip-path: polygon(0 0, calc(100% - var(--ctl-cut)) 0, 100% var(--ctl-cut), 100% 100%, var(--ctl-cut) 100%, 0 calc(100% - var(--ctl-cut))); background: var(--subtleFill); color: var(--softForeground); font: var(--ctl-font); cursor: pointer; }
+@media (hover: hover) { .sv-number:not(.active):hover { color: var(--HoverButton); } }
+.sv-number.active { background: var(--HighlightedBackground); color: var(--accentContrastText); }
+#sets-menu :is(.sv-number, .sv-sync):focus-visible { outline: none; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }   /* cut to shape, which would cut a ring away */
+.sv-buffer-name::placeholder { font: var(--t-small) var(--code-font); }
+#sets-menu .sv-sync { --edge: color-mix(in srgb, var(--WindowForeground) 32%, var(--pop-bg)); }
+#sets-menu .sv-sync-all { width: auto; }
+#sets-menu .sv-sync[aria-pressed="true"] { --edge: var(--HighlightedBackground); --fill: var(--HighlightedBackground); color: var(--accentContrastText); }
+@media (hover: hover) { #sets-menu .sv-sync:not([aria-pressed="true"]):hover { --edge: var(--HoverButton); color: var(--HoverButton); } }
 /* the others */
 .sv-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.sv-row { display: flex; align-items: center; border-radius: var(--r-m); }
+.sv-row { display: flex; align-items: center; border-radius: 0; }
 @media (hover: hover) { .sv-row:hover { background: var(--subtleFill); } }
-.sv-pick { display: flex; flex: 1 1 auto; align-items: flex-start; gap: 12px; min-width: 0; padding: 9px 4px 9px 12px; border: none; border-radius: var(--r-m); background: none; text-align: left; cursor: pointer; }
+.sv-pick { display: flex; flex: 1 1 auto; align-items: flex-start; gap: 12px; min-width: 0; padding: 9px 4px 9px 12px; border: none; border-radius: 0; background: none; text-align: left; cursor: pointer; }
 .sv-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .sv-when { flex: none; margin-left: auto; color: var(--mutedForeground); font: var(--t-small) var(--prose-font); }
-.sv-more { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--icon-press); height: var(--icon-press); margin-right: 4px; padding: 0; border: none; border-radius: var(--r-m); background: none; color: var(--mutedForeground); cursor: pointer; }
+.sv-more { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--icon-press); height: var(--icon-press); margin-right: 4px; padding: 0; border: none; border-radius: 0; background: none; color: var(--mutedForeground); cursor: pointer; }
 .sv-more .tb-icon { width: 18px; height: 18px; }
 @media (hover: hover) { .sv-more:hover { color: var(--set-colour); } }
 /* a new set, at the foot */
-.sv-new { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 8px; padding: 11px 12px; border: none; border-top: 1px solid var(--WindowBorder); border-radius: 0 0 var(--r-m) var(--r-m); background: none; color: var(--WindowForeground); font: 600 var(--t-ui) var(--prose-font); text-align: left; cursor: pointer; }
+.sv-new { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 8px; padding: 11px 12px; border: none; border-top: 1px solid var(--WindowBorder); border-radius: 0; background: none; color: var(--WindowForeground); font: 600 var(--t-ui) var(--prose-font); text-align: left; cursor: pointer; }
 .sv-plus { display: inline-flex; color: var(--set-colour); }
 .sv-plus .tb-icon { width: 20px; height: 20px; }
 @media (hover: hover) { .sv-new:hover { background: var(--subtleFill); } }
 /* a set's details */
 .sv-head { display: flex; align-items: center; gap: 4px; padding: 0 0 6px; margin-bottom: 8px; border-bottom: 1px solid var(--WindowBorder); }
-.sv-back { display: inline-flex; align-items: center; justify-content: center; width: var(--icon-press); height: var(--icon-press); padding: 0; border: none; border-radius: var(--r-m); background: none; color: var(--softForeground); cursor: pointer; }
+.sv-back { display: inline-flex; align-items: center; justify-content: center; width: var(--icon-press); height: var(--icon-press); padding: 0; border: none; border-radius: 0; background: none; color: var(--softForeground); cursor: pointer; }
 .sv-back .tb-icon { width: 20px; height: 20px; }
 @media (hover: hover) { .sv-back:hover { color: var(--set-colour); } }
 .sv-title { margin: 0; font: 600 var(--t-ui) var(--prose-font); color: var(--WindowForeground); }
 .sv-form { display: flex; flex-direction: column; gap: 6px; padding: 0 4px 4px; }
 .sv-label { margin-top: 6px; font: 600 var(--t-small) var(--prose-font); color: var(--softForeground); }
 .sv-note { margin-left: 6px; font-weight: 400; color: var(--mutedForeground); }
-.sv-input { box-sizing: border-box; width: 100%; padding: 8px 10px; border: 1px solid var(--WindowBorder); border-radius: var(--r-m); background: color-mix(in srgb, var(--WindowForeground) 4%, var(--pop-bg)); color: var(--WindowForeground); font: 600 var(--t-ui) var(--prose-font); }
+.sv-input { box-sizing: border-box; width: 100%; padding: 8px 10px; border: 1px solid var(--WindowBorder); border-radius: 0; background: color-mix(in srgb, var(--WindowForeground) 4%, var(--pop-bg)); color: var(--WindowForeground); font: 600 var(--t-ui) var(--prose-font); }
 .sv-textarea { overflow-x: hidden; overflow-y: auto; resize: none; font: var(--t-small) / 1.45 var(--prose-font); scrollbar-width: thin; }   /* no bar along its foot: its words wrap */
 .sv-input::placeholder { color: var(--mutedForeground); font-weight: 400; opacity: 1; }
 .sv-textarea::placeholder { font-style: italic; }
 .sv-input:focus { border-color: var(--set-colour); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--set-colour) 25%, transparent); }
 .sv-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-.sv-foot button { padding: 7px 14px; border-radius: var(--r-m); font: 600 var(--t-small) var(--prose-font); cursor: pointer; }
+.sv-foot button { padding: 7px 14px; border-radius: 0; font: 600 var(--t-small) var(--prose-font); cursor: pointer; }
 .sv-cancel { border: 1px solid transparent; background: none; color: var(--softForeground); }
 @media (hover: hover) { .sv-cancel:hover { color: var(--WindowForeground); background: var(--subtleFill); } }
-.sv-save { border: 1px solid var(--set-colour); background: var(--set-colour); color: var(--Background); }
+.sv-save { --cut: var(--ctl-cut); --w: 1px; --e: var(--set-colour); --ground: var(--set-colour); border: 1px solid var(--set-colour); color: var(--Background); }
 @media (hover: hover) { .sv-save:hover { filter: brightness(1.08); } }
 .sv-delete { margin-right: auto; border: 1px solid transparent; background: none; color: var(--danger); }
 /* asked a second time (ui/ask-twice.js): filled in the danger colour */
@@ -533,11 +554,11 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
    border so that its words sit where they did. The keyboard's focus underlines its word, as it does a buffer number's
    beside it (.buffer-tab) and a switch's (shared.css .seg): a ring round its box would show square. The meter, with no
    word, has a bar under it, the same weight and gap. SET's edge also takes the sets' colour when it has the focus */
-:is(.set-chip, .jam-toggle, .metro-toggle) { position: relative; isolation: isolate; flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 64px; min-height: var(--ctl-h); padding: 0 8px; --edge: transparent; --fill: color-mix(in srgb, var(--Background) 90%, transparent); --cut: var(--ctl-cut); border: 1px solid transparent; border-radius: 0; outline: none; background: none; color: var(--mutedForeground); font: var(--ctl-font); letter-spacing: var(--ctl-track); text-transform: uppercase; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color 0.18s; }   /* at rest no edge, its fill the whole of its height, as the buffers' box: a faint one read as a smaller box */
+:is(.set-chip, .jam-toggle, .metro-toggle, .sv-sync) { position: relative; isolation: isolate; flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: var(--ctl-word-w); min-height: var(--ctl-h); padding: 0 8px; --edge: transparent; --fill: color-mix(in srgb, var(--Background) 90%, transparent); --cut: var(--ctl-cut); border: 1px solid transparent; border-radius: 0; outline: none; background: none; color: var(--mutedForeground); font: var(--ctl-font); letter-spacing: var(--ctl-track); text-transform: uppercase; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color 0.18s; }   /* at rest no edge, its fill the whole of its height, as the buffers' box: a faint one read as a smaller box */
 /* High Contrast: each box has an edge, in its words' colour, as white on a pale grey is hard to see. */
 [data-scheme="high_contrast"] :is(.set-chip, .jam-toggle) { --edge: var(--mutedForeground); }
 [data-scheme="high_contrast"] #buffer-tabs:not(.jam-on) .buffer-tab:not(.active, :hover)::before { --edge: var(--mutedForeground); }
-:is(.set-chip, .jam-toggle, .metro-toggle, .jam-modes)::before { content: ""; position: absolute; inset: -1px; z-index: -1; box-sizing: border-box; border: 1px solid var(--edge); clip-path: polygon(-1px -1px, calc(100% - var(--cut) - 1px) -1px, calc(100% + 1px) calc(var(--cut) + 1px), calc(100% + 1px) calc(100% + 1px), calc(var(--cut) + 1px) calc(100% + 1px), -1px calc(100% - var(--cut) - 1px)); background-color: var(--fill); background-image: linear-gradient(225deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0), linear-gradient(45deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0); background-position: top right, bottom left; background-size: calc(var(--cut) + 3px) calc(var(--cut) + 3px); background-repeat: no-repeat; background-origin: border-box; pointer-events: none; will-change: transform; transition: background 0.18s, border-color 0.18s; }   /* inset -1px: over the button's clear border too; cut a pixel past each straight side, as a dialog's (.sc-dialog::after) */
+:is(.set-chip, .jam-toggle, .metro-toggle, .jam-modes, .sv-sync)::before { content: ""; position: absolute; inset: -1px; z-index: -1; box-sizing: border-box; border: 1px solid var(--edge); clip-path: polygon(-1px -1px, calc(100% - var(--cut) - 1px) -1px, calc(100% + 1px) calc(var(--cut) + 1px), calc(100% + 1px) calc(100% + 1px), calc(var(--cut) + 1px) calc(100% + 1px), -1px calc(100% - var(--cut) - 1px)); background-color: var(--fill); background-image: linear-gradient(225deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0), linear-gradient(45deg, var(--edge) calc(var(--cut) * 0.7071 + 1px), transparent 0); background-position: top right, bottom left; background-size: calc(var(--cut) + 3px) calc(var(--cut) + 3px); background-repeat: no-repeat; background-origin: border-box; pointer-events: none; will-change: transform; transition: background 0.18s, border-color 0.18s; }   /* inset -1px: over the button's clear border too; cut a pixel past each straight side, as a dialog's (.sc-dialog::after) */
 .jam-toggle { margin-left: 10px; }
 :is(.set-chip, .jam-toggle):focus-visible { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .metro-toggle:focus-visible::after { content: ""; position: absolute; inset-inline: 0; top: calc(50% + 9px); width: 23px; height: 2px; margin-inline: auto; background: currentColor; }   /* 3px under the 13px meter */
@@ -547,15 +568,15 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
 .metro-toggle { display: none; width: 30px; margin-left: 4px; padding: 0; --edge: transparent; --fill: transparent; }
 .metro-toggle .metro-meter { display: block; flex: none; width: 23px; height: 13px; }
 .metro-toggle[aria-pressed="true"] { --edge: var(--HighlightedBackground); --fill: var(--HighlightedBackground); color: var(--accentContrastText); }
-/* A plugin's: a buffer armed for its host's transport (buffer-tabs.js). Over each tab an arm light, as a DAW's track
-   has: the capsule a grid of two rows, the lights over the numbers, a column for each tab and each bar between. The two
-   are the height of the toolbar's buttons (--ctl-main-h), so they fit a bar as it is on a narrow page. */
-#buffer-tabs.armable:not(.jam-on) .buffer-tabs-list { display: grid; grid-auto-flow: column; grid-template-rows: calc(var(--ctl-main-h) - var(--ctl-h)) auto; grid-auto-columns: minmax(0, 1fr) auto; }
-#buffer-tabs.armable:not(.jam-on) .buffer-tab { grid-row: 2; max-width: 100%; }   /* no wider than its column */
-#buffer-tabs.armable:not(.jam-on) .buffer-tab-sep { grid-row: 2; align-self: center; }
-.buffer-arm { grid-row: 1; justify-self: center; position: relative; z-index: 2; display: flex; align-items: center; justify-content: center; width: 24px; height: calc(var(--ctl-main-h) - var(--ctl-h)); padding: 0; border: none; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.buffer-arm::before { content: ""; box-sizing: border-box; width: 8px; height: 8px; border: 1.5px solid var(--faintText); border-radius: 50%; transition: background 0.12s, border-color 0.12s, box-shadow 0.12s; }
-.buffer-arm::after { content: ""; position: absolute; inset: -2px 0 0; }   /* clicked up to the top of the bar */
+/* A plugin's: a buffer armed for its host's transport (buffer-tabs.js). Under each tab an arm light, as a DAW's track
+   has, in a row of no height under the numbers, so the numbers are where they are without them. A light is pressed over
+   its number's width, clear of the number */
+#buffer-tabs.armable:not(.jam-on) .buffer-tabs-list { display: grid; grid-auto-flow: column; grid-template-rows: auto 0; grid-auto-columns: minmax(0, 1fr) auto; }
+#buffer-tabs.armable:not(.jam-on) .buffer-tab { grid-row: 1; max-width: 100%; }   /* no wider than its column */
+#buffer-tabs.armable:not(.jam-on) .buffer-tab-sep { grid-row: 1; align-self: center; }
+.buffer-arm { grid-row: 2; position: relative; z-index: 2; height: 0; min-width: 0; padding: 0; border: none; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.buffer-arm::before { content: ""; box-sizing: border-box; position: absolute; top: 5px; left: calc(50% - 3.5px); width: 7px; height: 7px; border: 1.5px solid var(--faintText); border-radius: 50%; transition: background 0.12s, border-color 0.12s, box-shadow 0.12s; }
+.buffer-arm::after { content: ""; position: absolute; inset: 1px 0 auto; height: 15px; }
 .buffer-arm[aria-pressed="true"]::before { border-color: var(--HighlightedBackground); background: var(--HighlightedBackground); }
 .buffer-arm:focus-visible { outline: none; }
 .buffer-arm:focus-visible::before { outline: 2px solid var(--HighlightedBackground); outline-offset: 1px; }
@@ -563,10 +584,16 @@ body.no-metro #link-section { display: none; }   /* hidden until the preference 
 #buffer-tabs.host-playing .buffer-arm[aria-pressed="true"]::before { box-shadow: 0 0 8px var(--HighlightedBackground); animation: arm-pulse 1s ease-in-out infinite; }
 body.reduce-motion #buffer-tabs.host-playing .buffer-arm[aria-pressed="true"]::before { animation: none; }
 @keyframes arm-pulse { 50% { transform: scale(1.35); } }
-/* on a wide page the bar is taller (--bar-tall-h), with as much room under a number as its light takes over it: the
-   numbers are in line with SET, JAM and the tempo */
+/* The lights are pressed through the status line they are over: it is pressed only to either side of them (main.js says
+   where they are), and its words end before them */
 @media (min-width: 761px) {
-  #buffer-tabs.armable:not(.jam-on) .buffer-tabs-list { margin-bottom: calc(var(--ctl-main-h) - var(--ctl-h)); }
+  body.in-plugin #link-section > .link-bar { padding-top: var(--row-drop, 0px); padding-bottom: var(--light-room); }   /* its row in line with the numbers */
+  body.in-plugin.under-status #statusbar { pointer-events: none; }
+  body.in-plugin.under-status #statusbar > :not(.spacer) { position: relative; z-index: 1; pointer-events: auto; }
+  body.in-plugin.under-status #statusbar::before, body.in-plugin.under-status #statusbar::after { content: ""; position: absolute; inset-block: 0; pointer-events: auto; }
+  body.in-plugin.under-status #statusbar::before { left: 0; width: var(--lights-from, 0px); }
+  body.in-plugin.under-status #statusbar::after { left: var(--lights-to, 100%); right: 0; }
+  body.in-plugin.under-status #status-engine { max-width: calc(var(--lights-from, 100%) - 110px); }   /* and the runs' numbers after it */
 }
 /* jam's pads have no light: an armed pad carries a dot in its corner, and is armed with jam off */
 #buffer-tabs.jam-on .buffer-arm { display: none; }
@@ -636,6 +663,7 @@ body.resizing #main > :not(#drawer-divider):not(#panel-divider), body.resizing #
  * (the editor takes the room), tap again or open a pane to bring it back. */
 #drawer-divider { position: relative; z-index: 3; }
 #drawer-divider::after { content: ""; position: absolute; left: 0; right: 0; top: -10px; bottom: -10px; }   /* a finger's worth */
+body.in-plugin #drawer-divider::after { top: 0; }   /* none of it over the sync lights: the bar they are in is dragged too */
 .divider-grip {
   position: absolute;
   z-index: 4;
@@ -1403,12 +1431,11 @@ body.scope-line.prefs-open #scope-canvas { display: none; }
 /* Link metronome and time warp, drawn as native draws it */
 /* the columns as wide as there is room for, and no wider than the controls want: past that the set is
    at the right, over the version at the window's foot */
-.link-bar { --tall: 32px; display: grid; --field: 88px; --level: clamp(88px, calc(100cqw - 216px), 160px); grid-template-columns: [tap] minmax(0, var(--field)) [num] var(--field) [level] var(--level); justify-content: end; align-items: center; gap: 8px; min-width: 0; }
+.link-bar { --tall: 32px; display: grid; --field: var(--ctl-value-w); --tap: 88px; --level: clamp(88px, calc(100cqw - var(--tap) - var(--field) - 40px), 160px); grid-template-columns: [tap] minmax(0, var(--tap)) [num] var(--field) [level] var(--level); justify-content: end; align-items: center; gap: 8px; min-width: 0; }
 .link-bar > * { width: auto; min-width: 0; max-width: none; margin: 0; }
 .link-bar > :is(.lk-btn, #lk-warp-slider) { grid-column: tap; }
 .link-bar > :is(#lk-bpm, #lk-warp) { grid-column: num; }
 .link-bar > :is(.lk-level-col, .lk-dial) { grid-column: level; }
-body.host-tempo .link-bar > #lk-bpm { grid-column: tap / level; }   /* no Tap beside the host's tempo */
 .lk-btn { cursor: pointer; }
 .lk-btn:hover { border-color: var(--HoverButton); color: var(--HoverButton); }
 .lk-btn.lk-flash { background: var(--HighlightedBackground); border-color: var(--HighlightedBackground); color: var(--accentContrastText); }
@@ -1508,7 +1535,7 @@ body.host-tempo .link-bar #lk-bpm { --edge: color-mix(in srgb, var(--Highlighted
 #lk-more { display: none; }
 @media (min-width: 761px) {
   body.warp-shut #lk-warp-row { display: none; }
-  .link-bar { --level: clamp(86px, calc(100cqw - 228px), 160px); grid-template-columns: [tap] minmax(46px, var(--field)) [num] minmax(82px, var(--field)) [level] var(--level) [more] var(--icon-small); gap: 6px; }
+  .link-bar { --level: clamp(86px, calc(100cqw - var(--tap) - var(--field) - 52px), 160px); grid-template-columns: [tap] minmax(46px, var(--tap)) [num] minmax(82px, var(--field)) [level] var(--level) [more] var(--icon-small); gap: 6px; }
   #lk-more { grid-column: more; position: relative; display: grid; place-items: center; width: 100%; height: var(--ctl-h); padding: 0; border: none; background: none; color: var(--mutedForeground); cursor: pointer; }
   #lk-more::after { content: ""; position: absolute; inset: -4px -6px -4px -3px; }   /* more than it to press */
   #lk-more[aria-expanded="true"] svg { transform: rotate(180deg); }
@@ -2942,7 +2969,7 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
      is turned off. */
   #link-section { display: none; }
   body.metro-open:not(.no-metro, .kbd-open, .focus-mode) #link-section { display: flex; flex: none; border-top: 1px solid var(--WindowBorder); background: var(--bar-solid); flex-direction: column; }
-  #link-section .link-bar { --field: clamp(88px, calc((100cqw - 200px) / 2), 160px); padding: 4px 12px; border: none; min-height: 0; }   /* the first two columns share what is over, so the rows are as wide as the buffers' */
+  #link-section .link-bar { --field: clamp(88px, calc((100cqw - 200px) / 2), 160px); --tap: var(--field); padding: 4px 12px; border: none; min-height: 0; }   /* the first two columns share what is over, so the rows are as wide as the buffers' */
   #link-section #lk-warp-row .link-bar { padding-bottom: 8px; }
   body:not(.no-metro) .metro-toggle { display: inline-flex; }
 
@@ -2964,7 +2991,7 @@ body.reduce-motion .cm-tooltip.sp-slider, :host([data-page~="reduce-motion"]) .c
   /* a narrow phone (an SE's 320): the pads would be too thin to tap beside them, so the set and JAM take a line of
      their own over them, the set left, JAM right, the pads the whole width under */
   @media (max-width: 359px) {
-    #editor-foot { padding-top: 6px; padding-bottom: calc(8px + var(--under-h, 0px)); }
+    #editor-foot { padding-top: 6px; padding-bottom: calc(max(8px, var(--light-room) + 6px) + var(--under-h, 0px)); }
     .buffer-tabs-row { flex-wrap: wrap; row-gap: 6px; }
     .buffer-tabs-row .set-chip { order: -3; margin-right: auto; }
     .buffer-tabs-row .jam-toggle { order: -2; margin-left: auto; }

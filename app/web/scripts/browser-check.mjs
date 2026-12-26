@@ -3027,10 +3027,38 @@ const hostTempoChecks = async (browser) => {
   check("…and a click, a double click, a drag or a scroll on it leaves the tempo as it was, with no caret in the field", after.every((a) => a.value === said && !a.caret), JSON.stringify({ said, after }));
   await ctx.close();
 };
-// The buffers' bar and the metronome's are one bar: 40px on the web, 48 in a plugin, where each buffer has a sync light
-// over its number, the numbers in line with SET, JAM and the tempo in both. A light is clicked from the top of the bar
-// to its number. The code runs up under the site's bar, folded or not.
+// The buffers' bar and the metronome's are one bar, 40px, the numbers in line with SET, JAM and the tempo. In a plugin each
+// buffer has a sync light under its number: over the status line, or, with help open or on a narrow page, in a bar of
+// 48px. A light is clicked anywhere under its number, and the number is not. The code runs up under the site's bar, folded or not.
 const bufferBarChecks = async (browser) => {
+  // The set's popover: its name and its buffers' are typed over where they are and kept, and in a plugin each buffer has a
+  // SYNC and there is one for them all, the same as the lights under the numbers
+  const setsPanel = async (plugin) => {
+    const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1440, height: 900 } });
+    ctx.setDefaultTimeout(HANG);
+    if (plugin) await asPlugin(ctx, "");
+    const pg = await ctx.newPage();
+    await pg.goto(BASE + "code.html"); await pg.waitForSelector(".buffer-tab", { state: "visible" }); await settled(pg);
+    const lit = () => pg.evaluate(() => { const on = (s) => [...document.querySelectorAll(s)].flatMap((e, i) => (e.getAttribute("aria-pressed") === "true" ? [i] : [])).join(); return [on(".buffer-arm"), on(".sv-buffer .sv-sync"), document.querySelector(".sv-sync-all")?.getAttribute("aria-pressed") ?? null]; });
+    await pg.click(".set-chip");
+    await pg.click(".sv-typed-name"); await pg.keyboard.press("ControlOrMeta+a"); await pg.keyboard.type("Night Drive");
+    await pg.click(".sv-buffer:nth-child(3) .sv-buffer-name"); await pg.keyboard.type("bass");
+    const synced = [];
+    if (plugin) {
+      for (const press of [".sv-buffer:nth-child(3) .sv-sync", ".buffer-arm >> nth=5", ".sv-sync-all", ".sv-buffer:nth-child(1) .sv-sync", ".sv-sync-all", ".sv-sync-all"]) {
+        if (press.startsWith(".buffer-arm")) await pg.locator(press).evaluate((e) => e.click()); else await pg.click(press);   // a real press outside the popover shuts it
+        synced.push(await lit());
+      }
+    }
+    await pg.click(".sv-buffer:nth-child(3) .sv-number");
+    const kept = await pg.evaluate(() => { const w = window.sonicPi.workspace; return { set: w.set().name, buffer: w.bufferName(2), active: w.active, open: !document.getElementById("sets-menu").hidden, shown: document.querySelector(".sv-buffer:nth-child(3) .sv-buffer-name")?.value, syncs: document.querySelectorAll(".sv-sync").length }; });
+    await ctx.close();
+    return { kept, synced };
+  };
+  const [webSets, pluginSets] = await Promise.all([setsPanel(false), setsPanel(true)]);
+  check("the set's popover: its name and a buffer's are typed over in place and kept, and a buffer's number shows it", [webSets, pluginSets].every(({ kept: k }) => k.set === "Night Drive" && k.buffer === "bass" && k.shown === "bass" && k.active === 2 && k.open) && webSets.kept.syncs === 0, JSON.stringify([webSets.kept, pluginSets.kept]));
+  const every = "0,1,2,3,4,5,6,7", butOne = "1,2,3,4,5,6,7";
+  check("…and in a plugin its SYNC buttons and the lights are the same, one buffer or all of them", JSON.stringify(pluginSets.synced) === JSON.stringify([["2", "2", "mixed"], ["2,5", "2,5", "mixed"], [every, every, "true"], [butOne, butOne, "mixed"], [every, every, "true"], ["", "", "false"]]), JSON.stringify(pluginSets.synced));
   const at = async (plugin, viewport) => {
     const ctx = await browser.newContext({ ...HTTPS, viewport });
     ctx.setDefaultTimeout(HANG);
@@ -3040,9 +3068,9 @@ const bufferBarChecks = async (browser) => {
     const look = () => pg.evaluate(() => {
       const box = (s) => { const e = document.querySelector(s); return e?.getClientRects().length ? e.getBoundingClientRect() : null; }, round = (n) => Math.round(n * 10) / 10;
       const middle = (s) => { const b = box(s); return b && round(b.top + b.height / 2); };
-      const foot = document.getElementById("editor-foot"), under = parseFloat(getComputedStyle(foot).paddingBottom);   // the 2px past the editor's end, and the status line's height when the bar's surface goes on under it
+      const foot = document.getElementById("editor-foot"), under = 2 + (parseFloat(getComputedStyle(foot).getPropertyValue("--under-h")) || 0);   // the 2px past the editor's end, and the status line's height when the bar's surface goes on under it
       const top = foot.getBoundingClientRect().top, light = document.querySelector(".buffer-arm"), l = box(".buffer-arm");
-      const hit = (y) => document.elementFromPoint(l.left + l.width / 2, y), metronome = box("#link-section > .link-bar");
+      const hit = (y, x = l.left + l.width / 2) => document.elementFromPoint(x, y), number = box(".buffer-tab"), metronome = box("#link-section > .link-bar");
       // how each bar looks: the same at every width (ui/second-bar.css)
       const looks = Object.fromEntries(["#site-nav", "#toolbar", "#editor-foot"].map((s) => { const e = document.querySelector(s), c = getComputedStyle(e), f = getComputedStyle(e, "::before"); return [s, [c.backgroundColor, c.borderTop, c.borderBottom, c.boxShadow, f.display, f.backgroundColor, f.backgroundImage.replace(/[\d.]+px/g, "its height"), f.backdropFilter || f.webkitBackdropFilter].join(" ")]; }));
       // and what is in them, and at the window's foot: the same thing in the same colours and type, whatever the width
@@ -3052,7 +3080,7 @@ const bufferBarChecks = async (browser) => {
       const cut = (() => { const names = []; for (let e = document.getElementById("editor-mount"); e && e !== document.body; e = e.parentElement) if (e.getBoundingClientRect().top > 0.5 && getComputedStyle(e).overflowY !== "visible") names.push(e.id); return names; })();
       return { looks, frame, cut, sheet: round(sheet), bar: round(foot.getBoundingClientRect().height - under), site: round(box("#site-nav").height), metronome: metronome && [round(metronome.top - top), round(metronome.height)], under: round(box("#editor-mount").top),
         middles: { number: middle(".buffer-tab"), set: middle(".set-chip"), jam: middle(".jam-toggle"), tap: middle("#lk-tap"), tempo: middle("#lk-bpm"), volume: middle(".lk-level-col") },
-        lights: l ? document.querySelectorAll(".buffer-arm").length : 0, clicks: l && { top: hit(top + 1.5) === light, middle: hit(l.top + l.height / 2) === light, number: hit(l.bottom + 13)?.classList.contains("buffer-tab") } };
+        lights: l ? document.querySelectorAll(".buffer-arm").length : 0, clicks: l && { light: hit(l.top + 8) === light, top: hit(l.top + 2) === light, left: hit(l.top + 8, l.left + 2) === light, right: hit(l.top + 8, l.right - 2) === light, number: hit(number.top + number.height * 0.75)?.classList.contains("buffer-tab"), "the line beside them": innerWidth <= 760 || !document.body.classList.contains("under-status") || document.elementFromPoint(l.left - 60, l.top + 14)?.id === "statusbar" } };
     });
     await open();
     const got = { open: await look() };
@@ -3061,15 +3089,21 @@ const bufferBarChecks = async (browser) => {
       await settled(pg);
       got.folded = await look();
     }
+    if (plugin && viewport.width > 760) {
+      await pg.click("#btn-help");
+      await pg.waitForFunction(() => document.body.classList.contains("under-divider"));
+      await settled(pg);
+      got.help = await look();
+    }
     await ctx.close();
     return got;
   };
   const inLine = (m) => { const all = Object.values(m).filter((v) => v != null); return Math.max(...all) - Math.min(...all) <= 0.5; };
   const clicked = (g) => g.lights > 0 && Object.values(g.clicks).every(Boolean);
   const [web, plugin, narrow, narrowPlugin] = await Promise.all([at(false, { width: 1440, height: 900 }), at(true, { width: 1440, height: 900 }), at(false, { width: 700, height: 800 }), at(true, { width: 700, height: 800 })]);
-  check("the buffers' bar and the metronome's are one height, 40px on the web and 48 in a plugin with its sync lights, everything in them in line, and a light is clicked up to the top of the bar",
-    [[web, 40], [plugin, 48]].every(([g, h]) => g.open.bar === h && g.open.metronome[0] === 0 && g.open.metronome[1] === h && inLine(g.open.middles) && g.open.middles.jam != null) && web.open.lights === 0 && clicked(plugin.open), JSON.stringify({ web: web.open, plugin: plugin.open }));
-  check("on a narrow page the bar is as tall in a plugin as on the web, and a light is clicked up to its top", narrow.open.bar === 40 && narrowPlugin.open.bar === 40 && clicked(narrowPlugin.open), JSON.stringify({ narrow, narrowPlugin }));
+  check("the buffers' bar and the metronome's are one height, 40px, and 48 in a plugin with help open, everything in them in line, and a sync light is clicked under its number",
+    [[web.open, 40], [plugin.open, 40], [plugin.help, 48]].every(([g, h]) => g.bar === h && g.metronome[0] === 0 && g.metronome[1] === h && inLine(g.middles) && g.middles.jam != null) && web.open.lights === 0 && clicked(plugin.open) && clicked(plugin.help), JSON.stringify({ web: web.open, plugin: plugin.open, help: plugin.help }));
+  check("on a narrow page the bar is 40px on the web and 48 in a plugin, and a light is clicked under its number", narrow.open.bar === 40 && narrowPlugin.open.bar === 48 && clicked(narrowPlugin.open), JSON.stringify({ narrow, narrowPlugin }));
   check("the code goes up under the site's bar as well as the toolbar, whatever the width, and one sheet of frost is over it", [web.open, web.folded, narrow.open].every((g) => g.under === 0 && g.sheet === 0 && !g.cut.length), JSON.stringify([web.open, web.folded, narrow.open].map((g) => [g.under, g.sheet, g.cut])));
   check("the bars look the same on a narrow page as on a wide one: their colour, frost and lines", JSON.stringify(narrow.open.looks) === JSON.stringify(web.open.looks), JSON.stringify({ wide: web.open.looks, narrow: narrow.open.looks }));
   check("the stop, Home, the line at the window's foot and the tempo's controls look the same on a narrow page as on a wide one", JSON.stringify(narrow.open.frame) === JSON.stringify(web.open.frame), JSON.stringify({ wide: web.open.frame, narrow: narrow.open.frame }));

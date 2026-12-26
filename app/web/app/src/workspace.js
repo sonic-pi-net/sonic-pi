@@ -204,6 +204,8 @@ export function createWorkspace({ storage, starter = "", formerStarters = [], de
       tell("edit", { buffer: i });
     },
     bufferName: (i) => current().bufferNames[i] || `buffer_${i}`,
+    /** The name buffer i was given, "" if none. */
+    givenName: (i) => current().bufferNames[i] ?? "",
     setBufferName(i, name) {
       const c = current();
       name = words(name, NAME_MAX);
