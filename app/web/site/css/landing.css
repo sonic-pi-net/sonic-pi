@@ -1404,15 +1404,16 @@ iframe {
 /* ── Compose and Connect (home.html): Sonic Pi in the middle, what it connects to around it ── */
 /* six columns: the middle row has two each, the bottom pair half each. A box is the same size in the same place whichever
    version is chosen; one that version does not have is hidden. The colour is the chosen version's, as on its card at the top of the page (site.css .way-card) */
-.studio { --c: var(--KeywordForeground); --on: var(--onKeyword, var(--Background)); --reach: 28px; --rim: 11px; --lid: 28px; --cut: 12px;
+.studio { --host: var(--DoubleQuotedStringForeground); --c: var(--KeywordForeground); --on: var(--onKeyword, var(--Background)); --reach: 28px; --rim: 11px; --lid: 28px; --cut: 12px;
   isolation: isolate; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: 480px; margin: 0 auto; padding-block: var(--lid) var(--rim); color: var(--Foreground); font-size: var(--t-small); font-weight: 600; line-height: 1.3; }
 .studio:has([value="web"]:checked) { --c: var(--HighlightedBackground); --on: var(--onAccent, var(--Background)); }
 .studio:has([value="plugin"]:checked) { --c: var(--NumberForeground); --on: var(--onNumber, var(--Background)); }
 .studio-box, .studio-hub, .studio-frame { position: relative; z-index: 0; box-sizing: border-box; min-width: 0; margin: 0; border: 0; background: var(--c);
   clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
-/* in colour, what Sonic Pi does itself; in grey, the DAW or the browser it runs in, and what is theirs */
+/* in the version's colour, what Sonic Pi does itself; in a second colour, the DAW or the browser it runs in, and what is
+   theirs. Not grey: here that is a version not chosen, or something a version does not have */
 .studio-frame, .studio-box[data-io="sync"], .studio:has([value="web"]:checked) .studio-box,
-.studio:has([value="plugin"]:checked) .studio-box:is([data-io="audio"], [data-io="midi"], [data-io="link"]) { --c: var(--mutedForeground); }
+.studio:has([value="plugin"]:checked) .studio-box:is([data-io="audio"], [data-io="midi"], [data-io="link"]) { --c: var(--host); }
 /* the box inside its 2px edge: the smaller cut keeps the edge as thick across the corners */
 .studio-box::before, .studio-hub::before { --in: calc(var(--cut) - 1.2px); content: ""; position: absolute; z-index: -1; inset: 2px; background: color-mix(in srgb, var(--c) 8%, var(--Background));
   clip-path: polygon(0 0, calc(100% - var(--in)) 0, 100% var(--in), 100% 100%, var(--in) 100%, 0 calc(100% - var(--in))); }
@@ -1428,7 +1429,7 @@ iframe {
    the DAWs that have it: it sets the DAW's tempo, which reaches Sonic Pi by the transport. A gamepad goes straight to Sonic Pi */
 /* nothing filled, and its edge in the dashes of the editor's flashes and the cards' edges (way-cards.js draws it), dimmer than
    the boxes in it */
-.studio-frame { margin: calc(-1 * var(--lid)) 0 calc(-1 * var(--rim)); padding: 0 12px; background: none; color: var(--mutedForeground); line-height: calc(var(--lid) + 2px); }
+.studio-frame { margin: calc(-1 * var(--lid)) 0 calc(-1 * var(--rim)); padding: 0 12px; background: none; color: var(--host); line-height: calc(var(--lid) + 2px); }
 .studio-frame .wc-edge { --k: 1; --cut: 12px; opacity: 0.55; }
 .studio-frame .wc-edge path { stroke-dasharray: 14px 6px; }
 .studio-frame[data-io="daw"] { grid-area: 3 / 1 / 6 / -1; }
@@ -1442,7 +1443,7 @@ iframe {
 .studio-line:is([data-io="osc"], [data-io="sync"]) { grid-column: 4; }
 .studio-box[data-io="link"] { grid-area: 5 / 1 / auto / span 3; margin-inline: var(--rim) calc(var(--reach) / 2); }
 .studio-box:is([data-io="osc"], [data-io="sync"]) { grid-area: 5 / 4 / auto / span 3; margin-inline: calc(var(--reach) / 2) var(--rim); }
-.studio-line[data-io="link-sync"] { --c: var(--mutedForeground); grid-area: 5 / 1 / auto / -1; align-self: center; justify-self: center; width: var(--reach); height: 2px; }
+.studio-line[data-io="link-sync"] { --c: var(--host); grid-area: 5 / 1 / auto / -1; align-self: center; justify-self: center; width: var(--reach); height: 2px; }
 .studio-name { margin-bottom: 4px; font-size: var(--t-ui); font-weight: 700; text-align: center; }
 .studio-hub label { --cut: 7px; position: relative; display: flex; align-items: center; gap: 8px; padding: 7px 10px; color: var(--softForeground); cursor: pointer;
   clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
