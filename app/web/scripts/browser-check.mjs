@@ -6782,7 +6782,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       const site = await browser.newPage({ ...HTTPS, viewport: { width: 1728, height: 900 } });   // the list beside the page, whose column is then what scrolls
       site.setDefaultTimeout(HANG);
       const siteErrors = [];
-      site.on("pageerror", (e) => siteErrors.push(e.message));
+      site.on("pageerror", (e) => siteErrors.push(`on ${site.url().split("/").pop()}: ${e.message}`));
       let loads = 0;
       site.on("load", () => loads++);
       const where = () => site.evaluate(() => ({ at: location.pathname.split("/").pop() + location.hash, lit: document.querySelector(".site-body:not([hidden]) .ic-side .docs-item.active")?.dataset.key }));
@@ -6910,7 +6910,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
         // answer, so the listener has it when it is taken off.
         const pg = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 900 } });
         pg.setDefaultTimeout(HANG);
-        const heard = (e) => siteErrors.push(e.message);
+        const heard = (e) => siteErrors.push(`from ${from}: ${e.message}`);
         pg.on("pageerror", heard);
         await pg.goto(BASE + from);
         await pg.waitForFunction((to) => location.href.endsWith(to), to, { timeout: HANG }).catch(timedOut);
