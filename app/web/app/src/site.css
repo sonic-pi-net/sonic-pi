@@ -377,7 +377,6 @@ body.reduce-motion .way-card > :is(.wc-face, .wc-edge) { transition: none; }
   .facet-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4em 1em; }   /* two by two at a phone's width */
 }
 
-.connectivity-diagram { display: block; width: 100%; height: auto; color: var(--Foreground); }
 /* what each build has, beside the diagram: the app's column and the browser's */
 .conn-table { width: 100%; margin: 0.8em 0 0; border-collapse: collapse; table-layout: fixed; line-height: 1.35; text-align: left; }   /* a long row wraps, the columns hold */
 #connectivity .row > .u6 { min-width: 0; }

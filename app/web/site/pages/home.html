@@ -123,20 +123,46 @@
         <div class="row">
           <div class="u6">
             <section>
-              {{svg media/images/home/sonic-pi-connectivity.svg}}
+              <!-- What Sonic Pi connects to. Plugin, Web or App is chosen in the middle, or by its column in the table, and
+                   only what that one has is shown (landing.css .studio, way-cards.js mountStudio) -->
+              <div class="studio">
+                <div class="studio-box" data-io="gamepad"><span class="studio-icons">{{icon device-gamepad-2}}</span>Gamepad</div>
+                <i class="studio-line" data-io="gamepad"></i>
+                <div class="studio-box" data-io="audio"><span class="studio-icons">{{icon microphone}}{{icon device-speaker}}</span><span><span class="studio-in-daw">DAW </span>Audio<br>In/Out</span></div>
+                <i class="studio-line" data-io="audio"></i>
+                <div class="studio-frame" data-io="daw">DAW</div>
+                <div class="studio-frame" data-io="browser">Browser</div>
+                <fieldset class="studio-hub">
+                  <legend class="sr-only">Show the connections of</legend>
+                  <span class="studio-name" aria-hidden="true">Sonic Pi</span>
+                  <label><input class="sr-only" type="radio" name="studio-way" value="plugin" checked>{{icon plug-connected}}Plugin</label>
+                  <label><input class="sr-only" type="radio" name="studio-way" value="web">{{icon browser}}Web</label>
+                  <label><input class="sr-only" type="radio" name="studio-way" value="app">{{icon device-desktop}}App</label>
+                </fieldset>
+                <i class="studio-line" data-io="midi"></i>
+                <div class="studio-box" data-io="midi"><span class="studio-icons">{{icon piano}}{{icon adjustments}}</span><span><span class="studio-in-daw">DAW </span>MIDI<br>In/Out</span></div>
+                <i class="studio-line" data-io="link"></i>
+                <div class="studio-box" data-io="link"><span class="studio-icons">{{icon device-laptop}}{{icon metronome}}{{icon device-laptop}}</span><span>Link <span class="studio-some">(some DAWs)</span></span></div>
+                <i class="studio-line" data-io="osc"></i>
+                <div class="studio-box" data-io="osc"><span class="studio-icons">{{icon device-laptop}}{{icon wifi}}{{icon device-laptop}}</span>OSC</div>
+                <i class="studio-line" data-io="link-sync"></i>
+                <i class="studio-line" data-io="sync"></i>
+                <div class="studio-box" data-io="sync"><span class="studio-icons">{{icon player-play}}{{icon clock}}</span>DAW Transport Sync</div>
+              </div>
             </section>
           </div>
           <div class="u6 centered-cell">
             <section>
               <table class="conn-table">
-                <thead><tr><th><span class="sr-only">Feature</span></th><th>{{icon device-desktop}}App</th><th>{{icon browser}}Web</th><th>{{icon plug-connected}}Plugin</th></tr></thead>
+                <thead><tr><th><span class="sr-only">Feature</span></th><th data-way="plugin">{{icon plug-connected}}Plugin</th><th data-way="web">{{icon browser}}Web</th><th data-way="app">{{icon device-desktop}}App</th></tr></thead>
                 <tbody>
                   <tr><th scope="row"><strong>Gamepad</strong> input</th><td>{{yes}}</td><td>{{yes}}</td><td>{{yes}}</td></tr>
                   <tr><th scope="row">Live <strong>audio</strong> in and out</th><td>{{partly "multichannel"}}</td><td>{{partly "stereo"}}</td><td>{{partly "multichannel"}}</td></tr>
-                  <tr><th scope="row">Well-timed <strong>MIDI</strong> in and out</th><td>{{yes}}</td><td>{{partly "not Safari"}}</td><td>{{partly "your DAW"}}</td></tr>
-                  <tr><th scope="row"><strong>Low-latency</strong> audio through your interface (ASIO, Core Audio, PipeWire)</th><td>{{yes}}</td><td>{{no}}</td><td>{{partly "your DAW"}}</td></tr>
-                  <tr><th scope="row">Well-timed <strong>OSC</strong> in and out</th><td>{{yes}}</td><td>{{no}}</td><td>{{no}}</td></tr>
-                  <tr><th scope="row">Ableton <strong>Link</strong> and <strong>Link Audio</strong></th><td>{{yes}}</td><td>{{no}}</td><td>{{no}}</td></tr>
+                  <tr><th scope="row">Well-timed <strong>MIDI</strong> in and out</th><td>{{partly "your DAW"}}</td><td>{{partly "not Safari"}}</td><td>{{yes}}</td></tr>
+                  <tr><th scope="row"><strong>Low-latency</strong> audio through your interface (ASIO, Core Audio, PipeWire)</th><td>{{partly "your DAW"}}</td><td>{{no}}</td><td>{{yes}}</td></tr>
+                  <tr><th scope="row">Well-timed <strong>OSC</strong> in and out</th><td>{{no}}</td><td>{{no}}</td><td>{{yes}}</td></tr>
+                  <tr><th scope="row">Ableton <strong>Link</strong> and <strong>Link Audio</strong></th><td>{{no}}</td><td>{{no}}</td><td>{{yes}}</td></tr>
+                  <tr><th scope="row"><strong>DAW</strong> transport sync</th><td>{{yes}}</td><td>{{no}}</td><td>{{no}}</td></tr>
                 </tbody>
               </table>
             </section>

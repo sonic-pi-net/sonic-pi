@@ -14,7 +14,7 @@
 // pane, code.html is the editor, and anything off-site opens in a new tab so the music carries on.
 import { tr } from "./i18n.js";
 import { mountExamples, mountSnippets, mountMidiKeys, mountWays, mountSeedDial, mountShowcase } from "./site.js";
-import { mountWayCards, mountCodeLane } from "./way-cards.js";
+import { mountWayCards, mountCodeLane, mountStudio } from "./way-cards.js";
 import { mountLiveWall } from "./live-wall.js";
 import { mountHoloLogo } from "./holo-bar.js";
 import { mountThanksLicence } from "./thanks.js";
@@ -216,6 +216,7 @@ export function createInfo(card, hooks) {
     if (page.querySelector("#plugin .showcase")) mountLiveWall(page.querySelector(".wrapper.first"));
     // the home page's three ways in, as cards, ticking in time with their code
     for (const m of page.querySelectorAll(".way-cards")) mountWayCards(m);
+    mountStudio(page);   // the home page's diagram of what Sonic Pi connects to
     // the DAW diagram's Sonic Pi track: its code running the editor's animation, with no sound
     for (const m of page.querySelectorAll(".daw-sonic-pi .daw-lane")) mountCodeLane(m);
     // Sonic Pi's mark as a hologram, tipped and turned by hand (the plugin page's, over its offer)

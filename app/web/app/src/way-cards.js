@@ -43,6 +43,46 @@ const tick = (el, k, at) => {
   play(el, "sp_tick", el.sp_edge, [{ strokeDashoffset: `${-from * k}px` }, { strokeDashoffset: `${-to * k}px` }], { duration: TICK_MS, easing: "linear", fill: "both" }, at);
 };
 
+/** The line round a box with two cut corners, `c` px each, put in it (site.css .wc-edge): one path, so its dashes run on
+ *  round the corners. Returns what draws it at the box's size. */
+function cutEdge(box, c) {
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("class", "wc-edge");
+  svg.setAttribute("aria-hidden", "true");
+  box.append(svg);
+  return () => {
+    const { width: w, height: h } = box.getBoundingClientRect();   // to the fraction of a pixel: a thin edge shows it
+    if (!w || !h) return;   // its page is not the one on show
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    const e = document.createElementNS(NS, "path");
+    e.setAttribute("d", `M0 0H${w - c}L${w} ${c}V${h}H${c}L0 ${h - c}Z`);
+    svg.replaceChildren(e);
+  };
+}
+
+/** The home page's diagram of what Sonic Pi connects to (home.html .studio): the edges of its frames, the DAW's and the
+ *  browser's, and the table beside it, where a version's column is its name in the diagram: pressed, it is chosen. Under a
+ *  mouse a column shows its version, until the mouse is off it. */
+export function mountStudio(host) {
+  const heads = [...host.querySelectorAll("#connectivity .conn-table thead th")];
+  const table = heads[0]?.closest("table");
+  if (table) {
+    const studio = host.querySelector(".studio");
+    const show = (way) => { studio.querySelector(`[value="${way}"]`).checked = true; };
+    const wayAt = (e) => heads[e.target.closest("th, td")?.cellIndex]?.dataset.way;
+    let chosen = studio.querySelector(":checked").value;
+    studio.addEventListener("change", (e) => { chosen = e.target.value; });
+    table.addEventListener("click", (e) => { chosen = wayAt(e) ?? chosen; show(chosen); });
+    table.addEventListener("pointerover", (e) => { if (e.pointerType === "mouse") show(wayAt(e) ?? chosen); });   // not a finger's, on its way to a scroll
+    table.addEventListener("pointerleave", () => show(chosen));
+  }
+  for (const f of host.querySelectorAll(".studio-frame")) {
+    const draw = cutEdge(f, 12);   // landing.css .studio --cut
+    new ResizeObserver(draw).observe(f);
+    draw();
+  }
+}
+
 /** One card: its edge and its code's lit lines drawn, and what each moment of its code does to them. edge: false leaves
  *  out the card edge. Without a .wc-pane, the lit layer goes in `card` itself. */
 function wayCard(card, { edge = true } = {}) {
@@ -51,10 +91,7 @@ function wayCard(card, { edge = true } = {}) {
   const lines = [...card.querySelectorAll(".wc-line")];
   layer.className = "wc-lit";
   if (lines.length) art.prepend(layer);   // under the code, as the editor's layer is
-  const edgeSvg = document.createElementNS(NS, "svg");   // the card's edge (site.css)
-  edgeSvg.setAttribute("class", "wc-edge");
-  edgeSvg.setAttribute("aria-hidden", "true");
-  if (edge) card.append(edgeSvg);
+  const drawEdge = edge ? cutEdge(card, CUT) : null;   // the card's edge (site.css)
   const n = (l) => lines.indexOf(l) + 1;   // a line's number, as litShapes counts them
   // one round of the code: each line that sounds, at its beat; and the round's length in beats
   const hits = [];
@@ -78,14 +115,9 @@ function wayCard(card, { edge = true } = {}) {
   const lights = [...card.querySelectorAll("[data-step]")].map((s) => s.appendChild(newLookPatch()));
 
   const draw = () => {
-    const { width: w, height: h } = card.getBoundingClientRect(), c = CUT;   // to the fraction of a pixel: a thin edge shows it
+    const { width: w, height: h } = card.getBoundingClientRect();
     if (!w || !h) return;   // its page is not the one on show
-    if (edge) {
-      edgeSvg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-      const e = document.createElementNS(NS, "path");
-      e.setAttribute("d", `M0 0H${w - c}L${w} ${c}V${h}H${c}L0 ${h - c}Z`);
-      edgeSvg.replaceChildren(e);
-    }
+    drawEdge?.();
     // the code's lines, measured in the pane's own frame, as the editor's rows (flash-fade.js litShapes)
     const rowOf = (m) => {
       const l = lines[m - 1];
