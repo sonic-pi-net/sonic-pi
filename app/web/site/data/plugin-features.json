@@ -1,0 +1,14 @@
+[
+  { "icon": "clock", "text": "Follows your DAW's tempo and bars" },
+  { "icon": "player-play", "text": "Starts and stops with your transport - arm a buffer with its sync button" },
+  { "icon": "piano", "text": "MIDI in from your keyboard and your clips" },
+  { "icon": "piano", "text": "MIDI out to any other instrument in your session" },
+  { "icon": "scope-stereo", "text": "Audio in - modify your track’s audio live with code" },
+  { "icon": "device-speaker", "text": "Multichannel audio - 16 stereo-outs, 8 stereo-ins where supported by plugin type and DAW" },
+  { "icon": "download", "text": "Drag samples from your DAW's browser straight into your code" },
+  { "icon": "pref-gamepad", "text": "Control your code with a game controller" },
+  { "icon": "stack-2", "text": "Run multiple instances of the plugin simultaneously, all in sync" },
+  { "icon": "dice-5", "text": "A random part plays the same every time by default" },
+  { "icon": "arrow-bar-both", "text": "Nudge everything earlier or later by milliseconds to sit with your other tracks" },
+  { "icon": "plug-connected", "text": "VST3 on macOS and Windows, Audio Unit on macOS" }
+]

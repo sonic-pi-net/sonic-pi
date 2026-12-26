@@ -33,6 +33,7 @@ import { cardHTML } from "../app/src/ui/card-html.js";
 import { versionLine } from "../app/src/versions.js";
 import { pageVersions } from "./lib/versions.mjs";
 import { siteExamples } from "./lib/examples.mjs";
+import { appData, pluginData, structuredDataTag } from "./lib/site/structured-data.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback; };
@@ -53,11 +54,14 @@ const unescapeHtml = (t) => t.replace(/&(amp|lt|gt|quot|#39);/g, (_, e) => ({ am
 const TARGET = arg("--target", "site");
 if (TARGET !== "site" && TARGET !== "plugin") throw new Error(`--target ${TARGET}: site or plugin`);
 
+// What Sonic Pi is, in a line: how Home's description starts, and the free app's own (lib/site/structured-data.mjs)
+const IN_A_LINE = "Sonic Pi is a free instrument that you play by writing code";
+
 // ── the pages, in the order of the bar's tabs ──
 const ALL_PAGES = [
   // Home's own title and words: what a search result shows for sonic-pi.net
   { key: "about", title: "Home", tip: "Discover Sonic Pi", file: "index.html", lead: "Discover", docTitle: "Sonic Pi - Live code music in your browser, desktop or DAW",
-    description: "Sonic Pi is a free instrument that you play by writing code: compose, perform and learn in your browser or on your desktop, or use the plugin in your DAW." },
+    description: `${IN_A_LINE}: compose, perform and learn in your browser or on your desktop, or use the plugin in your DAW.` },
   { key: "examples", plugin: true, title: "Examples", tip: "Pieces of music to play, change and learn from", file: "examples.html", list: "All examples", description: "Explore some of the different ways to work with Sonic Pi" },
   { key: "learn", title: "Learn", tip: "The tutorial, lessons, books and talks", file: "learn.html", lead: "Start here", description: "Learn Sonic Pi: the tutorial, the video course, the book, and Sonic Pi in the classroom." },
   { key: "support", title: "Support", tip: "Help keep Sonic Pi free for everyone", file: "support.html", lead: "Support", description: "Sonic Pi is free because it is supported by the community." },
@@ -238,6 +242,13 @@ const videos = new Set();
 const YT_WIDTHS = [480, 960];
 const YT_WEBP = (() => { try { execFileSync("cwebp", ["-version"], { stdio: "ignore" }); return true; } catch { console.warn("no cwebp: the videos' stills are YouTube's JPEGs (brew install webp, apt install webp)"); return false; } })();
 const tick = icon("check");
+// the plugin's facts, for its page and its structured data (lib/site/structured-data.mjs)
+const PLUGIN = {
+  price: 99,   // US dollars
+  windows: ["10", "11"],
+  screenshot: "site/media/plugin/screenshot.webp",   // the page's preview, playing Code Trap; in the structured data only
+  features: JSON.parse(read(SITE, "data/plugin-features.json")),   // [{ icon, text }]
+};
 const helpers = {
   version: RELEASE,
   // the major versions: the desktop app's, and the web's and the plugin's, which are one number (versions.test.mjs)
@@ -249,9 +260,11 @@ const helpers = {
     if (!floor) throw new Error("no MACOSX_DEPLOYMENT_TARGET in app/plugin/.cargo/config.toml");
     return floor;
   },
-  // the plugin's price, as every page says it: written here and nowhere else. "price-before" is the price a sale is
+  "plugin-windows": PLUGIN.windows.join(" or&nbsp;"),
+  "plugin-features": () => PLUGIN.features.map((f) => `<li>${icon(f.icon)}<span>${esc(f.text)}</span></li>`).join("\n          "),
+  // the plugin's price, as every page says it: written in PLUGIN and nowhere else. "price-before" is the price a sale is
   // off (struck through beside it); with no sale on, price is the plugin's price and price-before is not used
-  price: "$99",
+  price: `$${PLUGIN.price}`,
   "price-before": "$99",
   // how long Sonic Pi has been made, as the plugin's page says it: counted from 2012 when the site is built, so it is
   // never a year behind
@@ -432,6 +445,14 @@ function tabs(current) {
   return row.map((p) => tab(p.key, p.file, p.title, p.tip, current)).join("") + code;
 }
 
+// the app's facts on Home and the plugin's on its page, for search engines and assistants
+function structuredData(page, image) {
+  if (page.key === "about") return [structuredDataTag(appData({ origin: SITE_ORIGIN, description: `${IN_A_LINE}.`, version: RELEASE, image }))];
+  if (page.key === "plugin") return [structuredDataTag(pluginData({ ...PLUGIN, origin: SITE_ORIGIN, path: page.file, description: page.description, image,
+    version: helpers["plugin-release"]("version").slice(1), macos: helpers["plugin-macos"](), features: PLUGIN.features.map((f) => f.text) }))];
+  return [];
+}
+
 // a page's document, or the editor's (code.html): the same shell, the editor's with Home in its card, put away, so λ
 // opens on it at once and the editor is in reach. Put away in a <template>, so the file as served has the
 // editor's words and heading alone; the app takes Home out of it, still hidden, as it starts (info.js)
@@ -460,6 +481,7 @@ function document(page, { code = false } = {}) {
       meta("twitter:card", "summary_large_image", "name"), meta("twitter:image", image, "name"), meta("twitter:image:alt", card.alt, "name"),
       // the one address the page is known by (index.html is also /). The plugin's pages are on no address
       ...(TARGET === "site" ? [`<link rel="canonical" href="${url}">`] : []),
+      ...(code || TARGET !== "site" ? [] : structuredData(page, image)),
       "</head>"].join("\n"));
   }
   // the page's own stylesheet ahead of the app's: the app's win a tie
