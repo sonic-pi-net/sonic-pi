@@ -2118,6 +2118,53 @@ const learnChecks = async (browser) => {
   }
 };
 
+// The home page's diagram of what Sonic Pi connects to, and the table beside it (home.html .studio, way-cards.js
+// mountStudio): each version shows what it has and nothing else, with every box the same size in the same place; a
+// version's column shows it while a mouse is on it, and chooses it when pressed, as its name in the diagram does
+const studioChecks = async (browser) => {
+  const HAS = { plugin: "audio daw gamepad link midi sync", web: "audio browser gamepad midi", app: "audio gamepad link midi osc" };
+  for (const [width, touch] of [[1440, false], [390, true]]) {
+    const pg = await browser.newPage({ ...HTTPS, viewport: { width, height: 900 }, hasTouch: touch });
+    pg.setDefaultTimeout(HANG);
+    await pg.goto(BASE + "index.html");
+    await pg.waitForSelector(".studio .wc-edge path", { state: "attached", timeout: HANG }).catch(timedOut);   // mounted
+    const seen = () => pg.evaluate(() => {
+      const from = document.querySelector(".studio").getBoundingClientRect(), parts = [...document.querySelectorAll(".studio > *")];
+      return {
+        way: document.querySelector(".studio :checked").value,
+        shown: parts.filter((e) => e.matches(".studio-box, .studio-frame") && getComputedStyle(e).visibility === "visible").map((e) => e.dataset.io).sort().join(" "),
+        places: JSON.stringify(parts.map((e) => { const b = e.getBoundingClientRect(); return [b.x - from.x, b.y - from.y, b.width, b.height].map((n) => Math.round(n * 10) / 10); })),
+        list: [...document.querySelectorAll(".studio input")].map((e) => e.value).join(" "),
+        heads: [...document.querySelectorAll("#connectivity thead [data-way]")].map((e) => e.dataset.way).join(" "),
+      };
+    });
+    const press = (loc) => (touch ? loc.tap() : loc.click());
+    const first = await seen(), views = {};
+    for (const way of Object.keys(HAS)) {
+      await press(pg.locator(`.studio label:has([value="${way}"])`));
+      views[way] = await seen();
+    }
+    check(`home page at ${width}px: the diagram opens on the Plugin, and each version shows what it connects to and nothing else`,
+      first.way === "plugin" && Object.entries(HAS).every(([way, has]) => views[way].way === way && views[way].shown === has), JSON.stringify(Object.values(views).map((v) => [v.way, v.shown])));
+    check(`home page at ${width}px: no box in the diagram moves or changes size from one version to another`,
+      new Set(Object.values(views).map((v) => v.places)).size === 1, Object.values(views).map((v) => v.places).join(" / "));
+    check(`home page at ${width}px: the table's columns are in the order of the diagram's list`, first.list !== "" && first.heads === first.list, `${first.heads} / ${first.list}`);
+    const cell = (way) => pg.locator("#connectivity tbody tr").nth(2).locator("> *").nth(first.heads.split(" ").indexOf(way) + 1);
+    const got = [];
+    const did = async (what, want) => { const { way } = await seen(); got.push(`${what}: ${way}${way === want ? "" : `, not ${want}`}`); return way === want; };
+    let right = true;
+    for (const way of Object.keys(HAS)) { await press(cell(way)); right = (await did(`pressed ${way}`, way)) && right; }   // the App last, and so chosen
+    if (!touch) {
+      await cell("web").hover();
+      right = (await did("on Web", "web")) && right;
+      await pg.locator("#connectivity h2").hover();
+      right = (await did("off it", "app")) && right;
+    }
+    check(`home page at ${width}px: a column in the table chooses its version when ${touch ? "tapped" : "clicked, and shows it only while the mouse is on it"}`, right, got.join(", "));
+    await pg.close();
+  }
+};
+
 // The home page's demo on a phone (Code. Music. Live.): the app in a frame, as on a wide screen and as the plugin page
 // has it, playing Blockgame with no sound once it is scrolled to, the whole of it in its box. Until then it is not there
 // and nothing of it is fetched: a visit that stays up top does not pay for it.
@@ -3405,7 +3452,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
   try {
     if (ONLY === "record") { await recordChecks(browser); continue; }   // Record runs the code when nothing is playing
     if (ONLY === "history") { await historyChecks(browser); continue; }   // the plugin's changelog in About
-    if (ONLY === "home") { await homeChecks(browser); await headlineChecks(browser); await homeDemoChecks(browser); await windowChecks(browser); continue; }   // the home page's three cards, and its demo on a phone
+    if (ONLY === "home") { await homeChecks(browser); await studioChecks(browser); await headlineChecks(browser); await homeDemoChecks(browser); await windowChecks(browser); continue; }   // the home page's three cards, and its demo on a phone
     if (ONLY === "prefs") { await prefsChecks(browser); await warpRowChecks(browser); continue; }   // the preferences' tabs
     if (ONLY === "language") { await languageChecks(browser); continue; }   // the page in a person's language
     if (ONLY === "learn") { await learnChecks(browser); continue; }   // the Learn page's ways in
@@ -5936,6 +5983,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       const stepUntil = async (p, ready) => !!(await until(async () => (await p.evaluate(ready).catch(() => false)) || void (await p.clock.runFor(16))));
       const openStepped = async (p, url, ready) => { await p.goto(BASE + url, { waitUntil: "domcontentloaded" }); return stepUntil(p, ready); };
       await homeChecks(browser);
+      await studioChecks(browser);
       await headlineChecks(browser);
       await homeDemoChecks(browser);
       await learnChecks(browser);
