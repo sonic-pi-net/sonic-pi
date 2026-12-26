@@ -938,12 +938,12 @@ SP_EXPORT void sp_set_link_playing(int playing, double now, double since) {
 // A cue from outside the program (MIDI in, a game controller, from the page): its address, its values each
 // tagged with its kind ("i60\x1fi100", "sfake_pad"; adapter.rb host_values), at `now` on the session's clock
 // (Scheduler#external_cue); the syncs waiting on it wake at the next tick.
-SP_EXPORT void sp_cue(const char *address, const char *nums, double now) {
+SP_EXPORT void sp_cue(const char *address, const char *nums, double now, double arrived) {
   if (!current) return;
   mrb_state *mrb = current->mrb;
   current->outbox.len = 0;   // this call records the cue, so it empties the outbox first, as every filling call does
   int ai = mrb_gc_arena_save(mrb);
-  mrb_funcall(mrb, live_module(mrb), "external_cue", 3, mrb_str_new_cstr(mrb, address), mrb_str_new_cstr(mrb, nums), mrb_float_value(mrb, now));
+  mrb_funcall(mrb, live_module(mrb), "external_cue", 4, mrb_str_new_cstr(mrb, address), mrb_str_new_cstr(mrb, nums), mrb_float_value(mrb, now), mrb_float_value(mrb, arrived));
   mrb_gc_arena_restore(mrb, ai);
   if (mrb->exc) report_exception(mrb, "an incoming cue");
 }

@@ -18,7 +18,7 @@
  * error {error}.
  */
 import { loadRuntime, programTables, programSynthdefUrls, SUPERSONIC_BASE } from "./runtime.js";
-import { LiveCore, nodeReport } from "./live-core.js";
+import { LiveCore, happenedAt, nodeReport } from "./live-core.js";
 import { decode } from "./osc.js";
 
 // What the page says before the runtime is up is held here, and handled in order once it is (the foot) — all but
@@ -217,16 +217,16 @@ function handleEgress(port, messages) {
 
 // True when this worker has taken the message: only what it can act on. A tempo from a clock, and the ports,
 // are the page's business and go on to it.
+const happened = (bytes) => happenedAt(bytes, now(), wall());
 function midiIn(bytes) {
   if (!core) return false;
-  // clockwork's own reading of its own event: the fields, without the arrival timetag, exactly as a consumer
-  // on a native host reads them.
+  // clockwork's own reading of its own event: the fields, without the time it happened, which happened() reads
   const msg = midiInDecode(bytes, decode);
   if (!msg) return false;
   const [kind, port, channel, ...values] = msg;
   // A tempo is the page's to show, and a message with no channel (transport, sysex) has no Sonic Pi address
   if (kind === "clock_bpm" || typeof port !== "string" || typeof channel !== "number") return false;
-  core.cue(`/midi:${port}:${channel}/${kind}`, values);
+  core.cue(`/midi:${port}:${channel}/${kind}`, values, happened(bytes));
   flushSoon();
   return true;
 }
@@ -243,18 +243,18 @@ function midiIn(bytes) {
 const padPressed = new Map();   // "pad\0button" → held, for the edges
 function padIn(bytes) {
   if (!core) return;
-  const [address, ...args] = decode(bytes);
+  const [address, ...args] = decode(bytes), at = happened(bytes);
   if (address === `${PAD_IN}button`) {
     const [pad, button, pressed, value] = args;
     const base = `/gamepad:${pad}/button/${button}`;
-    core.cue(base, [pressed, value]);
+    core.cue(base, [pressed, value], at);
     const key = `${pad}\0${button}`, was = padPressed.get(key);
     padPressed.set(key, pressed === 1);
-    if (pressed === 1 && was !== true) core.cue(`${base}/down`, [value]);
-    else if (pressed === 0 && was) core.cue(`${base}/up`, [value]);
+    if (pressed === 1 && was !== true) core.cue(`${base}/down`, [value], at);
+    else if (pressed === 0 && was) core.cue(`${base}/up`, [value], at);
   } else if (address === `${PAD_IN}axis`) {
     const [pad, axis, value] = args;
-    core.cue(`/gamepad:${pad}/axis/${axis}`, [value]);
+    core.cue(`/gamepad:${pad}/axis/${axis}`, [value], at);
   } else return;
   flushSoon();
 }

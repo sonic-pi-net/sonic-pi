@@ -152,15 +152,10 @@ module SonicPi
     # Re-emit a /midi/in/* push as a Sonic Pi cue:
     #   /midi:<port>:<chan>/<event>  (channel events)
     #   /midi:<port>/<event>         (system events)
-    def cue(port, chan, event, args)
+    # `time` is when the event happened (nil: not known).
+    def cue(port, chan, event, args, time = nil)
       path = chan ? "/midi:#{port}:#{chan}/#{event}" : "/midi:#{port}/#{event}"
-      @internal_cue_handler.call(path, args) if @internal_cue_handler
-    end
-
-    # The engine ends every event with the moment it arrived, as an OSC
-    # timetag. A cue carries the event's fields.
-    def event_fields(args)
-      args.last.is_a?(SonicPi::OSC::TimeTag) ? args[0...-1] : args
+      @internal_cue_handler.call(path, args, time) if @internal_cue_handler
     end
 
     def add_supersonic_midi_handlers!
@@ -175,10 +170,8 @@ module SonicPi
         "/clockwork/midi/in/program_change"   => :program_change,
       }.each do |addr, event|
         @midi_comms.add_method(addr) do |args|
-          args = event_fields(args)
-          port = args[0]
-          chan = args[1]
-          cue(port, chan, event, args[2..-1])
+          (port, chan, *data), time = SonicPi::OSC.fields_and_time(args)
+          cue(port, chan, event, data, time)
         end
       end
 
@@ -195,8 +188,8 @@ module SonicPi
         "/clockwork/midi/in/sysex"         => :sysex,
       }.each do |addr, event|
         @midi_comms.add_method(addr) do |args|
-          args = event_fields(args)
-          cue(args[0], nil, event, args[1..-1])
+          (port, *data), time = SonicPi::OSC.fields_and_time(args)
+          cue(port, nil, event, data, time)
         end
       end
 

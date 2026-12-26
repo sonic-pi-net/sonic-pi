@@ -127,8 +127,9 @@ module SonicPi
       def set_link_grid(bpm, at, beat) = @sched.set_link_grid(bpm, at, beat)
       # whether the host plays, at `now`; and when it does, the moment it began to (nil: too long ago to say)
       def set_link_playing(playing, now, since) = @sched.set_link_playing(playing, now, since)
-      # a cue from outside (MIDI in): its address, its values as "60,100", at `now` on the session's clock
-      def external_cue(address, vals, now) = @sched.external_cue(address, host_values(vals), now)
+      # a cue from outside (MIDI in): its address, its values as "60,100", at `now` on the session's clock, and the
+      # time on that clock it happened at (Scheduler#cue_time)
+      def external_cue(address, vals, now, arrived) = @sched.external_cue(address, host_values(vals), now, arrived)
       # what a game controller did, as the engine said it (its address and values, tagged as a cue's are): each cue it
       # names, in order, as a cue from outside. Which cues those are is said once for every Sonic Pi, in the server's
       # gamepad_cues.rb, compiled in here as it is (scripts/build-runtime.sh)

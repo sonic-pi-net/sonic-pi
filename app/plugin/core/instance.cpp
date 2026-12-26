@@ -769,7 +769,8 @@ struct SpInstance final : AssetLoader
 
     // A message from one of the host's MIDI ports ("/clockwork/midi/in/<kind> <port> <channel> <values…> <when>")
     // is a cue at the address Sonic Pi knows it by, "/midi:<port>:<channel>/<kind>", its values the message's (the
-    // web's live-worker.js midiIn). The time it arrived is the engine's and is left off.
+    // web's live-worker.js midiIn). `when` is the frame the host gave the message for, on the engine's clock, and the
+    // cue happens then: this is called once the whole buffer has been rendered.
     void midiIn(const osc::Message& m)
     {
         const std::string kind = m.address.substr(std::strlen(MIDI_IN));
@@ -777,15 +778,19 @@ struct SpInstance final : AssetLoader
             || (m.args[1].type != osc::Value::Int32 && m.args[1].type != osc::Value::Int64))
             return;   // a tempo from a clock, or a message with no channel: no Sonic Pi address
         std::vector<osc::Value> values;
+        std::optional<double> when;
         for (size_t k = 2; k < m.args.size(); ++k)
-            if (m.args[k].type != osc::Value::TimeTag) values.push_back(m.args[k]);
-        runtime.cue("/midi:" + m.args[0].s + ":" + std::to_string(m.args[1].i) + "/" + kind, std::move(values));
+        {
+            if (m.args[k].type == osc::Value::TimeTag) when = m.args[k].d;
+            else values.push_back(m.args[k]);
+        }
+        runtime.cue("/midi:" + m.args[0].s + ":" + std::to_string(m.args[1].i) + "/" + kind, std::move(values), when);
     }
 
     // What a game controller did, as the engine said it, goes to the runtime as it came: the cues it names
     // ("/gamepad:<pad>/button/<name>/down" and the rest) are said in one place for every Sonic Pi (the server's
-    // gamepad_cues.rb, compiled into the runtime), so nothing here names one. The time it arrived is the engine's
-    // and is left off.
+    // gamepad_cues.rb, compiled into the runtime), so nothing here names one. The time each message ends with is left
+    // off: it is on the computer's clock, and the engine's, which cues are timed by, is a count of rendered frames.
     void padIn(const osc::Message& m)
     {
         std::vector<osc::Value> values;

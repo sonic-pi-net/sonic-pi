@@ -53,7 +53,8 @@ void sp_live_stop_after(double seconds);
 void sp_set_link_bpm(double bpm, double at);
 void sp_set_link_grid(double bpm, double at, double beat);
 void sp_set_link_playing(int playing, double now, double since);
-void sp_cue(const char *address, const char *nums, double now);
+// `arrived`: when the cue happened, on the clock `now` is read from; `now` itself when that is not known.
+void sp_cue(const char *address, const char *nums, double now, double arrived);
 void sp_gamepad(const char *address, const char *vals, double now);
 // A report from the engine about one of its nodes: /n_go, /n_end, /n_on, /n_off or /n_move, or
 // /supersonic/node/refused when the engine failed to make the node (SP_NODE_REFUSED). The engine sends them to a client

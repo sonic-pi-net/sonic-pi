@@ -171,13 +171,19 @@ module SonicPi
     end
 
     # A cue from outside the code: an OSC message, a MIDI or gamepad event,
-    # news from Link. It arrives now, from no thread, so it has no beat and
+    # news from Link. It comes from no thread, so it has no beat and
     # no tempo of its own. It carries the session's clock (:link), as a cue
     # from a thread at the default does, so `sync_bpm` on one puts the thread
     # on that clock. A fixed 60 made a loop syncing its tempo on a MIDI note
     # fall to 60, whatever the session's tempo.
-    def __register_outside_cue(address, args)
-      @register_cue_event_lambda.call(@system_cue_stamper.stamp, 0, @system_init_thread_id, 0, 0, :link, address, args, 0)
+    #
+    # `happened` is when the event happened, where its message says: a MIDI
+    # or gamepad event's does, so notes are as far apart as they were played
+    # however late each is handled here.
+    def __register_outside_cue(address, args, happened = nil)
+      now = Time.now
+      time = happened ? CueStamper.cue_time(happened, now, @system_state.sched_ahead_time) : now
+      @register_cue_event_lambda.call(@system_cue_stamper.stamp(time), 0, @system_init_thread_id, 0, 0, :link, address, args, 0)
     end
 
     def __change_spider_bpm_time_and_beat_to_next_link_phase(phase, quantum, mode = :link)
@@ -1985,7 +1991,7 @@ module SonicPi
         __register_outside_cue(address, args)
       end
 
-      internal_cue_handler = lambda { |address, args| __register_outside_cue(address, args) }
+      internal_cue_handler = lambda { |address, args, happened = nil| __register_outside_cue(address, args, happened) }
 
       # Device lists arrive as [name, enabled] pairs and are forwarded to the
       # GUI one device per line as "enabled<TAB>name" so the prefs can show a

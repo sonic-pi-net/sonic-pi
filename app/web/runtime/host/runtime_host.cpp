@@ -780,10 +780,11 @@ void RuntimeHost::groupUnder(int group, int parent)
     post([group, parent] { sp_group_under(group, parent); });
 }
 
-void RuntimeHost::cue(std::string address, std::vector<osc::Value> args)
+void RuntimeHost::cue(std::string address, std::vector<osc::Value> args, std::optional<double> arrived)
 {
-    post([this, address = std::move(address), args = std::move(args)] {
-        sp_cue(address.c_str(), cueValues(args).c_str(), now());
+    post([this, address = std::move(address), args = std::move(args), arrived] {
+        const double now = this->now();
+        sp_cue(address.c_str(), cueValues(args).c_str(), now, arrived.value_or(now));
         cued();
     });
 }

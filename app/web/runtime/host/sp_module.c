@@ -385,7 +385,7 @@ void sp_limit_memory(uint64_t bytes) { if (current) current->cap = bytes; }
 const char *sp_fault(void) { return current ? current->fault : NULL; }
 void sp_set_user(void *host) { if (current) current->user = host; }
 uint64_t sp_memory(void) { return current && current->live ? current->module.w2c_memory.size : 0; }
-void sp_test_fault(void) { ENTER(NOTHING); w2c_spm_sp_cue(M, 0xffffff00u, 0xffffff00u, 0.0); }
+void sp_test_fault(void) { ENTER(NOTHING); w2c_spm_sp_cue(M, 0xffffff00u, 0xffffff00u, 0.0, 0.0); }
 
 const char *sp_version(void) { ENTER(""); return text(h, w2c_spm_sp_version(M)); }
 
@@ -487,10 +487,10 @@ void sp_set_link_bpm(double bpm, double at_time) { ENTER(NOTHING); w2c_spm_sp_se
 void sp_set_link_grid(double bpm, double at_time, double beat) { ENTER(NOTHING); w2c_spm_sp_set_link_grid(M, bpm, at_time, beat); }
 void sp_set_link_playing(int playing, double now, double since) { ENTER(NOTHING); w2c_spm_sp_set_link_playing(M, (u32)playing, now, since); }
 
-void sp_cue(const char *address, const char *nums, double now) {
+void sp_cue(const char *address, const char *nums, double now, double arrived) {
   ENTER(NOTHING);
   const u32 a = put_text(h, address), n = put_text(h, nums);
-  if (a && n) w2c_spm_sp_cue(M, a, n, now);
+  if (a && n) w2c_spm_sp_cue(M, a, n, now, arrived);
   drop(h, n); drop(h, a);
 }
 

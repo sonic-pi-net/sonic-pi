@@ -12,6 +12,7 @@
 #++
 
 require_relative "supersonic_gamepad_comms"
+require_relative "osc/timetag"
 
 module SonicPi
   # Spider-side game-controller API over SupersonicGamepadComms — a sibling of
@@ -94,8 +95,9 @@ module SonicPi
 
     private
 
-    def cue(path, args)
-      @internal_cue_handler.call(path, args) if @internal_cue_handler
+    # `time` is when the pad did it (nil: not known).
+    def cue(path, args, time = nil)
+      @internal_cue_handler.call(path, args, time) if @internal_cue_handler
     end
 
     def add_supersonic_gamepad_handlers!
@@ -103,24 +105,24 @@ module SonicPi
       # Every change re-emits as the raw cue; press/release transitions also
       # emit /down and /up so a `sync` can wait on a specific edge.
       @gamepad_comms.add_method("/clockwork/gamepad/in/button") do |args|
-        pad, button, pressed, value = args
+        (pad, button, pressed, value), time = SonicPi::OSC.fields_and_time(args)
         base = "/gamepad:#{pad}/button/#{button}"
-        cue(base, [pressed, value])
+        cue(base, [pressed, value], time)
 
         key = [pad, button]
         was = @pressed[key]
         @pressed[key] = (pressed == 1)
         if pressed == 1 && was != true
-          cue("#{base}/down", [value])
+          cue("#{base}/down", [value], time)
         elsif pressed == 0 && was
-          cue("#{base}/up", [value])
+          cue("#{base}/up", [value], time)
         end
       end
 
       # Axes: /gamepad/in/axis <pad> <axis> <value>.
       @gamepad_comms.add_method("/clockwork/gamepad/in/axis") do |args|
-        pad, axis, value = args
-        cue("/gamepad:#{pad}/axis/#{axis}", [value])
+        (pad, axis, value), time = SonicPi::OSC.fields_and_time(args)
+        cue("/gamepad:#{pad}/axis/#{axis}", [value], time)
       end
 
       # Device list: /gamepad/devices[.reply] = n [name enabled]*. Pushed on

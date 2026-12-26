@@ -8,7 +8,7 @@
  * records and its word on what to load and free. The scheduler never sleeps;
  * this loop does, until the next wake time the runtime reports.
  */
-import { decode, forEachFrame, FRAME_SOUND, FRAME_STRUCTURE, FRAME_HOST, FRAME_GUI } from "./osc.js";
+import { decode, endTime, forEachFrame, FRAME_SOUND, FRAME_STRUCTURE, FRAME_HOST, FRAME_GUI } from "./osc.js";
 import { programNeeds, withHeapText } from "./runtime.js";
 
 /** Timings since the last takePerf(). */
@@ -52,6 +52,19 @@ export function retime(bundle, secs) {
   v.setUint32(8, whole);
   v.setUint32(12, Math.min(4294967295, Math.round((t - whole) * 4294967296)));
   return bundle;
+}
+
+const NTP_EPOCH = 2208988800;   // seconds from 1900, where NTP counts from, to 1970
+
+/**
+ * When a MIDI or game controller event happened, on the engine's clock. The event's own time (osc.js endTime) is on
+ * the computer's clock, and the engine counts what it has rendered, so the two drift apart. What they agree on is how
+ * long ago it was. `now`: the engine's clock, in NTP seconds. `wall`: the computer's, in ms from 1970. `now` for an
+ * event with no time of its own.
+ */
+export function happenedAt(event, now, wall) {
+  const time = endTime(event);
+  return time === null ? now : now - (wall / 1000 + NTP_EPOCH - time);
 }
 
 export class LiveCore {
@@ -185,19 +198,16 @@ export class LiveCore {
   }
 
   /**
-   * A cue from outside the program (MIDI in, a game controller): into the Time State now, waking the syncs that
-   * wait on it.
+   * A cue from outside the program (MIDI in, a game controller): into the Time State, waking the syncs that wait on
+   * it. `arrived`: when it happened, on the engine's clock (happenedAt), so that notes handled together are as far
+   * apart as they were played. The runtime limits how far back that can be (Scheduler#cue_time).
    */
-  // The moment is read HERE, on the clock this side keeps (now(), anchored to the engine's). It is tempting to
-  // stamp a cue where it arrived instead, so it keeps its own time when a burst queues up — but the page reads
-  // SuperSonic's clock and this reads its own anchor, and the two are not the same base: a stamp from the page
-  // would put every cue out by the difference, and the engine would play late. Worth doing, once both sides share
-  // one clock; not before.
-  cue(address, args = []) {
+  cue(address, args = [], arrived = null) {
     // each value tagged with its kind, so a string (a controller's name) arrives as one: i an integer, f a float,
     // b a boolean, s a string; a unit separator between (the runtime's adapter.rb host_values reads them)
     const vals = args.map((a) => (typeof a === "number" ? `${Number.isInteger(a) ? "i" : "f"}${a}` : typeof a === "boolean" ? `b${a ? 1 : 0}` : `s${a}`)).join("\x1f");
-    this.#runtime.module.ccall("sp_cue", null, ["string", "string", "number"], [address, vals, this.#deps.now()]);
+    const now = this.#deps.now();
+    this.#runtime.module.ccall("sp_cue", null, ["string", "string", "number", "number"], [address, vals, now, arrived ?? now]);
     this.#drain();   // the cue's own record, before the tick empties the outbox to fill it again
     // a woken sync runs now, not at the next wake the schedule had; a program whose threads all wait on syncs
     // has stopped ticking, so the cue starts it again

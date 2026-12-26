@@ -25,6 +25,17 @@ module SonicPi
   # increasing.
   class CueStamper
     EPSILON = Rational(1, 1_000_000)
+    # The part of the schedule-ahead, in seconds, kept for a sound to reach
+    # the engine in when a cue starts it. The web and the plugin keep the
+    # same (scheduler.rb CUE_HEADROOM).
+    HEADROOM = 0.01
+
+    # The time to stamp a cue with when its message says when it happened:
+    # that time, but no later than `now` and no earlier than a sound it
+    # starts can still be on time for, `ahead` being the schedule-ahead.
+    def self.cue_time(happened, now, ahead)
+      happened.clamp(now - [ahead - HEADROOM, 0].max, now)
+    end
 
     def initialize
       @mut = Mutex.new

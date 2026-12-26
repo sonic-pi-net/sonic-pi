@@ -46,6 +46,15 @@ module SonicPi
       assert_equal stamps.uniq, stamps
     end
 
+    def test_a_cue_is_timed_when_it_happened_within_what_can_still_sound_on_time
+      now = Time.at(100)
+      time = ->(happened, ahead = 0.5) { CueStamper.cue_time(Time.at(happened), now, ahead).to_f.round(6) }
+      assert_equal 99.98, time.(99.98)
+      assert_equal 100.0, time.(100.02), "not after now"
+      assert_equal 99.51, time.(90), "not so long ago that its sound is late"
+      assert_equal 100.0, time.(99.98, 0), "with no schedule-ahead, now"
+    end
+
     def test_concurrent_stamps_are_unique
       # The stamper is shared by the OSC, Link, MIDI and gamepad APIs, each
       # dispatching cues from its own listener thread.

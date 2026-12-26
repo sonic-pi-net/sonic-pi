@@ -138,7 +138,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
           for (int i = 0; i < TICKS_PER_RUN; i++) {
             if (i == 4) sp_hold(0.1);                        // the host lost a tenth of a second
             if (i == 6) sp_set_link_bpm(120.0 + 20.0 * r, now);
-            if (i == 8) sp_cue("/cue/fuzz", "[1.0]", now);   // something for a sync to hear
+            if (i == 8) sp_cue("/cue/fuzz", "[1.0]", now, now - 0.01 * (i % 3));   // something for a sync to hear
             const double next = sp_tick(now);
             read_what_a_host_reads(now);
             if (next < 0) break;

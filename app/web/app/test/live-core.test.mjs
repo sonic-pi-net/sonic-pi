@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { decode } from "../../web/osc.js";
-import { LiveCore, retime, nodeReport, clockSettled } from "../../web/live-core.js";
+import { LiveCore, happenedAt, retime, nodeReport, clockSettled } from "../../web/live-core.js";
 import { withHeapText } from "../../web/runtime.js";
 import { createRecordReader } from "../../web/gui-stream.js";
 import { lookSpan } from "../src/look-spans.js";
@@ -587,6 +587,90 @@ test("sync_bpm on a cue from outside puts the thread on the session's tempo", { 
   core.stop();
   assert.equal(beeps.length, 3, `three notes after the cue, at ${beeps.join(", ")} s`);
   assert.ok(Math.abs(beeps[1] - beeps[0] - 0.5) < 1e-3 && Math.abs(beeps[2] - beeps[1] - 0.5) < 1e-3, `half a second apart: ${beeps.join(", ")}`);
+});
+
+// ── When a cue from outside happened: the moment the engine stamped it with, not the moment it is handled ──
+// A cue comes with that moment (LiveCore#cue's `arrived`, on the engine's clock). It is held to three limits: not
+// later than now, not so long ago that a sound it starts would already be late, and not before anything a thread has
+// already done.
+const KEYS = 'live_loop :keys do\n  sync "/midi:daw:1/note_on"\n  play 72\nend';
+// The loop waiting on its first note, half a second in; and the beeps from then on, as times after that moment.
+async function waitingForNotes(program = KEYS) {
+  const s = await session(slowLoader({ has: () => true, add() {} }));
+  await s.core.run(program);
+  for (let k = 0; k < 10; k++) { s.advance(0.05); s.core.tick(); }
+  const t = s.now(), from = s.sent.length;
+  return { ...s, t, beeps: () => synths(s.sent.slice(from)).filter((x) => x.def === "sonic-pi-beep").map((x) => x.time - t - s.core.schedAhead) };
+}
+const near = (got, want, what) => {
+  assert.equal(got.length, want.length, `${what}: ${got.map((x) => x.toFixed(6)).join(", ")}`);
+  got.forEach((x, k) => assert.ok(Math.abs(x - want[k]) < 1e-5, `${what}: ${got.map((y) => y.toFixed(6)).join(", ")}, not ${want.join(", ")}`));
+};
+const NOTE = "/midi:daw:1/note_on";
+
+test("a cue from outside happens when it arrived, however late it is handled", { skip, timeout: 10000 }, async () => {
+  const { core, advance, now, t, beeps } = await waitingForNotes();
+  advance(0.02);
+  core.cue(NOTE, [60, 100], t + 0.004);
+  core.cue(NOTE, [62, 100], t + 0.011);   // both handled at once, 7 ms apart when they were played
+  assert.equal(now(), t + 0.02);
+  near(beeps(), [0.004, 0.011], "the beeps");
+});
+
+test("every note of a chord is heard, all at its moment", { skip, timeout: 10000 }, async () => {
+  const { core, advance, t, beeps } = await waitingForNotes();
+  advance(0.01);
+  for (const note of [60, 64, 67]) core.cue(NOTE, [note, 100], t + 0.003);
+  near(beeps(), [0.003, 0.003, 0.003], "the chord");
+});
+
+test("a cue that says no moment happens now, and one that says a moment to come happens now", { skip, timeout: 10000 }, async () => {
+  const { core, advance, t, beeps } = await waitingForNotes();
+  advance(0.01);
+  core.cue(NOTE, [60, 100]);
+  advance(0.01);
+  core.cue(NOTE, [60, 100], t + 5);
+  near(beeps(), [0.01, 0.02], "the beeps");
+});
+
+test("a cue from long ago happens no longer ago than its sound can still be on time for", { skip, timeout: 10000 }, async () => {
+  const { core, advance, t, beeps } = await waitingForNotes();
+  advance(3);
+  core.cue(NOTE, [60, 100], t + 1);
+  near(beeps(), [3 - (core.schedAhead - 0.01)], "the beep, with 10 ms to reach the engine in");
+});
+
+// The loop :other wakes at t + 0.05. A note played 10 ms before that, and handled after it, happens just after it:
+// before it would change what a get there has already been told.
+test("a cue never happens before something a thread has already done", { skip, timeout: 10000 }, async () => {
+  const { core, advance, t, beeps } = await waitingForNotes(`${KEYS}\nlive_loop :other do\n  sleep 0.05\nend`);
+  advance(0.06); core.tick();
+  core.cue(NOTE, [60, 100], t + 0.04);
+  core.cue(NOTE, [62, 100], t + 0.04);
+  near(beeps(), [0.05, 0.05], "the beeps");   // a microsecond after :other, and the second as the first
+  assert.ok(beeps()[0] > 0.05 - 1e-9, "after :other, not before it");
+});
+
+test("a cue arrives as early as the threads run, with a time warp below 0", { skip, timeout: 10000 }, async () => {
+  const { core, advance, t, beeps } = await waitingForNotes();
+  core.setTimeWarp(-100);
+  core.tick();
+  advance(0.02);
+  core.cue(NOTE, [60, 100], t + 0.004);
+  near(beeps(), [0.004], "the beep, a tenth of a second later in the threads' time and as much earlier by the warp");
+});
+
+test("an event's time on the computer's clock becomes the engine's by how long ago it was", () => {
+  const event = (tags, ...tail) => {   // "/clockwork/midi/in/note_on" and its arguments, the last 8 bytes a time
+    const text = (s) => [...new TextEncoder().encode(s), 0, 0, 0, 0].slice(0, (s.length + 4) & ~3);
+    const b = new Uint8Array([...text("/clockwork/midi/in/note_on"), ...text(tags), ...tail, ...new Array(8).fill(0)]);
+    const v = new DataView(b.buffer), time = 1_790_000_000.25 + 2208988800;
+    v.setUint32(b.length - 8, Math.floor(time)); v.setUint32(b.length - 4, 2 ** 30);
+    return b;
+  };
+  const wall = 1_790_000_000_262;   // 12 ms after the event, in ms from 1970
+  assert.ok(Math.abs(happenedAt(event(",it", 0, 0, 0, 60), 1000, wall) - 999.988) < 1e-5);
+  assert.equal(happenedAt(event(",ih", 0, 0, 0, 60), 1000, wall), 1000, "no time of its own: now");
 });
 
 // The same fault without a cue from outside: the thread that cues counts its own beats (use_bpm), the thread that

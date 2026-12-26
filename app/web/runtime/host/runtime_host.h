@@ -191,7 +191,9 @@ public:
     void stopGroup(int group, double fade);
     // A group sits under another: stopping the parent stops it too (Scheduler#group_under).
     void groupUnder(int group, int parent);
-    void cue(std::string address, std::vector<osc::Value> args);
+    // `arrived`: when the cue happened, on the engine's clock (none: now). The runtime limits how far back that can
+    // be (Scheduler#cue_time).
+    void cue(std::string address, std::vector<osc::Value> args, std::optional<double> arrived = std::nullopt);
     // What a game controller did, as the engine said it ("/clockwork/gamepad/in/button", ".../in/axis",
     // "/clockwork/gamepad/devices") with its values: the runtime names the cues (sp_gamepad), so a host does not.
     void gamepad(std::string address, std::vector<osc::Value> args);

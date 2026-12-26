@@ -40,9 +40,21 @@ function stringAt(bytes, pos, end) {
   return [text.decode(bytes.subarray(pos, e)), (e + 4) & ~3];
 }
 
+const timeAt = (view, pos) => view.getUint32(pos) + view.getUint32(pos + 4) / TWO_POW_32;
+
+/**
+ * The time a message ends with, in NTP seconds, or null when its last argument is not one. Clockwork ends each MIDI
+ * and game controller event with the time it happened.
+ */
+export function endTime(bytes) {
+  const [, tagsAt] = stringAt(bytes, 0, bytes.length);
+  const [tags] = stringAt(bytes, tagsAt, bytes.length);
+  return tags.endsWith("t") ? timeAt(new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), bytes.length - 8) : null;
+}
+
 function packetAt(bytes, view, pos, end) {
   if (end - pos >= 16 && bytes[pos] === 0x23 && text.decode(bytes.subarray(pos, pos + 8)) === "#bundle\0") {
-    const timeTag = view.getUint32(pos + 8) + view.getUint32(pos + 12) / TWO_POW_32;
+    const timeTag = timeAt(view, pos + 8);
     const packets = [];
     for (let p = pos + 16; p + 4 <= end;) {
       const size = view.getUint32(p);
@@ -63,7 +75,7 @@ function packetAt(bytes, view, pos, end) {
       case "f": out.push(view.getFloat32(p)); p += 4; break;
       case "d": out.push(view.getFloat64(p)); p += 8; break;
       case "h": out.push(Number(view.getBigInt64(p))); p += 8; break;
-      case "t": out.push(view.getUint32(p) + view.getUint32(p + 4) / TWO_POW_32); p += 8; break;
+      case "t": out.push(timeAt(view, p)); p += 8; break;
       case "s": case "S": { const [s, next] = stringAt(bytes, p, end); out.push(s); p = next; break; }
       case "b": { const size = view.getUint32(p); out.push(bytes.subarray(p + 4, p + 4 + size)); p = (p + 4 + size + 3) & ~3; break; }
       case "T": out.push(true); break;

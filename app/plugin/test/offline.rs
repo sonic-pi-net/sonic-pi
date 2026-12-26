@@ -1901,6 +1901,52 @@ fn a_note_from_the_host_is_a_cue_a_program_can_sync_on() {
     assert!(onsets(&other).is_empty(), "a note on channel 1 does not wake a sync on channel 3");
 }
 
+/// Each note sounds the same time after it was played, wherever in a buffer that was: the gaps between the beeps are
+/// the gaps between the notes. Until 26 December 2026 a note was timed from the end of its buffer.
+#[test]
+fn notes_from_the_host_sound_as_far_apart_as_they_were_played() {
+    let instance = offline();
+    render_until_loaded(&instance);
+    instance.run(&format!("live_loop :keys do\n  sync \"/midi:daw:1/note_on\"\n  {BEEP}\nend\n"));
+    render(&instance, seconds(0.5));
+    // 20 buffers apart, each this many frames into its buffer: multiples of 128, the engine's block, as a sound
+    // starts with a block
+    let played = [0, 256, 128, 384];
+    let mut heard = Vec::new();
+    for frame in played {
+        assert!(instance.midi_in(&[0x90, 60, 100], frame as u32));
+        heard.extend(render(&instance, 20));
+    }
+    heard.extend(render(&instance, 20));
+    let starts = onsets(&heard);
+    let wanted: Vec<usize> = played.windows(2).map(|p| 20 * BLOCK + p[1] - p[0]).collect();
+    assert_eq!(gaps(&starts), wanted, "{starts:?}");
+}
+
+/// Three notes on one frame are three cues, and a loop that syncs again without sleeping hears each of them, with
+/// other loops running through the same buffer.
+#[test]
+fn a_loop_hears_every_note_of_a_chord_from_the_host() {
+    use sonic_pi_plugin::instance::SAYS_RECORD;
+    let instance = offline();
+    render_until_loaded(&instance);
+    let heard = listening(&instance);
+    instance.run("live_loop :keys do\n  n, v = sync \"/midi:daw:1/note_on\"\n  puts \"key #{n}\"\nend\n\
+                  live_loop :busy do\n  sleep 0.01\nend\n");
+    render(&instance, seconds(0.5));
+    for note in [60, 64, 67] {
+        assert!(instance.midi_in(&[0x90, note, 100], (BLOCK / 2) as u32));
+    }
+    render(&instance, seconds(0.5));
+    deaf(&instance);
+    let keys: Vec<String> = heard.0.lock().unwrap().iter()
+        .filter(|(kind, _)| *kind == SAYS_RECORD)
+        .flat_map(|(_, b)| osc_strings(b))
+        .filter(|text| text.starts_with("\"key "))
+        .collect();
+    assert_eq!(keys, ["\"key 60\"", "\"key 64\"", "\"key 67\""]);
+}
+
 /// A program that answers a note over time. The note is a cue with no beat of its own, and the thread that syncs on
 /// it took that for its own beat: its first sleep went back to the session's start, the note was found again, and
 /// the program never got past its first sound (26 November 2026, fixed in the runtime's sync).

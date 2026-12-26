@@ -704,7 +704,7 @@ for (const spec of specs) {
     t.tickUntil(t.now + 0.5);
     const before = t.osc().length;
     for (let i = 0; i < 60; i++) {
-      m.ccall("sp_cue", null, ["string", "string", "number"], ["/midi:t:1/cc", `i5\x1fi${60 + (i % 12)}`, t.now]);
+      m.ccall("sp_cue", null, ["string", "string", "number", "number"], ["/midi:t:1/cc", `i5\x1fi${60 + (i % 12)}`, t.now, t.now]);
       drain();                       // as LiveCore.cue does: the cue's own record, before the tick refills
       t.now += 0.011;                // a controller's rate
       t.tickUntil(t.now);

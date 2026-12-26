@@ -335,6 +335,7 @@ module SonicPi
       @table_next = nil     # RT: process_table's time for table_changes_at; a call that changes the table's rows clears it
       @engine_nodes = {}    # RT: node id → the node made with it, until the engine reports its end (node_event)
       @engine_reports = false   # RT: whether a report about a node has ever been passed in
+      @reached = 0.0        # RT: the latest session time any thread has run at (cue_time)
     end
 
     # ── Running ───────────────────────────────────────────────────────────
@@ -431,6 +432,7 @@ module SonicPi
       job.locals = default_locals
       job.start = start
       job.wall = start
+      reached(start)
       job.file = file
       # Link's timeline is the session's: its first run starts on beat 0, and a
       # later run at the beat Link has when it starts, as a Run in Sonic Pi
@@ -472,6 +474,7 @@ module SonicPi
         wake, _, p = @queue[0]
         break if p.start + wake > now + ahead
         @queue.shift
+        reached(p.start + wake)
         resume(@lang, p, nil)
       end
       send_fx_frees(now)
@@ -598,6 +601,7 @@ module SonicPi
     def hold(seconds)
       @table_next = nil
       return if seconds <= 0
+      @reached += seconds
       @procs.each_value { |p| p.start += seconds }
       @fx_frees.each { |entry| entry[0] += seconds }
       @node_frees.each { |entry| entry[0] += seconds }
@@ -1337,6 +1341,7 @@ module SonicPi
           if ev
             value = ev          # the cue already happened later in order: carry straight on
             p.wall = ev.wall if ev.wall && ev.wall > p.wall
+            reached(ev.time)
             next
           end
           p.state = :waiting
@@ -1394,12 +1399,37 @@ module SonicPi
       addresses.any? { |a| a == address || (a.match?(ADDRESS_PATTERN) && Scheduler.address_re(a).match?(address)) }
     end
 
+    # The part of the schedule-ahead kept for a sound to reach the engine in, when a cue from outside starts it.
+    CUE_HEADROOM = 0.01
+    # Added to @reached for a cue that would otherwise be at or before it: native's CueStamper::EPSILON.
+    CUE_STEP = 0.000001
+
+    def reached(time)
+      @reached = time if time > @reached
+    end
+
+    # The threads' time for a cue from outside: `arrived`, when it happened, so that notes are as far apart as they
+    # were played however late each is handled. Three limits:
+    #   - no later than `now`;
+    #   - no earlier than a sound it starts can still be on time for: the schedule-ahead, less CUE_HEADROOM;
+    #   - after the latest time a thread has run at. A sync that began by then takes only later cues, so an earlier
+    #     time would lose the note, and a get by then has already been answered without it.
+    def cue_time(now, arrived)
+      ahead = SonicPi.sched_ahead - CUE_HEADROOM
+      oldest = ahead > 0 ? now - ahead : now
+      arrived = now if arrived > now
+      arrived = oldest if arrived < oldest
+      at = arrived + lead
+      at > @reached ? at : @reached + CUE_STEP
+    end
+
     # A cue from outside the program — a MIDI message the page heard — at the moment it arrived: into the Time
     # State as a program's cue goes, waking the syncs that wait on its address. It sorts ahead of a program's own
-    # cues at the same instant, as native's incoming events do.
-    def external_cue(address, val, now)
+    # cues at the same instant, as native's incoming events do. `now` is the host's clock as it hands the cue over,
+    # and `arrived` when the cue happened, on the same clock (cue_time).
+    def external_cue(address, val, now, arrived = now)
       @external_seq = (@external_seq || 0) + 1
-      at = now + lead   # where the threads have run to: one waiting on it began its wait there or before
+      at = cue_time(now, arrived)
       # Its tempo is the session's clock, as a cue from a thread at the default carries: no thread sent it, so it has
       # no tempo of its own, and sync_bpm on one puts the thread on that clock, as native has it (runtime.rb
       # __register_outside_cue). A fixed 60 made a loop syncing its tempo on a MIDI note fall to 60.
@@ -1410,13 +1440,13 @@ module SonicPi
       # the same way and has one inbound path for cues rather than drawing the ones it happens to have sent
       # itself. Its thread is nobody's: uid 0, no line.
       # no thread, no run, and so no time within one: the GUI leaves that column empty for a cue from outside
-      Native.gui(:cue, 0, now, 0, nil, nil, 0.0, address, SonicPi.log_inspect(val)) if @live
+      Native.gui(:cue, 0, at - lead, 0, nil, nil, 0.0, address, SonicPi.log_inspect(val)) if @live
       woken = @waiters.select { |(_, key, addresses)| address_hit?(addresses, address) && CueEvent.compare(ev.key, key) > 0 }
       @waiters -= woken
       @pending ||= {}
       woken.each do |(w, _, _)|
         w.wake_time = ev.time - w.start
-        w.wall = now if now > w.wall
+        w.wall = at if at > w.wall
         @pending[w] = ev
         @queue << [w.wake_time, (@seq += 1), w]
       end

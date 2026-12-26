@@ -61,7 +61,7 @@ for (const [name, kind] of [["chromium", chromium], ["webkit", webkit]]) {
       }
     });
     await page.waitForTimeout(600);
-    const seen = await page.evaluate(() => [...document.querySelectorAll(".cue-row .cue-path")].map((n) => n.textContent));
+    const seen = await page.evaluate(() => [...document.getElementById("cues").shadowRoot.querySelectorAll(".cue-row .cue-path")].map((n) => n.textContent));
     const want = "/midi:midi_fighter_twister:1/control_change";
     check("a knob reaches the Cues pane at the native address", seen.filter((s) => s === want).length >= 15,
       `${seen.filter((s) => s === want).length} of ${seen.length}: ${[...new Set(seen)].slice(0, 3)}`);
@@ -70,7 +70,7 @@ for (const [name, kind] of [["chromium", chromium], ["webkit", webkit]]) {
 
     // The values are the message's own, and only those: the moment it arrived rides along as a trailing
     // timetag (midi_in_osc_at) and decodes to a number like the rest, so it is easy to let it in by mistake.
-    const row = await page.evaluate(() => [...document.querySelectorAll(".cue-row")]
+    const row = await page.evaluate(() => [...document.getElementById("cues").shadowRoot.querySelectorAll(".cue-row")]
       .map((n) => [n.querySelector(".cue-path")?.textContent, n.querySelector(".cue-data")?.textContent])
       .filter(([a]) => a?.startsWith("/midi:")).pop());
     check("a cue carries the message's values and nothing else", row && /^\[\s*5,\s*\d+\s*\]$/.test(row[1] ?? ""),
@@ -141,7 +141,7 @@ for (const [name, kind] of [["chromium", chromium], ["webkit", webkit]]) {
       for (let i = 0; i < 5; i++) two.onmidimessage({ data: new Uint8Array([0x91, 60 + i, 100]), timeStamp: performance.now() });
     });
     await page.waitForTimeout(500);
-    const both = await page.evaluate(() => [...new Set([...document.querySelectorAll(".cue-row .cue-path")].map((n) => n.textContent))]);
+    const both = await page.evaluate(() => [...new Set([...document.getElementById("cues").shadowRoot.querySelectorAll(".cue-row .cue-path")].map((n) => n.textContent))]);
     check("the second controller cues at its own address and channel",
       both.includes("/midi:launchpad_mini_mk3:2/note_on"), JSON.stringify(both.slice(0, 4)));
   }

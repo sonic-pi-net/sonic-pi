@@ -106,6 +106,23 @@ module SonicPi
       end
     end
 
+    # Notes handled together keep the times they were played at.
+    def test_cues_from_outside_are_as_far_apart_as_they_happened
+      now = Time.at(1_800_000_000)
+      Time.stub(:now, now) do
+        @lang.__register_outside_cue("/midi:keys:1/note_on", [60, 100], now - 0.040)
+        @lang.__register_outside_cue("/midi:keys:1/note_on", [62, 100], now - 0.015)
+        @lang.__register_outside_cue("/midi:keys:1/note_on", [64, 100])
+      end
+      heard = []
+      time = now - 1
+      while (cue = @lang.event_history.get_next(time, 0, ThreadId.new(10), 0, 0, 60, "/midi:keys:1/note_on"))
+        heard << [cue.val[0], ((cue.time - now.to_r) * 1000).to_f.round(3)]
+        time = cue.time
+      end
+      assert_equal([[60, -40.0], [62, -15.0], [64, 0.0]], heard)
+    end
+
     # A cue from outside the code (an OSC message, a MIDI note) has no
     # thread, so no tempo of its own: it carries the session's clock, as a
     # cue from a thread at the default does. sync_bpm on one puts the thread

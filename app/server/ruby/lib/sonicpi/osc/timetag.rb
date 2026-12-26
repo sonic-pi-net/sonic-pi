@@ -11,6 +11,8 @@
 # notice is included.
 #++
 
+require_relative "osc_types"
+
 module SonicPi
   module OSC
     # NTP epoch (seconds 1900→1970). Matches OscEncode#time_encoded and the
@@ -23,6 +25,14 @@ module SonicPi
     def self.osc_timetag(t)
       secs, frac = (t.to_f + NTP_EPOCH_OFFSET).divmod(1)
       (secs.to_i << 32) | (frac * 4294967296.0).to_i
+    end
+
+    # A MIDI or game controller event's arguments, as its fields and when it
+    # happened: Clockwork ends each event with that time. nil for an event
+    # without one.
+    def self.fields_and_time(args)
+      return [args, nil] unless args.last.is_a?(TimeTag)
+      [args[0...-1], Time.at(Rational(args.last.to_i, 1 << 32) - NTP_EPOCH_OFFSET)]
     end
   end
 end
