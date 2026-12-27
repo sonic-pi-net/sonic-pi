@@ -42,12 +42,12 @@ self.onmessage = (e) => (e.data?.type === "egress" ? readEgress(e.data.port) : e
 postMessage({ type: "alive" });   // a worker that runs modules: the engine may hand its egress here (main.js)
 
 const fail = (e) => postMessage({ type: "failed", error: String(e?.message ?? e) });
-let OscChannel, midiInDecode, runtime;
+let OscChannel, midiInDecode, eventTime, runtime;
 try {
   // all at once: over a slow link each is a round trip or two, and one after another they are seconds.
   // No random tables yet: :white arrives with the engine (the "live" message), the rest only if a program asks
   // for them. They are 840 kB each, and most programs draw from :white alone.
-  [{ OscChannel }, { midiInDecode }, runtime] = await Promise.all([
+  [{ OscChannel }, { midiInDecode, eventTime }, runtime] = await Promise.all([
     import(`${SUPERSONIC_BASE}osc_channel.js`),
     import(`${SUPERSONIC_BASE}midi_event.js`),
     loadRuntime("./", { sources: [] }),
@@ -217,7 +217,7 @@ function handleEgress(port, messages) {
 
 // True when this worker has taken the message: only what it can act on. A tempo from a clock, and the ports,
 // are the page's business and go on to it.
-const happened = (bytes) => happenedAt(bytes, now(), wall());
+const happened = (bytes) => happenedAt(eventTime(bytes), now(), wall());
 function midiIn(bytes) {
   if (!core) return false;
   // clockwork's own reading of its own event: the fields, without the time it happened, which happened() reads

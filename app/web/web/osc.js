@@ -42,16 +42,6 @@ function stringAt(bytes, pos, end) {
 
 const timeAt = (view, pos) => view.getUint32(pos) + view.getUint32(pos + 4) / TWO_POW_32;
 
-/**
- * The time a message ends with, in NTP seconds, or null when its last argument is not one. Clockwork ends each MIDI
- * and game controller event with the time it happened.
- */
-export function endTime(bytes) {
-  const [, tagsAt] = stringAt(bytes, 0, bytes.length);
-  const [tags] = stringAt(bytes, tagsAt, bytes.length);
-  return tags.endsWith("t") ? timeAt(new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), bytes.length - 8) : null;
-}
-
 function packetAt(bytes, view, pos, end) {
   if (end - pos >= 16 && bytes[pos] === 0x23 && text.decode(bytes.subarray(pos, pos + 8)) === "#bundle\0") {
     const timeTag = timeAt(view, pos + 8);

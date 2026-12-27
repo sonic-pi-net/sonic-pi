@@ -8,7 +8,7 @@
  * records and its word on what to load and free. The scheduler never sleeps;
  * this loop does, until the next wake time the runtime reports.
  */
-import { decode, endTime, forEachFrame, FRAME_SOUND, FRAME_STRUCTURE, FRAME_HOST, FRAME_GUI } from "./osc.js";
+import { decode, forEachFrame, FRAME_SOUND, FRAME_STRUCTURE, FRAME_HOST, FRAME_GUI } from "./osc.js";
 import { programNeeds, withHeapText } from "./runtime.js";
 
 /** Timings since the last takePerf(). */
@@ -57,13 +57,12 @@ export function retime(bundle, secs) {
 const NTP_EPOCH = 2208988800;   // seconds from 1900, where NTP counts from, to 1970
 
 /**
- * When a MIDI or game controller event happened, on the engine's clock. The event's own time (osc.js endTime) is on
- * the computer's clock, and the engine counts what it has rendered, so the two drift apart. What they agree on is how
- * long ago it was. `now`: the engine's clock, in NTP seconds. `wall`: the computer's, in ms from 1970. `now` for an
- * event with no time of its own.
+ * When a MIDI or game controller event happened, on the engine's clock. Its own time is on the computer's clock, and
+ * the engine counts what it has rendered, so the two drift apart. What they agree on is how long ago it was. `time`:
+ * the event's own, in NTP seconds (Clockwork's eventTime). `now`: the engine's clock, in the same. `wall`: the
+ * computer's, in ms from 1970. `now` for an event with no time of its own.
  */
-export function happenedAt(event, now, wall) {
-  const time = endTime(event);
+export function happenedAt(time, now, wall) {
   return time === null ? now : now - (wall / 1000 + NTP_EPOCH - time);
 }
 

@@ -50,6 +50,7 @@ for (const [name, kind] of [["chromium", chromium], ["webkit", webkit]]) {
   check("the engine brings MIDI up on demand (enableMidi)", up,
     await page.evaluate(() => String(globalThis.sonicPi.engine?.midiError ?? "midi still null")).catch(() => "?"));
   if (up) {
+    await page.waitForFunction(() => globalThis.sonicPi.engine.midi.portLists().ins[0]?.[1] === true).catch(() => {});   // it opens a moment after
     const ports = await page.evaluate(() => globalThis.sonicPi.engine.midi.portLists());
     check("the port's name is normalised as native does", ports.ins[0]?.[0] === "midi_fighter_twister", JSON.stringify(ports.ins));
     check("the input is open (ports are closed until opened)", ports.ins[0]?.[1] === true, JSON.stringify(ports.ins));
@@ -65,7 +66,7 @@ for (const [name, kind] of [["chromium", chromium], ["webkit", webkit]]) {
     const want = "/midi:midi_fighter_twister:1/control_change";
     check("a knob reaches the Cues pane at the native address", seen.filter((s) => s === want).length >= 15,
       `${seen.filter((s) => s === want).length} of ${seen.length}: ${[...new Set(seen)].slice(0, 3)}`);
-    const known = await page.evaluate((w) => globalThis.sonicPi.api.cueValue?.(w) ?? null, want);
+    const known = await page.evaluate((w) => globalThis.sonicPi.api.cueValue(`"${w}"`) ?? null, want);   // a path is offered in its quotes
     check("its value reaches the completion's Time State", known != null, String(known));
 
     // The values are the message's own, and only those: the moment it arrived rides along as a trailing

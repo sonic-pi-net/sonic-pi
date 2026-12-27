@@ -661,16 +661,10 @@ test("a cue arrives as early as the threads run, with a time warp below 0", { sk
 });
 
 test("an event's time on the computer's clock becomes the engine's by how long ago it was", () => {
-  const event = (tags, ...tail) => {   // "/clockwork/midi/in/note_on" and its arguments, the last 8 bytes a time
-    const text = (s) => [...new TextEncoder().encode(s), 0, 0, 0, 0].slice(0, (s.length + 4) & ~3);
-    const b = new Uint8Array([...text("/clockwork/midi/in/note_on"), ...text(tags), ...tail, ...new Array(8).fill(0)]);
-    const v = new DataView(b.buffer), time = 1_790_000_000.25 + 2208988800;
-    v.setUint32(b.length - 8, Math.floor(time)); v.setUint32(b.length - 4, 2 ** 30);
-    return b;
-  };
+  const time = 1_790_000_000.25 + 2208988800;   // NTP seconds, from 1900
   const wall = 1_790_000_000_262;   // 12 ms after the event, in ms from 1970
-  assert.ok(Math.abs(happenedAt(event(",it", 0, 0, 0, 60), 1000, wall) - 999.988) < 1e-5);
-  assert.equal(happenedAt(event(",ih", 0, 0, 0, 60), 1000, wall), 1000, "no time of its own: now");
+  assert.ok(Math.abs(happenedAt(time, 1000, wall) - 999.988) < 1e-5);
+  assert.equal(happenedAt(null, 1000, wall), 1000, "no time of its own: now");
 });
 
 // The same fault without a cue from outside: the thread that cues counts its own beats (use_bpm), the thread that
