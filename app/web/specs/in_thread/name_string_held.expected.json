@@ -23,6 +23,18 @@
         "note": 99.0
       },
       "now": false
+    },
+    {
+      "kind": "synth",
+      "t": 1.0,
+      "beat": 1.0,
+      "thread": "0.0.2",
+      "name": "drums",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 50.0
+      },
+      "now": false
     }
   ],
   "errors": [
@@ -43,6 +55,12 @@
       "thread": "0.0.1",
       "name": "drums",
       "text": "synth :beep, {note: 99.0}"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.2",
+      "name": "drums",
+      "text": "synth :beep, {note: 50.0}"
     }
   ]
 }

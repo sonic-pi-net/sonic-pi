@@ -126,6 +126,15 @@ module SonicPi
         State.new(@tables, seed + @seed, 0, @source, @new_thread_idx)
       end
 
+      # A stream for what a program does only the first time, a defonce's block or a sample's loading. It is not
+      # counted, so the threads after it have the same streams in every Run.
+      def aside
+        idx = @new_thread_idx
+        child
+      ensure
+        @new_thread_idx = idx
+      end
+
       # Sonic Pi's Array#shuffle: reseed from the stream, swap pairs, then
       # return to the old stream one step on.
       def shuffle(array)

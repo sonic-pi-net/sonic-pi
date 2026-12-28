@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # The runtime as an adapter for scripts/check.rb: runs a program and gives
-# back its trace as JSON. The same code serves the CLI (bin/trace.rb) and the
+# back its trace as JSON. The same code serves the CLI (sp-trace) and the
 # wasm host (host/sp_host.c).
 module SonicPi
   class << self
@@ -33,10 +33,6 @@ module SonicPi
     def self.trace(code, file, max_time = 30.0, max_events = 20000)
       SonicPi::Samples.start_run!
       SonicPi.link_bpm = 60.0
-      SonicPi.link_origin = nil
-      SonicPi.link_anchor = nil
-      SonicPi.link_playing = SonicPi.link_playing_since = nil
-      SonicPi.link_ahead = nil
       SonicPi.sched_ahead = nil
       SonicPi.live_audio_nodes&.clear
       sched = SonicPi::Scheduler.new
@@ -81,10 +77,6 @@ module SonicPi
       def boot_native
         SonicPi::Samples.start_run!         # a session starts with nothing loaded
         SonicPi.link_bpm = 60.0
-        SonicPi.link_origin = nil
-        SonicPi.link_anchor = nil
-        SonicPi.link_playing = SonicPi.link_playing_since = nil
-        SonicPi.link_ahead = nil
         SonicPi.sched_ahead = nil
         SonicPi.live_audio_nodes&.clear     # an engine just made has none of them
         @sched = SonicPi::Scheduler.new

@@ -66,6 +66,9 @@ jobs:
       - name: Run every example and tutorial snippet with Safe mode on
         shell: bash
         run: ADAPTER="$PWD/build/runtime/sp-trace" ruby scripts/check-corpus.rb
+      - name: Check each opt's validation matches the server's
+        if: runner.os == 'Linux'   # the same bytecode and the same rules everywhere
+        run: ruby scripts/check-validations.rb
       # The runner has no German locale, and the decimal-comma checks (runtime_host_check.cpp) skip without one.
       - name: Add a German locale (Linux)
         if: runner.os == 'Linux'
@@ -112,6 +115,9 @@ jobs:
           path: app/web/build/mruby   # relative to the repository root: actions ignore the run steps' working directory
           # everything mruby is built from (scripts/build-runtime.sh, FROM), the gems it compiles in included
           key: mruby-wasm-${{ steps.pins.outputs.mruby }}-${{ env.EMSDK_VERSION }}-${{ hashFiles('app/web/runtime/build_config.rb', 'app/web/runtime/mruby-patches/**', 'app/web/runtime/mrbgems/**') }}
+      - name: Install the Rust that builds Time State
+        working-directory: app/web/runtime/time-state   # rust-toolchain.toml there says which
+        run: rustup toolchain install
       - name: Build the runtime
         run: scripts/build-runtime.sh
       - name: Run the specs on the wasm runtime
@@ -166,8 +172,6 @@ jobs:
           ruby scripts/gen-editor-data.rb    # reads the docs and etc/, writes web/data
           git diff --exit-code runtime/data web/data \
             || { echo "::error::the data no longer matches the server it is generated from — regenerate and commit it"; exit 1; }
-      - name: Check each opt's validation matches the server's
-        run: ruby scripts/check-validations.rb
 
   # ── SuperSonic's web build, from the submodule ────────────────────────────────────────────────────────────────
   # The browser tests run the app on the engine this commit pins (app/external/supersonic), as the plugin is built
@@ -272,6 +276,9 @@ jobs:
         run: |
           ruby bin/qt-doc.rb
           ruby bin/web-tutorial.rb
+      - name: Install the Rust that builds Time State
+        working-directory: app/web/runtime/time-state   # rust-toolchain.toml there says which
+        run: rustup toolchain install
       - name: Build the runtime, the site and the app
         run: |
           scripts/build-runtime.sh --wasm
@@ -339,6 +346,9 @@ jobs:
         run: |
           ruby bin/qt-doc.rb
           ruby bin/web-tutorial.rb
+      - name: Install the Rust that builds Time State
+        working-directory: app/web/runtime/time-state   # rust-toolchain.toml there says which
+        run: rustup toolchain install
       - name: Build the runtime
         run: scripts/build-runtime.sh --wasm
       - name: Build and package the site
@@ -383,7 +393,3 @@ jobs:
       # mustn't change (oracle/harness/oracle.rb, Lang#in_thread).
       - name: Thread order, with the parent made slow
         run: ORACLE_SLOW_PARENT=0.3 ruby scripts/check.rb specs/in_thread/live_loop_duplicate.rb specs/bpm/in_thread/live_loop_duplicate.rb
-      # runtime/bin/trace.rb runs the runtime from its source, without a build: these show it still loads what the
-      # build compiles and runs a program to its trace
-      - name: Run the play and sample specs through runtime/bin/trace.rb under Ruby
-        run: ADAPTER="ruby runtime/bin/trace.rb" ruby scripts/check.rb specs/play specs/sample

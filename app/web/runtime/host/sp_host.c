@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "sp_host.h"
+#include "sp_time_state.h"
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -197,6 +198,7 @@ SP_EXPORT sp_host *sp_open(void) {
   h->mrb = mrb_open();
   if (!h->mrb) { free(h); return NULL; }
   h->mrb->ud = h;
+  sp_define_time_state(h->mrb);
   mrb_load_irep(h->mrb, sp_runtime_irep);
   if (h->mrb->exc) {
     report_exception(h->mrb, "loading the runtime");
@@ -439,13 +441,23 @@ static mrb_value native_block_end_line(mrb_state *m, mrb_value self) {
 //
 // Numbers are typed as Sonic Pi types them: an Integer as int32 (float32 when
 // it does not fit), a Float as float32. web/osc.js reads all of this.
-static void put(sp_bytes *b, const void *src, size_t n) {
-  if (b->len + n > b->cap) {
-    size_t cap = b->cap ? b->cap : 1024;
-    while (cap < b->len + n) cap *= 2;
-    b->p = realloc(b->p, cap);
-    b->cap = cap;
+// Room for `n` more bytes, or NoMemoryError: only a method that Ruby calls may write to an sp_bytes.
+static void room_for(sp_bytes *b, size_t n) {
+  if (b->len + n <= b->cap) return;
+  size_t cap = b->cap ? b->cap : 1024;
+  while (cap < b->len + n) cap *= 2;
+  // The buffer isn't mruby's (sp_abandon), but mruby can collect to make room for it, or raise.
+  uint8_t *grown = realloc(b->p, cap);
+  if (!grown) {
+    mrb_free(current->mrb, mrb_malloc(current->mrb, cap));
+    grown = realloc(b->p, cap);
+    if (!grown) mrb_exc_raise(current->mrb, mrb_obj_value(current->mrb->nomem_err));
   }
+  b->p = grown;
+  b->cap = cap;
+}
+static void put(sp_bytes *b, const void *src, size_t n) {
+  room_for(b, n);
   memcpy(b->p + b->len, src, n);
   b->len += n;
 }
@@ -508,6 +520,7 @@ static int put_opt(mrb_state *m, mrb_value key, mrb_value val, void *ud) {
 
 static void frame(sp_host *h, uint32_t kind, const sp_bytes *b) {
   uint32_t head[2] = { (uint32_t)b->len, kind };
+  room_for(&h->outbox, 8 + b->len);   // all of it or none: the host reads what is there after an error too
   put(&h->outbox, head, 8);
   put(&h->outbox, b->p, b->len);
 }
@@ -1036,8 +1049,9 @@ SP_EXPORT const double *sp_process_table(double now) {
   } else if (mrb_array_p(rows)) {
     mrb_int n = RARRAY_LEN(rows);
     if (n > h->table_cap) {
-      h->table_cap = n * 2;
-      h->table_buf = realloc(h->table_buf, sizeof(double) * (size_t)h->table_cap);
+      double *grown = realloc(h->table_buf, sizeof(double) * (size_t)n * 2);
+      if (grown) { h->table_buf = grown; h->table_cap = n * 2; }
+      else n = 0;   // no memory for it: an empty table
     }
     for (mrb_int i = 0; i < n; i++) {
       mrb_value v = RARRAY_PTR(rows)[i];

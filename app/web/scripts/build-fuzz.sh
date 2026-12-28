@@ -27,6 +27,8 @@ export MRUBY_BUILD_DIR="$ROOT/build/mruby"
 : "${CC:=clang}" "${CXX:=clang++}"
 export CC LD="$CC"
 [ -f "$SRC/Rakefile" ] && [ -f "$ROOT/build/runtime/runtime_irep.c" ] || { echo "no runtime bytecode: run scripts/build-runtime.sh --bytecode first" >&2; exit 1; }
+TIME_STATE="$ROOT/build/time-state/release/libtime_state_c.a"   # built by --bytecode too
+[ -f "$TIME_STATE" ] || { echo "no $TIME_STATE: run scripts/build-runtime.sh --bytecode first" >&2; exit 1; }
 mkdir -p "$OUT"
 if [ "${1:-}" = "--coverage" ]; then
   BUILD=fuzz-coverage; ASK=SP_FUZZ_COVERAGE; BIN=fuzz_program_coverage; HARNESS="-fsanitize=fuzzer -fprofile-instr-generate -fcoverage-mapping"
@@ -45,7 +47,7 @@ FLAGS="$MRUBY_BUILD_DIR/$BUILD/lib/libmruby.flags.mak"
 mruby_flag() { sed -n "s/^MRUBY_$1 = *//p" "$FLAGS" | sed -e "s|\$(MRUBY_PACKAGE_DIR)|$MRUBY_BUILD_DIR/$BUILD|g" -e 's/"//g'; }
 # shellcheck disable=SC2046,SC2086
 "$CC" $(mruby_flag CFLAGS) $HARNESS -I"$OUT" -I"$ROOT/runtime/host" \
-  "$ROOT/runtime/fuzz/fuzz_program.c" "$ROOT/runtime/host/sp_host.c" "$ROOT/build/runtime/runtime_irep.c" \
+  "$ROOT/runtime/fuzz/fuzz_program.c" "$ROOT/runtime/host/sp_host.c" "$ROOT/runtime/host/sp_time_state.c" "$ROOT/build/runtime/runtime_irep.c" "$TIME_STATE" \
   $(mruby_flag LDFLAGS) $(mruby_flag LIBS) -o "$OUT/$BIN"
 ls -la "$OUT/$BIN"
 echo "$(find "$OUT/seeds" -type f | wc -l | tr -d ' ') seeds in $OUT/seeds"
@@ -64,6 +66,8 @@ if [ "$BUILD" = fuzz ]; then
   SAN="-fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -g -O1"
   # shellcheck disable=SC2046,SC2086
   "$CC" $(mruby_flag CFLAGS) -DSP_HOST_CALLS -c "$HOST/sp_host.c" -o "$OUT/host_sp_host.o"
+  # shellcheck disable=SC2046,SC2086
+  "$CC" $(mruby_flag CFLAGS) -c "$HOST/sp_time_state.c" -o "$OUT/host_sp_time_state.o"
   "$CC" $SAN -c "$HOST/sp_thread.c" -o "$OUT/host_sp_thread.o"
   # shellcheck disable=SC2046,SC2086
   "$CC" $(mruby_flag CFLAGS) -c "$ROOT/build/runtime/runtime_native_irep.c" -o "$OUT/host_runtime_native_irep.o"
@@ -71,7 +75,7 @@ if [ "$BUILD" = fuzz ]; then
   "$CXX" -std=c++20 $SAN -fsanitize=fuzzer -I"$HOST" -I"$OSC" -DSP_FUZZ_ETC="\"$ETC\"" \
     "$ROOT/runtime/fuzz/fuzz_host.cpp" "$HOST/runtime_host.cpp" "$HOST/files.cpp" "$HOST/osc_codec.cpp" \
     "$OSC/osc/OscOutboundPacketStream.cpp" "$OSC/osc/OscReceivedElements.cpp" "$OSC/osc/OscTypes.cpp" \
-    "$OUT/host_sp_host.o" "$OUT/host_sp_thread.o" "$OUT/host_runtime_native_irep.o" $(mruby_flag LDFLAGS) $(mruby_flag LIBS) -o "$OUT/fuzz_host"
+    "$OUT/host_sp_host.o" "$OUT/host_sp_time_state.o" "$OUT/host_sp_thread.o" "$OUT/host_runtime_native_irep.o" "$TIME_STATE" $(mruby_flag LDFLAGS) $(mruby_flag LIBS) -o "$OUT/fuzz_host"
   # shellcheck disable=SC2086
   "$CXX" -std=c++20 -DSP_FUZZ_SEEDS -I"$HOST" -I"$OSC" "$ROOT/runtime/fuzz/fuzz_host.cpp" -o "$OUT/fuzz_host_seeds"
   rm -rf "$OUT/seeds-host" && mkdir -p "$OUT/seeds-host"

@@ -73,6 +73,9 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.2"
+      - name: Install the Rust that builds Time State
+        working-directory: app/web/runtime/time-state   # rust-toolchain.toml there says which
+        run: rustup toolchain install
       - name: Build the runtime and its fuzz targets
         run: |
           scripts/build-runtime.sh --bytecode
@@ -128,6 +131,9 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.2"
+      - name: Install the Rust that builds Time State
+        working-directory: app/web/runtime/time-state   # rust-toolchain.toml there says which
+        run: rustup toolchain install
       - name: Build the runtime and its fuzz targets
         run: |
           scripts/build-runtime.sh --bytecode

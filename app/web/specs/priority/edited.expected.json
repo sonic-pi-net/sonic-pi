@@ -1,0 +1,217 @@
+{
+  "events": [
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0.0",
+      "name": "live_loop_setter",
+      "synth": "sonic-pi-fx_scope_out",
+      "args": {
+        "scope_num": 10,
+        "reps": 1
+      },
+      "now": false
+    },
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0.0",
+      "name": "live_loop_setter",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 60.0,
+        "release": 0.1
+      },
+      "now": false,
+      "fx": {
+        "t": 0.0,
+        "thread": "0.0.0",
+        "synth": "sonic-pi-fx_scope_out"
+      }
+    },
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0.1",
+      "name": "live_loop_getter",
+      "synth": "sonic-pi-fx_scope_out",
+      "args": {
+        "scope_num": 11,
+        "reps": 1
+      },
+      "now": false
+    },
+    {
+      "kind": "synth",
+      "t": 1.0,
+      "beat": 1.0,
+      "thread": "0.0.0",
+      "name": "live_loop_setter",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 61.0,
+        "release": 0.1
+      },
+      "now": false,
+      "fx": {
+        "t": 0.0,
+        "thread": "0.0.0",
+        "synth": "sonic-pi-fx_scope_out"
+      }
+    },
+    {
+      "kind": "synth",
+      "t": 2.0,
+      "beat": 2.0,
+      "thread": "0.0.0",
+      "name": "live_loop_setter",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 62.0,
+        "release": 0.1
+      },
+      "now": false,
+      "fx": {
+        "t": 0.0,
+        "thread": "0.0.0",
+        "synth": "sonic-pi-fx_scope_out"
+      }
+    },
+    {
+      "kind": "synth",
+      "t": 3.0,
+      "beat": 3.0,
+      "thread": "0.0.0",
+      "name": "live_loop_setter",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 63.0,
+        "release": 0.1
+      },
+      "now": false,
+      "fx": {
+        "t": 0.0,
+        "thread": "0.0.0",
+        "synth": "sonic-pi-fx_scope_out"
+      }
+    },
+    {
+      "kind": "synth",
+      "t": 4.0,
+      "beat": 4.0,
+      "thread": "0.0.0",
+      "name": "live_loop_setter",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 64.0,
+        "release": 0.1
+      },
+      "now": false,
+      "fx": {
+        "t": 0.0,
+        "thread": "0.0.0",
+        "synth": "sonic-pi-fx_scope_out"
+      }
+    }
+  ],
+  "errors": [
+
+  ],
+  "output": [
+    {
+      "t": 0.0,
+      "thread": "0.0.1",
+      "name": "live_loop_getter",
+      "text": "nil"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.1",
+      "name": "live_loop_getter",
+      "text": "0"
+    },
+    {
+      "t": 2.0,
+      "thread": "0.0.1",
+      "name": "live_loop_getter",
+      "text": "1"
+    },
+    {
+      "t": 3.0,
+      "thread": "0.0.1",
+      "name": "live_loop_getter",
+      "text": "3"
+    },
+    {
+      "t": 4.0,
+      "thread": "0.0.1",
+      "name": "live_loop_getter",
+      "text": "4"
+    }
+  ],
+  "log": [
+    {
+      "t": 0.0,
+      "thread": "0.0.0",
+      "name": "live_loop_setter",
+      "text": "set :foo, 0"
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0.0",
+      "name": "live_loop_setter",
+      "text": "synth :beep, {note: 60.0, release: 0.1}"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.0",
+      "name": "live_loop_setter",
+      "text": "set :foo, 1"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.0",
+      "name": "live_loop_setter",
+      "text": "synth :beep, {note: 61.0, release: 0.1}"
+    },
+    {
+      "t": 2.0,
+      "thread": "0.0.0",
+      "name": "live_loop_setter",
+      "text": "set :foo, 2"
+    },
+    {
+      "t": 2.0,
+      "thread": "0.0.0",
+      "name": "live_loop_setter",
+      "text": "synth :beep, {note: 62.0, release: 0.1}"
+    },
+    {
+      "t": 3.0,
+      "thread": "0.0.0",
+      "name": "live_loop_setter",
+      "text": "set :foo, 3"
+    },
+    {
+      "t": 3.0,
+      "thread": "0.0.0",
+      "name": "live_loop_setter",
+      "text": "synth :beep, {note: 63.0, release: 0.1}"
+    },
+    {
+      "t": 4.0,
+      "thread": "0.0.0",
+      "name": "live_loop_setter",
+      "text": "set :foo, 4"
+    },
+    {
+      "t": 4.0,
+      "thread": "0.0.0",
+      "name": "live_loop_setter",
+      "text": "synth :beep, {note: 64.0, release: 0.1}"
+    }
+  ]
+}

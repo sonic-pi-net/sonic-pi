@@ -1,5 +1,6 @@
 # a setting is put back when an error leaves its block and the program rescues it, however many settings it crosses
 use_bpm 120   # at twice the tempo: specs/left_early/settings_after_an_error.rb
+use_bpm 120   # its own: on Link a note after a new schedule-ahead isn't where the desktop has it (specs/sleep/sched_ahead_independent.rb)
 define :try do |&blk|
   begin
     blk.call

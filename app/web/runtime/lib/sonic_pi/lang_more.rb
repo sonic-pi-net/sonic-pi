@@ -421,8 +421,7 @@ module SonicPi
     def __cueset(k, val, prefix)
       p = __p
       address = __cue_address(k, prefix)
-      ev = @sched.cue(p, p.priority, address, val)
-      p.state_cache.unshift([address, ev])
+      __time_state { @sched.cue(p, address, val) }
       unless __local(:suppress_cue_logging)
         if val.nil?
           __log("#{prefix} #{k.inspect}")
@@ -439,22 +438,11 @@ module SonicPi
       return TimeStateLookup.new(lambda { |*a| get(*a) }) if args.empty?
       params, opts = split_params_and_merge_opts_array(args)
       default = params[1] || opts[:default]
-      p = __p
-      # a get from a time_warp into the future would bring the future back to now (native's TimingError)
-      if p.in_time_warp && p.time_warp_start && p.time_warp_start < p.time
-        raise SonicPi::Lang::Core::TimingError, "Sadly, you may not time_warp into the future to call get, then bring the result back in time to now."
-      end
       ev = __get_event(params[0])
       ev ? ev.val : default
     end
 
-    def __get_event(k)
-      p = __p
-      addresses = __sync_addresses(k)
-      hit = p.state_cache.find { |(a, _)| addresses.include?(a) }
-      return hit[1] if hit
-      @sched.get_event(p, addresses)
-    end
+    def __get_event(k) = __time_state { @sched.get_event(__sync_addresses(k)) }
 
     def use_cue_logging(v, &block)
       raise "use_cue_logging does not work with a do/end block. Perhaps you meant with_cue_logging" if block
@@ -835,77 +823,35 @@ module SonicPi
 
     # ── Link: the shared timeline ─────────────────────────────────────────
 
-    # Tolerance, in beats, when link compares a thread's beat with a quantum boundary. A beat computed from a time has
-    # rounding error: with the session clock in NTP seconds (about 4e9, as in the plugin) a double resolves about 0.5
-    # microseconds, which is a few millionths of a beat. Without the tolerance a thread exactly on a boundary could
-    # be made to wait a whole quantum.
-    LINK_ON_THE_LINE = 1e-4
-
     # Waits for the next quantum boundary (plus phase) on the shared
     # timeline, as Sonic Pi's link does against Ableton Link. A thread that
     # is already on a boundary returns at once.
-    def link(*args)
-      params, opts = split_params_and_merge_opts_array(args)
-      quantum = params[0] || opts.fetch(:quantum, 4)
-      phase = params[1] || opts.fetch(:phase, 0)
-      p = __p
-      p.state_cache.clear
-      p.last_sync = nil
-      bpm = SonicPi.link_bpm
-      anchored = !p.link_plain?          # a later run, or the tempo has changed: the session's timeline
-      # b is the thread's current beat on the Link timeline.
-      # - Not on the timeline yet (the first run): compute it from the thread's time with SonicPi.link_ahead, the
-      #   schedule-ahead the timeline was anchored with. DEFAULT_SCHED_AHEAD is wrong in the plugin, which has its own.
-      # - Already in :link mode: use p.beat. Sleeps count in beats and the time is derived from them (advance!), so
-      #   the beat is exact. Recomputing it from p.time could land just past a boundary, and link then waited a whole
-      #   extra quantum: a loop of `link; sleep 4` played every other bar.
-      # - Otherwise: convert p.time with link_beat_at_time.
-      b = if !anchored then (p.time - p.sched_ahead + SonicPi.link_ahead) * bpm / 60.0
-          elsif p.bpm == :link then p.beat
-          else p.link_beat_at_time(p.time)
-          end
-      nb = (b / quantum).floor * quantum + phase
-      nb += quantum while nb < b - LINK_ON_THE_LINE
-      p.bpm = :link
-      p.beat = nb.to_f
-      # the boundary's time from link_time_at_beat, the conversion advance! uses, so the beat after a link is a whole beat
-      target = p.link_time_at_beat(nb)
-      if target > p.time
-        p.time = target
-        Fiber.yield([:sleep, p.time]) unless p.in_time_warp
-      end
-      nil
-    end
+    def link(*args) = __link(:link, args)
 
     # Waits for the session to play, then for the quantum boundary, as Sonic Pi's link_sync does against Ableton
     # Link. Where nothing says whether the session plays (no host, or a host with no transport) it is `link`.
     #
-    # A host's word that it plays comes a moment after it began to. A thread that was waiting since before then is
-    # put at the moment it began, so when a host starts on a bar line `link` finds that bar line, and the thread
-    # starts with the host and not a bar after it. Its first sound is then late by the delay of that word, as an
-    # armed buffer's is.
-    def link_sync(*args)
-      if SonicPi.link_playing == false
-        p = __p
-        waited_from = p.time
-        sync "/link/start"
-        since = SonicPi.link_playing_since
-        if since
-          began = [since - p.sched_ahead - p.start, waited_from].max
-          if began < p.time
-            p.time = began
-            __anchor_beat!(p) if p.bpm == :link
-          end
-        end
-      end
-      link(*args)
+    # A host's word that it plays comes a moment after it began to. The bar line it began on still counts, so a thread
+    # that was waiting starts with the host and not a bar after it. Its first sound is then late by the delay of that word.
+    def link_sync(*args) = __link(:link_sync, args)
+
+    def __link(verb, args)
+      params, opts = split_params_and_merge_opts_array(args)
+      quantum = params[0] || opts.fetch(:quantum, 4)
+      phase = params[1] || opts.fetch(:phase, 0)
+      p = __p
+      waits = __time_state { |s| s.send(verb, quantum.to_f, phase.to_f) }
+      p.bpm = :link
+      waits ? @sched.rest(p, :sleeping) : @sched.see(p)
+      nil
     end
 
     def set_link_bpm!(bpm)
       raise ArgumentError, "use_bpm's BPM should be a positive value or :link. You tried to use: #{bpm}" unless bpm == :link || (bpm.is_a?(Numeric) && bpm > 0)
       raise ArgumentError, "set_link_bpm! requires a number for the bpm argument in the range 20 -> 999. You tried to use: #{bpm}" unless bpm.is_a?(Numeric) && bpm >= 20 && bpm <= 999
       p = __p
-      @sched.set_link_bpm(bpm.to_f, p.start + p.time + p.sched_ahead)     # from the thread's moment, as it sounds
+      __time_state { |s| s.set_tempo(bpm.to_f) }     # from the thread's moment, as it sounds
+      @sched.see(p)
       @sched.rt_record(p, { kind: "studio", op: "link_bpm", value: bpm.to_f })
       nil
     end
@@ -1273,11 +1219,11 @@ module SonicPi
       raise ArgumentError, "with_real_time must be called with a do/end block. Perhaps you meant use_real_time" unless blk
       p = __p
       sat = p.own_sched_ahead   # its own, or nil: after the block it follows the session's again
-      p.sched_ahead = 0.0
+      @sched.set_ahead(p, 0.0)
       begin
         __with_local(:real_time, true) { blk.call }
       ensure
-        p.sched_ahead = sat
+        @sched.set_ahead(p, sat)
       end
     end
 
@@ -1285,11 +1231,11 @@ module SonicPi
       raise ArgumentError, "with_sched_ahead_time must be called with a do/end block. Perhaps you meant use_sched_ahead_time" unless blk
       p = __p
       sat = p.own_sched_ahead
-      p.sched_ahead = t.to_f
+      @sched.set_ahead(p, t.to_f)
       begin
         blk.call
       ensure
-        p.sched_ahead = sat
+        @sched.set_ahead(p, sat)
       end
     end
 
@@ -1436,7 +1382,7 @@ module SonicPi
       locals.delete(:last_node)
       locals[:real_time] = real_time unless real_time.nil?
       p.locals = locals
-      p.density = density
+      @sched.set_density(p, density)
       p.counters.clear
     end
 

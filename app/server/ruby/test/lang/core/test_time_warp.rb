@@ -89,6 +89,27 @@ module SonicPi
       end
     end
 
+    # A density of 2 at 60 BPM is 120 BPM, for how far a time_warp goes too
+    def test_warp_in_density
+      @lang.run do
+        use_bpm 60
+        density 2 do
+          time_warp 1 do
+            assert_similar(vt, 0.5)
+            sleep 2
+            assert_similar(vt, 1.5)
+          end
+          assert_similar(vt, 0)
+          time_warp(-1) do
+            assert_similar(vt, -0.5)
+          end
+        end
+        time_warp 1 do
+          assert_similar(vt, 1)
+        end
+      end
+    end
+
     def test_exception_handling
       @lang.run do
         use_bpm 60

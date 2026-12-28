@@ -3,8 +3,7 @@
 // prints its trace as JSON. It links the host module (sp_module.c: mruby and
 // the runtime's bytecode compiled to WebAssembly and translated to C by
 // wasm2c), the same module that a native host ships, and installs the same
-// assets as the web page. runtime/bin/trace.rb prints the same JSON under
-// MRI. With ADAPTER set to sp-trace, scripts/check.rb runs the specs on the
+// assets as the web page. With ADAPTER set to sp-trace, scripts/check.rb runs the specs on the
 // mruby that Sonic Pi ships, so a core method that mruby lacks fails a spec
 // instead of failing only in the browser. scripts/build-runtime.sh --plain
 // links this file with sp_host.c and mruby instead of the module

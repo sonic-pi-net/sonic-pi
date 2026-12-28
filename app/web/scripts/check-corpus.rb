@@ -2,8 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Every piece of Sonic Pi code this repository carries, run with Safe mode on.
 #
-#   ruby scripts/check-corpus.rb                                   # the runtime under MRI
-#   ADAPTER="$PWD/build/runtime/sp-trace" ruby scripts/check-corpus.rb   # under mruby itself
+#   ruby scripts/check-corpus.rb    # build/runtime/sp-trace, or what ADAPTER names
 #
 # The specs say the runtime plays what Sonic Pi plays; this says the checks do not stand in the way of real music.
 # Safe mode (native's use_arg_checks) refuses an opt whose value its synth will not take, and a rule that is wrong
@@ -16,7 +15,7 @@ require "json"
 require "open3"
 
 ROOT = File.expand_path("..", __dir__)
-ADAPTER = ENV["ADAPTER"] || "ruby #{File.join(ROOT, 'runtime/bin/trace.rb')}"
+ADAPTER = ENV["ADAPTER"] || File.join(ROOT, "build/runtime/sp-trace")
 
 # the specs whose whole point is a value Sonic Pi refuses
 EXPECTED = %w[

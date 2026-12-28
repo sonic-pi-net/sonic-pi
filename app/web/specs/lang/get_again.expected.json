@@ -1,0 +1,162 @@
+{
+  "events": [
+
+  ],
+  "errors": [
+
+  ],
+  "output": [
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "[1, 2.5, :x, \"s\", [3, nil]] (ring 1, 2, 3) [1, 2, 3] [1, 2]"
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "[1, 2.5, :x, \"s\", [3, nil]] (ring 1, 2, 3) [1, 2, 3] [1, 2]"
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "2 \"nil\""
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "\"frozen\""
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "[1, 2, 3]"
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "[1, 2, 3, 4] (ring 3, 2, 1) (ring 1, 2, 3)"
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "[1, 2, 4] (ring 1, 2, 3)"
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "[7] [7]"
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "[9]"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "[9] [1, 2.5, :x, \"s\", [3, nil]]"
+    },
+    {
+      "t": 2.0,
+      "thread": "0.0.0",
+      "name": "",
+      "text": "[1, 2]"
+    },
+    {
+      "t": 3.0,
+      "thread": "0.0.0",
+      "name": "",
+      "text": "[1, 2]"
+    }
+  ],
+  "log": [
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "set :a, [1, 2.5, :x, \"s\", [3, nil]]"
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "set :b, (ring 1, 2, 3)"
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "set :c, [1, 2, 3]"
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "set :m, {:k=>[1, 2]}"
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "set :c, [1, 2, 4]"
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "set :\"odd name?\", [7]"
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "cue :c, [9]"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.0",
+      "name": "",
+      "text": "sync :go"
+    },
+    {
+      "t": 2.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "cue :go, [1, 2]"
+    },
+    {
+      "t": 2.0,
+      "thread": "0.0.0",
+      "name": "",
+      "text": "synced \"/{cue,set,live_loop}/go\" "
+    },
+    {
+      "t": 2.0,
+      "thread": "0.0.0",
+      "name": "",
+      "text": "sync :go"
+    },
+    {
+      "t": 3.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "cue :go, [1, 2]"
+    },
+    {
+      "t": 3.0,
+      "thread": "0.0.0",
+      "name": "",
+      "text": "synced \"/{cue,set,live_loop}/go\" "
+    }
+  ]
+}

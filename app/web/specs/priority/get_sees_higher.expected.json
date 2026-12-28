@@ -1,0 +1,104 @@
+{
+  "events": [
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0.0",
+      "name": "live_loop_setter",
+      "synth": "sonic-pi-fx_scope_out",
+      "args": {
+        "scope_num": 10,
+        "reps": 1
+      },
+      "now": false
+    },
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0.1",
+      "name": "live_loop_early",
+      "synth": "sonic-pi-fx_scope_out",
+      "args": {
+        "scope_num": 11,
+        "reps": 1
+      },
+      "now": false
+    },
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0.2",
+      "name": "live_loop_getter",
+      "synth": "sonic-pi-fx_scope_out",
+      "args": {
+        "scope_num": 12,
+        "reps": 1
+      },
+      "now": false
+    }
+  ],
+  "errors": [
+
+  ],
+  "output": [
+    {
+      "t": 0.0,
+      "thread": "0.0.2",
+      "name": "live_loop_getter",
+      "text": "1 nil"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.2",
+      "name": "live_loop_getter",
+      "text": "2 1"
+    },
+    {
+      "t": 2.0,
+      "thread": "0.0.2",
+      "name": "live_loop_getter",
+      "text": "3 2"
+    }
+  ],
+  "log": [
+    {
+      "t": 0.0,
+      "thread": "0.0.0",
+      "name": "live_loop_setter",
+      "text": "set :foo, 1"
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0.1",
+      "name": "live_loop_early",
+      "text": "set :bar, 1"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.0",
+      "name": "live_loop_setter",
+      "text": "set :foo, 2"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.1",
+      "name": "live_loop_early",
+      "text": "set :bar, 2"
+    },
+    {
+      "t": 2.0,
+      "thread": "0.0.0",
+      "name": "live_loop_setter",
+      "text": "set :foo, 3"
+    },
+    {
+      "t": 2.0,
+      "thread": "0.0.1",
+      "name": "live_loop_early",
+      "text": "set :bar, 3"
+    }
+  ]
+}

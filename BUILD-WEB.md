@@ -105,7 +105,6 @@ The checks, all of which CI runs (`.github/workflows/web.yml`):
 
 ```bash
 ADAPTER="$PWD/build/runtime/sp-trace" ruby scripts/check.rb   # the specs, through mruby itself
-ADAPTER="ruby $PWD/runtime/bin/trace.rb" ruby scripts/check.rb   # through MRI
 ADAPTER="node $PWD/runtime/bin/trace-wasm.mjs" ruby scripts/check.rb   # through the module the page loads
 ruby scripts/check.rb                     # rerun the server: are the traces still what it does?
 ruby scripts/check-validations.rb         # every opt's rule, against the server's own checking

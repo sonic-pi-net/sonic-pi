@@ -1,0 +1,5 @@
+# Pinned, so that a compiler update cannot change the wasm unnoticed.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+targets = ["wasm32-unknown-unknown"]

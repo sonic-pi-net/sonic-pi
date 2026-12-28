@@ -21,10 +21,15 @@ const DIR = path.join(ROOT, "specs/examples");
 const HORIZON = "2.001";
 const check = process.argv.includes("--check");
 
+// Where the runtime means to differ from Sonic Pi (specs/README.md), and how.
+const BY_HAND = {
+  "Cue and chance": "a loop that waits hears a cue made at the moment it began to wait, whichever of the two ran first, so :hat and :sparkle start with the first :beat. Sonic Pi's miss it",
+};
+
 const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 const wanted = new Map(EXAMPLES.map((ex) => [
   `${slug(ex.name)}.rb`,
-  `# the app's example "${ex.name}" (web/examples.js), recorded up to its horizon\n# horizon: ${HORIZON}\n${ex.src}`,
+  `${BY_HAND[ex.name] ? `# expected: by hand\n# ${BY_HAND[ex.name]}\n` : ""}# the app's example "${ex.name}" (web/examples.js), recorded up to its horizon\n# horizon: ${HORIZON}\n${ex.src}`,
 ]));
 
 fs.mkdirSync(DIR, { recursive: true });

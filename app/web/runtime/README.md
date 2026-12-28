@@ -7,16 +7,24 @@ and as little of the stdlib as will do.
 
 What exists:
 
-* `lib/sonic_pi/scheduler.rb` — Sonic Pi's threads without threads. Every
-  thread is a fiber with its own logical clock; the scheduler runs whichever
-  is due next, and never sleeps itself. Two modes over one queue: NRT
-  (`run`) resumes the next due thread at once, so a program traces in an
-  instant, up to a horizon for one that never ends; RT (`start_job` and
-  `step`) resumes a thread when the host's clock reaches its wake time less
-  its schedule-ahead, and `step` says when to call again. Thread paths, the
-  way a spawned thread runs before its parent carries on, and the (time,
-  priority, path, delta) order of cues and syncs all follow Sonic Pi. In RT
-  every record leaves through a sink the moment it is made.
+* `time-state/` — Time State and the scheduler, in Rust, with no `unsafe`. It
+  decides whose turn it is and holds everything that `set`, `cue`, `sync`,
+  `get`, `sleep`, `link`, the tempo, `time_warp`, `defonce` and thread names
+  go by. Threads due at one time go in order of priority. Times and beats
+  are fractions, so a sum of sleeps has no rounding in it. The host's clock
+  only says how far to run: it never changes the order. `time-state/c` is
+  the same for C, and the one place where floats become fractions.
+* `host/sp_time_state.c` — `SonicPi::TimeState::Session`, the Ruby class over
+  that. It also checks that there is memory before each call, since Rust
+  can't raise mruby's NoMemoryError.
+* `lib/sonic_pi/scheduler.rb` — what runs the threads' code. Every thread is
+  a fiber, resumed when the session gives it its turn, and nothing here ever
+  sleeps. Two modes: NRT (`run`) goes to the next due thread at once, so a
+  program traces in an instant, up to a horizon for one that never ends; RT
+  (`start_job` and `step`) runs whoever is due by the host's clock, and
+  `step` says when to call again. Sounds, fx, buses, runs and Stop, and the
+  process table are here too. In RT every record leaves the moment it is
+  made.
 * `lib/sonic_pi/lang.rb` — the verbs: sleep, the tempo family, density,
   time_warp, at, in_thread, live_loop, loop, stop, cue, sync, tick, define,
   puts; play, synth, chords and patterns with the whole opts pipeline
@@ -56,8 +64,8 @@ What exists:
 * `lib/sonic_pi/ring.rb` — the least of a ring, and what `puts` shows.
 * `lib/sonic_pi/adapter.rb` — the runtime as an adapter: runs a program
   and gives its trace as JSON (NRT), and `Live`, a session of jobs ticked
-  by the host (RT). `bin/trace.rb` is the trace as a command under an
-  interpreter; `bin/trace-wasm.mjs` the same through the wasm under Node;
+  by the host (RT). `sp-trace` (`host/sp_trace_main.c`) is the trace
+  as a command; `bin/trace-wasm.mjs` the same through the wasm under Node;
   `bin/live-check.mjs` drives RT mode through the wasm with a simulated
   clock and compares what it emits with every spec's recording, so the two
   modes are held to the same answer.
@@ -79,16 +87,11 @@ What exists:
 scripts/build-runtime.sh                                                   # needs rake + emcc; ~1 min
 ADAPTER="node runtime/bin/trace-wasm.mjs"                ruby scripts/check.rb specs/random   # the wasm
 ADAPTER="$PWD/build/runtime/sp-trace"                     ruby scripts/check.rb specs/random   # our mruby, native
-ADAPTER="ruby runtime/bin/trace.rb"                      ruby scripts/check.rb specs/random   # CRuby
 ```
 
 The wasm is 950 KB, built with 64-bit integers (unboxed, as wasm32
 requires) and native wasm exceptions for mruby's longjmp, so it needs a
 2022-or-later browser or Node 17+.
-
-All 189 specs pass under CRuby, log tier included. Under our mruby and
-the wasm it is 188: the one left uses a Regexp literal, and mruby 4.0 has
-no Regexp (4.1 will).
 
 The host's side of the seam, in `host/sp_host.c`: boot, hand over a random
 table, name the built-in sample folder, describe a sound file (frames,

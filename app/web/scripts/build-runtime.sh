@@ -14,12 +14,14 @@
 #                                       # (scripts/bench-runtime.rb)
 #   scripts/build-runtime.sh --plain    # build sp-trace-plain: sp-trace linked directly against the host mruby, for
 #                                       # a debugger or a sanitizer; builds the host mruby first if it is missing
-#   scripts/build-runtime.sh --bytecode # compile the runtime's Ruby to bytecode, which scripts/build-fuzz.sh links;
-#                                       # builds the host mruby first if it is missing, and needs no Emscripten
+#   scripts/build-runtime.sh --bytecode # compile the runtime's Ruby to bytecode, which scripts/build-fuzz.sh links,
+#                                       # and Time State with it; builds the host mruby first if it is missing, and
+#                                       # needs no Emscripten
 #   scripts/build-runtime.sh --share    # the share link's codec alone: what a native host's page needs of the wasm
 #                                       # (app/plugin), with Emscripten and no mruby
 #
-# Needs rake, a C compiler, cmake and Emscripten (emcc on PATH).
+# Needs rake, a C compiler, cmake, Emscripten (emcc on PATH), and the Rust that runtime/time-state/rust-toolchain.toml
+# names: `rustup toolchain install` in that folder installs it.
 #
 # Native hosts (the plugin) do not link mruby. They compile the host module: sp_host.c and mruby built as
 # WebAssembly, then translated to C by wasm2c (built here from runtime/wabt). mruby can then read and write only
@@ -139,7 +141,7 @@ if [ -n "$NEED_MRUBY" ]; then
   echo "$FROM" > "$MRUBY_BUILD_DIR/host/built-from"
   if [ "$NEED_MRUBY" != "host" ]; then echo "$FROM" > "$MRUBY_BUILD_DIR/emscripten/built-from"; fi
 fi
-# The runtime's Ruby, in load order (runtime/load-order.txt, which runtime/bin/trace.rb loads too), as one bytecode
+# The runtime's Ruby, in load order (runtime/load-order.txt), as one bytecode
 # blob.
 LIB="$ROOT/runtime/lib/sonic_pi"
 grep -v -e '^#' -e '^$' "$ROOT/runtime/load-order.txt" | while IFS= read -r f; do cat "$ROOT/$f" || exit 1; done > "$OUT/runtime.rb"
@@ -148,6 +150,23 @@ grep -v -e '^#' -e '^$' "$ROOT/runtime/load-order.txt" | while IFS= read -r f; d
 # where there are files (native.rb). The web's, and sp-trace's, carry none of it.
 cat "$OUT/runtime.rb" "$LIB/native.rb" > "$OUT/runtime_native.rb"
 "$MRUBY_BUILD_DIR/host/bin/mrbc" -B sp_runtime_irep -o "$OUT/runtime_native_irep.c" "$OUT/runtime_native.rb"
+
+# The scheduler and Time State (runtime/time-state): a static library, for the host mruby or for the wasm. The wasm's has
+# no system of its own and takes its memory from the module's malloc, so Emscripten links it as it does C.
+TIME_STATE="$ROOT/build/time-state"
+build_time_state() {   # host or wasm
+  local target=()
+  [ "$1" = "wasm" ] && target=(--target wasm32-unknown-unknown)
+  # by path, from rustup: another Rust before it on PATH is not the pinned one, and has no wasm32 target
+  local cargo=cargo rustc="${RUSTC:-rustc}"
+  if command -v rustup > /dev/null; then
+    cargo="$(cd "$ROOT/runtime/time-state" && rustup which cargo)" && rustc="$(cd "$ROOT/runtime/time-state" && rustup which rustc)" || exit 1
+  fi
+  (cd "$ROOT/runtime/time-state/c" && RUSTC="$rustc" CARGO_TARGET_DIR="$TIME_STATE" "$cargo" build --release --locked ${target[@]+"${target[@]}"}) || exit 1
+}
+TIME_STATE_WASM="$TIME_STATE/wasm32-unknown-unknown/release/libtime_state_c.a"
+if [ -z "$MODE" ] || [ "$MODE" = "--wasm" ] || [ "$MODE" = "--module" ]; then build_time_state wasm; fi
+if [ "$MODE" = "--bytecode" ]; then build_time_state host; fi
 
 # The module's own stack. C calls inside it (the interpreter, the parser, a value asked for its text) nest as deep as
 # the program makes them, and mruby stops each at a limit of its own (SystemStackError, "nesting too deep"). The stack
@@ -158,7 +177,7 @@ MODULE_STACK="-sSTACK_SIZE=4194304 -Wl,--stack-first"
 
 if [ -z "$MODE" ] || [ "$MODE" = "--wasm" ]; then
   emcc $(mruby_flag emscripten CFLAGS) $(mruby_flag emscripten LDFLAGS) \
-    "$ROOT/runtime/host/sp_host.c" "$OUT/runtime_irep.c" $(mruby_flag emscripten LIBS) \
+    "$ROOT/runtime/host/sp_host.c" "$ROOT/runtime/host/sp_time_state.c" "$OUT/runtime_irep.c" "$TIME_STATE_WASM" $(mruby_flag emscripten LIBS) \
     -O2 -g0 -o "$OUT/sp_runtime.mjs" $MODULE_STACK \
     -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=node,web,worker -sALLOW_MEMORY_GROWTH=1 \
     -sEXPORTED_FUNCTIONS=_sp_gamepad,_sp_set_outputs,_sp_node_event,_sp_follow_node_reports,_sp_init,_sp_install_table,_sp_install_synth,_sp_set_samples_dir,_sp_install_sample,_sp_trace,_sp_version,_sp_live_boot,_sp_run,_sp_tick,_sp_stop_all,_sp_silence,_sp_engine_lost,_sp_stop_job,_sp_run_group,_sp_stop_group,_sp_group_under,_sp_stop_subtree,_sp_stop_run,_sp_process_table,_sp_process_table_len,_sp_live_stop_after,_sp_set_link_bpm,_sp_set_link_grid,_sp_set_link_playing,_sp_set_time_warp,_sp_set_volume,_sp_set_drive,_sp_hold,_sp_sched_ahead,_sp_cue,_sp_out_ptr,_sp_out_len,_sp_buffer_for,_sp_synthdef_for,_malloc,_free \
@@ -199,7 +218,7 @@ build_module() {
   build_wasm2c
   rm -rf "$MODULE" && mkdir -p "$MODULE"
   emcc $(mruby_flag emscripten CFLAGS) $(mruby_flag emscripten LDFLAGS) -DSP_HOST_CALLS \
-    "$HOST/sp_host.c" "$OUT/runtime_native_irep.c" $(mruby_flag emscripten LIBS) \
+    "$HOST/sp_host.c" "$HOST/sp_time_state.c" "$OUT/runtime_native_irep.c" "$TIME_STATE_WASM" $(mruby_flag emscripten LIBS) \
     -O2 -g0 -o "$MODULE/sp_module.mjs" $MODULE_STACK \
     -sMODULARIZE=1 -sEXPORT_ES6=1 -sALLOW_MEMORY_GROWTH=1 -sEXPORTED_FUNCTIONS=_malloc,_free \
     -sERROR_ON_UNDEFINED_SYMBOLS=0 -sWARN_ON_UNDEFINED_SYMBOLS=0   # sp_module.c implements the sp_host imports, not JavaScript
@@ -221,8 +240,9 @@ if [ -z "$MODE" ]; then build_native; fi
 # wasm2c's generated C instead of mruby's source, and a sanitizer cannot detect a bad access that stays inside the
 # module's linear memory.
 if [ "$MODE" = "--plain" ]; then
+  build_time_state host
   "${CC:-cc}" $(mruby_flag host CFLAGS) -DSP_ASSET_ROOT="\"$ROOT\"" -O2 \
-    "$HOST/sp_host.c" "$HOST/sp_trace_main.c" "$HOST/sp_thread.c" "$OUT/runtime_irep.c" \
+    "$HOST/sp_host.c" "$HOST/sp_time_state.c" "$HOST/sp_trace_main.c" "$HOST/sp_thread.c" "$OUT/runtime_irep.c" "$TIME_STATE/release/libtime_state_c.a" \
     $(mruby_flag host LDFLAGS) $(mruby_flag host LIBS) -o "$OUT/sp-trace-plain$EXE"
   ls -la "$OUT/sp-trace-plain$EXE"
 fi

@@ -1,0 +1,20 @@
+[package]
+name = "time-state-c"
+version = "0.0.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+publish = false
+description = "Time State for the runtime's C (runtime/host/sp_time_state.c)"
+
+[lib]
+name = "time_state_c"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+time-state = { path = ".." }
+
+[profile.release]
+panic = "abort"
+lto = true
+codegen-units = 1
+strip = "debuginfo"

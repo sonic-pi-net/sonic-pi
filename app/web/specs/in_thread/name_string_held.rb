@@ -1,4 +1,5 @@
-# a string name and a symbol name are two names; each is held while its thread still sounds
+# expected: by hand
+# a string name and a symbol name are two names; each is free again as soon as its thread's code ends, so all three play. Sonic Pi holds a name while its thread still sounds
 in_thread(name: "drums") do
   play 36
 end

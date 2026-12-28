@@ -100,6 +100,10 @@ runs:
       run: |
         ruby bin/qt-doc.rb
         ruby bin/web-tutorial.rb
+    - name: Install the Rust that builds Time State
+      working-directory: app/web/runtime/time-state   # rust-toolchain.toml there says which
+      shell: bash
+      run: rustup toolchain install
     - name: The runtime and the page
       shell: bash
       working-directory: app/web

@@ -608,6 +608,17 @@ const near = (got, want, what) => {
 };
 const NOTE = "/midi:daw:1/note_on";
 
+// The process tree's tooltip and the timeline show it: asleep, a thread is at the beat it will wake on, whether it goes
+// by the session's tempo or one of its own.
+test("a thread asleep is at the beat it wakes on, in the process table", { skip, timeout: 10000 }, async () => {
+  const { core, advance } = await session(slowLoader({ has: () => true, add() {} }));
+  await core.run("in_thread do\n  sleep 1\n  sleep 3\nend\nin_thread do\n  use_bpm 120\n  sleep 1\n  sleep 3\nend");
+  const asleep = () => { const t = [...core.processTable()], beats = []; for (let i = 0; i < t.length; i += 15) if (t[i + 4] === 1) beats.push(+t[i + 7].toFixed(6)); return beats; };
+  assert.deepEqual(asleep(), [1, 1]);
+  for (let k = 0; k < 24; k++) { advance(0.05); core.tick(); }
+  assert.deepEqual(asleep(), [4, 4]);
+});
+
 test("a cue from outside happens when it arrived, however late it is handled", { skip, timeout: 10000 }, async () => {
   const { core, advance, now, t, beeps } = await waitingForNotes();
   advance(0.02);
@@ -658,6 +669,73 @@ test("a cue arrives as early as the threads run, with a time warp below 0", { sk
   advance(0.02);
   core.cue(NOTE, [60, 100], t + 0.004);
   near(beeps(), [0.004], "the beep, a tenth of a second later in the threads' time and as much earlier by the warp");
+});
+
+// ── What the page does at awkward moments ──
+// Each beep's time after the session began, and its note, for a loop at 60 whose notes go up by one, half a second apart.
+async function halves(what) {
+  const s = await session(slowLoader({ has: () => true, add() {} }));
+  const run = () => s.core.run("live_loop :a do\n  play 60 + tick\n  sleep 0.5\nend");
+  await run();
+  await what({ ...s, run, go: (secs) => { for (let k = 0; k < Math.round(secs / 0.05); k++) { s.advance(0.05); s.core.tick(); } } });
+  return s.sent.flatMap((b) => b.msgs.filter((m) => m[1] === "sonic-pi-beep").map((m) => [m[m.indexOf("note") + 1], Math.round((b.time - 1000 - s.core.schedAhead) * 1e4) / 1e4 + 0]));
+}
+
+test("a Stop and a Run at the same moment: the loop starts again, once", { skip, timeout: 10000 }, async () => {
+  const got = await halves(async ({ core, run, go }) => { go(1.2); core.stop(); await run(); go(1.1); });
+  assert.deepEqual(got, [[60, 0], [61, 0.5], [62, 1], [60, 1.2], [61, 1.7], [62, 2.2]]);
+});
+
+test("tempos set one after another at the same moment: the last one holds", { skip, timeout: 10000 }, async () => {
+  const got = await halves(async ({ core, go }) => { go(0.7); core.setLinkBpm(90); core.setLinkBpm(240); core.setLinkBpm(120); go(0.8); });
+  assert.deepEqual(got, [[60, 0], [61, 0.5], [62, 0.85], [63, 1.1], [64, 1.35]]);
+});
+
+test("a tempo set at the moment of a beat changes the beats after it", { skip, timeout: 10000 }, async () => {
+  const got = await halves(async ({ core, go }) => { go(1); core.setLinkBpm(120); go(0.6); });
+  assert.deepEqual(got, [[60, 0], [61, 0.5], [62, 1], [63, 1.25], [64, 1.5]]);
+});
+
+// The notes already sent keep their times, and the new tempo is heard after them: 1.2 s in, 2 s on. Heard at once, it
+// would put notes among those.
+test("a tempo from the page, after set_sched_ahead_time! 2, is heard once the notes already sent have been", { skip, timeout: 10000 }, async () => {
+  const s = await session(slowLoader({ has: () => true, add() {} }));
+  await s.core.run("set_sched_ahead_time! 2\nsleep 1\nlive_loop :a do\n  play 60 + tick\n  sleep 0.5\nend");
+  const go = (secs) => { for (let k = 0; k < Math.round(secs / 0.05); k++) { s.advance(0.05); s.core.tick(); } };
+  go(1.2);
+  s.core.setLinkBpm(120);
+  go(2);
+  const beeps = synths(s.sent).filter((x) => x.def === "sonic-pi-beep").map((x) => x.time - 1000);
+  s.core.stop();
+  const gaps = beeps.slice(1).map((t, i) => +(t - beeps[i]).toFixed(4));
+  const first = gaps.findIndex((g) => g < 0.5);
+  assert.ok(first > 0 && gaps.slice(first + 1).length > 2, `the new tempo is heard: ${gaps}`);
+  assert.ok(gaps.every((g) => g >= 0.25) && gaps.slice(first + 1).every((g) => g === 0.25), `in order, at one tempo and then the other: ${gaps}`);
+  assert.ok(beeps[first] <= 3.2 + 1e-6 && beeps[first + 1] > 3.2, `it changes 3.2 s in: ${beeps.map((t) => t.toFixed(3))}`);
+});
+
+// Each note's time after the session's first beat, in the order they are written.
+async function heard(program) {
+  const s = await session(slowLoader({ has: () => true, add() {} }));
+  const first = 1000 + s.core.schedAhead;   // before the program changes it
+  await s.core.run(program);
+  for (let k = 0; k < 70; k++) { s.advance(0.05); s.core.tick(); }
+  const all = s.sent.flatMap((b) => b.msgs.filter((m) => m[1] === "sonic-pi-beep").map((m) => [m[m.indexOf("note") + 1], b.time]));
+  s.core.stop();
+  return all.sort((a, b) => a[0] - b[0]).map(([, t]) => Math.round((t - first) * 1e4) / 1e4 + 0);
+}
+
+test("on Link a new schedule-ahead leaves the note after it on its beat", { skip, timeout: 10000 }, async () => {
+  const notes = "play 60\nsleep 0.5\nplay 61\nsleep 0.5\nplay 62";
+  assert.deepEqual(await heard(`use_bpm :link\nset_sched_ahead_time! 2\n${notes}`), [0, 0.5, 1], "a longer one for everyone");
+  assert.deepEqual(await heard(`use_bpm :link\nuse_sched_ahead_time 2\n${notes}`), [0, 0.5, 1], "its own");
+  assert.deepEqual(await heard(`use_bpm :link\nsleep 2\nset_sched_ahead_time! 0.1\n${notes}`), [2, 2.5, 3], "a shorter one");
+  assert.deepEqual(await heard(`use_bpm 60\nset_sched_ahead_time! 2\n${notes}`), [1.95, 2.45, 2.95], "at a BPM of its own they all move together");
+});
+
+test("a clock that goes back, or a second tick at the same moment, plays nothing twice", { skip, timeout: 10000 }, async () => {
+  const got = await halves(async ({ core, advance, go }) => { go(0.7); core.tick(); advance(-0.02); core.tick(); advance(0.02); go(0.5); });
+  assert.deepEqual(got, [[60, 0], [61, 0.5], [62, 1]]);
 });
 
 test("an event's time on the computer's clock becomes the engine's by how long ago it was", () => {

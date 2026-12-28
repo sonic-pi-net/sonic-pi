@@ -42,36 +42,6 @@
       "kind": "synth",
       "t": 0.0,
       "beat": 0.0,
-      "thread": "0.0.2",
-      "name": "live_loop_sparkle",
-      "synth": "sonic-pi-fx_scope_out",
-      "args": {
-        "scope_num": 12,
-        "reps": 1
-      },
-      "now": false
-    },
-    {
-      "kind": "synth",
-      "t": 0.461538,
-      "beat": 1.0,
-      "thread": "0.0.0",
-      "name": "live_loop_kick",
-      "synth": "sonic-pi-basic_mono_player",
-      "args": {
-        "buf": "drum_heavy_kick.flac"
-      },
-      "now": false,
-      "fx": {
-        "t": 0.0,
-        "thread": "0.0.0",
-        "synth": "sonic-pi-fx_scope_out"
-      }
-    },
-    {
-      "kind": "synth",
-      "t": 0.461538,
-      "beat": 1.0,
       "thread": "0.0.1",
       "name": "live_loop_hat",
       "synth": "sonic-pi-fx_scope_out",
@@ -83,16 +53,16 @@
     },
     {
       "kind": "sample_load",
-      "t": 0.461538,
-      "beat": 1.0,
+      "t": 0.0,
+      "beat": 0.0,
       "thread": "0.0.1.0",
       "name": "",
       "path": "drum_cymbal_closed.flac"
     },
     {
       "kind": "synth",
-      "t": 0.461538,
-      "beat": 1.0,
+      "t": 0.0,
+      "beat": 0.0,
       "thread": "0.0.1.0",
       "name": "",
       "synth": "sonic-pi-basic_mono_player",
@@ -102,15 +72,28 @@
       },
       "now": false,
       "fx": {
-        "t": 0.461538,
+        "t": 0.0,
         "thread": "0.0.1",
         "synth": "sonic-pi-fx_scope_out"
       }
     },
     {
       "kind": "synth",
-      "t": 0.461538,
-      "beat": 1.0,
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0.2",
+      "name": "live_loop_sparkle",
+      "synth": "sonic-pi-fx_scope_out",
+      "args": {
+        "scope_num": 12,
+        "reps": 1
+      },
+      "now": false
+    },
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
       "thread": "0.0.2",
       "name": "live_loop_sparkle",
       "synth": "sonic-pi-pretty_bell",
@@ -128,6 +111,95 @@
     },
     {
       "kind": "synth",
+      "t": 0.115385,
+      "beat": 0.25,
+      "thread": "0.0.1",
+      "name": "live_loop_hat",
+      "synth": "sonic-pi-basic_mono_player",
+      "args": {
+        "amp": 0.4,
+        "buf": "drum_cymbal_closed.flac"
+      },
+      "now": false,
+      "fx": {
+        "t": 0.0,
+        "thread": "0.0.1",
+        "synth": "sonic-pi-fx_scope_out"
+      }
+    },
+    {
+      "kind": "synth",
+      "t": 0.230769,
+      "beat": 0.5,
+      "thread": "0.0.1",
+      "name": "live_loop_hat",
+      "synth": "sonic-pi-basic_mono_player",
+      "args": {
+        "amp": 0.4,
+        "buf": "drum_cymbal_closed.flac"
+      },
+      "now": false,
+      "fx": {
+        "t": 0.0,
+        "thread": "0.0.1",
+        "synth": "sonic-pi-fx_scope_out"
+      }
+    },
+    {
+      "kind": "synth",
+      "t": 0.346154,
+      "beat": 0.75,
+      "thread": "0.0.1",
+      "name": "live_loop_hat",
+      "synth": "sonic-pi-basic_mono_player",
+      "args": {
+        "amp": 0.4,
+        "buf": "drum_cymbal_closed.flac"
+      },
+      "now": false,
+      "fx": {
+        "t": 0.0,
+        "thread": "0.0.1",
+        "synth": "sonic-pi-fx_scope_out"
+      }
+    },
+    {
+      "kind": "synth",
+      "t": 0.461538,
+      "beat": 1.0,
+      "thread": "0.0.0",
+      "name": "live_loop_kick",
+      "synth": "sonic-pi-basic_mono_player",
+      "args": {
+        "buf": "drum_heavy_kick.flac"
+      },
+      "now": false,
+      "fx": {
+        "t": 0.0,
+        "thread": "0.0.0",
+        "synth": "sonic-pi-fx_scope_out"
+      }
+    },
+    {
+      "kind": "synth",
+      "t": 0.461538,
+      "beat": 1.0,
+      "thread": "0.0.1",
+      "name": "live_loop_hat",
+      "synth": "sonic-pi-basic_mono_player",
+      "args": {
+        "amp": 0.4,
+        "buf": "drum_cymbal_closed.flac"
+      },
+      "now": false,
+      "fx": {
+        "t": 0.0,
+        "thread": "0.0.1",
+        "synth": "sonic-pi-fx_scope_out"
+      }
+    },
+    {
+      "kind": "synth",
       "t": 0.576923,
       "beat": 1.25,
       "thread": "0.0.1",
@@ -139,7 +211,7 @@
       },
       "now": false,
       "fx": {
-        "t": 0.461538,
+        "t": 0.0,
         "thread": "0.0.1",
         "synth": "sonic-pi-fx_scope_out"
       }
@@ -157,7 +229,7 @@
       },
       "now": false,
       "fx": {
-        "t": 0.461538,
+        "t": 0.0,
         "thread": "0.0.1",
         "synth": "sonic-pi-fx_scope_out"
       }
@@ -175,7 +247,7 @@
       },
       "now": false,
       "fx": {
-        "t": 0.461538,
+        "t": 0.0,
         "thread": "0.0.1",
         "synth": "sonic-pi-fx_scope_out"
       }
@@ -210,7 +282,7 @@
       },
       "now": false,
       "fx": {
-        "t": 0.461538,
+        "t": 0.0,
         "thread": "0.0.1",
         "synth": "sonic-pi-fx_scope_out"
       }
@@ -228,7 +300,7 @@
       },
       "now": false,
       "fx": {
-        "t": 0.461538,
+        "t": 0.0,
         "thread": "0.0.1",
         "synth": "sonic-pi-fx_scope_out"
       }
@@ -246,7 +318,7 @@
       },
       "now": false,
       "fx": {
-        "t": 0.461538,
+        "t": 0.0,
         "thread": "0.0.1",
         "synth": "sonic-pi-fx_scope_out"
       }
@@ -264,7 +336,7 @@
       },
       "now": false,
       "fx": {
-        "t": 0.461538,
+        "t": 0.0,
         "thread": "0.0.1",
         "synth": "sonic-pi-fx_scope_out"
       }
@@ -299,7 +371,7 @@
       },
       "now": false,
       "fx": {
-        "t": 0.461538,
+        "t": 0.0,
         "thread": "0.0.1",
         "synth": "sonic-pi-fx_scope_out"
       }
@@ -317,7 +389,7 @@
       },
       "now": false,
       "fx": {
-        "t": 0.461538,
+        "t": 0.0,
         "thread": "0.0.1",
         "synth": "sonic-pi-fx_scope_out"
       }
@@ -335,7 +407,7 @@
       },
       "now": false,
       "fx": {
-        "t": 0.461538,
+        "t": 0.0,
         "thread": "0.0.1",
         "synth": "sonic-pi-fx_scope_out"
       }
@@ -353,7 +425,7 @@
       },
       "now": false,
       "fx": {
-        "t": 0.461538,
+        "t": 0.0,
         "thread": "0.0.1",
         "synth": "sonic-pi-fx_scope_out"
       }
@@ -388,7 +460,7 @@
       },
       "now": false,
       "fx": {
-        "t": 0.461538,
+        "t": 0.0,
         "thread": "0.0.1",
         "synth": "sonic-pi-fx_scope_out"
       }
@@ -406,7 +478,7 @@
       },
       "now": false,
       "fx": {
-        "t": 0.461538,
+        "t": 0.0,
         "thread": "0.0.1",
         "synth": "sonic-pi-fx_scope_out"
       }
@@ -439,9 +511,51 @@
     },
     {
       "t": 0.0,
+      "thread": "0.0.1",
+      "name": "live_loop_hat",
+      "text": "synced \"/{cue,set,live_loop}/beat\" "
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0.1.0",
+      "name": "",
+      "text": "sample \"<samples>\",\n           \"drum_cymbal_closed.flac\", {amp: 0.4}"
+    },
+    {
+      "t": 0.0,
       "thread": "0.0.2",
       "name": "live_loop_sparkle",
       "text": "sync :beat"
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0.2",
+      "name": "live_loop_sparkle",
+      "text": "synced \"/{cue,set,live_loop}/beat\" "
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0.2",
+      "name": "live_loop_sparkle",
+      "text": "synth :pretty_bell, {note: 83.0, release: 0.4615, amp: 0.4}"
+    },
+    {
+      "t": 0.1154,
+      "thread": "0.0.1",
+      "name": "live_loop_hat",
+      "text": "sample \"<samples>\",\n           \"drum_cymbal_closed.flac\", {amp: 0.4}"
+    },
+    {
+      "t": 0.2308,
+      "thread": "0.0.1",
+      "name": "live_loop_hat",
+      "text": "sample \"<samples>\",\n           \"drum_cymbal_closed.flac\", {amp: 0.4}"
+    },
+    {
+      "t": 0.3462,
+      "thread": "0.0.1",
+      "name": "live_loop_hat",
+      "text": "sample \"<samples>\",\n           \"drum_cymbal_closed.flac\", {amp: 0.4}"
     },
     {
       "t": 0.4615,
@@ -459,25 +573,19 @@
       "t": 0.4615,
       "thread": "0.0.1",
       "name": "live_loop_hat",
-      "text": "synced \"/{cue,set,live_loop}/beat\" "
-    },
-    {
-      "t": 0.4615,
-      "thread": "0.0.1.0",
-      "name": "",
       "text": "sample \"<samples>\",\n           \"drum_cymbal_closed.flac\", {amp: 0.4}"
     },
     {
       "t": 0.4615,
       "thread": "0.0.2",
       "name": "live_loop_sparkle",
-      "text": "synced \"/{cue,set,live_loop}/beat\" "
+      "text": "sync :beat"
     },
     {
       "t": 0.4615,
       "thread": "0.0.2",
       "name": "live_loop_sparkle",
-      "text": "synth :pretty_bell, {note: 83.0, release: 0.4615, amp: 0.4}"
+      "text": "synced \"/{cue,set,live_loop}/beat\" "
     },
     {
       "t": 0.5769,
@@ -522,6 +630,12 @@
       "text": "sync :beat"
     },
     {
+      "t": 0.9231,
+      "thread": "0.0.2",
+      "name": "live_loop_sparkle",
+      "text": "synced \"/{cue,set,live_loop}/beat\" "
+    },
+    {
       "t": 1.0385,
       "thread": "0.0.1",
       "name": "live_loop_hat",
@@ -556,6 +670,12 @@
       "thread": "0.0.1",
       "name": "live_loop_hat",
       "text": "sample \"<samples>\",\n           \"drum_cymbal_closed.flac\", {amp: 0.4}"
+    },
+    {
+      "t": 1.3846,
+      "thread": "0.0.2",
+      "name": "live_loop_sparkle",
+      "text": "sync :beat"
     },
     {
       "t": 1.3846,
@@ -604,6 +724,12 @@
       "thread": "0.0.2",
       "name": "live_loop_sparkle",
       "text": "sync :beat"
+    },
+    {
+      "t": 1.8462,
+      "thread": "0.0.2",
+      "name": "live_loop_sparkle",
+      "text": "synced \"/{cue,set,live_loop}/beat\" "
     },
     {
       "t": 1.9615,

@@ -51,6 +51,21 @@ module SonicPi
 
     def decode(s) = read(s, 0)[0]
 
+    # The same for what a get or a sync found. A list, ring or map is kept by its bytes, so one that is read again is not
+    # built again: nothing can change it (above), so everyone can have the same one. It starts again past READ_KEPT of
+    # them, and one of more than READ_BYTES is not kept, so that what is held stays small.
+    READ_KEPT = 64
+    READ_BYTES = 65_536
+    @read = {}
+    def recall(s)
+      tag = s.getbyte(0)
+      return decode(s) unless (tag == 97 || tag == 114 || tag == 82 || tag == 109) && s.bytesize <= READ_BYTES   # a r R m
+      v = @read[s]
+      return v if v
+      @read.clear if @read.size >= READ_KEPT
+      @read[s] = decode(s)
+    end
+
     # A node has no bytes of its own: Time State keeps the node, as native does (set :fx, fx; get(:fx) is that node),
     # by a number in its bytes. The newest KEPT are held; one stored and not read since is let go past that, so a loop
     # that stores a node each time round does not hold them all.

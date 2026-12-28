@@ -1,0 +1,79 @@
+{
+  "events": [
+
+  ],
+  "errors": [
+
+  ],
+  "output": [
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "\"in_thread's priority: opt must be a whole number from 0 to 9, or :low, :medium or :high, got 10\""
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "\"live_loop's priority: opt must be a whole number from 0 to 9, or :low, :medium or :high, got 10\""
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "\"in_thread's priority: opt must be a whole number from 0 to 9, or :low, :medium or :high, got -1\""
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "\"live_loop's priority: opt must be a whole number from 0 to 9, or :low, :medium or :high, got -1\""
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "\"in_thread's priority: opt must be a whole number from 0 to 9, or :low, :medium or :high, got 5.5\""
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "\"live_loop's priority: opt must be a whole number from 0 to 9, or :low, :medium or :high, got 5.5\""
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "\"in_thread's priority: opt must be a whole number from 0 to 9, or :low, :medium or :high, got :highest\""
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "\"live_loop's priority: opt must be a whole number from 0 to 9, or :low, :medium or :high, got :highest\""
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "\"in_thread's priority: opt must be a whole number from 0 to 9, or :low, :medium or :high, got \\\"high\\\"\""
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "\"live_loop's priority: opt must be a whole number from 0 to 9, or :low, :medium or :high, got \\\"high\\\"\""
+    },
+    {
+      "t": 0.0,
+      "thread": "0.0.0",
+      "name": "",
+      "text": "\"none given\""
+    }
+  ],
+  "log": [
+
+  ]
+}

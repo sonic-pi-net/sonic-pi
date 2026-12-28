@@ -1154,7 +1154,7 @@ Note that the code within the block is executed synchronously with the code befo
 
 Also, note that you cannot travel backwards in time beyond the `current_sched_ahead_time`.
 
-If the `time_warp` block is within a `density` block, the delta time is not affected (although all the other times such as sleep and phase durations will be affected) - see example.
+If the `time_warp` block is within a `density` block, the delta time is affected in the same way as all the other times such as sleep and phase durations - see example.
 
 `time_warp` is ahead-of-time scheduling within the current thread. See `at` for just-in-time scheduling using multiple isolated threads.",
           examples:       ["# shift forwards in time
@@ -1233,10 +1233,10 @@ puts tick          #=> prints 4 (at time 2)",
         "# Time Warp within Density
 density 2 do                        # Typically this will double the BPM and affect all times
                                     # in addition to looping the internal block twice
-  time_warp 1 do                    # However, this time is *not* affected and will remain 1
-    with_fx :slicer, phase: 1 do    # This phase duration *is* affected and will be 0.5
+  time_warp 1 do                    # This time is affected and will be 0.5
+    with_fx :slicer, phase: 1 do    # This phase duration is affected and will be 0.5
       play 60
-      sleep 2                       # This time *will* be affected by the density and be 1
+      sleep 2                       # This time is affected and will be 1
     end
   end
 

@@ -2,6 +2,18 @@
   "events": [
     {
       "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 60.0
+      },
+      "now": false
+    },
+    {
+      "kind": "synth",
       "t": 0.5,
       "beat": 0.5,
       "thread": "0.0",
@@ -14,13 +26,49 @@
     },
     {
       "kind": "synth",
-      "t": 0.95,
-      "beat": 0.0,
+      "t": 0.5,
+      "beat": 0.5,
       "thread": "0.0",
       "name": "",
       "synth": "sonic-pi-beep",
       "args": {
-        "note": 60.0
+        "note": 64.0
+      },
+      "now": false
+    },
+    {
+      "kind": "synth",
+      "t": 0.5,
+      "beat": 0.5,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 65.0
+      },
+      "now": false
+    },
+    {
+      "kind": "synth",
+      "t": 1.0,
+      "beat": 1.0,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 67.0
+      },
+      "now": false
+    },
+    {
+      "kind": "synth",
+      "t": 1.0,
+      "beat": 1.0,
+      "thread": "0.0",
+      "name": "",
+      "synth": "sonic-pi-beep",
+      "args": {
+        "note": 69.0
       },
       "now": false
     }
@@ -33,16 +81,40 @@
   ],
   "log": [
     {
+      "t": -1.45,
+      "thread": "0.0",
+      "name": "",
+      "text": "synth :beep, {note: 65.0}"
+    },
+    {
+      "t": -0.95,
+      "thread": "0.0",
+      "name": "",
+      "text": "synth :beep, {note: 60.0}"
+    },
+    {
+      "t": -0.95,
+      "thread": "0.0",
+      "name": "",
+      "text": "synth :beep, {note: 67.0}"
+    },
+    {
       "t": -0.45,
       "thread": "0.0",
       "name": "",
       "text": "synth :beep, {note: 62.0}"
     },
     {
-      "t": 0.0,
+      "t": 0.05,
       "thread": "0.0",
       "name": "",
-      "text": "synth :beep, {note: 60.0}"
+      "text": "synth :beep, {note: 64.0}"
+    },
+    {
+      "t": 0.55,
+      "thread": "0.0",
+      "name": "",
+      "text": "synth :beep, {note: 69.0}"
     }
   ]
 }

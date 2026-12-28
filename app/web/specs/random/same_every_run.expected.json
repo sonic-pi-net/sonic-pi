@@ -1,0 +1,123 @@
+{
+  "events": [
+    {
+      "kind": "sample_load",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0.0",
+      "name": "",
+      "path": "elec_tick.flac"
+    },
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 0.0,
+      "thread": "0.0.0",
+      "name": "",
+      "synth": "sonic-pi-basic_stereo_player",
+      "args": {
+        "buf": "elec_tick.flac"
+      },
+      "now": false
+    },
+    {
+      "kind": "synth",
+      "t": 0.0,
+      "beat": 3.0,
+      "thread": "1.0",
+      "name": "",
+      "synth": "sonic-pi-basic_stereo_player",
+      "args": {
+        "buf": "elec_tick.flac"
+      },
+      "now": false
+    },
+    {
+      "kind": "sample_load",
+      "t": 1.0,
+      "beat": 1.0,
+      "thread": "0.0.2",
+      "name": "",
+      "path": "elec_blip.flac"
+    },
+    {
+      "kind": "synth",
+      "t": 1.0,
+      "beat": 1.0,
+      "thread": "0.0.2",
+      "name": "",
+      "synth": "sonic-pi-basic_mono_player",
+      "args": {
+        "buf": "elec_blip.flac"
+      },
+      "now": false
+    },
+    {
+      "kind": "synth",
+      "t": 1.0,
+      "beat": 4.0,
+      "thread": "1.0",
+      "name": "",
+      "synth": "sonic-pi-basic_mono_player",
+      "args": {
+        "buf": "elec_blip.flac"
+      },
+      "now": false
+    }
+  ],
+  "errors": [
+
+  ],
+  "output": [
+    {
+      "t": 0.0,
+      "thread": "0.0.1",
+      "name": "",
+      "text": "9288"
+    },
+    {
+      "t": 0.0,
+      "thread": "1.0.0",
+      "name": "",
+      "text": "9288"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.3",
+      "name": "",
+      "text": "9573"
+    },
+    {
+      "t": 1.0,
+      "thread": "1.0.1",
+      "name": "",
+      "text": "9573"
+    }
+  ],
+  "log": [
+    {
+      "t": 0.0,
+      "thread": "0.0.0",
+      "name": "",
+      "text": "sample \"<samples>\",\n           \"elec_tick.flac\""
+    },
+    {
+      "t": 0.0,
+      "thread": "1.0",
+      "name": "",
+      "text": "sample \"<samples>\",\n           \"elec_tick.flac\""
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.2",
+      "name": "",
+      "text": "sample \"<samples>\",\n           \"elec_blip.flac\""
+    },
+    {
+      "t": 1.0,
+      "thread": "1.0",
+      "name": "",
+      "text": "sample \"<samples>\",\n           \"elec_blip.flac\""
+    }
+  ]
+}

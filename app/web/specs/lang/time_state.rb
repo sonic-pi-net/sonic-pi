@@ -1,4 +1,5 @@
-# set and get: a value set at a time is seen from that time on, in any thread; sync wakes on set
+# expected: by hand
+# set and get: a value set at a time is seen from that time on, in any thread; sync wakes on set, and a get straight after it sees what woke it. In Sonic Pi that get sees nothing
 set :foo, 1
 puts get(:foo)
 puts get(:bar)

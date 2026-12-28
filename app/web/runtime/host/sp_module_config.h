@@ -4,6 +4,7 @@
 // wrapper (sp_module.c). The settings are here and not in compiler flags, so every build of the module uses them.
 #ifndef SP_MODULE_CONFIG_H
 #define SP_MODULE_CONFIG_H
+#include <stddef.h>
 #include <stdint.h>
 
 #include "sp_thread.h"
@@ -42,5 +43,29 @@ static inline unsigned char sp_add_carry_u64(unsigned char carry_in, uint64_t a,
 #if defined(_MSC_VER) && !defined(_M_X64)
 #define _addcarry_u64 sp_add_carry_u64
 #endif
+
+#include "wasm-rt.h"
+
+// wasm2c counts nested calls as each one begins and ends (FUNC_PROLOGUE, FUNC_EPILOGUE). An exception, which every
+// error, throw and longjmp of mruby's is, leaves calls without ending them, and wasm2c doesn't take them off the count.
+// So each one caught would leave the count higher for as long as the thread lives, and in the end the module would trap
+// with only a few calls nested. Here the target of a try also holds the count, and it is put back when an exception
+// lands there. wasm2c's sources use the type and the macro by these names.
+//
+// The type is theirs (wasm-rt.h), and then depth. In a plugin, wasm2c's runtime is the copy that Clockwork compiles for
+// the engine's module, which has their type, so everything before depth must be where they have it.
+#if !WASM_RT_STACK_DEPTH_COUNT
+#error "sp_module_config.h expects wasm2c to count nested calls"
+#endif
+typedef struct {
+  bool initialized;
+  jmp_buf buffer;
+  uint32_t depth;
+} sp_unwind_target;
+typedef char sp_unwind_target_is_theirs[offsetof(sp_unwind_target, buffer) == offsetof(wasm_rt_jmp_buf, buffer) && offsetof(sp_unwind_target, depth) >= offsetof(wasm_rt_jmp_buf, buffer) + sizeof(jmp_buf) ? 1 : -1];
+#define wasm_rt_jmp_buf sp_unwind_target
+#undef wasm_rt_try
+#define wasm_rt_try(target) \
+  (((target).depth = wasm_rt_call_stack_depth, WASM_RT_SETJMP_EXN(target)) ? (wasm_rt_call_stack_depth = (target).depth, 1) : 0)
 
 #endif

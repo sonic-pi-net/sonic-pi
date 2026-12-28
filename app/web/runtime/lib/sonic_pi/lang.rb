@@ -134,16 +134,20 @@ module SonicPi
       # no thread wakes from a sleep without end, or from one of no length at all: an error, as it is in Sonic Pi
       raise FloatDomainError, beats.to_s if beats.is_a?(Float) && !beats.finite?
       p = __p
-      p.last_sync = nil
+      own = beats / p.density      # an error for what is no number
       p.slept = true if beats != 0
-      p.state_cache.clear unless p.state_cache.empty?
       from = p.time
-      p.advance!(beats)
-      # Sonic Pi's sleep wakes 0.2s early, and not at all under 0.2s (Process#wall)
-      p.wall = p.start + p.time - 0.2 if !p.in_time_warp && p.start + p.time - p.wall - 0.2 >= 0.200001
-      if beats > 0 && !p.in_time_warp
+      over = __time_state { |s| s.sleep(beats.to_f) }
+      p.beat += own   # the beat it wakes on, shown while it sleeps; on Link the session says it again then
+      if over
+        # Sonic Pi's sleep wakes 0.2s early, and not at all under 0.2s (Process#wall)
+        wakes = @sched.session.wakes(p.ts)
+        p.wall = wakes - 0.2 if wakes - p.wall - 0.2 >= 0.200001
+        p.time = wakes - p.start
         @sched.rt_sleep(p, from, beats)
-        Fiber.yield([:sleep, p.time])
+        @sched.rest(p, :sleeping)
+      else
+        @sched.see(p)
       end
       raise SonicPi::Stop if @sched.stop_after && p.time > @sched.stop_after
       nil
@@ -160,21 +164,26 @@ module SonicPi
       bpm
     end
 
-    # A thread put on the session's timeline at its own moment: its beat is the beat Link has there (at 60 bpm,
-    # before any tempo change, the time itself).
-    def __anchor_beat!(p)
-      p.beat = !p.link_plain? || SonicPi.link_bpm != 60.0 ? p.link_beat_at_time(p.time) : p.time.to_f
-    end
-
     def __change_bpm!(bpm)
       p = __p
-      if bpm == :link
-        unless p.bpm == :link
-          p.bpm = :link
-          __anchor_beat!(p)
-        end
-      else
-        p.bpm = bpm
+      return if p.bpm == :link && bpm == :link
+      __time_state { |s| s.bpm(bpm == :link ? 0.0 : bpm.to_f) }
+      p.bpm = bpm
+      @sched.see(p)
+    end
+
+    # What the session refuses, as the error a program sees.
+    def __time_state
+      yield @sched.session
+    rescue SonicPi::TimeState::Refused => e
+      case e.message
+      when "past" then raise SonicPi::Lang::Core::TimingError, "You can't set or cue in the past. This thread has gone back in time with a sleep or a time_warp of less than 0, and other threads may have looked there already."
+      when "endless" then raise SonicPi::Lang::Core::ZeroTimeLoopError, "loop did not sleep! These loops cue each other for ever, and time never moves on."
+      when "warped" then raise SonicPi::Lang::Core::TimeTravelError, "Calling sync within a time_warp is not supported. "
+      when "ahead" then raise SonicPi::Lang::Core::TimingError, "Sadly, you may not time_warp into the future to call get, then bring the result back in time to now."
+      when "too_far_back" then raise SonicPi::Lang::Core::TimingError, "You can't get from that far back. Time State only remembers the last 32 beats."
+      when "bad_number" then raise ArgumentError, "That is not a number time can go by."
+      else raise
       end
     end
 
@@ -199,7 +208,7 @@ module SonicPi
     def use_bpm_mul(mul, &block)
       raise ArgumentError, "use_bpm_mul must not be called with a block. Perhaps you meant with_bpm_mul" if block
       raise ArgumentError, "use_bpm_mul's mul should be a positive value. You tried to use: #{mul}" unless mul > 0
-      __p.density = (__p.density * mul).to_f
+      @sched.set_density(__p, (__p.density * mul).to_f)
     end
 
     def with_bpm_mul(mul, &block)
@@ -210,11 +219,11 @@ module SonicPi
 
     def __with_density(d)
       prev = __p.density
-      __p.density = (prev * d).to_f
+      @sched.set_density(__p, (prev * d).to_f)
       begin
         yield
       ensure
-        __p.density = prev
+        @sched.set_density(__p, prev)
       end
     end
 
@@ -231,13 +240,17 @@ module SonicPi
       end
     end
 
+    # A time_warp's block: the thread is where it was once it is over.
     def __with_preserved_time
       p = __p
-      time, beat = p.time, p.beat
+      beat = p.beat
+      was = @sched.session.warp
       begin
         yield
       ensure
-        p.time, p.beat = time, beat
+        @sched.session.unwarp(was)
+        p.beat = beat
+        @sched.see(p)
       end
     end
 
@@ -250,7 +263,6 @@ module SonicPi
       params ||= times
       params_size = params.size
       already = p.in_time_warp
-      p.time_warp_start = p.time unless already   # where the outermost warp began: get checks it (native's)
       p.in_time_warp = true
       begin
         times.each_with_index do |delta, idx|
@@ -313,7 +325,18 @@ module SonicPi
       args_h = resolve_synth_opts_hash_or_array(opts)
       delay = args_h[:delay]
       raise ArgumentError, "in_thread's delay: opt must be a number, got #{delay.inspect}" if delay && !delay.is_a?(Numeric)
+      priority = __priority("in_thread", args_h[:priority])
+      args_h = args_h.merge(priority: priority) if priority
       @sched.spawn(self, args_h, &block)
+    end
+
+    PRIORITIES = { low: 2, medium: 5, high: 8 }
+    # A priority: opt as a number, or nil for none given: the thread then has that of the one it is in.
+    def __priority(verb, given)
+      return nil if given.nil?
+      n = given.is_a?(Symbol) ? PRIORITIES[given] : given
+      raise ArgumentError, "#{verb}'s priority: opt must be a whole number from 0 to 9, or :low, :medium or :high, got #{given.inspect}" unless n.is_a?(Integer) && n >= 0 && n <= 9
+      n
     end
 
     def loop(&block)
@@ -334,6 +357,12 @@ module SonicPi
     # refuses it; a name a program defined before is simply replaced.
     def define(name, &block)
       raise ArgumentError, "define must be called with a do/end block" unless block
+      __define(name, &block)
+      @sched.session.define(name.to_s, false)
+      name.to_sym
+    end
+
+    def __define(name, &block)
       name = name.to_sym
       already = __user_methods.include?(name)
       if !already && respond_to?(name)
@@ -348,19 +377,36 @@ module SonicPi
 
     def __user_methods = (@__user_methods ||= [])
 
-    # defonce: the block runs once, in a thread of its own; until it has, the
-    # function answers :undefined, and afterwards its value.
+    # defonce: the block runs once, in the thread that comes to it first, and keeps its settings to itself. Any other
+    # thread that comes to it waits until it is done.
     def defonce(name, *opts, &block)
       raise ArgumentError, "defonce must be called with a do/end block" unless block
       args_h = resolve_synth_opts_hash_or_array(opts)
       name = name.to_sym
-      if args_h[:override] || !__user_methods.include?(name)
-        define(name) { :undefined }
-        __thread(internal: true) do   # the runtime's, not the program's: a view folds it into its parent
-          val = block.call
-          define(name) { val }
-        end
+      p = __p
+      while (found = __time_state { |s| s.once(name.to_s, !!args_h[:override]) }) == 3
+        @sched.rest(p, :waiting)
+        p.synced = true
       end
+      return nil unless found == 0
+      locals, density, rand, bpm, ahead = p.locals, p.density, p.rand, p.bpm, p.own_sched_ahead
+      p.locals = locals.dup
+      SonicPi::Rand.current = p.rand = rand.aside
+      kept = false
+      begin
+        val = block.call
+        kept = true
+      ensure
+        p.locals = locals
+        SonicPi::Rand.current = p.rand = rand
+        @sched.set_density(p, density)
+        @sched.set_ahead(p, ahead)
+        __change_bpm!(bpm)
+        @sched.session.once_failed(name.to_s) unless kept
+      end
+      __define(name) { val }
+      @sched.session.define(name.to_s, true)
+      nil
     end
 
     def live_loop(name = nil, *args, &block)
@@ -375,6 +421,7 @@ module SonicPi
       raise SonicPi::Lang::Core::LiveLockError, "livelock detection - live_loop cannot sync with itself - please choose another sync name for live_loop #{name.inspect}" if name == sync_sym || name == sync_bpm_sym
       delay = args_h[:delay]
       raise ArgumentError, "live_loop's delay: opt must be a number, got #{delay.inspect}" if delay && !delay.is_a?(Numeric)
+      priority = __priority("live_loop", args_h[:priority])
       auto_cue = args_h.key?(:auto_cue) ? args_h[:auto_cue] : true
       # out: the host's stereo output the loop's sound leaves by, named by its left channel: 1, 3, 5 (Scheduler#loop_out). One the host
       # does not have is the main pair, so a piece written for a DAW's outputs plays anywhere.
@@ -393,28 +440,31 @@ module SonicPi
       ll_file = __p.file
       ll_job = __p.code_job
       raise ArgumentError, "Live loop block must only accept 0 or 1 args" unless block.arity == 0 || block.arity == 1
-      define(ll_name) do |a|
+      __define(ll_name) do |a|
         p = __p
         p.file = ll_file
         p.code_job = ll_job
         @sched.record_flash(p, ll_line, ll_lines, "block")
         block.arity == 0 ? block.call : block.call(a)
       end
-      existing = @sched.named_process(ll_name, __p.wall)
+      existing = @sched.named_process(ll_name)
       if existing
+        wanted = priority || __p.priority
+        existing.next_priority = wanted == existing.priority ? nil : wanted   # from the top of its next time round
         existing.redefs += 1                    # a Run that redefines a running loop: same thread, new code
         @sched.loop_out(existing, out)          # to the output it now names
         @sched.move_loop(existing, __p)         # and into the with_fx it is run from
         @sched.reroute_loop(existing, __p)
       end
       scope_num = @sched.scope_slot(ll_name)
-      __thread(name: ll_name, delay: delay, sync: sync_sym, sync_bpm: sync_bpm_sym, defer: true) do
+      __thread(name: ll_name, delay: delay, sync: sync_sym, sync_bpm: sync_bpm_sym, priority: priority) do
         res = args_h.key?(:init) ? args_h[:init] : 0
         use_random_seed args_h[:seed] if args_h[:seed]
         @sched.loop_out(__p, out)
         __p.out_moved = false
         run_loop = lambda do
           loop do
+            @sched.again(__p) if __p.next_priority
             __live_loop_cue(name) if auto_cue
             res = send(ll_name, res)
           end
@@ -435,14 +485,36 @@ module SonicPi
 
     def __cue_segment(s) = s.to_s.each_char.map { |c| " #*,?/[]{}".include?(c) ? "_" : c }.join
 
+    # The addresses worked out for each symbol, kept because a program asks for the same few over and over. Symbols can
+    # be made without end, so past NAMES_KEPT they start again.
+    NAMES_KEPT = 1024
+    CUE_ADDRESSES = { "cue" => {}, "set" => {} }
+    SYNC_ADDRESSES = {}
+    def __kept_name(names, k)
+      names.clear if names.size >= NAMES_KEPT
+      names[k] = yield.freeze
+    end
+
     def __cue_address(k, prefix = "cue")
+      if k.is_a?(Symbol) && (names = CUE_ADDRESSES[prefix])
+        return names[k] || __kept_name(names, k) { __new_cue_address(k, prefix) }
+      end
+      __new_cue_address(k, prefix)
+    end
+
+    def __new_cue_address(k, prefix)
       s = k.to_s
       s = s.start_with?("/") ? s : "/#{prefix}/#{s}"
       s.each_char.map { |c| " #*,?[]{}".include?(c) ? "_" : c }.join
     end
 
     def __sync_addresses(k)
-      return %w[cue set live_loop].map { |pre| "/#{pre}/#{__cue_segment(k)}" } if k.is_a?(Symbol)
+      if k.is_a?(Symbol)
+        return SYNC_ADDRESSES[k] || __kept_name(SYNC_ADDRESSES, k) do
+          name = __cue_segment(k)
+          ["/cue/#{name}".freeze, "/set/#{name}".freeze, "/live_loop/#{name}".freeze]
+        end
+      end
       s = k.to_s
       [s.start_with?("/") ? s : "/cue/#{s}"]
     end
@@ -466,12 +538,11 @@ module SonicPi
             end
       __log("cue #{k.inspect}, #{SonicPi.log_inspect(val)}") unless __local(:suppress_cue_logging)
       address = __cue_address(k)
-      ev = @sched.cue(__p, __p.priority, address, val)
-      __p.state_cache.unshift([address, ev])
+      __time_state { @sched.cue(__p, address, val) }
       nil
     end
 
-    def __live_loop_cue(name) = @sched.cue(__p, -100, "/live_loop/#{name}", [])
+    def __live_loop_cue(name) = @sched.cue(__p, "/live_loop/#{name}", [])
 
     def sync(*args)
       __sync_event(*args).val
@@ -492,21 +563,12 @@ module SonicPi
       addresses = __sync_addresses(k)
       cue_id = k.is_a?(Symbol) ? "/{cue,set,live_loop}/#{__cue_segment(k)}" : addresses[0]
       __log("sync #{k.inspect}") unless __local(:suppress_cue_logging)
-      p.state_cache.clear unless p.state_cache.empty?
       @sched.rt_sync(p, addresses)
-      key = p.last_sync ? p.last_sync.key : p.key
-      ev = @sched.wait_for_cue(key, addresses)
-      p.last_sync = ev
+      ev = __time_state { @sched.wait_for_cue(p, addresses) }
       p.synced = true
-      p.time = ev.time - p.start       # the cue's moment, on this job's own clock
-      p.beat = ev.beat
+      # on Link the thread is at Link's beat for the cue's moment, whatever beat the cue carried (Scheduler#see)
       __change_bpm!(ev.bpm) if bpm_sync
-      # On the session's timeline the thread is at the timeline's beat for the cue's moment, whatever beat the cue
-      # carried, as native has it (core.rb sync: __change_spider_bpm_time_and_beat! re-anchors a thread entering a
-      # clock timeline). The cue's own beat is another count: a thread's on a tempo of its own (use_bpm), or none at
-      # all, a cue from outside (a MIDI note) having beat 0. Kept, the next sleep went to where that beat is on the
-      # timeline: back to the session's start after a MIDI note, where the same cue was found again, for ever.
-      __anchor_beat!(p) if p.bpm == :link
+      p.beat = ev.beat unless p.bpm == :link
       if bpm_sync
         __log("synced #{cue_id.inspect}. Inheriting bpm of #{SonicPi.log_inspect(current_bpm)} ") unless __local(:suppress_cue_logging)
       else
@@ -732,13 +794,15 @@ module SonicPi
 
     def set_sched_ahead_time!(t = DEFAULT_SCHED_AHEAD)
       raise ArgumentError, "sched ahead time must be a number, got #{t.inspect}" unless t.is_a?(Numeric)
-      SonicPi.sched_ahead = t.to_f   # the session's (set_ is global, as use_ is the thread's own)
+      __time_state { |s| s.set_lead(t.to_f) }   # the session's (set_ is global, as use_ is the thread's own)
+      @sched.see(__p)
+      t.to_f
     end
 
     # Native's use_real_time is "use_sched_ahead_time 0", so asking for a lead again is no longer real time.
     def use_sched_ahead_time(t)
       raise ArgumentError, "sched ahead time must be a number, got #{t.inspect}" unless t.is_a?(Numeric)
-      __p.sched_ahead = t.to_f
+      @sched.set_ahead(__p, t.to_f)
       __set_local(:real_time, t.to_f == 0.0 ? true : nil)
     end
 
@@ -1372,7 +1436,7 @@ module SonicPi
         # Sonic Pi loads a new sample in a thread of its own and plays it
         # from there; the thread's path is part of what programs can see.
         res_node = nil
-        __thread(internal: true) { res_node = __trigger_sampler(path, args_h) }   # the runtime's: a view folds it into its parent
+        @sched.aside { res_node = __trigger_sampler(path, args_h) }
       end
       __thread(internal: true) { blk.call(res_node) } if blk
       res_node
@@ -1539,7 +1603,7 @@ module SonicPi
     # exempts exactly these from every lateness check it makes (sound.rb, "unless real_time_mode"). Without the
     # flag nothing downstream can tell a sound that was never given any lead from one that lost it.
     def use_real_time
-      __p.sched_ahead = 0.0
+      @sched.set_ahead(__p, 0.0)
       __set_local(:real_time, true)
       nil
     end

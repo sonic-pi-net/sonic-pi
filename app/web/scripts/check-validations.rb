@@ -9,13 +9,17 @@
 #   ruby scripts/check-validations.rb              # against the oracle beside this repository
 #   ruby scripts/check-validations.rb path/to/sonic-pi   # against a native checkout of your own
 #
+# The runtime is the built one, build/runtime/sp-trace (scripts/build-runtime.sh --native), or what ADAPTER names.
+#
 # It exits non-zero on a disagreement, or on a constraint whose sentence the runtime does not know (a rule the
 # runtime cannot read would pass every value, and let a cutoff of 200 play).
 
 require "json"
 require "open3"
+require "tempfile"
 
 ROOT = File.expand_path("..", __dir__)
+ADAPTER = ENV["ADAPTER"] || File.join(ROOT, "build/runtime/sp-trace")
 NATIVE = File.expand_path(ARGV[0] || File.join(ROOT, "../.."))
 SP = File.join(NATIVE, "app/server/ruby")
 $LOAD_PATH.unshift File.join(SP, "lib")
@@ -61,43 +65,50 @@ end
 cases = native_cases
 puts "#{cases.length} values across #{cases.map { |c| [c['synth'], c['arg']] }.uniq.length} opts, from #{NATIVE}"
 
-# What the runtime says: the same values through lang.rb's own checker, under mruby
-harness = File.join(ROOT, "scripts/.validations-harness.rb")
-File.write(harness, <<~RUBY)
-  lang = SonicPi::Language.new(SonicPi::Scheduler.new)
-  cases = JSON.parse(File.read(#{File.join(ROOT, 'scripts/.validations-cases.json').inspect}))
-  out = cases.map do |c|
-    info = SonicPi::Data::SYNTHS[c["synth"].to_sym] || SonicPi::Data::FX[c["synth"].to_sym]
-    next nil unless info
-    begin
-      lang.send(:__validate!, info, { c["arg"].to_sym => c["value"] })
-      true
-    rescue StandardError
-      false
+# What the runtime says: a program that gives the same values to lang.rb's own checker, in the runtime a host ships. It
+# prints a letter for each value: y, n, or - for a synth it has no rules for.
+program = <<~RUBY
+  said = ""
+  [
+  #{cases.chunk_while { |a, b| a["synth"] == b["synth"] && a["arg"] == b["arg"] }.map { |same|
+      "[#{same[0]["synth"].to_sym.inspect}, #{same[0]["arg"].to_sym.inspect}, #{same.map { |c| c["value"] }.inspect}]" }.join(",\n")}
+  ].each do |synth, arg, values|
+    info = SonicPi::Data::SYNTHS[synth] || SonicPi::Data::FX[synth.to_s.sub("fx_", "").to_sym]
+    values.each do |v|
+      said << if info
+        begin
+          __validate!(info, { arg => v })
+          "y"
+        rescue SonicPi::OptError
+          "n"
+        end
+      else
+        "-"
+      end
     end
   end
-  puts JSON.generate(out)
+  puts said
 RUBY
-File.write(File.join(ROOT, "scripts/.validations-cases.json"), JSON.generate(cases))
-runner = File.join(ROOT, "runtime/bin/trace.rb")
-ours, err, status = Open3.capture3("ruby", "-r", "json", "-e", <<~RUBY)
-  $PROGRAM_ARGS = []
-  load #{runner.inspect}.sub("trace.rb", "trace.rb") if false
-RUBY
-# the runtime is loaded the way trace.rb loads it, then the harness runs in the same process
-loader = File.read(runner)[/\A.*?^end\n/m]
-script = File.join(ROOT, "runtime/bin/.validations-run.rb")
-File.write(script, "require 'json'\n" + loader + File.read(harness))
-ours_json, err, status = Open3.capture3("ruby", script)
-abort "the runtime's side failed:\n#{err}" unless status.success?
-ours = JSON.parse(ours_json.lines.last)
+out, err, status = Tempfile.create(["validations", ".rb"]) do |f|
+  f.write(program)
+  f.close
+  Open3.capture3(*ADAPTER.split(" "), f.path)
+end
+abort "the runtime's side failed (#{ADAPTER}):\n#{err}#{out[0, 2000]}" unless status.success?
+trace = JSON.parse(out)
+said = trace["output"].map { |o| o["text"] }.join.delete('"')
+abort "the runtime judged #{said.length} of #{cases.length} values: #{trace["errors"].first(3)}" unless said.length == cases.length
+ours = said.chars.map { |c| { "y" => true, "n" => false }[c] }
+# native's own mixers, and the replace_ names it has for some fx, are not for a program to use
+unknown = cases.zip(ours).select { |_, o| o.nil? }.map { |c, _| c["synth"] }.uniq.reject { |n| n =~ /\Afx_replace_|_mixer\z/ }
+abort "the runtime has no rules for #{unknown.join(", ")}" unless unknown.empty?
+puts "#{ours.count { |o| !o.nil? }} of them judged by the runtime"
 
 bad = []
 cases.each_with_index do |c, i|
   next if ours[i].nil? || ours[i] == c["ok"]
   bad << c.merge("ours" => ours[i])
 end
-[harness, script, File.join(ROOT, "scripts/.validations-cases.json")].each { |f| File.delete(f) if File.exist?(f) }
 
 if bad.empty?
   puts "every value agrees with native"

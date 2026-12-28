@@ -1469,6 +1469,22 @@ else
                   "errors: " + errorsOf(*host) + "; notes: " + std::to_string(timesOf(*host, 60).size()) + "; stopped " + std::to_string(host->stops.size()) + " times");
         }
 
+        // An error or a throw leaves several calls at once, and the count of nested calls has to go back to what it
+        // was where it lands. Otherwise each adds to the count until SP_MODULE_CALL_DEPTH is reached, in one turn or
+        // over a whole session, and the module traps.
+        const struct { const char* what; const char* code; } leaves[] = {
+            { "30,000 rescued errors in one turn", "30_000.times { begin; raise 'x'; rescue; end }\nplay 60\n" },
+            { "30,000 throws in one turn", "30_000.times { catch(:a) { throw :a } }\nplay 60\n" },
+            { "30,000 rescued errors over 300 turns", "300.times { 100.times { Integer('x') rescue 0 }; sleep 0.001 }\nplay 60\n" },
+            { "4,000 threads that end in an error", "4_000.times { in_thread { raise 'x' }; sleep 0.0001 }\nplay 60\n" },
+        };
+        for (const auto& l : leaves)
+        {
+            auto host = stepped(etc, l.code, 2);
+            check(std::string("the run continues without a trap after ") + l.what, timesOf(*host, 60).size() == 1 && host->stops.empty(),
+                  "errors: " + errorsOf(*host).substr(0, 200) + "; notes: " + std::to_string(timesOf(*host, 60).size()) + "; stopped " + std::to_string(host->stops.size()) + " times");
+        }
+
         // With Deps::memoryLimit set to 64 MB, a program that keeps allocating gets NoMemoryError, memory() stays
         // at or below the limit, and the runtime runs the next program without trapping.
         {
@@ -1493,6 +1509,34 @@ else
                       "errors: " + errorsOf(host) + "; stopped " + std::to_string(host.stops.size()) + " times");
                 host.runtime.stop();
             }
+        }
+
+        // What Time State, the scheduler and the log's records keep is in the same memory, so running out there is the same
+        // NoMemoryError, and not a trap. Values outlast a Stop, so the next program may have no
+        // memory either.
+        const struct { const char* what; const char* code; } keeps[] = {
+            { "sets new names to long values without end", "40_000.times { |i| set \"a#{i}\", 'x' * 3_000 }\nplay 60\n" },
+            { "sets one name to long values without end", "40_000.times { set :a, 'x' * 3_000 }\nplay 60\n" },
+            { "sets new names to short values without end", "1_000_000.times { |i| set \"a#{i}\", i }\nplay 60\n" },
+            { "starts threads without end", "100_000.times { in_thread { sleep 1 } }\nplay 60\n" },
+        };
+        for (const auto& k : keeps)
+        {
+            Host host;
+            host.steppedFrom = kSteppedFrom;
+            host.memoryLimit = 64ull << 20;
+            std::string why;
+            if (!host.start(etc, &why)) { check("a runtime with a memory limit starts", false, why); continue; }
+            host.runtime.run(k.code, 0, nullptr);
+            host.runtime.advanceTo(kSteppedFrom + 0.2);
+            const std::string errors = errorsOf(host);
+            host.runtime.stopAll(nullptr);
+            host.runtime.run("play 62\n", 0, nullptr);
+            host.runtime.advanceTo(kSteppedFrom + 0.4);
+            check(std::string("with a 64 MB memory limit, a program that ") + k.what + " gets NoMemoryError, with no trap then or in a Stop and a Run after it",
+                  errors.find("NoMemoryError") != std::string::npos && host.stops.empty(),
+                  "errors: " + errors.substr(0, 300) + "; then: " + errorsOf(host).substr(0, 300) + "; stopped " + std::to_string(host.stops.size()) + " times");
+            host.runtime.stop();
         }
 
         // mruby refuses a String of 1,048,576 bytes or more (MRB_STR_LENGTH_MAX in its string.c) with ArgumentError.

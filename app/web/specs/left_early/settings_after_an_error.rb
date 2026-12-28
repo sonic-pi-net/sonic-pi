@@ -1,4 +1,5 @@
 # a setting is put back when an error leaves its block and the program rescues it, however many settings it crosses
+use_bpm 60   # its own: on Link a note after a new schedule-ahead isn't where the desktop has it (specs/sleep/sched_ahead_independent.rb)
 define :try do |&blk|
   begin
     blk.call

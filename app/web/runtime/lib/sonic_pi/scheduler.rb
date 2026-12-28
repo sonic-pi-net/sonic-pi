@@ -1,48 +1,32 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Sonic Pi's threads without threads: every thread is a fiber with its own
-# logical clock, and one scheduler runs whichever is due next. Nothing waits
-# on a wall clock; a sleep is a jump in logical time, so a whole program runs
-# in an instant and its trace is the same every time.
+# Sonic Pi's threads without threads: every thread is a fiber, and the session (TimeState::Session, which is Rust:
+# runtime/time-state) says whose turn it is. It has the time, the tempo, and everything set and cued. Nothing waits on a
+# wall clock; a sleep is a jump in logical time, so a whole program runs in an instant and its trace is the same every
+# time.
 #
-# What is kept faithful to Sonic Pi:
+# What this keeps:
 #   * a thread's identity is its spawn path (the run is [0], the program's
 #     body [0, 0], its children [0, 0, n] in spawn order);
-#   * a spawned thread runs at once, until it first sleeps, syncs or ends,
-#     and only then does the parent carry on (CRuby's threads do this, and
-#     programs can see it);
-#   * threads due at the same instant run in the order they became due;
-#   * cues and syncs order by (time, priority, thread path, delta), so a
-#     sync sees a cue at its own instant only when the cue sorts after it.
+#   * what the engine is told, and when each fx and run is over;
+#   * the process table.
 module SonicPi
   class << self
     attr_accessor :current_process
-    # Link's timeline, the session's: beat 0 sounds a schedule-ahead after the
-    # first run's start (link_origin), until the tempo changes; then it runs
-    # on from link_anchor, [the session's time the tempo last changed (as it
-    # sounds), the beat then]. That schedule-ahead is the session's when the
-    # first run started (link_ahead), which is when that run's first sound
-    # went out: the default on the web and in a trace, and a host's own where
-    # it sets one before the first run (a plugin's).
-    attr_accessor :link_origin, :link_anchor
-    attr_writer :link_ahead
-    def link_ahead = @link_ahead || DEFAULT_SCHED_AHEAD
     # The session's schedule-ahead (set_sched_ahead_time!): every thread's, but one that has set its own
-    # (use_sched_ahead_time, with_sched_ahead_time, use_real_time). A plain global: set, it holds from then on, for
-    # the threads already running as for the runs to come.
+    # (use_sched_ahead_time, with_sched_ahead_time, use_real_time). As it was for the last thread to have a turn.
     attr_writer :sched_ahead
     def sched_ahead = @sched_ahead || DEFAULT_SCHED_AHEAD
-    # Whether the session plays, where a host says (a plugin's DAW): true or false, and nil where nothing says. And
-    # the moment it last began to, on the session's clock as it sounds; nil when it is stopped, and when the word
-    # that it plays came too late to say when (Scheduler#set_link_playing).
-    attr_accessor :link_playing, :link_playing_since
   end
 
   # One Sonic Pi thread.
   class Process
     attr_accessor :path, :name, :fiber, :time, :beat, :bpm, :density, :locals, :rand,
-                  :spawned, :delta, :priority, :slept, :synced, :in_time_warp, :counters,
-                  :last_sync, :wake_time, :seq, :done, :own_sched_ahead, :start, :file,
-                  :state_cache, :wait_line, :time_warp_start,
+                  :spawned, :slept, :synced, :in_time_warp, :counters,
+                  :done, :own_sched_ahead, :start, :file,
+                  :wait_line,
+                  :ts,          # its number in the session, which nil has none of: a run's root, and a sample's loading
+                  :priority,    # 0 to 9, and 9 goes first, of the threads due at one moment
+                  :next_priority,   # what a live loop's was edited to, until the top of its next time round (Scheduler#again)
                   :uid, :parent_uid, :state, :ended_at, :active_at, :events, :redefs, :errored,
                   :parent, :members, :fx, :nodes, :body_end, :subtree_at,
                   :reset_to,
@@ -74,7 +58,6 @@ module SonicPi
         @bpm = parent.bpm
         @density = parent.density
         @locals = parent.locals.dup     # settings are values, never shared structure
-        @priority = parent.priority
         @own_sched_ahead = parent.own_sched_ahead   # a use_sched_ahead_time is inherited; the session's is read live
         @start = parent.start
         @file = parent.file
@@ -84,7 +67,6 @@ module SonicPi
         @bpm = :link
         @density = 1.0
         @locals = {}
-        @priority = 0
         @start = 0.0        # the job's start on the host clock (RT); a trace starts at 0
         @file = "run"
       end
@@ -93,13 +75,11 @@ module SonicPi
       @out = parent ? parent.out : 1
       @out_root = parent && parent.out_root
       @spawned = 0
-      @delta = 0
       @slept = false
       @synced = false
       @in_time_warp = false
       @counters = {}
       @done = false
-      @state_cache = []     # what this thread set since it last slept: a get sees it at once
       @state = :running
       @events = 0
       @redefs = 0
@@ -108,98 +88,9 @@ module SonicPi
     def id = (@id ||= @path.join("."))      # a thread's path never changes
     # its own schedule-ahead when it has set one (nil when it has not), else the session's
     def sched_ahead = @own_sched_ahead || SonicPi.sched_ahead
-    def sched_ahead=(t)
-      @own_sched_ahead = t
-    end
     def bpm_value = (@bpm == :link ? SonicPi.link_bpm : @bpm) * @density
     def sleep_mul = 60.0 / bpm_value
 
-    # Logical time and beat after a sleep of beat_delta beats. On the Link
-    # timeline (the default, a steady 60 bpm in the oracle) time is the
-    # beat's clock time less the sched-ahead, measured from a start whose
-    # own first sound went out the session's sched-ahead of then after it
-    # (SonicPi.link_ahead); on a numeric tempo it moves by beats times the
-    # beat length.
-    def advance!(beat_delta)
-      new_beat = @beat + (beat_delta / @density)
-      if @bpm == :link
-        @time = link_time_at_beat(new_beat)
-      else
-        @time = @time + beat_delta * sleep_mul
-      end
-      @beat = new_beat.to_f
-    end
-
-    # This job's logical time for a beat on Link's timeline, and the beat for a
-    # time. The timeline is the session's (SonicPi.link_origin, link_anchor),
-    # so every run keeps to one beat grid, as Link's does. The first run of a
-    # session, and a trace's one run, keep the plain arithmetic.
-    def link_time_at_beat(beat)
-      link = SonicPi.link_bpm
-      anchor = SonicPi.link_anchor
-      origin = SonicPi.link_origin || @start
-      if anchor
-        (anchor[0] - @start + (beat - anchor[1]) * 60.0 / link - sched_ahead).to_f
-      elsif @start == origin
-        ((link == 60.0 ? beat : beat * 60.0 / link) - sched_ahead + SonicPi.link_ahead).to_f
-      else
-        (origin - @start + beat * 60.0 / link - sched_ahead + SonicPi.link_ahead).to_f
-      end
-    end
-
-    def link_beat_at_time(time)
-      link = SonicPi.link_bpm
-      anchor = SonicPi.link_anchor
-      heard = @start + time + sched_ahead
-      return anchor[1] + (heard - anchor[0]) * link / 60.0 if anchor
-      (heard - (SonicPi.link_origin || @start) - SonicPi.link_ahead) * link / 60.0
-    end
-
-    # On the plain arithmetic: the session's first run, before any tempo change.
-    def link_plain? = SonicPi.link_anchor.nil? && @start == (SonicPi.link_origin || @start)
-
-    # Ordered on the session's clock: a job's logical time from its start, so a
-    # cue from one run and a sync in another compare as Sonic Pi's wall-clock
-    # spider times do. A trace's one job starts at 0, so nothing changes there.
-    def key(priority = @priority) = [@start + @time, priority, @path, @delta]
-  end
-
-  # A cue that happened, or the point a sync waits from.
-  class CueEvent
-    attr_reader :time, :priority, :path, :delta, :beat, :bpm, :address
-    attr_accessor :wall     # the cuer's wall clock when it cued (see Process#wall)
-    # the value as bytes (time_state.rb), and as frozen values once asked for: nothing can change what was stored
-    def val = (@val_decoded ||= [TimeState.decode(@bytes)])[0]
-
-    def initialize(time, priority, path, delta, beat, bpm, address, val)
-      @time = time
-      @priority = priority
-      @path = path
-      @delta = delta
-      @beat = beat
-      @bpm = bpm
-      @address = address
-      @bytes = TimeState.encode(val)
-    end
-
-    def key = [@time, @priority, @path, @delta]
-
-    def self.compare(a, b)
-      return a[0] <=> b[0] unless a[0] == b[0]
-      return a[1] <=> b[1] unless a[1] == b[1]
-      c = compare_paths(a[2], b[2])
-      return c unless c == 0
-      a[3] <=> b[3]
-    end
-
-    def self.compare_paths(a, b)
-      a.each_with_index do |el, idx|
-        return 1 if idx >= b.size
-        return -1 if el < b[idx]
-        return 1 if el > b[idx]
-      end
-      b.size > a.size ? -1 : 0
-    end
   end
 
   # One with_fx block. Sonic Pi frees its fx (with_fx's GC thread) once the
@@ -297,11 +188,9 @@ module SonicPi
     attr_reader :events, :errors, :output, :log, :current
 
     def initialize
-      @queue = []          # processes due to run: [wake_time, seq, process]
-      @seq = 0
-      @history = CueHistory.new   # every cue, filed under its address (cue_history.rb)
-      @waiters = []        # [process, key, addresses]
-      @named = {}          # live named threads
+      @session = TimeState::Session.new   # whose turn it is, and everything set and cued
+      @threads = {}        # the session's number for a thread → its Process, until it ends
+      @named = {}          # threads by name, until they end
       @scope_slots = {}    # live_loop name → scope number
       @events = []
       @errors = []
@@ -335,14 +224,13 @@ module SonicPi
       @table_next = nil     # RT: process_table's time for table_changes_at; a call that changes the table's rows clears it
       @engine_nodes = {}    # RT: node id → the node made with it, until the engine reports its end (node_event)
       @engine_reports = false   # RT: whether a report about a node has ever been passed in
-      @reached = 0.0        # RT: the latest session time any thread has run at (cue_time)
     end
 
     # ── Running ───────────────────────────────────────────────────────────
     #
-    # Two modes over one queue. NRT (run): resume the next due thread at
+    # Two modes over one session. NRT (run): the next due thread has its turn at
     # once; logical time is only a number, and a program that never ends is
-    # traced up to max_time. RT (start_job + step): a thread is resumed when
+    # traced up to max_time. RT (start_job + step): a thread has its turn when
     # the host's clock reaches its wake time less its schedule-ahead, and
     # step says when to come back. The scheduler never sleeps itself; the
     # host owns the one real wait.
@@ -392,17 +280,15 @@ module SonicPi
       @tables = tables
       @cut_short = nil
       runs = runs.each_with_index.to_a
-      until (@queue.empty? && runs.empty?) || @cut_short
-        @queue.sort! { |a, b| (ta = a[2].start + a[0]) == (tb = b[2].start + b[0]) ? a[1] <=> b[1] : ta <=> tb }
-        due = @queue.empty? ? nil : @queue[0][2].start + @queue[0][0]
+      until @cut_short
+        due = @session.due
         if !runs.empty? && (due.nil? || runs[0][0][0] <= due)
           (at, text), id = runs.shift
           start_job_process(id, at, file) { program.call(text) }
           next
         end
-        break if @max_time && due > @max_time
-        _, _, p = @queue.shift
-        resume(lang, p, nil)
+        break if due.nil? || (@max_time && due > @max_time)
+        run_due(due)
       end
       # Anyone still waiting on a sync that never came is abandoned, as in
       # Sonic Pi a run like that never completes.
@@ -420,31 +306,39 @@ module SonicPi
       id = @next_job
       @next_job += 1
       start_job_process(id, now + lead, file, group, &program)
+      run_due(now + lead)
       id
     end
 
-    def start_job_process(id, start, file, group = 0, &program)
+    # Gives every thread due by then its turns, in the session's order.
+    def run_due(now)
+      while !@cut_short && (t = @session.next(now))
+        turn(@threads[t])
+      end
+    end
+
+    # A job's root, which only holds the program's thread. `from` is a thread that starts it in its own turn (run_code).
+    def start_job_process(id, start, file, group = 0, from = nil, &program)
+      # the first run is where Link's beat 0 is, unless a host has said where its own is
+      unless @began
+        @began = true
+        @session.begin(start.to_f, SonicPi.link_bpm.to_f, SonicPi.sched_ahead.to_f)
+        tell_grid(start) if @grid
+        @session.stops(start.to_f) if @playing == false
+      end
       @jobs[id] = Job.new(id) if @live
       job = Process.new([id], nil, nil)
+      job.priority = 5   # :medium, as the session has a run
       job.group = group
       register(job, group_uid(group) || -1)   # a run hangs from its group in the table
       job.rand = SonicPi::Rand::State.new(@tables, 0, 0, nil, 0)
       job.locals = default_locals
       job.start = start
       job.wall = start
-      reached(start)
       job.file = file
-      # Link's timeline is the session's: its first run starts on beat 0, and a
-      # later run at the beat Link has when it starts, as a Run in Sonic Pi
-      # takes Link's beat; so a sync across runs keeps both on one beat grid.
-      unless SonicPi.link_origin
-        SonicPi.link_origin = start
-        SonicPi.link_ahead = SonicPi.sched_ahead
-      end
-      job.beat = job.link_beat_at_time(0.0) unless job.link_plain?
-      @current = job
-      SonicPi.current_process = job
+      was, @current = @current, job
       spawn(@lang, { seed: 0 }, &program)
+      @current = was
     end
 
     # RT: runs every thread whose wake time the host's clock has reached, and
@@ -461,36 +355,14 @@ module SonicPi
         @ends_reported = false
         settle_fx
       end
-      ahead = lead
-      loop do
-        break if @queue.empty?
-        # by when each is due on the session's clock: a wake time is its own
-        # run's, and runs start at different moments
-        @queue.sort! do |a, b|
-          ta = a[2].start + a[0]
-          tb = b[2].start + b[0]
-          ta == tb ? a[1] <=> b[1] : ta <=> tb
-        end
-        wake, _, p = @queue[0]
-        break if p.start + wake > now + ahead
-        @queue.shift
-        reached(p.start + wake)
-        resume(@lang, p, nil)
-      end
+      run_due(now + lead)
       send_fx_frees(now)
       free_jobs(now) if @live
-      prune_history!
-      # When to be called again: the earliest wake time in the queue, less the lead, or the earliest pending free,
+      @session.trim
+      # When to be called again: the next thread's wake time, less the lead, or the earliest pending free,
       # less FREE_LEAD. nil when there is neither.
-      nxt = nil
-      i = 0
-      n = @queue.size
-      while i < n
-        e = @queue[i]
-        i += 1
-        t = e[2].start + e[0] - ahead
-        nxt = t if nxt.nil? || t < nxt
-      end
+      nxt = @session.due
+      nxt -= lead if nxt
       i = 0
       n = @fx_frees.size
       while i < n
@@ -508,90 +380,47 @@ module SonicPi
       nxt
     end
 
-    # Link's tempo changes at `at` (the session's clock, as it sounds): every
-    # job's beat carries on from where it is then, at the new tempo, as Link's
-    # timeline does (SuperSonic's ClockworkClock#setBpm keeps the beat at the
-    # moment of change), and a thread sleeping on the timeline wakes at its
-    # beat's new time, as Sonic Pi's link_sleep has it.
+    # Link's tempo from the page, from `at` on (the session's clock, as it sounds): every beat carries on from where it is
+    # then, at the new tempo, and a thread asleep on Link wakes at its beat's new time.
     def set_link_bpm(bpm, at)
-      old = SonicPi.link_bpm
-      if SonicPi.link_origin || SonicPi.link_anchor
-        anchor = SonicPi.link_anchor
-        beat = anchor ? anchor[1] + (at - anchor[0]) * old / 60.0 : (at - SonicPi.link_origin - SonicPi.link_ahead) * old / 60.0
-        SonicPi.link_anchor = [at, beat]
-      end
       SonicPi.link_bpm = bpm.to_f
-      retime_link_sleepers
-    end
-
-    # The session's timeline as its host keeps it (a plugin's DAW, through the
-    # engine's clock): `beat` sounds at `at` on the session's clock, at `bpm`
-    # from there on. The host says it before the first run, so every job's
-    # beats are the host's, and again whenever it moves.
-    #
-    # A new tempo is followed at once: a thread sleeping on the timeline wakes
-    # at its beat's new time. A jump of the count moves no thread (the host's
-    # transport started, its playhead moved): every thread on the timeline has
-    # its beat moved by the jump, so it wakes when it would have and sleeps on
-    # from there. Only a wait for the count itself (`link`) lands a thread on
-    # the count as it now is.
-    def set_link_grid(bpm, at, beat)
-      bpm, at, beat = bpm.to_f, at.to_f, beat.to_f
-      jump = link_jump(bpm, at, beat)
-      tempo_is_new = bpm != SonicPi.link_bpm
-      SonicPi.link_bpm = bpm
-      SonicPi.link_anchor = [at, beat]
-      @procs.each_value { |p| p.beat += jump if p.bpm == :link } unless jump == 0.0
-      retime_link_sleepers if tempo_is_new
+      @session.tempo((at - SonicPi.sched_ahead).to_f, bpm.to_f) if @began
       nil
     end
 
-    # Two readings of the count for one moment that are this close, in beats, are the same beat: what is between
-    # them is rounding.
-    LINK_SAME_BEAT = 1e-9
-    # The word of a new tempo reaches here no later than this after the tempo came in, in seconds.
-    LINK_TEMPO_NEWS_SECS = 1.0
+    # Link's beat as its host keeps it (a plugin's DAW, through the engine's clock): `beat` sounds at `at` on the session's
+    # clock, at `bpm` from there on. The host says it before the first run, so every beat is the host's, and again whenever
+    # it moves. `at` is a schedule-ahead from now. A new tempo is followed at once. A jump of the count (the DAW started, or
+    # its playhead moved) moves no thread: only `link` lands on the count as it then is.
+    def set_link_grid(bpm, at, beat)
+      @grid = [bpm.to_f, at.to_f, beat.to_f]
+      SonicPi.link_bpm = bpm.to_f
+      tell_grid(at - SonicPi.sched_ahead) if @began   # until then it is only what the session will begin with
+      nil
+    end
 
-    # How far the count jumps as the session's timeline becomes this one: its beat for `at` as it will be, less its
-    # beat for `at` as it was. 0.0 where no count was kept yet, and where a new tempo is all that is between the two.
-    # A new tempo holds the beat that is playing as it comes in, so the two counts agree at that moment, and `at` is
-    # a schedule-ahead from now: they agree no longer before `at` than that and the time the word took.
-    def link_jump(bpm, at, beat)
-      anchor = SonicPi.link_anchor
-      origin = SonicPi.link_origin
-      rate = SonicPi.link_bpm / 60.0
-      was = if anchor then anchor[1] + (at - anchor[0]) * rate
-            elsif origin then (at - origin - SonicPi.link_ahead) * rate
-            end
-      return 0.0 unless was
-      jump = beat - was
-      return 0.0 if jump.abs <= LINK_SAME_BEAT
-      faster = bpm / 60.0 - rate
-      return jump if faster == 0.0
-      agreed = jump / faster          # how long before `at` the two counts agree, in seconds
-      agreed >= 0.0 && agreed <= SonicPi.sched_ahead + LINK_TEMPO_NEWS_SECS ? 0.0 : jump
+    def tell_grid(now)
+      bpm, at, beat = @grid
+      @session.daw(now.to_f, at, beat, bpm)
     end
 
     # Whether the session plays, as its host says (a plugin's DAW), at `now` on the session's clock; and, when it
-    # plays, `since`: the moment it began to, as it sounds, or nil when the word came too late to say. A change is
-    # the cue "/link/start" or "/link/stop", as a Link session's is on the desktop; the host's first word is where
-    # it stands, and is no cue.
+    # plays, `since`: the moment it began to, as it sounds, or nil when the word came too late to say. `link_sync` waits
+    # for it, and a program hears it as the cue "/link/start" or "/link/stop", as a Link session's is on the desktop.
     def set_link_playing(playing, now, since = nil)
-      was = SonicPi.link_playing
-      SonicPi.link_playing = playing
-      SonicPi.link_playing_since = playing ? since : nil
-      external_cue(playing ? "/link/start" : "/link/stop", [], now) unless was.nil? || was == playing
-      nil
-    end
-
-    def retime_link_sleepers
-      return nil unless SonicPi.link_anchor
-      @queue.each do |entry|
-        q = entry[2]
-        next unless q.bpm == :link && !q.in_time_warp && q.state == :sleeping
-        next if q.beat < SonicPi.link_anchor[1]                  # due before the change: it sounds as it was
-        entry[0] = q.wake_time = q.time = q.link_time_at_beat(q.beat)
+      return nil if @playing == playing
+      # a start is after the grid it is in
+      if !@began
+        # said as the session begins
+      elsif playing && @grid
+        bpm, at, beat = @grid
+        @session.plays(now.to_f, now.to_f, beat + ((since || now) - at) * bpm / 60.0, bpm)
+      elsif !playing
+        @session.stops(now.to_f)
       end
+      first = @playing.nil?
+      @playing = playing
+      Native.gui(:cue, 0, now, 0, nil, nil, 0.0, playing ? "/link/start" : "/link/stop", "[]") if @live && !first
       nil
     end
 
@@ -601,7 +430,7 @@ module SonicPi
     def hold(seconds)
       @table_next = nil
       return if seconds <= 0
-      @reached += seconds
+      @session.hold(seconds.to_f)
       @procs.each_value { |p| p.start += seconds }
       @fx_frees.each { |entry| entry[0] += seconds }
       @node_frees.each { |entry| entry[0] += seconds }
@@ -609,8 +438,6 @@ module SonicPi
         j.free_at += seconds if j.free_at
         j.hold_until += seconds if j.hold_until
       end
-      SonicPi.link_origin += seconds if SonicPi.link_origin
-      SonicPi.link_anchor = [SonicPi.link_anchor[0] + seconds, SonicPi.link_anchor[1]] if SonicPi.link_anchor
       nil
     end
 
@@ -619,11 +446,8 @@ module SonicPi
     def stop_all
       @table_next = nil
       @procs.each_value { |p| __stopped(p) }
-      @queue.clear
-      @waiters.clear
       @named.clear
       @scope_slots.clear
-      @pending = {}
       @fx_open.clear            # their groups are in the runs' places, which silence frees, and their busses with them
       @fx_pending.clear
       @fx_frees.clear
@@ -751,9 +575,6 @@ module SonicPi
     def stop_job(id)
       @table_next = nil
       @procs.each_value { |p| __stopped(p) if p.path[0] == id }
-      @queue.reject! { |(_, _, p)| p.path[0] == id }
-      @waiters.reject! { |(p, _, _)| p.path[0] == id }
-      @named.delete_if { |_, p| p.path[0] == id }
       # its fx go now, with whatever is still sounding in them
       gone = @fx_open.select { |f| f.owner.path[0] == id }
       @fx_open -= gone
@@ -854,9 +675,6 @@ module SonicPi
       @table_next = nil
       mine = @procs.each_value.select(&of)
       mine.each { |p| __stopped(p) }
-      @queue.reject! { |(_, _, p)| of.call(p) }
-      @waiters.reject! { |(p, _, _)| of.call(p) }
-      @named.delete_if { |_, p| of.call(p) }
       gone = @fx_open.select { |f| of.call(f.owner) || frames_too.include?(f) }
       @fx_open -= gone
       @fx_pending -= gone
@@ -898,6 +716,11 @@ module SonicPi
 
     def __stopped(p)
       return if p.ended_at || p.path.size == 1
+      if p.ts
+        @session.kill(p.ts)
+        @threads.delete(p.ts)
+      end
+      @named.delete(p.name) if p.name && @named[p.name].equal?(p)
       p.state = :stopped
       p.ended_at = p.start + p.time
       p.body_end ||= p.wall
@@ -912,27 +735,8 @@ module SonicPi
     PROCESS_STATES = { running: 0, sleeping: 1, waiting: 2, done: 3, error: 4, stopped: 5 }
     LINGER = 2.5
 
-    # The thread holding a name, asked from a thread at this wall clock. A
-    # named thread keeps its name until it is done: its body has ended and
-    # so have its own sounds (Sonic Pi takes it off the job only after its
-    # tracker), which is on the wall clock too.
-    def named_process(name, wall = nil)
-      p = @named[name] or return nil
-      return p if wall.nil? || holds_name?(p, wall)
-      @named.delete(name)
-      nil
-    end
-
-    def holds_name?(p, wall)
-      return true unless p.done
-      e = p.body_end
-      p.nodes.each do |n|
-        x = node_end(n)
-        return true if x.nil?
-        e = x if x > e
-      end
-      e > wall
-    end
+    # The thread that has a name: from its start until it ends.
+    def named_process(name) = @named[name]
 
     # RT: walks @procs, @sounds, @fx_open and @fx_gone and works out which entries have expired: a thread LINGER
     # seconds after ended_at, a sound SOUND_LINGER seconds after its end, a freed fx LINGER seconds after free_at.
@@ -1128,7 +932,7 @@ module SonicPi
                end
         state = job ? (alive[p.path[0]] ? 0 : 3) : PROCESS_STATES[p.state]
         ended_at = job ? (alive[p.path[0]] ? nil : ended[p.path[0]]) : p.ended_at
-        wake = p.state == :sleeping && !job ? p.start + p.wake_time : -1.0
+        wake = p.state == :sleeping && !job ? (@session.wakes(p.ts) || -1.0) : -1.0
         rows.push(p.uid, thread_parent(p), p.path[0], kind, state, p.wait_line || -1, wake, p.beat, p.bpm_value,
                   p.active_at || -1.0, p.events, p.redefs, ended_at || -1.0, -1, p.group)
       end
@@ -1240,7 +1044,7 @@ module SonicPi
       @procs[p.uid] = p if @live
     end
 
-    def idle? = @queue.empty? && @waiters.empty?
+    def idle? = @threads.empty?
 
 
     def check_cap!(p)
@@ -1254,17 +1058,70 @@ module SonicPi
         arg_bpm_scaling: true, check_synth_args: nil, warn_unknown_opts: nil, new_thread_idx: 0 }
     end
 
-    # Starts a thread from the current one and runs it until it first waits.
+    # Starts a thread from the current one. It has its first turn at this moment, after the current one's is over. nil when
+    # a thread has its name.
     def spawn(lang, opts, &block)
       parent = @current
       name = opts[:name]            # as given: Sonic Pi keeps "drums" and :drums apart
-      if name && named_process(name, parent.wall)
-        # Sonic Pi's __info goes to the GUI, not the log the trace records
-        return nil
+      # Sonic Pi's __info goes to the GUI, not the log the trace records
+      ts = @in_turn ? @session.spawn(name && session_name(name), opts[:priority]) : @session.start(parent.start.to_f)
+      return nil unless ts
+      parent.start = parent.wall = @session.wakes(ts) unless @in_turn   # a run begins when the session says
+      child = new_thread(parent, opts)
+      child.ts = ts
+      @threads[ts] = child
+      @named[name] = child if name
+      apart = parent.path.size == 1 && @in_turn   # run_code's: a run of its own, begun in another's turn
+      delay = opts[:delay]
+      sync_sym = opts[:sync_bpm] ? nil : opts[:sync]
+      sync_bpm_sym = opts[:sync_bpm]
+      child.fiber = Fiber.new do
+        run_thread(child) do
+          if apart
+            @session.lead(-1.0)
+            @session.density(1.0)
+            @session.bpm(0.0)
+            see(child)
+          end
+          lang.sleep(delay) if delay
+          lang.sync(sync_sym) if sync_sym
+          lang.sync_bpm(sync_bpm_sym) if sync_bpm_sym
+          block.call
+        end
+        :done
       end
+      child.state = :sleeping
+      child
+    end
+
+    def session_name(name) = name.is_a?(String) ? name.inspect : name.to_s
+
+    # A live loop goes on with the priority it was edited to. To the session it is another thread, since one never changes
+    # its priority, and to everything else it is the same: its ticks, its random numbers and its fx go on.
+    def again(p)
+      p.priority, p.next_priority = p.next_priority, nil
+      @threads.delete(p.ts)
+      p.ts = @session.again(session_name(p.name), p.priority)
+      @threads[p.ts] = p
+      rest(p, :sleeping)
+    end
+
+    # A piece of the current thread's turn with a thread's identity of its own, and its own random stream: a sample's
+    # loading, which Sonic Pi gives a thread. It can't sleep or sync.
+    def aside(&block)
+      parent = @current
+      child = new_thread(parent, { internal: true, aside: true })
+      child.active_at = child.start + child.time
+      as(child) { run_thread(child, &block) }
+      ended(child)
+      nil
+    end
+
+    def new_thread(parent, opts)
       path = parent.path + [parent.spawned]
       parent.spawned += 1
-      child = Process.new(path, name, parent)
+      child = Process.new(path, opts[:name], parent)
+      child.priority = opts[:priority] || parent.priority
       register(child, parent.uid)
       @jobs[path[0]]&.threads&.push(child) if @live   # its run is not over while it is not
       prune_threads(parent.members, parent.wall) if parent.members.size > 64
@@ -1276,239 +1133,159 @@ module SonicPi
         f.members << child
         f = f.parent
       end
-      child.rand = parent.rand.child(opts[:seed])
+      child.rand = opts[:aside] ? parent.rand.aside : parent.rand.child(opts[:seed])
       # what reset puts back (Sonic Pi's ThreadLocal keeps the vars a thread
       # began with): its settings, density and random stream, the source as
       # inherited, which may be none; the thread itself draws from :white then
       child.reset_to = [child.locals.dup, child.density, child.rand.dup]
       child.rand.source ||= :white
-      @named[name] = child if name
       child.spawn_line = line_of(child)   # asked in the parent's fiber: the line the thread starts from
       # the last field: 1 for a thread the runtime starts for itself (a sample's loading, a play's block), which a
       # view shows as part of its parent, not as a thread of the program's
       Native.gui(:thread_start, child.uid, live_time(child), child.code_job, line_of(child), child.time.round(6), child.beat.round(6), child.id, child.name, parent.id, opts[:internal] ? 1 : 0) if @live
-      delay = opts[:delay]
-      sync_sym = opts[:sync_bpm] ? nil : opts[:sync]
-      sync_bpm_sym = opts[:sync_bpm]
-      child.fiber = Fiber.new do
-        begin
-          lang.sleep(delay) if delay
-          lang.sync(sync_sym) if sync_sym
-          lang.sync_bpm(sync_bpm_sym) if sync_bpm_sym
-          block.call
-        rescue SonicPi::Stop
-          log_line(child, "Stopped internal thread") unless child.name
-        rescue Exception => e
-          child.errored = true
-          record_error(child, e, child.file)
-        end
-        Native.gui(:thread_end, child.uid, live_time(child), child.code_job, 0, child.time.round(6), child.beat.round(6)) if @live
-        [:done]
-      end
-      if opts[:defer]
-        # A live_loop's thread spends its first moment setting up its fx in
-        # Sonic Pi, and the parent wins that race: it runs on before the
-        # loop's body does. So the loop starts when the parent next waits.
-        child.wake_time = child.time
-        child.state = :sleeping
-        @queue << [child.wake_time, (@seq += 1), child]
-      else
-        resume(lang, child, nil)
-      end
       child
     end
 
-    # Gives a process the run until it next waits, then deals with why.
-    def resume(lang, p, value)
-      saved = @current
-      @current = p
+    # What a thread does, with its errors kept to it.
+    def run_thread(p)
+      begin
+        yield
+      rescue SonicPi::Stop
+        log_line(p, "Stopped internal thread") unless p.name
+      rescue Exception => e
+        p.errored = true
+        record_error(p, e, p.file)
+      end
+      Native.gui(:thread_end, p.uid, live_time(p), p.code_job, 0, p.time.round(6), p.beat.round(6)) if @live
+    end
+
+    def as(p)
+      saved, @current = @current, p
       SonicPi.current_process = p
       SonicPi::Rand.current = p.rand
-      p.state = :running
-      p.active_at = p.start + p.time
-      loop do
-        result = p.fiber.resume(value)
-        value = nil
-        case result[0]
-        when :sleep
-          p.state = :sleeping
-          p.wake_time = result[1]
-          @queue << [p.wake_time, (@seq += 1), p]
-          break
-        when :sync
-          key, addresses = result[1], result[2]
-          ev = @history.after(key, addresses)
-          if ev
-            value = ev          # the cue already happened later in order: carry straight on
-            p.wall = ev.wall if ev.wall && ev.wall > p.wall
-            reached(ev.time)
-            next
-          end
-          p.state = :waiting
-          @waiters << [p, key, addresses]
-          break
-        when :done
-          p.state = p.errored ? :error : :done
-          p.ended_at = p.start + p.time
-          p.done = true
-          p.body_end = p.wall
-          # the name goes now if nothing it played still sounds; otherwise when it is next asked for
-          @named.delete(p.name) if p.name && @named[p.name].equal?(p) && !holds_name?(p, p.wall)
-          settle_fx
-          break
-        end
-      end
+      yield
+    ensure
       @current = saved
       SonicPi.current_process = saved
       SonicPi::Rand.current = saved ? saved.rand : nil
     end
 
-    # ── Cues ──────────────────────────────────────────────────────────────
-
-    # sync's addresses may be OSC patterns, as native's are: * (within a part), ?, [abc] or [!abc], {a,b}.
-    # sync "/midi:*/note_on" takes a note from any MIDI device.
-    ADDRESS_PATTERN = /[*?\[{]/
-    @address_res = {}
-    def self.address_re(pat)
-      @address_res[pat] ||= begin
-        out = +"\\A"
-        i = 0
-        while i < pat.size
-          c = pat[i]
-          case c
-          when "*" then out << "[^/]*"
-          when "?" then out << "[^/]"
-          when "["
-            j = pat.index("]", i) || pat.size
-            body = pat[(i + 1)...j]
-            body = "^" + body[1..] if body.start_with?("!")
-            out << "[" << body.gsub("\\", "\\\\") << "]"
-            i = j
-          when "{"
-            j = pat.index("}", i) || pat.size
-            out << "(?:" << pat[(i + 1)...j].split(",").map { |alt| Regexp.escape(alt) }.join("|") << ")"
-            i = j
-          else out << Regexp.escape(c)
-          end
-          i += 1
+    # A thread's turn: it runs until it next sleeps or waits, or ends.
+    def turn(p)
+      @in_turn = true
+      p.state = :running
+      as(p) do
+        see(p)
+        p.active_at = p.start + p.time
+        if p.fiber.resume == :done
+          ended(p)
+          @threads.delete(p.ts)
+          @session.stop
         end
-        Regexp.new(out << "\\z")
       end
+    ensure
+      @in_turn = false
     end
-    def address_hit?(addresses, address)
-      addresses.any? { |a| a == address || (a.match?(ADDRESS_PATTERN) && Scheduler.address_re(a).match?(address)) }
+
+    def ended(p)
+      p.state = p.errored ? :error : :done
+      p.ended_at = p.start + p.time
+      p.done = true
+      p.body_end = p.wall
+      @named.delete(p.name) if p.name && @named[p.name].equal?(p)
+      settle_fx
     end
+
+    # Where the session has the thread now: its time, its beat on Link, the schedule-ahead it goes by, and Link's tempo.
+    def see(p)
+      at, beat, ahead, bpm = @session.where
+      p.time = at - p.start
+      p.beat = beat if beat
+      SonicPi.sched_ahead = ahead unless p.own_sched_ahead
+      SonicPi.link_bpm = bpm
+    end
+
+    attr_reader :session
+
+    # A thread's own density and schedule-ahead (nil goes by the session's), which its sleeps go by.
+    def set_density(p, density)
+      __refused { @session.density(density) }
+      p.density = density
+    end
+    def set_ahead(p, ahead)
+      __refused { @session.lead(ahead || -1.0) }
+      p.own_sched_ahead = ahead
+      see(p)
+    end
+    def __refused(&block) = @lang.__time_state(&block)
+
+    # The thread's turn is over until the session gives it another.
+    def rest(p, state)
+      p.state = state
+      Fiber.yield
+      see(p)
+    end
+
+    # ── Cues ──────────────────────────────────────────────────────────────
 
     # The part of the schedule-ahead kept for a sound to reach the engine in, when a cue from outside starts it.
     CUE_HEADROOM = 0.01
-    # Added to @reached for a cue that would otherwise be at or before it: native's CueStamper::EPSILON.
-    CUE_STEP = 0.000001
-
-    def reached(time)
-      @reached = time if time > @reached
-    end
-
     # The threads' time for a cue from outside: `arrived`, when it happened, so that notes are as far apart as they
-    # were played however late each is handled. Three limits:
+    # were played however late each is handled. Two limits:
     #   - no later than `now`;
-    #   - no earlier than a sound it starts can still be on time for: the schedule-ahead, less CUE_HEADROOM;
-    #   - after the latest time a thread has run at. A sync that began by then takes only later cues, so an earlier
-    #     time would lose the note, and a get by then has already been answered without it.
+    #   - no earlier than a sound it starts can still be on time for: the schedule-ahead, less CUE_HEADROOM.
+    # The session has a third: no earlier than has been run. A get by then has already been answered without it.
     def cue_time(now, arrived)
       ahead = SonicPi.sched_ahead - CUE_HEADROOM
       oldest = ahead > 0 ? now - ahead : now
       arrived = now if arrived > now
       arrived = oldest if arrived < oldest
-      at = arrived + lead
-      at > @reached ? at : @reached + CUE_STEP
+      arrived + lead
     end
 
     # A cue from outside the program — a MIDI message the page heard — at the moment it arrived: into the Time
-    # State as a program's cue goes, waking the syncs that wait on its address. It sorts ahead of a program's own
+    # State as a program's cue goes, waking the syncs that wait on its address. It comes before a program's own
     # cues at the same instant, as native's incoming events do. `now` is the host's clock as it hands the cue over,
     # and `arrived` when the cue happened, on the same clock (cue_time).
     def external_cue(address, val, now, arrived = now)
-      @external_seq = (@external_seq || 0) + 1
-      at = cue_time(now, arrived)
       # Its tempo is the session's clock, as a cue from a thread at the default carries: no thread sent it, so it has
       # no tempo of its own, and sync_bpm on one puts the thread on that clock, as native has it (runtime.rb
-      # __register_outside_cue). A fixed 60 made a loop syncing its tempo on a MIDI note fall to 60.
-      ev = CueEvent.new(at, -100, [], @external_seq, 0, :link, address, val)
-      ev.wall = at
-      @history.add(ev)
+      # __register_outside_cue).
+      at = @session.cue(address, TimeState.encode(val), cue_time(now, arrived).to_f)
       # A cue from outside — a MIDI controller, the host — is recorded like any other, so the GUI hears about it
       # the same way and has one inbound path for cues rather than drawing the ones it happens to have sent
       # itself. Its thread is nobody's: uid 0, no line.
       # no thread, no run, and so no time within one: the GUI leaves that column empty for a cue from outside
       Native.gui(:cue, 0, at - lead, 0, nil, nil, 0.0, address, SonicPi.log_inspect(val)) if @live
-      woken = @waiters.select { |(_, key, addresses)| address_hit?(addresses, address) && CueEvent.compare(ev.key, key) > 0 }
-      @waiters -= woken
-      @pending ||= {}
-      woken.each do |(w, _, _)|
-        w.wake_time = ev.time - w.start
-        w.wall = at if at > w.wall
-        @pending[w] = ev
-        @queue << [w.wake_time, (@seq += 1), w]
-      end
-      ev
+      nil
     end
 
-    def cue(p, priority, address, val)
-      ev = CueEvent.new(p.start + p.time, priority, p.path, p.delta, p.beat, p.bpm, address, val)
-      p.delta += 1
-      ev.wall = p.wall
-      @history.add(ev)
+    # A thread's set or cue. An error for one before its own time: others may have looked there already.
+    def cue(p, address, val)
+      @session.set(address, TimeState.encode(val), p.bpm == :link ? 0.0 : p.bpm.to_f, p.beat.to_f, p.wall.to_f)
       # every cue to the GUI's cue log, a live loop's each time round included, as native lists them
       Native.gui(:cue, p.uid, live_time(p), p.code_job, line_of(p), p.time.round(6), p.beat.round(6), address, SonicPi.log_inspect(val)) if @live
-      woken = @waiters.select { |(_, key, addresses)| address_hit?(addresses, address) && CueEvent.compare(ev.key, key) > 0 }
-      @waiters -= woken
-      @pending ||= {}
-      woken.each do |(w, _, _)|
-        w.wake_time = ev.time - w.start
-        w.wall = p.wall if p.wall > w.wall
-        @pending[w] = ev
-        @queue << [w.wake_time, (@seq += 1), w]
+      nil
+    end
+
+    # What a get or a sync found: its value, and the BPM and beat of the thread that sent it.
+    Found = Struct.new(:val, :bpm, :beat)
+    def found
+      bytes, _, bpm, beat, @found_wall = @session.saw
+      Found.new(TimeState.recall(bytes), bpm == 0.0 ? :link : bpm, beat)
+    end
+
+    def get_event(addresses) = @session.get(addresses) ? found : nil
+
+    def wait_for_cue(p, addresses)
+      if @session.sync(addresses)
+        rest(p, :waiting)
+      else
+        see(p)
       end
+      ev = found
+      p.wall = @found_wall if @found_wall > p.wall
       ev
-    end
-
-    # RT: what no waiting or sleeping thread can still sync on goes, address by
-    # address; the newest cue at each address stays, for get.
-    #
-    # The horizon is the earliest moment a thread can still be at: no thread is
-    # before it, so no sync or get can ask about a cue older than it. With
-    # nothing queued and nobody waiting there is no such moment, and nothing
-    # running to ask at all — then only the newest at each address is worth
-    # keeping, since the next run starts after every cue here.
-    def prune_history!
-      horizon = nil
-      i = 0
-      n = @queue.size
-      while i < n
-        p = @queue[i][2]
-        i += 1
-        t = p.start + p.time
-        horizon = t if horizon.nil? || t < horizon
-      end
-      i = 0
-      n = @waiters.size
-      while i < n
-        t = @waiters[i][1][0]
-        i += 1
-        horizon = t if horizon.nil? || t < horizon
-      end
-      @history.trim!(horizon)
-    end
-
-    # What a woken sync receives when its process runs again.
-    def take_pending(p)
-      return nil unless @pending
-      @pending.delete(p)
-    end
-
-    def wait_for_cue(key, addresses)
-      ev = Fiber.yield([:sync, key, addresses])
-      ev || take_pending(@current)
     end
 
     # ── live_loop scopes (Sonic Pi gives each live loop a scope slot) ─────
@@ -2302,24 +2079,14 @@ module SonicPi
       Native.host("/sonic-pi/sample_free", n, file) if n
     end
 
-    # The latest value set for one of these addresses strictly before this
-    # thread's moment (Sonic Pi's time state).
-    def get_event(p, addresses)
-      @history.before(p.key, addresses)
-    end
-
     # run_code: the code as a job of its own, starting at the caller's moment.
     def run_code(lang, code, from)
-      saved = @current
       @next_job ||= 1
       id = @next_job
       @next_job += 1
       file = "run_code-#{id}"
       remember_source(file, code)
-      start_job_process(id, from.start + from.time, file) { lang.instance_eval(read_run_code(file, code), file, 1) }
-      @current = saved
-      SonicPi.current_process = saved
-      SonicPi::Rand.current = saved ? saved.rand : nil
+      start_job_process(id, from.start + from.time, file, 0, from) { lang.instance_eval(read_run_code(file, code), file, 1) }
       id
     end
 

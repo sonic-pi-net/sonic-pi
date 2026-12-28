@@ -1,0 +1,72 @@
+{
+  "events": [
+
+  ],
+  "errors": [
+
+  ],
+  "output": [
+    {
+      "t": 2.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "[9, 8, 7, 6, 5, 3, 2, 0]"
+    }
+  ],
+  "log": [
+    {
+      "t": 0.0,
+      "thread": "0.0",
+      "name": "",
+      "text": "set :order, []"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.0",
+      "name": "",
+      "text": "set :order, [9, 8, 7, 6, 5, 3, 2, 0]"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.1",
+      "name": "",
+      "text": "set :order, [9, 8, 7, 6, 5, 3, 2]"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.2",
+      "name": "",
+      "text": "set :order, [9, 8, 7, 6, 5, 3]"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.3",
+      "name": "",
+      "text": "set :order, [9, 8, 7, 6, 5]"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.4",
+      "name": "",
+      "text": "set :order, [9, 8, 7, 6]"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.5.0",
+      "name": "",
+      "text": "set :order, [9, 8]"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.6",
+      "name": "",
+      "text": "set :order, [9]"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.7",
+      "name": "",
+      "text": "set :order, [9, 8, 7]"
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+# expected: by hand
+# a loop that waits hears a cue made at the moment it began to wait, whichever of the two ran first, so :hat and :sparkle start with the first :beat. Sonic Pi's miss it
 # the app's example "Cue and chance" (web/examples.js), recorded up to its horizon
 # horizon: 2.001
 use_bpm 130

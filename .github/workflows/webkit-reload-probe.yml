@@ -84,6 +84,9 @@ jobs:
         run: |
           ruby bin/qt-doc.rb
           ruby bin/web-tutorial.rb
+      - name: Install the Rust that builds Time State
+        working-directory: app/web/runtime/time-state   # rust-toolchain.toml there says which
+        run: rustup toolchain install
       - name: Build the runtime, the site and the app
         run: |
           scripts/build-runtime.sh --wasm
@@ -156,6 +159,9 @@ jobs:
         run: |
           ruby bin/qt-doc.rb
           ruby bin/web-tutorial.rb
+      - name: Install the Rust that builds Time State
+        working-directory: app/web/runtime/time-state   # rust-toolchain.toml there says which
+        run: rustup toolchain install
       - name: Build the runtime, the site and the app, with the showcase rendering to its end on pagehide put back
         run: |
           git fetch --no-tags --depth 1 origin "$RELEASE_COMMIT"
