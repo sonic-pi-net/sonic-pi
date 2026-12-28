@@ -129,6 +129,22 @@ test("in a browser, asking for a file shows the browser's Open dialog through th
   assert.deepEqual(failed, []);
 });
 
+test("on an iPhone or iPad, the Open dialog is asked for every kind of file: iOS greys out a .sonicpi or .ini otherwise", async () => {
+  const kinds = ".rb,.txt,.sonicpi,text/plain,text/x-ruby";
+  const acceptedAt = async (navigator) => {
+    const input = fileInput(kinds);
+    let accept;
+    input.click = () => { accept = input.accept; };
+    await filePicker(input, () => {}, () => {}, { navigator })();
+    return accept;
+  };
+  assert.equal(await acceptedAt({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)", maxTouchPoints: 5 }), "");
+  assert.equal(await acceptedAt({ userAgent: "Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X)", maxTouchPoints: 5 }), "");
+  assert.equal(await acceptedAt({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", maxTouchPoints: 5 }), "", "an iPad, which says it is a Mac");
+  assert.equal(await acceptedAt({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", maxTouchPoints: 0 }), kinds, "a Mac");
+  assert.equal(await acceptedAt({ userAgent: "Mozilla/5.0 (Linux; Android 16)", maxTouchPoints: 5 }), kinds);
+});
+
 test("in the plugin, asking for a file asks the plugin, for the kinds the input accepts, and the file it read is taken", async () => {
   const input = fileInput(".rb,.txt,.sonicpi,text/plain,text/x-ruby"), taken = [], asked = [];
   const w = { __sonicPiPlugin: { open: async (kinds) => { asked.push(kinds); return set; } } };

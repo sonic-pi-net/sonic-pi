@@ -55,6 +55,9 @@ export async function saveFile(name, blob, types = null, w = globalThis) {
  *  ["rb", "txt"]. */
 export const kindsOf = (accept) => String(accept ?? "").split(",").map((kind) => kind.trim().toLowerCase()).filter((kind) => kind.startsWith(".") && kind.length > 1).map((kind) => kind.slice(1));
 
+/** Whether this is a browser on an iPhone or iPad. An iPad's Safari says it is a Mac, but no Mac has a touch screen. */
+const onIOS = ({ userAgent = "", maxTouchPoints = 0 } = {}) => /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
+
 /**
  * Makes `input`, an <input type=file>, the way one file is asked for, and returns ask(): call it, from a press or a
  * key, to ask for a file. `take(file)` gets the File picked, and isn't called when the dialog was cancelled. In a
@@ -69,7 +72,13 @@ export function filePicker(input, take, failed = () => {}, w = globalThis) {
   });
   return async () => {
     const plugin = w.__sonicPiPlugin;
-    if (typeof plugin?.open !== "function") { input.click(); return; }
+    if (typeof plugin?.open !== "function") {
+      // iOS greys out a file whose extension no app on the device has declared (.sonicpi, .ini), listed here or not,
+      // so there every file is offered
+      if (onIOS(w.navigator)) input.accept = "";
+      input.click();
+      return;
+    }
     let file;
     try { file = await plugin.open(kindsOf(input.accept)); } catch (e) { failed(e?.message ?? String(e)); return; }
     if (file) take(file);
