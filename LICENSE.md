@@ -285,7 +285,7 @@ Sonic Pi includes the components below.
 - **holospot** 0.1.0 · [MIT](#t-mit) · web app<br>Copyright (c) 2026 Dmitry Kurash
 - **IBM Plex Sans** 3.201 · [OFL-1.1](#t-ofl-1-1)<br>Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
 - **Linearly Transformed Cosines** · [BSD 2-Clause, asking for a reference to the paper](#t-ltc) · web app<br>Copyright (c) 2017, Eric Heitz, Jonathan Dupuy, Stephen Hill and David Neubelt.
-- **mruby** c363c04 · [MIT](#t-mit) and [BSD-2-Clause](#t-bsd-2-clause-2)<br>Copyright (c) 2010- mruby developers
+- **mruby** d3a11e8 · [MIT](#t-mit) and [BSD-2-Clause](#t-bsd-2-clause-2)<br>Copyright (c) 2010- mruby developers
 - **mruby-compiler2** · [MIT](#t-mit)<br>Copyright (c) HASUMI Hitoshi 2024
 - **prism** 2.1.0 · [MIT](#t-mit)<br>Copyright 2022-present, Ruby developers
 - **QR Code generator** 1.8.0 · [MIT](#t-mit)<br>Copyright (c) Project Nayuki. (MIT License)

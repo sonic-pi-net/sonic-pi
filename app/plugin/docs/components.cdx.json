@@ -66,18 +66,17 @@
       "type": "library",
       "bom-ref": "mruby",
       "name": "mruby",
-      "version": "c363c04",
+      "version": "d3a11e8",
       "author": "mruby developers",
-      "description": "The Ruby interpreter that runs Sonic Pi programs: mruby's master branch at c363c04 (version.h gives 4.0.0 with no release suffix). The build (app/web/runtime/build_config.rb) takes the stdlib, stdlib-ext, math and metaprog gemboxes, mruby-rational, mruby-bigint and mruby-bin-config from mruby's tree, and adds Sonic Pi's sonic-pi-core gem (app/web/runtime/mrbgems). mruby's LEGAL file lists three files under other licences: memsearch_swar in src/string.c (BSD-2-Clause, compiled in), src/fmt_fp.c and mrbgems/mruby-dir/src/Win/dirent.c (neither file exists at this commit). Two more parts come from other projects: mruby-bigint is based on fgmp (public domain), and mruby-regexp's property tables are generated from the Unicode 17.0.0 character database. The plugin contains mruby inside the host module (app/web/build/runtime/module): Emscripten compiles mruby and the runtime's C to WebAssembly, wasm2c translates that to C, and the plugin compiles the C. The generated C checks every memory access against the module's memory (app/web/runtime/host/sp_module.c, sp_module_config.h).",
+      "description": "The Ruby interpreter that runs Sonic Pi programs: mruby's master branch at d3a11e8 (version.h gives 4.1.0 with no release suffix). The build (app/web/runtime/build_config.rb) takes the stdlib, stdlib-ext, math and metaprog gemboxes, mruby-rational, mruby-bigint and mruby-bin-config from mruby's tree, and adds Sonic Pi's sonic-pi-core gem (app/web/runtime/mrbgems). mruby's LEGAL file lists three files under other licences: memsearch_swar in src/string.c (BSD-2-Clause, compiled in), src/fmt_fp.c and mrbgems/mruby-dir/src/Win/dirent.c (neither file exists at this commit). Two more parts come from other projects: mruby-bigint is based on fgmp (public domain), and mruby-regexp's property tables are generated from the Unicode 17.0.0 character database. The plugin contains mruby inside the host module (app/web/build/runtime/module): Emscripten compiles mruby and the runtime's C to WebAssembly, wasm2c translates that to C, and the plugin compiles the C. The generated C checks every memory access against the module's memory (app/web/runtime/host/sp_module.c, sp_module_config.h).",
       "licenses": [{ "expression": "MIT AND BSD-2-Clause" }],
       "copyright": "Copyright (c) 2010- mruby developers",
-      "purl": "pkg:github/mruby/mruby@c363c04b4317c4cef82d6a2e3067f2d18e228a6c",
+      "purl": "pkg:github/mruby/mruby@d3a11e8367dd9c8f2618bac843c8a8dcd08ef974",
       "externalReferences": [{ "type": "vcs", "url": "https://github.com/mruby/mruby" }],
       "pedigree": {
-        "notes": "app/web/scripts/build-runtime.sh applies two patches to a copy of the submodule before it builds. Patch 0001 gives a method body's implicit return the line number of its end, as CRuby does. Patch 0002 makes the symbol tables that mrbc -S writes const, so an interpreter writes nothing to them when it starts. ThreadSanitizer reported that write as a data race in sp_instances_check.c, a test that starts interpreters on several threads.",
+        "notes": "app/web/scripts/build-runtime.sh applies one patch to a copy of the submodule before it builds. It gives a method body's implicit return the line number of its end, as CRuby does.",
         "patches": [
-          { "type": "unofficial", "diff": { "url": "../web/runtime/mruby-patches/0001-a-body-returns-on-its-end-line.patch" } },
-          { "type": "unofficial", "diff": { "url": "../web/runtime/mruby-patches/0002-symbol-tables-are-constants.patch" } }
+          { "type": "unofficial", "diff": { "url": "../web/runtime/mruby-patches/0001-a-body-returns-on-its-end-line.patch" } }
         ]
       },
       "properties": [
@@ -86,7 +85,7 @@
         { "name": "clockwork:build-path", "value": "../web/build/runtime/module" },
         { "name": "clockwork:submodule", "value": "yes" },
         { "name": "clockwork:modified", "value": "yes" },
-        { "name": "clockwork:upstream_commit", "value": "c363c04b4317c4cef82d6a2e3067f2d18e228a6c" },
+        { "name": "clockwork:upstream_commit", "value": "d3a11e8367dd9c8f2618bac843c8a8dcd08ef974" },
         { "name": "clockwork:version_from", "value": "upstream_commit" },
         { "name": "clockwork:targets", "value": "native" }
       ],
@@ -97,16 +96,15 @@
           "name": "prism",
           "version": "2.1.0",
           "author": "Ruby developers",
-          "description": "Ruby's parser, which mruby-compiler compiles in (mrbgems/mruby-compiler/lib/prism, a submodule of mruby's).",
+          "description": "Ruby's parser, which mruby-compiler compiles in (mrbgems/mruby-compiler/vendor/prism, which mruby carries in its own tree; the file REVISION there names the commit).",
           "licenses": [{ "expression": "MIT" }],
           "purl": "pkg:gem/prism@2.1.0",
           "externalReferences": [{ "type": "vcs", "url": "https://github.com/ruby/prism" }],
           "properties": [
-            { "name": "clockwork:path", "value": "../web/runtime/mruby/mrbgems/mruby-compiler/lib/prism" },
-            { "name": "clockwork:submodule", "value": "yes" },
+            { "name": "clockwork:path", "value": "../web/runtime/mruby/mrbgems/mruby-compiler/vendor/prism" },
             { "name": "clockwork:modified", "value": "no" },
             { "name": "clockwork:upstream_commit", "value": "ca15cb3d8b30144b8589e053db24c9be5a204fcf" },
-            { "name": "clockwork:version_file", "value": "../web/runtime/mruby/mrbgems/mruby-compiler/lib/prism/include/prism/version.h" },
+            { "name": "clockwork:version_file", "value": "../web/runtime/mruby/mrbgems/mruby-compiler/vendor/prism/include/prism/version.h" },
             { "name": "clockwork:version_pattern", "value": "PRISM_VERSION_MAJOR (\\d+)[\\s\\S]*?PRISM_VERSION_MINOR (\\d+)[\\s\\S]*?PRISM_VERSION_PATCH (\\d+)" }
           ]
         }
