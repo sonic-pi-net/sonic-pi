@@ -54,6 +54,7 @@ import { installTooltips, placeTip } from "./tooltip.js";
 import { encodeCode, encodeDigits, decodeCode, loadShareCodec } from "./share.js";
 import { createShareMenu } from "./share-menu.js";
 import { saveFile, filePicker } from "./file-dialogs.js";
+import { createScreenAwake } from "./screen-awake.js";
 import { createInfo } from "./info.js";
 import { themedIcon } from "./themed-icon.js";
 import { announce, Announcement, setSpeakTransport } from "./announce.js";
@@ -4198,6 +4199,12 @@ function takesKey(kind, chord, inSearch = false) {
 // between a reflex and a lost performance. Cmd+Return runs everywhere.
 // A showcase never asks: it is a picture on another page, with nothing of a person's in it to lose.
 window.addEventListener("beforeunload", (e) => { if (!showcase && (liveJobs || recording)) { e.preventDefault(); e.returnValue = ""; } });
+// A phone or tablet's screen stays on while code runs or a recording is made: asleep, it hides the page, and the sound
+// stops. Not in the plugin, whose sound isn't the page's.
+if (!showcase && !inPlugin && window.matchMedia("(pointer: coarse)").matches) {
+  const keepScreenOn = createScreenAwake({ refused: (e) => logs.add("Host", `the screen can't be kept on: ${describe(e)}`) });
+  setInterval(() => keepScreenOn(liveJobs > 0 || !!recording), 500);
+}
 // Cmd/Ctrl+R is Run here, never the browser's reload, wherever the focus is and whatever is showing: an app that
 // loses its buffers to a reflex is worse than one that asks for the menu to reload
 document.addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "r") e.preventDefault(); }, true);
