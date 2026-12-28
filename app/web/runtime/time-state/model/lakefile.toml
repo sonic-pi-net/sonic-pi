@@ -1,0 +1,15 @@
+name = "TimeState"
+defaultTargets = ["TimeState"]
+
+[[lean_lib]]
+name = "TimeState"
+precompileModules = true
+
+# `lake build Checks` runs the random checks
+[[lean_lib]]
+name = "Checks"
+
+# makes the sessions for the Rust: `../scripts/from-lean.sh`
+[[lean_exe]]
+name = "export"
+root = "Export"

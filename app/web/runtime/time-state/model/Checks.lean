@@ -1,0 +1,27 @@
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+import Checks.Reference
+import Checks.Failing
+import Checks.Hearing
+import Checks.Order
+import Checks.Coverage
+import Checks.Tempo
+import Checks.TempoTogether
+import Checks.TempoWoken
+import Checks.TempoMoves
+import Checks.TempoJoin
+import Checks.Bars
+import Checks.Promises1
+import Checks.Promises2
+import Checks.Promises3
+import Checks.Promises4
+import Checks.PromisesBroken1
+import Checks.PromisesBroken2
+import Checks.PromisesHard
+import Checks.PromisesKilled
+import Checks.TempoMeet
+import Checks.TempoMeetBroken
+import Checks.TempoLate
+import Checks.TempoOneLine
+import Checks.Guards
+import Checks.Ahead
+import Checks.Once

@@ -3,7 +3,7 @@
 //! runs next. It runs no code and makes no sound. A host does that: it asks [`Session::next`] whose turn it is, runs
 //! that thread until it sleeps or waits, and tells the session each thing the thread does.
 //!
-//! The behaviour is the Lean model's (`../time-state-lean`), where the guarantees are proved. The tests here run
+//! The behaviour is the Lean model's (`model/`), where the guarantees are proved. The tests here run
 //! sessions the model made and compare everything: each read, each time and each entry.
 //!
 //! Changes from outside come from a [`Source`], which promises now and then that everything up to some time is in.

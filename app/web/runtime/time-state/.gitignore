@@ -1,0 +1,5 @@
+target
+# what Lean builds
+model/.lake
+# made by scripts/from-lean.sh
+tests/from-lean

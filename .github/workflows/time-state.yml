@@ -1,0 +1,67 @@
+# CI for Time State and the scheduler (app/web/runtime/time-state): checks the proofs about the model, has the model
+# make up sessions with their answers, and checks that the Rust comes to the same answers.
+#
+# What a change to the model or the Rust does to Sonic Pi itself is checked by the Web, Plugin and security workflows,
+# which build the runtime from the same Rust.
+name: Time State
+
+on:
+  push:
+    branches: ["**"]
+    tags-ignore: ["plugin-v*"]
+    paths: ["app/web/runtime/time-state/**", ".github/workflows/time-state.yml"]
+  pull_request:
+    paths: ["app/web/runtime/time-state/**", ".github/workflows/time-state.yml"]
+
+permissions:
+  contents: read
+
+env:
+  # Of lean-<version>-linux.tar.zst in Lean's release. The version is the one in model/lean-toolchain: change both.
+  LEAN_SHA256: dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1
+
+defaults:
+  run:
+    shell: bash   # with pipefail, which the default leaves out
+    working-directory: app/web/runtime/time-state
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  proofs:
+    name: Proofs, and the Rust against the model
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Install Lean
+        run: |
+          version="$(cut -d: -f2 model/lean-toolchain)"; version="${version#v}"
+          curl --proto '=https' --retry 5 --location --silent --show-error --fail --output "$RUNNER_TEMP/lean.tar.zst" \
+            "https://github.com/leanprover/lean4/releases/download/v$version/lean-$version-linux.tar.zst"
+          echo "$LEAN_SHA256  $RUNNER_TEMP/lean.tar.zst" | sha256sum --check
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/lean-$version-linux/bin" >> "$GITHUB_PATH"
+      - name: Install the Rust that builds Time State
+        run: rustup toolchain install   # rust-toolchain.toml here says which
+      # A proof with a gap in it still builds, with a warning.
+      - name: Check the proofs
+        working-directory: app/web/runtime/time-state/model
+        run: |
+          lake build TimeState 2>&1 | tee "$RUNNER_TEMP/proofs.log"
+          if grep -E "declaration uses .?sorry|sorryAx" "$RUNNER_TEMP/proofs.log"; then
+            echo "::error::a proof has a gap in it"; exit 1
+          fi
+          grep -q "depends on axioms" "$RUNNER_TEMP/proofs.log"   # or nothing was looked at
+      - name: Check random sessions, and that breaking a rule shows
+        working-directory: app/web/runtime/time-state/model
+        run: lake build Checks
+      - name: Make sessions for the Rust from the model
+        run: scripts/from-lean.sh
+      - name: Check the Rust comes to the model's answers
+        run: cargo test --release --locked
+      - name: Test the C interface
+        working-directory: app/web/runtime/time-state/c
+        run: cargo test --release --locked
