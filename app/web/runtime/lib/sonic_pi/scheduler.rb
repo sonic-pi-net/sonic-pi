@@ -1077,6 +1077,7 @@ module SonicPi
       sync_bpm_sym = opts[:sync_bpm]
       child.fiber = Fiber.new do
         run_thread(child) do
+          lang.__see_definitions
           if apart
             @session.lead(-1.0)
             @session.density(1.0)
@@ -1224,6 +1225,7 @@ module SonicPi
       p.state = state
       Fiber.yield
       see(p)
+      @lang.__see_definitions
     end
 
     # ── Cues ──────────────────────────────────────────────────────────────

@@ -358,11 +358,14 @@ module SonicPi
     def define(name, &block)
       raise ArgumentError, "define must be called with a do/end block" unless block
       __define(name, &block)
-      @sched.session.define(name.to_s, false)
       name.to_sym
     end
 
-    def __define(name, &block)
+    # A call runs what a get would find: the newest body from before this moment, or one the thread defined itself. So
+    # that a call costs no more than any other method's, the method is the newest body, except at the very moment of a
+    # define. Then each thread puts in the bodies it is to have as its turn begins (__see_definitions), which the session
+    # says. @__bodies has the newest of each, with its number, and @__fresh the others that a thread may still want.
+    def __define(name, once = false, &block)
       name = name.to_sym
       already = __user_methods.include?(name)
       if !already && respond_to?(name)
@@ -371,8 +374,31 @@ module SonicPi
       if name.to_s[0] >= "A" && name.to_s[0] <= "Z"
         __log("Warning - defined function '#{name}' starts with a capital letter and may not behave as expected. Please start functions with a lower-case letter.")
       end
+      which = (@__defined = (@__defined || -1) + 1)
+      @sched.session.define(name.to_s, which, once)
       __user_methods << name unless already
-      singleton_class.send(:define_method, name, &block)
+      @__bodies ||= {}
+      was = @__bodies[name]
+      others = ((@__fresh ||= {})[name] ||= {})
+      others[was[0]] = was[1] if was
+      @__bodies[name] = [which, block]
+      __put_in(name, block)
+    end
+
+    def __put_in(name, block) = singleton_class.send(:define_method, name, &block)
+
+    def __see_definitions
+      return if @__fresh.nil? || @__fresh.empty?
+      @__fresh.keys.each do |name|
+        newest, block = @__bodies[name]
+        which, before = @sched.session.defined(name.to_s)
+        if which.nil?
+          singleton_class.send(:remove_method, name) if singleton_class.method_defined?(name, false)   # not there yet, for this thread
+        else
+          __put_in(name, which == newest ? block : @__fresh[name][which])
+          @__fresh.delete(name) if which == newest && before
+        end
+      end
     end
 
     def __user_methods = (@__user_methods ||= [])
@@ -404,8 +430,7 @@ module SonicPi
         __change_bpm!(bpm)
         @sched.session.once_failed(name.to_s) unless kept
       end
-      __define(name) { val }
-      @sched.session.define(name.to_s, true)
+      __define(name, true) { val }
       nil
     end
 

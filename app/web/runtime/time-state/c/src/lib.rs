@@ -409,10 +409,22 @@ calls! {
             None => 3,
         })
     }
-    /// `define`, or a `defonce` whose block is done.
-    fn ts_define(h, name: *const u8, len: usize, once: i32) -> i64 {
-        let (name, val) = (unsafe { text(name, len) }, Kept { bytes: [].into(), bpm: 0.0, beat: 0.0, wall: 0.0 });
+    /// `define`, or a `defonce` whose block is done. `which` is the host's number for the body, from 0.
+    fn ts_define(h, name: *const u8, len: usize, which: i64, once: i32) -> i64 {
+        let (name, bytes) = (unsafe { text(name, len) }, which.to_le_bytes()[..].into());
+        let val = Kept { bytes, bpm: 0.0, beat: 0.0, wall: 0.0 };
         code(if once != 0 { h.s.once_done(&name, val) } else { h.s.define(&name, val) }, |_| 0)
+    }
+    /// Which body a call of `name` runs in this thread now, or -1. `before`: whether it is from before this moment, and so
+    /// what every thread finds from here on until the next `define`.
+    fn ts_defined(h, name: *const u8, len: usize, before: *mut i32) -> i64 {
+        let r = h.s.defined(&unsafe { text(name, len) });
+        let now = h.s.sched().current().and_then(|t| h.s.sched().thread(t)).map(|t| t.time);
+        code(r, |e| {
+            let Some((Value::Of(v), key)) = e.map(|e| (e.val, e.key)) else { return NOBODY };
+            unsafe { *before = (Some(key.time) < now) as i32 };
+            v.bytes[..].try_into().map_or(NOBODY, i64::from_le_bytes)
+        })
     }
     fn ts_once_failed(h, name: *const u8, len: usize) -> i64 {
         code(h.s.once_failed(&unsafe { text(name, len) }), |_| 0)

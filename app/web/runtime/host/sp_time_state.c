@@ -46,7 +46,8 @@ extern int64_t ts_set_lead(ts_session *, double secs);
 extern int64_t ts_warp(ts_session *);
 extern int64_t ts_unwarp(ts_session *, int64_t was);
 extern int64_t ts_once(ts_session *, const char *, size_t, int32_t again);
-extern int64_t ts_define(ts_session *, const char *, size_t, int32_t once);
+extern int64_t ts_define(ts_session *, const char *, size_t, int64_t which, int32_t once);
+extern int64_t ts_defined(ts_session *, const char *, size_t, int32_t *before);
 extern int64_t ts_once_failed(ts_session *, const char *, size_t);
 extern int64_t ts_where(ts_session *, double into[4]);
 extern const char *ts_saw(ts_session *, size_t *len, double facts[4]);
@@ -226,13 +227,22 @@ static mrb_value m_once(mrb_state *mrb, mrb_value self) {
   mrb_get_args(mrb, "sb", &name, &len, &again);
   return number(mrb, ts_once(with_room(mrb, self, (size_t)len), name, (size_t)len, again));
 }
-// define(name, whether that ends a defonce's block)
+// define(name, which body, whether that ends a defonce's block)
 static mrb_value m_define(mrb_state *mrb, mrb_value self) {
   const char *name;
-  mrb_int len;
+  mrb_int len, which;
   mrb_bool once;
-  mrb_get_args(mrb, "sb", &name, &len, &once);
-  return number(mrb, ts_define(with_room(mrb, self, (size_t)len), name, (size_t)len, once));
+  mrb_get_args(mrb, "sib", &name, &len, &which, &once);
+  return number(mrb, ts_define(with_room(mrb, self, (size_t)len), name, (size_t)len, which, once));
+}
+// defined(name) -> [which body a call of it runs now, whether that is from before this moment], or nil
+static mrb_value m_defined(mrb_state *mrb, mrb_value self) {
+  const char *name;
+  mrb_int len;
+  int32_t before = 0;
+  mrb_get_args(mrb, "s", &name, &len);
+  mrb_value which = number(mrb, ts_defined(with_room(mrb, self, (size_t)len), name, (size_t)len, &before));
+  return mrb_nil_p(which) ? which : mrb_assoc_new(mrb, which, mrb_bool_value(before));
 }
 static mrb_value m_once_failed(mrb_state *mrb, mrb_value self) {
   const char *name;
@@ -258,7 +268,7 @@ void sp_define_time_state(mrb_state *mrb) {
     { "link", m_link, MRB_ARGS_REQ(2) }, { "link_sync", m_link_sync, MRB_ARGS_REQ(2) }, { "bpm", m_bpm, MRB_ARGS_REQ(1) },
     { "set_tempo", m_set_tempo, MRB_ARGS_REQ(1) }, { "density", m_density, MRB_ARGS_REQ(1) }, { "lead", m_lead, MRB_ARGS_REQ(1) },
     { "set_lead", m_set_lead, MRB_ARGS_REQ(1) }, { "warp", m_warp, MRB_ARGS_NONE() }, { "unwarp", m_unwarp, MRB_ARGS_REQ(1) },
-    { "once", m_once, MRB_ARGS_REQ(2) }, { "define", m_define, MRB_ARGS_REQ(2) }, { "once_failed", m_once_failed, MRB_ARGS_REQ(1) },
+    { "once", m_once, MRB_ARGS_REQ(2) }, { "define", m_define, MRB_ARGS_REQ(3) }, { "defined", m_defined, MRB_ARGS_REQ(1) }, { "once_failed", m_once_failed, MRB_ARGS_REQ(1) },
   };
   for (size_t i = 0; i < sizeof calls / sizeof *calls; i++) mrb_define_method(mrb, c, calls[i].name, calls[i].f, calls[i].args);
 }

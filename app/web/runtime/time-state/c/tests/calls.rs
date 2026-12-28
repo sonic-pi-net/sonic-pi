@@ -273,3 +273,37 @@ fn a_run_begins_at_once() {
         }
     }
 }
+
+#[test]
+fn a_call_runs_what_was_defined_before_this_moment() {
+    let s = S::new();
+    let define = |which| assert_eq!(unsafe { ts_define(s.0, "foo".as_ptr(), 3, which, 0) }, 0);
+    let runs = || {
+        let mut before = -1;
+        (unsafe { ts_defined(s.0, "foo".as_ptr(), 3, &mut before) }, before)
+    };
+    unsafe {
+        ts_start(s.0, NOW);
+        assert!(s.next(0.0) >= 0);
+        assert_eq!(runs(), (-1, -1), "nothing yet");
+        define(0);
+        assert_eq!(runs(), (0, 0), "its own, from this moment");
+        let (a, z) = (ts_spawn(s.0, "a".as_ptr(), 1, -1), ts_spawn(s.0, "z".as_ptr(), 1, -1));
+        ts_stop(s.0);
+        for t in [a, z] {
+            assert_eq!(s.next(0.0), t);
+            assert_eq!(runs().0, 0, "what the thread that started it had defined");
+            ts_sleep(s.0, 1.0);
+        }
+        assert_eq!(s.next(1.0), a);
+        assert_eq!(runs(), (0, 1));
+        define(1);
+        assert_eq!(runs(), (1, 0));
+        ts_sleep(s.0, 1.0);
+        assert_eq!(s.next(1.0), z);
+        assert_eq!(runs(), (0, 1), "not what another thread does at this moment");
+        ts_sleep(s.0, 1.0);
+        assert_eq!(s.next(2.0), a);
+        assert_eq!(runs(), (1, 1));
+    }
+}

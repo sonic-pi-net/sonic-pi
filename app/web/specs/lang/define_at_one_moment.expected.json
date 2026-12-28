@@ -1,0 +1,168 @@
+{
+  "events": [
+
+  ],
+  "errors": [
+
+  ],
+  "output": [
+    {
+      "t": 0.0,
+      "thread": "0.0.2",
+      "name": "mm",
+      "text": "[:beside, 1]"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.0",
+      "name": "aa",
+      "text": "[:its_own, 2]"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.0.0",
+      "name": "",
+      "text": "[:one_it_started, 2]"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.2",
+      "name": "mm",
+      "text": "[:beside, 1]"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.3",
+      "name": "nn",
+      "text": "[:woken, 2]"
+    },
+    {
+      "t": 2.0,
+      "thread": "0.0.2",
+      "name": "mm",
+      "text": "[:beside, 2]"
+    },
+    {
+      "t": 3.0,
+      "thread": "0.0.1",
+      "name": "zz",
+      "text": "[:its_own, 3]"
+    },
+    {
+      "t": 3.0,
+      "thread": "0.0.1.0",
+      "name": "",
+      "text": "[:one_it_started, 3]"
+    },
+    {
+      "t": 3.0,
+      "thread": "0.0.2",
+      "name": "mm",
+      "text": "[:beside, 2]"
+    },
+    {
+      "t": 3.0,
+      "thread": "0.0.3",
+      "name": "nn",
+      "text": "[:woken, 3]"
+    },
+    {
+      "t": 4.0,
+      "thread": "0.0.2",
+      "name": "mm",
+      "text": "[:beside, 3]"
+    },
+    {
+      "t": 5.0,
+      "thread": "0.0.5",
+      "name": "bb",
+      "text": "[:lower, 4]"
+    },
+    {
+      "t": 6.0,
+      "thread": "0.0.6",
+      "name": "cc",
+      "text": "[:twice, 6]"
+    },
+    {
+      "t": 6.0,
+      "thread": "0.0.7",
+      "name": "dd",
+      "text": "[:beside_twice, 4]"
+    },
+    {
+      "t": 7.0,
+      "thread": "0.0.7",
+      "name": "dd",
+      "text": "[:after_twice, 6]"
+    },
+    {
+      "t": 8.0,
+      "thread": "0.0.10",
+      "name": "dc",
+      "text": ":not_yet"
+    },
+    {
+      "t": 8.0,
+      "thread": "0.0.9",
+      "name": "ff",
+      "text": ":not_yet"
+    },
+    {
+      "t": 9.0,
+      "thread": "0.0.9",
+      "name": "ff",
+      "text": "[:then, :there]"
+    },
+    {
+      "t": 10.0,
+      "thread": "0.0.12",
+      "name": "hh",
+      "text": "[[1, 2], :one, [3, 4]]"
+    },
+    {
+      "t": 11.0,
+      "thread": "0.0.12",
+      "name": "hh",
+      "text": "[:new, 1]"
+    }
+  ],
+  "log": [
+    {
+      "t": 0.0,
+      "thread": "0.0.3",
+      "name": "nn",
+      "text": "sync :changed"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.0",
+      "name": "aa",
+      "text": "cue :changed, []"
+    },
+    {
+      "t": 1.0,
+      "thread": "0.0.3",
+      "name": "nn",
+      "text": "synced \"/{cue,set,live_loop}/changed\" "
+    },
+    {
+      "t": 1.5,
+      "thread": "0.0.3",
+      "name": "nn",
+      "text": "sync :changed"
+    },
+    {
+      "t": 3.0,
+      "thread": "0.0.1",
+      "name": "zz",
+      "text": "cue :changed, []"
+    },
+    {
+      "t": 3.0,
+      "thread": "0.0.3",
+      "name": "nn",
+      "text": "synced \"/{cue,set,live_loop}/changed\" "
+    }
+  ]
+}
