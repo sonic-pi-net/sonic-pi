@@ -1643,8 +1643,8 @@ module SonicPi
       Native.gui(:flash, p.uid, live_time(p), p.code_job, line, p.time.round(6), p.beat.round(6), by, lines) if @live && line
     end
 
-    # Flash the statement the thread is at. A sound written over several lines runs on its last line (line_of), and
-    # statement_lines gives all of them.
+    # Flash the statement the thread is at. A sound written over several lines runs on the line its call starts
+    # on (line_of), and statement_lines gives all of them.
     def flash_here(p, by)
       line = line_of(p)
       record_flash(p, line, statement_lines(p.file, line), by) if line

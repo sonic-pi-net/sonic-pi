@@ -8,7 +8,7 @@
 // a row for the node until SuperSonic reports that it ended (scheduler.rb table_pass: the engine's /n_end). A
 // live_loop and an in_thread are threads, with a row while they run. Each flash record (scheduler.rb record_flash) has the line of the
 // synth or fx records it goes with, and every line to light: begin finds the nodes by that line and holds all the
-// lines, so a sound written over several lines, recorded on its last, keeps all of them lit.
+// lines, so a sound written over several lines, recorded on its first, keeps all of them lit.
 // A MIDI note is a note-on and its note-off, not a node (Sam, 13 Dec 2026: lit as a note, not flashed at each message):
 // its line is held from the note-on's moment until its note-off is sent. A midi call's off is recorded with its on, a
 // sustain ahead (lang_more.rb midi), so its end is known as it begins; notes that overlap, a sustain longer than the

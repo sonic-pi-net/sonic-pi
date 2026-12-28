@@ -313,14 +313,14 @@ const flashesByTime = (records) => {
 
 // The runtime sends one flash record per thing that flashes: a sound, a with_fx starting, a live_loop going round.
 // Its `line` is the line that thing's synth or fx record has, which alive-lines.js uses to find the nodes that keep
-// it lit; `lines` is every line to light. A sound written over several lines runs on its last line and lights all of
-// them; a block lights its header and its end.
+// it lit; `lines` is every line to light. A sound written over several lines runs on the line its call
+// starts on, as in CRuby, and lights all of them; a block lights its header and its end.
 test("each flash record has the line of its synth or fx record, and every line to light", { skip, timeout: 10000 }, async () => {
   const records = await played("with_fx :reverb do\n  play 60,\n    release: 0.2\nend\nlive_loop :a do\n  play 62\n  sleep 1\nend", 0.5);
   const flashes = records.filter((r) => r.kind === "flash").map((r) => `${r.by} ${r.line} ${r.lines}`).sort();
-  assert.deepEqual(flashes, ["block 5 5,8", "fx 1 1,4", "sound 3 2,3", "sound 6 6"]);
+  assert.deepEqual(flashes, ["block 5 5,8", "fx 1 1,4", "sound 2 2,3", "sound 6 6"]);
   const made = records.filter((r) => r.kind === "synth" && !/scope/.test(r.synth)).map((r) => r.line).sort();
-  assert.deepEqual(made, [1, 3, 6], "the synth and fx records are on the flash records' lines");
+  assert.deepEqual(made, [1, 2, 6], "the synth and fx records are on the flash records' lines");
 });
 
 test("a sound flashes its line as it plays, a chord once", { skip, timeout: 10000 }, async () => {

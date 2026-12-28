@@ -28,8 +28,8 @@ test("a sound's line is held from its moment until its node's row says it has en
 
 test("holds every line of a sound written over several lines until its node ends, finding the node by the record's line", () => {
   const a = createAlive({ fields: FIELDS });
-  a.note(synth(100, 3));   // the runtime records it on its last line
-  a.begin(1, "thread-5", 0, [lit("sound", 3, [2, 3])], 10);
+  a.note(synth(100, 2));   // the runtime records it on its first line
+  a.begin(1, "thread-5", 0, [lit("sound", 2, [2, 3])], 10);
   assert.deepEqual(held(a, [{ kind: KIND.synth, node: 100 }], 12), ["1:2:sound", "1:3:sound"]);
   assert.deepEqual(held(a, [{ kind: KIND.synth, node: 100, state: 3 }], 12.1), []);
 });
