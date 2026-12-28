@@ -165,7 +165,7 @@ with_fx :reverb, room: 0.9 do
     live_loop :neon do
       use_synth :blade
       notes = scale(:d3, :minor_pentatonic, num_octaves: 3)
-      play notes[(ring 0, 2, 4, 7, 4, 2, 9, 7).tick], release: 0.25, cutoff: (line 70, 120, steps: 32).mirror.look, amp: 0.4 if spread(11, 16).look
+      play notes[(ring 0, 2, 4, 7, 4, 2, 9, 7).tick], release: 0.25, cutoff: (line 70, 120, steps: 32).mirror.look, amp: 0.4, on: spread(11, 16).look
       sleep 0.25
     end
   end
