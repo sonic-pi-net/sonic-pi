@@ -244,7 +244,7 @@ fn a_loop_carries_on_from_where_it_was_when_its_host_stops_rendering_for_a_while
     let instance = Arc::new(Instance::new(RATE, BLOCK as u32, &resources()).expect("an instance"));
     let host = Host::start(instance.clone());
     listen(&host, 1.0);
-    instance.run("live_loop :t do\n  synth :beep, note: 84, attack: 0, sustain: 0, release: 0.05, amp: 0.8\n  sleep 0.5\nend\n");
+    instance.run("use_bpm 60\nlive_loop :t do\n  synth :beep, note: 84, attack: 0, sustain: 0, release: 0.05, amp: 0.8\n  sleep 0.5\nend\n");
     let from = host.len();
     listen(&host, 1.6);
     host.paused.store(true, Ordering::Relaxed);
@@ -318,7 +318,7 @@ fn sound_out_plays_on_the_output_it_names() {
     let host = Host::start(instance.clone());
     listen(&host, 0.5);
     // on output 2 alone: amp: 0 keeps the fx from passing the sound on to both
-    instance.run("with_fx :sound_out, output: 2, amp: 0 do\n  synth :sine, note: 69, sustain: 3, release: 0.1, amp: 0.5\nend\n");
+    instance.run("use_bpm 60\nwith_fx :sound_out, output: 2, amp: 0 do\n  synth :sine, note: 69, sustain: 3, release: 0.1, amp: 0.5\nend\n");
     listen(&host, 1.5);
     let from = host.len();
     listen(&host, 1.0);
@@ -373,7 +373,7 @@ fn the_page_copy_holds_the_scopes_it_draws() {
     // plugin profile once had four, and scsynth refused the rest)
     let instance = Arc::new(Instance::new(RATE, BLOCK as u32, &resources()).expect("an instance"));
     let host = Host::start(instance.clone());
-    instance.run("with_fx :scope_out, scope_num: 31 do\n  synth :sine, note: 69, sustain: 2, release: 0.1, amp: 0.5\nend\n");
+    instance.run("use_bpm 60\nwith_fx :scope_out, scope_num: 31 do\n  synth :sine, note: 69, sustain: 2, release: 0.1, amp: 0.5\nend\n");
     let heard = listen(&host, 1.5);
     assert!(peak(&heard) > 0.05, "the sine sounds, peak {}", peak(&heard));
 
