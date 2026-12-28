@@ -3426,7 +3426,7 @@ msgid "Start deck"
 msgstr ""
 
 #: app/src/quickstart.js
-msgid "Carry on"
+msgid "Continue"
 msgstr ""
 
 #: app/src/quickstart.js
@@ -3440,8 +3440,8 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: app/src/quickstart.js
-msgid "%2 of %1 card dealt"
-msgid_plural "%2 of %1 cards dealt"
+msgid "%2 of %1 card already dealt"
+msgid_plural "%2 of %1 cards already dealt"
 msgstr[0] ""
 msgstr[1] ""
 

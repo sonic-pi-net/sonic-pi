@@ -5322,7 +5322,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await qp.waitForFunction(() => /ready|Error/.test(document.getElementById("status-engine")?.textContent ?? ""), null, { timeout: HANG });
     if (!(await qp.evaluate(() => document.body.dataset.drawer))) await qp.click("#btn-help");
     if ((await qp.evaluate(() => document.body.dataset.drawer)) !== "quickstart") await qp.click("#drawer-rail button[data-drawer='quickstart']");
-    // the deck's cards dealt and settled (as above), then its Carry on, which the intro has on the deck's first page
+    // the deck's cards dealt and settled (as above), then its Continue, which the intro has on the deck's first page
     await qp.waitForSelector("#quickstart-pane .qs-card", { timeout: HANG }).catch(timedOut);
     await settled(qp);
     if (await qp.locator("#quickstart-pane .qs-start").count()) await qp.locator("#quickstart-pane .qs-start").click().catch(() => {});

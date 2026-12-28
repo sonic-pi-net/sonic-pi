@@ -136,7 +136,7 @@ TEST_CASE("the last deck finished has nothing after it", "[quickstart][deal]")
     CHECK(p.forward(3) == Moved::None);
 }
 
-TEST_CASE("Carry on goes to the newest card, Play through again to the first", "[quickstart][deal]")
+TEST_CASE("Continue goes to the newest card, Play through again to the first", "[quickstart][deal]")
 {
     QuickstartProgress p = twoDecks();
     p.startDeck(3);
@@ -379,8 +379,8 @@ TEST_CASE("the tile deals the next card, and Decks goes back to the welcome card
     p.click(p.leave());
     CHECK(p.welcome());
     CHECK(p.cards().isEmpty());
-    CHECK(p.words(p.start(), "say") == "Carry on");
-    CHECK(p.words(p.start(), "sub") == "2 of 10 cards dealt");
+    CHECK(p.words(p.start(), "say") == "Continue");
+    CHECK(p.words(p.start(), "sub") == "2 of 10 cards already dealt");
 }
 
 TEST_CASE("the decks reached are the ones to choose between", "[quickstart][deal]")
@@ -407,8 +407,8 @@ TEST_CASE("how far the decks are dealt is kept for next time", "[quickstart][dea
         p.click(p.tile());
     }
     Pane again;
-    CHECK(again.words(again.start(), "say") == "Carry on");
-    CHECK(again.words(again.start(), "sub") == "2 of 10 cards dealt");
+    CHECK(again.words(again.start(), "say") == "Continue");
+    CHECK(again.words(again.start(), "sub") == "2 of 10 cards already dealt");
 }
 
 // ── what a screen reader meets ───────────────────────────────────────────────────────────────────────────────────

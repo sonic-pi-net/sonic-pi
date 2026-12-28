@@ -56,14 +56,14 @@ test("the language is the one chosen, or English; with the system's chosen, the 
 
 test("a counted text takes the form its count does: English's two, and as many as a language has", () => {
   useLanguage("en", null);
-  const lines = (n) => trn("%1 line", "%1 lines", n), dealt = (n, len) => trn("%2 of %1 card dealt", "%2 of %1 cards dealt", len, n);
+  const lines = (n) => trn("%1 line", "%1 lines", n), dealt = (n, len) => trn("%2 of %1 card already dealt", "%2 of %1 cards already dealt", len, n);
   assert.deepEqual([0, 1, 2, 21].map(lines), ["0 lines", "1 line", "2 lines", "21 lines"]);
-  assert.equal(dealt(3, 7), "3 of 7 cards dealt");
+  assert.equal(dealt(3, 7), "3 of 7 cards already dealt");
   const polish = parsePo(writePo({ header: languageHeader("pl"), entries: [{ msgid: "%1 line", plural: "%1 lines", msgstrs: ["%1 wiersz", "%1 wiersze", "%1 wierszy"] }] }));
   useLanguage("pl", catalogue(polish));
   assert.deepEqual([0, 1, 2, 5, 12, 22, 25, 101, 102, 112, 1002, 1012].map(lines).map((s) => s.split(" ")[1]),
     ["wierszy", "wiersz", "wiersze", "wierszy", "wierszy", "wiersze", "wierszy", "wierszy", "wiersze", "wierszy", "wiersze", "wierszy"]);
-  assert.equal(dealt(3, 7), "3 of 7 cards dealt", "one it lacks is English's, by English's rule");
+  assert.equal(dealt(3, 7), "3 of 7 cards already dealt", "one it lacks is English's, by English's rule");
   useLanguage("ja", catalogue({ header: languageHeader("ja"), entries: [{ msgid: "%1 line", plural: "%1 lines", msgstrs: ["%1 行"] }] }));
   assert.deepEqual([1, 5].map(lines), ["1 行", "5 行"]);
   useLanguage("en", null);

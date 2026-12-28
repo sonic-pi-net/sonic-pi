@@ -261,15 +261,15 @@ export function createQuickstart(root, data, hooks) {
     paintDesc(desc, d.description);
     body.append(desc);
     const foot = el("div", "qs-card-foot");
-    // the call to it, a big play: Start deals the first card; part-way, Carry on goes to the newest one (the tile
+    // the call to it, a big play: Start deals the first card; part-way, Continue goes to the newest one (the tile
     // beside it); all dealt, Play through again goes back to the first
     const len = d.cards.length;
     const start = el("button", "qs-start");
     start.type = "button";
     start.innerHTML = `<span class="qs-start-disc" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5 -6.5z"/></svg></span>`;
     const words = el("span", "qs-start-words");
-    words.append(el("span", "qs-start-say", n === 0 ? tr("Start deck") : n < len ? tr("Carry on") : tr("Play through again")),
-      el("span", "qs-start-sub", n === 0 ? trn("%1 card", "%1 cards", len) : n < len ? trn("%2 of %1 card dealt", "%2 of %1 cards dealt", len, n) : trn("all %1 card dealt", "all %1 cards dealt", len)));
+    words.append(el("span", "qs-start-say", n === 0 ? tr("Start deck") : n < len ? tr("Continue") : tr("Play through again")),
+      el("span", "qs-start-sub", n === 0 ? trn("%1 card", "%1 cards", len) : n < len ? trn("%2 of %1 card already dealt", "%2 of %1 cards already dealt", len, n) : trn("all %1 card dealt", "all %1 cards dealt", len)));
     start.append(words);
     start.title = n === 0 ? tr("First card: %1", d.cards[0]?.title ?? "") : n < len ? tr("Latest card: %1", d.cards[n - 1].title) : tr("First card: %1", d.cards[0].title);
     start.addEventListener("click", () => {

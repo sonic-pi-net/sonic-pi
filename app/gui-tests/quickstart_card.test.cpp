@@ -66,7 +66,7 @@ struct Deck
     ~Deck() { delete theme; }
 
     // The set, at its first card: a deck opens on its welcome card, whose Start deals the first card (and once it is
-    // dealt, Carry on goes back to it), as someone opening the pane does (quickstart_deal.test.cpp).
+    // dealt, Continue goes back to it), as someone opening the pane does (quickstart_deal.test.cpp).
     void load()
     {
         pane.setCardsFile(QStringLiteral(SP_ROOT) + "/etc/quickstart/cards.txt");

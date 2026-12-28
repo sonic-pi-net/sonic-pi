@@ -268,7 +268,7 @@ protected:
     }
 };
 
-// The welcome card's call (Start deck, Carry on, Play through again): the accent disc in its halo, a little larger
+// The welcome card's call (Start deck, Continue, Play through again): the accent disc in its halo, a little larger
 // and with a wider halo under the pointer or the focus, and its words beside it. The words are drawn, so a screen
 // reader meets the button alone, by its name. They are kept as its say and sub properties.
 class StartButton : public KeyButton
@@ -1172,7 +1172,7 @@ QWidget* QuickstartPane::welcomeCard()
     }
     lay->addStretch(1);
 
-    // the call to it: Start deals the first card; part-way, Carry on goes to the newest; all dealt, Play through again
+    // the call to it: Start deals the first card; part-way, Continue goes to the newest; all dealt, Play through again
     const int len = d.cards.size();
     const int n = m_progress.dealt();
     QString say, sub, tip;
@@ -1184,8 +1184,8 @@ QWidget* QuickstartPane::welcomeCard()
         tip = tr("First card: %1").arg(d.cards.value(0).title);
         break;
     case QuickstartProgress::Start::CarryOn:
-        say = tr("Carry on");
-        sub = tr("%1 of %n cards dealt", nullptr, len).arg(n);
+        say = tr("Continue");
+        sub = tr("%1 of %n cards already dealt", nullptr, len).arg(n);
         tip = tr("Latest card: %1").arg(d.cards.value(n - 1).title);
         break;
     case QuickstartProgress::Start::Again:

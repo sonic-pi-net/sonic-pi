@@ -30,7 +30,7 @@ class QuickstartProgress
 {
 public:
     enum class Tile { None, NextCard, NextDeck };
-    enum class Start { Start, CarryOn, Again };   // the welcome card's call: Start deck, Carry on, Play through again
+    enum class Start { Start, CarryOn, Again };   // the welcome card's call: Start deck, Continue, Play through again
     enum class Moved { None, Page, Dealt, NewDeck };
 
     // What a page shows: the welcome card, cards [from, to) of the deck, and the tile
@@ -138,7 +138,7 @@ public:
         m_page = 0;
     }
 
-    // The welcome card's call: Start deals the first card; part-way, Carry on goes to the newest one; all dealt, Play
+    // The welcome card's call: Start deals the first card; part-way, Continue goes to the newest one; all dealt, Play
     // through again goes back to the first.
     void startDeck(int perPage)
     {
