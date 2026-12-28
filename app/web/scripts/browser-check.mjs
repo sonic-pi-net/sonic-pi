@@ -5333,15 +5333,17 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     // wait, by design (tooltip.js), and what is watched here is the page as the loop plays
     const cardCode = await loopCard.locator(".cm-content").first().boundingBox();
     if (cardCode) await qp.mouse.move(cardCode.x + cardCode.width - 4, cardCode.y + cardCode.height - 4);
-    const heardCard = await stillness(qp);
+    // its flashes before its stillness: the first sound heard adds the card's flash shapes and sizes its rings, once, and
+    // its scope can be painted before that
     const cardLit = await flashWatch(qp, "card");   // the Kick: live_loop :kick do / sample :bd_haus / sleep 1 / end
+    const heardCard = await stillness(qp);
     // and opened to edit as it plays: its lines flash in its editor now, not over its block (ui/card.js flash)
     const editBtn = loopCard.locator(".qs-card-edit");
     const editing = (await editBtn.count()) > 0 && await editBtn.click().then(() => true).catch(() => false);
     // The card's editor is mounted and its loop scope has painted once (ui/card.js setEditing), before stillness().
     if (editing) await qp.waitForFunction(() => document.querySelector("[contenteditable=true] .sp-loop-scope[data-painted]") || [...document.querySelectorAll("*")].some((e) => e.shadowRoot?.querySelector("[contenteditable=true] .sp-loop-scope[data-painted]")), null, { timeout: HANG }).catch(timedOut);
-    const heardEdited = await stillness(qp);
     const editedLit = await flashWatch(qp, "card");
+    const heardEdited = await stillness(qp);
     await loopCard.locator(".qs-transport button").nth(1).click().catch(() => {});
     await qp.close();
     check("a quickstart card's live loop has its scope on its line while it plays", /^live_loop :\w+ do/.test(loopScope ?? ""), String(loopScope));
