@@ -425,7 +425,7 @@ const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
 // field when its host says the tempo, CHECK_ONLY=share a plugin's Save and Share links, CHECK_ONLY=hint a first
 // visit's pointer to Help, CHECK_ONLY=brand Sonic Pi's icon and name on a phone, CHECK_ONLY=scope the main scope's
 // resting out of sight and in silence, CHECK_ONLY=record Record's run of the code, CHECK_ONLY=history the plugin's History page in About,
-// CHECK_ONLY=fonts the fonts, each once, CHECK_ONLY=window the home page's Plugin card alone, CHECK_ONLY=home the home page's three cards, its demo on a phone and the headline's place on every page, CHECK_ONLY=learn the Learn page's ways in, CHECK_ONLY=prefs the preferences' tabs, CHECK_ONLY=height a phone's page when Safari has
+// CHECK_ONLY=fonts the fonts, each once, CHECK_ONLY=indent end lined up with its block as it is typed, CHECK_ONLY=window the home page's Plugin card alone, CHECK_ONLY=home the home page's three cards, its demo on a phone and the headline's place on every page, CHECK_ONLY=learn the Learn page's ways in, CHECK_ONLY=prefs the preferences' tabs, CHECK_ONLY=height a phone's page when Safari has
 // its height wrong, CHECK_ONLY=refused fills a phone's sample memory and plays a sample, CHECK_ONLY=growth counts DOM elements after filling the six logs, CHECK_ONLY=logs scrolls the logs and the cues back and to their end, and CHECK_ONLY=layout runs the layout
 // checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide window's), without the rest of the
 // run.
@@ -538,6 +538,58 @@ const completionPage = async (browser, opts) => {
   await pg.keyboard.press("Escape");
   await clockOn(pg);
   return { ctx, pg, errors, touch, booted, data };
+};
+// A line that ends its block goes out to the block's own depth as it is typed (typed-outdent.js), on a computer's keyboard, a
+// phone's code keyboard and in a card; and Return moves out one left at the depth inside it.
+const indentChecks = async (browser) => {
+  const LOOP = "live_loop :foo do\n  sleep 1\nend";
+  const open = async (options, page) => {
+    const ctx = await browser.newContext({ ...HTTPS, ...options }), pg = await ctx.newPage();
+    ctx.setDefaultTimeout(HANG);
+    await pg.goto(BASE + page);
+    await pg.waitForFunction(() => window.sonicPi?.keys, null, { timeout: HANG });
+    return { ctx, pg };
+  };
+  const code = (pg) => pg.evaluate(() => window.sonicPi.editor.getCode());
+  // the lines up to the last, there already, and the caret at the end
+  const put = (pg, text) => pg.evaluate((text) => { const { view } = window.sonicPi.editor; view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: text.length } }); view.focus(); }, text);
+  {
+    const { ctx, pg } = await open({ viewport: { width: 1280, height: 800 } }, "code.html");
+    await put(pg, "live_loop :foo do\n  sleep 1");
+    await pg.keyboard.press("Enter");
+    await pg.keyboard.type("end");
+    const typed = await code(pg);
+    await put(pg, "live_loop :foo do\n  sleep 1\n  end");
+    await pg.keyboard.press("Enter");
+    await pg.keyboard.type("4");
+    const returned = await code(pg);
+    check("end typed on a keyboard lines up with its live_loop, and Return lines up one that does not, the caret at the start of the new line", typed === LOOP && returned === `${LOOP}\n4`, JSON.stringify({ typed, returned }));
+    await ctx.close();
+  }
+  {
+    const { ctx, pg } = await open({ viewport: { width: 393, height: 760 }, isMobile: true, hasTouch: true }, "code.html");
+    await pg.evaluate(() => window.sonicPi.keyboard.open());
+    await put(pg, "live_loop :foo do\n  sleep 1");
+    for (const key of ["{enter}", "e", "n", "d"]) await pg.tap(`#input-dock .hg-button[data-skbtn="${key}"]`);
+    const typed = await code(pg);
+    check("end tapped on a phone's code keyboard lines up with its live_loop", typed === LOOP, JSON.stringify(typed));
+    await ctx.close();
+  }
+  {
+    const { ctx, pg } = await open({ viewport: { width: 1280, height: 900 } }, "examples.html");
+    const card = pg.locator(".qs-card.flip-front");
+    await card.getByRole("button", { name: "Edit", exact: true }).click();
+    await pg.waitForFunction(() => { let a = document.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a?.classList.contains("cm-content"); }, null, { timeout: HANG }).catch(timedOut);
+    await pg.keyboard.press("ControlOrMeta+a");
+    await pg.keyboard.type("live_loop :foo do");
+    await pg.keyboard.press("Enter");
+    await pg.keyboard.type("sleep 1");
+    await pg.keyboard.press("Enter");
+    await pg.keyboard.type("end");
+    const typed = await card.locator(".cm-content > .cm-line").evaluateAll((lines) => lines.map((l) => l.textContent).join("\n"));
+    check("end typed in a card lines up with its live_loop", typed === LOOP, JSON.stringify(typed));
+    await ctx.close();
+  }
 };
 const completionChecks = async (browser) => {
   for (const [where, opts] of NARROW) {
@@ -3772,6 +3824,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     if (ONLY === "flashes") { await flashLeftChecks(browser); continue; }   // a lit shape no longer drawn has nothing left animating
     if (ONLY === "height") { await pageHeightChecks(browser); continue; }   // a keyboard gone, its room still counted
     if (ONLY === "layout") { await layoutChecks(browser); continue; }
+    if (ONLY === "indent") { await indentChecks(browser); continue; }   // end lined up with its block as it is typed
     if (ONLY === "completion") { await completionChecks(browser); continue; }   // the completion popup's looks and place, on a fake clock
     if (ONLY === "panes") { await paneChecks(browser); continue; }
     if (ONLY === "refused") { await sampleRefusedChecks(browser); continue; }   // a full sample memory: the load refused, and said
@@ -7696,6 +7749,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     await historyChecks(browser);
     await layoutChecks(browser);
     await completionChecks(browser);
+    await indentChecks(browser);
     await paneChecks(browser);
     await sampleRefusedChecks(browser);
     await growthChecks(browser);

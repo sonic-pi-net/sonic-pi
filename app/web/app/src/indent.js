@@ -36,3 +36,15 @@ export function blockIndents(lines) {
 
 /** Whether a line starts by leaving a block (end, else, …): it sits one level out from the depth before it. */
 export const dedents = (text) => DEDENTS.test(stripLine(text));
+
+/** One level's spaces. */
+export const UNIT = "  ";
+
+/** How many spaces the last of `lines` is to lose to sit at its block's own depth: a level's, when it leaves a block (end,
+ *  else, …) and is where Return put it, at the depth of the lines in the block. 0 for one laid out by hand anywhere else. */
+export function outdentOf(lines) {
+  const last = lines.at(-1);
+  if (!dedents(last)) return 0;
+  const { depth } = blockIndents(lines.slice(0, -1));
+  return depth > 0 && last.match(/^\s*/)[0] === UNIT.repeat(depth) ? UNIT.length : 0;
+}

@@ -16,7 +16,8 @@ import {
   deleteCharForward, deleteCharBackward, deleteGroupForward, deleteGroupBackward,
 } from "@codemirror/commands";
 import { bracketMatching, indentUnit } from "@codemirror/language";
-import { blockIndents, dedents } from "./indent.js";
+import { blockIndents, dedents, outdentOf } from "./indent.js";
+import { typedOutdent } from "./typed-outdent.js";
 import { search, searchKeymap, highlightSelectionMatches, openSearchPanel, closeSearchPanel, findNext, findPrevious, SearchQuery, setSearchQuery, getSearchQuery } from "@codemirror/search";
 import { acceptCompletion, closeCompletion, completionKeymap, completionStatus, startCompletion, selectedCompletion } from "@codemirror/autocomplete";
 import { highlighting } from "./highlight.js";
@@ -125,6 +126,7 @@ const caretLead = layer({
   },
 });
 
+/** Return: a new line at its block's depth. The line it leaves is moved out if it ends the block and has not been (indent.js outdentOf). */
 export function newlineAndIndent(view) {
   const { state } = view;
   const pos = state.selection.main.head;
@@ -135,10 +137,10 @@ export function newlineAndIndent(view) {
   const { depth } = blockIndents(lines);
   const after = line.text.slice(pos - line.from);
   const level = dedents(after) ? Math.max(0, depth - 1) : depth;
-  const indent = "  ".repeat(level);
+  const indent = "  ".repeat(level), out = outdentOf(lines);
   view.dispatch({
-    changes: { from: pos, to: pos + (after.match(/^\s*/)[0].length), insert: "\n" + indent },
-    selection: { anchor: pos + 1 + indent.length },
+    changes: [{ from: line.from, to: line.from + out }, { from: pos, to: pos + (after.match(/^\s*/)[0].length), insert: "\n" + indent }],
+    selection: { anchor: pos - out + 1 + indent.length },
     scrollIntoView: true,
     userEvent: "input",
   });
@@ -942,6 +944,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
     highlightSelectionMatches(),
     bracketMatching(),
     indentUnit.of("  "),
+    typedOutdent,
     EditorState.tabSize.of(2),
     highlighting,
     editorTheme,

@@ -2,7 +2,7 @@
 // The editor's block depths (src/indent.js): the indent level Enter and Align give each line.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blockIndents, dedents } from "../src/indent.js";
+import { blockIndents, dedents, outdentOf } from "../src/indent.js";
 
 const indentsOf = (code) => blockIndents(code.split("\n")).indents;
 
@@ -39,4 +39,12 @@ test("a line that leaves a block is told from one that does not", () => {
   assert.equal(dedents("  end"), true);
   assert.equal(dedents("else"), true);
   assert.equal(dedents("play 60"), false);
+});
+
+test("a line that ends its block loses a level when it is at the depth of the lines in it, and only then", () => {
+  assert.equal(outdentOf(["live_loop :foo do", "  sleep 1", "  end"]), 2);
+  assert.equal(outdentOf(["live_loop :foo do", "  sleep 1", "end"]), 0);
+  assert.equal(outdentOf(["live_loop :foo do", "  sleep 1"]), 0);
+  assert.equal(outdentOf(["live_loop :foo do", "      sleep 1", "      end"]), 0);
+  assert.equal(outdentOf(["  end"]), 0);
 });

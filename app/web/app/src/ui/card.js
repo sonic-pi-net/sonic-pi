@@ -23,6 +23,7 @@ import { defaultKeymap, history, historyKeymap, indentLess } from "@codemirror/c
 import { indentUnit } from "@codemirror/language";
 import { highlighting } from "../highlight.js";
 import { renderLines } from "../highlight.js";
+import { typedOutdent } from "../typed-outdent.js";
 import { loopScopeField, setLoopScopes, loopScopeCanvas, newlineAndIndent, indentLinesToDepth, reindentBuffer, caretLine } from "../editor.js";
 import { LoopScopeState, drawLoopScope, SCROLL_WINDOW, SWEEP_WINDOW, SWEEP_SEARCH, LOOP_SCOPE_TINT } from "../loopscope.js";
 import { css, colour, blend, cssColour } from "../theme.js";
@@ -528,7 +529,7 @@ export function createCard(o) {
       state: EditorState.create({
         doc: text,
         extensions: [
-          history(), indentUnit.of("  "), highlighting, loopScopeField,   // the platform's own caret: it is right under a pane's zoom, where a drawn one can go astray
+          history(), indentUnit.of("  "), typedOutdent, highlighting, loopScopeField,   // the platform's own caret: it is right under a pane's zoom, where a drawn one can go astray
           hanging,
           caretLine,   // the caret's line's band, as the editor's
           // the editor's own indenting (../editor.js): Enter starts the new line at its block's depth, Tab puts the line there
