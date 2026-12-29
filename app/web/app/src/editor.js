@@ -24,7 +24,7 @@ import { highlighting } from "./highlight.js";
 import { FLASH_HOLD_MS, FLASH_FADE, codeSpan } from "./flash.js";
 import { runKick } from "./run-kick.js";
 import { flashFade, editorRow, blockGuides, guideBox, LINE_REF } from "./flash-fade.js";
-import { selectionShapes } from "./selection-shapes.js";
+import { selectionShapes, editorOutlines } from "./selection-shapes.js";
 import { createDueQueue } from "./due-queue.js";
 import { createLitLines } from "./lit-lines.js";
 import { lookSpan, lookHold, lookLight } from "./look-spans.js";
@@ -868,7 +868,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
   const fades = flashFade({ lit: (state) => state.field(flashField).lines, still, fadeMs: () => fadeMs, litLines, glow: () => glow });
   let runFlash = { border: true, glow: false, plain: false };   // Flash border on run, Flash glow on run, Bright flash on run (off: plain)
   const selection = selectionShapes();
-  const kicks = runKick({ active: (state) => state.field(kickField), look: () => runFlash, outlines: (view) => fades.outlines(view), changed: (u) => fades.shapesChanged(u) });   // Run's flash on the code (run-kick.js)
+  const kicks = runKick({ active: (state) => state.field(kickField), look: () => runFlash, outlines: editorOutlines });   // Run's flash on the code (run-kick.js)
   const lookLit = new Map();   // a light (a list's) -> the place it is on (lookAt)
   const flash = (lines, joined) => {
     for (const n of lines.keys()) litLines.flash(n);
@@ -936,7 +936,7 @@ export function createEditor(mount, { api, hooks, workspace }) {
     // What is dragged onto the code, a card or files, is shown where it will land and goes in there when it is let
     // go: a set among the files opens as a set, a Sonic Pi link (#code=) opens as the link does (./drop-preview.js)
     dropPreview(hooks),
-    kicks.extension,   // Run's flash on the code (run-kick.js), under the line flashes' washes
+    kicks.extension,   // Run's flash on the code (run-kick.js), over the line flashes' washes
     caretLead,   // over the lit shapes: its edge covers a lit line's (CodeMirror's layers stack as they are listed)
     selection.edge,   // the selection's edge, over the lit shapes'
     fades.washes,   // listed before the selection's fill, so laid over it

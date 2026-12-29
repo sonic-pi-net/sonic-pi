@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { bridgeRow, litShapes } from "../src/flash-fade.js";
-import { selectionOutlines } from "../src/selection-shapes.js";
+import { codeOutlines, selectionOutlines } from "../src/selection-shapes.js";
 
 // a line of code as one box, 20px a line
 const row = (n, left, width, inset) => ({ boxes: [{ left, top: (n - 1) * 20, width, height: 20 }], top: (n - 1) * 20, bottom: n * 20, ...(inset ? { inset } : {}) });
@@ -41,3 +41,17 @@ test("a line lit inside the selection leaves it one shape, whose edges are the l
   const [{ o: lit }] = litShapes({ lines: [2], byOf: () => "", rowsOf, endOf: () => 0 });
   for (const [x, y] of lit.corners) assert.ok(sel.corners.some((c) => c[0] === x && c[1] === y), `the lit line's corner at ${x}, ${y} is the selection's: ${JSON.stringify(sel.corners)}`);
 });
+
+// Run's flash (src/run-kick.js) is these same shapes, over all the code
+const lineBox = (n) => ({ top: (n - 1) * 20, bottom: n * 20 });
+const over = (rows, count) => codeOutlines(Array.from({ length: count }, (_, i) => i + 1), { rowsOf: (n) => rows.get(n) ?? null, lineBox, k: 1 });
+
+test("Run's flash is one shape round all the code, across its blank lines, the shape it has selected", () => {
+  const rows = new Map([[1, row(1, 40, 100)], [2, row(2, 40, 80)], [5, row(5, 40, 200)]]), run = over(rows, 7);   // 3 and 4 blank inside it, 6 and 7 after it
+  assert.equal(run.length, 1);
+  assert.equal(run[0].bottom, over(rows, 5)[0].bottom, "the blank lines after the code are not in it");
+  for (const n of [3, 4]) rows.set(n, bridgeRow(row(2, 40, 80), row(5, 40, 200), lineBox(n).top, lineBox(n).bottom, 1));
+  assert.equal(run[0].d, selectionOutlines([1, 2, 3, 4, 5], (n) => rows.get(n), 1)[0].d);
+});
+
+test("code of nothing but blank lines has no flash", () => assert.deepEqual(over(new Map(), 3), []));

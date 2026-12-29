@@ -14,7 +14,7 @@
 // box on the screen"); those are not shown (style.css .cm-selectionLayer), while CodeMirror still draws the caret and
 // keeps the browser's own selection hidden (drawSelection).
 import { EditorView, layer } from "@codemirror/view";
-import { editorRow, editorLineBox, bridgeRow, litBoxes, PAD_X, CUT, LINE_REF } from "./flash-fade.js";
+import { editorRow, editorLineBox, bridgeRow, litBoxes, litRow, PAD_X, CUT, LINE_REF } from "./flash-fade.js";
 import { shapeOutlines } from "./kick-shape.js";
 import { codeSpan } from "./flash.js";
 
@@ -43,6 +43,22 @@ class Shape {
 /** The shapes round `lines`, one after another: `rowsOf(n)` line n's row (flash-fade.js editorRow), null for one that
  *  ends a shape; `k` the lines' height over LINE_REF. */
 export const selectionOutlines = (lines, rowsOf, k) => shapeOutlines(lines.flatMap((n) => litBoxes(rowsOf(n), k) ?? [null]), { r: CUT * k, padX: PAD_X * k, padY: 0 });
+
+/** The shapes round all the code of `lines`, one after another, as they are with all of it selected, a line of no code
+ *  between lines of code joining them: Run's flash (run-kick.js). It takes nothing from which lines are lit: they light
+ *  while it lasts, and it was parted round each as it did. `rowsOf(n)`: line n's row, null for no code; `lineBox(n)`: its
+ *  own { top, bottom }; `k` as above. */
+export function codeOutlines(lines, { rowsOf, lineBox, k }) {
+  const rows = new Map(lines.map((n) => [n, rowsOf(n)])), all = new Set(lines), last = lines[lines.length - 1] ?? 0;
+  return selectionOutlines(lines, (n) => litRow(n, { rowsOf: (m) => rows.get(m), lit: all, lineBox, k, last }), k);
+}
+
+/** The editor's, over its lines in view. */
+export function editorOutlines(view) {
+  const doc = view.state.doc, lines = [];
+  for (let n = doc.lineAt(view.viewport.from).number, last = doc.lineAt(view.viewport.to).number; n <= last; n++) lines.push(n);
+  return codeOutlines(lines, { rowsOf: (n) => editorRow(view, n), lineBox: (n) => editorLineBox(view, n), k: view.defaultLineHeight / LINE_REF });
+}
 
 const selected = (state) => state.selection.ranges.some((r) => !r.empty);
 

@@ -21,8 +21,8 @@ import { EditorSelection, MapMode, StateEffect } from "@codemirror/state";
 import { FLASH_EASING, codeSpan } from "./flash.js";
 import { shapeOutlines } from "./kick-shape.js";
 
-// A lit shape stands PAD_X px off its code at each side, and Run's flash and the selection are drawn in the lit
-// shapes themselves (runOutlines), so they are one outline. Above and below it fills its line less GAP / 2 at each:
+// A lit shape stands PAD_X px off its code at each side, and Run's flash and the selection stand as far
+// off theirs (selection-shapes.js), so their edges are the lit shapes'. Above and below it fills its line less GAP / 2 at each:
 // two shapes on neighbouring lines are always GAP apart and never overlap. Its corners are cut CUT px. These, its
 // edge's width and its dashes are a line of LINE_REF px's, the editor's at its default size; on another line all of
 // them are scaled by its height over LINE_REF (k), so a card's shapes, on smaller code, have the editor's proportions
@@ -411,22 +411,6 @@ export function litShapes({ lines, byOf, rowsOf, endOf, lastOf = (n) => n, k = 1
   return out;
 }
 
-const RUN = "run";   // what a line not lit is lit by, to runOutlines: all the same, so a run of them is one shape
-
-/** Run's flash (run-kick.js), in the shapes the code is lit in now: each lit
- *  line in the shape litShapes gives it, the same outline, so their edges are the lit shapes' edges and nothing of
- *  theirs shows a few px off under them (Sam, 12 Dec 2026: "geometrically equivalent"); each run of lines not lit,
- *  one shape round them, as all the code is when nothing is lit. litShapes's arguments, with `lines` all the lines
- *  lit up and `lit` those of them in their lit shapes; `endOf` and `apart` are asked only of those. Returns the
- *  outlines. */
-export function runOutlines({ lines, lit, byOf, rowsOf, endOf, lastOf, k = 1, apart = new Set() }) {
-  const on = new Set(lit);
-  return litShapes({
-    lines, byOf: (n) => (on.has(n) ? byOf(n) : RUN), rowsOf, endOf: (n) => { const m = on.has(n) ? endOf(n) : 0; return on.has(m) ? m : 0; }, lastOf, k,
-    apart: { has: (n) => on.has(n) && apart.has(n) },
-  }).map((s) => s.o);
-}
-
 /**
  * The blocks' guides: each block's line from its do to its end, the line its lit shape draws (blockBar), so a block
  * lit lays its line over its guide exactly and the two never look a little different (Sam, 13 Dec 2026). One a
@@ -461,7 +445,7 @@ export const guideBox = (g) => ({ left: g.x - g.k, top: g.top, width: 2 * g.k, h
  * @param glow    glow(): Flash glow on code is on: a lit shape is drawn with its glow (shapeEl)
  * @param still   still(): Reduce animations is on
  * @param fadeMs  fadeMs(): Flash fade, in ms
- * @returns {{ washes, hit, regroup, keep, runEdge, outlines, shapesChanged }} washes, the extension; hit(lines, at),
+ * @returns {{ washes, hit, regroup, keep, runEdge }} washes, the extension; hit(lines, at),
  *   lines that sounded at `at` (performance.now()), line -> what lit it: their fades started again, and true if the
  *   shapes are to be drawn again, by a transaction with regroup's effect
  */
@@ -542,17 +526,5 @@ export function flashFade({ lit, still, fadeMs, litLines, glow = () => false }) 
 
   return {
     washes, hit: core.hit, regroup, keep: (lines, doc) => core.keep(lines, doc), runEdge: (ink) => core.runEdge(ink),
-    /** Run's flash's outlines (run-kick.js), over the editor's lines in view, the lit ones in their lit shapes
-     *  (runOutlines). */
-    outlines(view) {
-      const doc = view.state.doc, now = lit(view.state), all = [], k = view.defaultLineHeight / LINE_REF;
-      for (let n = doc.lineAt(view.viewport.from).number, last = doc.lineAt(view.viewport.to).number; n <= last; n++) all.push(n);
-      return runOutlines({
-        lines: all, lit: litList(doc, now), byOf, rowsOf: litRows(view, now, k), endOf: (n) => blockEnd(doc, n, now), lastOf: (n) => statementEnd(doc, n),
-        k, apart: core.apart,
-      });
-    },
-    /** The lit shapes may have changed in update `u`: lines lit or gone out, or regrouped (washes' update). */
-    shapesChanged: (u) => lit(u.state) !== lit(u.startState) || u.transactions.some((tr) => tr.effects.some((e) => e.is(regroup))),
   };
 }

@@ -32,7 +32,8 @@ import { loopName } from "../loop-name.js";
 import { hangColumn, keepSpans } from "../hang.js";
 import { FLASH_HOLD_MS, codeSpan } from "../flash.js";
 import { cardKick } from "../run-kick.js";
-import { flashCore, litShapes, runOutlines, blockEndLine, statementEnd, blockGuides, guideBox, litRow, LINE_REF } from "../flash-fade.js";
+import { flashCore, litShapes, blockEndLine, statementEnd, blockGuides, guideBox, litRow, LINE_REF } from "../flash-fade.js";
+import { codeOutlines } from "../selection-shapes.js";
 import { createLitLines } from "../lit-lines.js";
 import { createDueQueue } from "../due-queue.js";
 import { visiblePage } from "../visible.js";
@@ -655,10 +656,11 @@ export function createCard(o) {
     const boxes = textRows(row, range).map((o) => ({ left: at.x(o.left), top: at.y(o.top), width: at.x(o.right) - at.x(o.left), height: at.y(o.bottom) - at.y(o.top) }));
     return { boxes, top: line.top, bottom: line.top + line.height };
   };
+  const clockLineBox = (n, at) => { const row = rowAt(n), line = row ? at.box(row.getBoundingClientRect()) : { top: 0, height: 0 }; return { top: line.top, bottom: line.top + line.height }; };
   // line n's row as the lit shapes measure it, a lit statement's blank line bridged (../flash-fade.js litRow)
   const clockLitRows = (doc, at, k) => (n) => litRow(n, {
     rowsOf: (m) => clockRows(m, at), lit: clockLit, k, last: doc.lines,
-    lineBox: (m) => { const row = rowAt(m), line = row ? at.box(row.getBoundingClientRect()) : { top: 0, height: 0 }; return { top: line.top, bottom: line.top + line.height }; },
+    lineBox: (m) => clockLineBox(m, at),
   });
   // the line of the `end` closing the block opened on line n, if it is lit by the block as well; else 0
   const clockEnd = (doc, n) => { const m = blockEndLine(doc, n); return m && clockLit.has(m) && clock.byOf(m) === clock.byOf(n) ? m : 0; };
@@ -734,15 +736,15 @@ export function createCard(o) {
   if (typeof ResizeObserver === "function") new ResizeObserver(redraw).observe(body);
   document.fonts?.ready.then(redraw);   // the code's font in: its characters' width
 
-  // Play flashes the card's code, as Run does the editor's (../run-kick.js), in the shapes its lines are lit in now
-  // (../flash-fade.js runOutlines): laid in the body as Play is pressed, and left there, faded out, until the next.
+  // Play flashes the card's code, as Run does the editor's (../run-kick.js), in one shape round it all
+  // (../selection-shapes.js codeOutlines): laid in the body as Play is pressed, and left there, faded out, until the next.
   // In the Clockwork style the lit shapes' edges flash with it, as the editor's do (../flash-fade.js runEdge).
   let kicked = [];
   function kick() {
     const doc = docOf(), lines = [], at = inBody(), first = rowAt(1);
     for (let n = 1; n <= doc.lines; n++) lines.push(n);
     const k = first ? lineScale(first) : 1;
-    const outlines = runOutlines({ lines, lit: clockList(doc), byOf: clock.byOf, rowsOf: clockLitRows(doc, at, k), endOf: (n) => clockEnd(doc, n), lastOf: (n) => statementEnd(doc, n), k, apart: clock.apart });
+    const outlines = codeOutlines(lines, { rowsOf: (n) => clockRows(n, at), lineBox: (n) => clockLineBox(n, at), k });
     const look = hooks.runFlash?.() ?? null;
     kicked = cardKick(body, outlines, view && editing ? view.dom : block, look, kicked);
     if (look && (hooks.flashStyle?.() ?? "clockwork") === "clockwork") clock.runEdge(getComputedStyle(body).getPropertyValue(look.plain ? "--WindowForeground" : "--HighlightedBackground").trim());   // as the editor's (editor.js flash)
