@@ -14,16 +14,15 @@
 // with no edge, whenever most of the track is on screen.
 import { flashCore, litShapes, LINE_REF } from "./flash-fade.js";
 import { cardScope } from "./card-scope.js";
+import { CARD_CUT, cutEdge } from "./cut-edge.js";
 import { mountHoloBar } from "./holo-bar.js";
 import { LOOK_TRAIL, lookFadeIn, newLookPatch } from "./look-fade.js";
 
 // flash-fade.js's (DASH_STEP, DASH_MS, DASH_PERIOD, REST), in px on a line of LINE_REF: a shape's own are these times its k
 const STEP = 5, TICK_MS = 80, PERIOD = 20, REST = 0.5;
-const CUT = 14;                         // px: the card's two cut corners (site.css .wc-face --cut)
 const BPM = 60;
 const MOST = 0.6;                       // how much of a card is on screen for its code to run, where there is no mouse
 const AHEAD = 100;                      // ms: how far ahead the moments are put on the page's timeline
-const NS = "http://www.w3.org/2000/svg";
 const shapesOf = flashCore({ still: () => false, fadeMs: () => 0, litLines: null });   // its shapes' elements alone (shapeEl, drop)
 
 // an animation in a slot of its element's own, the one before it there cancelled: WebKit keeps every animation until
@@ -43,23 +42,6 @@ const tick = (el, k, at) => {
   play(el, "sp_tick", el.sp_edge, [{ strokeDashoffset: `${-from * k}px` }, { strokeDashoffset: `${-to * k}px` }], { duration: TICK_MS, easing: "linear", fill: "both" }, at);
 };
 
-/** The line round a box with two cut corners, `c` px each, put in it (site.css .wc-edge): one path, so its dashes run on
- *  round the corners. Returns what draws it at the box's size. */
-function cutEdge(box, c) {
-  const svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("class", "wc-edge");
-  svg.setAttribute("aria-hidden", "true");
-  box.append(svg);
-  return () => {
-    const { width: w, height: h } = box.getBoundingClientRect();   // to the fraction of a pixel: a thin edge shows it
-    if (!w || !h) return;   // its page is not the one on show
-    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    const e = document.createElementNS(NS, "path");
-    e.setAttribute("d", `M0 0H${w - c}L${w} ${c}V${h}H${c}L0 ${h - c}Z`);
-    svg.replaceChildren(e);
-  };
-}
-
 /** The home page's diagram of what Sonic Pi connects to (home.html .studio): the edges of its frames, the DAW's and the
  *  browser's, and the table beside it, where a version's column is its name in the diagram: pressed, it is chosen. Under a
  *  mouse a column shows its version, until the mouse is off it. */
@@ -76,11 +58,7 @@ export function mountStudio(host) {
     table.addEventListener("pointerover", (e) => { if (e.pointerType === "mouse") show(wayAt(e) ?? chosen); });   // not a finger's, on its way to a scroll
     table.addEventListener("pointerleave", () => show(chosen));
   }
-  for (const f of host.querySelectorAll(".studio-frame")) {
-    const draw = cutEdge(f, 12);   // landing.css .studio --cut
-    new ResizeObserver(draw).observe(f);
-    draw();
-  }
+  for (const f of host.querySelectorAll(".studio-frame")) cutEdge(f, 12);   // landing.css .studio --cut
 }
 
 /** One card: its edge and its code's lit lines drawn, and what each moment of its code does to them. edge: false leaves
@@ -91,7 +69,7 @@ function wayCard(card, { edge = true } = {}) {
   const lines = [...card.querySelectorAll(".wc-line")];
   layer.className = "wc-lit";
   if (lines.length) art.prepend(layer);   // under the code, as the editor's layer is
-  const drawEdge = edge ? cutEdge(card, CUT) : null;   // the card's edge (site.css)
+  if (edge) cutEdge(card, CARD_CUT);
   const n = (l) => lines.indexOf(l) + 1;   // a line's number, as litShapes counts them
   // one round of the code: each line that sounds, at its beat; and the round's length in beats
   const hits = [];
@@ -117,7 +95,6 @@ function wayCard(card, { edge = true } = {}) {
   const draw = () => {
     const { width: w, height: h } = card.getBoundingClientRect();
     if (!w || !h) return;   // its page is not the one on show
-    drawEdge?.();
     // the code's lines, measured in the pane's own frame, as the editor's rows (flash-fade.js litShapes)
     const rowOf = (m) => {
       const l = lines[m - 1];

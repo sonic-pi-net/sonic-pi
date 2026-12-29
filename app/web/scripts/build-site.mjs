@@ -23,6 +23,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
+import { buildSync } from "esbuild";
 import { render } from "./lib/site/template.mjs";
 import { icon } from "./lib/site/icons.mjs";
 import { icon as appIcon } from "../app/src/icons.js";
@@ -285,6 +286,11 @@ const helpers = {
     if (!m) throw new Error("no \"- [v6.1.1](#v6.1.1), 17th Dec, 2026\" line in app/plugin/CHANGELOG.md");
     if (part !== "version" && part !== "date") throw new Error(`{{plugin-release}} takes version or date: ${part}`);
     return part === "version" ? `v${m[1]}` : m[2];
+  },
+  // what a page draws by a script before it is first seen (app/src/first-paint.js), in the page itself
+  "first-paint": () => {
+    const [{ text }] = buildSync({ entryPoints: [path.join(ROOT, "app/src/first-paint.js")], bundle: true, format: "iife", target: "es2022", minify: true, write: false }).outputFiles;
+    return `<script>${text.trim().replaceAll("</script", "<\\/script")}</script>`;
   },
   icon: (name, opts) => icon(name, opts),
   logo: mark.punched,

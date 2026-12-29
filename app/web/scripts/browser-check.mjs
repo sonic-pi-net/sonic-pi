@@ -1749,7 +1749,7 @@ const historyChecks = async (browser) => {
 
 // Going from page to page by the bar, the headline stays where it is on Learn, Tutorial and Support: the same left edge,
 // height and size of letters on each (site.css .wrapper:has(h1)), in a tall window too. Home and Plugin open in ways of
-// their own. And all three of the home page's cards are on a laptop's first screen.
+// their own. And the tops of all three of the home page's cards are on a laptop's first screen: each one's name, price and where it runs.
 const headlineChecks = async (browser) => {
   for (const [width, height] of [[1920, 1300], [1440, 900], [834, 1112], [390, 844]]) {
     const pg = await browser.newPage({ ...HTTPS, viewport: { width, height } });
@@ -1775,8 +1775,8 @@ const headlineChecks = async (browser) => {
     });
     const at = { home: await headline() }, room = { home: await barRoom() };
     if (width === 1440) {
-      const room = await pg.evaluate(() => ({ cards: Math.max(...[...document.querySelectorAll(".way-card")].map((c) => c.getBoundingClientRect().bottom)), foot: document.getElementById("info-body").getBoundingClientRect().bottom }));
-      check("home page at 1440 by 900: all three cards are on the first screen", room.cards > 0 && room.cards <= room.foot, JSON.stringify(room));
+      const room = await pg.evaluate(() => ({ cards: Math.max(...[...document.querySelectorAll(".way-card .wc-lead")].map((c) => c.getBoundingClientRect().bottom)), foot: document.getElementById("info-body").getBoundingClientRect().bottom }));
+      check("home page at 1440 by 900: all three cards' names, prices and where they run are on the first screen", room.cards > 0 && room.cards <= room.foot, JSON.stringify(room));
     }
     for (const tab of ["learn", "tutorial", "support", "plugin"]) {
       await tap(pg, `#site-nav .ic-tab[data-tab="${tab}"]`);
@@ -1804,14 +1804,14 @@ const headlineChecks = async (browser) => {
   }
 };
 
-// The home page's three cards (way-cards.js), laid out by the room they have (site.css @container hero): on a laptop and
-// a tablet, Web and the App side by side and the Plugin under them (a tablet's page has its whole width: its list is
-// folded, ui/submenu.css); on a phone, one under another: Web, the Plugin, the App. Each button, name and price inside its card, the Plugin's formats inside its
+// The home page's three cards (way-cards.js), laid out by the room they have (site.css @container hero): on a laptop
+// and a tablet on its side, all three side by side, the Plugin in the middle; on a narrower tablet and a phone, one under
+// another: Web, the Plugin, the App. Each button, name and price inside its card, the Plugin's formats inside its
 // card, its code inside its window and big enough to read (at 834 to 1000px the button ran off the card and the code
 // shrank to nothing), and each button's words readable on its colour, and each price on its card, in every scheme a
 // visit can open in (High Contrast's Download was black on dark olive, and Light's orange Free was faint on cream)
 const homeChecks = async (browser) => {
-  for (const [width, rows] of [[1440, "web app, plugin"], [1024, "web app, plugin"], [834, "web app, plugin"], [390, "web, plugin, app"]]) {
+  for (const [width, rows] of [[1440, "web plugin app"], [1024, "web plugin app"], [834, "web, plugin, app"], [390, "web, plugin, app"]]) {
     const pg = await browser.newPage({ ...HTTPS, viewport: { width, height: 900 } });
     pg.setDefaultTimeout(HANG);
     await pg.goto(BASE + "index.html");
@@ -1876,6 +1876,150 @@ const homeChecks = async (browser) => {
     });
     const ratios = words.map(([what, on, ground]) => [what, +contrastRatio(on, ground).toFixed(1)]);
     check(`home page in ${scheme}: each card's button and price read at 3:1 or more`, ratios.length === 6 && ratios.every(([, r]) => r >= 3), JSON.stringify(ratios));
+    await pg.close();
+  }
+};
+
+// The scope over the home page's three cards (hero-scope.js): at the top of the page pink over blue, flat at both sides and
+// clear of the cards; scrolling moves its bars, the same way each time; a card pointed at, or reached by the keyboard,
+// turns it that card's colour and moves its bars once, there and back, and on a phone the card in the middle of the window does; it is drawn in a new theme's
+// colours; and with Reduce motion the scrolling leaves it alone. The cards' buttons are level and on the first screen,
+// and change under the mouse
+const heroScopeChecks = async (browser) => {
+  const open = async (options) => {
+    const pg = await browser.newPage({ ...HTTPS, viewport: { width: 1440, height: 900 }, colorScheme: "light", reducedMotion: "no-preference", ...options }), errors = [];
+    pg.setDefaultTimeout(HANG);
+    pg.on("pageerror", (e) => errors.push(e.message));
+    await pg.goto(BASE + "index.html");
+    await pg.waitForSelector(".way-cards.wc-drawn", { timeout: HANG }).catch(timedOut);
+    await pg.evaluate(() => {
+      // what is drawn: each half's solid colours, named by the card they are, the bars' heights across it, and where it ends
+      window.scopeNow = () => {
+        const canvas = document.querySelector(".ws-canvas"), g = canvas.getContext("2d"), { width: w, height: h } = canvas, { data } = g.getImageData(0, 0, w, h), mid = Math.round(h / 2);
+        const ink = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
+        const ways = [...document.querySelectorAll(".way-card")].map((c) => { ink.fillStyle = getComputedStyle(c).getPropertyValue("--c"); ink.fillRect(0, 0, 1, 1); return [[...ink.getImageData(0, 0, 1, 1).data].slice(0, 3), c.dataset.way]; });   // within a shade: a peak under a fading step is mixed with its own colour
+        const half = (from, to) => { const seen = new Set(); for (let i = from * w * 4; i < to * w * 4; i += 4) if (data[i + 3] === 255) seen.add(ways.find(([rgb]) => rgb.every((v, c) => Math.abs(v - data[i + c]) < 4))?.[1] ?? "other"); return [...seen].sort().join(" "); };
+        const heights = Array.from({ length: w }, (_, x) => { let n = 0; for (let y = mid - 1; y >= 0; y--) if (data[(y * w + x) * 4 + 3] === 255) n++; return n; });
+        return { up: half(0, mid - 4), down: half(mid + 4, h), sides: Math.max(...heights.slice(0, Math.floor(w * 0.02)), ...heights.slice(-Math.floor(w * 0.02))) / h, tallest: Math.max(...heights) / h, heights: heights.join(),
+          clear: document.querySelector(".way-card").getBoundingClientRect().top - canvas.getBoundingClientRect().bottom };
+      };
+      window.scrollHome = (to) => { for (const s of document.querySelectorAll(".ic-main, .ic-body")) s.scrollTop = to; };
+    });
+    await twoFrames(pg);
+    return { pg, errors };
+  };
+  const now = (pg) => pg.evaluate(() => window.scopeNow()), said = ({ heights, ...rest }) => JSON.stringify(rest);
+  const scroll = async (pg, to) => { await pg.evaluate((y) => window.scrollHome(y), to); await twoFrames(pg); return now(pg); };
+  const turns = (pg, up, down) => pg.waitForFunction(([u, d]) => { const s = window.scopeNow(); return s.up === u && s.down === d; }, [up, down], { timeout: HANG }).then(() => true, () => false);
+  // looked at every frame from before the card is pointed at, so a run that is over before it is asked about is still seen
+  const watch = (pg, at) => pg.evaluate((w) => { window.scopeMoved = false; const look = () => { if (window.scopeNow().heights !== w) window.scopeMoved = true; else requestAnimationFrame(look); }; look(); }, at);
+  const moved = (pg) => pg.waitForFunction(() => window.scopeMoved, null, { timeout: HANG }).then(() => true, () => false);
+  const boxes = (pg) => pg.evaluate(() => { for (const e of document.querySelectorAll(".way-scope .way-card > *")) for (const a of e.getAnimations()) a.finish(); return [...document.querySelectorAll(".way-scope .wc-face, .way-scope .wc-edge")].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top]; }).join(" "); });
+  const rests = (pg, at) => pg.waitForFunction((w) => window.scopeNow().heights === w, at, { timeout: HANG }).then(() => true, () => false);
+  {
+    const { pg, errors } = await open();
+    const top = await now(pg);
+    check("the home page's scope is pink over blue at the top of the page, flat at both sides and clear of the cards", top.up === "web" && top.down === "plugin" && top.sides < 0.03 && top.tallest > 0.2 && top.clear >= -1, said(top));
+    const down = await scroll(pg, 120), back = await scroll(pg, 0);
+    check("scrolling moves the bars of the home page's scope, and scrolling back puts them back", down.heights !== top.heights && back.heights === top.heights, `${down.heights !== top.heights} ${back.heights === top.heights}`);
+    const placed = await boxes(pg);
+    for (const way of ["app", "web", "plugin"]) {
+      await watch(pg, top.heights);
+      await pg.locator(`.way-card[data-way="${way}"] .wc-name`).hover();
+      check(`pointing at the ${way} card turns the home page's scope its colour`, await turns(pg, way, way), said(await now(pg)));
+      check(`and with the ${way} card pointed at, the scope's bars move, and end where they were`, await moved(pg) && await rests(pg, top.heights));
+      check(`and the cards stay where they are, the ${way} card pointed at`, await boxes(pg) === placed, `${placed} | ${await boxes(pg)}`);
+    }
+    await pg.mouse.move(2, 2);
+    check("with no card pointed at, the home page's scope is pink over blue again, its bars back where they were", await turns(pg, "web", "plugin") && await rests(pg, top.heights), said(await now(pg)));
+    await pg.keyboard.press("Tab");
+    await pg.locator('.way-card[data-way="app"]').focus();
+    check("a card reached by the keyboard turns the home page's scope its colour", await turns(pg, "app", "app"), said(await now(pg)));
+    await pg.evaluate(() => document.activeElement.blur());
+    const inkOf = () => pg.evaluate(() => getComputedStyle(document.querySelector('.way-card[data-way="plugin"]')).getPropertyValue("--c")), inkWas = await inkOf();
+    await pg.emulateMedia({ colorScheme: "dark" });
+    await pg.waitForFunction((was) => getComputedStyle(document.querySelector('.way-card[data-way="plugin"]')).getPropertyValue("--c") !== was, inkWas, { timeout: HANG }).catch(timedOut);
+    check("the home page's scope is drawn again in a new theme's colours", await turns(pg, "web", "plugin") && await inkOf() !== inkWas, said(await now(pg)));
+    const button = pg.locator('.way-card[data-way="web"] .wc-go');
+    const colours = () => button.evaluate((b) => { for (const a of b.getAnimations()) a.finish(); const s = getComputedStyle(b); return `${s.backgroundColor} ${s.color}`; });
+    await pg.mouse.move(2, 2);
+    const rest = await colours();
+    await button.hover();
+    const pointed = await colours();
+    check("a home page card's button turns white with black words under the mouse in a dark theme", rest !== pointed && pointed === "rgb(255, 255, 255) rgb(0, 0, 0)", JSON.stringify({ rest, pointed }));
+    check("no uncaught errors from the home page's scope", errors.length === 0, errors.slice(0, 3).join(" | "));
+    await pg.close();
+  }
+  for (const colorScheme of ["light", "dark"]) {
+    const { pg } = await open({ colorScheme });
+    const words = await pg.evaluate(() => [...document.querySelectorAll(".way-card .wc-go")].map((b) => getComputedStyle(b).color));
+    check(`the three cards' buttons have words of one colour, ${colorScheme}`, words.length === 3 && new Set(words).size === 1, JSON.stringify(words));
+    await pg.close();
+  }
+  for (const [width, height] of [[1440, 900], [1024, 900]]) {
+    const { pg } = await open({ viewport: { width, height } });
+    const at = await pg.evaluate(() => ({ go: [...document.querySelectorAll(".way-card .wc-go")].map((b) => b.getBoundingClientRect()).map((r) => [r.top, r.bottom]), foot: document.getElementById("info-body").getBoundingClientRect().bottom }));
+    check(`home page at ${width} by ${height}: the three cards' buttons are level${width === 1440 ? ", and on the first screen" : ""}`, at.go.length === 3 && at.go.every(([t]) => Math.abs(t - at.go[0][0]) < 0.5) && (width !== 1440 || at.go.every(([, b]) => b <= at.foot)), JSON.stringify(at));
+    await pg.close();
+  }
+  {
+    const { pg } = await open({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    const top = await now(pg);
+    check("on a phone the home page's scope is pink over blue at the top of the page", top.up === "web" && top.down === "plugin" && top.tallest > 0.2, said(top));
+    await pg.evaluate(() => { const r = document.querySelector('.way-card[data-way="web"]').getBoundingClientRect(); window.scrollHome(r.top + r.height / 2 - innerHeight / 2); });
+    check("on a phone, with the Web card in the middle of the window, the home page's scope is its colour", await turns(pg, "web", "web"), said(await now(pg)));
+    await pg.close();
+  }
+  {
+    const { pg } = await open({ reducedMotion: "reduce" });
+    const top = await now(pg), down = await scroll(pg, 120);
+    check("with Reduce motion, scrolling leaves the home page's scope as it is", top.tallest > 0.2 && down.heights === top.heights, said(top));
+    await pg.locator('.way-card[data-way="app"] .wc-name').hover();
+    const lit = await turns(pg, "app", "app");
+    await twoFrames(pg);
+    const pointed = await now(pg);
+    check("with Reduce motion, a card pointed at changes the scope's colour and not its bars", lit && pointed.heights === top.heights, said(pointed));
+    await pg.close();
+  }
+};
+
+// A page is seen before app.js has come: nothing on it moves when it does. The bar's room is kept from the start
+// (style.css --strip-h), its headline is in the first visit's own light or dark, and the home page's scope and its cards' edges are drawn by a script in the page
+// (first-paint.js). app.js is held back, the page looked at, and looked at again once it has run
+const firstPaintChecks = async (browser) => {
+  for (const file of ["index.html", "learn.html", "plugin.html"]) for (const [width, height, colorScheme] of [[1720, 1000, "dark"], [1440, 900, "light"], [390, 844, "light"]]) {
+    const pg = await browser.newPage({ ...HTTPS, viewport: { width, height }, colorScheme, reducedMotion: "no-preference" }), errors = [];
+    pg.setDefaultTimeout(HANG);
+    pg.on("pageerror", (e) => errors.push(e.message));
+    let letIn;
+    const held = new Promise((done) => { letIn = done; });
+    await pg.route((url) => url.pathname.endsWith("/app.js"), async (route) => { await held; await route.continue(); });
+    await pg.goto(BASE + file, { waitUntil: "commit" });
+    await pg.waitForFunction(() => document.readyState !== "loading", null, { timeout: HANG }).catch(timedOut);
+    const look = async () => {
+      await twoFrames(pg);
+      // its fonts in. Not document.fonts.ready: WebKit keeps that until the page has loaded, app.js too
+      await pg.waitForFunction(() => [...document.fonts].every((f) => f.status !== "loading"), null, { timeout: HANG }).catch(timedOut);
+      await twoFrames(pg);
+      return pg.evaluate(() => {
+        const at = (e) => { const { left, top, width, height } = e.getBoundingClientRect(); return [left, top, width, height].map((v) => Math.round(v)).join(" "); };
+        // the scope's pixels, and the share of them that are not as they were at the last look: WebKit, given the same shapes
+        // again, now and then rounds a value of one another way, so not none
+        const scope = document.querySelector(".ws-canvas"), was = window.scopeWas, now = scope && new Uint32Array(scope.getContext("2d").getImageData(0, 0, scope.width, scope.height).data.buffer);
+        window.scopeWas = now;
+        const all = (sel) => [...document.querySelectorAll(sel)].map(at);
+        return { ran: document.body.classList.contains("under-status"), headline: all(".ic-main h1"), colours: [...document.querySelectorAll(".ic-main h1, .ic-main h1 ~ p")].map((e) => getComputedStyle(e).color), bar: all("#site-strip, #site-strip .pb-now"), cards: all(".way-scope .way-card"), edges: document.querySelectorAll(".way-scope .way-card > .wc-edge path").length, drawn: !!now && now.filter((v) => v).length / now.length,
+          moved: was && now ? (was.length === now.length ? now.filter((v, i) => v !== was[i]).length / now.length : 1) : null };
+      });
+    };
+    const before = await look();
+    letIn();
+    await pg.waitForFunction(() => document.body.classList.contains("under-status"), null, { timeout: HANG }).catch(timedOut);
+    if (file === "index.html") await pg.waitForSelector(".way-cards.wc-drawn", { timeout: HANG }).catch(timedOut);
+    const after = await look();
+    const home = file !== "index.html" || (before.drawn > 0.05 && after.moved !== null && after.moved < 0.001 && before.cards.length === 3 && before.edges === 3 && after.edges === 3);
+    check(`${file} at ${width}px: what is on it before the app's script has come is where it is, and as it is, once it has run`,
+      !before.ran && after.ran && before.headline.length === 1 && home && ["headline", "colours", "bar", "cards"].every((k) => JSON.stringify(before[k]) === JSON.stringify(after[k])) && errors.length === 0, JSON.stringify({ before, after, errors }));
     await pg.close();
   }
 };
@@ -2322,7 +2466,7 @@ const windowChecks = async (browser) => {
       // still held, and turned: the page made narrower
       const held = !at.includes(false);
       const wide = () => document.querySelector('.way-card[data-way="plugin"]').offsetWidth, was = await pg.evaluate(wide);
-      await pg.setViewportSize({ width: 834, height: 860 });   // the card is 900px at its widest: a page narrower than that
+      await pg.setViewportSize({ width: 1100, height: 860 });   // the three still side by side, so the card is narrower
       const narrower = held && await comes(pg, (w) => document.querySelector('.way-card[data-way="plugin"]').offsetWidth < w - 20, was);
       const lights = await pg.evaluate(async () => {
         for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);   // what follows a new size has been done
@@ -3452,7 +3596,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
   try {
     if (ONLY === "record") { await recordChecks(browser); continue; }   // Record runs the code when nothing is playing
     if (ONLY === "history") { await historyChecks(browser); continue; }   // the plugin's changelog in About
-    if (ONLY === "home") { await homeChecks(browser); await studioChecks(browser); await headlineChecks(browser); await homeDemoChecks(browser); await windowChecks(browser); continue; }   // the home page's three cards, and its demo on a phone
+    if (ONLY === "home") { await homeChecks(browser); await heroScopeChecks(browser); await firstPaintChecks(browser); await studioChecks(browser); await headlineChecks(browser); await homeDemoChecks(browser); await windowChecks(browser); continue; }   // the home page's three cards, and its demo on a phone
     if (ONLY === "prefs") { await prefsChecks(browser); await warpRowChecks(browser); continue; }   // the preferences' tabs
     if (ONLY === "language") { await languageChecks(browser); continue; }   // the page in a person's language
     if (ONLY === "learn") { await learnChecks(browser); continue; }   // the Learn page's ways in
@@ -5985,6 +6129,8 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       const stepUntil = async (p, ready) => !!(await until(async () => (await p.evaluate(ready).catch(() => false)) || void (await p.clock.runFor(16))));
       const openStepped = async (p, url, ready) => { await p.goto(BASE + url, { waitUntil: "domcontentloaded" }); return stepUntil(p, ready); };
       await homeChecks(browser);
+      await heroScopeChecks(browser);
+      await firstPaintChecks(browser);
       await studioChecks(browser);
       await headlineChecks(browser);
       await homeDemoChecks(browser);

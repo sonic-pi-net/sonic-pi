@@ -162,7 +162,7 @@ body.info-open .sn-close { display: none; }
 /* under the site bar: where it ends, as main.js measures it (--ic-top), and its usual height before then or with no
    script at all, so the bar and its links are never under the page */
 :root { --nav-h: 38px; }
-@media (max-width: 760px) { :root { --nav-h: 45px; } }
+@media (max-width: 760px) { :root { --nav-h: 49px; } }
 /* absolute, not fixed: the window never scrolls, so it is the same place; and a fixed one at the screen's foot had Safari
    keep a colour of its own round its buttons there, whatever the theme (iOS 27, 23 Dec 2026) */
 #info-card { position: absolute; z-index: 90; inset: var(--ic-top, var(--nav-h)) 0 0 0; display: flex; flex-direction: column; background: var(--PaneBackground); }
@@ -3101,8 +3101,8 @@ body.info-open #site-strip.on { display: block; position: fixed; top: var(--nav-
    list's edge (320px), 40px tall with its rule under it. Without a script the bar has
    nothing to do, and is not shown. */
 html:not(.js) #site-strip { display: none !important; }
-/* the list beside the page (ui/submenu.css) */
-html.js:where(:not(.list-folded)) body.info-open:has(#site-strip.on) { --strip-h: 40px; }
+html.js body.info-open:has(#site-strip.on) { --strip-h: 40px; }
+html.list-folded { --strip-left: 0px; }   /* no list beside the page: main.js sets the same */
 :where(html:not(.list-folded)) #site-strip .pb-jump { display: none; }   /* the list is open beside it: the middle shows where in it you are */
 /* the list folded: the one contents list drops from under the bar, floating over the page's top as frosted glass, and
    the page scrolls on under it */

@@ -174,8 +174,8 @@
 .hero-after .hero-launch .button { margin: 0; }
 /* The three ways in, as three cards (home.html .way-cards): Web, App and Plugin, each in a colour of the editor's lit code:
    Web a sound's, App a live loop's, Plugin a with_fx's. A card is cut at two corners as the site's buttons are, its edge
-   a line, dashed as a lit block's while it is pointed at. On it: its name and its cost along the top, the one thing that tells it from the others, and what a press
-   does; the Plugin's has its code too (way-cards.js).
+   a line, dashed as a lit block's while it is pointed at. On it: its name and its cost along the top, where it runs, what a press does and
+   a line about it; the Plugin's has its code too (way-cards.js).
    --tall is a card's least height, more than its words need: room round them */
 .way-card { --c: var(--HighlightedBackground); --on: var(--onAccent, var(--Background)); --mark: var(--c); --tall: 186px; position: relative; display: block; min-width: 0; font-size: var(--t-ui); color: var(--Foreground); text-decoration: none; }
 :is(.way-card[data-way="app"], .in-keyword) { --c: var(--KeywordForeground); --on: var(--onKeyword, var(--Background)); --mark: var(--keywordOnTint, var(--c)); }
@@ -253,60 +253,46 @@ body.reduce-motion .way-card > :is(.wc-face, .wc-edge) { transition: none; }
   clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
 /* the one thing that tells it from the others, large: the same words on each, then where */
 .wc-lead { font: 700 var(--t-title)/1.14 var(--title-font); letter-spacing: -0.015em; text-wrap: balance; }
-/* the Web's and the App's button, with the marks of the browsers or systems it runs on beside it */
-.wc-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.wc-foot .wc-go { flex: none; white-space: nowrap; }
+/* the marks of the browsers or systems the Web and the App run on */
 .wc-os { display: flex; gap: 14px; }
 .wc-os > span { display: flex; }
 .wc-os .tb-icon { flex: none; width: 28px; height: 28px; color: var(--mark); }
 /* the Plugin's formats, the chips its own page has (shared.css), in the card's colour, under its line */
-.wc-face .plugin-formats { align-self: center; justify-content: start; margin: 0; }   /* midway between the line over them and the button */
+.wc-face .plugin-formats { align-self: center; justify-content: start; margin: 0; }
 .wc-face .plugin-formats li { --e: var(--c); border-color: var(--c); }
 .wc-face .plugin-formats :is(.fmt, .oses) { border-color: var(--c); color: var(--c); }
-/* The cards laid out: the Web's and the App's side by side, the Plugin's under them across both columns, its code beside
-   its words. Few things on each, with room round them, and all of them read down one left edge: name, the one thing,
-   button. By the room they have (the hero's words' width), not the window's: beside the list of pages a tablet leaves them
-   less than a phone on its side does. Under 640px: one under another, the Plugin's window across its card under its line.
-   All three are on a laptop's first screen (1440 by 900) */
-.hero-words { container: hero / inline-size; }
 .way-cards { --gap: 24px; --pad: 28px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: var(--gap); width: 100%; max-width: 980px; margin: 12px auto 0; }
-.way-card:not([data-way="plugin"]) .wc-lead { align-self: center; }
-.way-card[data-way="plugin"] { --tall: 286px; grid-column: 1 / -1; }
-/* its words as wide as what the App's card over them holds, so the two start and end on the same lines: half of
-   what this card holds, less the padding and half the gap between those two */
-.way-card[data-way="plugin"] .wc-face { grid-template-columns: minmax(0, 1fr) calc(50% - var(--pad) - var(--gap) / 2); grid-template-rows: auto auto 1fr auto; column-gap: 34px; }
-.way-card[data-way="plugin"] .wc-face > * { grid-column: 2; }
-.way-card[data-way="plugin"] .wc-lead { font-size: 36px; line-height: 1.1; letter-spacing: -0.02em; }   /* a step up from the other two's */
-.way-card[data-way="plugin"] .wc-art { --room: calc(var(--tall) - 2 * var(--pad) - 28px); grid-column: 1; grid-row: 1 / -1; }   /* less the card's padding, the window's border and its bar */
-@container hero (max-width: 899.98px) {
-  .way-cards { --gap: 20px; --pad: 20px; }
-  .way-card[data-way="plugin"] { --tall: 274px; }
-  .way-card[data-way="plugin"] .wc-face { column-gap: 22px; }
-  .wc-lead { font-size: 26px; }
-  .way-card[data-way="plugin"] .wc-lead { font-size: 32px; }
-  .wc-name { font-size: var(--t-lead); }   /* the longest (the App's) beside its price, with room for Safari's wider letters */
-  .wc-foot .wc-go { padding-inline: 16px; }   /* on one line beside the marks, with room for Safari's wider letters */
-  .wc-os { gap: 8px; }
-  .wc-os .tb-icon { width: 20px; height: 20px; }
-  .wc-face .plugin-formats { gap: 6px; font-size: var(--t-label); }   /* the two on one line */
+/* The home page's cards laid out, by the room they have (the hero's words' width), not the window's: beside the list of
+   pages a tablet leaves them less than a phone on its side does. Side by side where there is room, the Plugin's in the
+   middle, the widest, with its code; or one under another. All of them read down one left edge: name, where it runs,
+   button, a line about it, marks; so side by side the buttons are level. Over them, room for the scope (hero-scope.js) */
+.hero-words { container: hero / inline-size; }
+.way-scope { --scope: clamp(210px, 21cqw, 290px); position: relative; overflow: visible; padding-top: calc(var(--scope) + 12px); }
+.ws-canvas { position: absolute; top: -12px; left: 0; height: var(--scope); pointer-events: none; }   /* up a little, so its tallest bars are as far from the words over it as from the cards */
+.way-scope .way-cards { --pad: clamp(18px, 1.8cqw, 24px); position: relative; grid-template-columns: minmax(0, 1fr) minmax(0, 1.36fr) minmax(0, 1fr); align-items: start; gap: clamp(24px, 2.5cqw, 34px); max-width: none; margin: 0; }
+.way-scope .way-card[data-way="plugin"] { --tall: 0px; }
+.way-scope .wc-face { grid-template-rows: none; row-gap: 16px; }
+.way-scope a.way-card > :is(.wc-face, .wc-edge) { transform: none; }   /* these stay where they are when pointed at: the scope over them answers */
+.way-scope .wc-name { font-size: clamp(20px, 2.05cqw, 28px); font-weight: 700; letter-spacing: -0.02em; }
+.way-scope .wc-cost { font-weight: 700; }
+.way-scope .wc-lead { font-size: clamp(17px, 1.55cqw, 21px); line-height: 1.25; letter-spacing: -0.01em; }
+.wc-more { font: 400 17px/1.45 var(--prose-font); }
+.way-scope .wc-art { --room: 196px; height: 224px; }
+.way-scope .wc-go { align-self: start; margin-bottom: 4px; background: var(--fill, var(--c)); }
+/* on a light page the App's button is its card's darker orange, which takes the same white words as the other two */
+html[data-ground="light"] .way-scope .way-card[data-way="app"] { --fill: var(--mark); --on: var(--onAccent, var(--Background)); }
+/* pointed at, a button is near black on a light page and white on a dark one */
+.way-scope .wc-go { transition: background-color 0.1s, color 0.1s; }
+@media (hover: hover) { .way-scope .wc-go:hover { background: light-dark(#161616, #fff); color: light-dark(#fff, #000); } }
+.way-scope .way-card:focus-visible .wc-go { background: light-dark(#161616, #fff); color: light-dark(#fff, #000); }
+@container hero (max-width: 999.98px) {
+  .way-scope { --scope: 200px; }
+  .way-scope .way-cards { --pad: 22px; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .way-scope .wc-name { font-size: 25px; }
+  .way-scope .wc-lead { font-size: 21px; }
+  .way-scope .wc-go { padding-block: 13px; }
+  .way-scope .plugin-formats { gap: 8px 10px; font-size: var(--t-small); }
 }
-@container hero (max-width: 639.98px) {
-  .way-cards { --pad: 22px; grid-template-columns: minmax(0, 1fr); }
-  /* the Web's first, the one a phone can play there and then; the Plugin's next; the App's, for a computer, last */
-  .way-card[data-way="app"] { order: 1; }
-  .way-card[data-way="plugin"] { --tall: 0px; }
-  .way-card[data-way="plugin"] .wc-face { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
-  .way-card[data-way="plugin"] .wc-face > * { grid-column: 1; }
-  .way-card[data-way="plugin"] .wc-art { --room: 196px; grid-row: 3; height: 224px; }
-  .wc-go { padding-block: 13px; }
-  .wc-face .plugin-formats { gap: 8px 10px; font-size: var(--t-small); }
-}
-@container hero (min-width: 640px) {
-  #intro h1 br { display: none; }   /* on one line where there is room for it */
-  #intro header p > span { display: inline-block; }   /* a line each: it breaks after "code:", not before it */
-}
-.hero-words .way-cards { margin-top: 24px; }
-@media (min-width: 761px) { :where(.list-folded) .hero-words .way-cards { margin-top: 18px; } }   /* the bar over the page is taller with its box (pagebar.css): all three cards still end on a 1440 by 900 screen */
 /* the supporters' strip at a page's foot: a section's title and line, then the button, close under them */
 .ic-support header { margin: 0; }
 .ic-support .button { display: inline-block; margin-top: 1.2em; }
@@ -678,7 +664,7 @@ body.reduce-motion .way-card > :is(.wc-face, .wc-edge) { transition: none; }
 }
 
 /* The home page and the plugin page: their first part one ground with the page, big words in it, then room between the
-   sections and no ruled bands; the ways in as dark glass in a dark theme, lit from the foot, an edge only when pointed at */
+   sections and no ruled bands */
 .ic-page:is([data-tab="about"], [data-tab="plugin"]) .wrapper.first { position: relative; isolation: isolate; }
 .ic-page:is([data-tab="about"], [data-tab="plugin"]) .ic-main > .wrapper { overflow-x: clip; }   /* what is wider than a narrow window is cut at the page's sides, so the page does not scroll sideways */
 .ic-page:is([data-tab="about"], [data-tab="plugin"]) .ic-main > .wrapper.style1.first { padding-top: 0 !important; background: var(--PaneBackground) !important; }
@@ -692,15 +678,11 @@ body.reduce-motion .way-card > :is(.wc-face, .wc-edge) { transition: none; }
 .ic-page:is([data-tab="about"], [data-tab="plugin"]) :is(#intro, #plugin) header p { max-width: 27em; }
 .ic-page:is([data-tab="about"], [data-tab="plugin"]) :is(#intro, #plugin) header p > span { display: inline; }
 .ic-page[data-tab="about"] #intro.container { max-width: min(100% - 2.5em, 1240px); }
-.ic-page[data-tab="about"] .ic-main > .wrapper.first #intro header { max-width: 760px; padding: 28px 0; }
-.ic-page[data-tab="about"] #intro header h1 { font-size: clamp(40px, 3.7vw, 54px); line-height: 1.06; margin: 0 0 10px; }
+.ic-page[data-tab="about"] .ic-main > .wrapper.first #intro header { max-width: none; padding: 28px 0; }
+.ic-page[data-tab="about"] #intro header h1 { max-width: none; font-size: 12.6cqw; line-height: 0.94; letter-spacing: -0.045em; margin: 0 0 0.28em -0.03em; }   /* as wide as the page's words are: one line where there is room */
+@container hero (min-width: 760px) { .ic-page[data-tab="about"] #intro header h1 { font-size: min(6.6cqw, 94px); } }
 .ic-page[data-tab="about"] #intro header p { margin: 0; }
-.ic-page[data-tab="about"] .way-cards { max-width: none; margin-top: 0; }
-html:not([data-ground="light"]) .ic-page[data-tab="about"] .way-card { color: #fff; }
-html:not([data-ground="light"]) .ic-page[data-tab="about"] .way-card .wc-face { background: radial-gradient(120% 90% at 18% 108%, color-mix(in srgb, var(--c) 46%, transparent), transparent 70%), linear-gradient(rgba(22, 22, 22, 0.80), rgba(10, 10, 10, 0.90)); backdrop-filter: blur(14px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14); transition: background-color 0.2s, transform 0.12s ease-out; }
-html:not([data-ground="light"]) .ic-page[data-tab="about"] .way-card .wc-edge { opacity: 0; transition: opacity 0.15s, transform 0.12s ease-out; }
-html:not([data-ground="light"]) .ic-page[data-tab="about"] .way-card:is(:hover, :focus-visible) .wc-edge { opacity: 1; }
-/* the first part's words, white as the cards' are */
+/* the first part's words, white */
 html:not([data-ground="light"]) .ic-page[data-tab="about"] #intro header :is(h1, p), html:not([data-ground="light"]) .ic-page[data-tab="about"] .wrapper.first .container:not(#intro) :is(.sec-title, header p) { color: #fff; }
 html:not([data-ground="light"]) .ic-page[data-tab="about"] .wrapper.first .container :is(h2, h3, p, li, strong, span, dt, dd, figcaption):not(h1 *, .sp-card *, .showcase *, .way-card *, .button *, button *, .title-name, header p strong, .plugin-formats *) { color: rgba(255, 255, 255, 0.88); }
 .ic-page[data-tab="plugin"] .ic-main #plugin.container.small { width: auto; max-width: min(100% - 2.5em, 1240px); }

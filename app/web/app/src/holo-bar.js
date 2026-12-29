@@ -19,7 +19,8 @@ const CARD = { w: 63, h: 88, thick: 0.33 };                   // mm: holo.spot's
 const EYE = [0.07987526, 0.08003662, 0.30295794];             // metres: where holo.spot sees it from, its middle at 0 (its shotCamera)
 // what is shown of the card: its middle, `y` mm above the card's; `px(W)`, the px to each mm of it, `W` px wide; and the
 // height map's size, as wide as the card and repeated down it
-const BAR = { y: 28.5, px: () => 9.28, map: { w: 2048, h: 256 } };
+const BAR_MM = 52;                                            // mm of the card across the bar at most: the rest is past its ends, for when it is turned
+const BAR = { y: 28.5, px: (W) => Math.max(9.28, W / BAR_MM), map: { w: 2048, h: 256 } };
 const LOGO_MM = 44;                                           // mm of the card across the mark
 const LOGO = { y: 0, px: (W) => W / LOGO_MM, map: { w: 1024, h: 1024 } };
 const HELD = { x: 0, y: -2.5 };                // degrees added to the card's own pose, the window flat: steel, with a little colour
