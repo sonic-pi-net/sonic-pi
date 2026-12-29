@@ -3,8 +3,8 @@
 // The scope over the home page's three cards (home.html .way-scope, site.css): Sonic Pi's scope of bars (scope.js
 // drawBars), the left channel up and the right down, of one of its samples (hero-scope-data.js). Scrolling the page plays
 // through the sound, silently. A card pointed at, or reached with the keyboard, turns all of it that card's colour, and
-// it makes one short run through the sound and back to where the scrolling has it. Where the cards are one under another,
-// the one in the middle of the window gives it its colour alone.
+// the mouse moving over the card goes through the sound as scrolling does: it stops when the mouse does, and once the
+// card is left it goes back to where the scrolling has it. On a phone it keeps its own two colours.
 // Unlike the app's: its bars fill all but a hairline of their room; it rises out of the flat line and goes back down into
 // it at the sides, where the app's starts at its full height; and on a light page the bars before leave no fading steps,
 // which look milky on white.
@@ -18,7 +18,8 @@ const SIDE = 0.025, RISE = 0.13, FALL = 0.2;   // of the width: the flat line at
 const STILL_AT = 0.4;                      // how far through the sound, with Reduce motion
 const KEEP = 1 - 70 / 255, STEPS = 8;      // scope.js BARS_KEEP: what is left of a picture in the next, 30 a second; and how many before are drawn
 const HOLD = 0.5, DROP = 45 / 70;          // spectrum.js: a peak holds this many seconds, then falls this much a second
-const RUN_MS = 1500, RUN = 0.5;            // a card pointed at: how long its run there and back takes, and how much of the sound it goes through
+const REACH = 0.5, REACH_PX = 450;         // the mouse over a card: how much of the sound it goes through before it turns back, and how far the mouse goes for that
+const FOLLOW_MS = 80;                      // how closely it follows the mouse: 63% of the way in this
 const COLOUR_MS = 90;                      // how quickly it takes a card's colour: 63% of the way in this
 
 const clamp = (v) => Math.min(1, Math.max(0, v));
@@ -36,8 +37,9 @@ export function mountHeroScope(host) {
   const dot = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
   const rgb = (colour) => { dot.fillStyle = colour; dot.fillRect(0, 0, 1, 1); return [...dot.getImageData(0, 0, 1, 1).data].slice(0, 3); };
   let width = 0, height = 0, dpr = 1, step = 4, count = 0, levels = [];   // levels: each picture's bars for this width, the left's then the right's
-  let inks = [], light = false, stacked = false, pointed = -1;
-  let away = 0, from = 0, reach = RUN, run = 1;   // how far through the sound it is from where the scrolling has it; how far it was as its run began; how far the run goes; and how much of it is done, 0 to 1
+  let inks = [], light = false, pointed = -1;
+  let scrolled = 0, away = 0, goal = 0;   // how far through the sound the scrolling has it, 0 to 1; how far from there it is; and how far the mouse has asked for
+  let reach = REACH, travelled = 0, mouse = null;   // the way it goes, and how far, for this card; how far the mouse has gone over it, px; and where the mouse was
   let now = null, drawn = "", frame = 0, last = 0;   // now: the colours of its two halves, on their way to those they should be
 
   function colours() {
@@ -46,11 +48,10 @@ export function mountHeroScope(host) {
   }
 
   function measure() {
-    const at = host.getBoundingClientRect(), side = page.getBoundingClientRect(), tops = cards.map((c) => c.getBoundingClientRect().top);
+    const at = host.getBoundingClientRect(), side = page.getBoundingClientRect();
     if (!at.width) return;   // its page is not the one on show
     width = page.clientWidth;
     height = Math.round(parseFloat(getComputedStyle(canvas).height));   // site.css --scope
-    stacked = tops[2] > tops[0] + 5;
     dpr = Math.min(2, devicePixelRatio);
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
@@ -81,19 +82,15 @@ export function mountHeroScope(host) {
     frame = 0;
     const top = canvas.getBoundingClientRect().top, view = innerHeight, calm = still();
     if (!count || top + height < 0 || top > view) { last = 0; return; }
-    const middle = stacked ? cards.findIndex((c) => { const r = c.getBoundingClientRect(); return r.top < view * 0.55 && r.bottom > view * 0.45; }) : -1;
-    const lit = pointed >= 0 ? pointed : middle, want = lit >= 0 ? [inks[lit], inks[lit]] : [inks[0], inks[1]];
+    const want = pointed >= 0 ? [inks[pointed], inks[pointed]] : [inks[0], inks[1]];
     const passed = last ? Math.min(time - last, 50) : 16, share = calm || !now ? 1 : 1 - Math.exp(-passed / COLOUR_MS);
     now = want.map((ink, half) => ink.map((v, c) => { const next = mix(now?.[half][c] ?? v, v, share); return Math.abs(next - v) < 1 ? v : next; }));
     const there = now.every((ink, half) => ink.every((v, c) => v === want[half][c]));
     const fills = now.map((ink) => `rgb(${ink.map(Math.round).join(" ")})`);
-    const scrolled = clamp((view - top - height / 2) / view);   // from its coming into the window to its leaving
-    if (calm) run = 1;
-    if (run === 0) reach = scrolled > 0.5 ? -RUN : RUN;   // towards whichever end is further
-    if (run < 1) run = Math.min(1, run + passed / RUN_MS);
-    // out and back; begun during another run, from where that had got to
-    away = run < 1 ? from * (1 - ease(run)) + (reach * (1 - Math.cos(2 * Math.PI * run))) / 2 : 0;
-    const moving = !there || run < 1, at = (calm ? STILL_AT : clamp(scrolled + away)) * (PICTURES - 1);
+    scrolled = clamp((view - top - height / 2) / view);   // from its coming into the window to its leaving
+    away = calm ? 0 : mix(away, goal, 1 - Math.exp(-passed / FOLLOW_MS));
+    if (Math.abs(away - goal) < 0.0005) away = goal;
+    const moving = !there || (!calm && away !== goal), at = (calm ? STILL_AT : clamp(scrolled + away)) * (PICTURES - 1);
     last = moving ? time : 0;
     const key = `${at} ${fills}`;
     if (key !== drawn) { drawn = key; paint(at, fills); }
@@ -129,13 +126,21 @@ export function mountHeroScope(host) {
 
   const soon = () => { frame ||= requestAnimationFrame(draw); };
   const point = (k) => {
-    if (k >= 0 && k !== pointed) { from = away; run = 0; }
     pointed = k;
+    goal = travelled = 0;
+    reach = scrolled > 0.5 ? -REACH : REACH;   // towards whichever end is further
     soon();
   };
   for (const [k, card] of cards.entries()) {
-    card.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch") point(k); });
-    card.addEventListener("pointerleave", () => point(-1));
+    card.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch") { point(k); mouse = [e.clientX, e.clientY]; } });
+    card.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "touch" || pointed !== k || !mouse) return;
+      travelled += Math.hypot(e.clientX - mouse[0], e.clientY - mouse[1]);
+      mouse = [e.clientX, e.clientY];
+      goal = (reach * (1 - Math.cos((Math.PI * travelled) / REACH_PX))) / 2;   // slowing to turn round at each end
+      soon();
+    });
+    card.addEventListener("pointerleave", () => { point(-1); mouse = null; });
     card.addEventListener("focus", () => { if (card.matches(":focus-visible")) point(k); });
     card.addEventListener("blur", () => point(-1));
   }

@@ -1882,7 +1882,7 @@ const homeChecks = async (browser) => {
 
 // The scope over the home page's three cards (hero-scope.js): at the top of the page pink over blue, flat at both sides and
 // clear of the cards; scrolling moves its bars, the same way each time; a card pointed at, or reached by the keyboard,
-// turns it that card's colour and moves its bars once, there and back, and on a phone the card in the middle of the window does; it is drawn in a new theme's
+// turns it that card's colour and the mouse moving over it moves its bars; it is drawn in a new theme's
 // colours; and with Reduce motion the scrolling leaves it alone. The cards' buttons are level and on the first screen,
 // and change under the mouse
 const heroScopeChecks = async (browser) => {
@@ -1912,9 +1912,8 @@ const heroScopeChecks = async (browser) => {
   const now = (pg) => pg.evaluate(() => window.scopeNow()), said = ({ heights, ...rest }) => JSON.stringify(rest);
   const scroll = async (pg, to) => { await pg.evaluate((y) => window.scrollHome(y), to); await twoFrames(pg); return now(pg); };
   const turns = (pg, up, down) => pg.waitForFunction(([u, d]) => { const s = window.scopeNow(); return s.up === u && s.down === d; }, [up, down], { timeout: HANG }).then(() => true, () => false);
-  // looked at every frame from before the card is pointed at, so a run that is over before it is asked about is still seen
-  const watch = (pg, at) => pg.evaluate((w) => { window.scopeMoved = false; const look = () => { if (window.scopeNow().heights !== w) window.scopeMoved = true; else requestAnimationFrame(look); }; look(); }, at);
-  const moved = (pg) => pg.waitForFunction(() => window.scopeMoved, null, { timeout: HANG }).then(() => true, () => false);
+  // still for 12 frames together, and what is drawn then
+  const stops = (pg) => pg.evaluate(async () => { let was = null, same = 0; while (same < 12) { await new Promise((r) => requestAnimationFrame(r)); const { heights } = window.scopeNow(); same = heights === was ? same + 1 : 0; was = heights; } return was; });
   const boxes = (pg) => pg.evaluate(() => { for (const e of document.querySelectorAll(".way-scope .way-card > *")) for (const a of e.getAnimations()) a.finish(); return [...document.querySelectorAll(".way-scope .wc-face, .way-scope .wc-edge")].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top]; }).join(" "); });
   const rests = (pg, at) => pg.waitForFunction((w) => window.scopeNow().heights === w, at, { timeout: HANG }).then(() => true, () => false);
   {
@@ -1925,10 +1924,15 @@ const heroScopeChecks = async (browser) => {
     check("scrolling moves the bars of the home page's scope, and scrolling back puts them back", down.heights !== top.heights && back.heights === top.heights, `${down.heights !== top.heights} ${back.heights === top.heights}`);
     const placed = await boxes(pg);
     for (const way of ["app", "web", "plugin"]) {
-      await watch(pg, top.heights);
       await pg.locator(`.way-card[data-way="${way}"] .wc-name`).hover();
       check(`pointing at the ${way} card turns the home page's scope its colour`, await turns(pg, way, way), said(await now(pg)));
-      check(`and with the ${way} card pointed at, the scope's bars move, and end where they were`, await moved(pg) && await rests(pg, top.heights));
+      check(`and with the mouse still on the ${way} card, the scope's bars are where the scrolling has them`, await rests(pg, top.heights) && await stops(pg) === top.heights);
+      const { x, y } = await pg.locator(`.way-card[data-way="${way}"] .wc-name`).boundingBox();
+      await pg.mouse.move(x + 60, y + 60, { steps: 6 });
+      const there = await stops(pg);
+      await pg.mouse.move(x + 60, y + 150, { steps: 6 });
+      const further = await stops(pg);
+      check(`and moving the mouse over the ${way} card moves them, and they stop when it does`, there !== top.heights && further !== there);
       check(`and the cards stay where they are, the ${way} card pointed at`, await boxes(pg) === placed, `${placed} | ${await boxes(pg)}`);
     }
     await pg.mouse.move(2, 2);
@@ -1978,7 +1982,9 @@ const heroScopeChecks = async (browser) => {
     const top = await now(pg);
     check("on a phone the home page's scope is pink over blue at the top of the page", top.up === "web" && top.down === "plugin" && top.tallest > 0.2, said(top));
     await pg.evaluate(() => { const r = document.querySelector('.way-card[data-way="web"]').getBoundingClientRect(); window.scrollHome(r.top + r.height / 2 - innerHeight / 2); });
-    check("on a phone, with the Web card in the middle of the window, the home page's scope is its colour", await turns(pg, "web", "web"), said(await now(pg)));
+    await stops(pg);
+    const down = await now(pg);
+    check("on a phone the home page's scope keeps its two colours as the page is scrolled to a card, its bars moving", down.up === "web" && down.down === "plugin" && down.heights !== top.heights, said(down));
     await pg.close();
   }
   {
@@ -1986,8 +1992,9 @@ const heroScopeChecks = async (browser) => {
     const top = await now(pg), down = await scroll(pg, 120);
     check("with Reduce motion, scrolling leaves the home page's scope as it is", top.tallest > 0.2 && down.heights === top.heights, said(top));
     await pg.locator('.way-card[data-way="app"] .wc-name').hover();
-    const lit = await turns(pg, "app", "app");
-    await twoFrames(pg);
+    const lit = await turns(pg, "app", "app"), box = await pg.locator('.way-card[data-way="app"] .wc-name').boundingBox();
+    await pg.mouse.move(box.x + 60, box.y + 150, { steps: 6 });
+    await stops(pg);
     const pointed = await now(pg);
     check("with Reduce motion, a card pointed at changes the scope's colour and not its bars", lit && pointed.heights === top.heights, said(pointed));
     await pg.close();
