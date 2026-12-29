@@ -272,6 +272,15 @@ export function setFlashBrightness(percent) {
   if (themes) paintFlashWash();
 }
 
+/** The colours of the home page's Plugin and App cards (site.css .way-card), beside the Web's, the accent. The Plugin's is
+ *  the scope's second, or on a light page the numbers', deeper there. The App's is the keywords', but in a theme of two
+ *  colours, where that is the Plugin's too, the accent: so the Plugin's is never another card's. */
+function cardRoles(accent) {
+  const bg = colour("Background"), plugin = colour(luma601(bg) < 128 ? "Scope_2" : "NumberForeground"), keyword = colour("KeywordForeground");
+  const app = cssColour(keyword) === cssColour(plugin) ? accent : keyword;
+  return { pluginCard: plugin, onPluginCard: wordsOnFill(plugin, bg), appCard: app, onAppCard: wordsOnFill(app, bg), appCardOnTint: onItsTint(app, bg) };
+}
+
 function apply() {
   const scheme = themes.schemes[state.scheme];
   rebuildHueSpread(scheme.colours);
@@ -288,6 +297,7 @@ function apply() {
     onKeyword: wordsOnFill(colour("KeywordForeground"), colour("Background")), onAccent: wordsOnFill(accent, colour("Background")),
     onNumber: wordsOnFill(colour("NumberForeground"), colour("Background")),
     keywordOnTint: onItsTint(colour("KeywordForeground"), colour("Background")),
+    ...cardRoles(accent),
     // a surface floating over the panels (the completion popup): a step towards the
     // foreground, a bigger one in the dark, where a shadow alone says nothing
     raisedSurface: blend(pane, fg, luma601(pane) < 128 ? 0.11 : 0.04),

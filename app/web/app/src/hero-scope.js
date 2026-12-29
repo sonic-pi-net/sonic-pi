@@ -12,7 +12,7 @@
 // it is one picture, and changes only its colour.
 import { A_SECOND, BARS, LEVELS, PICTURES } from "./hero-scope-data.js";
 
-const WAYS = [["web", "--HighlightedBackground"], ["plugin", "--NumberForeground"], ["app", "--KeywordForeground"]];
+const WAYS = ["web", "plugin", "app"];     // the cards. Theirs are its colours (site.css --c): the Web's up and the Plugin's down, as the app's scope's are
 const MOST = 256;                          // bars: the app's most
 const SIDE = 0.025, RISE = 0.13, FALL = 0.2;   // of the width: the flat line at each side, and, of what is between, the way up and the way down
 const STILL_AT = 0.4;                      // how far through the sound, with Reduce motion
@@ -26,11 +26,11 @@ const ease = (t) => t * t * (3 - 2 * t);
 const mix = (a, b, t) => a + (b - a) * t;
 
 /** The scope over the cards in `host` (.way-scope). Returns what draws it again for a new theme. Mounted already
- *  (first-paint.js), the same. */
+ *  (first-paint.js), the same, and drawn again now: the theme may have come since. */
 export function mountHeroScope(host) {
-  if (host.sp_recolour) return host.sp_recolour;
+  if (host.sp_recolour) { host.sp_recolour(); return host.sp_recolour; }
   const canvas = host.querySelector(".ws-canvas"), g = canvas.getContext("2d");
-  const page = host.closest(".ic-main"), cards = WAYS.map(([way]) => host.querySelector(`.way-card[data-way="${way}"]`));
+  const page = host.closest(".ic-main"), cards = WAYS.map((way) => host.querySelector(`.way-card[data-way="${way}"]`));
   const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const still = () => document.body.classList.contains("reduce-motion") || lessMotion.matches;
   const dot = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
@@ -41,8 +41,7 @@ export function mountHeroScope(host) {
   let now = null, drawn = "", frame = 0, last = 0;   // now: the colours of its two halves, on their way to those they should be
 
   function colours() {
-    const look = getComputedStyle(host);
-    inks = WAYS.map(([, name]) => rgb(look.getPropertyValue(name).trim()));
+    inks = cards.map((card) => rgb(getComputedStyle(card).getPropertyValue("--c").trim()));
     light = document.documentElement.dataset.ground === "light";
   }
 

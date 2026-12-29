@@ -1886,8 +1886,9 @@ const homeChecks = async (browser) => {
 // colours; and with Reduce motion the scrolling leaves it alone. The cards' buttons are level and on the first screen,
 // and change under the mouse
 const heroScopeChecks = async (browser) => {
-  const open = async (options) => {
+  const open = async ({ scheme, ...options } = {}) => {
     const pg = await browser.newPage({ ...HTTPS, viewport: { width: 1440, height: 900 }, colorScheme: "light", reducedMotion: "no-preference", ...options }), errors = [];
+    if (scheme) await pg.addInitScript(([key, value]) => localStorage.setItem(key, value), ["sp-theme", JSON.stringify({ scheme })]);
     pg.setDefaultTimeout(HANG);
     pg.on("pageerror", (e) => errors.push(e.message));
     await pg.goto(BASE + "index.html");
@@ -1950,6 +1951,16 @@ const heroScopeChecks = async (browser) => {
     check("no uncaught errors from the home page's scope", errors.length === 0, errors.slice(0, 3).join(" | "));
     await pg.close();
   }
+  const themes = new Set();
+  for (const scheme of ["light", "dark", "high_contrast", "mild_dark", "phosphor", "signal"]) {
+    // some have two colours, not three: the Plugin's card is still like neither of the others, and the scope has the Web's and its
+    const { pg } = await open({ scheme });
+    const settled = await turns(pg, "web", "plugin"), at = await now(pg), cards = await pg.evaluate(() => [...document.querySelectorAll(".way-card")].map((c) => getComputedStyle(c.querySelector(".wc-edge path")).stroke));
+    themes.add(cards.join());
+    check(`in the theme ${scheme} the Plugin's card is a colour of its own, and the scope is the Web's over the Plugin's`, cards.length === 3 && cards[1] !== cards[0] && cards[1] !== cards[2] && settled, said(at) + cards);
+    await pg.close();
+  }
+  check("those were six themes, each with its own cards", themes.size === 6, [...themes].join(" | "));
   for (const colorScheme of ["light", "dark"]) {
     const { pg } = await open({ colorScheme });
     const words = await pg.evaluate(() => [...document.querySelectorAll(".way-card .wc-go")].map((b) => getComputedStyle(b).color));

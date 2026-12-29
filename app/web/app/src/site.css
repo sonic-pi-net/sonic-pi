@@ -178,8 +178,11 @@
    a line about it; the Plugin's has its code too (way-cards.js).
    --tall is a card's least height, more than its words need: room round them */
 .way-card { --c: var(--HighlightedBackground); --on: var(--onAccent, var(--Background)); --mark: var(--c); --tall: 186px; position: relative; display: block; min-width: 0; font-size: var(--t-ui); color: var(--Foreground); text-decoration: none; }
-:is(.way-card[data-way="app"], .in-keyword) { --c: var(--KeywordForeground); --on: var(--onKeyword, var(--Background)); --mark: var(--keywordOnTint, var(--c)); }
-:is(.way-card[data-way="plugin"], .in-number) { --c: var(--NumberForeground); --on: var(--onNumber, var(--Background)); }
+.in-keyword { --c: var(--KeywordForeground); --on: var(--onKeyword, var(--Background)); --mark: var(--keywordOnTint, var(--c)); }
+.in-number { --c: var(--NumberForeground); --on: var(--onNumber, var(--Background)); }
+/* the home page's, by the theme (theme.js cardRoles); before it has been read, a first visit's, whose are these */
+.way-card[data-way="plugin"] { --c: var(--pluginCard, var(--NumberForeground)); --on: var(--onPluginCard, var(--onNumber, var(--Background))); }
+.way-card[data-way="app"] { --c: var(--appCard, var(--KeywordForeground)); --on: var(--onAppCard, var(--onKeyword, var(--Background))); --mark: var(--appCardOnTint, var(--keywordOnTint, var(--c))); }
 .way-card:hover { color: var(--Foreground); }   /* not the links' colour on hover, nor on a phone once touched: the card's edge and tint say it */
 .way-card:focus-visible { outline: none; }
 /* and it comes up a little, at once. What is drawn moves, not the link itself, which would slip out from under a pointer
