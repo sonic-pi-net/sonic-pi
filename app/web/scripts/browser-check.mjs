@@ -540,7 +540,8 @@ const completionPage = async (browser, opts) => {
   return { ctx, pg, errors, touch, booted, data };
 };
 // A line that ends its block goes out to the block's own depth as it is typed (typed-outdent.js), on a computer's keyboard, a
-// phone's code keyboard and in a card; and Return moves out one left at the depth inside it.
+// phone's code keyboard and in a card; and Return moves out one left at the depth inside it. Return after a do writes its end,
+// the caret between the two; an end typed takes that one's place.
 const indentChecks = async (browser) => {
   const LOOP = "live_loop :foo do\n  sleep 1\nend";
   const open = async (options, page) => {
@@ -559,6 +560,19 @@ const indentChecks = async (browser) => {
     await pg.keyboard.press("Enter");
     await pg.keyboard.type("end");
     const typed = await code(pg);
+    await put(pg, "live_loop :foo do");
+    await pg.keyboard.press("Enter");
+    const written = await code(pg);
+    await pg.keyboard.type("sleep 1");
+    const between = await code(pg);
+    await pg.keyboard.press("Enter");
+    await pg.keyboard.type("end");
+    const over = await code(pg);
+    await put(pg, "live_loop :foo do");
+    await pg.keyboard.press("Enter");
+    await pg.keyboard.press("ControlOrMeta+z");
+    const undone = await code(pg);
+    check("Return after a do writes its end, the caret between the two, an end typed takes its place, and an undo takes it away", written === "live_loop :foo do\n  \nend" && between === LOOP && over === LOOP && undone === "live_loop :foo do\n  ", JSON.stringify({ written, between, over, undone }));
     await put(pg, "live_loop :foo do\n  sleep 1\n  end");
     await pg.keyboard.press("Enter");
     await pg.keyboard.type("4");
@@ -569,6 +583,10 @@ const indentChecks = async (browser) => {
   {
     const { ctx, pg } = await open({ viewport: { width: 393, height: 760 }, isMobile: true, hasTouch: true }, "code.html");
     await pg.evaluate(() => window.sonicPi.keyboard.open());
+    await put(pg, "live_loop :foo do");
+    for (const key of ["{enter}", "p"]) await pg.tap(`#input-dock .hg-button[data-skbtn="${key}"]`);
+    const between = await code(pg);
+    check("Return after a do on a phone's code keyboard writes its end, and what is tapped next goes between the two", between === "live_loop :foo do\n  p\nend", JSON.stringify(between));
     await put(pg, "live_loop :foo do\n  sleep 1");
     for (const key of ["{enter}", "e", "n", "d"]) await pg.tap(`#input-dock .hg-button[data-skbtn="${key}"]`);
     const typed = await code(pg);

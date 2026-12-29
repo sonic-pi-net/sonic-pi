@@ -2,7 +2,7 @@
 // The editor's block depths (src/indent.js): the indent level Enter and Align give each line.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blockIndents, dedents, outdentOf } from "../src/indent.js";
+import { blockIndents, dedents, missingEnd, outdentOf } from "../src/indent.js";
 
 const indentsOf = (code) => blockIndents(code.split("\n")).indents;
 
@@ -47,4 +47,18 @@ test("a line that ends its block loses a level when it is at the depth of the li
   assert.equal(outdentOf(["live_loop :foo do", "  sleep 1"]), 0);
   assert.equal(outdentOf(["live_loop :foo do", "      sleep 1", "      end"]), 0);
   assert.equal(outdentOf(["  end"]), 0);
+});
+
+test("the end a block is missing is said, and none for one that has its own", () => {
+  const missing = (code, n = 0) => missingEnd(code.split("\n"), n);
+  assert.equal(missing("live_loop :foo do"), "end");
+  assert.equal(missing("live_loop :foo do |x|  # a comment"), "end");
+  assert.equal(missing("4.times {"), "}");
+  assert.equal(missing("if one_in(2)"), "end");
+  assert.equal(missing("play 60 if one_in(2)"), null);
+  assert.equal(missing("live_loop :foo do\n  sleep 1\nend"), null);
+  assert.equal(missing("live_loop :foo do\nlive_loop :bar do\n  sleep 1\nend"), "end");   // the end there is the other's
+  assert.equal(missing("live_loop :foo do\n  4.times do\nend", 1), "end");
+  assert.equal(missing("live_loop :foo do\n  sleep 1\nend\n\n4.times do"), null);   // another block's is missing, not this one's
+  assert.equal(missing("if one_in(2)\n  play 60\nelse\n  play 62"), null);
 });

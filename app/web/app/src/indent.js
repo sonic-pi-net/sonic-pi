@@ -48,3 +48,21 @@ export function outdentOf(lines) {
   const { depth } = blockIndents(lines.slice(0, -1));
   return depth > 0 && last.match(/^\s*/)[0] === UNIT.repeat(depth) ? UNIT.length : 0;
 }
+
+/** How many more blocks `lines` open than they end: 0 with every one ended, less with an end too many. */
+export function unended(lines) {
+  let n = 0;
+  for (const raw of lines) { const s = stripLine(raw); if (CLOSES.test(s)) n--; if (opens(s)) n++; }
+  return n;
+}
+
+/** What is to be written to end the block that line `n` of `lines` opens ("end", or "}"), or null: it opens none, or its
+ *  end is there already, on the next line of code no further in than it. */
+export function missingEnd(lines, n) {
+  const s = stripLine(lines[n]);
+  if (!opens(s) || unended(lines) <= 0) return null;
+  const lead = (text) => text.match(/^\s*/)[0].length, at = lead(lines[n]);
+  const next = lines.slice(n + 1).find((text) => stripLine(text) !== "" && lead(text) <= at);
+  if (next !== undefined && lead(next) === at && dedents(next)) return null;
+  return /\{\s*(\|[^|]*\|)?$/.test(s) ? "}" : "end";
+}

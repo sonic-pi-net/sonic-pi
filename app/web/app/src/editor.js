@@ -10,13 +10,13 @@ import { EditorState, Compartment, StateField, StateEffect, RangeSet, ChangeSet,
 import { icon, inner, paths } from "./icons.js";
 import { EditorView, ViewPlugin, layer, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, Decoration, WidgetType, GutterMarker, gutterLineClass } from "@codemirror/view";
 import {
-  history, historyKeymap, defaultKeymap, indentMore, indentLess, undo, redo, selectAll, transposeChars, moveLineUp, moveLineDown,
+  history, historyKeymap, isolateHistory, defaultKeymap, indentMore, indentLess, undo, redo, selectAll, transposeChars, moveLineUp, moveLineDown,
   cursorCharForward, cursorCharBackward, cursorLineDown, cursorLineUp, cursorLineBoundaryForward, cursorLineBoundaryBackward, cursorDocStart, cursorDocEnd, cursorGroupForward, cursorGroupBackward,
   selectCharForward, selectCharBackward, selectLineDown, selectLineUp, selectLineBoundaryForward, selectLineBoundaryBackward, selectDocStart, selectDocEnd, selectGroupForward, selectGroupBackward,
   deleteCharForward, deleteCharBackward, deleteGroupForward, deleteGroupBackward,
 } from "@codemirror/commands";
 import { bracketMatching, indentUnit } from "@codemirror/language";
-import { blockIndents, dedents, outdentOf } from "./indent.js";
+import { blockIndents, dedents, missingEnd, outdentOf } from "./indent.js";
 import { typedOutdent } from "./typed-outdent.js";
 import { search, searchKeymap, highlightSelectionMatches, openSearchPanel, closeSearchPanel, findNext, findPrevious, SearchQuery, setSearchQuery, getSearchQuery } from "@codemirror/search";
 import { acceptCompletion, closeCompletion, completionKeymap, completionStatus, startCompletion, selectedCompletion } from "@codemirror/autocomplete";
@@ -126,7 +126,9 @@ const caretLead = layer({
   },
 });
 
-/** Return: a new line at its block's depth. The line it leaves is moved out if it ends the block and has not been (indent.js outdentOf). */
+/** Return: a new line at its block's depth. The line it leaves is moved out if it ends the block and has not been (indent.js
+ *  outdentOf); if it opens one with no end, that is written under the new line, an undo of its own (indent.js missingEnd).
+ *  Typing the end takes that one's place (typed-outdent.js). */
 export function newlineAndIndent(view) {
   const { state } = view;
   const pos = state.selection.main.head;
@@ -144,6 +146,8 @@ export function newlineAndIndent(view) {
     scrollIntoView: true,
     userEvent: "input",
   });
+  const end = after.trim() === "" && state.selection.main.empty ? missingEnd(state.doc.toString().split("\n"), line.number - 1) : null;
+  if (end) view.dispatch({ changes: { from: view.state.selection.main.head, insert: `\n${line.text.match(/^\s*/)[0]}${end}` }, selection: view.state.selection, annotations: isolateHistory.of("full"), userEvent: "input" });
   return true;
 }
 

@@ -50,3 +50,28 @@ test("an undo takes the move back with the word", () => {
   undo({ state, dispatch: (tr) => { state = tr.state; } });
   assert.equal(code(state), LOOP);
 });
+
+/** `state` with the caret at the `|` in `text`. */
+const at = (text) => EditorState.create({ doc: text.replace("|", ""), selection: { anchor: text.indexOf("|") }, extensions: [typedOutdent, history()] });
+const shown = (state) => { const d = code(state), h = state.selection.main.head; return `${d.slice(0, h)}|${d.slice(h)}`; };
+
+test("an end typed over the block's own takes its place, the blank lines between them gone", () => {
+  assert.equal(shown(type(at("live_loop :foo do\n  sleep 1\n  |\nend\nplay 60"), "end")), "live_loop :foo do\n  sleep 1\nend|\nplay 60");
+  assert.equal(shown(type(at("live_loop :foo do\n  sleep 1\n  |\n\nend"), "end")), "live_loop :foo do\n  sleep 1\nend|");
+  assert.equal(shown(type(at("4.times {\n  play 60\n  |\n}"), "}")), "4.times {\n  play 60\n}|");
+});
+
+test("an inner end leaves the outer block's, wherever they are laid out", () => {
+  assert.equal(shown(type(at("live_loop :a do\n  4.times do\n    play 60\n    |\nend"), "end")), "live_loop :a do\n  4.times do\n    play 60\n  end|\nend");
+  assert.equal(shown(type(at("live_loop :a do\n4.times do\nplay 60\n|\nend"), "end")), "live_loop :a do\n4.times do\nplay 60\nend|\nend");
+});
+
+test("a longer word gives the block's own end back", () => {
+  assert.equal(shown(type(at("live_loop :foo do\n  |\nend\nplay 60"), "end_note = 60")), "live_loop :foo do\n  end_note = 60|\nend\nplay 60");
+});
+
+test("an undo gives the block's own end back too", () => {
+  let state = type(at("live_loop :foo do\n  |\nend"), "end");
+  undo({ state, dispatch: (tr) => { state = tr.state; } });
+  assert.equal(code(state), "live_loop :foo do\n  \nend");
+});
