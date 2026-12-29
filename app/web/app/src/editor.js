@@ -38,9 +38,15 @@ import { dropPreview } from "./drop-preview.js";
 import { loopHeaderLine, scopeLineAfter } from "./loop-scope-place.js";
 
 export const NUM_BUFFERS = 10;   // the most a set can have (workspace.js MAX_BUFFERS); each set its own number
-// the first buffer on a first visit (workspace.js puts it there): notes to hear, change and hear again — short lines,
-// few words, the same on every screen (the toolbar's buttons, not their keys). Its words are comments in the person's
-// language, each line made one here, so no translation can put a word into the code
+// the first buffer on a first visit (workspace.js puts it there): a few lines that sound good and go on until they are
+// stopped. Only code: what to do with it is said beside it (welcome.js), not in comments, which confuse a beginner
+export const STARTER = `live_loop :dnb do
+  sample :bass_dnb_f
+  sample :loop_amen, beat_stretch: 4
+  sleep 4
+end
+`;
+// the starter before it said what to do in comments, in the person's language
 const starter = (words) => `${words.split("\n").map((l) => `# ${l}`.trim()).join("\n")}
 
 use_synth :pluck
@@ -48,7 +54,6 @@ play 48
 play 52
 play 72
 `;
-export const STARTER = starter(tr("Welcome to Sonic Pi!\n\nPress ▶ to run and hear this code.\n\nTry changing the notes\nand press ▶ again.\n\nStuck? Press Δ for help.\nHave fun!"));
 const FONT_KEY = "sp-font-size";
 const LOG_KEY = "sp-log-smaller";
 /** The log and the cues are the code's size less this many px, chosen in Preferences, never under `least`. Native's
@@ -56,9 +61,9 @@ const LOG_KEY = "sp-log-smaller";
  *  code size: here the log sits further under the code by default, and can go further (28 November 2026). */
 export const LOG_SMALLER = { initial: 7, max: 12, least: 6 };
 /** Whether a buffer's text is free for code arriving: nothing in it, or the first visit's starter as it came. */
-// (and a starter an earlier version gave, still untouched in a buffer: as free as today's; and today's in English, from
-// before the person chose a language)
-export const FORMER_STARTERS = [starter("Welcome to Sonic Pi!\n\nPress ▶ to run and hear this code.\n\nTry changing the notes\nand press ▶ again.\n\nStuck? Press Δ for help.\nHave fun!"), `# Welcome to Sonic Pi!
+// (and a starter an earlier version gave, still untouched in a buffer: as free as today's; the one with comments in
+// English too, from before the person chose a language)
+export const FORMER_STARTERS = [starter(tr("Welcome to Sonic Pi!\n\nPress ▶ to run and hear this code.\n\nTry changing the notes\nand press ▶ again.\n\nStuck? Press Δ for help.\nHave fun!")), starter("Welcome to Sonic Pi!\n\nPress ▶ to run and hear this code.\n\nTry changing the notes\nand press ▶ again.\n\nStuck? Press Δ for help.\nHave fun!"), `# Welcome to Sonic Pi!
 #
 # Press ▶ to run and hear this code.
 #

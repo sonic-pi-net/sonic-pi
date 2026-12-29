@@ -2324,11 +2324,7 @@ msgid "Showing the panel..."
 msgstr ""
 
 #: app/src/main.js
-msgid "Welcome to Sonic Pi!"
-msgstr ""
-
-#: app/src/main.js
-msgid "Toggle the documentation by clicking this glyph."
+msgid "Stuck? Press Δ for help."
 msgstr ""
 
 #: app/src/main.js
@@ -4552,6 +4548,14 @@ msgstr ""
 
 #: app/src/versions.js
 msgid "Plugin"
+msgstr ""
+
+#: app/src/welcome.js
+msgid "Welcome to Sonic Pi!"
+msgstr ""
+
+#: app/src/welcome.js
+msgid "Press ▶ to start and ■ to stop."
 msgstr ""
 
 #: app/src/workspace.js

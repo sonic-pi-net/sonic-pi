@@ -3508,29 +3508,53 @@ const bufferBarChecks = async (browser) => {
   check("the bars look the same on a narrow page as on a wide one: their colour, frost and lines", JSON.stringify(narrow.open.looks) === JSON.stringify(web.open.looks), JSON.stringify({ wide: web.open.looks, narrow: narrow.open.looks }));
   check("the stop, Home, the line at the window's foot and the tempo's controls look the same on a narrow page as on a wide one", JSON.stringify(narrow.open.frame) === JSON.stringify(web.open.frame), JSON.stringify({ wide: web.open.frame, narrow: narrow.open.frame }));
 };
-// A first visit's pointer to Help (main.js showHelpHint): shown with the editor, the Δ swelling out of itself, gone for
-// good once Help is opened.
+// A first visit: a starter that is only code, and a note at Run that says how to start and stop, the code moved down
+// clear of it (welcome.js). Once the code has been started and stopped, it goes, and there is one at Help (main.js
+// showHelpHint), the Δ swelling out of itself, gone for good once Help is opened.
 const helpHintChecks = async (browser) => {
-  const first = await browser.newPage({ ...HTTPS, viewport: { width: 1280, height: 800 } });
-  first.setDefaultTimeout(HANG);
-  await first.goto(BASE + "#app");
-  await first.waitForSelector("#help-hint:not([hidden])", { timeout: HANG }).catch(timedOut);
-  const hint = await first.evaluate(() => {
-    const el = document.getElementById("help-hint");
-    if (!el || el.hidden) return null;
-    const r = document.querySelector("#btn-help .tb-glyph").getBoundingClientRect(), e = getComputedStyle(document.getElementById("btn-help"), "::before"), c = document.getElementById("btn-help").getBoundingClientRect(), g = e.content === "none" ? { left: NaN, top: NaN, width: 0, height: 0 } : { left: c.left + c.width / 2 - parseFloat(e.width) / 2, top: c.top + c.height / 2 - parseFloat(e.height) / 2, width: parseFloat(e.width), height: parseFloat(e.height) };
-    // the note a tooltip, as the button's own: beneath it, its caret's point (tooltip.js placeTip --caret-x) at the button's middle
-    const n = el.getBoundingClientRect(), point = n.left + parseFloat(el.style.getPropertyValue("--caret-x"));
-    return { off: Math.hypot((g.left + g.width / 2) - (r.left + r.width / 2), (g.top + g.height / 2) - (r.top + r.height / 2)), says: el.textContent,
-      tip: el.classList.contains("sp-tip"), beneath: n.top - c.bottom, aim: Math.abs(point - (c.left + c.width / 2)) };
-  });
-  check("a first visit points at Help: the Δ's echo centred on it and a note beneath it, drawn as a tooltip with its caret at the button",
-    hint && hint.off < 1 && /Toggle the documentation/.test(hint.says) && hint.tip && hint.beneath > 0 && hint.aim <= 1, JSON.stringify(hint));
-  await first.click("#btn-help");
-  await first.reload();
-  await first.waitForFunction(() => window.sonicPi?.editor, null, { timeout: HANG }).catch(timedOut);
-  check("once Help has been opened, the pointer to it is gone for good", await first.evaluate(() => !document.getElementById("help-hint")));
-  await first.close();
+  for (const [width, height] of [[1280, 800], [390, 760]]) {
+    const first = await browser.newPage({ ...HTTPS, viewport: { width, height } });
+    first.setDefaultTimeout(HANG);
+    await first.goto(BASE + "#app");
+    await first.waitForSelector("#welcome:not([hidden])", { timeout: HANG }).catch(timedOut);
+    await twoFrames(first);
+    // on a phone Run is so near the edge that the caret, kept clear of the note's cut corner, is 3px right of its middle
+    const welcome = await first.evaluate(() => {
+      const el = document.getElementById("welcome"), code = window.sonicPi.editor.getCode();
+      if (!el || el.hidden) return { code };
+      const n = el.getBoundingClientRect(), run = document.getElementById("btn-run"), c = run.getBoundingClientRect(), view = window.sonicPi.editor.view;
+      return { code, says: el.textContent, icons: [...el.querySelectorAll("[role=img]")].map((g) => g.getAttribute("aria-label")).join(""), tip: el.classList.contains("sp-tip"), beneath: n.top - c.bottom,
+        aim: Math.abs(n.left + parseFloat(el.style.getPropertyValue("--caret-x")) - (c.left + c.width / 2)), clear: view.coordsAtPos(0).top - n.bottom, onScreen: n.left >= 0 && n.right <= innerWidth, hinting: run.classList.contains("hinting"), name: run.getAttribute("aria-label") };
+    });
+    check(`at ${width}px a first visit's code is only code, no comments`, /^live_loop/.test(welcome.code) && !welcome.code.includes("#"), JSON.stringify(welcome.code));
+    check(`at ${width}px a first visit has a note at Run saying how to start and stop, clear of the code`,
+      /Welcome to Sonic Pi!/.test(welcome.says) && welcome.icons === "▶■" && welcome.tip && welcome.beneath > 0 && welcome.aim <= 4 && welcome.clear > 0 && welcome.clear < 40 && welcome.onScreen && welcome.hinting && welcome.name === "Run", JSON.stringify(welcome));
+    await first.click("#btn-run");
+    await first.waitForFunction(() => !document.getElementById("btn-run").classList.contains("hinting"), null, { timeout: HANG }).catch(timedOut);
+    check(`at ${width}px the note stays while the code plays, Run no longer swelling, and there is no other note`, await first.evaluate(() => !!document.querySelector("#welcome:not([hidden])") && !document.querySelector("#btn-run.hinting") && !document.getElementById("help-hint")));
+    await first.click("#btn-stop");
+    await first.waitForSelector("#help-hint:not([hidden])", { timeout: HANG }).catch(timedOut);
+    await twoFrames(first);
+    const after = await first.evaluate(() => ({ welcome: !!document.getElementById("welcome"), room: document.getElementById("editor-mount").style.paddingTop, tips: ["btn-run", "btn-stop"].map((id) => { const b = document.getElementById(id); return b.title || b.dataset.tip || ""; }) }));
+    check(`at ${width}px, stopped, the note goes, the code goes back up, and Run and Stop have their tooltips`, !after.welcome && after.room === "" && after.tips.every(Boolean), JSON.stringify(after));
+    const hint = await first.evaluate(() => {
+      const el = document.getElementById("help-hint");
+      if (!el || el.hidden) return null;
+      const r = document.querySelector("#btn-help .tb-glyph").getBoundingClientRect(), e = getComputedStyle(document.getElementById("btn-help"), "::before"), c = document.getElementById("btn-help").getBoundingClientRect(), g = e.content === "none" ? { left: NaN, top: NaN, width: 0, height: 0 } : { left: c.left + c.width / 2 - parseFloat(e.width) / 2, top: c.top + c.height / 2 - parseFloat(e.height) / 2, width: parseFloat(e.width), height: parseFloat(e.height) };
+      // the note a tooltip, as the button's own: beneath it, its caret's point (tooltip.js placeTip --caret-x) at the button's middle
+      const n = el.getBoundingClientRect(), point = n.left + parseFloat(el.style.getPropertyValue("--caret-x"));
+      return { off: Math.hypot((g.left + g.width / 2) - (r.left + r.width / 2), (g.top + g.height / 2) - (r.top + r.height / 2)), says: el.textContent,
+        tip: el.classList.contains("sp-tip"), beneath: n.top - c.bottom, aim: Math.abs(point - (c.left + c.width / 2)) };
+    });
+    check(`at ${width}px it then points at Help: the Δ's echo centred on it and a note beneath it, drawn as a tooltip with its caret at the button`,
+      hint && hint.off < 1 && /Press Δ for help/.test(hint.says) && hint.tip && hint.beneath > 0 && hint.aim <= 1, JSON.stringify(hint));
+    await first.click("#btn-help");
+    await first.reload();
+    await first.waitForFunction(() => window.sonicPi?.editor, null, { timeout: HANG }).catch(timedOut);
+    await twoFrames(first);
+    check(`at ${width}px, once Help has been opened, neither note comes back`, await first.evaluate(() => !document.getElementById("help-hint") && !document.getElementById("welcome")));
+    await first.close();
+  }
 };
 // Sonic Pi on a phone's screen, as a video of it shows it (Sam, 14 December 2026): the bar's Home is the app's icon, its
 // π and arcs centred on the tile (they sat 19 of its 310 units low at first) and in the colour the theme writes on the

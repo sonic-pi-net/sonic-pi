@@ -131,12 +131,12 @@ body.reduce-motion #btn-record.on .tb-glyph { animation: none; }
 @keyframes run-flash-b { from { background: var(--HighlightedBackground); transform: scale(1.18); } 30% { background: var(--HighlightedBackground); } }
 /* Help's echo, while a first visit is pointed at it (main.js showHelpHint): the Δ's own shape, behind it, swelling
    out from it and fading, so it grows out of the glyph's ink wherever that sits in its box; the glyph stays over it */
-#btn-help.hinting { position: relative; }
-#btn-help.hinting .tb-glyph { position: relative; }
-#btn-help.hinting::before { content: ""; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; translate: -50% -50%; background: var(--HighlightedBackground); -webkit-mask-image: var(--echo); -webkit-mask-position: center; -webkit-mask-size: contain; -webkit-mask-repeat: no-repeat; mask-image: var(--echo); mask-position: center; mask-size: contain; mask-repeat: no-repeat; pointer-events: none; animation: help-echo 1.6s ease-out infinite; }
-body.info-open #btn-help.hinting::before { animation: none; visibility: hidden; }   /* under the site's pages: nothing to see, so nothing drawn */
+.tb-icon.hinting { position: relative; }
+.tb-icon.hinting .tb-glyph { position: relative; }
+.tb-icon.hinting::before { content: ""; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; translate: -50% -50%; background: var(--HighlightedBackground); -webkit-mask-image: var(--echo); -webkit-mask-position: center; -webkit-mask-size: contain; -webkit-mask-repeat: no-repeat; mask-image: var(--echo); mask-position: center; mask-size: contain; mask-repeat: no-repeat; pointer-events: none; animation: help-echo 1.6s ease-out infinite; }
+body.info-open .tb-icon.hinting::before { animation: none; visibility: hidden; }   /* under the site's pages: nothing to see, so nothing drawn */
 @keyframes help-echo { from { transform: scale(1); opacity: 0.9; } to { transform: scale(2.3); opacity: 0; } }
-body.reduce-motion #btn-help.hinting::before { animation: none; transform: scale(1.35); opacity: 0.5; }   /* still: a halo of the Δ's shape round it */
+body.reduce-motion .tb-icon.hinting::before { animation: none; transform: scale(1.35); opacity: 0.5; }   /* still: a halo of its own shape round it */
 .tb-spacer { flex: 1; }
 /* sonic-pi.net as a card over the app, under the site's bar (#info-card, info.js), so it is the site and still the
    app. The page scrolls in the card; its width queries are container queries on it (build-site.mjs), so narrow, it
@@ -386,7 +386,7 @@ body.zen #sidebar, body.zen #panel-divider { display: none; }
 #editor-column { grid-area: editor; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--Background); position: relative; margin-top: calc(-1 * var(--editor-top-h)); --editor-top-h: calc(var(--toolbar-h, 40px) + var(--site-nav-h, var(--nav-h))); --editor-foot-h: 48px; }   /* the foot floats over the code's last lines (below); its height is measured into --editor-foot-h (main.js) */
 .shadow-pane { display: contents; }   /* a part's insides, in its shadow root, laid out as its host's own children (shadow.js) */
 #editor-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }   /* the editor with its foot: the foot is placed against this, not the column, so it stays on the code when the error pane opens under it */
-#editor-mount { flex: 1; min-height: 0; overflow: visible; position: relative; }   /* not hidden: the editor inside fills it and scrolls itself, and Safari's completion popup is positioned absolutely within it (CodeMirror's Safari fallback), so a clip here would cut the popup at the editor's foot */
+#editor-mount { box-sizing: border-box; flex: 1; min-height: 0; overflow: visible; position: relative; }   /* not hidden: the editor inside fills it and scrolls itself, and Safari's completion popup is positioned absolutely within it (CodeMirror's Safari fallback), so a clip here would cut the popup at the editor's foot */
 :host(#editor-mount) .cm-scroller { overflow: var(--hand-scroll, auto); }   /* hidden in a showcase (above #statusbar) */
 .cm-editor .cm-scroller::-webkit-scrollbar-track:vertical { margin-top: var(--editor-top-h, 0px); margin-bottom: var(--editor-foot-h, 0px); }   /* the bar ends where the toolbar and the foot begin: under their frost it was a grey smudge */
 :host(#editor-mount) .cm-scroller, .qs-card-body { overscroll-behavior: none; }   /* code stops at its edges: no rubber band past them (iOS) — long lines still scroll, never wrap */
@@ -3165,6 +3165,12 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 #help-hint { z-index: 95; }
 #help-hint[hidden] { display: none; }
 #help-hint button { display: block; margin: 10px 0 0 auto; }
+/* and before it, the welcome at Run (welcome.js), a tooltip a size up */
+#welcome { z-index: 95; padding: 14px 18px; max-width: calc(100vw - 24px); }
+#welcome[hidden] { display: none; }
+#welcome .sp-tip-title { margin-bottom: 4px; font: 700 var(--t-lead)/1.25 var(--title-font); }
+#welcome .sp-tip-body { font-size: var(--t-ui); line-height: 1.5; color: var(--tip-fg); }
+#welcome .tb-glyph { display: inline-block; width: 1.6em; height: 1.6em; margin: -0.3em -0.33em; vertical-align: -0.18em; background: var(--HighlightedBackground); }
 
 /* a phone's compact synth (Basic, on the page): its height the least it can be — the modules on one line of smaller
    knobs, Play, Stop and the octaves small, then the keys */

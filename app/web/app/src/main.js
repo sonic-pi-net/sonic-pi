@@ -33,6 +33,7 @@ import { createWorkspace, NAME_MAX, DESCRIPTION_MAX } from "./workspace.js";
 import { createBufferTabs } from "./buffer-tabs.js";
 import { createSetsView } from "./sets-view.js";
 import { animateWhileShown } from "./ui/shown.js";
+import { showWelcome } from "./welcome.js";
 import { isSet } from "./set-bundle.js";
 import { createDocs, createInstrument } from "./docs.js";
 import { createDeck, wrapped } from "./ui/deck.js";
@@ -1026,6 +1027,7 @@ async function run() {
   if (!motionPrefs.reduce) { if (flashPrefs.run) editor.flash({ edges: flashPrefs.style === "clockwork" }); flashRunButton(); }   // Flash code on run (the Run button's own flash stays: it says the press was taken)
   announce(tr("Run started"), false, Announcement.Transport);
   const from = logEnd();   // the run's lines come after this
+  helpHint?.ran?.();
   const job = await play(editor.getCode(), { buffer: editor.active });
   if (job != null && audioRestarted) { audioRestarted = false; setEngineStatus(tr("running")); }
   if (job != null) announceRun(job, from);
@@ -1033,6 +1035,7 @@ async function run() {
 }
 
 function stop() {
+  helpHint?.stopped?.();
   document.dispatchEvent(new CustomEvent("sp-stop"));   // and whatever else on the page sounds (a showcase out loud)
   stops++;   // a run still waiting for the engine to start does not start (play)
   loadingStop?.cancel();
@@ -1824,7 +1827,7 @@ function setPanel(next) {
   const now = panelNow(), slide = panelSlide(now, next);
   if (next) { lastPanel = next; store.set("sp-panel-last", next); }
   if (isPane(next)) { lastPane = next; store.set("sp-last-pane", next); }
-  if (isPane(next)) helpHint?.done();   // help found: the note that pointed at it goes, for good
+  if (helpHint && isPane(next)) { store.set("sp-help-seen", true); helpHint.done(); }   // help found: the note that pointed at it goes, for good
   placeSidebar(next);
   // a panel asked for is a panel to read: the code keyboard makes way for it (a tap on the code brings it back)
   if (next && document.body.classList.contains("kbd-open")) codeKeyboard.close();
@@ -1996,7 +1999,15 @@ $("btn-help").addEventListener("click", () => (panelFull && isPane(panelNow()) &
 // opened once or the note put away, and never again after. The echo is the button's own (style.css, its --echo the
 // Δ's own mask), growing out of the Δ's ink, not round its box. The note is a tooltip, as the button's own is drawn and
 // placed (tooltip.js placeTip), that stays until it is put away.
+// Before it, while the code is the starter, the note at Run that says how to start and stop (welcome.js): the one at
+// Help comes when that has gone, unless Help has been found by then.
 let helpHint = null;
+function showHints() {
+  if (store.get("sp-help-seen", false)) return;
+  if (store.get("sp-welcome-seen", false) || editor.getCode() !== STARTER) { showHelpHint(); return; }
+  helpHint = showWelcome({ editor, runButton: $("btn-run"), stopButton: $("btn-stop"), theme, hiddenBy: infoOpen,
+    done() { helpHint = null; store.set("sp-welcome-seen", true); showHints(); } });
+}
 function showHelpHint() {
   const btn = $("btn-help"), glyph = btn.querySelector(".tb-glyph");
   const el = document.createElement("div");
@@ -2004,13 +2015,13 @@ function showHelpHint() {
   el.className = "sp-tip in interactive";
   el.setAttribute("role", "region");   // a part of the page by name, so a screen reader going from part to part comes to it
   el.setAttribute("aria-labelledby", "help-hint-title");
-  el.innerHTML = `<div class="sp-tip-title"></div><div class="sp-tip-body"></div><button type="button" class="sp-mini-btn primary"></button>`;
+  el.innerHTML = `<div class="sp-tip-title"></div><button type="button" class="sp-mini-btn primary"></button>`;
   el.children[0].id = "help-hint-title";
-  el.children[0].textContent = tr("Welcome to Sonic Pi!");
-  el.children[1].textContent = tr("Toggle the documentation by clicking this glyph.");
-  el.children[2].textContent = tr("Got it");
+  el.children[0].textContent = tr("Stuck? Press Δ for help.");
+  el.children[1].textContent = tr("Got it");
   btn.style.setProperty("--echo", glyph.style.getPropertyValue("--icon"));
   btn.classList.add("hinting");
+  el.hidden = true;   // until it is in its place
   document.body.appendChild(el);
   // followed each frame, not placed once: the toolbar's other parts change width (the engine's state, the time), so
   // the button moves along it with nothing resized to say so. Only while it can be seen (ui/shown.js), and resting
@@ -3323,7 +3334,7 @@ async function returnToPlace() {
 // Until it is there the page is not shown (index.html's head: html.returning), so the editor is not seen on the way.
 if (inPlugin) returnToPlace().then(route, route).finally(() => document.documentElement.classList.remove("returning"));
 else route();
-if (!store.get("sp-help-seen", false)) showHelpHint();   // once the page is laid out and knows whether it shows the editor
+showHints();   // once the page is laid out and knows whether it shows the editor
 
 function loadFromHash() {
   const m = /^#code=([\w-]+)/.exec(location.hash);
