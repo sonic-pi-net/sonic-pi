@@ -121,7 +121,7 @@ for (const c of tutorialIndex) {
   if (!t) {
     const [, n, name] = /^(\S+) (?:Appendix \S+ - )?(.+)$/.exec(c.title) ?? [null, code, c.title];
     const first = !TUTORIAL.length;
-    t = { code, n, name, key: first ? "tutorial" : `tutorial-${code.toLowerCase()}`, file: first ? "tutorial.html" : `tutorial-${code.toLowerCase()}.html`, tab: TARGET === "site" ? "learn" : "tutorial", chapter: true, parts: [] };
+    t = { code, n, name, key: first ? "tutorial" : `tutorial-${code.toLowerCase()}`, file: first ? "tutorial.html" : `tutorial-${code.toLowerCase()}.html`, tab: "tutorial", chapter: true, parts: [] };
     t.title = first ? "Tutorial" : `${name} · Tutorial`;
     t.description = `The Sonic Pi tutorial${first ? ", from your first beep to live coding a set" : `: ${n} ${name}`}.`;
     TUTORIAL.push(t);
@@ -440,11 +440,13 @@ const tab = (key, file, title, tip, current) => key === "about"
   ? `<a class="ic-tab ic-tab-home${key === current ? " active" : ""}" href="${file}" data-tab="${key}" title="${esc(`${title}: ${tip}`)}" aria-label="${esc(title)}"${key === current ? ' aria-current="page"' : ""}>${mark.icon}</a>`
   : `<a class="ic-tab${key === current ? " active" : ""}" href="${file}" data-tab="${key}" title="${esc(tip)}"${key === current ? ' aria-current="page"' : ""}>${title}</a>`;
 function tabs(current) {
-  // Home, Examples, Learn (the tutorial's pages light it: they are reached from there), Support, Plugin, and Code: the editor,
+  // Home, Examples, Learn, the Tutorial (its first chapter; every chapter lights it; a wide screen's, and on a phone Learn is lit
+  // in its place: style.css), Support, Plugin, and Code: the editor,
   // as the code icon beside the palette is (index.html); on a wide screen while the row has room (style.css, main.js fitCode)
   const tutorial = { key: "tutorial", file: TUTORIAL[0].file, title: "Tutorial", tip: "From your first beep to live coding a set" };
   // the plugin has no Learn page: its own few pages, then the tutorial
-  const tabbed = PAGES.filter((p) => !p.untabbed), row = TARGET === "plugin" ? [...tabbed, tutorial] : tabbed;
+  const tabbed = PAGES.filter((p) => !p.untabbed), after = TARGET === "plugin" ? tabbed.length : tabbed.findIndex((p) => p.key === "learn") + 1;
+  const row = [...tabbed.slice(0, after), tutorial, ...tabbed.slice(after)];
   const code = tab("code", CODE.file, "Code", CODE.tip, current).replace('class="ic-tab', 'class="ic-tab ic-tab-code');
   return row.map((p) => tab(p.key, p.file, p.title, p.tip, current)).join("") + code;
 }
@@ -488,6 +490,8 @@ function document(page, { code = false } = {}) {
       ...(code || TARGET !== "site" ? [] : structuredData(page, image)),
       "</head>"].join("\n"));
   }
+  // a page's titles' font, asked for with the two every page has (index.html): the editor opens with nothing in it
+  if (!code) html = swap(html, '<link rel="stylesheet" href="simple-keyboard.css">', '<link rel="preload" as="font" type="font/woff2" href="fonts/SpaceGrotesk-latin.woff2" crossorigin>\n<link rel="stylesheet" href="simple-keyboard.css">');
   // the page's own stylesheet ahead of the app's: the app's win a tie
   html = swap(html, '<link rel="stylesheet" href="app.css">', '<link rel="stylesheet" href="site/css/landing.css">\n<link rel="stylesheet" href="app.css">');
   const head = [`<script type="application/json" id="site-map">${JSON.stringify({ ...map, page: page.key })}</script>`];

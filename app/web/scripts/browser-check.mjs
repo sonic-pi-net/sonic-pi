@@ -425,7 +425,7 @@ const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
 // field when its host says the tempo, CHECK_ONLY=share a plugin's Save and Share links, CHECK_ONLY=hint a first
 // visit's pointer to Help, CHECK_ONLY=brand Sonic Pi's icon and name on a phone, CHECK_ONLY=scope the main scope's
 // resting out of sight and in silence, CHECK_ONLY=record Record's run of the code, CHECK_ONLY=history the plugin's History page in About,
-// CHECK_ONLY=window the home page's Plugin card alone, CHECK_ONLY=home the home page's three cards, its demo on a phone and the headline's place on every page, CHECK_ONLY=learn the Learn page's ways in, CHECK_ONLY=prefs the preferences' tabs, CHECK_ONLY=height a phone's page when Safari has
+// CHECK_ONLY=fonts the fonts, each once, CHECK_ONLY=window the home page's Plugin card alone, CHECK_ONLY=home the home page's three cards, its demo on a phone and the headline's place on every page, CHECK_ONLY=learn the Learn page's ways in, CHECK_ONLY=prefs the preferences' tabs, CHECK_ONLY=height a phone's page when Safari has
 // its height wrong, CHECK_ONLY=refused fills a phone's sample memory and plays a sample, CHECK_ONLY=growth counts DOM elements after filling the six logs, CHECK_ONLY=logs scrolls the logs and the cues back and to their end, and CHECK_ONLY=layout runs the layout
 // checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide window's), without the rest of the
 // run.
@@ -1779,7 +1779,7 @@ const headlineChecks = async (browser) => {
       check("home page at 1440 by 900: all three cards' names, prices and where they run are on the first screen", room.cards > 0 && room.cards <= room.foot, JSON.stringify(room));
     }
     for (const tab of ["learn", "tutorial", "support", "plugin"]) {
-      await tap(pg, tab === "tutorial" ? ".learn-tut-card" : `#site-nav .ic-tab[data-tab="${tab}"]`);   // the tutorial from Learn, whose page this is on
+      await tap(pg, tab === "tutorial" ? ".learn-tut-card" : `#site-nav .ic-tab[data-tab="${tab}"]`);   // the tutorial from Learn, as on a phone, whose bar has no word for it
       await pg.waitForFunction((t) => location.pathname.endsWith(`${t}.html`) && document.querySelector(".site-body:not([hidden]) .ic-page")?.dataset.tab === t, tab, { timeout: HANG }).catch(timedOut);
       await settled(pg);
       at[tab] = await headline();
@@ -1843,7 +1843,7 @@ const homeChecks = async (browser) => {
     await pg.waitForSelector("#site-nav .sn-theme", { timeout: HANG }).catch(timedOut);
     for (const wider of [null, 0, 0.1, 0.2]) {
       const fits = await pg.evaluate(async ([wider, ems]) => {
-        const words = [...document.querySelectorAll("#site-nav .ic-tab:not(.ic-tab-home)")];
+        const words = [...document.querySelectorAll("#site-nav .ic-tab:not(.ic-tab-home)")].filter((t) => t.offsetParent);
         for (const w of words) w.style.letterSpacing = "";
         // the difference shared over its letters, in em: it scales with whatever size the bar gives the words
         if (wider !== null) for (const w of words) {
@@ -2005,6 +2005,30 @@ const heroScopeChecks = async (browser) => {
 // A page is seen before app.js has come: nothing on it moves when it does. The bar's room is kept from the start
 // (style.css --strip-h), its headline is in the first visit's own light or dark, and the home page's scope and its cards' edges are drawn by a script in the page
 // (first-paint.js). app.js is held back, the page looked at, and looked at again once it has run
+// The fonts: each is the page's once. The stylesheet the shadow roots adopt (shadow.js) is made from the page's, and with the
+// fonts in it every one was registered again half a second into a page (29 December 2026). And what the page asks for ahead of
+// its stylesheet (index.html, build-site.mjs) it uses, fetched once.
+const fontChecks = async (browser) => {
+  const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+  ctx.setDefaultTimeout(HANG);
+  for (const file of ["index.html", "code.html", "learn.html"]) {
+    const pg = await ctx.newPage();
+    await pg.goto(BASE + file);
+    await pg.waitForFunction(() => window.sonicPi?.keys && [...document.querySelectorAll("*")].some((e) => e.shadowRoot?.adoptedStyleSheets.length) && [...document.fonts].every((f) => f.status !== "loading"), null, { timeout: HANG }).catch(timedOut);
+    const fonts = await pg.evaluate(() => {
+      const faces = [...document.fonts].map((f) => [f.family, f.weight, f.style, f.unicodeRange].join(" ")), ahead = [...document.querySelectorAll('link[rel="preload"][as="font"]')].map((l) => l.href);
+      const root = [...document.querySelectorAll("*")].find((e) => e.shadowRoot?.adoptedStyleSheets.length)?.shadowRoot;
+      // a line in the face, as wide in a shadow root as on the page, and not as wide as with no such face
+      const wide = (into, family) => { const s = document.createElement("span"); s.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:400 100px ${family}`; s.textContent = "live_loop :beans do, With Every Letter"; into.append(s); const w = s.getBoundingClientRect().width; s.remove(); return +w.toFixed(1); };
+      return { faces: faces.length, once: new Set(faces).size, inside: root ? ['"Hack"', '"IBM Plex Sans"'].map((f) => [wide(document.body, f), wide(root, f), wide(root, '"No such face"')]) : null,
+        ahead: ahead.map((href) => [href.split("/").pop(), performance.getEntriesByType("resource").filter((r) => r.name === href).length]) };
+    });
+    check(`${file}: each font is registered once, and the shadow roots' words are drawn in them`, fonts.faces >= 14 && fonts.once === fonts.faces && !!fonts.inside && fonts.inside.every(([page, root, none]) => page === root && root !== none), JSON.stringify(fonts));
+    check(`${file}: the fonts it opens in are asked for ahead of its stylesheet, once each`, fonts.ahead.length >= 2 && fonts.ahead.every(([, n]) => n === 1), JSON.stringify(fonts.ahead));
+    await pg.close();
+  }
+  await ctx.close();
+};
 const firstPaintChecks = async (browser) => {
   for (const file of ["index.html", "learn.html", "plugin.html"]) for (const [width, height, colorScheme] of [[1720, 1000, "dark"], [1440, 900, "light"], [390, 844, "light"]]) {
     const pg = await browser.newPage({ ...HTTPS, viewport: { width, height }, colorScheme, reducedMotion: "no-preference" }), errors = [];
@@ -2258,7 +2282,7 @@ const learnChecks = async (browser) => {
         await pg.click(`.learn-ways .way-card[href="#${id}"]`).catch(timedOut);
         went.push([id, await pg.waitForFunction((i) => { const t = document.querySelector(`#${i} .sec-title`)?.getBoundingClientRect(); return location.hash === `#${i}` && t && t.top > 60 && t.bottom < innerHeight / 2 && !document.querySelector("[data-aiming]"); }, id, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; })]);
       }
-      check("each of Learn's four cards goes to its section: the course, the book, the classroom and the community", went.map(([id, ok]) => ok && id).join() === "course,book,teachers,community", JSON.stringify(went));
+      check("each of Learn's four cards goes to its section: the book, the course, the classroom and the community", went.map(([id, ok]) => ok && id).join() === "book,course,teachers,community", JSON.stringify(went));
       const chapters = await pg.evaluate(async () => {
         const all = (await (await fetch("data/tutorial/en/index.json")).json()).chapters.filter((c) => /^\d+-/.test(c.key)).length;
         const lost = await Promise.all([...document.querySelectorAll(".tut-chapter")].map(async (a) => {
@@ -3441,6 +3465,33 @@ const helpHintChecks = async (browser) => {
 // Sonic Pi on a phone's screen, as a video of it shows it (Sam, 14 December 2026): the bar's Home is the app's icon, its
 // π and arcs centred on the tile (they sat 19 of its 310 units low at first) and in the colour the theme writes on the
 // accent (white was 1.36:1 on Phosphor's green), and the name is quiet at the right of the line at the window's foot.
+// The top menu's words stay where they are from a page to the editor and back: the fold in the editor is in the code icon's
+// place, and as big as it. Smaller, it moved the words on a phone by up to 5px (29 December 2026). And the bar under it, the
+// page's or the editor's toolbar, ends at the same place.
+const menuStillChecks = async (browser) => {
+  for (const [width, height] of [[1280, 900], [440, 900], [393, 760], [375, 700], [320, 600]]) {
+    const ctx = await browser.newContext({ ...HTTPS, viewport: { width, height } }), pg = await ctx.newPage();
+    ctx.setDefaultTimeout(HANG);
+    await pg.goto(BASE + "plugin.html");
+    await pg.waitForFunction(() => window.sonicPi?.keys && [...document.fonts].every((f) => f.status !== "loading"), null, { timeout: HANG }).catch(timedOut);
+    const to = async (tab) => {
+      await pg.evaluate((tab) => document.querySelector(`#site-nav .ic-tab[data-tab="${tab}"]`).click(), tab);
+      await pg.waitForFunction((code) => document.body.classList.contains("info-open") !== code, tab === "code", { timeout: HANG }).catch(timedOut);
+      // the bar is fitted a frame after it changes size (main.js fitAll)
+      await twoFrames(pg); await twoFrames(pg);
+      return pg.evaluate((under) => ({ words: [...document.querySelectorAll("#site-nav .ic-tab")].filter((t) => t.offsetParent).map((t) => { const r = t.getBoundingClientRect(); return [t.dataset.tab, r.left, r.top]; }), foot: document.querySelector(under).getBoundingClientRect().bottom }), tab === "code" ? "#toolbar" : "#site-strip");
+    };
+    const page = await to("plugin"), code = await to("code"), back = await to("plugin");
+    const moved = (a, b) => Math.max(...a.map(([tab, x, y], i) => (b[i]?.[0] === tab ? Math.hypot(x - b[i][1], y - b[i][2]) : Infinity)));
+    const by = [moved(page.words, code.words), moved(page.words, back.words)], feet = [page.foot, code.foot, back.foot];
+    check(`at ${width}px the top menu's words and the foot of the bar under them stay where they are, from a page to the editor and back`, page.words.length >= 5 && page.words.length === code.words.length && by.every((d) => d < 0.5) && page.foot > 60 && feet.every((y) => Math.abs(y - page.foot) < 0.5), JSON.stringify({ words: page.words.length, by, feet }));
+    await pg.goto(BASE + "tutorial.html");
+    const tut = await pg.evaluate(() => { const shown = [...document.querySelectorAll("#site-nav .ic-tab:not(.ic-tab-home)")].filter((t) => t.offsetParent), unlit = getComputedStyle(document.querySelector('#site-nav [data-tab="support"]')).color; return { shown: shown.map((t) => t.dataset.tab).join(" "), lit: shown.filter((t) => getComputedStyle(t).color !== unlit).map((t) => t.dataset.tab).join(" ") }; });
+    const wide = width > 760;
+    check(`at ${width}px the top menu ${wide ? "has the Tutorial, lit on its pages" : "has no Tutorial, and Learn is lit on its pages"}`, tut.shown === (wide ? "examples learn tutorial support plugin code" : "examples learn support plugin code") && tut.lit === (wide ? "tutorial" : "learn"), JSON.stringify(tut));
+    await ctx.close();
+  }
+};
 const brandChecks = async (browser) => {
   const ctx = await browser.newContext({ ...HTTPS, ...devices["iPhone 15"] });
   ctx.setDefaultTimeout(HANG);
@@ -3500,6 +3551,7 @@ const brandChecks = async (browser) => {
   });
   check("on a phone the docs start clear of the strip their list folds into, and pass under its frost", strip.bar > 40 && strip.over < 1 && strip.clear >= -1 && strip.clear < 30 && /blur/.test(strip.frost), JSON.stringify(strip));
   await ctx.close();
+  await menuStillChecks(browser);
 };
 // The main scope draws only while it can be seen and has something to show (scope.js start). It drew every frame,
 // out of sight and faded out alike: about 6% of the page's main thread at 2x as a beat played (Sam, 14 December
@@ -3711,6 +3763,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
   try {
     if (ONLY === "record") { await recordChecks(browser); continue; }   // Record runs the code when nothing is playing
     if (ONLY === "history") { await historyChecks(browser); continue; }   // the plugin's changelog in About
+    if (ONLY === "fonts") { await fontChecks(browser); continue; }   // each font the page's once
     if (ONLY === "window") { await windowChecks(browser); continue; }   // the end of home's
     if (ONLY === "home") { await homeChecks(browser); await heroScopeChecks(browser); await firstPaintChecks(browser); await studioChecks(browser); await headlineChecks(browser); await homeDemoChecks(browser); await windowChecks(browser); continue; }   // the home page's three cards, and its demo on a phone
     if (ONLY === "prefs") { await prefsChecks(browser); await warpRowChecks(browser); continue; }   // the preferences' tabs
@@ -5248,14 +5301,14 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     check("an FX page's live demo runs, its FX node kept in Time State for its knobs", !fxDemo.pane && !fxDemo.card, JSON.stringify(fxDemo));
     check("the demo's live loop draws its scope, not a flat line", loopLit != null && loopLit.lit > loopLit.w * 1.4, JSON.stringify(loopLit));
     // the tutorial is the site's, a page a chapter (scripts/build-site.mjs): an old link into the docs pane's tutorial
-    // lands on its chapter's page at that part, its programs runnable cards, the bar's Learn lit, the next chapter a click on.
+    // lands on its chapter's page at that part, its programs runnable cards, the bar's Tutorial lit, the next chapter a click on.
     // The site's pages are built from site/ (scripts/build-site.mjs), not kept in the repository: where they have not
     // been built the site's checks have nothing to look at, and saying so is better than failing
     const siteBuilt = await page.evaluate(async () => (await fetch("learn.html").catch(() => ({ ok: false }))).ok);
     await page.evaluate(() => { location.hash = "#docs/tutorial/02.1-Your-First-Beeps"; });
     await page.waitForFunction(() => location.pathname.endsWith("tutorial-02.html") && document.querySelector(".site-body:not([hidden]) .tut-page .qs-card .qs-transport"), null, { timeout: HANG }).catch(timedOut);
-    const tut = await page.evaluate(() => { const b = document.querySelector(".site-body:not([hidden]) .tut-page"); return { at: location.pathname.split("/").pop() + location.hash, cards: b?.querySelectorAll(".qs-card .qs-transport").length ?? 0, title: document.getElementById("tut-02-1-your-first-beeps")?.querySelector(".sec-title")?.textContent, book: document.querySelector('#site-nav .ic-tab[data-tab="learn"]')?.classList.contains("active"), inHelp: [...document.querySelectorAll("#docs-pane .docs-tabs button")].some((t) => /tutorial/i.test(t.textContent)), next: b?.querySelector(".tut-step.next")?.textContent }; });
-    check("the tutorial is the site's, a page a chapter: an old link lands at its part, runnable cards, the Learn tab lit, the next chapter on, and none in the help pane", tut.at === "tutorial-02.html#tut-02-1-your-first-beeps" && tut.cards > 0 && tut.title === "2.1 Your First Beeps" && tut.book && !tut.inHelp && /3 Samples/.test(tut.next ?? ""), JSON.stringify(tut));
+    const tut = await page.evaluate(() => { const b = document.querySelector(".site-body:not([hidden]) .tut-page"); return { at: location.pathname.split("/").pop() + location.hash, cards: b?.querySelectorAll(".qs-card .qs-transport").length ?? 0, title: document.getElementById("tut-02-1-your-first-beeps")?.querySelector(".sec-title")?.textContent, book: document.querySelector('#site-nav .ic-tab[data-tab="tutorial"]')?.classList.contains("active"), inHelp: [...document.querySelectorAll("#docs-pane .docs-tabs button")].some((t) => /tutorial/i.test(t.textContent)), next: b?.querySelector(".tut-step.next")?.textContent }; });
+    check("the tutorial is the site's, a page a chapter: an old link lands at its part, runnable cards, the Tutorial tab lit, the next chapter on, and none in the help pane", tut.at === "tutorial-02.html#tut-02-1-your-first-beeps" && tut.cards > 0 && tut.title === "2.1 Your First Beeps" && tut.book && !tut.inHelp && /3 Samples/.test(tut.next ?? ""), JSON.stringify(tut));
     await page.evaluate(() => { location.hash = "#app"; });
     await page.waitForFunction(() => document.getElementById("info-card").hidden, null, { timeout: HANG }).catch(timedOut);
     if (siteBuilt) {
@@ -6247,6 +6300,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await homeChecks(browser);
       await heroScopeChecks(browser);
       await firstPaintChecks(browser);
+      await fontChecks(browser);
       await studioChecks(browser);
       await headlineChecks(browser);
       await homeDemoChecks(browser);
@@ -7086,7 +7140,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await site.click('#site-nav .ic-tab[data-tab="support"]');
       await site.waitForFunction(() => location.pathname.endsWith("support.html"), null, { timeout: HANG }).catch(timedOut);
       const sup = await site.evaluate(() => ({ at: location.pathname.split("/").pop(), lit: document.querySelector('#site-nav [aria-current="page"]')?.dataset.tab, order: [...document.querySelectorAll("#site-nav .sn-brand, #site-nav .ic-tab, #site-nav .sn-code, #site-nav .sn-theme")].filter((e) => e.offsetParent).map((e) => (e.classList.contains("sn-code") ? "code-icon" : e.dataset.tab ?? (e.classList.contains("sn-brand") ? "brand" : "palette"))).join(" ") }));
-      check("the bar reads Sonic Pi's icon (Home), Examples, Learn, Support, Plugin, Code, then the code icon and the palette; Support lit on its page", sup.at === "support.html" && sup.lit === "support" && sup.order === "about examples learn support plugin code code-icon palette", JSON.stringify(sup));
+      check("the bar reads Sonic Pi's icon (Home), Examples, Learn, Tutorial, Support, Plugin, Code, then the code icon and the palette; Support lit on its page", sup.at === "support.html" && sup.lit === "support" && sup.order === "about examples learn tutorial support plugin code code-icon palette", JSON.stringify(sup));
       // the code icon: the editor too, the way in at every width
       await site.click("#site-nav .sn-code");
       await site.waitForFunction(() => location.pathname.endsWith("code.html"), null, { timeout: HANG }).catch(timedOut);

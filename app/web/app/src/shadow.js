@@ -48,7 +48,8 @@ let mirroring = null;
 // is named in the console.
 const own = [...document.styleSheets].find((s) => /\/app\.css(\?|$)/.test(s.href ?? ""));
 const shared = new CSSStyleSheet({ baseURL: own?.href ?? document.baseURI });   // its url()s, as app.css's own
-const text = own ? [...own.cssRules].map((r) => r.cssText).join("\n") : "";
+// not its fonts: a root's words are drawn in the page's, and each one here was registered, and loaded, a second time
+const text = own ? [...own.cssRules].filter((r) => !(r instanceof CSSFontFaceRule)).map((r) => r.cssText).join("\n") : "";
 shared.replaceSync(text);
 const lost = [...text.matchAll(/([^{}]*)\{[^{}]*?([\w-]+):\s*;/g)].map((m) => `${m[1].trim()} (${m[2]})`);
 if (lost.length) console.warn(`app.css rules read back without some of what they say, so the shadow roots miss it (shadow.js): ${lost.join(", ")}`);
