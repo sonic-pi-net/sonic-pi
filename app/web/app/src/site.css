@@ -210,12 +210,10 @@ body.reduce-motion .way-card > :is(.wc-face, .wc-edge) { transition: none; }
 /* the cost, in the card's top corner, in the card's colour, darker where that would be faint on the card (--mark:
    theme.js onItsTint) */
 .wc-cost { flex: none; color: var(--mark); font: 400 var(--t-lead)/1 var(--prose-font); }
-/* the Plugin's code, in a window: the window's bar along its top with its name, and under it the pane, its code in the
-   editor's colours on the page's ground, its lit lines drawn by the editor's own code in a layer under it (way-cards.js;
-   style.css .sp-flash-wash). The window's border is its own ground, 1px of it left showing round the bar and the pane,
-   which are cut at the same corners (--corner, the cut less what the border takes of it, so the border is as thick on
-   the slants). A dark grey, on a dark page and on a light one */
-.wc-art { --cut: 8px; --corner: 7.4px; position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: 1px; background: light-dark(var(--Foreground), color-mix(in srgb, var(--Foreground) 28%, var(--Background))); color: var(--DefaultForeground, var(--Foreground)); font: var(--t-label)/1.75 var(--code-font); clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
+/* the Plugin's card is a window: a bar along its top (.wc-bar) and its code (.wc-pane) in the editor's colours, its lit
+   lines drawn by the editor's own code in a layer under it (way-cards.js; style.css .sp-flash-wash). The two are laid out
+   among the card's own words, the bar first */
+.wc-art { display: contents; }
 .wc-code { position: relative; display: block; white-space: pre; }
 .wc-line { display: block; width: max-content; margin-left: calc(var(--in, 0) * 2ch); }   /* indented as the editor indents it: a margin, so a lit line is outlined round its code and not its indent */
 .t-f { color: var(--DefaultForeground, var(--Foreground)); }
@@ -231,24 +229,22 @@ body.reduce-motion .way-card > :is(.wc-face, .wc-edge) { transition: none; }
 .wc-scope { position: absolute; opacity: 0; transition: opacity 0.25s; }
 .wc-scope.on { opacity: 1; }
 .wc-lit:has(.wc-scope.on) .wc-alive { opacity: 0; }
-.wc-bar { position: relative; clip-path: polygon(0 0, calc(100% - var(--corner)) 0, 100% var(--corner), 100% 100%, 0 100%); flex: none; display: flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; background: color-mix(in srgb, var(--Foreground) 13%, var(--Background)); color: var(--softForeground); font: 600 var(--t-label)/1 var(--prose-font); }
-.wc-bar i { position: relative; width: 7px; height: 7px; background: color-mix(in srgb, var(--Foreground) 32%, var(--Background)); }
-/* a hologram on it (holo-bar.js), once it is drawn, with the window's buttons and its name embossed in it in their place */
-.wc-foil { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.4s; }
+.wc-bar { order: -1; display: flex; align-items: center; gap: 6px; height: var(--bar); margin: 0 calc(-1 * var(--pad)); padding: 0 12px; }
+.wc-bar i { width: 11px; height: 11px; background: var(--Background); clip-path: polygon(0 0, 65% 0, 100% 35%, 100% 100%, 35% 100%, 0 65%); }   /* its buttons, cut as the cards are (holo-bar.js BUTTON_CUT) */
+/* the hologram (holo-bar.js), once it is drawn, with the window's buttons embossed in it in their place: under all of the
+   card, and seen as its bar and, round the card's ground, its border */
+.wc-foil { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.4s; }
 .wc-foil.on { opacity: 1; }
 .wc-foil.on ~ :not(.wc-foil) { opacity: 0; }
-/* with it, the window can be taken hold of and turned: sideways by a finger, whose other way scrolls the page */
+/* with it, the card can be taken hold of and its light turned: sideways by a finger, whose other way scrolls the page */
 .way-card:has(.wc-foil.on) { user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
-.wc-art:has(.wc-foil.on) { cursor: grab; touch-action: pan-y; }
+.way-card:has(.wc-foil.on) :is(.wc-bar, .wc-pane) { cursor: grab; touch-action: pan-y; }
 .way-card.held, .way-card.held * { cursor: grabbing; }
-.wc-bar span { position: relative; margin: 0 auto; left: -14.5px; font-size: 14.5px; font-weight: 700; letter-spacing: 0.9px; }   /* centred on the window, not on the room the buttons leave */
-.wc-pane { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; container-type: inline-size; background: var(--Background); clip-path: polygon(0 0, 100% 0, 100% 100%, var(--corner) 100%, 0 calc(100% - var(--corner))); }
-/* the code's letters shrink with the window, so all of it fits whatever room the card leaves it: the room inside its
-   margins, over its longest line (the Plugin's midi, 19.8em, and its lit outline) with a tenth spare (23em), and over its
-   seven lines (1.75em each, and the ring's gap under it, 13.05em, and half a line for the lit outlines: 13.5em). The room
-   down is --room, worked out below from the card's height: as 100cqb, Safari gave the height with the bar's in it, and
-   the last line was cut off */
-.wc-code { margin: 10px 6px 10px 14px; font-size: min(17px, (100cqi - 20px) / 23, (var(--room) - 20px) / 13.5); }
+.wc-pane { position: relative; margin: -8px -8px 0; overflow: hidden; container-type: inline-size; color: var(--DefaultForeground, var(--Foreground)); font: var(--t-label)/1.75 var(--code-font); }
+/* the code's letters shrink with the card, so all of it fits: the room inside its margins, over its longest line (the
+   Plugin's midi, 19.8em, and its lit outline) with a tenth spare (23em).
+   Centred by its letters, from the ring's first to that line's last */
+.wc-code { width: max-content; margin: 10px auto; font-size: min(13px, (100cqi - 20px) / 23); }
 .wc-ring { margin-bottom: 0.8em; }   /* a gap between the ring and the loop that reads it, as a blank line is in the editor */
 /* what a press does: a button filled in the card's colour, as wide as its words need, cut as the site's buttons are, its
    words in the page's ground, or in white or black where the ground would not read on it (--on: theme.js wordsOnFill) */
@@ -270,17 +266,28 @@ body.reduce-motion .way-card > :is(.wc-face, .wc-edge) { transition: none; }
    middle, the widest, with its code; or one under another. All of them read down one left edge: name, where it runs,
    button, a line about it, marks; so side by side the buttons are level. Over them, room for the scope (hero-scope.js) */
 .hero-words { container: hero / inline-size; }
-.way-scope { --scope: clamp(210px, 21cqw, 290px); position: relative; overflow: visible; padding-top: calc(var(--scope) + 12px); }
+.way-scope { --scope: clamp(150px, 100vh - 780px, 290px); position: relative; overflow: visible; padding-top: calc(var(--scope) + 12px); }   /* taller where the window is: on a laptop's, the Plugin's code is on the first screen */
 .ws-canvas { position: absolute; top: -12px; left: 0; height: var(--scope); pointer-events: none; }   /* up a little, so its tallest bars are as far from the words over it as from the cards */
 .way-scope .way-cards { --pad: clamp(18px, 1.8cqw, 24px); position: relative; grid-template-columns: minmax(0, 1fr) minmax(0, 1.36fr) minmax(0, 1fr); align-items: start; gap: clamp(24px, 2.5cqw, 34px); max-width: none; margin: 0; }
-.way-scope .way-card[data-way="plugin"] { --tall: 0px; }
+.way-scope .way-card[data-way="plugin"] { --tall: 0px; --bar: 30px; }
+/* the Plugin's border is its hologram: the foil is under all of the card, and the card's ground (::after) over it below
+   the bar, short of the edges by --line, and at the cut corner by as much on the slant. Without the foil both are grey */
+.way-scope .way-card[data-way="plugin"] .wc-face { --line: 3px; padding-top: 0; background: color-mix(in srgb, var(--Foreground) 32%, var(--Background)); }
+.way-scope .way-card[data-way="plugin"] .wc-face::after { --in: calc(var(--cut) - var(--line) * 0.586); content: ""; position: absolute; z-index: -1; inset: var(--bar) var(--line) var(--line); background: color-mix(in srgb, var(--c) 8%, var(--Background)); clip-path: polygon(0 0, 100% 0, 100% 100%, var(--in) 100%, 0 calc(100% - var(--in))); }
+@media (hover: hover) { .way-scope .way-card[data-way="plugin"]:hover .wc-face::after { background: color-mix(in srgb, var(--c) 15%, var(--Background)); } }
+.way-scope .way-card[data-way="plugin"]:not(:focus-visible) > .wc-edge { display: none; }
+/* side by side, its bar stands over the line of the other two's tops, and its ground starts on it, so its words are level with theirs */
+@container hero (min-width: 1000px) {
+  .way-scope .way-card[data-way="plugin"] { margin-top: calc(-1 * var(--bar)); }
+  .way-scope .way-card[data-way="plugin"] .wc-top { margin-top: calc(var(--pad) - 16px); }   /* with the grid's gap, the others' padding */
+  .way-scope .ws-canvas { top: -18px; }   /* clear of the Plugin's bar */
+}
 .way-scope .wc-face { grid-template-rows: none; row-gap: 16px; }
 .way-scope a.way-card > :is(.wc-face, .wc-edge) { transform: none; }   /* these stay where they are when pointed at: the scope over them answers */
 .way-scope .wc-name { font-size: clamp(20px, 2.05cqw, 28px); font-weight: 700; letter-spacing: -0.02em; }
 .way-scope .wc-cost { font-weight: 700; }
 .way-scope .wc-lead { font-size: clamp(17px, 1.55cqw, 21px); line-height: 1.25; letter-spacing: -0.01em; }
 .wc-more { font: 400 17px/1.45 var(--prose-font); }
-.way-scope .wc-art { --room: 196px; height: 224px; }
 .way-scope .wc-go { align-self: start; margin-bottom: 4px; background: var(--fill, var(--c)); }
 /* on a light page the App's button is its card's darker orange, which takes the same white words as the other two */
 html[data-ground="light"] .way-scope .way-card[data-way="app"] { --fill: var(--mark); --on: var(--onAccent, var(--Background)); }

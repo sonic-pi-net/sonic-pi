@@ -3116,6 +3116,13 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 /* a phone: the website's bar puts its tabs on a second row under the wordmark, Try it! and × */
 @media (max-width: 760px) {
   #site-nav { flex-wrap: wrap; height: auto; padding: calc(env(safe-area-inset-top) + 6px) max(10px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left)); row-gap: 6px; }
+  /* over a page, less room between the site's bar and the page's under it: the page has it. The page's bar has 1px more
+     over its segments than a wide screen's */
+  body.info-open { --nav-h: 44px; }
+  body.info-open #site-nav:not(.folded) { padding-bottom: 3px; }
+  body.info-open #site-strip.on { min-height: 38px; }
+  #site-strip .pb { min-height: 37px; padding: 1px 0 5px; }
+  html.js body.info-open:has(#site-strip.on) { --strip-h: 38px; }
   #site-nav .sn-brand { margin-right: 0; }
   #site-strip { display: none; }
   #site-nav .sn-brand { flex: none; margin-right: 0; }

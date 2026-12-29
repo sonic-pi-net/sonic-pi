@@ -26,7 +26,8 @@ export function scopeFrameOf(hits, now, out = new Float32Array(FRAMES)) {
   return { frames: FRAMES, channels: 1, interleaved: out, writePosition: Math.round(now * RATE) };
 }
 
-/** The scope: its canvas, hit(voice, at) for each sound, run(on) to draw it or let it go. */
+/** The scope: its canvas, hit(voice, at) for each sound, run(on) to draw it or let it go; or seek(hits, t), as it is `t` ms
+ *  into `hits`, the same picture for the same t whatever was drawn before it, and seek(null) to let it go. */
 export function cardScope() {
   const el = document.createElement("canvas"), samples = new Float32Array(FRAMES);
   el.className = "wc-scope";
@@ -40,6 +41,13 @@ export function cardScope() {
   return {
     el,
     hit(voice, at) { if (VOICES[voice]) hits.push({ voice, at }); },
+    seek(all, t) {
+      el.classList.toggle("on", !!all);
+      if (!all) return;
+      const past = new LoopScopeState();
+      for (let i = 4; i >= 0; i--) past.feed(scopeFrameOf(all, t - (i * 1000) / 60, samples), false);   // its level falls over the frames before
+      drawLoopScope(el, past, { tint: LOOP_SCOPE_TINT });
+    },
     run(now) {
       if (now === on) return;
       on = now;

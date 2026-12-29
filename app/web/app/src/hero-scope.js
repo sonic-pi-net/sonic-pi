@@ -14,7 +14,8 @@ import { A_SECOND, BARS, LEVELS, PICTURES } from "./hero-scope-data.js";
 
 const WAYS = ["web", "plugin", "app"];     // the cards. Theirs are its colours (site.css --c): the Web's up and the Plugin's down, as the app's scope's are
 const MOST = 256;                          // bars: the app's most
-const SIDE = 0.025, RISE = 0.13, FALL = 0.2;   // of the width: the flat line at each side, and, of what is between, the way up and the way down
+const SIDE = 0.025, WIDEST = 1.15;         // the flat line at each side, of the page's width; and the most the rest is, of the cards' width: on a wide window the line is longer, and not the sound
+const RISE = 0.13, FALL = 0.2;             // of the rest: the way up and the way down
 const STILL_AT = 0.4;                      // how far through the sound, with Reduce motion
 const KEEP = 1 - 70 / 255, STEPS = 8;      // scope.js BARS_KEEP: what is left of a picture in the next, 30 a second; and how many before are drawn
 const HOLD = 0.5, DROP = 45 / 70;          // spectrum.js: a peak holds this many seconds, then falls this much a second
@@ -57,9 +58,10 @@ export function mountHeroScope(host) {
     canvas.height = Math.round(height * dpr);
     Object.assign(canvas.style, { left: `${side.left - at.left}px`, width: `${width}px` });
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    step = Math.max(4, Math.ceil(width / MOST));
+    const wide = Math.min(width * (1 - 2 * SIDE), at.width * WIDEST);
+    step = Math.max(4, Math.ceil(wide / MOST));
     count = Math.ceil(width / step);
-    const first = Math.round((width * SIDE) / step), over = count - 2 * first;
+    const first = Math.round((width - wide) / 2 / step), over = count - 2 * first;
     levels = Array.from({ length: PICTURES }, (_, p) => {
       const out = new Float32Array(count * 2);
       for (let ch = 0; ch < 2; ch++) for (let i = 0; i < over; i++) {   // each the mean of the sound's bars it covers

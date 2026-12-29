@@ -425,7 +425,7 @@ const CPU_THROTTLE = Number(process.env.CHECK_CPU_THROTTLE ?? 0);
 // field when its host says the tempo, CHECK_ONLY=share a plugin's Save and Share links, CHECK_ONLY=hint a first
 // visit's pointer to Help, CHECK_ONLY=brand Sonic Pi's icon and name on a phone, CHECK_ONLY=scope the main scope's
 // resting out of sight and in silence, CHECK_ONLY=record Record's run of the code, CHECK_ONLY=history the plugin's History page in About,
-// CHECK_ONLY=home the home page's three cards, its demo on a phone and the headline's place on every page, CHECK_ONLY=learn the Learn page's ways in, CHECK_ONLY=prefs the preferences' tabs, CHECK_ONLY=height a phone's page when Safari has
+// CHECK_ONLY=window the home page's Plugin card alone, CHECK_ONLY=home the home page's three cards, its demo on a phone and the headline's place on every page, CHECK_ONLY=learn the Learn page's ways in, CHECK_ONLY=prefs the preferences' tabs, CHECK_ONLY=height a phone's page when Safari has
 // its height wrong, CHECK_ONLY=refused fills a phone's sample memory and plays a sample, CHECK_ONLY=growth counts DOM elements after filling the six logs, CHECK_ONLY=logs scrolls the logs and the cues back and to their end, and CHECK_ONLY=layout runs the layout
 // checks below alone (the page at a zoomed-in laptop's width, a phone's and a wide window's), without the rest of the
 // run.
@@ -1821,7 +1821,7 @@ const homeChecks = async (browser) => {
       const inside = (el) => { const r = at(el); return r.height > 10 && r.top > box.top && r.bottom < box.bottom && r.left > box.left && r.right < box.right; };
       const name = document.createRange();
       name.selectNodeContents(card.querySelector(".wc-name"));   // its words, which can run past its box
-      return { way: card.dataset.way, top: Math.round(box.top), left: Math.round(box.left), whole: [...card.querySelectorAll(".wc-go, .wc-name, .wc-cost, .plugin-formats li")].every(inside) && at(name).right <= at(card.querySelector(".wc-cost")).left,
+      return { way: card.dataset.way, top: Math.round(at(card.querySelector(".wc-name")).top), left: Math.round(box.left), whole: [...card.querySelectorAll(".wc-go, .wc-name, .wc-cost, .plugin-formats li")].every(inside) && at(name).right <= at(card.querySelector(".wc-cost")).left,
         formats: card.querySelectorAll(".plugin-formats li").length,
         ...(pane && { px: parseFloat(getComputedStyle(pane.querySelector(".wc-code")).fontSize), cut: [...pane.querySelectorAll(".wc-line")].filter((l) => { const r = at(l); return r.right > p.right + 1 || r.bottom > p.bottom + 1; }).length }) };
     }));
@@ -1870,9 +1870,10 @@ const homeChecks = async (browser) => {
       const ink = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
       const rgb = (c) => { ink.clearRect(0, 0, 1, 1); ink.fillStyle = c; ink.fillRect(0, 0, 1, 1); const [r, g, b] = ink.getImageData(0, 0, 1, 1).data; return { r, g, b }; };   // a color-mix() is given as color(srgb …)
       const style = (card, sel) => getComputedStyle(card.querySelector(sel));
+      const ground = (face) => { const over = getComputedStyle(face, "::after"); return (over.content === "none" ? getComputedStyle(face) : over).backgroundColor; };   // the Plugin's is over its foil
       return [...document.querySelectorAll(".way-card")].flatMap((card) => [
         [card.querySelector(".wc-go").textContent, rgb(style(card, ".wc-go").color), rgb(style(card, ".wc-go").backgroundColor)],
-        [`${card.dataset.way}'s price`, rgb(style(card, ".wc-cost").color), rgb(style(card, ".wc-face").backgroundColor)]]);
+        [`${card.dataset.way}'s price`, rgb(style(card, ".wc-cost").color), rgb(ground(card.querySelector(".wc-face")))]]);
     });
     const ratios = words.map(([what, on, ground]) => [what, +contrastRatio(on, ground).toFixed(1)]);
     check(`home page in ${scheme}: each card's button and price read at 3:1 or more`, ratios.length === 6 && ratios.every(([, r]) => r >= 3), JSON.stringify(ratios));
@@ -1902,7 +1903,7 @@ const heroScopeChecks = async (browser) => {
         const half = (from, to) => { const seen = new Set(); for (let i = from * w * 4; i < to * w * 4; i += 4) if (data[i + 3] === 255) seen.add(ways.find(([rgb]) => rgb.every((v, c) => Math.abs(v - data[i + c]) < 4))?.[1] ?? "other"); return [...seen].sort().join(" "); };
         const heights = Array.from({ length: w }, (_, x) => { let n = 0; for (let y = mid - 1; y >= 0; y--) if (data[(y * w + x) * 4 + 3] === 255) n++; return n; });
         return { up: half(0, mid - 4), down: half(mid + 4, h), sides: Math.max(...heights.slice(0, Math.floor(w * 0.02)), ...heights.slice(-Math.floor(w * 0.02))) / h, tallest: Math.max(...heights) / h, heights: heights.join(),
-          clear: document.querySelector(".way-card").getBoundingClientRect().top - canvas.getBoundingClientRect().bottom };
+          clear: Math.min(...[...document.querySelectorAll(".way-card")].map((c) => c.getBoundingClientRect().top)) - canvas.getBoundingClientRect().bottom };
       };
       window.scrollHome = (to) => { for (const s of document.querySelectorAll(".ic-main, .ic-body")) s.scrollTop = to; };
     });
@@ -2435,14 +2436,17 @@ const pageHeightChecks = async (browser) => {
   await ctx.close();
 };
 
-// The Plugin card's window (holo-bar.js, way-cards.js). With a mouse: dragged, it turns and stays on the page, its ring's
-// lights stay on their numbers when the page is resized meanwhile (measured while turned, they landed on the commas),
-// and let go it lies flat. Its code runs under the mouse, and, where there is no mouse, while the card is on screen. A
-// card keeps its words' colours in :hover (a phone leaves a touched card in it, and they went the links' pink). A browser with no
-// WebGL has the window as it is printed, still, and its link. Where the machine's own browser has none, only that is checked.
+// The Plugin's card (holo-bar.js, way-cards.js). With a mouse: its code runs under it, and its hologram, which is its bar and
+// its border, turns as the mouse crosses it or drags it and lies flat again after, the card staying where it is and the page
+// still the home page; and its ring's lights are on their numbers at another size. With none, on a phone held upright: the
+// page's scrolling plays the code, the same each time it is at the same place, and turns the hologram; on its side the code
+// runs by itself. A card keeps its words' colours in :hover (a phone leaves a touched card in it, and they went the links'
+// pink). A browser with no WebGL has the bar as it is printed, and its link. Where the machine's own browser has none, only
+// that is checked.
 const windowChecks = async (browser) => {
+  const CARD = '.way-card[data-way="plugin"]';
   const open = async (options, noGl = false) => {
-    const ctx = await browser.newContext({ ...HTTPS, colorScheme: "dark", ...options }), pg = await ctx.newPage(), errors = [];
+    const ctx = await browser.newContext({ ...HTTPS, colorScheme: "dark", reducedMotion: "no-preference", ...options }), pg = await ctx.newPage(), errors = [];
     ctx.setDefaultTimeout(HANG);
     pg.on("pageerror", (e) => errors.push(e.message));
     if (noGl) await pg.addInitScript(() => {
@@ -2451,67 +2455,115 @@ const windowChecks = async (browser) => {
     });
     await pg.goto(BASE + "index.html");
     await pg.waitForSelector(".way-cards.wc-drawn", { timeout: HANG }).catch(timedOut);
-    await pg.evaluate(() => document.querySelector(".wc-art").scrollIntoView({ block: "center" }));
+    await pg.evaluate(() => {
+      window.codeNow = () => {
+        const card = document.querySelector('.way-card[data-way="plugin"]'), canvas = card.querySelector(".wc-scope"), data = canvas.width && canvas.height ? canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data : [];
+        let scope = 0;
+        for (const v of data) scope = (scope * 31 + v) | 0;
+        return { on: canvas.classList.contains("on"), lights: [...card.querySelectorAll(".sp-look")].map((l) => getComputedStyle(l).opacity).join(" "), dashes: [...card.querySelectorAll(".sp-flash-wash")].map((e) => e.sp_at).join(" "), scope };
+      };
+    });
+    await pg.evaluate(() => document.querySelector(".wc-code").scrollIntoView({ block: "center" }));
     return { ctx, pg, errors };
   };
   const comes = (pg, f, arg) => pg.waitForFunction(f, arg, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
-  const turned = () => Number(document.querySelector(".wc-art").style.transform.match(/rotateY\((.*?)deg/)?.[1] ?? 0);
-  const middle = async (pg) => { const r = await pg.locator(".wc-art").boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+  const middle = async (pg) => { const r = await pg.locator(".wc-code").boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+  const place = (pg) => pg.evaluate((c) => { const r = document.querySelector(c).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].join(" "); }, CARD);
+  // the bar as it is on the screen, and how unlike `was` it is: [the most any part of it differs, the mean], of 255
+  const barNow = async (pg) => { const r = await pg.locator(".wc-bar").boundingBox(); return (await pg.screenshot({ clip: { x: r.x + 4, y: r.y + 4, width: r.width - 24, height: r.height - 8 } })).toString("base64"); };
+  const unlike = (pg, was, is) => pg.evaluate(async (two) => {
+    const [a, b] = await Promise.all(two.map(async (s) => {
+      const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(s), (c) => c.charCodeAt(0))])), g = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
+      g.drawImage(bitmap, 0, 0);
+      return g.getImageData(0, 0, bitmap.width, bitmap.height).data;
+    }));
+    let most = 0, sum = 0;
+    for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); most = Math.max(most, d); sum += d; }
+    return [most, +(sum / a.length).toFixed(1)];
+  }, [was, is]);
+  // waits for the bar to be as it was in `was`, or plainly not: the engine puts a new grain in every picture (about 20 at most, 4
+  // in the mean); a button with nothing raised round it is 160 out at its edges, and the foil turned 40 in the mean
+  const barComes = async (pg, was, same) => {
+    let by;
+    for (const end = Date.now() + HANG; Date.now() < end;) { by = await unlike(pg, was, await barNow(pg)); if (same ? by[0] < 60 && by[1] < 8 : by[1] > 16) return { ok: true, by }; }
+    return { ok: false, by };
+  };
   const desk = { viewport: { width: 1440, height: 900 } }, phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 
   {
     const { ctx, pg, errors } = await open(desk);
+    const gl = await pg.evaluate(() => !!document.createElement("canvas").getContext("webgl2"));
+    say("info", "this browser draws WebGL", String(gl));
     await pg.mouse.move(2, 2);
+    const drawn = gl && await comes(pg, () => { const f = document.querySelector(".wc-foil.on"); return !!f && getComputedStyle(f).opacity === "1"; });
+    const flat = drawn && await barNow(pg);   // as it is first drawn, before the mouse has been over it
     const still = await comes(pg, () => !document.querySelector(".wc-scope.on"));
     await pg.mouse.move(...await middle(pg));
     const runs = await comes(pg, () => !!document.querySelector(".wc-scope.on"));
     await pg.mouse.move(2, 2);
     const stops = await comes(pg, () => !document.querySelector(".wc-scope.on"));
     check("the home page's plugin card runs its code while the mouse is over it", still && runs && stops, JSON.stringify({ still, runs, stops }));
-    const gl = await pg.evaluate(() => !!document.createElement("canvas").getContext("webgl2"));
-    say("info", "this browser draws WebGL", String(gl));
     if (gl) {
-      const drawn = await comes(pg, () => !!document.querySelector(".wc-foil.on"));
-      const [x, y] = await middle(pg), at = [];
-      for (const to of [-240, 240]) {
-        if (at.includes(false)) break;   // it has failed: what follows would only wait in vain
-        await pg.mouse.move(x, y);
+      const under = await pg.evaluate(() => { const [f, c] = [".wc-foil", ".way-card[data-way=\"plugin\"] .wc-face"].map((s) => document.querySelector(s).getBoundingClientRect()); return [f.left - c.left, f.top - c.top, f.right - c.right, f.bottom - c.bottom]; });
+      check("the home page's plugin card has its hologram under all of it, for its bar and its border", drawn && under.every((d) => Math.abs(d) < 0.5), JSON.stringify(under));
+      if (drawn) {
+        const [x, y] = await middle(pg), where = await place(pg);
+        await pg.mouse.move(x + 120, y);
+        const tipped = await barComes(pg, flat, false), tip = await barNow(pg);
         await pg.mouse.down();
-        await pg.mouse.move(x + to, y, { steps: 6 });
-        at.push(await comes(pg, `(${turned})() * ${Math.sign(to)} > 25`));
-        if (to < 0) { await pg.mouse.up(); at.push(await comes(pg, () => !document.querySelector(".wc-art").style.transform)); }
+        await pg.mouse.move(x - 120, y, { steps: 6 });
+        const dragged = await barComes(pg, tip, false), whereThen = await place(pg);
+        await pg.mouse.up();
+        await pg.mouse.move(2, 2);
+        const after = await barComes(pg, flat, true), page = await pg.evaluate(() => location.pathname);
+        check("the home page's plugin hologram turns under the mouse, and again as it is dragged, and then is as it was first drawn, the card where it was and the page still the home page",
+          tipped.ok && dragged.ok && after.ok && whereThen === where && /\/(index\.html)?$/.test(page), JSON.stringify({ tipped, dragged, after, where, whereThen, page }));
       }
-      // still held, and turned: the page made narrower
-      const held = !at.includes(false);
-      const wide = () => document.querySelector('.way-card[data-way="plugin"]').offsetWidth, was = await pg.evaluate(wide);
-      await pg.setViewportSize({ width: 1100, height: 860 });   // the three still side by side, so the card is narrower
-      const narrower = held && await comes(pg, (w) => document.querySelector('.way-card[data-way="plugin"]').offsetWidth < w - 20, was);
-      const lights = await pg.evaluate(async () => {
-        for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);   // what follows a new size has been done
-        const art = document.querySelector(".wc-art"), turn = art.style.transform, mid = (e) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; };
-        art.style.transform = "";   // measured flat
-        const steps = [...art.querySelectorAll("[data-step]")], lights = [...art.querySelectorAll(".sp-look")];
-        const off = steps.map((s, i) => lights[i] ? +((mid(lights[i]) - mid(s)) / s.getBoundingClientRect().width).toFixed(2) : null);
-        art.style.transform = turn;
-        return { turn, off };
-      });
-      check("the home page's plugin window, resized while it is turned: each of its ring's lights is on its own number",
-        narrower && !!lights.turn && lights.off.length === 8 && lights.off.every((o) => o !== null && Math.abs(o) < 0.1), JSON.stringify(lights));
-      await pg.mouse.up();
-      at.push(held && await comes(pg, () => !document.querySelector(".wc-art").style.transform));
-      const where = await pg.evaluate(() => location.pathname);
-      check("the home page's plugin window turns as it is dragged, each way, and let go lies flat, with the page still the home page",
-        drawn && at.every(Boolean) && /\/(index\.html)?$/.test(where), JSON.stringify({ drawn, at, where }));
     }
-    check("no uncaught errors from the home page's plugin window", errors.length === 0, errors.slice(0, 3).join(" | "));
+    if (drawn) {
+      await pg.mouse.move(2, 2);
+      await barComes(pg, flat, true);
+      await pg.evaluate(() => document.querySelector('.way-card[data-way="plugin"]').scrollIntoView({ block: "start" }));
+      const top = await pg.evaluate(() => document.querySelector(".wc-bar").getBoundingClientRect().top);
+      await pg.evaluate((by) => { for (const s of document.querySelectorAll(".ic-main, .ic-body")) if (s.scrollTop) s.scrollTop -= by; }, 300);
+      const low = await barNow(pg);
+      await pg.evaluate((by) => { for (const s of document.querySelectorAll(".ic-main, .ic-body")) if (s.scrollTop) s.scrollTop += by; }, 180);
+      const turned = await barComes(pg, low, false);
+      check("with a mouse, scrolling turns the home page's plugin hologram too", turned.ok, JSON.stringify({ top, turned }));
+    }
+    const wide = () => document.querySelector('.way-card[data-way="plugin"]').offsetWidth, was = await pg.evaluate(wide);
+    await pg.setViewportSize({ width: 1100, height: 860 });   // the three still side by side, so the card is narrower
+    const narrower = await comes(pg, (w) => document.querySelector('.way-card[data-way="plugin"]').offsetWidth < w - 20, was);
+    await twoFrames(pg);
+    const off = await pg.evaluate(() => {
+      const mid = (e) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; }, lights = [...document.querySelectorAll(".wc-code .sp-look")];
+      return [...document.querySelectorAll(".wc-code [data-step]")].map((s, i) => lights[i] ? +((mid(lights[i]) - mid(s)) / s.getBoundingClientRect().width).toFixed(2) : null);
+    });
+    check("the home page's plugin card, resized: each of its ring's lights is on its own number", narrower && off.length === 8 && off.every((o) => o !== null && Math.abs(o) < 0.1), JSON.stringify(off));
+    check("no uncaught errors from the home page's plugin card", errors.length === 0, errors.slice(0, 3).join(" | "));
     await ctx.close();
   }
   {
     const { ctx, pg, errors } = await open(phone);
     const runs = await comes(pg, () => !!document.querySelector(".wc-scope.on"));
-    await pg.evaluate(() => document.querySelector('.way-card[data-way="app"]').scrollIntoView({ block: "start" }));   // the card under it, so it is off the top
+    // the card's top put `y` px down the screen, and its code then
+    const at = async (y) => { await pg.evaluate((y) => { const top = document.querySelector('.way-card[data-way="plugin"]').getBoundingClientRect().top; for (const s of document.querySelectorAll(".ic-main, .ic-body")) if (s.scrollHeight > s.clientHeight && getComputedStyle(s).overflowY !== "visible") s.scrollTop += top - y; }, y); await twoFrames(pg); return JSON.stringify(await pg.evaluate(() => window.codeNow())); };
+    const first = await at(300), on = await at(240), further = await at(130), back = await at(300);
+    await twoFrames(pg);
+    const left = JSON.stringify(await pg.evaluate(() => window.codeNow()));
+    check("on a phone held upright, scrolling plays the home page's plugin code, back again as it is scrolled back, and still when it is still",
+      new Set([first, on, further]).size === 3 && back === first && left === first, JSON.stringify({ first, on, further, back, left }));
+    if (await pg.evaluate(() => !!document.createElement("canvas").getContext("webgl2"))) {
+      await comes(pg, () => { const f = document.querySelector(".wc-foil.on"); return !!f && getComputedStyle(f).opacity === "1"; });
+      await at(420);
+      const low = await barNow(pg);
+      await at(130);
+      const turned = await barComes(pg, low, false);
+      check("on a phone, scrolling turns the home page's plugin hologram", turned.ok, JSON.stringify(turned));
+    }
+    await at(-700);   // off the top of the screen, past the bars too
     const stops = await comes(pg, () => !document.querySelector(".wc-scope.on"));
-    check("on a phone the home page's plugin card runs its code while it is on screen", runs && stops, JSON.stringify({ runs, stops }));
+    check("on a phone the home page's plugin card shows its code running while it is on screen", runs && stops, JSON.stringify({ runs, stops }));
     const words = [];
     for (const way of ["web", "plugin", "app"]) {
       const card = pg.locator(`.way-card[data-way="${way}"]`);
@@ -2526,6 +2578,21 @@ const windowChecks = async (browser) => {
     }
     check("on a phone each of the home page's cards, in the hover a touch leaves, keeps its words' colours", words.every((w) => w.hover && w.after === w.before), JSON.stringify(words));
     check("no uncaught errors from the home page's cards on a phone", errors.length === 0, errors.slice(0, 3).join(" | "));
+    await ctx.close();
+  }
+  {
+    const { ctx, pg, errors } = await open({ ...phone, viewport: { width: 844, height: 390 } });
+    const runs = await comes(pg, () => !!document.querySelector(".wc-scope.on")), was = await pg.evaluate(() => window.codeNow().dashes);
+    check("on a phone on its side the home page's plugin code runs by itself", runs && await comes(pg, (w) => window.codeNow().dashes !== w, was) && errors.length === 0, errors.join(" | "));
+    await ctx.close();
+  }
+  {
+    const { ctx, pg } = await open({ ...phone, reducedMotion: "reduce" });
+    const was = await pg.evaluate(() => window.codeNow());
+    await pg.evaluate(() => { for (const s of document.querySelectorAll(".ic-main, .ic-body")) s.scrollTop += 60; });
+    await twoFrames(pg);
+    const is = await pg.evaluate(() => window.codeNow());
+    check("on a phone with Reduce motion, scrolling leaves the home page's plugin code still", !was.on && JSON.stringify(is) === JSON.stringify(was), JSON.stringify({ was, is }));
     await ctx.close();
   }
   {
@@ -3644,6 +3711,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
   try {
     if (ONLY === "record") { await recordChecks(browser); continue; }   // Record runs the code when nothing is playing
     if (ONLY === "history") { await historyChecks(browser); continue; }   // the plugin's changelog in About
+    if (ONLY === "window") { await windowChecks(browser); continue; }   // the end of home's
     if (ONLY === "home") { await homeChecks(browser); await heroScopeChecks(browser); await firstPaintChecks(browser); await studioChecks(browser); await headlineChecks(browser); await homeDemoChecks(browser); await windowChecks(browser); continue; }   // the home page's three cards, and its demo on a phone
     if (ONLY === "prefs") { await prefsChecks(browser); await warpRowChecks(browser); continue; }   // the preferences' tabs
     if (ONLY === "language") { await languageChecks(browser); continue; }   // the page in a person's language

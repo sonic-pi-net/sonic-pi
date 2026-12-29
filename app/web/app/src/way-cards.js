@@ -8,7 +8,8 @@
 // tick is an even step, then still. The timings are the code's own (each line's data-hit and data-sleep, home.html), at
 // BPM; a line with data-on sounds only on the rounds whose step in it is a 1, as `on: kick.tick` does. A ring the code
 // ticks through (its elements marked data-step) has the editor's light on an element (look-fade.js), one on at each
-// round; and the loop's scope shows what its sounds would be (card-scope.js). With Reduce motion (main.js, body.reduce-motion) it stays still. The Web's and the App's cards have no code:
+// round; and the loop's scope shows what its sounds would be (card-scope.js). With Reduce motion (main.js, body.reduce-motion) it stays still. On a phone or a tablet held upright
+// the page's scrolling plays it, forwards and back: all of it is worked out from where the page is (wayCard seek). The Web's and the App's cards have no code:
 // only their edge is drawn here.
 // mountCodeLane() runs the same animation on the Sonic Pi track's code in the DAW diagram (partials/daw-track.html),
 // with no edge, whenever most of the track is on screen.
@@ -16,12 +17,14 @@ import { flashCore, litShapes, LINE_REF } from "./flash-fade.js";
 import { cardScope } from "./card-scope.js";
 import { CARD_CUT, cutEdge } from "./cut-edge.js";
 import { mountHoloBar } from "./holo-bar.js";
-import { LOOK_TRAIL, lookFadeIn, newLookPatch } from "./look-fade.js";
+import { LOOK_IN_MS, LOOK_TRAIL, lookFadeIn, newLookPatch } from "./look-fade.js";
 
 // flash-fade.js's (DASH_STEP, DASH_MS, DASH_PERIOD, REST), in px on a line of LINE_REF: a shape's own are these times its k
 const STEP = 5, TICK_MS = 80, PERIOD = 20, REST = 0.5;
 const BPM = 60;
 const MOST = 0.6;                       // how much of a card is on screen for its code to run, where there is no mouse
+const SCROLL_MS = 5;                    // ms of the code to each px scrolled, on a phone or a tablet held upright: at 200px a second it goes at its own speed
+const FROM = 2000;                      // px from the top of the screen: where a card's top is at the code's start, below any screen
 const AHEAD = 100;                      // ms: how far ahead the moments are put on the page's timeline
 const shapesOf = flashCore({ still: () => false, fadeMs: () => 0, litLines: null });   // its shapes' elements alone (shapeEl, drop)
 
@@ -150,6 +153,35 @@ function wayCard(card, { edge = true } = {}) {
       if (el) tick(el, k, at);
       scope.hit(h.voice, at);
     },
+    /** Its code as it is `t` ms in, `ms` to a round, forwards or back: all of it worked out from t. null: at rest again. */
+    seek(t, ms) {
+      if (t === null) { for (const l of lights) l.style.opacity = ""; scope?.seek(null); return; }
+      const rounds = Math.floor(t / ms), beat = ms / round, sounded = [];
+      const ticked = (at) => Math.min(1, Math.max(0, (t - at) / TICK_MS));
+      const put = (el, steps) => {
+        if (!el) return;
+        el.sp_tick?.cancel();
+        el.sp_at = (steps * STEP) % PERIOD;
+        el.sp_edge.style.strokeDashoffset = `${-el.sp_at * k}px`;
+      };
+      for (const [m, el] of shapes) if (byOf(m) === "block") put(el, rounds + ticked(rounds * ms));
+      for (const h of hits) {
+        let steps = 0;
+        for (let r = 0; r <= rounds; r++) {
+          const at = r * ms + h.beat * beat;
+          if (at > t || (h.on && !h.on[r % h.on.length])) continue;
+          steps += ticked(at);
+          sounded.push({ voice: h.voice, at });
+        }
+        put(shapes.get(h.line), steps);
+      }
+      lights.forEach((l, i) => {
+        const r = rounds - ((((rounds - i) % lights.length) + lights.length) % lights.length), age = t - r * ms;   // since it was last lit
+        l.sp_look?.cancel();
+        l.style.opacity = r < 0 ? 0 : Math.min(1, age / LOOK_IN_MS, Math.max(0, 1 - (age - ms) / LOOK_TRAIL.ms));
+      });
+      scope?.seek(sounded.filter((h) => h.voice && t - h.at < 1000), t);
+    },
     /** Its code begins to run, or stops. */
     run(on) { scope?.run(on); },
   };
@@ -157,13 +189,24 @@ function wayCard(card, { edge = true } = {}) {
 
 /**
  * A card's code running while a mouse is over the card, or the keyboard's focus is on it, or, where there is no mouse,
- * while most of it is on screen; from its first round each time, and still otherwise.
+ * while most of it is on screen; from its first round each time, and still otherwise. With no mouse and the screen upright,
+ * the page's scrolling is its clock instead: on as it goes up, back as it comes down, and still when it is still.
  */
 function runWhilePointedAt(el, card, { whenSeen = false } = {}) {
   if (!card.moments.length) return;   // no code
   const beat = 60000 / BPM;
   const still = () => document.body.classList.contains("reduce-motion") || matchMedia("(prefers-reduced-motion: reduce)").matches;
   const noMouse = matchMedia("(hover: none)");
+  const upright = matchMedia("(hover: none) and (orientation: portrait)"), byScroll = () => upright.matches && !whenSeen;
+  let frame = 0, sought = false;
+  const seek = () => {
+    frame = 0;
+    const r = el.getBoundingClientRect(), on = byScroll() && !still() && r.height > 0 && r.bottom > 0 && r.top < innerHeight;
+    if (on) card.seek(Math.max(0, FROM - r.top) * SCROLL_MS, card.round * beat);
+    else if (sought) card.seek(null);
+    sought = on;
+  };
+  const ask = () => { frame ||= requestAnimationFrame(seek); };
   let pointed = false, focused = false, seen = false, timer = 0, start = 0, r = 0, i = 0;   // the next moment: its round, and its sound in that round
   const pass = () => {
     const now = performance.now();
@@ -179,7 +222,7 @@ function runWhilePointedAt(el, card, { whenSeen = false } = {}) {
     timer = setTimeout(pass, AHEAD / 2);
   };
   const set = () => {
-    const on = (pointed || focused || (seen && (whenSeen || noMouse.matches))) && !document.hidden && !still();
+    const on = !byScroll() && (pointed || focused || (seen && (whenSeen || noMouse.matches))) && !document.hidden && !still();
     if (on === (timer !== 0)) return;
     clearTimeout(timer);
     timer = r = i = 0;
@@ -191,6 +234,11 @@ function runWhilePointedAt(el, card, { whenSeen = false } = {}) {
   el.addEventListener("focus", () => { focused = el.matches(":focus-visible"); set(); });
   el.addEventListener("blur", () => { focused = false; set(); });
   document.addEventListener("visibilitychange", set);
+  if (!whenSeen) {
+    document.addEventListener("scroll", ask, { passive: true, capture: true });   // whatever scrolls the page it is on
+    upright.addEventListener("change", () => { set(); ask(); });
+    new ResizeObserver(ask).observe(el);
+  }
   new IntersectionObserver((all) => { seen = all.at(-1).intersectionRatio >= MOST; set(); }, { threshold: MOST }).observe(el);
 }
 
