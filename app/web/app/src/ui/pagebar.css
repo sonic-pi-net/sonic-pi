@@ -20,15 +20,15 @@
 .pb-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .pb-extra:empty { display: none; }
 /* the line: a tick an entry, the ticks of a group close, the groups a little further apart; filled as far as you
-   have come, the group you are in brighter */
+   have come, the group you are in brighter. In the second colour: the pink line over it is the lit tab's */
 .pb-line { display: flex; gap: 5px; height: 10px; margin: 0 6px; align-items: center; clip-path: inset(0 0 3px); }   /* pressed on the line or above it: what is close under it is the arrows and the list */
 .pb-line[hidden] { display: none; }
 .pb-grp { display: flex; gap: 1.5px; flex: 1 1 0; min-width: 0; height: 100%; }
 .pb-tick { position: relative; flex: 1 1 0; min-width: 0; height: 100%; margin: 0; padding: 0; border: none; background: none; cursor: pointer; }
 .pb-tick::before, .pb-tick > i { content: ""; position: absolute; left: 0; top: 4px; height: 2px; border-radius: 1px; }
 .pb-tick::before { right: 0; background: var(--surface3); }
-.pb-tick > i { width: 0; background: color-mix(in srgb, var(--HighlightedBackground) 50%, transparent); transition: background-color 0.25s; }
-.pb-grp.here .pb-tick > i { background: var(--HighlightedBackground); }
+.pb-tick > i { width: 0; background: color-mix(in srgb, var(--second) 50%, transparent); transition: background-color 0.25s; }
+.pb-grp.here .pb-tick > i { background: var(--second); }
 .pb.pb-eased .pb-tick > i { transition: width 0.25s ease-out, background-color 0.25s; }   /* a page steps an entry at a time: it eases; a flip's swipe sets it frame by frame */
 /* The middle where the page's list is folded away (ui/submenu.css says when): drawn as something to press, since a
    tap on it drops the list open. A hairline box with one corner cut, a list's mark before the words, a chevron after
@@ -41,9 +41,9 @@
 :where(html.list-folded) .pb-now.open .pb-jump { display: none; }
 :where(html.list-folded) .pb-now.open .pb-shut { display: block; color: var(--HighlightedBackground); }
 @media (hover: hover) { :where(html.list-folded) .pb-now:not(.open):hover { --line: color-mix(in srgb, var(--Foreground) 60%, transparent); } }
-/* the Examples page's own bar: its segments sit along its top edge too, where the tabs end (style.css #site-strip) */
+/* the Examples page's own bar: its segments sit along its foot too (style.css #site-strip) */
 .pb.flip-bar { position: relative; padding: 4px 8px; }
-.pb.flip-bar .pb-line { position: absolute; top: -4px; left: 0; right: 0; margin: 0; }
+.pb.flip-bar .pb-line { position: absolute; bottom: -4px; left: 0; right: 0; margin: 0; }
 /* The words are one line, so the bar is no taller than the tabs over it: the section alone, as the tab lit over it says
    which page it is in, and its group is in the list. The examples' bar says a level and a count: both, side by side */
 #site-strip .pb-eyebrow { display: none; }
