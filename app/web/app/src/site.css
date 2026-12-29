@@ -243,8 +243,8 @@ body.reduce-motion .way-card > :is(.wc-face, .wc-edge) { transition: none; }
 .wc-pane { position: relative; margin: -8px -8px 0; overflow: hidden; container-type: inline-size; color: var(--DefaultForeground, var(--Foreground)); font: var(--t-label)/1.75 var(--code-font); }
 /* the code's letters shrink with the card, so all of it fits: the room inside its margins, over its longest line (the
    Plugin's midi, 19.8em, and its lit outline) with a tenth spare (23em).
-   Centred by its letters, from the ring's first to that line's last */
-.wc-code { width: max-content; margin: 10px auto; font-size: min(13px, (100cqi - 20px) / 23); }
+   Its letters start under the button's: this pane's 8px out, and the button's own 26px (.wc-go) */
+.wc-code { width: max-content; margin: 10px 0 10px 34px; font-size: min(13px, (100cqi - 20px) / 23); }
 .wc-ring { margin-bottom: 0.8em; }   /* a gap between the ring and the loop that reads it, as a blank line is in the editor */
 /* what a press does: a button filled in the card's colour, as wide as its words need, cut as the site's buttons are, its
    words in the page's ground, or in white or black where the ground would not read on it (--on: theme.js wordsOnFill) */
@@ -692,6 +692,7 @@ html[data-ground="light"] .way-scope .way-card[data-way="app"] { --fill: var(--m
 .ic-page[data-tab="about"] #intro header h1 { max-width: none; font-size: 12.6cqw; line-height: 0.94; letter-spacing: -0.045em; margin: 0 0 0.28em -0.03em; }   /* as wide as the page's words are: one line where there is room */
 @container hero (min-width: 760px) { .ic-page[data-tab="about"] #intro header h1 { font-size: min(6.6cqw, 94px); } }
 .ic-page[data-tab="about"] #intro header p { margin: 0; }
+@container hero (min-width: 760px) { .ic-page[data-tab="about"] #intro header p { font-size: var(--t-heading); font-weight: 400; } }   /* the headline is half as big again as the other pages': its line a size up, and not light, to stand under it */
 /* the first part's words, white */
 html:not([data-ground="light"]) .ic-page[data-tab="about"] #intro header :is(h1, p), html:not([data-ground="light"]) .ic-page[data-tab="about"] .wrapper.first .container:not(#intro) :is(.sec-title, header p) { color: #fff; }
 html:not([data-ground="light"]) .ic-page[data-tab="about"] .wrapper.first .container :is(h2, h3, p, li, strong, span, dt, dd, figcaption):not(h1 *, .sp-card *, .showcase *, .way-card *, .button *, button *, .title-name, header p strong, .plugin-formats *) { color: rgba(255, 255, 255, 0.88); }
