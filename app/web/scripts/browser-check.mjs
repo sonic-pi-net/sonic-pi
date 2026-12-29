@@ -1779,7 +1779,7 @@ const headlineChecks = async (browser) => {
       check("home page at 1440 by 900: all three cards' names, prices and where they run are on the first screen", room.cards > 0 && room.cards <= room.foot, JSON.stringify(room));
     }
     for (const tab of ["learn", "tutorial", "support", "plugin"]) {
-      await tap(pg, `#site-nav .ic-tab[data-tab="${tab}"]`);
+      await tap(pg, tab === "tutorial" ? ".learn-tut-card" : `#site-nav .ic-tab[data-tab="${tab}"]`);   // the tutorial from Learn, whose page this is on
       await pg.waitForFunction((t) => location.pathname.endsWith(`${t}.html`) && document.querySelector(".site-body:not([hidden]) .ic-page")?.dataset.tab === t, tab, { timeout: HANG }).catch(timedOut);
       await settled(pg);
       at[tab] = await headline();
@@ -1835,7 +1835,7 @@ const homeChecks = async (browser) => {
   // machine's own font, and with its words set to the widths a Mac's font gives them, then a tenth and a fifth wider, as
   // other phones' fonts draw them. Those are the same on every machine: a share of its own font's width was not (CI's is
   // already a tenth wider than a Mac's). It fits by measuring itself (main.js fitBar)
-  const MAC_EMS = { Examples: 4.72, Learn: 2.8, Tutorial: 3.78, Support: 3.97, Plugin: 3.08 };
+  const MAC_EMS = { Examples: 4.72, Learn: 2.8, Code: 2.5, Support: 3.97, Plugin: 3.08 };
   for (const width of [320, 360, 375, 390, 393, 402, 440]) {
     const pg = await browser.newPage({ ...HTTPS, viewport: { width, height: 800 } });
     pg.setDefaultTimeout(HANG);
@@ -1843,7 +1843,7 @@ const homeChecks = async (browser) => {
     await pg.waitForSelector("#site-nav .sn-theme", { timeout: HANG }).catch(timedOut);
     for (const wider of [null, 0, 0.1, 0.2]) {
       const fits = await pg.evaluate(async ([wider, ems]) => {
-        const words = [...document.querySelectorAll("#site-nav .ic-tab:not(.ic-tab-home, .ic-tab-code)")];
+        const words = [...document.querySelectorAll("#site-nav .ic-tab:not(.ic-tab-home)")];
         for (const w of words) w.style.letterSpacing = "";
         // the difference shared over its letters, in em: it scales with whatever size the bar gives the words
         if (wider !== null) for (const w of words) {
@@ -1856,8 +1856,8 @@ const homeChecks = async (browser) => {
         return { words: at.filter(([e]) => words.includes(e)).length, home: at.some(([e]) => e.matches(".ic-tab-home")), count: at.length, first: boxes[0].left, last: boxes.at(-1).right,
           closest: Math.min(...boxes.slice(1).map((b, i) => b.left - boxes[i].right)), size: getComputedStyle(words[0]).fontSize, tight: document.getElementById("site-nav").dataset.tight ?? "" };
       }, [wider, MAC_EMS]);
-      check(`home page at ${width}px, its words ${wider === null ? "in this machine's font" : wider ? `${wider * 100}% wider than a Mac's` : "as wide as a Mac's"}: the top bar fits, its first and last buttons whole and none over another`,
-        fits.words === 5 && fits.count === (fits.home ? 9 : 8) && fits.first >= 0 && fits.last <= width && fits.closest >= 0, JSON.stringify(fits));
+      check(`home page at ${width}px, its words ${wider === null ? "in this machine's font" : wider ? `${wider * 100}% wider than a Mac's` : "as wide as a Mac's"}: the top bar fits, its first and last buttons as far from its ends and none over another`,
+        fits.words === 5 && fits.count === (fits.home ? 9 : 8) && fits.first >= 0 && Math.abs(fits.first - (width - fits.last)) < 1 && fits.closest >= 0, JSON.stringify(fits));
     }
     await pg.close();
   }
@@ -5248,14 +5248,14 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
     check("an FX page's live demo runs, its FX node kept in Time State for its knobs", !fxDemo.pane && !fxDemo.card, JSON.stringify(fxDemo));
     check("the demo's live loop draws its scope, not a flat line", loopLit != null && loopLit.lit > loopLit.w * 1.4, JSON.stringify(loopLit));
     // the tutorial is the site's, a page a chapter (scripts/build-site.mjs): an old link into the docs pane's tutorial
-    // lands on its chapter's page at that part, its programs runnable cards, the bar's Tutorial lit, the next chapter a click on.
+    // lands on its chapter's page at that part, its programs runnable cards, the bar's Learn lit, the next chapter a click on.
     // The site's pages are built from site/ (scripts/build-site.mjs), not kept in the repository: where they have not
     // been built the site's checks have nothing to look at, and saying so is better than failing
     const siteBuilt = await page.evaluate(async () => (await fetch("learn.html").catch(() => ({ ok: false }))).ok);
     await page.evaluate(() => { location.hash = "#docs/tutorial/02.1-Your-First-Beeps"; });
     await page.waitForFunction(() => location.pathname.endsWith("tutorial-02.html") && document.querySelector(".site-body:not([hidden]) .tut-page .qs-card .qs-transport"), null, { timeout: HANG }).catch(timedOut);
-    const tut = await page.evaluate(() => { const b = document.querySelector(".site-body:not([hidden]) .tut-page"); return { at: location.pathname.split("/").pop() + location.hash, cards: b?.querySelectorAll(".qs-card .qs-transport").length ?? 0, title: document.getElementById("tut-02-1-your-first-beeps")?.querySelector(".sec-title")?.textContent, book: document.querySelector('#site-nav .ic-tab[data-tab="tutorial"]')?.classList.contains("active"), inHelp: [...document.querySelectorAll("#docs-pane .docs-tabs button")].some((t) => /tutorial/i.test(t.textContent)), next: b?.querySelector(".tut-step.next")?.textContent }; });
-    check("the tutorial is the site's, a page a chapter: an old link lands at its part, runnable cards, the Tutorial tab lit, the next chapter on, and none in the help pane", tut.at === "tutorial-02.html#tut-02-1-your-first-beeps" && tut.cards > 0 && tut.title === "2.1 Your First Beeps" && tut.book && !tut.inHelp && /3 Samples/.test(tut.next ?? ""), JSON.stringify(tut));
+    const tut = await page.evaluate(() => { const b = document.querySelector(".site-body:not([hidden]) .tut-page"); return { at: location.pathname.split("/").pop() + location.hash, cards: b?.querySelectorAll(".qs-card .qs-transport").length ?? 0, title: document.getElementById("tut-02-1-your-first-beeps")?.querySelector(".sec-title")?.textContent, book: document.querySelector('#site-nav .ic-tab[data-tab="learn"]')?.classList.contains("active"), inHelp: [...document.querySelectorAll("#docs-pane .docs-tabs button")].some((t) => /tutorial/i.test(t.textContent)), next: b?.querySelector(".tut-step.next")?.textContent }; });
+    check("the tutorial is the site's, a page a chapter: an old link lands at its part, runnable cards, the Learn tab lit, the next chapter on, and none in the help pane", tut.at === "tutorial-02.html#tut-02-1-your-first-beeps" && tut.cards > 0 && tut.title === "2.1 Your First Beeps" && tut.book && !tut.inHelp && /3 Samples/.test(tut.next ?? ""), JSON.stringify(tut));
     await page.evaluate(() => { location.hash = "#app"; });
     await page.waitForFunction(() => document.getElementById("info-card").hidden, null, { timeout: HANG }).catch(timedOut);
     if (siteBuilt) {
@@ -7086,7 +7086,7 @@ for (const [name, engineType] of [["chromium", chromium], ["webkit", webkit]].fi
       await site.click('#site-nav .ic-tab[data-tab="support"]');
       await site.waitForFunction(() => location.pathname.endsWith("support.html"), null, { timeout: HANG }).catch(timedOut);
       const sup = await site.evaluate(() => ({ at: location.pathname.split("/").pop(), lit: document.querySelector('#site-nav [aria-current="page"]')?.dataset.tab, order: [...document.querySelectorAll("#site-nav .sn-brand, #site-nav .ic-tab, #site-nav .sn-code, #site-nav .sn-theme")].filter((e) => e.offsetParent).map((e) => (e.classList.contains("sn-code") ? "code-icon" : e.dataset.tab ?? (e.classList.contains("sn-brand") ? "brand" : "palette"))).join(" ") }));
-      check("the bar reads Sonic Pi's icon (Home), Examples, Learn, Tutorial, Support, Plugin, Code, then the code icon and the palette; Support lit on its page", sup.at === "support.html" && sup.lit === "support" && sup.order === "about examples learn tutorial support plugin code code-icon palette", JSON.stringify(sup));
+      check("the bar reads Sonic Pi's icon (Home), Examples, Learn, Support, Plugin, Code, then the code icon and the palette; Support lit on its page", sup.at === "support.html" && sup.lit === "support" && sup.order === "about examples learn support plugin code code-icon palette", JSON.stringify(sup));
       // the code icon: the editor too, the way in at every width
       await site.click("#site-nav .sn-code");
       await site.waitForFunction(() => location.pathname.endsWith("code.html"), null, { timeout: HANG }).catch(timedOut);

@@ -2853,7 +2853,7 @@ const SPREAD_MAX = 48;
   const phoneWidth = matchMedia("(max-width: 760px)");
   phoneWidth.addEventListener("change", () => spread());
   const spread = () => {
-    const words = [...row.querySelectorAll(".ic-tab:not(.ic-tab-home, .ic-tab-code)")];   // a phone's: Code is a wide screen's word
+    const words = [...row.querySelectorAll(".ic-tab:not(.ic-tab-home, .ic-tab-code)")];   // not Code, which comes and goes (fitCode)
     for (const w of words) w.style.marginLeft = w.style.marginRight = "";
     row.classList.remove("spread");
     if (!words.length || !phoneWidth.matches || getComputedStyle(row).flexGrow === "0" || !row.clientWidth) return;   // a wide screen: the words after the wordmark, left-aligned
@@ -2884,7 +2884,9 @@ const SPREAD_MAX = 48;
   const fitBar = () => {
     delete siteNav.dataset.tight;
     if (!phoneWidth.matches || siteNav.classList.contains("folded")) return;
-    for (let n = 1; n <= TIGHT.length && siteNav.scrollWidth > siteNav.clientWidth; n++) siteNav.dataset.tight = TIGHT.slice(0, n).join(" ");
+    // too wide: past the bar's end, or into the room at it, which is as the room at its start
+    const over = () => siteNav.scrollWidth > siteNav.clientWidth || siteNav.querySelector(".sn-theme").getBoundingClientRect().right > siteNav.getBoundingClientRect().right - parseFloat(getComputedStyle(siteNav).paddingRight) + 0.5;
+    for (let n = 1; n <= TIGHT.length && over(); n++) siteNav.dataset.tight = TIGHT.slice(0, n).join(" ");
   };
   if (row) {
     const fitAll = () => { fitBar(); fitCode(); spread(); };

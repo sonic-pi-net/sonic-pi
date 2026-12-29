@@ -121,7 +121,7 @@ for (const c of tutorialIndex) {
   if (!t) {
     const [, n, name] = /^(\S+) (?:Appendix \S+ - )?(.+)$/.exec(c.title) ?? [null, code, c.title];
     const first = !TUTORIAL.length;
-    t = { code, n, name, key: first ? "tutorial" : `tutorial-${code.toLowerCase()}`, file: first ? "tutorial.html" : `tutorial-${code.toLowerCase()}.html`, tab: "tutorial", chapter: true, parts: [] };
+    t = { code, n, name, key: first ? "tutorial" : `tutorial-${code.toLowerCase()}`, file: first ? "tutorial.html" : `tutorial-${code.toLowerCase()}.html`, tab: TARGET === "site" ? "learn" : "tutorial", chapter: true, parts: [] };
     t.title = first ? "Tutorial" : `${name} · Tutorial`;
     t.description = `The Sonic Pi tutorial${first ? ", from your first beep to live coding a set" : `: ${n} ${name}`}.`;
     TUTORIAL.push(t);
@@ -440,13 +440,11 @@ const tab = (key, file, title, tip, current) => key === "about"
   ? `<a class="ic-tab ic-tab-home${key === current ? " active" : ""}" href="${file}" data-tab="${key}" title="${esc(`${title}: ${tip}`)}" aria-label="${esc(title)}"${key === current ? ' aria-current="page"' : ""}>${mark.icon}</a>`
   : `<a class="ic-tab${key === current ? " active" : ""}" href="${file}" data-tab="${key}" title="${esc(tip)}"${key === current ? ' aria-current="page"' : ""}>${title}</a>`;
 function tabs(current) {
-  // Home, Examples, Learn, the Tutorial (its first chapter; every chapter lights it), Support, and Code: the editor, a
-  // word too on a wide screen while the row has room for it (style.css, main.js fitCode). The code icon beside the
-  // palette (index.html) is the editor's way in at every width, and a phone's only one
+  // Home, Examples, Learn (the tutorial's pages light it: they are reached from there), Support, Plugin, and Code: the editor,
+  // as the code icon beside the palette is (index.html); on a wide screen while the row has room (style.css, main.js fitCode)
   const tutorial = { key: "tutorial", file: TUTORIAL[0].file, title: "Tutorial", tip: "From your first beep to live coding a set" };
-  // the plugin: its own few pages, then the tutorial
-  const tabbed = PAGES.filter((p) => !p.untabbed);
-  const row = TARGET === "plugin" ? [...tabbed, tutorial] : [...tabbed.slice(0, 3), tutorial, ...tabbed.slice(3)];
+  // the plugin has no Learn page: its own few pages, then the tutorial
+  const tabbed = PAGES.filter((p) => !p.untabbed), row = TARGET === "plugin" ? [...tabbed, tutorial] : tabbed;
   const code = tab("code", CODE.file, "Code", CODE.tip, current).replace('class="ic-tab', 'class="ic-tab ic-tab-code');
   return row.map((p) => tab(p.key, p.file, p.title, p.tip, current)).join("") + code;
 }

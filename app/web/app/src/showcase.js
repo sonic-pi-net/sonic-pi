@@ -156,8 +156,10 @@ export function begin(win) {
 const FORMATS = ["VST", "AU"];
 // The plugin's bar: the tabs its build has (scripts/build-site.mjs: the pages marked plugin, the tutorial, the editor).
 const PLUGIN_TABS = ["examples", "tutorial", "code"];
-/** The page's bar as the plugin has it: its name and its tabs. */
+/** The page's bar as the plugin has it: its name and its tabs. It has no Learn page, and the tutorial in its place. */
 export function dressAsPlugin(document) {
+  const learn = document.querySelector('.ic-tabs .ic-tab[data-tab="learn"]');
+  if (learn) { learn.dataset.tab = "tutorial"; learn.textContent = "Tutorial"; }
   for (const tab of document.querySelectorAll(".ic-tabs .ic-tab")) if (!PLUGIN_TABS.includes(tab.dataset.tab)) tab.remove();
   const brand = document.querySelector("#site-nav .sn-brand");
   if (brand) brand.textContent = "Sonic Pi";

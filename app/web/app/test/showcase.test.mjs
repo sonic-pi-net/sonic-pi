@@ -122,11 +122,12 @@ test("a showcase asked to look like the plugin says which format, and otherwise 
 
 test("dressed as the plugin, the bar has the plugin's name and only the plugin's tabs", () => {
   const tab = (key) => ({ dataset: { tab: key }, removed: false, remove() { this.removed = true; } });
-  const tabs = ["about", "examples", "learn", "tutorial", "support", "plugin", "code"].map(tab);
+  const tabs = ["about", "examples", "learn", "support", "plugin", "code"].map(tab);
   const brand = { textContent: "sonic-pi.net" }, nav = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
-  const document = { querySelectorAll: (q) => (q.includes(".ic-tab") ? tabs : []), querySelector: (q) => (q.includes("sn-brand") ? brand : q.includes("site-nav") ? nav : null) };
+  const document = { querySelectorAll: (q) => (q.includes(".ic-tab") ? tabs : []), querySelector: (q) => (q.includes('[data-tab="learn"]') ? tabs[2] : q.includes("sn-brand") ? brand : q.includes("site-nav") ? nav : null) };
   dressAsPlugin(document);
   assert.deepEqual(tabs.filter((t) => !t.removed).map((t) => t.dataset.tab), ["examples", "tutorial", "code"]);
+  assert.equal(tabs[2].textContent, "Tutorial");
   assert.equal(brand.textContent, "Sonic Pi");
   assert.equal(nav.attrs["aria-label"], "Sonic Pi");
 });

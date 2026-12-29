@@ -3250,9 +3250,8 @@ html.qs-max-open .sn-stop { visibility: hidden; }   /* the nav's stop shows itse
 /* the words between the bar's icons, spread by main.js (SPREAD_MAX): the row's own gap off while it spaces them */
 #site-nav .ic-tabs.spread { gap: 0; }
 @media (max-width: 760px) { #site-nav .sn-code { margin-left: 0; } }   /* a phone: the room after the last word the code icon's edge, as before the first */
-/* Code as a word, after the site's: a wide screen's, and only while the row has room for it (main.js fitCode); the
-   code icon is the editor's way in whatever the width */
-@media (max-width: 760px) { #site-nav:has([data-tab="learn"]) .ic-tab-code { display: none; } }   /* the website's bar, whose five words leave it no room; a plugin's three do */
+/* Code as a word, after the site's, as well as the code icon: on a wide screen only while the row has room for it (main.js
+   fitCode); a phone's bar makes room for it (fitBar), with two icons either side of its words */
 /* a plugin's three words do not fill a narrow bar as the website's five do: side by side after the stop, as on a wide one,
    and the icons at the right */
 @media (max-width: 760px) {
