@@ -242,8 +242,9 @@ export function mountMidiKeys(host, hooks, scroller, root = document) {
  * the piece (<script type="application/json" class="showcase-code">: { code }) and a button, .showcase-sound, under
  * the frame; beside the host, in its figure, buttons with data-view say what the frame's panel shows.
  * Silent as it opens. The button starts the piece again out loud, and again silently: a browser lets sound start
- * only in a press, so the audio context is made here, in the press, and handed to a frame loaded anew. Out loud it
- * gives way to the page's own sound, and stops when it is no longer on show.
+ * only in a press, so the audio context is made here, in the press, and handed to a frame loaded anew. One is heard at
+ * a time, this or the page: going out loud stops what the page plays, and it goes silent when the page plays something
+ * after that, or when it is no longer on show.
  */
 export function mountShowcase(host, root = document) {
   let code = "";
@@ -264,7 +265,7 @@ export function mountShowcase(host, root = document) {
     told = !!audio;
     root.dispatchEvent(new CustomEvent("sp-showcase-sound", { detail: { on: told, read: () => { try { return frame?.contentWindow?.sonicPi?.engine?.getDeviceScope?.(0, 1024) ?? null; } catch { return null; } } } }));
   };
-  root.addEventListener("sp-stop", () => sound(false));
+  for (const type of ["sp-stop", "sp-run"]) root.addEventListener(type, () => sound(false));   // the page's Stop, and its runs (main.js)
   const paint = () => {
     for (const b of views) { b.setAttribute("aria-pressed", String(b.dataset.view === view)); b.classList.toggle("active", b.dataset.view === view); }
     if (button) { button.setAttribute("aria-pressed", String(!!audio)); if (label?.dataset.on) label.textContent = audio ? label.dataset.on : label.dataset.off; }
@@ -311,6 +312,7 @@ export function mountShowcase(host, root = document) {
       paint();
       return void setTimeout(load, FADE * 1000 + 20);   // the frame goes once its sound has faded
     }
+    root.dispatchEvent(new CustomEvent("sp-showcase-press"));   // the page stops what it plays (main.js), before there is a context here for its Stop to end
     // made and started here, in the press; the frame is loaded once it runs. A context is not running the moment it
     // is resumed (WebKit takes a while), and a frame handed one that is not yet running played on in silence.
     const made = (audio = new AudioContext({ latencyHint: "interactive", sampleRate: 48000 }));
@@ -333,8 +335,10 @@ export function mountShowcase(host, root = document) {
   });
   host.addEventListener("click", () => sound(!audio));   // anywhere on the picture, or its button, in the row under it
   if (button && !host.contains(button)) button.addEventListener("click", () => sound(!audio));
-  // out loud, it gives way: to the page's own sound (its synth, its cards), and when it is no longer on show
-  new MutationObserver(() => { if (audio && root.body.classList.contains("sounding")) sound(false); }).observe(root.body, { attributes: true, attributeFilter: ["class"] });
+  // out loud, it gives way: to the page's own sound as it starts (not to the last of what it stopped itself, still
+  // ringing out), and when it is no longer on show
+  let sounding = root.body.classList.contains("sounding");
+  new MutationObserver(() => { const was = sounding; sounding = root.body.classList.contains("sounding"); if (sounding && !was) sound(false); }).observe(root.body, { attributes: true, attributeFilter: ["class"] });
   setInterval(() => { if (audio && !host.offsetParent) sound(false); }, 500);
   if (host.dataset.lazy == null) return load();
   // data-lazy (the home page's, down its page): loaded the first time it is on show, so a visit that stays up top does

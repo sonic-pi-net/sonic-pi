@@ -753,6 +753,7 @@ async function play(code, { buffer = null, scopeSlot = null, label = null, group
   // is waited for, as the code was
   const ran = buffer != null && buffer === editor.active && code === editor.getCode() ? editor.ranCode() : null;
   const asked = stops;
+  document.dispatchEvent(new CustomEvent("sp-run"));   // a showcase out loud on the page gives way to it (site.js mountShowcase)
   loadingStop?.expect();   // this run waits for its first sound: what loads under it holds the comet till then
   const s = await ensureSession();
   if (!s || stops !== asked) return null;   // Stop, pressed while it was starting, calls the run off
@@ -3149,6 +3150,8 @@ const stopRings = (() => {
   };
 })();
 // A showcase out loud (site.js mountShowcase says so): the bar's stop shows and moves with it, and Stop stops it (stop).
+// One about to go out loud stops what this page plays, or is loading to play.
+document.addEventListener("sp-showcase-press", () => { if (document.body.classList.contains("sounding") || loadingStop?.showing) stop(); });
 document.addEventListener("sp-showcase-sound", (e) => {
   document.body.classList.toggle("showcase-sounding", !!e.detail?.on);
   stopRings.outside(e.detail?.on ? e.detail.read : null);

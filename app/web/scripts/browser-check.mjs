@@ -2939,6 +2939,35 @@ const flashLeftChecks = async (browser) => {
     gone.goneShapes >= 2 * ROUNDS + 1 && gone.goneBlocks >= 1 && gone.drawnNow === 0 && gone.left === 0, JSON.stringify(gone));
   await ctx.close();
 };
+// The plugin page's preview and the page's own sound: one is heard at a time, and the last asked for is the one. An
+// example left playing on the Examples page kept Sound on from doing anything (29 December 2026).
+const previewSoundChecks = async (browser) => {
+  const ctx = await browser.newContext({ ...HTTPS, viewport: { width: 1280, height: 900 } });
+  ctx.setDefaultTimeout(HANG);
+  const pg = await ctx.newPage(), errors = [];
+  pg.on("pageerror", (e) => errors.push(e.message));
+  const heard = () => pg.evaluate(() => {
+    const f = document.querySelector("#plugin .showcase iframe"), w = f?.contentWindow;
+    return { page: window.sonicPi.liveJobs, sounding: document.body.classList.contains("sounding"), preview: !!w?.spAudioContext && w.spAudioContext === f.showcase.audio && w.spAudioContext.state === "running", says: document.querySelector("#plugin .showcase-sound span")?.textContent };
+  });
+  const until = (fn) => pg.waitForFunction(fn, null, { timeout: HANG }).then(() => true, (e) => { timedOut(e); return false; });
+  await pg.goto(BASE + "examples.html");
+  await pg.locator(".qs-card.flip-front .qs-run:not(.qs-stop)").click();
+  await until(() => window.sonicPi?.liveJobs > 0 && document.body.classList.contains("sounding"));
+  await pg.click('#site-nav [data-tab="plugin"]');
+  await until(() => document.querySelector("#plugin .showcase iframe")?.contentWindow?.document.getElementById("status-engine")?.textContent.trim().startsWith("running"));
+  const before = await heard();
+  await pg.evaluate(() => document.querySelector("#plugin .showcase-sound").click());
+  // the example stopped, its last sound gone, and the preview still heard after it
+  await until(() => { const w = document.querySelector("#plugin .showcase iframe")?.contentWindow; return window.sonicPi.liveJobs === 0 && !document.body.classList.contains("sounding") && w?.spAudioContext?.state === "running"; });
+  const on = await heard();
+  check("an example still playing on the plugin page is stopped by the preview's Sound on, and the preview is heard", before.page > 0 && before.sounding && !before.preview && before.says === "Sound on" && on.page === 0 && !on.sounding && on.preview && on.says === "Sound off", JSON.stringify({ before, on }));
+  await pg.evaluate(() => { window.sonicPi.editor.setCode("live_loop :held do\n  play 60, release: 0.1\n  sleep 1\nend"); document.getElementById("btn-run").click(); });
+  await until(() => window.sonicPi.liveJobs > 0 && document.querySelector("#plugin .showcase iframe")?.contentWindow?.document.getElementById("statusbar") && !document.querySelector("#plugin .showcase iframe").contentWindow.spAudioContext);
+  const run = await heard();
+  check("a run on the page silences the preview, and plays on", run.page > 0 && !run.preview && run.says === "Sound on" && errors.length === 0, JSON.stringify({ run, errors }));
+  await ctx.close();
+};
 const openingChecks = async (browser) => {
   // The plugin page's opening picture is its preview (live-wall.js): turned beside the words, or on a phone on a
   // building over them, and flat in its own place once scrolled to, its sound button in the row under it. With
@@ -3031,6 +3060,7 @@ const openingChecks = async (browser) => {
   check("the plugin page's preview glides on the screen after a notch of a mouse's wheel, whatever the mouse says of itself, and goes with any other scroll as it is",
     Object.values(went).every((w) => w.all > 20 && w.most < 12 && w.moving > 20 && w.left < 0.05) && far(smooth[1], smooth.at(-1)) < 0.05, JSON.stringify({ went, smooth: [smooth[0], smooth[1], smooth.at(-1)] }));
   await ctx.close();
+  await previewSoundChecks(browser);
 };
 // The status bar's words, with the help panel shut: the chevron that opens and shuts the panel is in the bar, and what is
 // going on and the version are clear of it (in a plugin, the version of its resize grip too), with the side column there and hidden. They
