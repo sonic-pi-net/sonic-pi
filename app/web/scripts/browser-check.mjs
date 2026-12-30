@@ -3510,7 +3510,8 @@ const bufferBarChecks = async (browser) => {
 };
 // A first visit: a starter that is only code, and a note at Run that says how to start and stop, the code moved down
 // clear of it (welcome.js). Once the code has been started and stopped, it goes, and there is one at Help (main.js
-// showHelpHint), the Δ swelling out of itself, gone for good once Help is opened.
+// showHelpHint), the Δ swelling out of itself, gone for good once Help is opened. Closed by its ×, or a click anywhere
+// else, it goes at once, and the one at Help waits for the next visit.
 const helpHintChecks = async (browser) => {
   for (const [width, height] of [[1280, 800], [390, 760]]) {
     const first = await browser.newPage({ ...HTTPS, viewport: { width, height } });
@@ -3524,11 +3525,11 @@ const helpHintChecks = async (browser) => {
       if (!el || el.hidden) return { code };
       const n = el.getBoundingClientRect(), run = document.getElementById("btn-run"), c = run.getBoundingClientRect(), view = window.sonicPi.editor.view;
       return { code, says: el.textContent, icons: [...el.querySelectorAll("[role=img]")].map((g) => g.getAttribute("aria-label")).join(""), tip: el.classList.contains("sp-tip"), beneath: n.top - c.bottom,
-        aim: Math.abs(n.left + parseFloat(el.style.getPropertyValue("--caret-x")) - (c.left + c.width / 2)), clear: view.coordsAtPos(0).top - n.bottom, onScreen: n.left >= 0 && n.right <= innerWidth, hinting: run.classList.contains("hinting"), name: run.getAttribute("aria-label") };
+        aim: Math.abs(n.left + parseFloat(el.style.getPropertyValue("--caret-x")) - (c.left + c.width / 2)), clear: view.coordsAtPos(0).top - n.bottom, onScreen: n.left >= 0 && n.right <= innerWidth, inks: [...el.querySelectorAll("[role=img]")].map((g) => getComputedStyle(g).backgroundColor).join() === ["btn-run", "btn-stop"].map((id) => getComputedStyle(document.querySelector(`#${id} .tb-glyph`)).backgroundColor).join(), hinting: run.classList.contains("hinting"), name: run.getAttribute("aria-label") };
     });
     check(`at ${width}px a first visit's code is only code, no comments`, /^live_loop/.test(welcome.code) && !welcome.code.includes("#"), JSON.stringify(welcome.code));
-    check(`at ${width}px a first visit has a note at Run saying how to start and stop, clear of the code`,
-      /Welcome to Sonic Pi!/.test(welcome.says) && welcome.icons === "▶■" && welcome.tip && welcome.beneath > 0 && welcome.aim <= 4 && welcome.clear > 0 && welcome.clear < 40 && welcome.onScreen && welcome.hinting && welcome.name === "Run", JSON.stringify(welcome));
+    check(`at ${width}px a first visit has a note at Run saying how to start and stop, their signs in the buttons' own colour, clear of the code`,
+      /Welcome to Sonic Pi!/.test(welcome.says) && welcome.icons === "▶■" && welcome.inks && welcome.tip && welcome.beneath > 0 && welcome.aim <= 4 && welcome.clear > 0 && welcome.clear < 40 && welcome.onScreen && welcome.hinting && welcome.name === "Run", JSON.stringify(welcome));
     await first.click("#btn-run");
     await first.waitForFunction(() => !document.getElementById("btn-run").classList.contains("hinting"), null, { timeout: HANG }).catch(timedOut);
     check(`at ${width}px the note stays while the code plays, Run no longer swelling, and there is no other note`, await first.evaluate(() => !!document.querySelector("#welcome:not([hidden])") && !document.querySelector("#btn-run.hinting") && !document.getElementById("help-hint")));
@@ -3554,6 +3555,30 @@ const helpHintChecks = async (browser) => {
     await twoFrames(first);
     check(`at ${width}px, once Help has been opened, neither note comes back`, await first.evaluate(() => !document.getElementById("help-hint") && !document.getElementById("welcome")));
     await first.close();
+    const shut = await browser.newPage({ ...HTTPS, viewport: { width, height } });
+    shut.setDefaultTimeout(HANG);
+    await shut.goto(BASE + "#app");
+    await shut.click("#welcome .dialog-close").catch(timedOut);
+    await twoFrames(shut);
+    const notes = () => shut.evaluate(() => ({ welcome: !!document.getElementById("welcome"), help: !!document.getElementById("help-hint"), room: document.getElementById("editor-mount").style.paddingTop, hinting: document.getElementById("btn-run").classList.contains("hinting") }));
+    const closed = await notes();
+    await shut.reload();
+    await shut.waitForSelector("#help-hint:not([hidden])", { timeout: HANG }).catch(timedOut);
+    const next = await notes();
+    check(`at ${width}px the note at Run goes at its ×, with no other in its place, and the next visit has the one at Help`,
+      !closed.welcome && !closed.help && closed.room === "" && !closed.hinting && next.help && !next.welcome, JSON.stringify({ closed, next }));
+    await shut.evaluate(() => localStorage.clear());
+    await shut.reload();
+    await shut.waitForSelector("#welcome:not([hidden])", { timeout: HANG }).catch(timedOut);
+    await twoFrames(shut);
+    await shut.click("#welcome .sp-tip-title");
+    const kept = await notes();
+    const line3 = await shut.evaluate(() => { const v = window.sonicPi.editor.view, r = v.coordsAtPos(v.state.doc.line(3).to); return [r.left - 2, (r.top + r.bottom) / 2]; });
+    await shut.mouse.click(...line3);
+    await twoFrames(shut);
+    const away = { ...(await notes()), line: await shut.evaluate(() => { const s = window.sonicPi.editor.view.state; return s.doc.lineAt(s.selection.main.head).number; }) };
+    check(`at ${width}px a click on the note leaves it, and one in the code closes it with the caret on the line clicked`, kept.welcome && !away.welcome && !away.help && away.room === "" && away.line === 3, JSON.stringify({ kept, away }));
+    await shut.close();
   }
 };
 // Sonic Pi on a phone's screen, as a video of it shows it (Sam, 14 December 2026): the bar's Home is the app's icon, its

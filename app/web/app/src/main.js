@@ -2006,7 +2006,7 @@ function showHints() {
   if (store.get("sp-help-seen", false)) return;
   if (store.get("sp-welcome-seen", false) || editor.getCode() !== STARTER) { showHelpHint(); return; }
   helpHint = showWelcome({ editor, runButton: $("btn-run"), stopButton: $("btn-stop"), theme, hiddenBy: infoOpen,
-    done() { helpHint = null; store.set("sp-welcome-seen", true); showHints(); } });
+    done(closed) { helpHint = null; store.set("sp-welcome-seen", true); if (!closed) showHints(); } });   // closed by hand, the one at Help is the next visit's
 }
 function showHelpHint() {
   const btn = $("btn-help"), glyph = btn.querySelector(".tb-glyph");

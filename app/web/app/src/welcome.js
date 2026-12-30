@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The first visit's welcome: a tooltip hanging from Run that says how to start and stop, the code moved down to make
-// room for it. It goes once the code has been started and stopped.
+// room for it. It goes once the code has been started and stopped, or at its ×, or at a click
+// anywhere but on it and those two buttons.
 import { tr } from "./i18n.js";
+import { icon as drawn } from "./icons.js";
 import { animateWhileShown } from "./ui/shown.js";
 import { placeTip } from "./tooltip.js";
 
@@ -10,10 +12,10 @@ const GAP = 12;
 export function showWelcome({ editor, runButton, stopButton, theme, hiddenBy, done }) {
   const el = document.createElement("section");
   el.id = "welcome";
-  el.className = "sp-tip in";
+  el.className = "sp-tip in interactive";
   el.setAttribute("aria-labelledby", "welcome-title");
-  el.innerHTML = `<div id="welcome-title" class="sp-tip-title"></div><div class="sp-tip-body"></div>`;
-  const [title, words] = el.children;
+  el.innerHTML = `<div id="welcome-title" class="sp-tip-title"></div><div class="sp-tip-body"></div><button type="button" class="round-btn square dialog-close"></button>`;
+  const [title, words, shut] = el.children;
   const icon = (btn) => btn.querySelector(".tb-glyph").style.cssText;
   el.hidden = true;   // until it is in its place
   document.body.append(el);
@@ -42,13 +44,15 @@ export function showWelcome({ editor, runButton, stopButton, theme, hiddenBy, do
       delete btn.dataset.tip;
     }
   };
-  const end = () => {
+  // closed: by its × or a click elsewhere, and not by having done what it says
+  const end = (closed = false) => {
     loop.stop();
+    window.removeEventListener("click", elsewhere);
     el.remove();
     for (const [btn, tip] of tips) if (!btn.hasAttribute("title")) btn.title = tip;
     runButton.classList.remove("hinting");
     mount.style.paddingTop = "";
-    done();
+    done(closed);
   };
   const place = () => {
     if (hiddenBy()) { el.hidden = true; loop.rest(); return; }
@@ -63,10 +67,18 @@ export function showWelcome({ editor, runButton, stopButton, theme, hiddenBy, do
     quiet();
     if (mount.style.paddingTop !== room) mount.style.paddingTop = room;
   };
+  shut.innerHTML = drawn("x");
+  shut.setAttribute("aria-label", tr("Close"));
+  shut.addEventListener("mousedown", (e) => e.preventDefault());   // the code keeps the focus
+  shut.addEventListener("click", () => end(true));
+  // heard last, and as a click: the code goes back up once the press has put its caret where it was, and a press on Help has
+  // been Help's (main.js)
+  const elsewhere = (e) => { if (!el.hidden && !e.composedPath().some((at) => at === el || at === runButton || at === stopButton)) end(true); };
+  window.addEventListener("click", elsewhere);
   const loop = animateWhileShown(runButton, place, { onStop: () => { el.hidden = true; } });
   return {
     wake: () => loop.wake(),
-    done: end,
+    done: () => end(),
     ran() { started = true; runButton.classList.remove("hinting"); },
     stopped() { if (started) end(); },
   };

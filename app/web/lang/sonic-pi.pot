@@ -238,6 +238,7 @@ msgstr ""
 #: app/src/fold.js
 #: app/src/main.js
 #: app/src/share-menu.js
+#: app/src/welcome.js
 msgid "Close"
 msgstr ""
 

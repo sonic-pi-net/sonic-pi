@@ -3166,11 +3166,12 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 #help-hint[hidden] { display: none; }
 #help-hint button { display: block; margin: 10px 0 0 auto; }
 /* and before it, the welcome at Run (welcome.js), a tooltip a size up */
-#welcome { z-index: 95; padding: 14px 18px; max-width: calc(100vw - 24px); }
+#welcome { z-index: 95; padding: 22px 26px 24px; max-width: calc(100vw - 24px); }
 #welcome[hidden] { display: none; }
-#welcome .sp-tip-title { margin-bottom: 4px; font: 700 var(--t-lead)/1.25 var(--title-font); }
+#welcome .dialog-close { position: absolute; top: 20px; right: 22px; }
+#welcome .sp-tip-title { margin: 0 48px 8px 0; font: 700 var(--t-lead)/1.25 var(--title-font); }
 #welcome .sp-tip-body { font-size: var(--t-ui); line-height: 1.5; color: var(--tip-fg); }
-#welcome .tb-glyph { display: inline-block; width: 1.6em; height: 1.6em; margin: -0.3em -0.33em; vertical-align: -0.18em; background: var(--HighlightedBackground); }
+#welcome .tb-glyph { display: inline-block; width: 1.6em; height: 1.6em; margin: -0.3em -0.33em; vertical-align: -0.18em; background: var(--WindowForeground); }   /* the buttons' own colour */
 
 /* a phone's compact synth (Basic, on the page): its height the least it can be — the modules on one line of smaller
    knobs, Play, Stop and the octaves small, then the keys */
