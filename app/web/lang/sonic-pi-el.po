@@ -9,40 +9,42 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"PO-Revision-Date: 2027-01-02 09:52+0000\n"
+"Last-Translator: Vasilis <vkarasas@users.noreply.hosted.weblate.org>\n"
+"Language-Team: Greek <https://hosted.weblate.org/projects/sonic-pi/app/el/>\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 #: app/src/index.html
 msgid "Skip to content"
-msgstr ""
+msgstr "Μετάβαση στο περιεχόμενο"
 
 #: app/src/index.html
 msgid "Stop everything"
-msgstr ""
+msgstr "Διακοπή όλων"
 
 #: app/src/index.html
 msgid "Open the Sonic Pi code editor"
-msgstr ""
+msgstr "Άνοιγμα της περιοχής εισαγωγής κειμένου του Sonic Pi"
 
 #: app/src/index.html
 #: app/src/main.js
 #: app/src/shortcut-defs.js
-#, fuzzy
 msgid "Code"
 msgstr "Κώδικας"
 
 #: app/src/index.html
 #: app/src/main.js
-#, fuzzy
 msgid "Colour theme"
 msgstr "Θέμα χρωμάτων"
 
 #: app/src/index.html
 #: app/src/main.js
 msgid "Hide the sonic-pi.net bar"
-msgstr ""
+msgstr "Απόκρυψη της μπάρας sonic-pi.net"
 
 #: app/src/index.html
 msgid "Controls"
-msgstr ""
+msgstr "Χειριστήρια"
 
 #: app/src/index.html
 msgid "Sonic Pi"
@@ -79,7 +81,7 @@ msgstr "Έναρξη εγγραφής σε αρχείο ήχου WAV"
 
 #: app/src/index.html
 msgid "Record"
-msgstr ""
+msgstr "Εγγραφή"
 
 #: app/src/index.html
 #: app/src/main.js
@@ -89,11 +91,11 @@ msgstr "Έναρξη Εγγραφής"
 #: app/src/index.html
 #: app/src/main.js
 msgid "Load code or a set from a file"
-msgstr ""
+msgstr "Φόρτωση κώδικα ή σετ από αρχείο"
 
 #: app/src/index.html
 msgid "Load"
-msgstr ""
+msgstr "Φόρτωση"
 
 #: app/src/index.html
 msgid "Load into Buffer..."
