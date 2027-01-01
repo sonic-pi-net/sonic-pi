@@ -665,6 +665,22 @@ void RuntimeHost::advanceTo(double time)
     done.get_future().wait();
 }
 
+void RuntimeHost::catchUp(double time)
+{
+    if (m_deps.stepped) return;
+    std::promise<void> done;
+    post([this, time, &done] {
+        while (m_running && m_tickAt <= time)
+        {
+            tickLive(std::max(m_tickAt, now()));
+            // The collector otherwise works while this thread waits (threadMain), and here it hardly does.
+            for (int i = 0; i < STEPPED_GC_STEPS && sp_gc_step(); i++) {}
+        }
+        done.set_value();
+    });
+    done.get_future().wait();
+}
+
 // Stepped mode, on the runtime's thread: tick the runtime at each of its wake times up to `until`, in order. Each
 // tick is given the wake time itself, so what a thread does is stamped with the time it asked for and not the time
 // the caller happened to advance to.
@@ -927,8 +943,12 @@ void RuntimeHost::tick()
         runDue(m_steppedNow);
         return;
     }
+    tickLive(now());
+}
+
+void RuntimeHost::tickLive(double now)
+{
     disarm();
-    const double now = this->now();
     // Time lost: the engine's clock is this far past the time this tick was for (this thread was held while the
     // audio went on, or the clock jumped). Over a second of it moves the schedule on by that much, so the music
     // carries on from where it was instead of racing through what it missed.

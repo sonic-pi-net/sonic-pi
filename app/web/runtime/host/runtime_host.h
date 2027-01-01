@@ -239,6 +239,11 @@ public:
     // time, and return once it has all run and its sounds have been sent. Later calls must not go back in time.
     void advanceTo(double time);
 
+    // Live (not stepped), for a host that renders faster than real time (an export): run everything due at or before
+    // `time` (NTP seconds), as advanceTo does, and return once its sounds have been sent. Blocks, so it is for the
+    // thread that renders only while the host is exporting. The clock is still Deps::now.
+    void catchUp(double time);
+
     // Live (not stepped): the engine's clock has reached `now`. Any thread, the audio thread's included: it takes no
     // lock and allocates nothing, and wakes the runtime's thread only when its next wake time has come.
     void timeMoved(double now);
@@ -313,6 +318,7 @@ private:
     void dropHeld(const std::function<bool(const HeldRun&)>& which);
     bool settleWaitEnded() const;
     void tick();
+    void tickLive(double now);
     double now() const;
     void runDue(double until);
     void drain();

@@ -200,6 +200,7 @@ struct SonicPiAU
     std::shared_ptr<SpPlugin> plugin = std::make_shared<SpPlugin> ("AU");
 
     std::atomic<bool> initialized { false };
+    std::atomic<bool> exporting { false };   // the host renders faster than real time (kAudioUnitProperty_OfflineRender)
     AudioStreamBasicDescription outFormat = stereoAt (44100);
     AudioStreamBasicDescription inFormat = stereoAt (44100);
     UInt32 maxFrames = kFirstMaxFrames;
@@ -495,6 +496,7 @@ OSStatus propertyInfo (AudioUnitPropertyID property, AudioUnitScope scope, Audio
         case kAudioUnitProperty_MaximumFramesPerSlice:  size = sizeof (UInt32); writable = true; break;
         case kAudioUnitProperty_LastRenderError:        size = sizeof (OSStatus); break;
         case kAudioUnitProperty_HostCallbacks:          size = sizeof (HostCallbackInfo); writable = true; break;
+        case kAudioUnitProperty_OfflineRender:          size = sizeof (UInt32); writable = true; break;
         case kAudioUnitProperty_ParameterList:          size = 0; at = At::AnyScope; break;
         case kAudioUnitProperty_PresentPreset:          size = sizeof (AUPreset); writable = true; break;
         case kAudioUnitProperty_CocoaUI:                size = sizeof (AudioUnitCocoaViewInfo); break;
@@ -587,6 +589,9 @@ OSStatus getProperty (void* self, AudioUnitPropertyID property, AudioUnitScope s
             return noErr;
         case kAudioUnitProperty_HostCallbacks:
             *static_cast<HostCallbackInfo*> (out) = au->host.copy ();
+            return noErr;
+        case kAudioUnitProperty_OfflineRender:
+            *static_cast<UInt32*> (out) = au->exporting.load () ? 1 : 0;
             return noErr;
         case kAudioUnitProperty_ParameterList:
             return noErr;   // it has none: what a program does is the program's to say
@@ -685,6 +690,12 @@ OSStatus setProperty (void* self, AudioUnitPropertyID property, AudioUnitScope s
             au->host.publish (callbacks);
             return noErr;
         }
+        case kAudioUnitProperty_OfflineRender:
+            if (const bool exporting = *static_cast<const UInt32*> (in) != 0; au->exporting.exchange (exporting) != exporting) {
+                sp_host_note (exporting ? "Audio Unit: the host is exporting" : "Audio Unit: the host has finished exporting");
+                changed (au, property, scope, element);
+            }
+            return noErr;
         case kAudioUnitProperty_PresentPreset: {
             const AUPreset preset = *static_cast<const AUPreset*> (in);
             if (preset.presetNumber >= 0) return kAudioUnitErr_InvalidPropertyValue;   // a factory preset: it has none
@@ -926,6 +937,7 @@ OSStatus renderInto (SonicPiAU* au, const AudioTimeStamp* when, UInt32 bus, UInt
         SpInstance* instance = au->plugin->instance ();
         const SpTransport transport = transportOf (au);
         sp_instance_transport (instance, &transport);
+        sp_instance_exporting (instance, au->exporting.load ());
         // The host's notes, each for its frame of this render: cues at "/midi:daw:<channel>/note_on".
         for (MidiIn::Message message; au->midiIn.take (message);) {
             const uint32_t frame = frames == 0 ? 0 : message.frame >= frames ? frames - 1 : message.frame;

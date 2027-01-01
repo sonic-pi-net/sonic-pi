@@ -562,6 +562,10 @@ public:
     {
         if (setup.symbolicSampleSize != kSample32 || setup.sampleRate <= 0) return kResultFalse;
         const uint32_t frames = setup.maxSamplesPerBlock > 0 ? (uint32_t) setup.maxSamplesPerBlock : 4096;
+        if (const bool exporting = setup.processMode == kOffline; exporting != mExporting) {
+            mExporting = exporting;
+            sp_host_note (exporting ? "VST3: the host is exporting" : "VST3: the host has finished exporting");
+        }
         std::string why;
         if (!mPlugin.start (setup.sampleRate, frames, why)) return kResultFalse;
         mUnheard.assign (frames, 0.0f);
@@ -605,6 +609,7 @@ public:
                 }
             }
             sp_instance_transport (instance, &transport);
+            sp_instance_exporting (instance, mExporting || data.processMode == kOffline);
             // The host's notes, each for its frame of this buffer: cues at "/midi:daw:<channel>/note_on".
             if (data.inputEvents) {
                 const int32 count = data.inputEvents->getEventCount ();
@@ -706,6 +711,7 @@ private:
     std::vector<float> mUnheard;
     // What the engine plays for an input the host has not connected, when a later one is: silence, as long.
     std::vector<float> mSilence;
+    bool mExporting = false;   // the host set up processing as offline: it renders faster than real time
 };
 
 SpPlugin* pluginOf (SonicPiProcessor* processor) { return processor->plugin (); }

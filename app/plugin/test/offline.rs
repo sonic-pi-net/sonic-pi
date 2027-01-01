@@ -2605,6 +2605,88 @@ fn when_the_host_starts_a_running_loop_is_left_alone_and_link_in_another_instanc
 
 // ── MIDI outlets (Clockwork's, clockwork_embed.h): channels of the Sonic Pis in a host, out of a track of its own ──
 
+/// A live instance in a host that is exporting (Instance::exporting), its files loaded. They load on a thread of the
+/// instance's own, so how many buffers that takes is the machine's; nothing after it is. Instances given one `group`
+/// are in one host and keep one clock, so each test has a group of its own.
+fn exporting(group: u64) -> Instance {
+    let instance = Instance::live_in_group(RATE, BLOCK as u32, &resources(), group).expect("a live instance");
+    instance.exporting(true);
+    while instance.loading() != 0 {
+        render(&instance, 1);
+        std::thread::yield_now();
+    }
+    instance
+}
+
+/// Renders `blocks` buffers with no wait between them, giving the instance the note `played` says for a buffer, and
+/// returns the left channel and the notes sent to the host: the frame and pitch of each.
+fn export(instance: &Instance, blocks: usize, played: impl Fn(usize) -> Option<(u32, u8)>) -> (Vec<f32>, Vec<(usize, u8)>) {
+    let (mut audio, mut notes) = (Vec::new(), Vec::new());
+    for block in 0..blocks {
+        if let Some((frame, note)) = played(block) {
+            assert!(instance.midi_in(&[0x90, note, 100], frame));
+        }
+        audio.extend(render(instance, 1));
+        let mut events = [Midi::default(); 64];
+        let n = instance.midi_out(&mut events);
+        notes.extend(events[..n].iter().filter(|e| e.bytes[0] == 0x90).map(|e| (block * BLOCK + e.frame as usize, e.bytes[1])));
+    }
+    (audio, notes)
+}
+
+/// The instance is a live one, whose code runs on a thread of its own: with nothing to hold the render to real time,
+/// that thread is far behind unless the render waits for it.
+#[test]
+fn a_live_instance_keeps_every_note_on_its_frame_while_the_host_exports() {
+    let instance = exporting(0xe1);
+    instance.run(&format!("live_loop :a do\n  n = tick\n  midi_note_on n, 100, channel: 1\n  {BEEP}\n  sleep 2\nend\nlive_loop :b do\n  {}\n  sleep 0.25\nend\n", "(1..500).map { |x| Math.sin(x) }.sum"));
+    let (audio, notes) = export(&instance, seconds(30.0), |_| None);
+    assert!(notes.len() >= 29, "a note a second: {}", notes.len());
+    for (i, pair) in notes.windows(2).enumerate() {
+        assert_eq!((pair[1].0 - pair[0].0, pair[1].1), (48_000, i as u8 + 1), "after note {i}");
+    }
+    let starts = onsets(&audio);
+    assert!(starts.len() >= 29, "a beep a second: {}", starts.len());
+    assert!(starts.windows(2).all(|w| w[1] - w[0] == 48_000), "{starts:?}");
+}
+
+/// Two Sonic Pis in one host, rendered in turn as it exports: they keep one clock, and each waits for its own code.
+#[test]
+fn two_live_instances_in_one_host_both_keep_every_note_on_its_frame_while_it_exports() {
+    let pair = [exporting(0xe3), exporting(0xe3)];
+    for instance in &pair {
+        instance.run("live_loop :a do\n  midi_note_on tick, 100, channel: 1\n  sleep 2\nend\n");
+    }
+    let mut notes = [Vec::new(), Vec::new()];
+    for block in 0..seconds(30.0) {
+        for (instance, notes) in pair.iter().zip(&mut notes) {
+            notes.extend(export(instance, 1, |_| None).1.into_iter().map(|(frame, note)| (block * BLOCK + frame, note)));
+        }
+    }
+    for notes in &notes {
+        assert!(notes.len() >= 29, "a note a second: {}", notes.len());
+        for pair in notes.windows(2) {
+            assert_eq!((pair[1].0 - pair[0].0, pair[1].1), (48_000, pair[0].1 + 1), "{notes:?}");
+        }
+    }
+}
+
+/// A note from the host reaches the program within the export too: the answer to each is the same time after it.
+#[test]
+fn a_live_instance_answers_the_hosts_notes_on_time_while_it_exports() {
+    let instance = exporting(0xe2);
+    instance.run("live_loop :echo do\n  use_real_time\n  n, v = sync \"/midi:daw:1/note_on\"\n  midi_note_on n + 12, v, channel: 1\nend\n");
+    export(&instance, 64, |_| None);
+    let every = 40;
+    let (_, notes) = export(&instance, every * 50, |b| (b % every == 0).then_some((100, (b / every) as u8)));
+    assert_eq!(notes.len(), 50, "an answer to every note: {notes:?}");
+    let lag = |i: usize| notes[i].0 - (i * every * BLOCK + 100);
+    for i in 0..notes.len() {
+        assert_eq!((notes[i].1, lag(i)), (i as u8 + 12, lag(0)), "the answer to note {i}");
+    }
+    assert!(lag(0) <= BLOCK * 2, "{} frames after it", lag(0));
+}
+
 #[cfg(sp_midi_outlets)]
 mod outlets {
     use super::*;

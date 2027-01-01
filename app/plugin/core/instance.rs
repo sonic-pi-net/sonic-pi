@@ -87,6 +87,7 @@ unsafe extern "C" {
         frames: u32,
     ) -> u32;
     fn sp_instance_transport(instance: *mut RawInstance, transport: *const Transport);
+    fn sp_instance_exporting(instance: *mut RawInstance, on: c_int);
     fn sp_instance_midi_in(instance: *mut RawInstance, bytes: *const u8, length: u32, frame: u32) -> c_int;
     fn sp_instance_midi_out(instance: *mut RawInstance, events: *mut Midi, capacity: u32) -> u32;
     fn sp_instance_midi_dropped(instance: *mut RawInstance, count: u32);
@@ -228,6 +229,11 @@ impl Instance {
         Instance::with_origin(sample_rate, max_frames, resources, time_origin_ntp, group)
     }
 
+    /// A live instance in `group` (not 0), as `offline_in_group`: apart from the process's other instances. For tests.
+    pub fn live_in_group(sample_rate: f64, max_frames: u32, resources: &str, group: u64) -> Result<Instance, String> {
+        Instance::with_origin(sample_rate, max_frames, resources, 0.0, group)
+    }
+
     fn with_origin(sample_rate: f64, max_frames: u32, resources: &str, time_origin_ntp: f64, group: u64) -> Result<Instance, String> {
         let resources = CString::new(resources).map_err(|_| "a NUL in the resources path".to_owned())?;
         let config = Config {
@@ -301,6 +307,12 @@ impl Instance {
     pub fn transport(&self, transport: &Transport) {
         // SAFETY: a live instance; the struct is read during the call.
         unsafe { sp_instance_transport(self.as_ptr(), transport) };
+    }
+
+    /// Whether the host is exporting, so renders wait for the code due in them: the render's thread, before one.
+    pub fn exporting(&self, on: bool) {
+        // SAFETY: a live instance.
+        unsafe { sp_instance_exporting(self.as_ptr(), on as c_int) };
     }
 
     /// One whole channel message from the host for `frame` of the next render: the render's thread, before it.

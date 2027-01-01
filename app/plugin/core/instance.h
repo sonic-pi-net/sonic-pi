@@ -74,6 +74,10 @@ typedef struct SpTransport {
                            * quantum longer than a bar (`link 8`) counts from the start of the host's song. */
 } SpTransport;
 void sp_instance_transport(SpInstance* instance, const SpTransport* transport);
+/* Whether the host is exporting: rendering as fast as it can, not in time with an audio device. While it is, each
+ * render of a live instance first runs the Sonic Pi code due up to the end of its buffer, and so may block. The
+ * program carries on through a change either way. 0 as it starts. Call on the render thread, before the render. */
+void sp_instance_exporting(SpInstance* instance, int on);
 /* The host's MIDI. The instance has one port each way, `daw`, as Sonic Pi names it: a note the host hands in is the
  * cue "/midi:daw:<channel>/note_on" (and note_off, and the other channel messages), and what a program sends to
  * `daw`, or to every port, comes back to the host.

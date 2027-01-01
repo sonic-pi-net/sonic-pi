@@ -350,6 +350,31 @@ private:
     // Every reply waiting, handed on: from the engine and from the front.
     void collect()
     {
+        std::lock_guard<std::mutex> one(m_collectMutex);
+        collectHeld();
+    }
+
+public:
+    // Offline only, on the thread that renders. Before a buffer: the file work asked for so far (reading and
+    // decoding samples and synthdefs), done here and now. After it: the replies that buffer produced.
+    void service()
+    {
+        if (m_offline && m_front) supersonic_commands_run_pending(m_front);
+    }
+    void collectOffline()
+    {
+        if (!m_offline) return;
+        collect();
+        if (m_afterReplies) m_afterReplies();
+    }
+    // Exporting, on the thread that renders: nothing else hands on the engine's replies while the lock is held, from
+    // before the code due in a buffer runs until the buffer is rendered and the clock moved past it. Then
+    // collectHeld() hands on what it produced, so that the code due in the next buffer has it, at one time on every
+    // run. Live, the engine's own thread hands them on, and may be some buffers behind.
+    std::unique_lock<std::mutex> holdReplies() { return std::unique_lock<std::mutex>(m_collectMutex); }
+    // collect(), for a caller that holds m_collectMutex.
+    void collectHeld()
+    {
         ClockworkClientMessage got[64];
         for (;;)
         {
@@ -367,20 +392,6 @@ private:
             if (batch.size() < 64) break;
         }
     }
-
-public:
-    // Offline only, on the thread that renders. Before a buffer: the file work asked for so far (reading and
-    // decoding samples and synthdefs), done here and now. After it: the replies that buffer produced.
-    void service()
-    {
-        if (m_offline && m_front) supersonic_commands_run_pending(m_front);
-    }
-    void collectOffline()
-    {
-        if (!m_offline) return;
-        collect();
-        if (m_afterReplies) m_afterReplies();
-    }
     // Called after each batch of replies has been handed on, on the thread that collected them (the engine's own
     // when live, at least every 100 ms; the rendering thread when offline, after every buffer). Set before attach.
     void afterReplies(std::function<void()> work) { m_afterReplies = std::move(work); }
@@ -393,6 +404,7 @@ private:
     SupersonicCommands* m_front = nullptr;
     ClockworkClient* m_reader = nullptr;   // the page's copies, on the page's thread
     Heard m_heard;
+    std::mutex m_collectMutex;
     std::mutex m_sendMutex;
     std::mutex m_readMutex;
     std::mutex m_embedMutex;   // m_embed, for clock(), breakForTest() and close()
@@ -560,6 +572,7 @@ struct SpInstance final : AssetLoader
         if (const double time = engine.time(frames); time != 0.0) return time;
         return clockBase + static_cast<double>(framesSinceBase + frames) / engine.rate();
     }
+    bool exporting = false;   // sp_instance_exporting: the render thread's
     bool isOffline = false;
     bool offline() const { return isOffline; }
     double now() const { return renderedTo.load(std::memory_order_relaxed); }
@@ -1653,9 +1666,25 @@ uint32_t sp_instance_render(SpInstance* instance, float* const* out, uint32_t ou
             instance->renderEnded = std::chrono::steady_clock::now();
             return renderSilence(out, outChannels, frames);
         }
+        // Exporting, nothing holds the render to real time: the code due in this buffer is run before it, or its
+        // sounds would be late by however far the audio had got.
+        std::unique_lock<std::mutex> replies;
+        if (instance->exporting)
+        {
+            replies = instance->engine.holdReplies();
+            instance->runtime.catchUp(instance->timeAhead(frames));
+        }
         const uint32_t done = instance->engine.render(out, outChannels, in, inChannels, frames);
         const double end = instance->timeAfter(frames);
         instance->renderedTo.store(end, std::memory_order_relaxed);
+        if (replies)
+        {
+            instance->engine.collectHeld();
+            replies.unlock();
+            // A file loads on a thread of its own, in the time the disk takes, and a sound that wants it waits. Until
+            // it is in, the export goes no faster than real time, so the sound is no later than it would be live.
+            if (sp_instance_loading(instance)) std::this_thread::sleep_until(began + std::chrono::duration<double>(frames / instance->engine.rate()));
+        }
         instance->runtime.timeMoved(end);
         instance->renderEnded = std::chrono::steady_clock::now();
         SpInstance::keepLongest(instance->longestRenderNs, *instance->renderEnded - began);
@@ -1683,6 +1712,11 @@ uint32_t sp_instance_render(SpInstance* instance, float* const* out, uint32_t ou
     instance->engine.collectOffline();
     instance->renderedTo.store(instance->timeAfter(frames), std::memory_order_relaxed);
     return done;
+}
+
+void sp_instance_exporting(SpInstance* instance, int on)
+{
+    if (instance) instance->exporting = on != 0;
 }
 
 int sp_instance_midi_in(SpInstance* instance, const uint8_t* bytes, uint32_t length, uint32_t frame)
